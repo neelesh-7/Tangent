@@ -17,7 +17,7 @@ import { applyAttemptToSkills, applySessionEnd } from './mastery'
 import { mergeProgress } from './merge'
 import { createEmptyProgress, latestStamp, normalizeProgress, trimAttempts } from './state'
 import { parseJson, safeStorage } from './storage'
-import type { Attempt, ProgressState, SessionMode, SessionRecord, VideoProgress } from './types'
+import type { Attempt, ProgressState, QuizMarks, SessionMode, SessionRecord, VideoProgress } from './types'
 
 export const STORAGE_KEY = 'tangent.progress.v1'
 /** Where an unreadable saved value is parked (once) before we start fresh, so nothing is silently destroyed. */
@@ -343,7 +343,7 @@ export function recordAttempt(a: Omit<Attempt, 'id' | 'ts'>): Attempt {
 }
 
 /** Closes a session; applies end-of-session mastery rules (see docs/ARCHITECTURE.md). */
-export function finishSession(sessionId: string, opts?: { timedOut?: boolean }): SessionRecord {
+export function finishSession(sessionId: string, opts?: { timedOut?: boolean; marks?: QuizMarks; bonusRedeemed?: boolean }): SessionRecord {
   const s = ensure()
   let session = s.sessions.find((x) => x.id === sessionId)
   if (session && session.finishedAt !== null) return session

@@ -303,3 +303,16 @@ export function courseStarted(s: ProgressState, course: Course): boolean {
   const touched = lessonTouchTimes(s)
   return course.units.some((u) => u.lessons.some((l) => touched.has(l.id) || l.skills.some((id) => skillLevel(s, id) !== 'not-started')))
 }
+
+/**
+ * CONTRACT (implemented by the progress builder): skills due for spaced
+ * review at `now`, most overdue first. A skill is due when nextReviewAt <= now.
+ */
+export function dueSkills(s: ProgressState, now: number = Date.now()): { skillId: string; lessonId: string | null; dueSince: number }[] {
+  const lessonOf = new Map<string, string>()
+  for (const a of s.attempts) lessonOf.set(a.skillId, a.lessonId)
+  return Object.values(s.skills)
+    .filter((k) => k.nextReviewAt !== undefined && k.nextReviewAt <= now)
+    .map((k) => ({ skillId: k.skillId, lessonId: lessonOf.get(k.skillId) ?? null, dueSince: k.nextReviewAt as number }))
+    .sort((a, b) => a.dueSince - b.dueSince)
+}

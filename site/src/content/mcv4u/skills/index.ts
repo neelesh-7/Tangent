@@ -1,9 +1,12 @@
 import type { Skill } from '../../../engine/types'
+import { firstPrinciplesSkills } from './first-principles'
+import { powerRuleSkills } from './power-rule'
+import { quotientRuleSkills } from './quotient-rule'
 import { u1l1Skills } from './u1-l1-demo'
 
 /**
- * All MCV4U skills (problem generators). One file per lesson, e.g.
- * `u1-l1-polynomials.ts`, each exporting an array of Skill objects that is
- * spread in here.
+ * All MCV4U skills (problem generators), one file per lesson.
+ * u1-l1-demo.ts holds the original demo skills, kept as engine test fixtures
+ * (used by demoLesson.ts, not by any lesson in the course).
  */
-export const mcv4uSkills: Skill[] = [...u1l1Skills]
+export const mcv4uSkills: Skill[] = [...firstPrinciplesSkills, ...powerRuleSkills, ...quotientRuleSkills, ...u1l1Skills]

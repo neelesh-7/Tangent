@@ -1,4 +1,4 @@
-import type { Difficulty, GenericMistake, StudentResponse } from '../../engine/types'
+import type { AchievementCategory, Difficulty, GenericMistake, StudentResponse } from '../../engine/types'
 
 /**
  * Everything we know about one learner. Lives in localStorage (no account
@@ -80,6 +80,22 @@ export interface SessionRecord {
   total: number
   correct: number
   attemptIds: string[]
+  /** quizzes: Ontario-style marks, overall and per achievement-chart category */
+  marks?: QuizMarks
+  /** practice: the one missed question was redeemed by a correct bonus question (Khan rule) */
+  bonusRedeemed?: boolean
+}
+
+export interface CategoryMarks {
+  earned: number
+  possible: number
+}
+
+/** Marks for a finished quiz. Ontario level from percent: <50 R, 50–59 1, 60–69 2, 70–79 3, 80–100 4. */
+export interface QuizMarks {
+  earned: number
+  possible: number
+  byCategory: Partial<Record<AchievementCategory, CategoryMarks>>
 }
 
 /** Khan-style mastery levels. Points: 0, 0, 50, 80, 100. */
@@ -97,6 +113,10 @@ export interface SkillProgress {
   misconceptions: Record<string, number>
   /** misconceptions made recently and not yet "fixed" by a correct targeted retry */
   openMisconceptions: string[]
+  /** spaced review: 0 = none scheduled; 1, 2, 3 = next review ~1 day, ~1 week, ~3 weeks after the last success */
+  reviewStage?: number
+  /** ms epoch when this skill is next due for spaced review */
+  nextReviewAt?: number
 }
 
 export const MASTERY_POINTS: Record<MasteryLevel, number> = {
