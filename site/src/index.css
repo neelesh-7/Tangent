@@ -1,0 +1,133 @@
+@import 'tailwindcss';
+@import 'katex/dist/katex.min.css';
+
+/*
+ * Design tokens. Use these via Tailwind utilities (bg-canvas, bg-surface,
+ * text-ink, text-muted, border-line, bg-brand-600, text-success, ...).
+ * Never hard-code hex colours in components. Dark mode flips the semantic
+ * tokens automatically (prefers-color-scheme, or <html data-theme="dark">).
+ */
+@theme {
+  --font-sans: 'Figtree', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Bricolage Grotesque', 'Figtree', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* brand: confident cobalt */
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #dfe6ff;
+  --color-brand-200: #c2ceff;
+  --color-brand-300: #96a9ff;
+  --color-brand-400: #6680fb;
+  --color-brand-500: #4460f1;
+  --color-brand-600: #2f45d8;
+  --color-brand-700: #2636ad;
+  --color-brand-800: #232f88;
+  --color-brand-900: #1f2a6b;
+
+  /* accent: marigold (streaks, highlights, "new") */
+  --color-accent-100: #fff1cc;
+  --color-accent-400: #ffc24d;
+  --color-accent-500: #f5a524;
+  --color-accent-700: #a8620a;
+
+  /* semantic (light) — overridden for dark below */
+  --color-canvas: #f6f6f3;
+  --color-surface: #ffffff;
+  --color-surface-2: #f1f1ed;
+  --color-ink: #14161f;
+  --color-muted: #5b6070;
+  --color-faint: #8b90a0;
+  --color-line: #e3e3dc;
+  --color-line-strong: #cfcfc6;
+
+  --color-success: #11845b;
+  --color-success-soft: #e3f6ee;
+  --color-danger: #c8313a;
+  --color-danger-soft: #fdeaea;
+  --color-warning: #b45f06;
+  --color-warning-soft: #fff3df;
+
+  /* mastery scale (Khan-style) */
+  --color-mastery-none: #e3e3dc;
+  --color-mastery-attempted: #f2b8a6;
+  --color-mastery-familiar: #f5a524;
+  --color-mastery-proficient: #6680fb;
+  --color-mastery-mastered: #2636ad;
+
+  --radius-card: 14px;
+  --shadow-card: 0 1px 2px rgb(20 22 31 / 0.06), 0 4px 16px rgb(20 22 31 / 0.04);
+  --shadow-pop: 0 8px 30px rgb(20 22 31 / 0.12);
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      color-scheme: dark;
+      --color-canvas: #0e1016;
+      --color-surface: #161922;
+      --color-surface-2: #1d212c;
+      --color-ink: #eceef4;
+      --color-muted: #a3a8b8;
+      --color-faint: #747a8c;
+      --color-line: #2a2f3c;
+      --color-line-strong: #3a4050;
+      --color-success: #3fcf8e;
+      --color-success-soft: #0f2a20;
+      --color-danger: #ff6b72;
+      --color-danger-soft: #331517;
+      --color-warning: #ffb84d;
+      --color-warning-soft: #33240f;
+      --color-mastery-none: #2a2f3c;
+      --color-brand-50: #171c3a;
+      --color-brand-100: #1c2350;
+    }
+  }
+
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --color-canvas: #0e1016;
+    --color-surface: #161922;
+    --color-surface-2: #1d212c;
+    --color-ink: #eceef4;
+    --color-muted: #a3a8b8;
+    --color-faint: #747a8c;
+    --color-line: #2a2f3c;
+    --color-line-strong: #3a4050;
+    --color-success: #3fcf8e;
+    --color-success-soft: #0f2a20;
+    --color-danger: #ff6b72;
+    --color-danger-soft: #331517;
+    --color-warning: #ffb84d;
+    --color-warning-soft: #33240f;
+    --color-mastery-none: #2a2f3c;
+    --color-brand-50: #171c3a;
+    --color-brand-100: #1c2350;
+  }
+
+  html {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    min-height: 100dvh;
+    background: var(--color-canvas);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
+.page-loading {
+  min-height: 50vh;
+}

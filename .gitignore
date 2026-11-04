@@ -1,0 +1,18 @@
+raw/
+media/work/
+node_modules/
+dist/
+*.zip
+site/data/*.db*
+site/public/media/videos/
+
+# processed media (large)
+site/media/videos/*
+!site/media/videos/demo.mp4
+research_notes/
+reports/
+
+# raw footage (huge; lives in Google Drive)
+highschool calc videos/
+*.MOV
+*.mov
