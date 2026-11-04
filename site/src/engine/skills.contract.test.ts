@@ -9,6 +9,7 @@
  *  - every piece of LaTeX renders with KaTeX (throwOnError).
  */
 import katex from 'katex'
+import { demoLesson } from '../content/mcv4u/skills/demoLesson'
 import { describe, expect, it } from 'vitest'
 import { allLessons, getLesson, skills } from '../content/index'
 import { checkPart, generateWith } from './api'
@@ -156,7 +157,7 @@ function assertProblem(problem: Problem, skill: Skill, seed: number, difficulty:
   assertMarkdown(problem.stem, `${where} stem`)
   if (problem.hint !== undefined) assertMarkdown(problem.hint, `${where} hint`)
   if (problem.video) {
-    expect(getLesson(problem.video.lessonId), `${where}: video lesson exists`).toBeDefined()
+    expect(problem.video.lessonId === demoLesson.id || getLesson(problem.video.lessonId) !== undefined, `${where}: video lesson exists`).toBe(true)
     expect(problem.video.t, `${where}: video time`).toBeGreaterThanOrEqual(0)
   }
   for (const part of problem.parts) assertPart(part, skill, `${where} part ${part.id}`)
@@ -187,7 +188,7 @@ describe('skill registry', () => {
       expect(skill.id).toBe(key)
       expect(skill.title.trim()).not.toBe('')
       expect(skill.description.trim()).not.toBe('')
-      expect(getLesson(skill.lessonId), `${skill.id}: lessonId ${skill.lessonId}`).toBeDefined()
+      expect(skill.lessonId === demoLesson.id || getLesson(skill.lessonId) !== undefined, `${skill.id}: lessonId ${skill.lessonId}`).toBe(true)
       expect(new Set(skill.misconceptionIds).size, `${skill.id}: misconceptionIds unique`).toBe(skill.misconceptionIds.length)
     }
   })

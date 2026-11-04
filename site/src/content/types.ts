@@ -15,8 +15,26 @@ export interface LessonVideo {
   captions?: string
   durationSec: number
   chapters: VideoChapter[]
+  /** lighter 720p file for phones / slow connections (player picks automatically) */
+  srcSd?: string
+  /**
+   * On-screen pop-ups at given times: corrections of board/narration slips,
+   * typeset key lines that are hard to read on the board, or a title fix.
+   * Also listed under the video as "Notes & corrections".
+   */
+  callouts?: VideoCallout[]
   /** alternative hosting: if set, the player embeds YouTube instead of using src */
   youtubeId?: string
+}
+
+export interface VideoCallout {
+  /** show from this second … */
+  t: number
+  /** … until this second */
+  until: number
+  kind: 'correction' | 'key-step' | 'title'
+  /** markdown with $latex$, one or two short lines */
+  text: string
 }
 
 /** One line of a practice set or quiz: `count` problems from `skillId`. */

@@ -1,15 +1,11 @@
 /** End-to-end use of the public engine API, the way the practice/quiz pages use it. */
 import { describe, expect, it } from 'vitest'
-import { getLesson } from '../content/index'
+import { demoLesson } from '../content/mcv4u/skills/demoLesson'
 import * as engine from './api'
 import { specToLatex } from './check'
 import type { StudentResponse } from './types'
 
-const lesson = () => {
-  const loc = getLesson('mcv4u.u1.l1')
-  if (!loc) throw new Error('demo lesson missing')
-  return loc.lesson
-}
+const lesson = () => demoLesson
 
 describe('engine api', () => {
   it('exports the whole contract', () => {

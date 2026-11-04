@@ -10,6 +10,8 @@
 
 export type Difficulty = 1 | 2 | 3
 
+export type AchievementCategory = 'KU' | 'APP' | 'TH' | 'COM'
+
 /** Seeded PRNG handed to generators. Never use Math.random() inside a generator. */
 export interface Rng {
   /** float in [0, 1) */
@@ -164,6 +166,14 @@ export interface Problem {
   video?: { lessonId: string; t: number; label?: string }
   /** expected time for an average student, seconds */
   estSeconds: number
+  /**
+   * Ontario achievement-chart category this item assesses (Growing Success):
+   * KU = Knowledge/Understanding, APP = Application, TH = Thinking,
+   * COM = Communication. Quizzes are sectioned and scored by category.
+   */
+  category?: AchievementCategory
+  /** marks for this item on a quiz, shown as [3]; default = number of parts */
+  marks?: number
   /**
    * Machine-readable facts for offline verification (never shown to students),
    * in SymPy syntax, e.g. { f: '3*x**2 - 5*x', answer: '6*x - 5', var: 'x' }.

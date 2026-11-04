@@ -1,13 +1,22 @@
 import type { Course, Lesson, Unit } from '../types'
+import { firstPrinciples } from './lessons/first-principles'
+import { powerRule } from './lessons/power-rule'
+import { quotientRule } from './lessons/quotient-rule'
 
 /**
  * Ontario MCV4U — Calculus and Vectors (Grade 12, university prep).
- * Unit/lesson order follows the sequence most Peel schools teach (same order
- * as jensenmath.ca). Lessons become `ready` once their video + practice exist.
+ *
+ * Order: calculus first, as most Peel/GTA schools teach it (Nelson Calculus
+ * and Vectors 12 sequence), lessons named by topic rather than section
+ * number because Nelson and McGraw-Hill number sections differently. Limits
+ * and first principles are required MCV4U expectations (A1.4–A1.6, A2.3).
+ * See reports/MCV4U curriculum misconceptions mastery.md.
+ *
+ * A lesson becomes `ready` once its video, practice and quiz exist.
  */
 
-const soon = (unit: number, n: number, slug: string, title: string, summary: string): Lesson => ({
-  id: `mcv4u.u${unit}.l${n}`,
+const soon = (unit: number, slug: string, title: string, summary: string): Lesson => ({
+  id: `mcv4u.u${unit}.${slug}`,
   slug,
   title,
   summary,
@@ -18,130 +27,100 @@ const soon = (unit: number, n: number, slug: string, title: string, summary: str
 const units: Unit[] = [
   {
     id: 'mcv4u.u1',
-    slug: 'derivative-rules',
+    slug: 'limits-and-first-principles',
     number: 1,
-    title: 'Derivative Rules',
-    summary: 'Limits, the definition of the derivative, and every rule you need to differentiate: power, product, quotient and chain.',
+    title: 'Limits & First Principles',
+    summary: 'Rates of change, limits, and finding the derivative from its definition.',
     lessons: [
-      // DEMO lesson so the full flow works before the real videos are processed.
-      // The content phase replaces the video, notes and skills with ones built from the recordings.
-      {
-        id: 'mcv4u.u1.l1',
-        slug: 'derivatives-of-polynomials',
-        title: 'Derivatives of Polynomial Functions',
-        summary: 'The power rule, constant multiple, sum and difference rules.',
-        status: 'ready',
-        video: {
-          src: '/media/videos/demo.mp4',
-          poster: '/media/posters/demo.jpg',
-          captions: '/media/captions/demo.vtt',
-          durationSec: 90,
-          chapters: [
-            { t: 0, title: 'The power rule' },
-            { t: 30, title: 'Example 1: differentiate a polynomial' },
-            { t: 60, title: 'Example 2: slope of a tangent' },
-          ],
-        },
-        notes:
-          '**Power rule:** if $f(x) = x^n$ then $f\'(x) = nx^{n-1}$.\n\n**Constant multiple:** $\\frac{d}{dx}[c\\,f(x)] = c\\,f\'(x)$.\n\n**Sum/difference:** differentiate term by term.\n\nThe slope of the tangent at $x = a$ is $f\'(a)$.',
-        skills: ['mcv4u.u1.l1.power-rule', 'mcv4u.u1.l1.tangent-slope', 'mcv4u.u1.l1.tangent-line'],
-        practice: {
-          targetMinutes: 20,
-          items: [
-            { skillId: 'mcv4u.u1.l1.power-rule', count: 4 },
-            { skillId: 'mcv4u.u1.l1.tangent-slope', count: 3 },
-            { skillId: 'mcv4u.u1.l1.tangent-line', count: 3 },
-          ],
-        },
-        quiz: {
-          timeLimitMinutes: 20,
-          items: [
-            { skillId: 'mcv4u.u1.l1.power-rule', count: 4 },
-            { skillId: 'mcv4u.u1.l1.tangent-slope', count: 3 },
-            { skillId: 'mcv4u.u1.l1.tangent-line', count: 2 },
-          ],
-        },
-      },
-      soon(1, 2, 'product-rule', 'Product Rule', 'Differentiate a product of two functions.'),
-      soon(1, 3, 'displacement-velocity-acceleration', 'Displacement, Velocity & Acceleration', 'Use first and second derivatives to describe motion.'),
-      soon(1, 4, 'quotient-rule', 'Quotient Rule', 'Differentiate a quotient of two functions.'),
-      soon(1, 5, 'chain-rule', 'Chain Rule', 'Differentiate composite functions.'),
-      soon(1, 6, 'rates-of-change-applications', 'Rates of Change Applications', 'Apply derivatives to real-world rates of change.'),
+      soon(1, 'rationalizing-with-the-conjugate', 'Rationalizing with the Conjugate', 'Multiply by the conjugate to simplify expressions with square roots.'),
+      soon(1, 'slope-of-a-tangent', 'Slope of a Tangent & Rates of Change', 'Secant slopes, tangent slopes and average vs. instantaneous rate of change.'),
+      soon(1, 'limits', 'Limits & Properties of Limits', 'What a limit is and how to evaluate one.'),
+      soon(1, 'indeterminate-limits', 'Limits in Indeterminate Form (0/0)', 'Factor, expand or rationalize to evaluate a 0/0 limit.'),
+      soon(1, 'continuity', 'Continuity', 'Where a function is continuous, and the kinds of discontinuity.'),
+      firstPrinciples,
     ],
   },
   {
     id: 'mcv4u.u2',
-    slug: 'curve-sketching',
+    slug: 'derivative-rules',
     number: 2,
-    title: 'Curve Sketching',
-    summary: 'Use the first and second derivatives to find where a function rises, falls, peaks and bends — then optimize.',
+    title: 'Derivative Rules',
+    summary: 'Shortcuts for differentiating: the power, product, quotient and chain rules.',
     lessons: [
-      soon(2, 1, 'increasing-decreasing', 'Increasing vs. Decreasing', 'Use the sign of f′(x) to find intervals of increase and decrease.'),
-      soon(2, 2, 'local-absolute-extrema', 'Local & Absolute Max/Min', 'Find critical numbers and classify extreme values.'),
-      soon(2, 3, 'second-derivative-concavity', 'Second Derivative & Concavity', 'Concavity, points of inflection and the second derivative test.'),
-      soon(2, 4, 'rational-functions', 'Rational Functions', 'Asymptotes and behaviour of rational functions.'),
-      soon(2, 5, 'curve-sketching', 'Curve Sketching', 'Put it all together to sketch a function by hand.'),
-      soon(2, 6, 'optimization', 'Optimization', 'Find the best possible value in a real-world problem.'),
+      powerRule,
+      soon(2, 'product-rule', 'The Product Rule', 'Differentiate a product of two functions.'),
+      quotientRule,
+      soon(2, 'chain-rule', 'The Chain Rule', 'Differentiate composite functions, starting with the power case.'),
+      soon(2, 'combining-the-rules', 'Combining the Rules', 'Questions that need more than one rule.'),
     ],
   },
   {
     id: 'mcv4u.u3',
-    slug: 'trig-and-exponential-derivatives',
+    slug: 'applications-of-derivatives',
     number: 3,
-    title: 'Derivatives of Trig & Exponential Functions',
-    summary: 'Differentiate sine, cosine, tangent, eˣ and other exponentials, plus implicit differentiation and logs.',
+    title: 'Applications of Derivatives',
+    summary: 'Velocity, acceleration, rates of change in context, extreme values and optimization.',
     lessons: [
-      soon(3, 1, 'derivatives-of-trig', 'Derivatives of Trig Functions', 'The derivatives of sin x, cos x and tan x.'),
-      soon(3, 2, 'trig-derivative-rules', 'Derivative Rules with Trig Functions', 'Product, quotient and chain rule with trig functions.'),
-      soon(3, 3, 'derivatives-of-exponentials', 'Derivatives of Exponential Functions', 'The derivatives of eˣ and bˣ.'),
-      soon(3, 4, 'exponential-derivative-rules', 'Derivative Rules with Exponential Functions', 'Product, quotient and chain rule with exponentials.'),
-      soon(3, 5, 'implicit-differentiation-and-logs', 'Implicit Differentiation & Logs', 'Differentiate implicitly defined relations and logarithms.'),
-      soon(3, 6, 'trig-exponential-applications', 'Applications of Trig & Exponential Derivatives', 'Growth, decay and periodic motion problems.'),
+      soon(3, 'velocity-and-acceleration', 'Higher-Order Derivatives, Velocity & Acceleration', 'Use first and second derivatives to describe motion.'),
+      soon(3, 'rates-of-change-in-context', 'Rates of Change in Context', 'Apply derivatives to real-world rates.'),
+      soon(3, 'extreme-values', 'Extreme Values on an Interval', 'Absolute maximum and minimum on a closed interval.'),
+      soon(3, 'optimization', 'Optimization', 'Find the best possible value in a real-world problem.'),
     ],
   },
   {
     id: 'mcv4u.u4',
-    slug: 'geometric-vectors',
+    slug: 'curve-sketching',
     number: 4,
-    title: 'Geometric Vectors',
-    summary: 'Vectors as arrows: adding, scaling, and resolving them in physical problems.',
+    title: 'Curve Sketching',
+    summary: 'Use the first and second derivatives to find where a function rises, falls, peaks and bends.',
     lessons: [
-      soon(4, 1, 'intro-to-vectors', 'Intro to Vectors', 'Magnitude, direction and vector notation.'),
-      soon(4, 2, 'vector-addition', 'Vector Addition', 'Add and subtract vectors geometrically.'),
-      soon(4, 3, 'scalar-multiplication', 'Scalar Multiplication of Vectors', 'Scale vectors and recognise collinear vectors.'),
-      soon(4, 4, 'force-velocity-tension', 'Force, Velocity & Tension', 'Vectors in physics problems.'),
-      soon(4, 5, 'resolution-of-components', 'Resolution of Vector Components', 'Split a vector into perpendicular components.'),
+      soon(4, 'increasing-decreasing', 'Increasing & Decreasing', 'Use the sign of f′(x) to find intervals of increase and decrease.'),
+      soon(4, 'critical-points', 'Critical Points, Local Max & Min', 'Find critical numbers and classify them.'),
+      soon(4, 'asymptotes', 'Rational Functions & Asymptotes', 'Vertical, horizontal and oblique asymptotes.'),
+      soon(4, 'concavity', 'Concavity & Points of Inflection', 'The second derivative and the shape of a graph.'),
+      soon(4, 'curve-sketching', 'The Curve-Sketching Algorithm', 'Put it all together to sketch a function by hand.'),
     ],
   },
   {
     id: 'mcv4u.u5',
-    slug: 'algebraic-vectors',
+    slug: 'exponential-and-trig-derivatives',
     number: 5,
-    title: 'Algebraic Vectors',
-    summary: 'Vectors as coordinates in 2D and 3D, the dot product and the cross product.',
+    title: 'Derivatives of Exponential & Trig Functions',
+    summary: 'Differentiate eˣ, bˣ, sine, cosine and tangent, and apply them.',
     lessons: [
-      soon(5, 1, 'cartesian-vectors', 'Cartesian (Algebraic) Vectors', 'Vectors written with components.'),
-      soon(5, 2, 'dot-product', 'Dot Product', 'Compute and interpret the dot product.'),
-      soon(5, 3, 'dot-product-applications', 'Applications of Dot Product', 'Angles, projections and work.'),
-      soon(5, 4, 'vectors-in-3-space', 'Vectors in 3-Space', 'Extend everything to three dimensions.'),
-      soon(5, 5, 'cross-product', 'Cross Product', 'Compute and interpret the cross product.'),
-      soon(5, 6, 'cross-dot-applications', 'Applications of Cross & Dot Product', 'Area, volume and torque.'),
+      soon(5, 'derivative-of-e-to-the-x', 'The Derivative of eˣ', 'Why eˣ is its own derivative.'),
+      soon(5, 'derivative-of-b-to-the-x', 'The Derivative of bˣ', 'Exponential functions with any base.'),
+      soon(5, 'derivatives-of-sin-and-cos', 'Derivatives of sin x and cos x', 'The derivatives of sine and cosine.'),
+      soon(5, 'derivative-of-tan', 'The Derivative of tan x', 'Using the quotient rule on sin x / cos x.'),
+      soon(5, 'exponential-trig-applications', 'Applications of Exponential & Trig Derivatives', 'Growth, decay and periodic motion.'),
     ],
   },
   {
     id: 'mcv4u.u6',
-    slug: 'lines-and-planes',
+    slug: 'vectors',
     number: 6,
+    title: 'Vectors',
+    summary: 'Geometric and Cartesian vectors, the dot product and the cross product.',
+    lessons: [
+      soon(6, 'geometric-vectors', 'Geometric Vectors & Bearings', 'Magnitude, direction and vector notation.'),
+      soon(6, 'vector-operations', 'Vector Operations', 'Add, subtract and scale vectors.'),
+      soon(6, 'cartesian-vectors', 'Cartesian Vectors in 2-Space & 3-Space', 'Vectors written with components.'),
+      soon(6, 'dot-product', 'The Dot Product', 'Compute and interpret the dot product.'),
+      soon(6, 'cross-product', 'The Cross Product', 'Compute and interpret the cross product.'),
+      soon(6, 'vector-applications', 'Applications of Vectors', 'Projections, work, area and torque.'),
+    ],
+  },
+  {
+    id: 'mcv4u.u7',
+    slug: 'lines-and-planes',
+    number: 7,
     title: 'Lines & Planes',
     summary: 'Equations of lines and planes in 2D and 3D, and how they intersect.',
     lessons: [
-      soon(6, 1, 'lines-in-2-space', 'Vector Equation of a Line in 2-Space', 'Vector, parametric and scalar forms of a line.'),
-      soon(6, 2, 'lines-in-3-space', 'Vector Equation of a Line in 3-Space', 'Lines in three dimensions.'),
-      soon(6, 3, 'vector-equation-of-plane', 'Vector Equation of a Plane', 'Describe a plane with vectors.'),
-      soon(6, 4, 'scalar-equation-of-plane', 'Scalar Equation of a Plane', 'Normal vectors and the scalar equation.'),
-      soon(6, 5, 'intersections-of-lines', 'Intersections of Lines in 2 & 3 Space', 'When and where lines meet.'),
-      soon(6, 6, 'intersections-lines-planes', 'Intersections of Lines and Planes', 'Where a line meets a plane.'),
-      soon(6, 7, 'intersections-of-planes', 'Intersections of Planes', 'Where two or three planes meet.'),
+      soon(7, 'equations-of-lines', 'Equations of Lines', 'Vector, parametric and symmetric equations of a line.'),
+      soon(7, 'equations-of-planes', 'Equations of Planes', 'Vector and scalar equations of a plane.'),
+      soon(7, 'intersections', 'Intersections of Lines & Planes', 'When and where lines and planes meet.'),
+      soon(7, 'distances', 'Distances', 'Distance from a point to a line or a plane.'),
     ],
   },
 ]

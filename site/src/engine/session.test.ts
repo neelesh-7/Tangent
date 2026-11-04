@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getLesson } from '../content/index'
+import { demoLesson } from '../content/mcv4u/skills/demoLesson'
 import type { Lesson } from '../content/types'
 import type { Attempt, MasteryLevel, ProgressState, SkillProgress } from '../lib/progress/types'
 import type { ProblemRef } from './api'
@@ -15,11 +15,7 @@ const LESSON_ID = 'mcv4u.u1.l1'
 const DAY = 86_400_000
 const NOW = Date.UTC(2026, 10, 4, 12)
 
-const lesson = (): Lesson => {
-  const loc = getLesson(LESSON_ID)
-  if (!loc) throw new Error('demo lesson missing')
-  return loc.lesson
-}
+const lesson = (): Lesson => demoLesson
 
 const fingerprint = (r: ProblemRef) => {
   const p = generateProblem(r)
