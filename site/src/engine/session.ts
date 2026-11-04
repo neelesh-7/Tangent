@@ -1,0 +1,409 @@
+/**
+ * Session builders: practice sets, quizzes and the personalised review set
+ * (see "Sessions" in docs/ARCHITECTURE.md). All refs get fresh seeds; pass
+ * `{ rng }` to make a build deterministic (tests, previews).
+ */
+import { getLesson, getSkill } from '../content/index'
+import type { Lesson, SetItem } from '../content/types'
+import type { Attempt, MasteryLevel, ProgressState, SkillProgress } from '../lib/progress/types'
+import type { ProblemRef } from './api'
+import { tryGenerateProblem } from './generate'
+import { createRng, randomSeed } from './rng'
+import type { Difficulty, Problem, Rng } from './types'
+
+export interface BuildOptions {
+  /** source of seeds and shuffles; defaults to crypto randomness */
+  rng?: Rng
+}
+
+type SeedSource = () => number
+
+function seedSource(rng: Rng | undefined): SeedSource {
+  return rng ? () => rng.int(0, 0xffff_ffff) : randomSeed
+}
+
+const clampDifficulty = (d: number): Difficulty => (d <= 1 ? 1 : d >= 3 ? 3 : 2)
+
+/** Spread `count` problems over difficulties 1→3: 4 → [1, 1, 2, 3], 3 → [1, 2, 3], 1 → [1]. */
+export function rampDifficulties(count: number): Difficulty[] {
+  return Array.from({ length: Math.max(0, count) }, (_, i) => clampDifficulty(1 + Math.floor((i * 3) / count)))
+}
+
+const fingerprint = (p: Problem): string => `${p.stem}\u0000${p.parts.map((part) => part.prompt).join('\u0000')}`
+
+/**
+ * Picks seeds so that no two problems in one session look identical
+ * (small parameter spaces can repeat by chance).
+ */
+class RefFactory {
+  private readonly seen = new Set<string>()
+  private readonly seeds: SeedSource
+
+  constructor(seeds: SeedSource) {
+    this.seeds = seeds
+  }
+
+  make(skillId: string, difficulty: Difficulty, targetMisconception?: string): ProblemRef {
+    let ref = this.ref(skillId, difficulty, targetMisconception)
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const problem = tryGenerateProblem(ref)
+      if (!problem) return ref
+      const fp = fingerprint(problem)
+      if (!this.seen.has(fp)) {
+        this.seen.add(fp)
+        return ref
+      }
+      ref = this.ref(skillId, difficulty, targetMisconception)
+    }
+    return ref
+  }
+
+  private ref(skillId: string, difficulty: Difficulty, targetMisconception?: string): ProblemRef {
+    const ref: ProblemRef = { skillId, seed: this.seeds(), difficulty }
+    if (targetMisconception) ref.targetMisconception = targetMisconception
+    return ref
+  }
+}
+
+/** Items whose skill exists (a missing skill would crash the player, so it is skipped). */
+const knownItems = (items: readonly SetItem[]): SetItem[] => items.filter((it) => it.count > 0 && getSkill(it.skillId) !== undefined)
+
+interface Slot {
+  item: number
+  skillId: string
+  difficulty: Difficulty
+}
+
+function slotsFor(items: readonly SetItem[]): Slot[] {
+  return items.flatMap((it, item) => {
+    const ds = it.difficulty ? Array.from({ length: it.count }, () => it.difficulty as Difficulty) : rampDifficulties(it.count)
+    return ds.map((difficulty) => ({ item, skillId: it.skillId, difficulty }))
+  })
+}
+
+/** Ascending difficulty; within a difficulty, round-robin over the items so skills interleave. */
+function orderSlots(slots: readonly Slot[]): Slot[] {
+  const out: Slot[] = []
+  for (const d of [1, 2, 3] as const) {
+    const queues = new Map<number, Slot[]>()
+    for (const s of slots) if (s.difficulty === d) queues.set(s.item, [...(queues.get(s.item) ?? []), s])
+    const order = [...queues.keys()].sort((a, b) => a - b)
+    let remaining = true
+    while (remaining) {
+      remaining = false
+      for (const item of order) {
+        const next = queues.get(item)?.shift()
+        if (next) {
+          out.push(next)
+          remaining = true
+        }
+      }
+    }
+  }
+  return out
+}
+
+const DEFAULT_EST_SECONDS = 90
+
+/** Estimated minutes for a list of refs (sum of each problem's estSeconds / 60). */
+export function estimateMinutes(refs: readonly ProblemRef[]): number {
+  const seconds = refs.reduce((sum, ref) => sum + (tryGenerateProblem(ref)?.estSeconds ?? DEFAULT_EST_SECONDS), 0)
+  return seconds / 60
+}
+
+function estSecondsFor(skillId: string, difficulty: Difficulty): number {
+  return tryGenerateProblem({ skillId, seed: 1, difficulty })?.estSeconds ?? DEFAULT_EST_SECONDS
+}
+
+/** Nudge the authored counts so the set lands within 80–125 % of the target length. */
+function fitToTarget(slots: Slot[], items: readonly SetItem[], targetMinutes: number): Slot[] {
+  if (!(targetMinutes > 0) || slots.length === 0) return slots
+  const target = targetMinutes * 60
+  const cost = new Map<string, number>()
+  const secondsOf = (s: Slot): number => {
+    const key = `${s.skillId}|${s.difficulty}`
+    let v = cost.get(key)
+    if (v === undefined) {
+      v = estSecondsFor(s.skillId, s.difficulty)
+      cost.set(key, v)
+    }
+    return v
+  }
+  const out = [...slots]
+  let total = out.reduce((sum, s) => sum + secondsOf(s), 0)
+  // Top up with medium/hard questions, cycling through the items.
+  let added = 0
+  while (total < 0.8 * target && added < slots.length) {
+    const item = added % items.length
+    const it = items[item] as SetItem
+    const slot: Slot = { item, skillId: it.skillId, difficulty: it.difficulty ?? (added % 2 === 0 ? 2 : 3) }
+    out.push(slot)
+    total += secondsOf(slot)
+    added++
+  }
+  // Trim from the most-represented item, keeping at least one per item.
+  while (total > 1.25 * target) {
+    const counts = new Map<number, number>()
+    for (const s of out) counts.set(s.item, (counts.get(s.item) ?? 0) + 1)
+    let victim = -1
+    let most = 1
+    for (const [item, n] of counts) if (n > most) [victim, most] = [item, n]
+    if (victim === -1) break
+    const idx = out.map((s) => s.item).lastIndexOf(victim)
+    total -= secondsOf(out[idx] as Slot)
+    out.splice(idx, 1)
+  }
+  return out
+}
+
+/** ~20-minute practice set: easy → hard, skills interleaved, fresh seeds. */
+export function buildPracticeSet(lesson: Lesson, opts: BuildOptions = {}): ProblemRef[] {
+  const spec = lesson.practice
+  if (!spec) return []
+  const items = knownItems(spec.items)
+  const slots = orderSlots(fitToTarget(slotsFor(items), items, spec.targetMinutes))
+  const factory = new RefFactory(seedSource(opts.rng))
+  return slots.map((s) => factory.make(s.skillId, s.difficulty))
+}
+
+/**
+ * Random order with no two problems of the same skill back to back (whenever
+ * that is possible): each next skill is drawn weighted by how many it has left,
+ * except a skill that must go now to stay spreadable.
+ */
+function shuffleSpread<T extends { skillId: string }>(items: readonly T[], rng: Rng): T[] {
+  const queues = new Map<string, T[]>()
+  for (const item of rng.shuffle(items)) queues.set(item.skillId, [...(queues.get(item.skillId) ?? []), item])
+  const out: T[] = []
+  let prev: string | undefined
+  while (out.length < items.length) {
+    const left = items.length - out.length
+    const open = [...queues.entries()].filter(([, q]) => q.length > 0)
+    const fresh = open.filter(([skillId]) => skillId !== prev)
+    const candidates = fresh.length > 0 ? fresh : open
+    let chosen = candidates.find(([, q]) => q.length > Math.floor(left / 2))
+    if (!chosen) {
+      let r = rng.next() * candidates.reduce((sum, [, q]) => sum + q.length, 0)
+      chosen = candidates.find(([, q]) => (r -= q.length) < 0) ?? candidates[candidates.length - 1]
+    }
+    const [skillId, queue] = chosen as [string, T[]]
+    out.push(queue.shift() as T)
+    prev = skillId
+  }
+  return out
+}
+
+/** Timed quiz from lesson.quiz: authored counts, random order (skills spread out), fresh seeds every attempt. */
+export function buildQuiz(lesson: Lesson, opts: BuildOptions = {}): ProblemRef[] {
+  const spec = lesson.quiz
+  if (!spec) return []
+  const rng = opts.rng ?? createRng(randomSeed())
+  const factory = new RefFactory(seedSource(rng))
+  const refs = slotsFor(knownItems(spec.items)).map((s) => factory.make(s.skillId, s.difficulty))
+  return shuffleSpread(refs, rng)
+}
+
+// ---------------------------------------------------------------------------
+// Personalised review
+// ---------------------------------------------------------------------------
+
+export interface ReviewOptions extends BuildOptions {
+  /** only review this lesson's skills */
+  lessonId?: string
+  /** cap on the number of problems (default 10) */
+  max?: number
+  /** "now" in ms (defaults to Date.now()); mistakes fade with a 3-day half-life */
+  now?: number
+}
+
+const DAY_MS = 86_400_000
+export const REVIEW_HALF_LIFE_DAYS = 3
+
+const MASTERY_WEIGHT: Record<MasteryLevel, number> = {
+  'not-started': 1,
+  attempted: 1,
+  familiar: 0.8,
+  proficient: 0.55,
+  mastered: 0.35,
+}
+
+const MASTERY_RANK: Record<MasteryLevel, number> = { 'not-started': 0, attempted: 1, familiar: 2, proficient: 3, mastered: 4 }
+
+interface SkillStats {
+  skillId: string
+  /** oldest first */
+  attempts: Attempt[]
+  level: MasteryLevel
+  wrongWeight: number
+  correctWeight: number
+  /** recency-weighted frequency of each misconception in wrong attempts */
+  miscWeight: Map<string, number>
+  /** open misconceptions that still exist in the skill, most pressing first */
+  open: string[]
+  streak: number
+  score: number
+}
+
+const decay = (ageMs: number): number => 0.5 ** (Math.max(0, ageMs) / DAY_MS / REVIEW_HALF_LIFE_DAYS)
+
+function attemptMisconceptions(a: Attempt): string[] {
+  const ids = a.parts.map((p) => p.misconceptionId).filter((m): m is string => typeof m === 'string' && m !== '')
+  return [...new Set(ids)]
+}
+
+function collectStats(progress: ProgressState, scope: (a: Attempt) => boolean, now: number): SkillStats[] {
+  const bySkill = new Map<string, Attempt[]>()
+  for (const a of progress.attempts) {
+    if (!scope(a) || !getSkill(a.skillId)) continue
+    bySkill.set(a.skillId, [...(bySkill.get(a.skillId) ?? []), a])
+  }
+  const stats: SkillStats[] = []
+  for (const [skillId, list] of bySkill) {
+    const skill = getSkill(skillId)
+    if (!skill) continue
+    const valid = new Set(skill.misconceptionIds)
+    const attempts = [...list].sort((a, b) => a.ts - b.ts)
+    const sp: SkillProgress | undefined = progress.skills[skillId]
+    let wrongWeight = 0
+    let correctWeight = 0
+    const miscWeight = new Map<string, number>()
+    for (const a of attempts) {
+      const w = decay(now - a.ts)
+      if (a.correct) correctWeight += w
+      else {
+        wrongWeight += w
+        for (const m of attemptMisconceptions(a)) if (valid.has(m)) miscWeight.set(m, (miscWeight.get(m) ?? 0) + w)
+      }
+    }
+    const totals = sp?.misconceptions ?? {}
+    const open = [...new Set(sp?.openMisconceptions ?? [])]
+      .filter((m) => valid.has(m))
+      .sort((a, b) => (miscWeight.get(b) ?? 0) - (miscWeight.get(a) ?? 0) || (totals[b] ?? 0) - (totals[a] ?? 0))
+    const level: MasteryLevel = sp?.level ?? 'attempted'
+    const errorRate = wrongWeight + correctWeight > 0 ? wrongWeight / (wrongWeight + correctWeight) : 0
+    const openWeight = open.reduce((sum, m) => sum + 0.5 + (miscWeight.get(m) ?? 0) + 0.25 * Math.min(totals[m] ?? 0, 4), 0)
+    const streak = sp?.streak ?? trailingStreak(attempts)
+    let score = MASTERY_WEIGHT[level] * (wrongWeight * (0.5 + errorRate) + 0.75 * openWeight)
+    if (streak >= 3 && open.length === 0) score *= 0.5 // recently fixed: lower priority
+    stats.push({ skillId, attempts, level, wrongWeight, correctWeight, miscWeight, open, streak, score })
+  }
+  return stats
+}
+
+function trailingStreak(attempts: readonly Attempt[]): number {
+  let n = 0
+  for (let i = attempts.length - 1; i >= 0 && (attempts[i] as Attempt).correct; i--) n++
+  return n
+}
+
+/** Misconceptions to aim at, in round-robin order: open ones first, else recent ones. */
+function targetsFor(s: SkillStats): string[] {
+  if (s.open.length > 0) return s.open
+  return [...s.miscWeight.entries()]
+    .filter(([, w]) => w >= 0.1)
+    .sort((a, b) => b[1] - a[1])
+    .map(([m]) => m)
+}
+
+/**
+ * Difficulty to review at: the difficulty of the latest relevant mistake,
+ * one lower if they've missed that difficulty twice since last getting it right.
+ */
+function reviewDifficulty(s: SkillStats, target: string | undefined): { base: Difficulty; start: Difficulty } {
+  const wrong = s.attempts.filter((a) => !a.correct)
+  const relevant = (target ? wrong.filter((a) => attemptMisconceptions(a).includes(target)) : []).at(-1) ?? wrong.at(-1)
+  const base = clampDifficulty(relevant?.difficulty ?? s.attempts.at(-1)?.difficulty ?? 1)
+  const lastCorrectTs = s.attempts.filter((a) => a.correct && a.difficulty >= base).at(-1)?.ts ?? -Infinity
+  const failures = wrong.filter((a) => a.difficulty === base && a.ts > lastCorrectTs).length
+  return { base, start: failures >= 2 ? clampDifficulty(base - 1) : base }
+}
+
+/** Allocate `total` slots: one each in score order, then proportional to score (D'Hondt), capped per skill. */
+function allocate(scores: readonly { score: number; cap: number }[], total: number): number[] {
+  const alloc = scores.map(() => 0)
+  let left = total
+  for (let i = 0; i < scores.length && left > 0; i++) {
+    alloc[i] = 1
+    left--
+  }
+  while (left > 0) {
+    let best = -1
+    let bestValue = -Infinity
+    scores.forEach((s, i) => {
+      const a = alloc[i] as number
+      if (a === 0 || a >= s.cap) return
+      const value = s.score / (a + 1)
+      if (value > bestValue) [best, bestValue] = [i, value]
+    })
+    if (best === -1) break
+    alloc[best] = (alloc[best] as number) + 1
+    left--
+  }
+  return alloc
+}
+
+/**
+ * Personalised review from the learner's own mistakes: skills weighted by
+ * recent wrong answers (3-day half-life), open misconceptions and low mastery;
+ * spread across skills; each problem targets one of the skill's misconceptions
+ * (round robin); difficulty matches the mistake (one lower after repeated misses,
+ * climbing back for the last problem). Falls back to the lowest-mastery skills
+ * when nothing is wrong; returns [] only when there are no attempts in scope.
+ */
+export function buildReviewSet(progress: ProgressState, opts: ReviewOptions = {}): ProblemRef[] {
+  const max = Math.floor(opts.max ?? 10)
+  if (!(max > 0)) return []
+  const now = opts.now ?? Date.now()
+  const lessonSkills = opts.lessonId ? new Set(getLesson(opts.lessonId)?.lesson.skills ?? []) : null
+  const scope = (a: Attempt): boolean => !opts.lessonId || a.lessonId === opts.lessonId || (lessonSkills?.has(a.skillId) ?? false)
+  const stats = collectStats(progress, scope, now)
+  if (stats.length === 0) return []
+
+  const perSkillCap = Math.max(2, Math.ceil(max * 0.6))
+  let chosen = stats.filter((s) => s.score > 0).sort((a, b) => b.score - a.score || a.skillId.localeCompare(b.skillId))
+  let demand = chosen.map((s) => Math.min(perSkillCap, Math.max(2, 1 + s.open.length + Math.ceil(Math.min(s.wrongWeight, 4)))))
+  if (chosen.length === 0) {
+    // Nothing wrong lately: revisit the weakest skills.
+    const accuracy = (s: SkillStats) => s.correctWeight / Math.max(1e-9, s.correctWeight + s.wrongWeight)
+    chosen = [...stats]
+      .sort((a, b) => MASTERY_RANK[a.level] - MASTERY_RANK[b.level] || accuracy(a) - accuracy(b) || (a.attempts.at(-1)?.ts ?? 0) - (b.attempts.at(-1)?.ts ?? 0))
+      .slice(0, 3)
+      .map((s, rank) => ({ ...s, score: 1 / (rank + 1) }))
+    demand = chosen.map(() => 2)
+  }
+  const total = Math.min(max, demand.reduce((a, b) => a + b, 0))
+  const alloc = allocate(
+    chosen.map((s, i) => ({ score: s.score, cap: demand[i] as number })),
+    total,
+  )
+
+  const factory = new RefFactory(seedSource(opts.rng))
+  const perSkill: ProblemRef[][] = chosen.map((s, i) => {
+    const n = alloc[i] as number
+    const targets = targetsFor(s)
+    const refs: ProblemRef[] = []
+    for (let k = 0; k < n; k++) {
+      const target = targets.length > 0 ? targets[k % targets.length] : undefined
+      const { base, start } = reviewDifficulty(s, target)
+      // After an easier warm-up, the skill's last problem climbs back to where they slipped.
+      const difficulty = start < base && n > 1 && k === n - 1 ? base : start
+      refs.push(factory.make(s.skillId, difficulty, target))
+    }
+    return refs.sort((a, b) => a.difficulty - b.difficulty)
+  })
+
+  // Interleave skills (highest priority first in each round).
+  const out: ProblemRef[] = []
+  for (let round = 0; out.length < total; round++) {
+    let progressed = false
+    for (const refs of perSkill) {
+      const ref = refs[round]
+      if (ref) {
+        out.push(ref)
+        progressed = true
+      }
+    }
+    if (!progressed) break
+  }
+  return out
+}

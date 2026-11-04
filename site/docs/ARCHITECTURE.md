@@ -61,7 +61,9 @@ owner's module that isn't in its contract, write a small local helper in your ow
 mention it in your report — don't edit their files.
 
 Cross-module imports go through the contracts only:
-- Engine: `src/engine/api.ts` (plus types from `src/engine/types.ts`).
+- Engine: `src/engine/api.ts` (plus types from `src/engine/types.ts`). Code that only regenerates
+  problems (no answer checking, e.g. the mistakes log) imports `src/engine/problems.ts` instead, which
+  keeps the ~4.6 MB Compute Engine out of that page's bundle.
 - Progress: `src/lib/progress/store.ts`, `selectors.ts`, `account.ts`.
 - Math rendering: `src/components/math/MathText.tsx` (`MathText`, `Tex`).
 - Content: `src/content/index.ts`.

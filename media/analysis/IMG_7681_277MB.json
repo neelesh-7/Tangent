@@ -1,0 +1,70 @@
+{
+  "clip_id": "IMG_7681_277MB",
+  "lesson": "power-rule",
+  "summary": "Power Rule Example 3: h(x) = 6/x^2 - 4/x^3 (negative exponents). One clean, continuous take of about 142 s. He says the only new thing is rewriting h(x) before using the power rule. He writes the identity 1/x^n = x^-n (25-31 s), wipes it off by hand (36-39 s) to make room, and rewrites h(x) = 6x^-2 - 4x^-3. Then he applies the power rule term by term, keeping each coefficient outside brackets and writing the exponent as n-1: h'(x) = 6(-2x^{-2-1}) - 4(-3x^{-3-1}). He simplifies to -12x^-3 + 12x^-4 and, as an optional last step, rewrites it as -12/x^3 + 12/x^4, recapping that he used the identity again. All board math is correct. The only cuts needed are a 1.7 s pre-roll and the post-roll: after the recap he says 'On to our next example now' while walking right, and the file ends mid-word. IMG_7681_1_646MB opens with 'On to our next one', so that line is redundant. Two optional low-confidence trims ('one second,' and a 'we we' stutter) are listed. No speed-ups are needed because no silent writing stretch is longer than 8 s. Stitching note: IMG_7676_439MB ends with a false start of this same example ('Now, on to our next example. You might be a little worried...'). This clip's opening (1.7-21.5 s) is the clean retake, so that tail should be cut from IMG_7676 and this intro used instead.",
+  "board_at_start": "Fully pre-written board. Top row: Example 1 'f(x) = x^3 - x^2 + x^1' with red work 'f'(x) = 3x^{3-1} - 2x^{2-1} + 1x^{1-1} = 3x^2 - 2x^1 + 1x^0 = 3x^2 - 2x + (1)(1) = 3x^2 - 2x + 1'; Example 2 'y = 3x^2 + 5x + 12' with red 'y' = 3(2x^1) + 5(1x^0) + 0 = 6x + 5'; unsolved 'g(x) = 3sqrt(x) + 2/sqrt(x)' (top right). Middle left in red: 'f(x) = x^n', 'f'(x) = nx^{n-1}'. Middle: 'h(x) = 6/x^2 - 4/x^3' (black, unsolved). Middle right: 'f(x) = 9(x^4)^3 + 9/cuberoot(x^2) + 13' (black, unsolved).",
+  "board_at_end": "Same as the start, plus the Example 3 work under h(x): black 'h(x) = 6x^{-2} - 4x^{-3}'; red 'h'(x) = 6(-2x^{-2-1}) - 4(-3x^{-3-1})', '= -12x^{-3} + 12x^{-4}', '= -12/x^3 + 12/x^4'. The identity 1/x^n = x^{-n} he wrote under h(x) at about 25-31 s was wiped off by hand at about 36-39 s and is not on the final board. g(x) and f(x) = 9(x^4)^3 + ... are still unsolved.",
+  "teaching_segments": [
+    {"start": 1.70, "end": 21.69, "label": "Intro to Example 3: h(x) = 6/x^2 - 4/x^3; the only difference is rewriting h(x) before using the power rule"},
+    {"start": 21.69, "end": 60.00, "label": "Identity 1/x^n = x^-n (written, then wiped); rewrite h(x) = 6x^-2 - 4x^-3 so it matches x^n"},
+    {"start": 60.00, "end": 105.47, "label": "Power rule term by term: take the 6 out, n = -2, so -2x^{-2-1}; then -4 out, n = -3, so -3x^{-3-1}"},
+    {"start": 105.47, "end": 119.77, "label": "Simplify: -12x^-3 + 12x^-4 (two negatives make a positive, 4 x 3 = 12)"},
+    {"start": 119.77, "end": 143.95, "label": "Answer; optional fraction form -12/x^3 + 12/x^4; recap of the negative-power identity"}
+  ],
+  "cuts": [
+    {"start": 0.00, "end": 1.70, "reason": "pre-roll", "detail": "Silent pre-roll: he straightens up from the marker tray and turns toward the camera. Speech ('Now on to our next example') starts at about 1.86 s (quiet gap 1.52-1.86).", "confidence": "high"},
+    {"start": 38.60, "end": 39.72, "reason": "flub", "detail": "Removes the aside 'one second,' (about 39.10-39.62) and the 0.6 s pause before it, said while he wipes the 1/x^n = x^-n identity off with his hand. The result reads 'So what we're going to do here is, before we go to h prime of x...'. Both edges are in pauses (38.50-39.12 silent; 39.64-39.74 dip). There will be a small visual jump: the hand moves from wiping to the writing position, and the last smudge of the identity disappears. Optional.", "confidence": "low"},
+    {"start": 138.48, "end": 138.86, "reason": "flub", "detail": "Stutter 'we we use the identity': removes the first repeated 'we' (about 138.54-138.81), leaving 'see here we just brought, we use the identity again'. The edges sit in short energy dips (about 27 dB and 25 dB against about 60 dB speech), not full silence, so audition before committing. Optional.", "confidence": "low"},
+    {"start": 143.95, "end": 147.37, "reason": "post-roll", "detail": "After the recap ends ('...at the beginning of our example', ending about 143.85) he pauses 1.6 s, then says 'On to our next example now' (145.58-147.0) while walking right across the h(x) work. The file ends mid-word, which Whisper heard as 'You know?'. Redundant because IMG_7681_1_646MB opens with 'On to our next one, we have g of x...'.", "confidence": "high"}
+  ],
+  "speedups": [],
+  "examples": [
+    {
+      "title": "Power Rule Example 3: negative exponents, h(x) = 6/x^2 - 4/x^3",
+      "start": 1.70,
+      "end": 143.95,
+      "problem_latex": "h(x)=\\frac{6}{x^{2}}-\\frac{4}{x^{3}}",
+      "final_answer_latex": "h'(x)=-12x^{-3}+12x^{-4}=-\\frac{12}{x^{3}}+\\frac{12}{x^{4}}",
+      "method_steps": [
+        {"t": 3.02, "action": "Reads the problem, which is already on the board. Says 'Don't worry if this looks a little bit different than our first two examples': the only new thing is changing how h(x) looks before taking h'(x) and before applying the power rule.", "latex": "h(x)=\\frac{6}{x^{2}}-\\frac{4}{x^{3}}"},
+        {"t": 24.2, "action": "States and writes the identity under h(x): 'Since we know that 1 over x to the n is the same as x to the negative n, we can use this identity to change these two so we don't have these fractions anymore.' At about 36-39 s he wipes it off by hand to make room.", "latex": "\\frac{1}{x^{n}}=x^{-n}"},
+        {"t": 39.72, "action": "Before going to h'(x), stays on h(x) and rewrites each fraction as a coefficient times a negative power: '6 times x to the negative 2 minus 4 times x to the negative 3'. Says these now look the same as the general formula f(x) = x^n, so the power rule can be used.", "latex": "h(x)=6x^{-2}-4x^{-3}"},
+        {"t": 60.32, "action": "Starts h'(x). Takes the 6 out 'just like we did in the top example' (the coefficient stays in front, with the derivative in brackets). Applies the power rule to x^{-2} with n = -2: bring -2 down and write the exponent as n - 1 = -2-1 ('because negative 2 is our n, and we're subtracting 1').", "latex": "h'(x)=6\\left(-2x^{-2-1}\\right)"},
+        {"t": 94.18, "action": "'Same thing for the next number': takes the -4 factor out, brings the -3 down from the power, and subtracts 1, so the exponent is -3-1.", "latex": "h'(x)=6\\left(-2x^{-2-1}\\right)-4\\left(-3x^{-3-1}\\right)"},
+        {"t": 105.94, "action": "Expands: 6 x (-2) = -12 with exponent -3. For the second term, 'since we have two negatives here, it's going to cancel out, and then 4 times 3 is 12', with exponent -4. Says 'This is the answer.'", "latex": "=-12x^{-3}+12x^{-4}"},
+        {"t": 123.82, "action": "Optional final form: 'if you also want, you can put it in the same form we had originally'. Uses the identity in reverse to turn the negative powers back into fractions.", "latex": "=-\\frac{12}{x^{3}}+\\frac{12}{x^{4}}"},
+        {"t": 136.28, "action": "Recap: points back to the start, saying he used the identity for negative powers again, just like at the beginning of the example.", "latex": "x^{-n}=\\frac{1}{x^{n}}"}
+      ],
+      "board_errors": "None on the board. All math was checked: 6(-2) = -12 and -2-1 = -3; -4(-3) = +12 and -3-1 = -4; -12x^-3 + 12x^-4 = -12/x^3 + 12/x^4. Verbal slips (captions only): 'the derivative of h to the x' (about 123.3-123.8 s) should be 'h of x'; 'we're going to stay h of x' (about 42.1-43.2 s) means 'stay with h of x'; 'same thing for the next number' (about 94.2-95.5 s) means 'next term'; 'our general, um, our general formula from x' (about 55-58 s) means 'for f(x)'. Whisper errors: 'the same 4 we had originally' (about 125.3 s) is 'the same form'; the 'um' at 140.06-141.00 is actually a silent pause (140.14-140.88).",
+      "verified_against_board": true
+    }
+  ],
+  "concepts": [
+    {"t": 11.68, "idea": "Before taking the derivative or applying the power rule, first rewrite the function so every term looks like a constant times x^n."},
+    {"t": 24.04, "idea": "Identity for negative exponents: 1/x^n = x^(-n). Use it to get rid of x in the denominator ('so we don't have these fractions anymore')."},
+    {"t": 39.72, "idea": "Do the rewrite on the original function line (h(x) = 6x^-2 - 4x^-3) before writing h'(x), so the original function is never differentiated in fraction form."},
+    {"t": 51.24, "idea": "Once each term has the form c*x^n, it matches the general formula f(x) = x^n -> f'(x) = nx^(n-1), and the power rule applies."},
+    {"t": 67.56, "idea": "Constant multiple: take the coefficient out (6, then -4) and apply the power rule only to the power of x. On the board, write it as coefficient(derivative), e.g. 6(-2x^{-2-1})."},
+    {"t": 76.32, "idea": "With a negative exponent, n is the negative number itself: bring n = -2 down and the new exponent is n - 1 = -2 - 1 = -3. Subtracting 1 makes a negative exponent more negative (a common mistake is writing -1)."},
+    {"t": 86.42, "idea": "Convention: write the exponent as n-1 (e.g. x^{-2-1}, x^{-3-1}) first and simplify on the next line."},
+    {"t": 113.68, "idea": "Sign rule: a negative coefficient times a negative exponent-coefficient gives a positive ('two negatives... cancel out'): -4 x -3 = +12."},
+    {"t": 120.72, "idea": "-12x^-3 + 12x^-4 is a complete answer. Converting back to fraction form (-12/x^3 + 12/x^4) with the same identity is optional."}
+  ],
+  "references_to_missing_content": [],
+  "reshoot_notes": [
+    "The identity 1/x^n = x^-n is on the board for only about 6 s (written 25-31 s, wiped by hand 36-39 s). When he says 'we use the identity again' (about 137-144 s) it is no longer visible. Suggest an on-screen text overlay of 1/x^n = x^-n during about 24-39 s and again during about 136-144 s, or a re-record that keeps the identity in a corner of the board.",
+    "Verbal slip 'the derivative of h to the x' (about 123.3-123.8 s) should be 'h of x'; fix it in the captions. Other small wording slips: 'stay h of x' (about 42 s), 'next number' for 'next term' (about 95 s), 'our general, um, our general formula from x' (about 55-58 s).",
+    "Make sure captions use the board's math rather than Whisper ('the same 4 we had originally' should be 'the same form'; 'x the power of 3' should be 'x to the power of 3').",
+    "He stands with his back to the camera and blocks the h'(x) lines while writing (about 60-136 s). This is normal, and the full board is clearly visible at 142.9 s and 144 s.",
+    "The clip ends mid-sentence ('On to our next example now...'). That line is cut as post-roll; the next clip re-opens with 'On to our next one'.",
+    "Stitching: the end of IMG_7676_439MB contains an earlier false start of this example ('Now, on to our next example. You might be a little worried...'). Use this clip's intro instead and cut that tail from IMG_7676."
+  ],
+  "chapter_marks": [
+    {"t": 1.70, "title": "Example 3: h(x) = 6/x^2 - 4/x^3"},
+    {"t": 21.86, "title": "Rewriting with 1/x^n = x^-n"},
+    {"t": 60.32, "title": "Applying the power rule to negative exponents"},
+    {"t": 105.62, "title": "Simplifying the derivative"},
+    {"t": 120.50, "title": "Final answer in fraction form"}
+  ],
+  "best_poster_t": 142.9
+}

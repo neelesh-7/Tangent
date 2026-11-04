@@ -1,0 +1,335 @@
+{
+ "clip_id": "IMG_7673_1_761MB",
+ "lesson": "first-principles",
+ "summary": "First Principles lesson, part 1 (Nov 3 2026). After a pre-roll and a fumbled first take (0-20.4 s), the teacher restarts with 'Let's dive right in', introduces the first-principles formula f'(x)=lim_{h->0}(f(x+h)-f(x))/h, mentions a limits/derivative video 'on the channel' (not on our site; cut candidate), and makes two points: the goal is to plug in h=0 without leaving a zero denominator (algebraic manipulation), and the f(x+h) term that confuses students (brace + sad-face doodle). Example 1: f(x)=3x^2-5x. He computes f(x+h) separately first (rewrite f(x), erase the x's, put (x+h) in brackets in each spot), expands to 3x^2+6xh+3h^2-5x-5h, substitutes into the limit, distributes -f(x) as -3x^2+5x, cancels, divides one h from each term, writes lim(6x+3h-5), explains why brackets are needed after lim, then lets h->0 to get 6x-5. All arithmetic on the board is correct. One self-corrected verbal slip at 355-357 s (cut candidate). The clip ends right after 'And that is our answer for the first one.' Example 2 (sqrt(2x-1), pre-written top right) continues in IMG_7673_1018MB.",
+ "board_at_start": "Pre-written. Left: f'(x) = lim_{h->0} [f(x+h) - f(x)] / h. Top centre: f(x) = 3x^2 - 5x (the minus sits right next to the exponent and can read like '='). Top right: f(x) = sqrt(2x - 1) (Example 2, worked in IMG_7673_1018MB). The rest of the board is blank.",
+ "board_at_end": "Left: f'(x) = lim_{h->0} [f(x+h) - f(x)]/h, with a brace drawn over f(x+h) and a small sad-face doodle above it (drawn ~86-94 s). Top centre, line by line: f(x) = 3x^2 - 5x (small squiggle mark added to its right, over -5(x+h), at ~372 s) / f(x+h) = 3(x+h)^2 - 5(x+h) / = 3(x^2+2xh+h^2) - 5x - 5h / = 3x^2 + 6xh + 3h^2 - 5x - 5h. Middle: f'(x) = lim_{h->0} [3x^2 + 6xh + 3h^2 - 5x - 5h - 3x^2 + 5x]/h with 3x^2, -5x, -3x^2, +5x crossed out / = lim_{h->0} [6xh + 3h^2 - 5h]/h with the h of 6xh crossed, the 2 of h^2 crossed and a 1 written above, the h of -5h crossed, and the denominator h crossed / = lim_{h->0} (6x + 3h - 5) with 3h slashed out / = 6x - 5. Top right f(x) = sqrt(2x-1) is untouched. Nothing is erased during the clip.",
+ "teaching_segments": [
+  {
+   "start": 20.45,
+   "end": 25.45,
+   "label": "Restarted intro: 'Let's dive right in. As we all should know, this is our first principles equation.'"
+  },
+  {
+   "start": 50.62,
+   "end": 83.8,
+   "label": "Goal: plug in h = 0, but only after algebraic manipulation so no denominator equals 0 (dividing by 0 = undefined, 'game over')"
+  },
+  {
+   "start": 83.8,
+   "end": 103.75,
+   "label": "Second point: the f(x+h) term that confuses students (brace + sad face); promise of an easy way to untangle it"
+  },
+  {
+   "start": 103.75,
+   "end": 180.25,
+   "label": "Example 1 f(x)=3x^2-5x: find f(x+h) first by replacing every x with (x+h): rewrite, erase the x's, insert (x+h); why the brackets matter"
+  },
+  {
+   "start": 180.25,
+   "end": 218.35,
+   "label": "Expand f(x+h) = 3(x^2+2xh+h^2)-5x-5h = 3x^2+6xh+3h^2-5x-5h; check that no like terms remain"
+  },
+  {
+   "start": 218.35,
+   "end": 300.3,
+   "label": "Substitute into the first-principles limit, distribute -f(x) as -3x^2+5x, cancel like terms -> lim (6xh+3h^2-5h)/h"
+  },
+  {
+   "start": 300.3,
+   "end": 336.9,
+   "label": "Still a 0 in the denominator; every term has an h so divide one h from each -> lim (6x+3h-5)"
+  },
+  {
+   "start": 336.9,
+   "end": 354.97,
+   "label": "Why brackets after lim (one fraction = one term; several terms need brackets), part 1"
+  },
+  {
+   "start": 357.25,
+   "end": 385.4,
+   "label": "Why brackets after lim, part 2 (after flub cut), with the -5(x+h) vs -5x+h analogy"
+  },
+  {
+   "start": 385.4,
+   "end": 402.1,
+   "label": "Let h -> 0: 3h -> 0, f'(x) = 6x - 5; 'that is our answer for the first one'"
+  }
+ ],
+ "cuts": [
+  {
+   "start": 0.0,
+   "end": 3.7,
+   "reason": "pre-roll",
+   "detail": "Before the first take: hands on head, turns to board, breath/exhale at 2.65-3.3 s. Silent apart from that.",
+   "confidence": "high"
+  },
+  {
+   "start": 3.7,
+   "end": 20.45,
+   "reason": "fumbled-take",
+   "detail": "Fumbled first take: 'Let's dive right in. As we all know, this is our first principles equation. If you have not seen this before, I would highly recommend checking out or do not know what's going on here, here, here. Okay, relax, relax, relax.' then a reset (hands over face, arms up) and an exhale 19.80-20.40. The clean restart 'Let's dive right in' starts ~20.52 s (Whisper says 20.34, but the audio shows the word onset at ~20.52). The cut ends in silence at 20.45.",
+   "confidence": "high"
+  },
+  {
+   "start": 25.45,
+   "end": 50.62,
+   "reason": "reference-to-missing-content",
+   "detail": "'If you have not seen this before or don't have any idea what's going on here, I would highly recommend first checking out my limits and the derivative video on the channel. It gives an intuitive basis ... how this equation was derived. It also covers ... Isaac Newton or Leibniz understood the concepts of taking the derivative.' Our site has no such video. Both boundaries sit in clean silence (end of 'equation.' 25.40; 'Either way' starts 50.70). After the cut the line reads '...this is our first principles equation. Either way, I don't want to bore you with all the details today. I just want to highlight two important things.' Alternative: end at 52.27 (60 ms dip before 'I just want to highlight') to also drop 'Either way... today.', but that boundary is tight. If the site gets a limits lesson, keep the block and link to it instead.",
+   "confidence": "medium"
+  },
+  {
+   "start": 354.97,
+   "end": 357.25,
+   "reason": "flub",
+   "detail": "Self-correction: '...it looks like we're applying our [H equals zero, or sorry, H goes] limit as H goes to zero to just one term.' Cutting the bracketed words leaves '...applying our limit as H goes to zero to just one term.' The boundaries sit in short (~50 ms) dips inside continuous speech (after 'our' 354.95-355.00; before 'limit' 357.10-357.25). The teacher is mid-gesture, so use a 2-3 frame audio crossfade and check the jump cut. Keep the original if it sounds jarring.",
+   "confidence": "medium"
+  },
+  {
+   "start": 402.1,
+   "end": 403.255,
+   "reason": "post-roll",
+   "detail": "Silence after 'And that is our answer for the first one.' (speech ends 401.72). The clip ends at 403.255. This leaves a 0.4 s tail. The next part (Example 2) is IMG_7673_1018MB.",
+   "confidence": "high"
+  }
+ ],
+ "speedups": [],
+ "examples": [
+  {
+   "title": "Example 1: derivative of f(x) = 3x^2 - 5x from first principles",
+   "start": 103.75,
+   "end": 401.75,
+   "problem_latex": "f(x) = 3x^2 - 5x",
+   "final_answer_latex": "f'(x) = 6x - 5",
+   "method_steps": [
+    {
+     "t": 103.86,
+     "action": "Introduces the first example from the pre-written line: 'Here we have f of x equals 3x squared minus 5x.'",
+     "latex": "f(x) = 3x^2 - 5x"
+    },
+    {
+     "t": 110.74,
+     "action": "Before using the formula, computes f(x+h) on its own first, because then he can 'just plug both of these into our equation, divide them by h, and just have one or two more steps'. Writes 'f(x+h) =' under f(x).",
+     "latex": "f(x+h) ="
+    },
+    {
+     "t": 127.64,
+     "action": "States the substitution rule: every time there is an x, take it out and input (x+h). Anything applied to the x (a factor, a square, a negative) is also applied to x+h.",
+     "latex": "x \\;\\to\\; (x+h)"
+    },
+    {
+     "t": 149.08,
+     "action": "Visual trick, part 1: rewrites the function again, spaced out, after f(x+h) =.",
+     "latex": "f(x+h) = 3x^2 - 5x"
+    },
+    {
+     "t": 158.49,
+     "action": "Visual trick, part 2: erases the x's, leaving the gaps.",
+     "latex": "f(x+h) = 3(\\;\\;)^2 - 5(\\;\\;)"
+    },
+    {
+     "t": 163.44,
+     "action": "Visual trick, part 3: puts 'bracket x plus h closed bracket' in both spots.",
+     "latex": "f(x+h) = 3(x+h)^2 - 5(x+h)"
+    },
+    {
+     "t": 170.36,
+     "action": "Explains the brackets: they make the factor or the power apply to both terms. Without a bracket it would apply to only one of them.",
+     "latex": "3(x+h)^2 \\ne 3x+h^2"
+    },
+    {
+     "t": 180.34,
+     "action": "Expands: squares the binomial and distributes the -5 in the same line ('3 times x squared plus 2xh plus h squared, minus 5x minus 5h').",
+     "latex": "= 3(x^2 + 2xh + h^2) - 5x - 5h"
+    },
+    {
+     "t": 196.92,
+     "action": "Expands the 3 into the bracket.",
+     "latex": "= 3x^2 + 6xh + 3h^2 - 5x - 5h"
+    },
+    {
+     "t": 209.75,
+     "action": "Checks for like terms: none are left, since 'every single one of these terms is a different combination of variables', so this step is done.",
+     "latex": "f(x+h) = 3x^2 + 6xh + 3h^2 - 5x - 5h"
+    },
+    {
+     "t": 218.7,
+     "action": "Plugs into the first-principles formula: writes f'(x) = lim_{h->0}, then copies f(x+h) into the numerator over a long fraction bar, leaving room for -f(x).",
+     "latex": "f'(x) = \\lim_{h\\to 0} \\frac{3x^2 + 6xh + 3h^2 - 5x - 5h \\;\\cdots}{\\;}"
+    },
+    {
+     "t": 247.72,
+     "action": "Subtracts f(x). 'Negative f of x just means we're gonna apply a negative to both of these terms': -(3x^2) = -3x^2 and -(-5x) = +5x ('two negatives equal a positive'). He writes these directly, with no bracket line.",
+     "latex": "\\cdots - 3x^2 + 5x"
+    },
+    {
+     "t": 272.02,
+     "action": "'And this is all over h': writes h in the denominator.",
+     "latex": "f'(x) = \\lim_{h\\to 0} \\frac{3x^2 + 6xh + 3h^2 - 5x - 5h - 3x^2 + 5x}{h}"
+    },
+    {
+     "t": 276.6,
+     "action": "Cancels like terms by crossing them out: +3x^2 with -3x^2, and -5x with +5x.",
+     "latex": "\\lim_{h\\to 0} \\frac{\\cancel{3x^2} + 6xh + 3h^2 \\cancel{- 5x} - 5h \\cancel{- 3x^2} \\cancel{+ 5x}}{h}"
+    },
+    {
+     "t": 286.7,
+     "action": "Simplifies after removing the crossed-out terms.",
+     "latex": "= \\lim_{h\\to 0} \\frac{6xh + 3h^2 - 5h}{h}"
+    },
+    {
+     "t": 300.4,
+     "action": "Points out that h = 0 still can't be substituted, because a 0 in the denominator would make the whole thing undefined.",
+     "latex": "\\frac{\\cdots}{0} \\;\\text{undefined}"
+    },
+    {
+     "t": 309.64,
+     "action": "'Luckily we have an h in every term', so he divides one h out of each term: crosses the h in 6xh, crosses the 2 on h^2 and writes 1 (h^2 -> h), crosses the h in -5h, and crosses the h in the denominator.",
+     "latex": "= \\lim_{h\\to 0} \\frac{6x\\cancel{h} + 3h^{\\cancel{2}\\,1} - 5\\cancel{h}}{\\cancel{h}}"
+    },
+    {
+     "t": 325.12,
+     "action": "Writes the result with brackets after the limit.",
+     "latex": "= \\lim_{h\\to 0} (6x + 3h - 5)"
+    },
+    {
+     "t": 337.61,
+     "action": "Explains the brackets: a single fraction counts as one term, but with three terms and no brackets the limit would look like it applies only to the first term. Same logic as -5(x+h) vs -5x+h.",
+     "latex": "\\lim_{h\\to 0}(6x+3h-5) \\;\\text{vs}\\; \\lim_{h\\to 0}6x+3h-5"
+    },
+    {
+     "t": 386.57,
+     "action": "With no h left in the denominator, sends h to 0: 3h becomes 3 times 0, which is gone (slashes out 3h).",
+     "latex": "= \\lim_{h\\to 0} (6x + \\cancel{3h} - 5)"
+    },
+    {
+     "t": 394.73,
+     "action": "Writes the final answer: 'we'll be left with 6x minus 5. And that is our answer for the first one.'",
+     "latex": "= 6x - 5"
+    }
+   ],
+   "board_errors": "none (all board arithmetic checked and correct: 3(x+h)^2-5(x+h) = 3x^2+6xh+3h^2-5x-5h; minus f(x) leaves 6xh+3h^2-5h; dividing by h gives 6x+3h-5, which tends to 6x-5). Notes: (1) the minus sign in the pre-written 'f(x)=3x^2-5x' sits next to the exponent and can read like '3x^2=5x'; (2) the final line is written as '= 6x - 5' without restating f'(x); (3) -f(x) is distributed mentally and written straight as '-3x^2+5x'. Verbal slips: 'in both of those plots' (167.9 s, means 'spots'); 'we can expand this guy a little bit more' (246 s, means 'continue the numerator'); 'becomes from h squared to just one' (321 s, means h^2 becomes h^1; the board shows the 2 crossed out with a 1 above it); 'applying our H equals zero, or sorry, H goes, limit as H goes to zero' (355-357 s, self-corrected, cut candidate); 'this will becomes 3 times 0' (392 s, grammar only).",
+   "verified_against_board": true
+  }
+ ],
+ "concepts": [
+  {
+   "t": 23.38,
+   "idea": "First principles definition of the derivative: f'(x) = lim_{h->0} [f(x+h) - f(x)] / h."
+  },
+  {
+   "t": 54.72,
+   "idea": "The goal is to plug in h = 0, but first manipulate the expression algebraically so that no denominator equals 0."
+  },
+  {
+   "t": 71.48,
+   "idea": "A zero denominator means dividing by 0, which is undefined: 'that's game over'."
+  },
+  {
+   "t": 84.0,
+   "idea": "The f(x+h) term is the part students find most confusing, so untangle it on its own."
+  },
+  {
+   "t": 110.74,
+   "idea": "Tip: compute f(x+h) separately before writing the limit. Then plug f(x+h) and f(x) into the formula, divide by h, and you are one or two steps from the answer."
+  },
+  {
+   "t": 127.64,
+   "idea": "Rule for f(x+h): every x is taken out and replaced by (x+h). Anything applied to x (a coefficient, a square, a negative) is applied to the whole x+h."
+  },
+  {
+   "t": 149.08,
+   "idea": "Visual trick: rewrite f(x), erase every x, and write (x+h) in brackets in each empty spot."
+  },
+  {
+   "t": 170.36,
+   "idea": "Common mistake: leaving out the brackets. They make the coefficient or exponent apply to both x and h, e.g. 3(x+h)^2, not 3x+h^2."
+  },
+  {
+   "t": 180.34,
+   "idea": "Expand next: (x+h)^2 = x^2 + 2xh + h^2, then distribute the coefficients."
+  },
+  {
+   "t": 209.75,
+   "idea": "f(x+h) is fully simplified when no like terms remain (every term is a different combination of variables)."
+  },
+  {
+   "t": 247.72,
+   "idea": "Common sign mistake: -f(x) puts a negative on every term of f(x), so -(3x^2) = -3x^2 and -(-5x) = +5x (two negatives make a positive)."
+  },
+  {
+   "t": 276.82,
+   "idea": "After substituting, the original f(x) terms always cancel with their negatives (here 3x^2 with -3x^2 and -5x with +5x)."
+  },
+  {
+   "t": 300.66,
+   "idea": "Even after cancelling, you cannot substitute h = 0 while h is still in the denominator."
+  },
+  {
+   "t": 309.64,
+   "idea": "Since every numerator term contains h, divide one h out of each term (h^2 becomes h) and cancel the h in the denominator."
+  },
+  {
+   "t": 337.61,
+   "idea": "Notation: a single fraction after lim counts as one term. Once it splits into several terms, put them in brackets so the limit clearly applies to all of them."
+  },
+  {
+   "t": 367.43,
+   "idea": "Bracket analogy: -5(x+h) multiplies both terms, while -5x+h looks like the -5 multiplies only the first term. The limit works the same way."
+  },
+  {
+   "t": 386.57,
+   "idea": "Once no h remains in the denominator, let h -> 0: every term containing h (here 3h) becomes 0."
+  },
+  {
+   "t": 396.43,
+   "idea": "Result: the derivative of 3x^2 - 5x is 6x - 5."
+  }
+ ],
+ "references_to_missing_content": [
+  "31.76-34.82 s: 'I would highly recommend first checking out my limits and the derivative video on the channel'. The sentences after it (35.30-49.60 s) describe that video: an intuitive basis, how the equation was derived, and how Newton and Leibniz understood derivatives. No such video is in our footage or on the site (cut candidate 25.45-50.62, medium)."
+ ],
+ "reshoot_notes": [
+  "Optional re-record: a one-line bridge for the intro if the 'limits and the derivative video on the channel' reference (25.45-50.62) is cut, or point it to Tangent's own limits lesson if one is made.",
+  "Framing: from about 0:25 to 1:20 he stands at the far left edge of the frame, and his head partly covers the formula he is talking about. Around 65-67 s he steps almost fully out of frame while still talking. The audio is fine. Consider a punch-in or an on-screen copy of the formula.",
+  "Legibility: the f(x+h) expansion lines at the top centre are written small and will be hard to read on a phone. Consider zoom-ins or a caption overlay of 3(x+h)^2 - 5(x+h) = 3x^2 + 6xh + 3h^2 - 5x - 5h. The pre-written minus in 'f(x)=3x^2-5x' looks like '='.",
+  "Wording: 'becomes from h squared to just one' (~321 s) is imprecise; an on-screen note 'h^2 / h = h' would help. 'In both of those plots' (~168 s) means 'spots'.",
+  "The flub cut at 354.97-357.25 is a mid-sentence jump cut with tight boundaries. If it sounds unnatural, keep the self-correction; it is harmless.",
+  "No board errors need fixing."
+ ],
+ "chapter_marks": [
+  {
+   "t": 20.45,
+   "title": "The first principles formula"
+  },
+  {
+   "t": 54.6,
+   "title": "The goal: never divide by zero"
+  },
+  {
+   "t": 83.8,
+   "title": "Untangling the f(x+h) term"
+  },
+  {
+   "t": 103.75,
+   "title": "Example 1: f(x) = 3x^2 - 5x, finding f(x+h)"
+  },
+  {
+   "t": 218.35,
+   "title": "Substituting into the limit and cancelling"
+  },
+  {
+   "t": 300.3,
+   "title": "Dividing every term by h"
+  },
+  {
+   "t": 336.9,
+   "title": "Why brackets after the limit"
+  },
+  {
+   "t": 385.4,
+   "title": "Letting h -> 0: f'(x) = 6x - 5"
+  }
+ ],
+ "best_poster_t": 401.0
+}

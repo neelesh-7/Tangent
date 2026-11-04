@@ -1,0 +1,12 @@
+/*
+ * KaTeX's stylesheet is unlayered, so Tailwind utilities (in @layer) can't
+ * override it. Tweaks to KaTeX output live here instead.
+ */
+
+/* Left-aligned display math (worked-solution steps). */
+.tg-tex-left > .katex-display {
+  margin: 0.375rem 0;
+}
+.tg-tex-left > .katex-display > .katex {
+  text-align: left;
+}

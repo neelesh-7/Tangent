@@ -16,3 +16,8 @@ reports/
 highschool calc videos/
 *.MOV
 *.mov
+media/scratch/
+media/previews/
+__pycache__/
+*.pyc
+*.wav

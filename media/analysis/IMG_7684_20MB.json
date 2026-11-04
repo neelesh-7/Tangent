@@ -1,0 +1,62 @@
+{
+ "clip_id": "IMG_7684_20MB",
+ "lesson": "product-and-quotient-intro",
+ "summary": "Intro for the Product & Quotient Rule lesson (11.7 s): 'Bismillahirrahmanirrahim. Welcome back calculus students. Today we're going to be taking derivatives using the product and quotient rule. Let's get right into it.' The audio puts speech at 3.50-11.56. transcript.json has the first word wrong: it really runs 3.50-5.11, not 5.04-5.52. Pre-roll 0-3.30: he is at the board with his back to camera, a marker click at 0.30, then he walks to his mark touching his glasses and settles. Our footage has only a quotient-rule example (IMG_7685, which refers back to a missing product-rule example), so cut 9.13->9.72 to remove exactly 'product and'. He then says '...derivatives using the quotient rule.' Both edges sit in stop-closure silences: 9.10-9.25 before 'product' and 9.68-9.80 before 'quotient', both -58 to -79 dB. Whisper re-transcription of the spliced audio reads 'using the quotient rule.' with p 0.83-0.99. The picture barely jumps because he is pointing at the quotient formula at 9.10 and at 9.75. Fallback, greeting only: 3.30-6.81 + 10.80-11.69 = 'Bismillahirrahmanirrahim. Welcome back calculus students. Let's get right into it.' It transcribes cleanly too, but 6.81 sits at an s->t join with no real pause, and he jumps from looking at the board to pointing at the camera. The file ends 0.13 s after 'it.', so there is no tail. No worked example.",
+ "board_at_start": "Title: 'Derivatives Using Product & Quotient Rule'. Below: (f·g)' = f'g + fg'  &  (f/g)' = (f'g - fg')/g^2, i.e. (f\\cdot g)'=f'g+fg' \\;\\&\\; \\left(\\frac{f}{g}\\right)'=\\frac{f'g-fg'}{g^2}. Rest of the board blank. Both formulas are correct. The board is complete by ~1.2 s (0-1 s he stands at the board with his back to camera) and unchanged after.",
+ "board_at_end": "Title: 'Derivatives Using Product & Quotient Rule'. Below: (f·g)' = f'g + fg'  &  (f/g)' = (f'g - fg')/g^2, i.e. (f\\cdot g)'=f'g+fg' \\;\\&\\; \\left(\\frac{f}{g}\\right)'=\\frac{f'g-fg'}{g^2}. Rest of the board blank. Both formulas are correct. The board is complete by ~1.2 s (0-1 s he stands at the board with his back to camera) and unchanged after.",
+ "teaching_segments": [
+  {
+   "start": 3.3,
+   "end": 9.13,
+   "label": "Greeting: 'Bismillahirrahmanirrahim. Welcome back calculus students. Today we're going to be taking derivatives using the'"
+  },
+  {
+   "start": 9.72,
+   "end": 11.69,
+   "label": "'quotient rule. Let's get right into it.' (points at the quotient formula)"
+  }
+ ],
+ "cuts": [
+  {
+   "start": 0.0,
+   "end": 3.3,
+   "reason": "pre-roll",
+   "detail": "Back to camera at the board (0-1 s, marker click 0.30), walks to his mark touching his glasses (1.0-2.5), settles. Speech onset 3.50 (audio).",
+   "confidence": "high"
+  },
+  {
+   "start": 9.13,
+   "end": 9.72,
+   "reason": "reference-to-missing-content",
+   "detail": "Removes 'product and' so the line reads 'using the quotient rule'. The product rule is not taught anywhere in our footage. Cut points are inside the silent closures before 'product' (9.10-9.25) and before 'quotient' (9.68-9.80), and the spliced audio was verified by re-transcription. Restore if a product-rule example is recorded later. Alternative greeting-only trim: cut 6.81-10.80 instead (keep 3.30-6.81 + 10.80-11.69), but that join has no real pause and a big visual jump.",
+   "confidence": "medium"
+  }
+ ],
+ "speedups": [],
+ "examples": [],
+ "concepts": [
+  {
+   "t": 6.83,
+   "idea": "Lesson topic stated: derivatives using the product and quotient rule. Board shows the product rule (f\\cdot g)'=f'g+fg'."
+  },
+  {
+   "t": 9.12,
+   "idea": "Quotient rule on the board: \\left(\\frac{f}{g}\\right)'=\\frac{f'g-fg'}{g^2}. He points at it while saying 'quotient rule'."
+  }
+ ],
+ "references_to_missing_content": [
+  "9.13-9.72 'product and' in '...derivatives using the product and quotient rule'. The intro promises the product rule, but the only follow-on footage (IMG_7685) is a quotient-rule example that itself refers back to a product-rule example we don't have. The board also shows the product-rule formula."
+ ],
+ "reshoot_notes": [
+  "No product-rule example exists in the footage, even though the intro and board title promise one. Either record one (then restore 9.13-9.72) or keep the 'product and' cut. The board still shows (f·g)'=f'g+fg' and the 'Product & Quotient Rule' title, which is acceptable as reference.",
+  "transcript.json mistimes the opening: 'Bismillahirrahmanirrahim' is really 3.50-5.11 and 'Welcome' starts ~5.22 (Whisper says 5.04/5.52). IN 3.30 is safe either way.",
+  "The file ends only 0.13 s after the last word ('it.' ends 11.56, video ends 11.70), so there is no tail room. Cut or dissolve straight into the example."
+ ],
+ "chapter_marks": [
+  {
+   "t": 3.3,
+   "title": "Intro: Product & Quotient Rule"
+  }
+ ],
+ "best_poster_t": 7.5
+}

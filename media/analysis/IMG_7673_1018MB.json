@@ -1,0 +1,360 @@
+{
+ "clip_id": "IMG_7673_1018MB",
+ "lesson": "first-principles",
+ "summary": "First Principles, Example 2 (continues IMG_7673_1_761MB): he finds f'(x) for f(x)=sqrt(2x-1) from first principles. He writes f(x+h) first, expands it inside the root, then substitutes into the limit. He explains why terms under a root can't be collected (sqrt(a+b) is not sqrt(a)+sqrt(b)) and introduces multiplying by the conjugate as multiplying by 1 (4/4=5/5=x/x). He builds the conjugate by flipping the middle sign, multiplies to get a difference of squares over h times the conjugate, cancels 2x and -1 to get 2h, then cancels h. He explains why h->0 can only be applied now, substitutes h=0, and simplifies 2/(2sqrt(2x-1)) to 1/sqrt(2x-1). A full spoken recap and a sign-off follow. The final board is correct; the only board slip (5/6 written for 5/5) is fixed on camera. Cuts: pre-roll, the opening 'I ran out of space' remark, two plugs for a conjugate video on 'the channel', two stutters, the 5/6 flub and post-roll. One ~11 s silent writing stretch (5:27-5:38) can be sped up.",
+ "board_at_start": "Left: f'(x) = lim_{h->0} [f(x+h) - f(x)] / h, with a small doodled face and a squiggle above f(x+h) (left over from Example 1). Top centre: f(x) = sqrt(2x - 1). The rest of the board is blank (his earlier attempt at Example 2 has been erased).",
+ "board_at_end": "Left: f'(x) = lim_{h->0} [f(x+h)-f(x)]/h (with doodle). Centre column, top to bottom: f(x) = sqrt(2x-1); f(x+h) = sqrt(2(x+h)-1); = sqrt(2x+2h-1); f'(x) = lim_{h->0} [sqrt(2x+2h-1) - sqrt(2x-1)]/h  x  [sqrt(2x+2h-1) + sqrt(2x-1)]/[sqrt(2x+2h-1) + sqrt(2x-1)]; = lim_{h->0} [(sqrt(2x+2h-1))^2 - (sqrt(2x-1))^2] / [h(sqrt(2x+2h-1) + sqrt(2x-1))]; = lim_{h->0} [2x+2h-1 - (2x-1)] / [h(sqrt(2x+2h-1)+sqrt(2x-1))] (2x, -1 and (2x-1) crossed out); = lim_{h->0} 2h / [h(sqrt(2x+2h-1)+sqrt(2x-1))] (h's crossed out), with a curved arrow to the right column. Right column: = lim_{h->0} 2/[sqrt(2x+2h-1) + sqrt(2x-1)]; = 2/[sqrt(2x+2(0)-1) + sqrt(2x-1)]; = 2/(2 sqrt(2x-1)) (2s crossed out); = 1/sqrt(2x-1), double-underlined.",
+ "teaching_segments": [
+  {
+   "start": 9.45,
+   "end": 67.3,
+   "label": "Example 2 setup: write f(x+h)=sqrt(2(x+h)-1)=sqrt(2x+2h-1) and substitute into the first-principles limit"
+  },
+  {
+   "start": 67.3,
+   "end": 118.55,
+   "label": "Why like terms can't be collected under a root (sqrt(2x+2h-1) is not sqrt(2x)+sqrt(2h)-sqrt(1)); reach for the conjugate tool"
+  },
+  {
+   "start": 123.3,
+   "end": 138.62,
+   "label": "What a conjugate is: multiplying by a fraction equal to 1 (4/4 = 1)"
+  },
+  {
+   "start": 141.32,
+   "end": 152.95,
+   "label": "5/5 = x/x = 1; multiply by a factor that breaks up the numerator"
+  },
+  {
+   "start": 153.75,
+   "end": 197.5,
+   "label": "Form the conjugate: same two terms, flip the middle sign, same expression on top and bottom"
+  },
+  {
+   "start": 197.5,
+   "end": 248.2,
+   "label": "Multiply: first term squared minus second term squared, over h times the conjugate"
+  },
+  {
+   "start": 259.2,
+   "end": 301.5,
+   "label": "Why the middle terms vanish; squaring a root removes it, giving 2x+2h-1-(2x-1)"
+  },
+  {
+   "start": 301.5,
+   "end": 368.6,
+   "label": "Cancel 2x and -1 to get 2h, cancel h, continue top-right with lim 2/(...) (contains silent writing 326.85-338.25 to speed up)"
+  },
+  {
+   "start": 368.6,
+   "end": 405.3,
+   "label": "Why h->0 can be applied now (no lone h factor left in the denominator)"
+  },
+  {
+   "start": 406.45,
+   "end": 455.5,
+   "label": "Substitute h=0, combine the two identical roots, reduce: 1/sqrt(2x-1)"
+  },
+  {
+   "start": 455.5,
+   "end": 533.6,
+   "label": "Recap of every step; double-underlines the final answer"
+  },
+  {
+   "start": 533.6,
+   "end": 537.85,
+   "label": "Turns to camera and signs off ('Thank you very much and I'll see you in the next one')"
+  }
+ ],
+ "cuts": [
+  {
+   "start": 0.0,
+   "end": 3.1,
+   "reason": "pre-roll",
+   "detail": "A throwaway 'Okay.' (0.30-0.76) and settling before he starts. Real speech begins at 3.40 ('Unfortunately...'). The cut ends in silence (3.0-3.3 s).",
+   "confidence": "high"
+  },
+  {
+   "start": 3.1,
+   "end": 9.45,
+   "reason": "reference-to-missing-content",
+   "detail": "'Unfortunately, I was doing the second example, but I ran out of space. So we're going to instead move to the middle and solve it together.' (3.40-9.12). Refers to an earlier, erased attempt that isn't in our footage. The cut ends in silence (9.15-10.0), so the edit resumes cleanly at 10.05 with 'Just like our first example, I want to first start by finding our f(x+h)...'. If kept, start the clip at 3.10 instead.",
+   "confidence": "medium"
+  },
+  {
+   "start": 118.55,
+   "end": 123.3,
+   "reason": "reference-to-missing-content",
+   "detail": "'what a conjugate is, I actually made also another video on this in the channel, but' (118.70-123.15). That conjugate video doesn't exist on Tangent. Both edges sit in silence (117.95-118.65 and 123.20-123.32). The joined line reads: '...and it's called multiplying by a conjugate. A simplified explanation just for our application here, a conjugate is when you multiply by a fraction...'",
+   "confidence": "medium"
+  },
+  {
+   "start": 138.62,
+   "end": 141.32,
+   "reason": "flub",
+   "detail": "While writing the 4/4 = 5/5 example he says '5 over 5' but writes a 6 in the denominator, pauses, says 'oops, not 5 over 6', wipes the 6 with his hand and rewrites 5. The cut keeps '4 over 4 equals 1 | 5 over 5 equals 1' (138.42 / 141.40), with both edges in micro-gaps. Visually it's a small jump from '4/4 =' to him finishing '5/5'. This scratch work is erased about 10 s later.",
+   "confidence": "medium"
+  },
+  {
+   "start": 152.95,
+   "end": 153.75,
+   "reason": "flub",
+   "detail": "Stutter: 'helps break up our ... our numerator'. Removes the first 'our' (153.05-153.40) and the pause after it, keeping 'break up | our numerator'. Both edges are in silence. Tiny; optional.",
+   "confidence": "low"
+  },
+  {
+   "start": 248.2,
+   "end": 259.2,
+   "reason": "reference-to-missing-content",
+   "detail": "'If you're confused on how we got this expansion, we can go through it in my conjugate video, my conjugate tool video for mathematics.' (248.70-258.35). That video isn't on the site. Both edges sit in silence (247.55-248.65 and 258.40-259.30). The joined line reads: '...plus the square root of 2x minus 1, okay? | But this is always the formula that's going to be...'",
+   "confidence": "medium"
+  },
+  {
+   "start": 405.3,
+   "end": 406.45,
+   "reason": "flub",
+   "detail": "Stutter: 'because it's not going to zero, we can, we can, we can plug it in here'. Keeps the first 'we can' (404.50-405.05), cuts the two repeats (405.45-406.32) and a head scratch, and resumes at 'plug it in here' (406.50). Both edges are in silence or a micro-gap.",
+   "confidence": "medium"
+  },
+  {
+   "start": 537.85,
+   "end": 538.83,
+   "reason": "post-roll",
+   "detail": "The sign-off ends at 537.38 ('...see you in the next one'). At 538.0 he puts both hands on his head (out of character) until the clip ends. The cut keeps about 0.45 s of tail.",
+   "confidence": "high"
+  }
+ ],
+ "speedups": [
+  {
+   "start": 326.85,
+   "end": 338.25,
+   "speed": 2.0
+  }
+ ],
+ "examples": [
+  {
+   "title": "First Principles Example 2: f(x) = sqrt(2x - 1) (conjugate method)",
+   "start": 9.45,
+   "end": 455.4,
+   "problem_latex": "\\text{Use first principles to find } f'(x) \\text{ for } f(x)=\\sqrt{2x-1}",
+   "final_answer_latex": "f'(x)=\\frac{1}{\\sqrt{2x-1}}",
+   "method_steps": [
+    {
+     "t": 10.05,
+     "action": "States the plan, same as Example 1: first find f(x+h), 'because once we do that, we can plug both of these into our first principles equation'. f(x) and the formula are already on the board.",
+     "latex": "f(x)=\\sqrt{2x-1},\\qquad f'(x)=\\lim_{h\\to0}\\frac{f(x+h)-f(x)}{h}"
+    },
+    {
+     "t": 19.95,
+     "action": "Builds f(x+h): 'put in that 2x minus 1 and remove that x and instead input our x plus h'. Writes it with (x+h) in brackets inside the root.",
+     "latex": "f(x+h)=\\sqrt{2(x+h)-1}"
+    },
+    {
+     "t": 30.39,
+     "action": "'Here we can expand once': distributes the 2 inside the root. 'Now we have both of our terms fully expanded.'",
+     "latex": "f(x+h)=\\sqrt{2x+2h-1}"
+    },
+    {
+     "t": 45.71,
+     "action": "Plugs both into the first-principles equation: f(x+h) minus f(x), 'all divided by h'.",
+     "latex": "f'(x)=\\lim_{h\\to0}\\frac{\\sqrt{2x+2h-1}-\\sqrt{2x-1}}{h}"
+    },
+    {
+     "t": 67.63,
+     "action": "Says the 'next logical step would be to collect our like terms', but they are under square roots ('brackets over them'), so we can't simplify yet. Writes the root rule on the right (erased at about 105 s): a root does not split over + and -.",
+     "latex": "\\sqrt{2x+2h-1}\\neq\\sqrt{2x}+\\sqrt{2h}-\\sqrt{1}"
+    },
+    {
+     "t": 104.04,
+     "action": "'Pull a tool from our mathematical toolbox', which is 'almost always used when you're dealing with square roots and fractions': multiplying by a conjugate.",
+     "latex": "\\text{multiply by the conjugate}"
+    },
+    {
+     "t": 123.35,
+     "action": "Simplified definition: multiplying by a fraction with the same numerator and denominator, so it equals 1. Writes 4/4 = 5/5 = x/x as examples (erased at about 150 s). The point is to 'break up our numerator so we can simplify'.",
+     "latex": "\\frac{4}{4}=\\frac{5}{5}=\\frac{x}{x}=1"
+    },
+    {
+     "t": 162.75,
+     "action": "Builds the conjugate: 'keep the same two terms but change the sign in the middle' (minus becomes plus). 'Whatever's in the numerator, we got to put in the denominator' so it equals 1. Writes it beside the limit with a multiplication sign.",
+     "latex": "f'(x)=\\lim_{h\\to0}\\frac{\\sqrt{2x+2h-1}-\\sqrt{2x-1}}{h}\\times\\frac{\\sqrt{2x+2h-1}+\\sqrt{2x-1}}{\\sqrt{2x+2h-1}+\\sqrt{2x-1}}"
+    },
+    {
+     "t": 199.64,
+     "action": "Multiplies: it will 'break up super easily' and we're 'left with the first term squared minus the second term squared'. In the denominator he writes 'our h multiplied by what was in the denominator on that side' and leaves it unexpanded.",
+     "latex": "=\\lim_{h\\to0}\\frac{\\left(\\sqrt{2x+2h-1}\\right)^2-\\left(\\sqrt{2x-1}\\right)^2}{h\\left(\\sqrt{2x+2h-1}+\\sqrt{2x-1}\\right)}"
+    },
+    {
+     "t": 259.35,
+     "action": "Justifies the pattern: always the first number squared and the second number squared, with 'that middle one eliminated because we had a negative and a positive'.",
+     "latex": "(a-b)(a+b)=a^2-b^2"
+    },
+    {
+     "t": 271.51,
+     "action": "Squaring a square root removes the root ('that 2 will cancel out'). Keeps the subtracted term in brackets.",
+     "latex": "=\\lim_{h\\to0}\\frac{2x+2h-1-(2x-1)}{h\\left(\\sqrt{2x+2h-1}+\\sqrt{2x-1}\\right)}"
+    },
+    {
+     "t": 301.99,
+     "action": "Applies the negative: 2x and -2x cancel. For the -1: 'negative times negative, which will be positive 1', so -1 and +1 cancel. Crosses them out on the board.",
+     "latex": "2x+2h-1-2x+1=2h"
+    },
+    {
+     "t": 315.79,
+     "action": "Writes the simplified limit: '2h all over h times this huge middle guy'.",
+     "latex": "=\\lim_{h\\to0}\\frac{2h}{h\\left(\\sqrt{2x+2h-1}+\\sqrt{2x-1}\\right)}"
+    },
+    {
+     "t": 338.63,
+     "action": "'We have an h in the denominator that can be factored out and we have one in the numerator, so we can divide these two': crosses out both h's. Says 'I'm gonna move this guy up here', draws an arrow and continues in the top-right column.",
+     "latex": "=\\lim_{h\\to0}\\frac{2}{\\sqrt{2x+2h-1}+\\sqrt{2x-1}}"
+    },
+    {
+     "t": 369.35,
+     "action": "Explains why the limit can be applied now. Earlier, h = 0 made the denominator 0 times the bracket, which is 0, so the result was 'undefined, that's a no-go'. Now h only sits inside terms being added under a root, so the denominator won't go to 0.",
+     "latex": "\\lim_{h\\to0}\\left(\\sqrt{2x+2h-1}+\\sqrt{2x-1}\\right)=2\\sqrt{2x-1}\\neq0"
+    },
+    {
+     "t": 410.66,
+     "action": "Plugs in 0 for h.",
+     "latex": "=\\frac{2}{\\sqrt{2x+2(0)-1}+\\sqrt{2x-1}}"
+    },
+    {
+     "t": 425.54,
+     "action": "'This will become 0', leaving the same root twice. 'If you have two of the same thing, it's going to become 2 times' that root.",
+     "latex": "=\\frac{2}{2\\sqrt{2x-1}}"
+    },
+    {
+     "t": 444.48,
+     "action": "'These two 2s will reduce the fraction': crosses out both 2s.",
+     "latex": "=\\frac{1}{\\sqrt{2x-1}}"
+    },
+    {
+     "t": 453.58,
+     "action": "'And that is our answer.' He double-underlines it at the end of the recap (about 533 s).",
+     "latex": "f'(x)=\\frac{1}{\\sqrt{2x-1}}"
+    }
+   ],
+   "board_errors": "Board: at about 139.5 s, while writing the 4/4 = 5/5 = x/x side example, he wrote a 6 in the denominator ('5 over 6'). He said 'oops', wiped it with his hand and rewrote 5 (fixed; the side work is erased at about 150 s and the flub is in a cut). The final derivation on the board is correct, with no unfixed errors. Arithmetic checks out: (2x+2h-1)-(2x-1)=2h; 2h/h=2; at h=0 the denominator is 2sqrt(2x-1); 2/(2sqrt(2x-1))=1/sqrt(2x-1). This matches d/dx (2x-1)^{1/2} = (2x-1)^{-1/2}. Verbal slips (board is correct each time): (1) 436.1-443.8 says '2 times 2x minus 1' and '2x minus 1 plus 2x minus 1 equals 2 times 2x minus 1' when he means 2sqrt(2x-1) (drops 'square root of'). (2) 521.7-525.6 recap says 'two over two x minus one plus square root of two x minus one', dropping 'square root of' on the first term. (3) 528.8-530.6 says 'a 2 in the numerator, a 2 in the numerator reduced'; the second should be 'denominator'. (4) 322.0-324.3 Whisper hears '2h all over 2 of h'; the board shows h(...) with no 2, so he may say a stray 'two'/'to' (needs a listen-check). (5) 275.3-280.9 garbled phrasing: 'if we have a square root, that square is the same as just that square root and that 2 will cancel out' (means (sqrt(a))^2 = a).",
+   "verified_against_board": true
+  }
+ ],
+ "concepts": [
+  {
+   "t": 10.05,
+   "idea": "First-principles workflow: always find f(x+h) first, then plug f(x+h) and f(x) into f'(x) = lim_{h->0} [f(x+h)-f(x)]/h."
+  },
+  {
+   "t": 19.95,
+   "idea": "To get f(x+h), remove each x and put in (x+h) in brackets: sqrt(2(x+h)-1). Then expand inside the root: sqrt(2x+2h-1)."
+  },
+  {
+   "t": 67.63,
+   "idea": "Normally the next step is collecting like terms, but terms trapped under a square root can't be combined with terms outside it. He calls the radical bar 'brackets'."
+  },
+  {
+   "t": 82.62,
+   "idea": "Rule (common mistake): a square root does not split over addition or subtraction. sqrt(2x+2h-1) is NOT sqrt(2x)+sqrt(2h)-sqrt(1)."
+  },
+  {
+   "t": 104.04,
+   "idea": "Multiplying by the conjugate is a 'tool from our mathematical toolbox', almost always used when you're dealing with square roots and fractions."
+  },
+  {
+   "t": 123.35,
+   "idea": "Multiplying by a conjugate means multiplying by a fraction whose numerator and denominator are identical. It equals 1 (like 4/4, 5/5, x/x), so the value doesn't change."
+  },
+  {
+   "t": 162.75,
+   "idea": "Building a conjugate: keep the same two terms and change the sign in the middle (sqrt(A) - sqrt(B) becomes sqrt(A) + sqrt(B)). Put the same expression in the numerator and denominator."
+  },
+  {
+   "t": 199.64,
+   "idea": "Multiplying conjugates leaves the first term squared minus the second term squared. The middle terms cancel because one is negative and one is positive: (a-b)(a+b)=a^2-b^2."
+  },
+  {
+   "t": 228.68,
+   "idea": "Convention: in the denominator, don't multiply out. Leave it as h times the conjugate, h(sqrt(2x+2h-1)+sqrt(2x-1)), so the h can be cancelled later."
+  },
+  {
+   "t": 271.51,
+   "idea": "Squaring a square root removes the root: (sqrt(2x+2h-1))^2 = 2x+2h-1."
+  },
+  {
+   "t": 284.94,
+   "idea": "Keep the subtracted f(x) in brackets, -(2x-1). Distributing the negative gives -2x and +1 ('negative times negative is positive'), so 2x and -1 cancel."
+  },
+  {
+   "t": 338.63,
+   "idea": "Once the like terms cancel, the h left in the numerator cancels the factored h in the denominator."
+  },
+  {
+   "t": 369.35,
+   "idea": "You can only substitute h = 0 after the lone h factor is gone from the denominator. Before that, h times (...) goes to 0, giving 0 in the denominator, which is undefined ('a no-go')."
+  },
+  {
+   "t": 389.47,
+   "idea": "If h only appears inside terms being added under a square root, setting h = 0 doesn't make the denominator 0, so direct substitution works."
+  },
+  {
+   "t": 431.76,
+   "idea": "Two of the same thing: sqrt(2x-1) + sqrt(2x-1) = 2 sqrt(2x-1). Then cancel the common factor of 2 to reduce the fraction."
+  },
+  {
+   "t": 455.64,
+   "idea": "Recap of the method: (1) get f(x+h); (2) plug both into the 'OG formula'; (3) can't simplify, so multiply by the conjugate; (4) the numerator squares out and the denominator keeps h times the conjugate; (5) subtract like terms to get 2h over h(...); (6) cancel h; (7) apply h = 0; (8) combine and reduce."
+  },
+  {
+   "t": 499.97,
+   "idea": "Warning: if an extra h were still left in the denominator, h -> 0 would give undefined and you couldn't find the derivative. You must cancel h before applying the limit."
+  }
+ ],
+ "references_to_missing_content": [
+  "3.40-9.12: 'Unfortunately, I was doing the second example, but I ran out of space. So we're going to instead move to the middle and solve it together.' This refers to an earlier, erased attempt at this example that isn't in our footage.",
+  "118.70-123.15: 'what a conjugate is, I actually made also another video on this in the channel'. There is no conjugate video on Tangent.",
+  "248.70-258.35: 'If you're confused on how we got this expansion, we can go through it in my conjugate video, my conjugate tool video for mathematics.' There is no conjugate video on Tangent.",
+  "(OK, exists) 10.05 and 19.95: 'Just like our first example' refers to Example 1, f(x)=3x^2-5x, in IMG_7673_1_761MB, which is in our footage. Keep."
+ ],
+ "reshoot_notes": [
+  "Once the two conjugate-video references are cut, the only justification for the difference of squares is 'the middle one eliminated because we had a negative and a positive'. Consider a short insert or on-screen card expanding (sqrt(A)-sqrt(B))(sqrt(A)+sqrt(B)) = A - sqrt(AB) + sqrt(AB) - B = A - B, or a separate Tangent conjugate mini-lesson.",
+  "If the 'I ran out of space' opener is cut, the jump from Example 1's full board to this mostly blank board is abrupt. Consider a one-line re-recorded intro ('Example 2: f(x) = sqrt(2x - 1)') or a title card.",
+  "275.3-280.9: confusing explanation of why the square and the root cancel ('if we have a square root, that square is the same as just that square root and that 2 will cancel out'). Re-record or caption: (sqrt(a))^2 = a.",
+  "436.1-443.8: says '2 times 2x minus 1' for 2 sqrt(2x-1). 521.7-525.6 (recap): drops 'square root of' on the first term. 528.8-530.6: 'a 2 in the numerator, a 2 in the numerator' (second should be 'denominator'). The board is correct; consider captions or on-screen correction text.",
+  "322.0-324.3: Whisper hears '2h all over 2 of h', but the board shows 2h/h(...). Listen-check for a stray spoken 'two'; caption if needed.",
+  "74.7-79.8: calls the radical bars 'brackets' ('our quote-unquote like terms have brackets over them'). That's imprecise wording for students; an optional caption 'under the square root' would help.",
+  "326.85-338.25: his back blocks the board for about 11 s while he silently writes the denominator. A speedup is proposed; a reshoot isn't required.",
+  "The writing is small and the right-hand column runs close to the right edge. At 8:30-8:50 he stands half out of frame at the right edge while pointing at it. Consider zoom/crop punch-ins on the right column for legibility.",
+  "Small doodled face and squiggle above f(x+h) in the left-hand formula (left over from Example 1). Harmless, but visible all through the clip."
+ ],
+ "chapter_marks": [
+  {
+   "t": 9.45,
+   "title": "Example 2: f(x) = sqrt(2x - 1), find f(x+h)"
+  },
+  {
+   "t": 67.3,
+   "title": "Why we can't simplify yet"
+  },
+  {
+   "t": 104.0,
+   "title": "The conjugate tool"
+  },
+  {
+   "t": 197.5,
+   "title": "Multiplying by the conjugate"
+  },
+  {
+   "t": 301.5,
+   "title": "Cancelling terms and h"
+  },
+  {
+   "t": 368.6,
+   "title": "Letting h -> 0"
+  },
+  {
+   "t": 455.5,
+   "title": "Recap"
+  }
+ ],
+ "best_poster_t": 535.5
+}

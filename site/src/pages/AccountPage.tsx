@@ -1,4 +1,136 @@
-// STUB — owned by builder C (see docs/ARCHITECTURE.md)
+// /account — create/sign in (signed out) or account details + sync (signed in). Owned by builder C.
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { AccountForm } from '../components/account/AccountForm'
+import { ACCOUNT_PITCH, SIGNED_OUT_MESSAGE, successMessage } from '../components/account/copy'
+import { SyncStatusBadge } from '../components/account/SyncStatusBadge'
+import { Toaster } from '../components/account/Toaster'
+import { showToast } from '../components/account/toast'
+import { Container } from '../components/layout/Container'
+import { useDocumentTitle } from '../components/layout/useDocumentTitle'
+import { formatFullDate, formatRelative } from '../components/progress/format'
+import { ArrowRightIcon, LogOutIcon, RefreshIcon } from '../components/progress/icons'
+import { buttonClass, cardClass, cx } from '../components/progress/styles'
+import { useAccount, type AccountApi } from '../lib/progress/account'
+
 export default function AccountPage() {
-  return <div className="p-8">AccountPage</div>
+  const acct = useAccount()
+  useDocumentTitle(acct.account ? 'Account' : 'Save your progress')
+
+  return (
+    <Container size="narrow" className="pt-8 pb-16 sm:pt-12">
+      {acct.account ? <SignedIn acct={acct} /> : <SignedOut />}
+      <Toaster />
+    </Container>
+  )
+}
+
+function SignedOut() {
+  return (
+    <div className="mx-auto max-w-md">
+      <header className="motion-safe:animate-rise">
+        <h1 className="text-4xl leading-[1.05] font-extrabold text-ink sm:text-5xl">Save your progress</h1>
+        <p className="mt-3 text-lg leading-relaxed text-muted">{ACCOUNT_PITCH}</p>
+      </header>
+      <div className={cx(cardClass, 'mt-8 p-5 sm:p-6')}>
+        <AccountForm onSuccess={(mode, username) => showToast(successMessage(mode, username))} />
+      </div>
+      <p className="mt-6 text-sm text-muted">
+        You don’t need an account to use Tangent. Without one, progress is saved in this browser only.{' '}
+        <Link to="/progress" className="font-semibold text-brand-ink underline-offset-2 hover:underline">
+          See your progress
+        </Link>
+      </p>
+    </div>
+  )
+}
+
+function SignedIn({ acct }: { acct: AccountApi }) {
+  const { account, status, lastSyncedAt, signOut, syncNow } = acct
+  const [syncing, setSyncing] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
+  if (!account) return null
+
+  async function onSync() {
+    setSyncing(true)
+    try {
+      await syncNow()
+    } finally {
+      setSyncing(false)
+    }
+  }
+
+  async function onSignOut() {
+    setSigningOut(true)
+    try {
+      await signOut()
+      showToast(SIGNED_OUT_MESSAGE, 'info')
+    } finally {
+      setSigningOut(false)
+    }
+  }
+
+  const busy = syncing || status === 'syncing'
+
+  return (
+    <>
+      <header className="motion-safe:animate-rise">
+        <h1 className="text-4xl leading-[1.05] font-extrabold text-ink sm:text-5xl">Account</h1>
+        <p className="mt-3 text-lg leading-relaxed text-muted">Your progress is saved to your account and kept in sync on every device you sign in on.</p>
+      </header>
+
+      <section aria-label="Account details" className={cx(cardClass, 'mt-8 p-5 sm:p-6')}>
+        <div className="flex items-center gap-4">
+          <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-2xl bg-brand-100 font-display text-2xl font-semibold text-brand-ink">
+            {account.username.slice(0, 1).toUpperCase()}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate font-display text-2xl font-semibold text-ink">{account.username}</p>
+            {account.createdAt > 0 ? <p className="text-sm text-muted">Member since {formatFullDate(account.createdAt)}</p> : null}
+          </div>
+        </div>
+
+        <dl className="mt-6 grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
+          <div>
+            <dt className="text-xs font-semibold tracking-wide text-muted uppercase">Sync</dt>
+            <dd className="mt-1" aria-live="polite">
+              <SyncStatusBadge status={status} showLabel />
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold tracking-wide text-muted uppercase">Last synced</dt>
+            <dd className="mt-1 text-sm text-ink">{lastSyncedAt ? formatRelative(lastSyncedAt) : 'Not yet this visit'}</dd>
+          </div>
+        </dl>
+
+        {status === 'offline' ? (
+          <p className="mt-4 rounded-xl bg-warning-soft px-3 py-2.5 text-sm text-ink">
+            You’re offline. Keep going — everything is saved on this device and syncs when you’re back online.
+          </p>
+        ) : status === 'error' ? (
+          <p className="mt-4 rounded-xl bg-danger-soft px-3 py-2.5 text-sm text-ink">We couldn’t reach your account just now. Your progress is safe on this device and we’ll keep trying.</p>
+        ) : null}
+
+        <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+          <button type="button" onClick={onSync} disabled={busy || signingOut} aria-busy={busy || undefined} className={buttonClass('primary')}>
+            <RefreshIcon className={cx(busy && 'motion-safe:animate-spin')} />
+            {busy ? 'Syncing…' : 'Sync now'}
+          </button>
+          <button type="button" onClick={onSignOut} disabled={signingOut} className={buttonClass('secondary')}>
+            <LogOutIcon />
+            {signingOut ? 'Signing out…' : 'Sign out'}
+          </button>
+        </div>
+        <p className="mt-3 text-xs text-muted">Signing out keeps your progress on this device.</p>
+      </section>
+
+      <Link
+        to="/progress"
+        className={cx(cardClass, 'mt-4 flex min-h-16 items-center justify-between gap-3 px-5 py-4 font-semibold text-ink transition-colors hover:border-brand-400 hover:bg-brand-50')}
+      >
+        See my progress
+        <ArrowRightIcon className="text-brand-ink" />
+      </Link>
+    </>
+  )
 }

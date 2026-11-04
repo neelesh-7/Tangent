@@ -1,0 +1,147 @@
+{
+ "clip_id": "IMG_7674_243MB",
+ "lesson": "power-rule",
+ "summary": "Intro-only clip for the Power Rule lesson: 12 full attempts at the same ~7 s opening, plus 2 false starts, in front of a pre-written board ('Derivatives Using Power Rule', f(x)=x^n -> f'(x)=nx^(n-1)). No worked examples. Take list (speech start-end, source s): T1 12.75-19.83 (no name, 'the power rule. Let's go', hands on head after); T2 24.12-31.30 (+'Cool transition'); T3 33.31-41.27 (+'Cool transition'); false start 44.5-45.6; T4 46.50-53.12 (+'Transition'); T5 56.26-62.70; T6 65.20-70.56; false start 72.44-73.2; T7 74.19-81.09 (first one with 'my name is the teacher', hands on head after); T8 83.36-90.18 (+'Sorry again'); T9 93.81-101.41 (stumbles: 'we're going to take derivatives using the power rule, we'll be taking...'); T10 102.79-109.71 (clean); T11 111.46-118.12 (clean); T12 119.42-126.56 (clean, then 'That's good enough, I think'). NOTE: transcript.json is wrong for 44-74 s (it merges T4-T6 into one segment with stretched word times and misses both false starts); I re-transcribed that stretch with faster-whisper large-v3-turbo without VAD and checked every boundary against a 20 ms loudness envelope. PICK = T12, kept as 118.85-127.10: it is the last take and he approves it himself ('That's good enough, I think', which is cut). All words are recognised at p 0.98-1.00, the full intro (Bismillah greeting, 'Hello calculus students, my name is the teacher and today we're going to be taking derivatives using our power rule') is said with no stumble, and he looks into the lens the whole time apart from a deliberate glance at the board as he points to it. It starts from a still pose at centre (118.85, just before his breath-in) and ends with him stepping right and pointing at the now fully visible formula, then holding a beat on camera (126.6-127.1). RUNNER-UP = T11 (about 111.0-118.30): just as fluent, but his eyes drift upward during the Bismillah (111.8-113.2), and he starts walking back to centre about 0.1 s after 'rule', so there is almost no hold at the end. Third choice = T10 (about 102.4-110.3): clean, but it starts mid-gesture right after T9's aborted ending. In the rejected T2-T4 he says 'Cool transition' after the intro, so he probably wanted a transition effect into the examples (IMG_7676_439MB, which opens with 'So let's dive right into some of the examples').",
+ "board_at_start": "Pre-written before recording: title 'Derivative Using' (missing the 's') / 'Power Rule'; below it f(x) = x^n -> f'(x) = nx^{n-1}. Teacher is off-camera at 0 s. He walks in at ~3 s and adds the 's' to make 'Derivatives' (~4-8 s), then goes to his mark (9-12 s).",
+ "board_at_end": "Derivatives Using / Power Rule / f(x) = x^n -> f'(x) = nx^{n-1} (unchanged from ~8 s to the end, nothing erased).",
+ "teaching_segments": [
+  {
+   "start": 118.85,
+   "end": 127.1,
+   "label": "Intro, best take (T12 of 12): 'Bismillah, alhamdulillah, salatu wassalamu ala rasulullah. Hello calculus students, my name is the teacher and today we're going to be taking derivatives using our power rule' - steps right and points at f(x)=x^n -> f'(x)=nx^{n-1}, holds on camera"
+  }
+ ],
+ "cuts": [
+  {
+   "start": 0.0,
+   "end": 12.5,
+   "reason": "pre-roll",
+   "confidence": "high",
+   "detail": "No speech. Empty board, teacher walks in from the right at ~3 s, adds the 's' to 'Derivative' (~4-8 s), walks to his mark and caps the marker (9-12 s). Whisper's 'I'll see you next time' at 5.4 s is a hallucination on marker noise."
+  },
+  {
+   "start": 12.5,
+   "end": 22.5,
+   "reason": "retake",
+   "confidence": "high",
+   "detail": "Take 1 (12.75-19.83): '...today we'll be taking derivatives using the power rule. Let's go.' No name. Looks off at the board at ~16.5 s. Hands on head at ~20.5 s: he rejected it himself."
+  },
+  {
+   "start": 22.5,
+   "end": 32.7,
+   "reason": "retake",
+   "confidence": "high",
+   "detail": "Take 2 (24.12-31.30): same lines, ends with the meta remark 'Cool transition' (30.62-31.30). Hands over head at ~31.8 s."
+  },
+  {
+   "start": 32.7,
+   "end": 43.8,
+   "reason": "retake",
+   "confidence": "high",
+   "detail": "Take 3 (33.31-41.27): '...using our power rule. Cool transition.' Hands on head at ~42 s."
+  },
+  {
+   "start": 43.8,
+   "end": 46.25,
+   "reason": "fumbled-take",
+   "confidence": "high",
+   "detail": "False start: 'Bismillah alhamdulillah' (~44.5-45.6), abandoned and restarted. Not in transcript.json."
+  },
+  {
+   "start": 46.25,
+   "end": 56.15,
+   "reason": "retake",
+   "confidence": "high",
+   "detail": "Take 4 (46.50-53.12, re-transcribed; transcript.json times here are wrong): no name, then 'Transition' (53.1-54.1) and an arm sweep at ~54 s."
+  },
+  {
+   "start": 56.15,
+   "end": 64.6,
+   "reason": "retake",
+   "confidence": "high",
+   "detail": "Take 5 (56.26-62.70, re-transcribed): no name. Hands on head at ~63.8 s."
+  },
+  {
+   "start": 64.6,
+   "end": 71.8,
+   "reason": "retake",
+   "confidence": "high",
+   "detail": "Take 6 (65.20-70.56, re-transcribed): '...using the power rule', no name. Hand to head at ~71.7 s."
+  },
+  {
+   "start": 71.8,
+   "end": 73.66,
+   "reason": "fumbled-take",
+   "confidence": "high",
+   "detail": "False start: 'Bismillah alhamdulillah' (~72.44-73.2), cut off. Not in transcript.json."
+  },
+  {
+   "start": 73.66,
+   "end": 82.7,
+   "reason": "retake",
+   "confidence": "high",
+   "detail": "Take 7 (74.19-81.09): first take with 'my name is the teacher'. Hands on head at ~82.2 s: he rejected it himself."
+  },
+  {
+   "start": 82.7,
+   "end": 92.9,
+   "reason": "retake",
+   "confidence": "high",
+   "detail": "Take 8 (83.36-90.18), then he looks down fiddling with the mic and marker (90-92 s) and says 'Sorry again' (91.52-92.70)."
+  },
+  {
+   "start": 92.9,
+   "end": 102.2,
+   "reason": "fumbled-take",
+   "confidence": "high",
+   "detail": "Take 9 (93.81-101.96): stumbles: 'and today we're going to take derivatives using the power rule, we'll be taking...', trails off and restarts."
+  },
+  {
+   "start": 102.2,
+   "end": 110.5,
+   "reason": "retake",
+   "confidence": "high",
+   "detail": "Take 10 (102.92-109.71): clean but replaced by later takes. Starts mid-gesture. Walks back to centre at ~110.5 s. Third choice."
+  },
+  {
+   "start": 110.5,
+   "end": 118.85,
+   "reason": "retake",
+   "confidence": "high",
+   "detail": "Take 11 (111.6-118.12): clean, the RUNNER-UP. Eyes drift upward during the Bismillah (111.8-113.2). Walks back to centre at 118.2-118.8 for take 12. Use about 111.0-118.30 if the editor prefers it."
+  },
+  {
+   "start": 127.1,
+   "end": 129.69,
+   "reason": "post-roll",
+   "confidence": "high",
+   "detail": "Quiet aside to himself, 'That's good enough, I think' (true onset ~127.34; transcript.json wrongly stretches 'That's' to 126.53-127.35, and the audio is at the noise floor from 126.60 to 127.32). Then he walks toward centre and the clip ends. verify_cuts.py will falsely flag OUT 127.10 as cutting into 'That's'. Ignore that flag: do not move the OUT earlier than 126.85 or 'rule' (ends ~126.56) gets clipped."
+  }
+ ],
+ "speedups": [],
+ "examples": [],
+ "concepts": [
+  {
+   "t": 0.0,
+   "idea": "Board (pre-written): Power rule: if f(x) = x^n then f'(x) = n x^{n-1}, written as 'f(x)=x^n -> f'(x)=nx^{n-1}' under the title 'Derivatives Using Power Rule'. He does not explain it out loud in this clip. In IMG_7676_439MB he applies it by bringing the exponent n in front of x and subtracting 1 from the exponent ('bring that 3 in front of our x and subtract 1 from 3')."
+  },
+  {
+   "t": 125.0,
+   "idea": "In the kept take he points to f(x)=x^n -> f'(x)=nx^{n-1} as he says 'using our power rule', so the rule on the board is the lesson's anchor."
+  }
+ ],
+ "references_to_missing_content": [],
+ "reshoot_notes": [
+  "No take explains the rule itself. The intro goes straight to IMG_7676_439MB ('So let's dive right into some of the examples'), and f(x)=x^n -> f'(x)=nx^{n-1} is only explained while working Example 1. Optional: record 15-30 s on the rule (n comes down as the coefficient, the exponent drops by 1, it works for any real n including negative and fractional powers, which Examples 3-5 use).",
+  "In the chosen take he stands in front of the f'(x)=nx^{n-1} half of the formula from ~119.0 to ~124.2 s and only uncovers it when he steps right and points (124.2-126.6). This is the same in every take and acceptable, but a re-record could start from the right side of the board.",
+  "Consistency: from T7 on, the Power Rule intro includes 'my name is the teacher', but the First Principles intro (IMG_7670_19MB), presumably the first lesson viewers see, does not.",
+  "Pipeline: transcript.json is unreliable in this clip. Segment 48.54-70.52 merges three takes with stretched word times, both false starts (44.5 s, 72.4 s) are missing, and 'That's' at 126.53 really starts at ~127.34. The cut boundaries above were checked against a 20 ms loudness envelope, not just Whisper word times."
+ ],
+ "chapter_marks": [
+  {
+   "t": 118.85,
+   "title": "Intro: Derivatives Using the Power Rule"
+  }
+ ],
+ "best_poster_t": 127.0
+}

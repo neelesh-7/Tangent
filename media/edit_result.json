@@ -1,0 +1,245 @@
+{
+ "plan": {
+  "videos": [
+   {
+    "id": "first-principles",
+    "title": "Derivatives Using First Principles",
+    "edl_path": "C:\\Users\\neele\\Downloads\\HighschoolVids\\media\\edl\\first-principles.json",
+    "clips_used": [
+     "IMG_7670_19MB",
+     "IMG_7673_1_761MB",
+     "IMG_7673_1018MB"
+    ],
+    "est_duration_sec": 863.27,
+    "decisions": "14 segments, about 14:23 (953 s raw). Two 2x speedups of silent board-writing: 224.65-228.30 and 326.85-337.56 in IMG_7673_1018MB. Chapters on the final timeline: Intro 0:00, The first principles formula 0:09, Example 1 f(x)=3x^2-5x 1:07, Example 2 f(x)=sqrt(2x-1) 6:03, Recap 13:01. There are example marks at Ex1 and Ex2, and note marks where an overlay or caption fix is needed. Poster: 362.0 s, the finished Example 1 board with the teacher on camera.\n\nCUTS:\n(1) IMG_7670 tail after 'formula' (9.05+), where he breaks the take.\n(2) IMG_7673_1 0-20.34: pre-roll and the fumbled first take ('...here, here, here. Okay, relax'). The clean restart 'Let's dive right in' begins the segment.\n(3) 25.50-50.45: the plug for 'my limits and the derivative video on the channel'. Both edges are in clean silence. It now reads '...this is our first principles equation. Either way, I don't want to bore you...'.\n(4) 355.01-357.27: self-corrected slip 'H equals zero, or sorry, H goes'. It now reads '...applying our limit as h goes to zero to just one term'.\n(5) IMG_7673_1018MB 0-9.70: pre-roll and 'Unfortunately... I ran out of space', which refers to an erased attempt we don't have.\n(6) 118.40-123.22 and 247.85-259.05: two plugs for a conjugate video 'on the channel'.\n(7) 138.66-141.39: '5 over 5, oops, not 5 over 6' (the 6 is wiped and rewritten on the board).\n(8) 152.95-153.70: stutter 'our... our'.\n(9) 405.30-406.45: 'we can, we can, we can'.\n(10) Post-roll from 537.70, before hands-on-head.\n\nKEPT: every teaching segment, including imperfect wording (flagged in notes).\n\nVERIFY: every mid-sentence join was splice-tested and re-transcribed with faster-whisper. The whole lesson's audio was then rendered (same 30 ms fades and atempo as render.py) and re-transcribed, and every cut reads naturally. verify_cuts.py reports 10 flags. All 10 are false positives where transcript.json word times are 0.1-0.5 s off from the real audio. Each one was checked against a 20 ms loudness envelope and is explained in its segment note. Do not run --snap: it would re-insert the cut words."
+   },
+   {
+    "id": "power-rule",
+    "title": "Derivatives Using the Power Rule",
+    "edl_path": "C:\\Users\\neele\\Downloads\\HighschoolVids\\media\\edl\\power-rule.json",
+    "clips_used": [
+     "IMG_7674_243MB",
+     "IMG_7676_439MB",
+     "IMG_7681_277MB",
+     "IMG_7681_1_646MB"
+    ],
+    "est_duration_sec": 692.54,
+    "decisions": "15 segments, about 11:33 (854 s raw). No speedups were needed: the only long silence, 3 s of erasing and walking, is cut instead. Chapters on the final timeline: Intro 0:00, Ex1 0:08, Ex2 2:26, Ex3 3:47, Ex4 6:08, Ex5 8:48, each with an example mark. Poster: 8.05 s, the end of the intro, with the title 'Derivatives Using Power Rule', the formula and the teacher on camera.\n\nINTRO: take 12 of 12 (IMG_7674 118.85-127.10), the take he approved himself. It is fluent, he looks at the lens, and it ends holding on the formula. Takes 1-11 and both false starts are dropped. Runner-up is T11 (about 111.0-118.3).\n\nIMG_7676:\n- Cuts the walk-in (0-1.80).\n- Cuts the immediate repeat 'Applying the power rule to our first term,' (30.60-32.55).\n- Cuts 1.5 s of dead air with him out of frame (141.60-143.10).\n- Cuts the abandoned Example 3 start at the end (223.80+), which is re-done cleanly in IMG_7681_277MB.\n\nIMG_7681_277MB:\n- Cuts the aside 'one second,' (38.80-39.72).\n- Cuts the stutter 'we, we use' (138.50-138.87).\n- Cuts the redundant post-roll 'On to our next example now' (144.10+), because IMG_7681_1 opens with 'On to our next one'.\n\nIMG_7681_1_646MB:\n- 'three x, uh' -> 'three square root x' (5.40-6.36).\n- 'if you, if you' (33.62-34.04).\n- 'we can take' restart (49.06-50.10).\n- Rephrase 'an identity of x, when you're doing two powers,' (183.66-187.76).\n- Dead air while erasing (200.55-203.55).\n- '102, or sorry,' (308.60-311.30). This join has no pause before '108'; 311.30 is the energy minimum and re-transcribes as 'so we can do here 108x to the 11'. AUDITION it.\n- Walk out of frame before the sign-off (337.45-339.00).\n- Post-roll (340.65+).\n\nKEPT: the on-board sign fix at ~294 s ('sorry, there should have been negative here') and the bracket fix at ~318 s, because the board changes there.\n\nVERIFY: splice tests and a full-lesson audio re-transcription read cleanly. verify_cuts.py reports 12 flags, all false positives from transcript.json mistiming (for example 'That's' stretched to 126.53, and 'three x uh three square' merged into one long 'square'). Each is documented per segment. Do not --snap."
+   },
+   {
+    "id": "quotient-rule",
+    "title": "Derivatives Using the Quotient Rule",
+    "edl_path": "C:\\Users\\neele\\Downloads\\HighschoolVids\\media\\edl\\quotient-rule.json",
+    "clips_used": [
+     "IMG_7684_20MB",
+     "IMG_7685_369MB"
+    ],
+    "est_duration_sec": 189.6,
+    "decisions": "6 segments, about 3:10 (208 s raw). Chapters: Intro 0:00, Example 1 h(x)=(2x+1)/(x^2-3) 0:08, with an example mark. Poster: 186.85 s, the finished board.\n\nINTRO: uses IMG_7684 with exactly 'product and' removed (9.12-9.72). Both edges are in stop-closure silence, and the splice re-transcribes as '...derivatives using the quotient rule. Let's get right into it.' So the voice no longer promises the product rule. The board title still reads 'Product & Quotient Rule' and shows the product formula (flagged). I chose this over the greeting-only fallback, which has no real pause and a large position jump.\n\nEXAMPLE (IMG_7685):\n- Starts at 1.00, as his hands come down from his head.\n- 'On to our' is KEPT. There is only a 60 ms gap before 'Here', and IMG_7684 ends 0.13 s after its last word, so trimming would leave a rushed ~0.2 s join. After the intro, 'On to our quotient rule example' reads naturally.\n\nCUTS:\n- 'product rule of 2x... or sorry, not the product,' -> 'the power rule of 2x' (51.90-56.58).\n- '2x, 2, sorry, 4x,' plus part of the writing pause (126.40-130.83).\n- The garbled first reading 'minus 4x, x minus 2' (145.47-149.30). The kept repeat is still verbally imperfect (flagged for caption/overlay).\n- The tail after 'See you in the next one' (195.75+).\n\nKEPT:\n- 'And just like how we did it for product rule' (~41.6 s). The edge before 'I' is only a 30 ms dip at -50 dB, and the re-transcription degraded. Per the brief, the reference stays because the cut isn't clean.\n- The '2x squared minus 3' rephrase at 96.7 s, because the board writing happens there.\n\nverify_cuts.py: 0 flags. Full-lesson audio re-transcription reads cleanly at all 5 cuts."
+   }
+  ],
+  "not_rendered": [
+   "Chain Rule: only two intro takes exist (IMG_7686_1_48MB, IMG_7686_39MB) and no worked examples were recorded, so there is no lesson. When examples are recorded, use IMG_7686_1_48MB 0.50-24.66. It is fluent, names the course ('unit one of calculus and vectors') and ends on the series' usual 'Let's get right into it.' If it ever has to stand alone, end it at 23.33 instead. Do not snap IN 0.50 back to 0.00: transcript.json has a spurious 'And' there, and snapping brings back an 80 ms click. IMG_7686_39MB is the weaker take: grammar slip 'which make your lives', longer half-out-of-frame stretches, and an ending that promises to 'dissect this a little bit more'. It adds no unique teaching.",
+   "Product Rule: no footage. The IMG_7684 intro and board promise 'Product & Quotient Rule', and the quotient example refers back to a product-rule example ('the positive that was in our product rule', 'just like how we did it for product rule') that was never recorded. Only the quotient-rule video was built.",
+   "Unused footage: IMG_7674_243MB takes 1-11 and both false starts (rejected retakes), and the IMG_7676_439MB tail 223.80-233.82 (abandoned Example 3 start, re-done in IMG_7681_277MB)."
+  ],
+  "reshoot_list": [
+   "Chain Rule: record 2-4 worked examples (power case first), then publish with the IMG_7686_1_48MB intro.",
+   "Product Rule: record a product-rule explanation and example. The quotient lesson and the IMG_7684 intro/board both assume one. Once it exists, restore 'product and' in IMG_7684 (9.12-9.72) and link the quotient video to it.",
+   "Quotient Rule: optional standalone 15-20 s statement of (f/g)' = (f'g - fg')/g^2. Today it is only recapped against the product rule.",
+   "Quotient Rule: optional voice-over or caption for 143-151 s. Both readings say '2x minus 6 minus 4x squared minus 2'; it should be '2x^2 - 6 - 4x^2 - 2x'. The board's first term also lacks its square until ~158 s.",
+   "Quotient Rule: optionally record more examples.",
+   "First Principles intro: the board title is misspelled 'First Principals' (on screen 0:00-0:09). Re-record the 9 s greeting, or cover it with a corrected title overlay.",
+   "First Principles Example 2 opening: with 'I ran out of space' cut, the jump from the full Example 1 board to the cleared board is abrupt. A one-line re-recorded intro ('Example 2: f(x) = sqrt(2x - 1)') or a title card would help.",
+   "First Principles Example 2: the conjugate-video plugs are cut, so the difference of squares (sqrt A - sqrt B)(sqrt A + sqrt B) = A - B is only justified in one line. Record a short insert or make a Tangent conjugate mini-lesson.",
+   "First Principles Example 2: the wording at 275-281 s for (sqrt a)^2 = a is confusing. Re-record or overlay.",
+   "First Principles Example 2: verbal slips at 436-444 s ('2 times 2x minus 1' for 2 sqrt(2x-1)) and 521-531 s (recap drops 'square root of'; says 'numerator' twice). The board is right; caption-level fixes.",
+   "First Principles: optional limits/derivative-intuition lesson. If Tangent gets one, restore IMG_7673_1 25.50-50.45 and link it instead of cutting.",
+   "Power Rule: optional 15-30 s explanation of the rule itself. No take explains it: n comes down, the exponent drops by 1, and it works for negative and fractional n (Examples 3-5 rely on this).",
+   "Power Rule Example 5: the board shows exponent 5/3 without its minus from ~269 s until he fixes it at ~294 s, and he says '5 over 3'. Add an overlay or re-record that step.",
+   "Power Rule Example 5: if the '102, or sorry, 108' cut sounds unnatural on audition, either keep the slip or re-record that line.",
+   "Power Rule Example 3: the identity 1/x^n = x^-n is on the board for only ~6 s and is gone when he says 'we use the identity again'. Overlay it, or re-record keeping it in a corner.",
+   "Power Rule Example 5: the power-of-a-power identity (x^a)^b = x^(ab) is erased at ~200 s. Overlay it.",
+   "Power Rule Example 4: the answer 3/(2 sqrt x) is read aloud as '3 over 2 square root of x' (sounds like (3/2) sqrt x). Typeset overlay.",
+   "Legibility (all lessons): the board writing is small for phones. Consider punch-ins or typeset overlays of key lines (f(x+h) expansion in FP Ex1; the right column in FP Ex2; the Ex5 answer, where 108 looks like 198)."
+  ],
+  "open_questions": [
+   "verify_cuts.py still reports 22 flags (first-principles 10, power-rule 12, quotient-rule 0). All are false positives: transcript.json word times are 0.1-0.8 s off the real audio near those cuts. I checked every one against a 20 ms loudness envelope, splice-tested each mid-sentence join, and re-transcribed each lesson's full rendered audio (same fades and atempo as render.py); every join reads cleanly. Each segment's 'note' explains its flag. Please do NOT run verify_cuts.py --snap on these EDLs: it would move boundaries outward and re-insert removed words such as 'H equals', 'three x uh', 'we can take' and 'what a conjugate is'. After rendering, run verify_cuts.py --rendered as the real check.",
+   "Captions: render.py builds the VTT from transcript.json word times, and those are wrong near several cuts, so some kept words will drop out of the captions. Examples: power-rule ~6:11 'g of x equals 3 square root x' loses '3 square'; the power-rule sign-off loses 'Thank'; first-principles ~5:18 loses 'limit'; ~12:12 loses 'plug'; quotient ~2:23 loses 'minus'. I suggest building captions from a re-transcription of the rendered video, then correcting the math to match the board (Whisper mis-hears things like 'of' for 'over').",
+   "Two tight joins need a human listen: (1) power-rule ~11:05, '102, or sorry,' cut, with no pause before '108'. Fallback: merge segments 12 and 13, i.e. keep 203.55-337.45 whole. (2) first-principles ~5:18, cut of 'H equals zero, or sorry, H goes', which sits in 50 ms dips. Fallback: merge segments 2 and 3, i.e. keep 50.45-402.10.",
+   "Several optional, low-confidence tightenings were applied; each is easy to revert by merging adjacent segments: IMG_7676 30.60-32.55 (repeat), IMG_7681_277 38.80-39.72 ('one second') and 138.50-138.87 ('we we'), IMG_7681_1 49.06-50.10 and 183.66-187.76, IMG_7673_1018MB 152.95-153.70, IMG_7685 145.47-149.30. Keep them or prefer a looser edit?",
+   "render.py only does hard cuts. Joins between recordings (FP 0:09 intro to lesson, FP 6:03 Example 1 board to cleared Example 2 board, PR 0:08 intro board to examples board, QR 0:08) would look smoother with a short dissolve or title card. Should the render stage add a crossfade option?",
+   "Quotient lesson: I kept 'On to our quotient rule example' because IMG_7684 ends 0.13 s after 'Let's get right into it' and there is no pause before 'Here we have'. Fine, or would you rather drop the IMG_7684 intro and open on 'quotient rule example' (IN 2.28)?",
+   "Quotient lesson: 'And just like how we did it for product rule' (~0:48 final) stays because there is no clean edge. Keep it until a product-rule lesson exists, or accept a riskier cut (41.50-42.89)?",
+   "Note marks (kind 'note') carry overlay/caption to-dos at source times (misspelled title, missing minus on 5/3, identities that get erased, and so on). Confirm the player ignores kind 'note', or have the render stage strip them before publishing.",
+   "Pipeline note from the IMG_7685 analysis: that clip's pre-made frames/ and sheets/ images are offset by about +2.5 s. All visual checks here used accurate full-resolution ffmpeg seeks."
+  ]
+ },
+ "videos": [
+  {
+   "id": "first-principles",
+   "duration_sec": 863.5,
+   "video": "C:\\Users\\neele\\Downloads\\HighschoolVids\\site\\media\\videos\\first-principles.mp4",
+   "poster": "C:\\Users\\neele\\Downloads\\HighschoolVids\\site\\media\\posters\\first-principles.jpg",
+   "captions": "C:\\Users\\neele\\Downloads\\HighschoolVids\\site\\media\\captions\\first-principles.vtt",
+   "chapters": [
+    {
+     "t": 0,
+     "title": "Intro"
+    },
+    {
+     "t": 8.6,
+     "title": "The first principles formula"
+    },
+    {
+     "t": 66.8,
+     "title": "Example 1: f(x) = 3x^2 - 5x"
+    },
+    {
+     "t": 363.1,
+     "title": "Example 2: f(x) = \u221a(2x - 1)"
+    },
+    {
+     "t": 781,
+     "title": "Recap"
+    }
+   ],
+   "examples": [
+    {
+     "t": 66.8,
+     "label": "Example 1: f(x) = 3x^2 - 5x",
+     "source_clip": "IMG_7673_1_761MB"
+    },
+    {
+     "t": 363.1,
+     "label": "Example 2: f(x) = \u221a(2x - 1)",
+     "source_clip": "IMG_7673_1018MB"
+    }
+   ],
+   "cut_check": "verify_cuts --rendered: \"rendered transcript similarity 0.964; 8 differences within 2 s of a cut (13 cuts)\". I checked all 8. Five are words the render does contain but the expected list leaves out, because transcript.json times them early: 'limit' @318.2, 'a' @471.3, '5' @486.6, 'our' @498.8, 'plug' @731.9. Getting them back means none of those words was clipped. Two are only number formatting ('four' vs '4', 'one' vs '1'). The last, 'form' vs 'formula' @592.6, is 1.5 s after the cut, inside continuous speech, so the cut didn't cause it. A re-transcription of the final mp4 around every cut reads cleanly, e.g. \"...applying our limit as h goes to zero to just one term\", \"...4 over 4 equals 1, 5 over 5 equals 1\", \"...helps break up our numerator\", \"...we can plug it in here\". The static check reported 11 flags, not the 10 in the brief; the extra one is IN 20.39 'Let's'. I checked all 11 against 20 ms loudness envelopes. At the tight IN 141.39 and IN 357.27 I also used a >2.5 kHz envelope: the HF burst at 141.33-141.37 is the final 's' of the cut 'six', and the 'five' starts at 141.43. Every boundary sits in a dip or in silence, so the EDL is unchanged and I did not run --snap. Preview frames at cut \u00b10.4 s show no fumbles. The wiped '6' is not visible after 8:07.2, and the speed-ups at 9:29.7, 9:31.5, 10:58.9 and 11:04.2 are seamless. EDL fix needed: none. Caption fixes: render.py had dropped the same 5 words from the VTT because of that early timing (\"applying our as H goes\", \"conjugate. simplified\", \"4 over 4 equals 1 over 5\", \"break up / numerator\", \"we can it in here\"). I restored them by hand. I also lowercased the variable h throughout, fixed '6x H'\u2192'6xh', 'six x plus three h minus five'\u2192'6x plus 3h minus 5', 'x -term'/'quote -unquote'/'no -go', 'plots'\u2192'spots', and '2h all over 2 of h'\u2192'2h all over h' to match the board. I added bracketed board corrections for the speaker's math slips at 12:41 and 14:05-14:18. Timings are unchanged (180 cues, checked) and the file is still CRLF.",
+   "issues": [
+    "UNFIXED BOARD ERROR: the board title is misspelled 'Derivatives Using First Principals'. It is on screen 0:00-0:08.6 and needs a corrected title overlay.",
+    "CAPTIONS ARE HAND-EDITED: re-running render.py regenerates first-principles.vtt and wipes the manual fixes, including the 5 words render.py drops at cuts (limit, A, 5, our, plug). To re-apply them, run: python C:/Users/neele/Downloads/HighschoolVids/media/scratch/first-principles/fe/fixvtt.py <vtt>, then re-apply the two line-rebalance edits. The same drop happens wherever a transcript.json word starts more than 0.05 s before a segment IN, so the other lessons' VTTs probably have this too.",
+    "Hard cut at 6:03.1 from the finished Example 1 board to the cleared Example 2 board. A short dissolve or an 'Example 2' title card would help. There is also a scene jump at 0:08.6 from the title board (IMG_7670) to the formula board (IMG_7673_1), which is expected between recordings.",
+    "The plugs for videos on 'the channel' were cut (limits/derivative video, two conjugate videos). As a result the difference-of-squares expansion at about 9:51 gets almost no justification. Suggest an overlay: (\u221aA \u2212 \u221aB)(\u221aA + \u221aB) = A \u2212 B.",
+    "Slightly abrupt join at 0:13.7: '...this is our first principles equation. Either way, I don't want to bore you...'. The 'Either way' now follows nothing. It's acceptable, but could be smoothed if the intro is re-recorded.",
+    "Speaker math slips kept as spoken, with overlays recommended: 4:44 'becomes from h squared to just one' (overlay h\u00b2/h = h); about 10:07, confusing wording for (\u221aa)\u00b2 = a; 10:52, the audio sounds like '2h all over 2 of h' while the board shows 2h / h(\u221a(2x+2h\u22121)+\u221a(2x\u22121)) (captioned as '2h all over h'); 12:41, he says '2 times 2x minus 1' for 2\u221a(2x\u22121) (caption has '[the square root of]'); 14:05-14:18, the recap drops 'square root of' on the first term and says 'numerator' twice where the second should be 'denominator' (caption has bracketed corrections).",
+    "Visible jump cuts where the teacher's position shifts: 7:51.8 (conjugate-video plug removed), 9:51.1 (an '=' appears on the board during the cut), 12:12.0 (head-scratch and 'we can, we can' removed). Fine for lecture style, but noticeable.",
+    "The video ends tight. The last word 'next one' finishes about 0.3 s before the final frame, which catches the teacher mid-gesture with his mouth open. Consider an end card or a short fade-out; render.py has no video fade.",
+    "Caption judgement calls a human may want to check: the greeting transliteration 'Bismillah, alhamdulillah, salatu wassalamu ala rasulullah' (from Whisper), and 'in both of those spots' (Whisper heard 'plots').",
+    "verify_cuts static mode reports 11 boundary flags, not the 10 in the brief; the extra one is IN 20.39 'Let's'. All 11 come from transcript.json timing errors, and the rendered audio confirms every word is intact. Do not run --snap, because it would put cut words back in."
+   ]
+  },
+  {
+   "id": "power-rule",
+   "duration_sec": 692,
+   "video": "C:\\Users\\neele\\Downloads\\HighschoolVids\\site\\media\\videos\\power-rule.mp4",
+   "poster": "C:\\Users\\neele\\Downloads\\HighschoolVids\\site\\media\\posters\\power-rule.jpg",
+   "captions": "C:\\Users\\neele\\Downloads\\HighschoolVids\\site\\media\\captions\\power-rule.vtt",
+   "chapters": [
+    {
+     "t": 0,
+     "title": "Intro: the power rule"
+    },
+    {
+     "t": 8.3,
+     "title": "Example 1: f(x) = x^3 - x^2 + x"
+    },
+    {
+     "t": 146.2,
+     "title": "Example 2: y = 3x^2 + 5x + 12"
+    },
+    {
+     "t": 226.9,
+     "title": "Example 3: h(x) = 6/x^2 - 4/x^3"
+    },
+    {
+     "t": 366.9,
+     "title": "Example 4: g(x) = 3\u221ax + 2/\u221ax"
+    },
+    {
+     "t": 526.9,
+     "title": "Example 5: f(x) = 9(x^4)^3 + 9/\u221b(x^2) + 13"
+    }
+   ],
+   "examples": [
+    {
+     "t": 8.3,
+     "label": "Example 1: f(x) = x^3 - x^2 + x",
+     "source_clip": "IMG_7676_439MB"
+    },
+    {
+     "t": 146.2,
+     "label": "Example 2: y = 3x^2 + 5x + 12",
+     "source_clip": "IMG_7676_439MB"
+    },
+    {
+     "t": 226.9,
+     "label": "Example 3: h(x) = 6/x^2 - 4/x^3",
+     "source_clip": "IMG_7681_277MB"
+    },
+    {
+     "t": 366.9,
+     "label": "Example 4: g(x) = 3\u221ax + 2/\u221ax",
+     "source_clip": "IMG_7681_1_646MB"
+    },
+    {
+     "t": 526.9,
+     "label": "Example 5: f(x) = 9(x^4)^3 + 9/\u221b(x^2) + 13",
+     "source_clip": "IMG_7681_1_646MB"
+    }
+   ],
+   "cut_check": "verify_cuts --rendered: \"rendered transcript similarity 0.965; 12 differences within 2 s of a cut (15 cuts)\". I checked all 12 and none is a clipped word. Three are Whisper writing numbers differently (2x/'two x', 1/'one', 5/'five'). Two are a drawn-out 'So' and an 'um' that Whisper didn't write down; both are still in the audio. The other 7 are words that ARE in the render but that transcript.json's mistimed word boundaries left out of the EDL's expected list: 'plus 12', 'we used', '3 square', 'if', 'we', 'a', 'thank'. Boundary check (no --snap): 15 flags. Each was checked with 10-20 ms energy envelopes and by re-transcribing each side of the cut on its own; all 15 are false positives from transcript.json mistiming. What I fixed: (1) I added a cut for a verbal slip the analysis missed: 'negative 3 [minus, or sorry,] plus 12' in Example 3 (IMG_7681_277MB 111.16-112.58). transcript.json had folded the slip into a long 'plus'. The board doesn't change: his hand hovers and he only writes '+12' as he says 'plus'. Splice reads '...negative 12x to the negative 3 plus 12, because since we have two negatives here', and the frames on both sides are nearly identical. (2) I checked the 5.40/6.36 join, where Whisper had dropped a repeated 'three' from the full-lesson check. OUT 5.40 does end just after 'equals' (the '-quals' sound runs to 5.30), so the join reads 'equals | three square root x' with no doubled 'three'. (3) I auditioned the '102, or sorry' join. IN 311.24-311.28 all read cleanly and 311.22 adds a stray 'the', so I kept 311.26. Every other cut was frame-checked at \u00b10.4 s on the preview and re-transcribed on both sides; all read cleanly. Start and end of the video are clean.",
+   "issues": [
+    "CHANGE: I added a 16th segment. Example 3's 'negative 3, minus, or sorry, plus 12' is cut to 'negative 3 plus 12' (IMG_7681_277MB 111.16-112.58, about 5:35.6 on the final timeline). Final length is now 692.0 s (11:32). The EDL notes on both new segments explain the cut.",
+    "BOARD ERROR (kept, on-board fix): In Example 5 he writes, and says, the exponent as '5 over 3' with no minus from about 10:23 until he fixes it at about 10:49 ('Sorry, there should have been negative here'). Consider a '-5/3' overlay. The bracket edit around 11:07-11:13 ('this should be like that') is also kept because he changes the board there.",
+    "TIMING DRIFT (pipeline): The concat in render.py rounds every segment up to a whole video frame, so the real mp4 drifts later than the .render.json map by about 17-25 ms per cut. By the end it is about +0.36 s (692.0 s actual vs 691.64 s planned). Captions are timed from the planned map, so they show up to about 0.2-0.36 s early in the second half. The render.json marks are 0.1-0.2 s early, so I measured the drift and reported corrected chapter and example times; the render.json values are Ex1 8.2, Ex2 146.1, Ex3 226.8, Ex4 366.7, Ex5 526.7. Fix in render.py: compute final_start from durations rounded to whole frames (ceil(dur*30)/30). This affects every lesson.",
+    "CAPTIONS: I fixed 24 places in the VTT and kept the timings, except that two cue starts moved earlier so restored words appear when spoken. Words restored where transcript.json mistiming had dropped them at cuts: 'plus 12,', '3 square root x', 'if you take', 'we can make', 'a power identity', 'we use', 'Thank you'. Math fixes: 'excellent negative' -> 'x to the negative'; 'x and negative 3 over 2' -> 'x to the negative 3 over 2'; 'same 4' -> 'same form'; 'x the power of' -> 'x to the power of'; 'h to the x' -> 'h of x'; 'x x down here' -> 'x, root x down here'; 'it has been the denominator' -> 'it has to be in the denominator'; 'stay h of x' -> 'stay at h of x'. I left these alone: '2 gazillion' (two models both heard it), 'as the in roots and in fractions', and the fillers 'um', 'going going', 'so so'.",
+    "SPOKEN IMPRECISIONS KEPT: 'arbitrary power of 1' (he means an implied power), about 1:13; 'any number to the power of 0 equals 1' leaves out 'nonzero', about 2:03; 'derivative of h to the x', about 5:44 (the caption now says h of x); 3/(2\u221ax) read aloud as '3 over 2 square root of x', about 8:19. Small on-screen notes would help.",
+    "OVERLAY SUGGESTIONS: The identity 1/x^n = x^-n is on the board for only about 6 s (about 4:10-4:22) before he wipes it. The power-of-a-power identity (x^a)^b = x^(ab) vanishes at the erasing cut at 9:18.",
+    "JUMP CUTS (acceptable but visible): 0:08, intro to Example 1, where the board goes from the title alone to all five problems pre-written. 6:10, he jumps from the middle to the right edge (cut 'three x, uh'). 9:18, the identity disappears. 11:03, '1' becomes '108' on the board (cut '102, or sorry'). 11:29.7, sign-off, where he is suddenly at the right edge facing the camera.",
+    "Example 1 opens (0:08-0:11) with him raising both arms overhead as he says 'Sooo... let's dive right in'. It looks like a playful dive gesture, so I kept it, but it may read as odd.",
+    "The intro (his own approved take) opens with an Arabic invocation ('Bismillah alhamdulillah...') before 'Hello Calculus students'. I kept it as his chosen opening; the captions use Whisper's transliteration.",
+    "No product-rule or other missing-content references in this lesson. All board math in Examples 1-5 checks out apart from the 5/3 sign noted above.",
+    "ENVIRONMENT: For a second transcription to cross-check the captions, I loaded faster-whisper large-v3. The library downloaded it from Hugging Face (Systran/faster-whisper-large-v3, about 3 GB) into C:\\Users\\neele\\.cache\\huggingface\\hub. Delete it if it isn't wanted. Scratch work is in media/scratch/power-rule/fin/, including a backup of the EDL from before my edit (power-rule.edl.bak.json)."
+   ]
+  },
+  {
+   "id": "quotient-rule",
+   "duration_sec": 188.9,
+   "video": "C:\\Users\\neele\\Downloads\\HighschoolVids\\site\\media\\videos\\quotient-rule.mp4",
+   "poster": "C:\\Users\\neele\\Downloads\\HighschoolVids\\site\\media\\posters\\quotient-rule.jpg",
+   "captions": "C:\\Users\\neele\\Downloads\\HighschoolVids\\site\\media\\captions\\quotient-rule.vtt",
+   "chapters": [
+    {
+     "t": 0,
+     "title": "Intro"
+    },
+    {
+     "t": 7.8,
+     "title": "Example 1: h(x) = (2x + 1)/(x^2 - 3)"
+    }
+   ],
+   "examples": [
+    {
+     "t": 7.8,
+     "label": "Example 1: h(x) = (2x + 1)/(x^2 - 3)",
+     "source_clip": "IMG_7685_369MB"
+    }
+   ],
+   "cut_check": "verify_cuts --rendered: \"rendered transcript similarity 0.972; 2 differences within 2 s of a cut (5 cuts)\". Neither is a clipped word. Both are EXTRA words in the render that transcript.json mistimes, so the checker leaves them out of the expected list: 'on' at 7.9 s (the real onset is 1.81 in the source, but transcript.json has 1.42) and 'minus' at 142.4 s (transcript.json has it at 147.93-149.11, straddling IN 149.3; acoustically it starts at 149.44 and is fully kept). Whisper on the render reads all 5 joins cleanly: '...using the quotient rule. Let's get right into it. On to our quotient rule example', 'will be the power rule of 2x', '2x squared minus 6 minus 4x squared plus 2x', 'it'll be 2x minus 6 minus 4x squared minus 2 all over'. FIXES: (1) Seg 2 IN moved 1.0 -> 1.74. The old IN kept a 'Pshh!' sound effect with a flung-arm 'mind blown' gesture (1.08-1.70), which Whisper had folded into 'On'. At 1.74 he is settled and facing the camera, and the join gap is now ~0.3 s, which matches his natural sentence pause. (2) Seg 5 OUT moved 195.75 -> 195.68 ('one.' fades out by 195.64), so the last frames no longer show him turning away with his hand at his face. (3) The Example-1 chapter and example marks moved to source t=1.74. (4) poster_t 186.85 -> 186.1, the same frame as before shifted by the 0.74 s trim (he faces the camera, eyes open, whole board readable), and the poster was regenerated. NOTE: the pre-render verify_cuts now reports 1 flag (seg 2 IN 1.74 'cuts into On 1.42-1.96'). This is a false positive caused by the mistimed word. Do NOT --snap, or the 'Pshh' comes back. Captions were fixed by hand: first cue start 1.74 -> 0.20 (transcript.json mistimes 'Bismillahirrahmanirrahim', which actually starts at ~0.2 s), restored the dropped 'On' and 'minus', 'negative n' -> 'negative in,', and F/G/X -> f/g/x.",
+   "issues": [
+    "Board mismatch in the intro (0:00-0:07.8): the board title reads 'Derivatives Using Product & Quotient Rule' and shows the product formula (f\u00b7g)' = f'g + fg', but the edited voice-over now only says 'quotient rule'. There is no product-rule lesson on the site.",
+    "Missing content: the narration refers back to a product-rule lesson that is not in our footage: 'the positive that was in our product rule' (~0:24), 'Again, for the product and quotient rule' (~0:34), 'just like how we did it for product rule' (~0:47.5, kept because there is no clean cut edge).",
+    "Math narration error, around 2:21-2:25: he says 'it'll be 2x minus 6 minus 4x squared minus 2'. It should be 2x^2 - 6 - 4x^2 - 2x. The board's first term also lacks its square until ~2:31 (source 158 s). Suggest an on-screen overlay '2x^2 - 6 - 4x^2 - 2x'. Captions show what he actually says.",
+    "Small rephrase kept at ~1:38: '2x squared minus 3, 2 times x squared minus 3'. The board writing happens there.",
+    "At ~0:13-0:18 he says 'f prime of g' (Whisper is confident) where he means f'g. Captions leave it as spoken.",
+    "Visible jump cuts: at 0:05.8 a small position jump (0.6 s 'product and' removed); at 0:57.95 he goes from writing with his back turned to suddenly facing the camera (4.7 s 'product rule... or sorry' removed). Both are acceptable jump cuts but noticeable.",
+    "Hard cut from the intro board to the example board at 0:07.8, with a ~0.3 s pause. It reads fine, but the scene change is abrupt.",
+    "The ending is abrupt: the video ends ~0.05 s after 'See you in the next one' because the clip has almost no tail and he turns away right away. Consider a short fade-out or end card.",
+    "The captions VTT was hand-corrected (restored 'On' at 0:07.9 and 'minus' at 2:21; 'negative in'; lowercase f/g/x; first cue starts at 0.2 s). Re-running render.py will regenerate the VTT and overwrite these fixes.",
+    "verify_cuts.py (pre-render) reports 1 flag at seg 2 IN 1.74. This is a known false positive from transcript.json mistiming 'On'. Do not run --snap on this EDL, or the 'Pshh!' sound effect and arm gesture come back."
+   ]
+  }
+ ]
+}

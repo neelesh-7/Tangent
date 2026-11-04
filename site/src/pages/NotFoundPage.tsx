@@ -1,4 +1,5 @@
-// STUB — owned by builder D (see docs/ARCHITECTURE.md)
+import { NotFoundView } from '../components/layout/NotFoundView'
+
 export default function NotFoundPage() {
-  return <div className="p-8">NotFoundPage</div>
+  return <NotFoundView />
 }

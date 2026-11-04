@@ -1,32 +1,46 @@
-# React + TypeScript + Vite
+# Tangent
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Free, Khan-style study site for Ontario high-school math, starting with Grade 12
+**MCV4U Calculus & Vectors**. Every lesson is a video, ~20 min of practice with instant,
+misconception-aware feedback, and a ~20 min timed quiz. Progress saves in the browser with no
+sign-up; an optional username + password account syncs it across devices.
 
-Currently, two official plugins are available:
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the product spec, module contracts and
+data model, and [`server/README.md`](server/README.md) for the API, environment variables and
+deployment notes.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Requirements
 
-## React Compiler
+Node 22.5+ (the server uses the built-in `node:sqlite`). Developed on Node 25.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Scripts
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm install
+npm run dev        # Vite on :5173 + API on :8787 (Vite proxies /api and /media)
+npm test           # Vitest: engine, progress/sync, UI helpers, server
+npm run build      # typecheck (tsc -b) + production bundle into dist/
+npm start          # production: API + /media + dist/ on :8787
+npm run lint       # oxlint
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Run the two halves separately with `npm run dev:web` / `npm run dev:api`. Set `API_PORT` to move
+the API; the Vite proxy follows it.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `src/engine/` | Seeded problem generation, answer checking (Compute Engine), session builders |
+| `src/content/` | Course outline and skill generators (`mcv4u/skills/*`) |
+| `src/lib/progress/` | Local progress store, mastery rules, account sync |
+| `src/components/` | UI kit, layout, video player, problem UI, progress dashboard |
+| `src/pages/` | One file per route (lazy-loaded) |
+| `server/` | Express 5 + SQLite: accounts, progress sync, media with Range support |
+| `media/` | Lesson videos, posters and captions served at `/media/*` |
+
+## Bundles
+
+The app shell is about 135 kB of gzipped JS, and pages that show maths add KaTeX (~80 kB). The answer checker's maths engine
+(`compute-engine-*.js`, ~1.6 MB gzipped) and MathLive (~220 kB gzipped) are separate chunks,
+loaded only by the practice, quiz, review and worksheet pages.

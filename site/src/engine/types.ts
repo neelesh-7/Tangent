@@ -164,6 +164,11 @@ export interface Problem {
   video?: { lessonId: string; t: number; label?: string }
   /** expected time for an average student, seconds */
   estSeconds: number
+  /**
+   * Machine-readable facts for offline verification (never shown to students),
+   * in SymPy syntax, e.g. { f: '3*x**2 - 5*x', answer: '6*x - 5', var: 'x' }.
+   */
+  meta?: Record<string, string | number | boolean>
 }
 
 export interface GenerateOptions {

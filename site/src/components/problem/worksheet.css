@@ -1,0 +1,51 @@
+/*
+ * Printable worksheet. On screen it looks like a sheet of paper; in print it is
+ * plain black on white with no shadows or tinted backgrounds.
+ */
+@media print {
+  @page {
+    margin: 14mm 14mm 16mm;
+  }
+
+  html:has(.tg-worksheet),
+  html:has(.tg-worksheet) body {
+    background: white !important;
+  }
+
+  .tg-worksheet {
+    --color-ink: black;
+    --color-muted: dimgray;
+    --color-faint: gray;
+    --color-line: silver;
+    --color-line-strong: gray;
+    --color-surface: white;
+    --color-surface-2: white;
+    --color-canvas: white;
+    --color-brand-50: white;
+    --color-brand-ink: black;
+    color: black;
+    background: white;
+  }
+
+  .tg-worksheet *,
+  .tg-worksheet *::before,
+  .tg-worksheet *::after {
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  .tg-worksheet .tg-sheet {
+    border: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+
+  .tg-worksheet [data-print-hide] {
+    display: none !important;
+  }
+
+  .tg-worksheet .katex {
+    color: black;
+  }
+}

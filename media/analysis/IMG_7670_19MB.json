@@ -1,0 +1,51 @@
+{
+ "clip_id": "IMG_7670_19MB",
+ "lesson": "first-principles",
+ "summary": "IMG_7670 (11.2 s) is a clean 8.5 s greeting for the First Principles lesson: 'Bismillah, alhamdulillah, assalamu ala rasulullah, hello calculus students, today we'll be taking derivatives using our first principles formula.' The audio shows speech from 1.07 to 8.78 s. Whisper puts the first word at 0.69 s, so IN 0.50 is still in silence and matches the snap tool. While he talks he turns and points at the title and then at f'(x)=lim_{h->0}(f(x+h)-f(x))/h, which is already on the board. Keep 0.50-9.05. After that he breaks the take: a doubtful look at the camera (~9.3), a step forward (10.2), an arm wave (10.7) and hands over his face (11.1), plus a noise at 10.94, so cut all of it. There is no lead-in line at the end, so splice straight to the 'Let's dive right in' restart in IMG_7673_1. The board title is misspelled 'First Principals'. Flag it or cover it with an overlay. No worked example in this clip. OTHER THREE INTROS: (1) IMG_7684 (Product & Quotient intro). Pre-roll 0-3.30: he finishes at the board, then walks to his mark. Speech runs 3.50-11.56. transcript.json has the first word wrong: 'Bismillahirrahmanirrahim' really runs 3.50-5.11 and 'Welcome' starts ~5.22. YES, it can be trimmed so it no longer promises the product rule. Cutting 9.13->9.72 removes exactly 'product and', so he says '...today we're going to be taking derivatives using the quotient rule. Let's get right into it.' Both cut points sit in true stop-closure silences (-62 to -79 dB). Re-transcribing the spliced audio gives 'using the quotient rule' (p>=0.83). The picture barely jumps because he is pointing at the quotient formula on both sides. Fallback, greeting only: keep 3.30-6.81 + 10.80-11.69 ('...Welcome back calculus students. Let's get right into it.'). But there is no real pause at 6.81 (the s->t join sits at -52 dB) and his position jumps a lot. (2)/(3) CHAIN RULE: IMG_7686_1_48MB is the better take. It is fluent and has no slips. It names the course ('unit one of calculus and vectors'). It ends on the series' usual 'Let's get right into it.', followed by a relieved hands-up gesture, which suggests it was the keeper retake. IMG_7686_39MB has a grammar slip ('which make your lives so much easier') and spends longer half out of frame at the right edge (6-8 s and 18-21 s). It also ends with 'So we're going to dissect this a little bit more', which promises content that doesn't exist. Both takes have the same board and cover the same ideas, so dropping 39MB loses no teaching. Use IMG_7686_1 0.50-24.66, or end at 23.33 if it is published without examples. No chain-rule worked examples were recorded.",
+ "board_at_start": "Unchanged for the whole clip. Title: 'Derivatives Using First Principals' (sic, should read 'Principles'). Below it: f'(x) = lim_{h->0} [f(x+h) - f(x)] / h  i.e. f'(x)=\\lim_{h\\to 0}\\frac{f(x+h)-f(x)}{h}. Rest of the board is blank.",
+ "board_at_end": "Unchanged for the whole clip. Title: 'Derivatives Using First Principals' (sic, should read 'Principles'). Below it: f'(x) = lim_{h->0} [f(x+h) - f(x)] / h  i.e. f'(x)=\\lim_{h\\to 0}\\frac{f(x+h)-f(x)}{h}. Rest of the board is blank.",
+ "teaching_segments": [
+  {
+   "start": 0.5,
+   "end": 9.05,
+   "label": "Greeting + lesson intro: 'today we'll be taking derivatives using our first principles formula' (points at title, then at the formula)"
+  }
+ ],
+ "cuts": [
+  {
+   "start": 0.0,
+   "end": 0.5,
+   "reason": "pre-roll",
+   "detail": "Standing silent before the greeting. Audio onset of 'Bismillah' is 1.07 (transcript says 0.69), so 0.50 is in silence and matches the snap rule (0.69-0.18).",
+   "confidence": "high"
+  },
+  {
+   "start": 9.05,
+   "end": 11.245,
+   "reason": "post-roll",
+   "detail": "After 'formula.' (speech ends 8.78 by audio, transcript 8.65) he stands at the board, gives the camera a doubtful look (~9.3), walks forward (10.2), waves an arm (10.7) and puts his hands over his face (11.1). A noise at 10.94-11.2 (Whisper 'You', p=0.1). He abandoned the take.",
+   "confidence": "high"
+  }
+ ],
+ "speedups": [],
+ "examples": [],
+ "concepts": [
+  {
+   "t": 4.59,
+   "idea": "Lesson goal: take derivatives using 'our first principles formula', f'(x)=\\lim_{h\\to 0}\\frac{f(x+h)-f(x)}{h} (already on the board; he points at the title ~5.5-6.5 and at the formula ~7.5-8.7)."
+  }
+ ],
+ "references_to_missing_content": [],
+ "reshoot_notes": [
+  "Board title is misspelled 'Derivatives Using First Principals'; it should be 'Principles'. If the same board carries into IMG_7673_1/IMG_7673 it shows for the whole lesson. Fix with a corrected title overlay/lower-third or re-record. The spoken word is correct.",
+  "The take ends with him visibly breaking (doubtful look, arm wave, hands over face 9.3-11.2). It is cut, but the greeting has no lead-in, so the join to IMG_7673_1's restart ('Let's dive right in') is a jump cut. Consider a short dissolve.",
+  "transcript.json starts 'Bismillah' at 0.69, but the real audio onset is 1.07. Harmless."
+ ],
+ "chapter_marks": [
+  {
+   "t": 0.5,
+   "title": "Intro: Derivatives Using First Principles"
+  }
+ ],
+ "best_poster_t": 4.4
+}

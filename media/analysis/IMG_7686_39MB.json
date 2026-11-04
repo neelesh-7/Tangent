@@ -1,0 +1,94 @@
+{
+ "clip_id": "IMG_7686_39MB",
+ "lesson": "chain-rule",
+ "summary": "Chain Rule intro, take judged WEAKER (22.5 s). It is part of the same original recording as IMG_7686_1_48MB (identical creation time and board). Script: 'Bismillah, alhamdulillah, salatu wa s-salamu ala rasulullah. Hello calculus students. Today we're going to be taking derivatives using the chain rule with its formal definition right here. And I'm also going to tell you guys about the power case, which make your lives so much easier, especially when you're still starting calculus. This will be really the only form of the chain rule you're using. So we're going to dissect this a little bit more.' It covers the same ideas as IMG_7686_1_48MB but has a grammar slip ('which make'), is half out of frame at the right edge for longer (6-8 s, 18-21 s), and ends promising a 'dissect' that isn't in the footage. The 'So' starts only 60 ms after 'using.' ends, so that cut is tight. Recommendation: drop it in favour of IMG_7686_1_48MB. Fallback keep 1.12-20.07, or 1.12-22.02 with the dissect line. No worked examples.",
+ "board_at_start": "Unchanged for the whole clip (identical in IMG_7686_1_48MB and IMG_7686_39MB). Title: 'Derivatives Using The Chain Rule'. Definition: [f(g(x))]' = f'(g(x)) · g'(x)  i.e. [f(g(x))]'=f'(g(x))\\cdot g'(x). Below in large writing: 'Power Case: ([g(x)]^n)' = n(g(x))^{n-1} · g'(x)'  i.e. \\left([g(x)]^n\\right)'=n\\,(g(x))^{n-1}\\cdot g'(x). Both formulas are correct. Minor notation inconsistency: square brackets on the left, round on the right. Faint ghosting of erased writing near the definition line.",
+ "board_at_end": "Unchanged for the whole clip (identical in IMG_7686_1_48MB and IMG_7686_39MB). Title: 'Derivatives Using The Chain Rule'. Definition: [f(g(x))]' = f'(g(x)) · g'(x)  i.e. [f(g(x))]'=f'(g(x))\\cdot g'(x). Below in large writing: 'Power Case: ([g(x)]^n)' = n(g(x))^{n-1} · g'(x)'  i.e. \\left([g(x)]^n\\right)'=n\\,(g(x))^{n-1}\\cdot g'(x). Both formulas are correct. Minor notation inconsistency: square brackets on the left, round on the right. Faint ghosting of erased writing near the definition line.",
+ "teaching_segments": [
+  {
+   "start": 1.12,
+   "end": 8.3,
+   "label": "(fallback only; prefer IMG_7686_1_48MB) Greeting: 'today we're going to be taking derivatives using the chain rule'"
+  },
+  {
+   "start": 8.3,
+   "end": 10.4,
+   "label": "(fallback) 'with its formal definition right here' (points at [f(g(x))]'=f'(g(x))·g'(x))"
+  },
+  {
+   "start": 10.4,
+   "end": 20.07,
+   "label": "(fallback) Power case: makes your lives so much easier, especially when starting calculus; 'really the only form of the chain rule you're using'"
+  }
+ ],
+ "cuts": [
+  {
+   "start": 0.0,
+   "end": 22.5,
+   "reason": "retake",
+   "detail": "Whole clip superseded by IMG_7686_1_48MB: same content, more fluent, no grammar slip, better framing, proper lead-in. Use the spans below only if the other take is unusable.",
+   "confidence": "medium"
+  },
+  {
+   "start": 0.0,
+   "end": 1.12,
+   "reason": "pre-roll",
+   "detail": "Standing before speaking, with a soft inhale 1.14-1.54. Audio onset 1.66 (transcript 1.30). 1.12 = 1.30-0.18 to match the snap tool.",
+   "confidence": "high"
+  },
+  {
+   "start": 20.07,
+   "end": 22.02,
+   "reason": "reference-to-missing-content",
+   "detail": "'So we're going to dissect this a little bit more.' (20.11-21.74) promises further explanation or examples that were never recorded. 'using.' ends ~20.04 and 'So' starts 20.11, so the gap is only ~60 ms (20.05-20.10 at -63 to -78 dB). Cut at 20.07. Re-transcription of 16.6-20.07 ends cleanly on 'using.'",
+   "confidence": "medium"
+  },
+  {
+   "start": 22.02,
+   "end": 22.5,
+   "reason": "post-roll",
+   "detail": "Silence after 'more.' (ends 21.74); stands facing the camera until the file ends.",
+   "confidence": "high"
+  }
+ ],
+ "speedups": [],
+ "examples": [],
+ "concepts": [
+  {
+   "t": 8.34,
+   "idea": "Formal definition of the chain rule 'right here' (board): [f(g(x))]'=f'(g(x))\\cdot g'(x)."
+  },
+  {
+   "t": 10.46,
+   "idea": "Power case \\left([g(x)]^n\\right)'=n(g(x))^{n-1}\\cdot g'(x) 'makes your lives so much easier', especially when you're still starting calculus."
+  },
+  {
+   "t": 16.92,
+   "idea": "'This will be really the only form of the chain rule you're using' (in early calculus). Same mild overgeneralization as the other take."
+  }
+ ],
+ "references_to_missing_content": [
+  "20.11-21.74 'So we're going to dissect this a little bit more.' The promised further explanation/examples were not recorded."
+ ],
+ "reshoot_notes": [
+  "Grammar slip at 13.12: 'which make your lives so much easier' (should be 'makes').",
+  "Half out of frame at the right edge 6.0-8.0 s and 18.0-21.0 s (face at the very edge around 20.6).",
+  "Ends promising to 'dissect this a little bit more', and that content doesn't exist.",
+  "Superseded by IMG_7686_1_48MB; no unique teaching here."
+ ],
+ "chapter_marks": [
+  {
+   "t": 1.12,
+   "title": "Intro: The Chain Rule"
+  },
+  {
+   "t": 8.3,
+   "title": "Formal definition"
+  },
+  {
+   "t": 10.4,
+   "title": "The power case"
+  }
+ ],
+ "best_poster_t": 21.5
+}

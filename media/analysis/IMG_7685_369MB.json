@@ -1,0 +1,96 @@
+{
+ "clip_id": "IMG_7685_369MB",
+ "lesson": "quotient-rule",
+ "summary": "Single continuous take (196.2 s) of the Quotient Rule worked example h(x)=(2x+1)/(x^2-3). The board already shows the rule (f/g)'=(f'g-fg')/g^2 and the function when the clip starts. He recalls the rule by contrasting it with the product rule (a minus instead of a plus, and divided by g^2). He labels the numerator f(x) and the denominator g(x), finds f'(x)=2 and g'(x)=2x with the power rule (constants go to 0), and substitutes to get h'(x)=[2(x^2-3)-(2x+1)(2x)]/(x^2-3)^2. He expands to 2x^2-6-(4x^2+2x), distributes the negative, and combines like terms to get (-2x^2-2x-6)/(x^2-3)^2. As an optional last step he factors out -2 to get -2(x^2+x+3)/(x^2-3)^2, then signs off with 'Easy peasy, lemon squeezy. See you in the next one.' The final answer is correct. There are two board slips, both fixed on the board: he wrote '(2' and overwrote it as '(4', and he wrote '2x' and later added the missing square. He makes two immediate verbal self-corrections ('product rule... sorry, the power rule' and '2x, 2, sorry, 4x'). The narration is garbled at 143-151 s. He never walks out of frame or reaches for the camera, and no pause is longer than about 2 s, so nothing needs cutting as dead air. He refers back to a product-rule example and lesson that is not in our footage. PIPELINE NOTE: the pre-made frames/tSSSSS.jpg and sheets/s_NNN.jpg are offset by about +2.5 s. The image labelled T actually shows source time T+2.5 (checked by matching pixels against accurate ffmpeg seeks at 0/5/50/120 s), probably because of the fps=1/5 filter. Every visual time in this file comes from accurate full-resolution seeks.",
+ "board_at_start": "Pre-written before the take. Upper left: (f/g)' = (f'g - fg')/g^2. Top centre: h(x) = (2x+1)/(x^2-3). The rest of the board is blank.",
+ "board_at_end": "Upper left (mostly hidden by the teacher at the end): (f/g)' = (f'g - fg')/g^2. Top centre: h(x) = (2x+1)/(x^2-3), with a brace '} f(x)' next to the numerator and '} g(x)' next to the denominator. Next line: f'(x) = 2      g'(x) = 2x. Then: h'(x) = [2(x^2-3) - (2x+1)(2x)] / (x^2-3)^2. Then: = [2x^2 - 6 - (4x^2+2x)] / (x^2-3)^2 = [2x^2 - 6 - 4x^2 - 2x] / (x^2-3)^2 (the '4' in '(4x^2' is written over a '2', and the square on the first 2x was added later). Then: = [-2x^2 - 2x - 6] / (x^2-3)^2 = -2(x^2+x+3) / (x^2-3)^2. Nothing is erased during the clip. The board is complete and fully visible from about 191.5 s.",
+ "teaching_segments": [
+  {"start": 1.00, "end": 24.44, "label": "Intro: on to the quotient rule example h(x)=(2x+1)/(x^2-3); recalls (f/g)'=(f'g-fg')/g^2: minus instead of the product rule's plus, all over g^2"},
+  {"start": 24.88, "end": 47.90, "label": "Identify f(x)=2x+1 (numerator) and g(x)=x^2-3 (denominator) and label them on the board; plan: find the two derivatives first, then plug into the formula"},
+  {"start": 48.24, "end": 80.00, "label": "Differentiate each part with the power rule: f'(x)=2 (x goes to 1, constant 1 goes to 0) and g'(x)=2x (constant -3 goes to 0)"},
+  {"start": 80.10, "end": 117.75, "label": "Substitute into the quotient rule: h'(x)=[2(x^2-3)-(2x+1)(2x)]/(x^2-3)^2, with 'g of x squared, not g prime of x' in the denominator"},
+  {"start": 117.80, "end": 175.22, "label": "Expand the top to 2x^2-6-(4x^2+2x), distribute the negative, and combine like terms (2x^2 and -4x^2) to get (-2x^2-2x-6)/(x^2-3)^2"},
+  {"start": 175.24, "end": 190.40, "label": "Optional step: factor out -2 to get -2(x^2+x+3)/(x^2-3)^2 ('not required')"},
+  {"start": 190.60, "end": 195.80, "label": "Wrap-up and sign-off: 'And that is our quotient rule. Easy peasy, lemon squeezy. See you in the next one.'"}
+ ],
+ "cuts": [
+  {"start": 0.00, "end": 1.00, "reason": "pre-roll", "confidence": "high",
+   "detail": "Before the first word. Speech starts at 1.08 s ('On to our quotient rule example'). He is at the right edge of the frame with his hands on his head, getting ready. Audio is about -70 dB until 1.04."},
+  {"start": 51.92, "end": 56.60, "reason": "flub", "confidence": "medium",
+   "detail": "Cuts 'product rule of 2x, which will just be, or sorry, not the product, the'. Result: 'So f prime of x here will be the | power rule of 2x, which will just be 2...'. Both edges are at Whisper word boundaries (product 51.90, power 56.58) and sit in the silent /p/ closures (about -55 dB at 51.90-51.96 and -55 to -74 dB at 56.58-56.62), so the splice gives one clean 'p'. If the editor wants edges strictly between words, use 51.88 to 56.56, the boundaries of the two 'the's. Visual: a small jump cut. At 51.92 he faces the board writing 'f'(x) =', and at 56.60 he is half-turned to the camera in the same spot. Nothing is written in between."},
+  {"start": 127.70, "end": 131.65, "reason": "flub", "confidence": "medium",
+   "detail": "Cuts '2x, 2, sorry, 4x,' (voiced 127.76-130.70). Result: '...we will get 2x squared minus 6 minus | 4x squared plus 2x'. Both edges are in silence (127.70 at about -72 dB just before onset; 131.65 inside the silent stretch 130.72-131.70). On the board he wrote '(2' and overwrote it as '(4' during this span. After the cut the board jumps from '2x^2-6-(' to the partly written '(4', and his hand jumps a little. He stays at the board writing on both sides of the cut."},
+  {"start": 145.48, "end": 149.40, "reason": "flub", "confidence": "low",
+   "detail": "Garbled first narration of the distributed numerator ('minus 4x, x minus 2'). He then repeats it ('minus 4x squared minus 2') while drawing the fraction bar. Result: 'it'll be 2x minus 6 | minus 4x squared minus 2 all over x squared minus 3 all squared'. Edges: a short dip after '6' (-52 to -63 dB at 145.44-145.52) and the silence 148.08-149.42. His body hides the writing, so the visual jump is small, but '-4x^2-2x' seems to appear all at once. Even the kept narration is still wrong ('2x' should be 2x^2 and 'minus 2' should be minus 2x), so a caption or voice-over may be the better fix; see reshoot_notes."},
+  {"start": 41.50, "end": 42.88, "reason": "reference-to-missing-content", "confidence": "low",
+   "detail": "Cuts 'And just like how we did it for product rule,'. The product-rule example is not in our footage. Result: (pause) 'I want to start by taking just these two primes and then plugging them into our quotient formula.' Edges: inside the silence 40.14-41.56, and the dip at 42.84-42.88 (-51 dB) just before 'I' at about 42.90. That end edge is tight, so check it by ear. He is writing the g(x) brace label during this span, so his hand jumps a little. Keep this if a product-rule video goes on the site."},
+  {"start": 96.70, "end": 99.56, "reason": "flub", "confidence": "low",
+   "detail": "He says '2x squared minus 3' for 2(x^2-3) and rephrases it straight away as '2 times x squared minus 3'. The cut gives 'So this will be | 2 times x squared minus 3'. Edges are in dips (96.68-96.74 about -60 dB; 99.50-99.60 about -60 dB). He writes '2(x^2-3)' on the board, in plain view, during this span, so cutting removes useful board writing. RECOMMEND KEEPING it; it is listed only for completeness."},
+  {"start": 195.80, "end": 196.233, "reason": "post-roll", "confidence": "high",
+   "detail": "After the last word 'one.' (speech ends at 195.62). He turns toward the board and touches his face. The cut leaves a 0.18 s tail and runs to the end of the file (196.233)."}
+ ],
+ "speedups": [],
+ "examples": [
+  {
+   "title": "Quotient rule: h(x) = (2x+1)/(x^2-3)",
+   "start": 1.08,
+   "end": 192.84,
+   "problem_latex": "h(x)=\\frac{2x+1}{x^2-3}",
+   "final_answer_latex": "h'(x)=\\frac{-2x^2-2x-6}{(x^2-3)^2}=\\frac{-2(x^2+x+3)}{(x^2-3)^2}",
+   "method_steps": [
+    {"t": 1.08, "action": "Introduces the example ('On to our quotient rule example. Here we have h of x equals 2x plus 1 and x squared minus 3'). The function is already written on the board.", "latex": "h(x)=\\frac{2x+1}{x^2-3}"},
+    {"t": 10.12, "action": "Recalls the quotient rule by pointing at the pre-written formula. It has the same two pieces as the product rule, f'g and fg', 'but this time it's a minus instead of the positive', and 'we're dividing it over g squared'.", "latex": "\\left(\\frac{f}{g}\\right)'=\\frac{f'g-fg'}{g^2}"},
+    {"t": 24.88, "action": "First step: identify f and g ('for the product and quotient rule, it's usually pretty easy to identify those two functions'). He draws braces and labels the numerator f(x) and the denominator g(x).", "latex": "f(x)=2x+1,\\qquad g(x)=x^2-3"},
+    {"t": 41.26, "action": "States the plan: take the two derivatives (primes) first, then plug them into the quotient formula.", "latex": "\\text{find } f'(x),\\ g'(x)\\ \\text{first}"},
+    {"t": 48.24, "action": "f'(x): the power rule on 2x gives 2 ('because x will go to 1'). The 1 is a constant and 'all constants always go to 0'. He writes f'(x)=2.", "latex": "f'(x)=2"},
+    {"t": 67.20, "action": "g'(x): the power rule on x^2 gives 2x, and -3 is a constant so it goes to 0. He writes g'(x)=2x.", "latex": "g'(x)=2x"},
+    {"t": 86.63, "action": "Substitutes into the quotient rule in this order. First f'(x)·g(x) = 2 times (x^2-3). Then subtract f·g' = (2x+1)(2x). Divide by g(x) squared, 'not g prime of x'. Each product stays in brackets.", "latex": "h'(x)=\\frac{2(x^2-3)-(2x+1)(2x)}{(x^2-3)^2}"},
+    {"t": 118.60, "action": "'Expand the top a little bit'. He multiplies out 2(x^2-3)=2x^2-6 and (2x+1)(2x)=4x^2+2x, keeping the subtracted product in brackets. The denominator is copied as (x^2-3)^2 and never expanded.", "latex": "=\\frac{2x^2-6-(4x^2+2x)}{(x^2-3)^2}"},
+    {"t": 141.00, "action": "'Apply the negative in': distributes the minus over the bracket. The first term was first written as 2x and the square was added at about 158 s.", "latex": "=\\frac{2x^2-6-4x^2-2x}{(x^2-3)^2}"},
+    {"t": 154.62, "action": "Combines like terms, 'this positive 2x squared and this negative 4x squared', and writes the numerator in descending powers.", "latex": "=\\frac{-2x^2-2x-6}{(x^2-3)^2}"},
+    {"t": 175.24, "action": "Optional: 'if you want you can factor out here a negative 2, but it is not required'. Factoring -2 out of the numerator gives x^2+x+3. The denominator stays (x^2-3)^2.", "latex": "=\\frac{-2(x^2+x+3)}{(x^2-3)^2}"},
+    {"t": 190.86, "action": "Concludes: 'And that is our quotient rule.'", "latex": "h'(x)=\\frac{-2(x^2+x+3)}{(x^2-3)^2}"}
+   ],
+   "board_errors": "All board arithmetic checks out and the final answer -2(x^2+x+3)/(x^2-3)^2 is correct. Board slips, both FIXED on the board: (1) about 128.8-131.0 s: when expanding (2x+1)(2x) he started writing '(2' and overwrote the 2 as a 4 to give '(4x^2+2x)'; at the same time he said '2x, 2, sorry, 4x, 4x squared plus 2x'. (2) about 143.7-158.5 s: in the distributed numerator he wrote the first term as '2x' instead of '2x^2' and also said '2x'. He silently added the square at about 157.7-159.0 s while saying 'this positive 2x squared'. Verbal slips: 51.9-56.2 s 'the product rule of 2x... or sorry, not the product, the power rule of 2x' (corrected); 96.7-99.4 s '2x squared minus 3' for 2(x^2-3), rephrased straight away as '2 times x squared minus 3'; 143.3-150.9 s the narration is garbled, '2x minus 6 minus 4x, x minus 2, minus 4x squared minus 2' (the board shows 2x^2-6-4x^2-2x), with a missing 'squared' and a dropped 'x'; 14.7-15.7 s 'f prime of g' (meaning f-prime times g); 65.96 s 'f of x prime' (meaning f prime of x); 180.4-186.5 s 'if we factor out negative 2, it will be x squared plus x plus 3 all over...' without saying the -2 out front (the board has it).",
+   "verified_against_board": true
+  }
+ ],
+ "concepts": [
+  {"t": 10.12, "idea": "Quotient rule: (f/g)' = (f'g - fg')/g^2. It uses the same two products as the product rule (f'g and fg'), but they are SUBTRACTED instead of added, and the whole thing is divided by g squared."},
+  {"t": 24.96, "idea": "Start any product- or quotient-rule question by identifying the two functions: for a quotient, f(x) = numerator and g(x) = denominator. Label them on the board."},
+  {"t": 41.26, "idea": "Work out f'(x) and g'(x) separately first, then plug everything into the quotient formula."},
+  {"t": 59.06, "idea": "Power rule on a linear term: the derivative of 2x is 2 ('x will go to 1'). The derivative of any constant is 0 ('all constants always go to 0')."},
+  {"t": 67.20, "idea": "Power rule: the derivative of x^2 is 2x, and the constant -3 drops to 0, so g'(x) = 2x."},
+  {"t": 89.71, "idea": "Order matters in the numerator: f'(x)·g(x) comes first, THEN subtract f(x)·g'(x)."},
+  {"t": 110.15, "idea": "Common mistake: the denominator is g(x) squared, the ORIGINAL bottom function squared, 'not g prime of x'."},
+  {"t": 119.61, "idea": "Expand the numerator but keep the subtracted product in brackets, -(4x^2+2x), before you distribute the negative."},
+  {"t": 137.38, "idea": "Convention (seen on the board): leave the denominator as (x^2-3)^2. He never expands it."},
+  {"t": 141.65, "idea": "'Apply the negative in': the minus sign must be distributed to EVERY term in the bracket (-4x^2 and -2x)."},
+  {"t": 154.62, "idea": "Combine like terms in the numerator (2x^2 - 4x^2 = -2x^2) and write it in descending powers."},
+  {"t": 175.24, "idea": "Factoring a common factor (here -2) out of the numerator is optional: 'it is not required'."}
+ ],
+ "references_to_missing_content": [
+  "1.08-3.88 s 'On to our quotient rule example' assumes a product-rule example came just before; it is not in our footage.",
+  "17.96-21.12 s '...instead of the positive that was in our product rule' refers to the product rule as already taught. No clean pause allows cutting just this phrase, so it is not listed as a cut.",
+  "27.82-31.60 s 'Again, for the product and quotient rule, it's usually pretty easy to identify those two functions' ('Again' implies an earlier product-rule example). This is still useful general advice, so keep it.",
+  "41.26-42.98 s 'And just like how we did it for product rule' refers to a product-rule worked example that is NOT in our footage. Low-confidence cut candidate at 41.50-42.88.",
+  "The quotient rule formula (f/g)'=(f'g-fg')/g^2 is already on the board at 0 s. It is never introduced or explained from scratch in our footage; at 10.12 he only recaps it ('Again, for the quotient rule now...'). The product rule is never stated in any clip we have.",
+  "194.48-195.60 s 'See you in the next one' points to a next video (the Chain Rule intro takes IMG_7686 exist); this is harmless."
+ ],
+ "reshoot_notes": [
+  "143.3-150.9 s: the narration of the distributed numerator is garbled ('2x minus 6 minus 4x, x minus 2, minus 4x squared minus 2'). It should be '2x squared minus 6 minus 4x squared minus 2x'. Also, the board shows '2x' (no square) for this term from about 144 s until he adds the square at about 158 s. Consider re-recording this line as a voice-over, or adding an on-screen caption '2x^2 - 6 - 4x^2 - 2x'.",
+  "The lesson depends on a product-rule lesson and example that were not recorded or are not in our footage ('the positive that was in our product rule', 'just like how we did it for product rule', 'Again...'). The quotient-rule formula is pre-written and only recapped. Record a product-rule explanation and example, or a short standalone statement of the quotient rule, to go before this clip; otherwise this video has no proper introduction to the rule.",
+  "The teacher's body hides the work he is writing for long stretches (about 120-151 s and 184-191 s). The final board is only fully visible from about 191.5 s, and at the end he stands over the (f/g)' formula on the left. A short hold or freeze-frame on the finished board (for example at 193.0 s) would help.",
+  "Small verbal slips that a caption could tidy up if they are not cut: 'f prime of g' (14.7 s), 'f of x prime' (66 s), and at the end 'if we factor out negative 2, it will be x squared plus x plus 3' without saying the -2 out front (180-186 s).",
+  "Only one worked example was recorded for the quotient rule. More examples (a rational function with a non-linear numerator, or a product-and-quotient combination) may be worth recording."
+ ],
+ "chapter_marks": [
+  {"t": 1.0, "title": "The quotient rule and the example"},
+  {"t": 24.88, "title": "Identify f(x) and g(x)"},
+  {"t": 48.24, "title": "Find f'(x) and g'(x)"},
+  {"t": 80.1, "title": "Substitute into the quotient rule"},
+  {"t": 117.8, "title": "Expand and simplify the numerator"},
+  {"t": 175.24, "title": "Optional: factor out -2"}
+ ],
+ "best_poster_t": 193.0
+}

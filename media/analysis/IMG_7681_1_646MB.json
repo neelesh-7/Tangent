@@ -1,0 +1,116 @@
+{
+ "clip_id": "IMG_7681_1_646MB",
+ "lesson": "power-rule",
+ "summary": "Power Rule lesson, final part. Example 4: g(x)=3sqrt(x)+2/sqrt(x) -> g'(x)=3/(2sqrt(x)) - 1/sqrt(x^3). He rewrites the roots as fractional powers, moves the denominator power up as a negative exponent, applies the power rule with the coefficient kept outside a bracket, expands, then optionally converts back to roots. Example 5: f(x)=9(x^4)^3 + 9/cuberoot(x^2) + 13 -> f'(x)=108x^11 - 6/cuberoot(x^5). He writes the power-of-a-power identity (x^a)^b=x^(ab) and then erases it, uses a negative fractional exponent, sends the constant to 0, expands, and converts back to radical form. Both problems were pre-written on the board. Static camera; the teacher mostly works at the right third of the board. Problems in the footage: a fumbled start ('three x, uh, three square root x'), an on-board sign correction (exponent written 5/3 and fixed to -5/3 about 23 s later), a verbal slip '102, or sorry, 108', a bracket fix, a walk out of frame and back just before the sign-off, and about 2.6 s of post-roll. The internal references ('from the last example' = Example 3 in IMG_7681_277MB; 'just like our second example' = Example 2 in IMG_7676_439MB) point to footage we have, so no referenced content is missing.",
+ "board_at_start": "Left top (red/black): Example 1 f(x)=x^3-x^2+x^1, f'(x)=3x^(3-1)-2x^(2-1)+1x^(1-1) = 3x^2-2x^1+1x^0 = 3x^2-2x+(1)(1) = 3x^2-2x+1. Middle top: Example 2 y=3x^2+5x+12, y'=3(2x^1)+5(1x^0)+0 = 6x+5. Right top (black, pre-written): g(x)=3sqrt(x)+2/sqrt(x). Left middle (large red): f(x)=x^n, f'(x)=nx^(n-1). Centre: Example 3 h(x)=6/x^2-4/x^3; h(x)=6x^-2-4x^-3; h'(x)=6(-2x^(-2-1))-4(-3x^(-3-1)) = -12x^-3+12x^-4 = -12/x^3 + 12/x^4. Right middle (black, pre-written): f(x)=9(x^4)^3 + 9/cuberoot(x^2) + 13.",
+ "board_at_end": "Same as at the start, plus the following. Top right: g(x)=3x^(1/2) + 2/x^(1/2) = 3x^(1/2)+2x^(-1/2) (black); g'(x)=3(1/2 x^(1/2-1)) + 2(-1/2 x^(-1/2-1)) = 3/2 x^(-1/2) - x^(-3/2) = 3/(2sqrt(x)) - 1/sqrt(x^3) (red). Right middle: f(x)=9x^12 + 9x^(-2/3) + 13 (black); f'(x)=9(12x^11) + 9(-2/3 x^(-5/3)) + (0) (red, 0 circled); = 108x^11 + (-6x^(-5/3)); = 108x^11 - 6/cuberoot(x^5); a red horizontal line under the answer. The temporary identity (x^a)^b = x^(a.b), written at ~185-196 s, was erased at ~199-201 s. Nothing else was erased.",
+ "teaching_segments": [
+  {"start": 2.75, "end": 5.40, "label": "Example 4 stated: g(x) = 3 sqrt(x) + 2/sqrt(x)"},
+  {"start": 6.40, "end": 33.50, "label": "Example 4: goal (match the x^n form); rewrite sqrt(x) as x^(1/2)"},
+  {"start": 34.04, "end": 116.30, "label": "Example 4: 2/x^(1/2) -> 2x^(-1/2); power rule with coefficients outside brackets; expand to 3/2 x^(-1/2) - x^(-3/2) (contains the low-confidence cut 49.06-50.20)"},
+  {"start": 116.30, "end": 165.00, "label": "Example 4: convert back to roots/fractions -> 3/(2sqrt(x)) - 1/sqrt(x^3)"},
+  {"start": 165.00, "end": 200.40, "label": "Example 5 intro; power-of-a-power identity (x^a)^b = x^(ab) written on the board (contains the low-confidence cut 183.64-187.90)"},
+  {"start": 203.10, "end": 235.30, "label": "Example 5: rewrite f(x) = 9x^12 + 9x^(-2/3) + 13"},
+  {"start": 235.30, "end": 298.60, "label": "Example 5: power rule term by term, constant -> 0, expand to 108x^11 + (-6x^(-5/3)); on-board sign fix at ~294"},
+  {"start": 298.60, "end": 308.45, "label": "Example 5: start converting the answer back to radical form"},
+  {"start": 311.28, "end": 337.30, "label": "Example 5: a plus followed by a negative becomes a minus; x^(-5/3) -> 1/cuberoot(x^5); final answer 108x^11 - 6/cuberoot(x^5)"},
+  {"start": 339.00, "end": 340.60, "label": "Sign-off: 'Thank you very much and see you in the next one'"}
+ ],
+ "cuts": [
+  {"start": 0.00, "end": 2.75, "reason": "pre-roll", "detail": "Silence while he walks from the Example 3 area to the right side of the board. Speech ('On to our next one') begins at 2.90 by the audio energy onset; Whisper's 2.51 is early.", "confidence": "high"},
+  {"start": 5.40, "end": 6.40, "reason": "flub", "detail": "He says 'g of x equals three x, uh, three square root x...'. The cut removes 'three x, uh' (5.53-6.29) and keeps the corrected 'three square root x', which starts at 6.46. Both boundaries are in silence (-67 dB and -73 dB). The original transcript merged this into one long 'square' word.", "confidence": "high"},
+  {"start": 33.50, "end": 34.04, "reason": "flub", "detail": "Stutter 'if you, if you take something...'. The cut removes the first 'if you' (33.70-33.98). Both boundaries are in silence (33.36-33.68 and 34.00-34.06). His hand jumps slightly because he is writing.", "confidence": "medium"},
+  {"start": 49.06, "end": 50.20, "reason": "flub", "detail": "Restart 'we can take... we can make them a negative power'. The cut removes 'we can take' and a 0.45 s pause, leaving 'if we have powers in the bottom, we can make them a negative power...'. The start boundary is only a ~40 ms gap after 'bottom', so use a short crossfade. Optional.", "confidence": "low"},
+  {"start": 183.64, "end": 187.90, "reason": "fumbled-take", "detail": "Rephrase 'because an identity of x, when you're doing two powers, a power identity of x, is...'. The cut leaves 'because a power identity of x is if you have x to the a...'. Both boundaries are in silence (183.60-183.72 and 187.32-187.92). He starts writing x^a during this span, so a few strokes appear at once at the cut. Optional; nothing he says here is wrong.", "confidence": "low"},
+  {"start": 200.40, "end": 203.10, "reason": "dead-air", "detail": "Silent stretch after 'and we will get'. He finishes erasing the temporary identity (x^a)^b = x^(a.b), puts the eraser down and walks back to the board. He starts writing 'f(x) = 9x^12' at ~203.4 and says 'f of x' at ~204.5.", "confidence": "medium"},
+  {"start": 308.45, "end": 311.28, "reason": "flub", "detail": "He says 'so we can do here, 102, or sorry, 108 x to the 11'. The cut removes '102, or sorry,' ('102' at 308.85-309.90, a pause, then 'or sorry' at 310.92-311.27). The start is in silence. The end is the join 'sorry|108' with no pause; re-transcribing 311.29-312.9 gives '108 x to the 11' and 310.85-311.29 gives 'or sorry', so the join is at ~311.28. Use a 20-30 ms audio crossfade. On the board he had written '10' plus a stray stroke and turned it into the 8, so '108' is already there after the cut.", "confidence": "medium"},
+  {"start": 337.30, "end": 339.00, "reason": "off-camera", "detail": "After 'that is our last question' (ends 337.20) he walks out of frame to the right (the board is empty of him at 337.75-338.4) and comes back facing the camera. 'Thank you' starts at 339.20.", "confidence": "medium"},
+  {"start": 340.60, "end": 343.235, "reason": "post-roll", "detail": "After 'see you in the next one' (ends ~340.40) he looks down and walks out of frame toward the camera; he is out of frame by ~342.0.", "confidence": "high"}
+ ],
+ "speedups": [],
+ "examples": [
+  {
+   "title": "Power Rule Example 4: g(x) = 3sqrt(x) + 2/sqrt(x)",
+   "start": 2.75,
+   "end": 165.0,
+   "problem_latex": "g(x) = 3\\sqrt{x} + \\frac{2}{\\sqrt{x}}",
+   "final_answer_latex": "g'(x) = \\frac{3}{2\\sqrt{x}} - \\frac{1}{\\sqrt{x^{3}}}",
+   "method_steps": [
+    {"t": 2.9, "action": "Reads the pre-written problem.", "latex": "g(x) = 3\\sqrt{x} + \\frac{2}{\\sqrt{x}}"},
+    {"t": 10.3, "action": "States the goal: before applying the power rule, 'we have to put these x's in a form that match our f of x equals x to the n form'.", "latex": "f(x) = x^{n}"},
+    {"t": 20.6, "action": "Rewrites the square roots as the 1/2 power ('if you take something to the 1 over 2 power it's the same as if you take the square root'). The bottom becomes x^(1/2) as well.", "latex": "g(x) = 3x^{\\frac{1}{2}} + \\frac{2}{x^{\\frac{1}{2}}}"},
+    {"t": 46.0, "action": "Recalls the last example: a power in the bottom can be made a negative power and put back on top.", "latex": "= 3x^{\\frac{1}{2}} + 2x^{-\\frac{1}{2}}"},
+    {"t": 61.9, "action": "The form now matches x^n, so he takes the prime: 'take that 3 out' and apply the power rule inside a bracket to each term. He writes the exponent subtraction explicitly.", "latex": "g'(x) = 3\\left(\\tfrac{1}{2}x^{\\frac{1}{2}-1}\\right) + 2\\left(-\\tfrac{1}{2}x^{-\\frac{1}{2}-1}\\right)"},
+    {"t": 91.9, "action": "Points out the power-rule pattern: the 1/2 'gets shifted down' and we subtract 1 from it; the same happens to -1/2.", "latex": "x^{n} \\to n x^{n-1}"},
+    {"t": 99.8, "action": "Expands: 'expand that 3 into this bracket and apply the subtraction to our power, and same thing with the 2'.", "latex": "= \\tfrac{3}{2}x^{-\\frac{1}{2}} - x^{-\\frac{3}{2}}"},
+    {"t": 116.9, "action": "Says this is a full answer but optionally converts back to roots and fractions: x^(1/2) is a square root, and the negative means the term goes in the denominator.", "latex": "\\tfrac{3}{2}x^{-\\frac{1}{2}} = \\frac{3}{2\\sqrt{x}}"},
+    {"t": 141.1, "action": "Second term: the negative puts it in the denominator, the 2 in the denominator of the power gives a square root, and the 3 in the numerator gives x cubed.", "latex": "x^{-\\frac{3}{2}} = \\frac{1}{\\sqrt{x^{3}}}"},
+    {"t": 156.4, "action": "States the final answer.", "latex": "g'(x) = \\frac{3}{2\\sqrt{x}} - \\frac{1}{\\sqrt{x^{3}}}"}
+   ],
+   "board_errors": "None on the board, and the arithmetic checks out: 3*(1/2)=3/2, 1/2-1=-1/2, 2*(-1/2)=-1, -1/2-1=-3/2. Verbal slips: he says 'g of x equals three x, uh, three square root x' at 5.5-6.7 (cut). He reads 3/(2sqrt(x)) aloud as '3 over 2 square root of x' (137.4-140.1) and '3 over 2 times square root of x' (157.3-161.4), which sounds like (3/2)sqrt(x); the board correctly shows 3/(2sqrt(x)). At 144.7 'it has been the denominator' means 'it has to be in the denominator'.",
+   "verified_against_board": true
+  },
+  {
+   "title": "Power Rule Example 5: f(x) = 9(x^4)^3 + 9/cuberoot(x^2) + 13",
+   "start": 165.0,
+   "end": 337.3,
+   "problem_latex": "f(x) = 9\\left(x^{4}\\right)^{3} + \\frac{9}{\\sqrt[3]{x^{2}}} + 13",
+   "final_answer_latex": "f'(x) = 108x^{11} - \\frac{6}{\\sqrt[3]{x^{5}}}",
+   "method_steps": [
+    {"t": 165.2, "action": "'On to our last example': as before, put each term into x^n form before applying the power rule. He points at f(x)=x^n.", "latex": "f(x) = 9\\left(x^{4}\\right)^{3} + \\frac{9}{\\sqrt[3]{x^{2}}} + 13"},
+    {"t": 175.6, "action": "First term: multiply the 4 and the 3, using the power-of-a-power identity. He writes the identity on the board and erases it again at ~199-201 s.", "latex": "\\left(x^{a}\\right)^{b} = x^{a\\cdot b}"},
+    {"t": 195.6, "action": "Applies the identity to the first term, keeping the 9 in front.", "latex": "f(x) = 9x^{12}"},
+    {"t": 208.7, "action": "Second term: 'I'll take this 9 out'. The x is in the denominator, so it has to be a negative power; the square is the numerator of the power and the cube root (3) is its denominator.", "latex": "+\\, 9x^{-\\frac{2}{3}}"},
+    {"t": 232.4, "action": "Keeps the +13.", "latex": "f(x) = 9x^{12} + 9x^{-\\frac{2}{3}} + 13"},
+    {"t": 235.5, "action": "Applies the power rule to the first and second terms. The third term is a constant, 'just like our second example', and constants always go to 0.", "latex": "\\frac{d}{dx}(13) = 0"},
+    {"t": 246.6, "action": "First term: 9 times 12x^11 ('12 minus 1 is going to be 11').", "latex": "f'(x) = 9\\left(12x^{11}\\right)"},
+    {"t": 260.2, "action": "Second term: 9 times (-2/3 x^...), subtracting 1 from -2/3. He says '5 over 3' and first writes x^(5/3) without the negative; he adds the negative at ~293.5-294.5.", "latex": "+\\, 9\\left(-\\tfrac{2}{3}x^{-\\frac{2}{3}-1}\\right) = 9\\left(-\\tfrac{2}{3}x^{-\\frac{5}{3}}\\right)"},
+    {"t": 271.5, "action": "Plus 0, because the derivative of the constant 13 is 0. He circles the 0.", "latex": "f'(x) = 9\\left(12x^{11}\\right) + 9\\left(-\\tfrac{2}{3}x^{-\\frac{5}{3}}\\right) + 0"},
+    {"t": 277.6, "action": "Expands: 9 times 12 = 108 and 9 times -2/3 = -6. While writing -6x^(-5/3) he notices the missing negative on the line above: 'Sorry, there should have been negative here.'", "latex": "= 108x^{11} + \\left(-6x^{-\\frac{5}{3}}\\right)"},
+    {"t": 298.7, "action": "Optional last step: revert to square root and power form. He rewrites 108x^11, saying '102, or sorry, 108'.", "latex": "= 108x^{11} \\ldots"},
+    {"t": 315.4, "action": "'This is a plus and a minus, so that's just going to become a minus.' He adds brackets around -6x^(-5/3) on the line above.", "latex": "108x^{11} + \\left(-6x^{-\\frac{5}{3}}\\right) = 108x^{11} - 6x^{-\\frac{5}{3}}"},
+    {"t": 323.2, "action": "The negative puts the term in the denominator, the 3 in the denominator of the power gives a cube root, and the 5 in the numerator gives x to the 5.", "latex": "= 108x^{11} - \\frac{6}{\\sqrt[3]{x^{5}}}"},
+    {"t": 334.2, "action": "'And that is our last question.' He draws a line under the answer.", "latex": "f'(x) = 108x^{11} - \\frac{6}{\\sqrt[3]{x^{5}}}"}
+   ],
+   "board_errors": "BOARD: (1) The f'(x) line was first written 9(-2/3 x^(5/3)), with the exponent missing its negative (~269-271 s; he also says 'that's going to become 5 over 3'). He fixed it at ~293.5-294.5 by adding '-' ('Sorry, there should have been negative here', 294.48-295.72), so the wrong exponent is on screen for ~23 s. (2) '= 108x^11 + -6x^(-5/3)' was written without brackets; he added them at ~318-319.5 ('This shouldn't be like that'). (3) In the last line he wrote '10' plus a stray stroke while saying '102', then turned it into '108' ('or sorry, 108', 310.9-311.7). VERBAL: '102, or sorry, 108'; he calls the exponent law 'an identity of x / a power identity of x' and says 'a 3 root' for cube root. The rest of the arithmetic is correct: (x^4)^3=x^12, 1/cuberoot(x^2)=x^(-2/3), 9*12=108, -2/3-1=-5/3, 9*(-2/3)=-6, x^(-5/3)=1/cuberoot(x^5). The final board is correct.",
+   "verified_against_board": true
+  }
+ ],
+ "concepts": [
+  {"t": 10.3, "idea": "Before applying the power rule, rewrite every term so the x's match the form f(x) = x^n."},
+  {"t": 31.6, "idea": "Taking something to the 1/2 power is the same as taking its square root: sqrt(x) = x^(1/2)."},
+  {"t": 46.0, "idea": "A power in the denominator can be moved to the top by making it negative: 2/x^(1/2) = 2x^(-1/2). This carries over from the previous example."},
+  {"t": 72.3, "idea": "Constant multiple: 'take the coefficient out' and apply the power rule to x^n inside a bracket, e.g. 3(1/2 x^(1/2 - 1)). Write the exponent subtraction explicitly."},
+  {"t": 91.9, "idea": "Power rule pattern: the exponent gets 'shifted down' in front and we subtract 1 from it. This also works for fractional and negative exponents."},
+  {"t": 110.4, "idea": "To simplify, multiply the outside coefficient into the bracket and do the subtraction in the exponent (3*(1/2) = 3/2, 2*(-1/2) = -1)."},
+  {"t": 116.9, "idea": "An answer with negative or fractional exponents is a full answer; converting back to roots and fractions is optional."},
+  {"t": 132.3, "idea": "Converting back: a negative exponent puts the term in the denominator, the denominator of the fractional exponent is the root index, and the numerator is the power inside the root (x^(-3/2) = 1/sqrt(x^3), x^(-1/2) = 1/sqrt(x))."},
+  {"t": 183.1, "idea": "Power of a power: (x^a)^b = x^(a*b), so multiply the exponents: (x^4)^3 = x^12."},
+  {"t": 211.2, "idea": "1/cuberoot(x^2) = x^(-2/3): x in the denominator gives a negative power, the square becomes the numerator of the exponent, and the cube root (3) becomes the denominator of the exponent."},
+  {"t": 239.3, "idea": "The derivative of a constant is 0 ('constants always go to 0 when we take their derivative')."},
+  {"t": 266.4, "idea": "Subtracting 1 from a negative fraction: -2/3 - 1 = -5/3. Keep the negative sign. He dropped it on the board and had to correct it, so it is a common mistake worth warning about."},
+  {"t": 315.4, "idea": "A plus followed by a negative term becomes a minus: 108x^11 + (-6x^(-5/3)) = 108x^11 - 6x^(-5/3)."},
+  {"t": 323.2, "idea": "x^(-5/3) = 1/cuberoot(x^5): the negative puts it in the denominator, the 3 in the denominator of the power gives a cube root, and the 5 in the numerator gives x^5."}
+ ],
+ "references_to_missing_content": [],
+ "reshoot_notes": [
+  "Example 5 sign error on the board: the f'(x) line shows x^(5/3) instead of x^(-5/3) from ~269 s until he fixes it at ~294 s, and he also says 'that's going to become 5 over 3' (268.8-271.05). Consider an on-screen correction ('-5/3') over 269-294 s, or re-record that step.",
+  "Example 4's final form is read aloud as '3 over 2 (times) square root of x' (137.4-140.1 and 157.3-161.4), which sounds like (3/2)sqrt(x). The board correctly shows 3/(2sqrt(x)). A caption or typeset overlay would remove the ambiguity.",
+  "'102, or sorry, 108' (308.85-311.3): a cut is proposed, but its end boundary runs straight into '108' with no pause and needs a short audio crossfade. If the cut sounds unnatural, keep the slip instead.",
+  "315.4-321.3 is a little rambling ('This is a plus and a minus, so that's just going to become a minus. This shouldn't be like that. It's just going to become a minus.') while he adds the missing brackets around -6x^(-5/3). It has to stay because the board changes, but it could be re-recorded more cleanly.",
+  "Loose terminology: he calls the exponent law 'an identity of x / a power identity of x' (183.6-189.2) and says 'a 3 root' for cube root (222.2-223.5). A caption such as 'Power of a power: (x^a)^b = x^(ab)' would help, especially because he erases the identity at ~199-201 s and it is not on the final board.",
+  "Legibility: in '= 108x^11 + (-6x^(-5/3))' the 0 of 108 looks like a 9 ('198'). In 'f(x) = 9x^12 + 9x^(-2/3) + 13' the -2/3 exponent is cramped against the radical above, and that line's 'f(x)' looks like 'H(x)'. Consider typeset overlays of the rewritten function and the final answers.",
+  "Stitching: the previous clip IMG_7681_277MB ends with '...on to our next example now' and this clip opens with 'On to our next one'. Trim one of the two transitions when joining them.",
+  "At 337.3-339.0 he walks out of frame and back before the sign-off (cut proposed). The sign-off itself is short and framed at the right edge."
+ ],
+ "chapter_marks": [
+  {"t": 2.75, "title": "Example 4: g(x) = 3√x + 2/√x, rewriting with exponents"},
+  {"t": 61.9, "title": "Example 4: applying the power rule"},
+  {"t": 116.9, "title": "Example 4: back to roots and fractions"},
+  {"t": 165.0, "title": "Example 5: f(x) = 9(x⁴)³ + 9/∛(x²) + 13, power of a power"},
+  {"t": 235.5, "title": "Example 5: power rule and the constant term"},
+  {"t": 298.6, "title": "Example 5: back to radical form"},
+  {"t": 339.0, "title": "Wrap-up"}
+ ],
+ "best_poster_t": 339.45
+}

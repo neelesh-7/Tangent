@@ -1,0 +1,106 @@
+{
+ "id": "quotient-rule",
+ "duration": 188.9,
+ "output": "C:\\Users\\neele\\Downloads\\HighschoolVids\\site\\media\\videos\\quotient-rule.mp4",
+ "segments": [
+  {
+   "clip": "IMG_7684_20MB",
+   "in": 3.3,
+   "out": 9.12,
+   "note": "Greeting 'Bismillahirrahmanirrahim. Welcome back calculus students. Today we're going to be taking derivatives using the' (speech onset 3.50; transcript.json mistimes the first word).",
+   "final_start": 0.0,
+   "final_end": 5.82
+  },
+  {
+   "clip": "IMG_7684_20MB",
+   "in": 9.72,
+   "out": 11.69,
+   "note": "Cuts exactly 'product and' (both edges in stop closures) -> '...using the quotient rule. Let's get right into it.' Splice re-transcribed clean. File ends 0.13 s after 'it.'.",
+   "final_start": 5.82,
+   "final_end": 7.79
+  },
+  {
+   "clip": "IMG_7685_369MB",
+   "in": 1.74,
+   "out": 51.9,
+   "note": "'On to our quotient rule example. Here we have h(x)=...' + rule recap + f/g identification. IN 1.74 in the silence (1.72-1.80) before 'On' (onset 1.81): drops the 'Pshh!' sound effect + arm-flung 'mind blown' gesture (1.08-1.70) that the earlier IN at 1.0 kept; at 1.74 he is settled, facing camera. 'On to our' kept because there is no pause before 'Here' (3.84-3.90) and the intro has no tail room (join gap ~0.26 s, his natural sentence cadence). Keeps 'just like how we did it for product rule' (41.56-42.86): no clean edge before 'I' (re-transcription degraded).",
+   "final_start": 7.79,
+   "final_end": 57.95
+  },
+  {
+   "clip": "IMG_7685_369MB",
+   "in": 56.58,
+   "out": 126.4,
+   "note": "Cuts 'product rule of 2x, which will just be, or sorry, not the product,' -> 'will be the power rule of 2x'. Both edges in /p/ closures; splice verified. OUT in silent writing after 'minus 6 minus' (ends 125.84).",
+   "final_start": 57.95,
+   "final_end": 127.77
+  },
+  {
+   "clip": "IMG_7685_369MB",
+   "in": 130.83,
+   "out": 145.47,
+   "note": "Cuts '2x, 2, sorry, 4x,' (127.76-130.70) -> '...minus 6 minus [writing] 4x squared plus 2x'. Board: '(2' was overwritten as '(4' during the cut. OUT in the dip after 'it'll be 2x minus 6'.",
+   "final_start": 127.77,
+   "final_end": 142.41
+  },
+  {
+   "clip": "IMG_7685_369MB",
+   "in": 149.3,
+   "out": 195.68,
+   "note": "Cuts the garbled first reading 'minus 4x, x minus 2' -> 'minus 4x squared minus 2 all over...'. Splice verified. Through 'Easy peasy, lemon squeezy. See you in the next one.' OUT 195.68: 'one.' decays by 195.64; trimmed from 195.75 so the last frames are not him turning away with his hand at his face.",
+   "final_start": 142.41,
+   "final_end": 188.79
+  }
+ ],
+ "marks": [
+  {
+   "clip": "IMG_7684_20MB",
+   "t": 3.3,
+   "label": "Intro",
+   "kind": "chapter",
+   "final_t": 0.0
+  },
+  {
+   "clip": "IMG_7684_20MB",
+   "t": 3.3,
+   "label": "Board title reads 'Product & Quotient Rule' and shows (f\u00b7g)' = f'g + fg'; no product-rule lesson exists yet",
+   "kind": "note",
+   "final_t": 0.0
+  },
+  {
+   "clip": "IMG_7685_369MB",
+   "t": 1.74,
+   "label": "Example 1: h(x) = (2x + 1)/(x^2 - 3)",
+   "kind": "chapter",
+   "final_t": 7.8
+  },
+  {
+   "clip": "IMG_7685_369MB",
+   "t": 1.74,
+   "label": "Example 1: h(x) = (2x + 1)/(x^2 - 3)",
+   "kind": "example",
+   "final_t": 7.8
+  },
+  {
+   "clip": "IMG_7685_369MB",
+   "t": 18.0,
+   "label": "Refers to the product rule ('the positive that was in our product rule', 'just like how we did it for product rule' ~41 s); no product-rule lesson on the site",
+   "kind": "note",
+   "final_t": 24.1
+  },
+  {
+   "clip": "IMG_7685_369MB",
+   "t": 149.3,
+   "label": "Narration 'minus 4x squared minus 2' should be '- 4x^2 - 2x', and the board's first term lacks its square until ~158 s; overlay 2x^2 - 6 - 4x^2 - 2x",
+   "kind": "note",
+   "final_t": 142.4
+  },
+  {
+   "clip": "IMG_7685_369MB",
+   "t": 180.4,
+   "label": "Says 'x squared plus x plus 3' without the -2 out front (board is right); caption fix",
+   "kind": "note",
+   "final_t": 173.5
+  }
+ ]
+}

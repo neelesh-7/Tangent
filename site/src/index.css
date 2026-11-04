@@ -6,7 +6,24 @@
  * text-ink, text-muted, border-line, bg-brand-600, text-success, ...).
  * Never hard-code hex colours in components. Dark mode flips the semantic
  * tokens automatically (prefers-color-scheme, or <html data-theme="dark">).
+ *
+ * Text colour rules of thumb (all AA on surface/canvas in both themes):
+ *   body text → text-ink · secondary → text-muted · brand-coloured text/links → text-brand-ink
+ *   accent text → text-accent-ink · on a filled brand button → text-on-brand
  */
+
+/* `dark:` follows the same rules as the tokens: forced theme first, then the OS. */
+@custom-variant dark {
+  &:where([data-theme='dark'], [data-theme='dark'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme='light']), :root:not([data-theme='light']) *) {
+      @slot;
+    }
+  }
+}
+
 @theme {
   --font-sans: 'Figtree', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Bricolage Grotesque', 'Figtree', ui-sans-serif, system-ui, sans-serif;
@@ -23,12 +40,17 @@
   --color-brand-700: #2636ad;
   --color-brand-800: #232f88;
   --color-brand-900: #1f2a6b;
+  /* brand-coloured text that stays AA in both themes */
+  --color-brand-ink: #2f45d8;
+  --color-on-brand: #ffffff;
 
   /* accent: marigold (streaks, highlights, "new") */
   --color-accent-100: #fff1cc;
   --color-accent-400: #ffc24d;
   --color-accent-500: #f5a524;
   --color-accent-700: #a8620a;
+  --color-accent-soft: #fff1cc;
+  --color-accent-ink: #9a5a08;
 
   /* semantic (light) — overridden for dark below */
   --color-canvas: #f6f6f3;
@@ -39,6 +61,7 @@
   --color-faint: #8b90a0;
   --color-line: #e3e3dc;
   --color-line-strong: #cfcfc6;
+  --color-scrim: rgb(9 11 18 / 0.55);
 
   --color-success: #11845b;
   --color-success-soft: #e3f6ee;
@@ -57,11 +80,75 @@
   --radius-card: 14px;
   --shadow-card: 0 1px 2px rgb(20 22 31 / 0.06), 0 4px 16px rgb(20 22 31 / 0.04);
   --shadow-pop: 0 8px 30px rgb(20 22 31 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(20 22 31 / 0.05), 0 12px 32px rgb(20 22 31 / 0.08);
+
+  --ease-out-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+  --animate-rise: tg-rise 0.55s var(--ease-out-soft) both;
+  --animate-fade-in: tg-fade-in 0.2s ease-out both;
+  --animate-pop-in: tg-pop-in 0.18s var(--ease-out-soft) both;
+  --animate-sheet-up: tg-sheet-up 0.28s var(--ease-out-soft) both;
+  --animate-shimmer: tg-shimmer 1.6s ease-in-out infinite;
+
+  @keyframes tg-rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes tg-fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes tg-pop-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes tg-sheet-up {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes tg-shimmer {
+    0% {
+      background-position: 100% 0;
+    }
+    100% {
+      background-position: -100% 0;
+    }
+  }
 }
 
 @layer base {
   :root {
     color-scheme: light;
+    /* height of the mobile bottom tab bar (0 when hidden); use it to offset sticky footers */
+    --app-tabbar-h: 0px;
+    /* height of the sticky site header */
+    --app-header-h: 3.5rem;
+    --marker-color: color-mix(in oklab, var(--color-accent-400) 62%, transparent);
+    --marker-from: 54%;
+    --marker-to: 90%;
   }
 
   @media (prefers-color-scheme: dark) {
@@ -82,8 +169,20 @@
       --color-warning: #ffb84d;
       --color-warning-soft: #33240f;
       --color-mastery-none: #2a2f3c;
+      --color-mastery-proficient: #5570f0;
+      --color-mastery-mastered: #a3b3ff;
       --color-brand-50: #171c3a;
       --color-brand-100: #1c2350;
+      --color-brand-ink: #9eb0ff;
+      --color-accent-soft: #33270f;
+      --color-accent-ink: #ffc24d;
+      --color-scrim: rgb(0 0 0 / 0.65);
+      --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 4px 16px rgb(0 0 0 / 0.2);
+      --shadow-pop: 0 10px 34px rgb(0 0 0 / 0.5);
+      --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 14px 36px rgb(0 0 0 / 0.35);
+      --marker-color: color-mix(in oklab, var(--color-accent-400) 88%, transparent);
+      --marker-from: 80%;
+      --marker-to: 93%;
     }
   }
 
@@ -104,8 +203,20 @@
     --color-warning: #ffb84d;
     --color-warning-soft: #33240f;
     --color-mastery-none: #2a2f3c;
+    --color-mastery-proficient: #5570f0;
+    --color-mastery-mastered: #a3b3ff;
     --color-brand-50: #171c3a;
     --color-brand-100: #1c2350;
+    --color-brand-ink: #9eb0ff;
+    --color-accent-soft: #33270f;
+    --color-accent-ink: #ffc24d;
+    --color-scrim: rgb(0 0 0 / 0.65);
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 4px 16px rgb(0 0 0 / 0.2);
+    --shadow-pop: 0 10px 34px rgb(0 0 0 / 0.5);
+    --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 14px 36px rgb(0 0 0 / 0.35);
+    --marker-color: color-mix(in oklab, var(--color-accent-400) 88%, transparent);
+    --marker-from: 80%;
+    --marker-to: 93%;
   }
 
   html {
@@ -113,7 +224,11 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    scroll-padding-top: calc(var(--app-header-h) + 1rem);
   }
 
   body {
@@ -121,13 +236,290 @@
     background: var(--color-canvas);
   }
 
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--color-brand-400) 32%, transparent);
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-brand-500);
     outline-offset: 2px;
     border-radius: 4px;
   }
+
+  /* Native form controls pick up the brand colour. */
+  input[type='checkbox'],
+  input[type='radio'],
+  progress {
+    accent-color: var(--color-brand-600);
+  }
 }
 
+/* --------------------------------------------------------------------------
+ * Utilities
+ * ------------------------------------------------------------------------ */
+
+/* Graph-paper grid (decorative layers only — combine with a mask to fade). */
+@utility bg-graph {
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--color-line) 80%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--color-line) 80%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Soft radial fade for decorative layers. */
+@utility mask-fade {
+  -webkit-mask-image: radial-gradient(ellipse 75% 70% at 50% 40%, #000 30%, transparent 78%);
+  mask-image: radial-gradient(ellipse 75% 70% at 50% 40%, #000 30%, transparent 78%);
+}
+
+/* Marigold highlighter stroke behind a phrase. */
+@utility marker {
+  background-image: linear-gradient(
+    176deg,
+    transparent 0 var(--marker-from),
+    var(--marker-color) var(--marker-from) var(--marker-to),
+    transparent var(--marker-to)
+  );
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding-inline: 0.06em;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Skeleton shimmer */
+@utility skeleton-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    var(--color-surface-2) 0%,
+    color-mix(in oklab, var(--color-line) 70%, var(--color-surface-2)) 50%,
+    var(--color-surface-2) 100%
+  );
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+/* Course accent palette. Set data-accent="teal" on a card, then use
+ * bg-(--accent-solid), bg-(--accent-soft), text-(--accent-ink). */
+[data-accent] {
+  --accent-solid: var(--color-brand-600);
+  --accent-soft: var(--color-brand-50);
+  --accent-ink: var(--color-brand-ink);
+}
+[data-accent='teal'] {
+  --accent-solid: #0f8a80;
+  --accent-soft: #ddf4f1;
+  --accent-ink: #0b6b63;
+}
+[data-accent='amber'] {
+  --accent-solid: #d9860b;
+  --accent-soft: #fff1d6;
+  --accent-ink: #8f5505;
+}
+[data-accent='rose'] {
+  --accent-solid: #d6405f;
+  --accent-soft: #fde8ed;
+  --accent-ink: #ad2846;
+}
+[data-accent='sky'] {
+  --accent-solid: #1688c9;
+  --accent-soft: #e0f1fb;
+  --accent-ink: #0c679b;
+}
+[data-accent='violet'] {
+  --accent-solid: #6d4fd8;
+  --accent-soft: #ece8fd;
+  --accent-ink: #5233bd;
+}
+[data-accent='lime'] {
+  --accent-solid: #5d9a12;
+  --accent-soft: #ebf6dc;
+  --accent-ink: #44700e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) [data-accent='teal'] {
+    --accent-soft: #0f2725;
+    --accent-ink: #4fd1c5;
+  }
+  :root:not([data-theme='light']) [data-accent='amber'] {
+    --accent-soft: #2e220c;
+    --accent-ink: #ffc24d;
+  }
+  :root:not([data-theme='light']) [data-accent='rose'] {
+    --accent-soft: #2f1219;
+    --accent-ink: #ff8aa3;
+  }
+  :root:not([data-theme='light']) [data-accent='sky'] {
+    --accent-soft: #0d2232;
+    --accent-ink: #6cc4f5;
+  }
+  :root:not([data-theme='light']) [data-accent='violet'] {
+    --accent-soft: #1e1838;
+    --accent-ink: #b3a3ff;
+  }
+  :root:not([data-theme='light']) [data-accent='lime'] {
+    --accent-soft: #1a2610;
+    --accent-ink: #a5d862;
+  }
+}
+:root[data-theme='dark'] [data-accent='teal'] {
+  --accent-soft: #0f2725;
+  --accent-ink: #4fd1c5;
+}
+:root[data-theme='dark'] [data-accent='amber'] {
+  --accent-soft: #2e220c;
+  --accent-ink: #ffc24d;
+}
+:root[data-theme='dark'] [data-accent='rose'] {
+  --accent-soft: #2f1219;
+  --accent-ink: #ff8aa3;
+}
+:root[data-theme='dark'] [data-accent='sky'] {
+  --accent-soft: #0d2232;
+  --accent-ink: #6cc4f5;
+}
+:root[data-theme='dark'] [data-accent='violet'] {
+  --accent-soft: #1e1838;
+  --accent-ink: #b3a3ff;
+}
+:root[data-theme='dark'] [data-accent='lime'] {
+  --accent-soft: #1a2610;
+  --accent-ink: #a5d862;
+}
+
+/* Bottom tab bar is visible below md — expose its height for sticky footers. */
+@media (max-width: 767.98px) {
+  :root[data-tabbar='on'] {
+    --app-tabbar-h: calc(4rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * Components that need pseudo-elements
+ * ------------------------------------------------------------------------ */
+
+/* Transparent range input laid over a custom-drawn track (video seek/volume). */
+.tg-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  margin: 0;
+}
+.tg-range:focus-visible {
+  outline: none;
+}
+.tg-range::-webkit-slider-runnable-track {
+  height: 100%;
+  background: transparent;
+}
+.tg-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 1px;
+  height: 100%;
+  background: transparent;
+  border: 0;
+}
+.tg-range::-moz-range-track {
+  height: 100%;
+  background: transparent;
+}
+.tg-range::-moz-range-thumb {
+  width: 1px;
+  height: 100%;
+  background: transparent;
+  border: 0;
+}
+
+/* "Key ideas" notes and other long-form math text. */
+.prose-notes {
+  line-height: 1.7;
+}
+.prose-notes p,
+.prose-notes > div > p {
+  margin: 0 0 0.9em;
+}
+.prose-notes p:last-child {
+  margin-bottom: 0;
+}
+.prose-notes strong {
+  color: var(--color-ink);
+  font-weight: 700;
+}
+.prose-notes .katex {
+  font-size: 1.08em;
+}
+
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
+}
+
+/* Lazy route fallback (rendered by App.tsx): a spinner that only appears if loading is slow. */
 .page-loading {
+  position: relative;
   min-height: 50vh;
+}
+.page-loading::after {
+  content: '';
+  position: absolute;
+  top: 5rem;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  margin-left: -14px;
+  border-radius: 9999px;
+  border: 3px solid var(--color-line);
+  border-top-color: var(--color-brand-500);
+  opacity: 0;
+  animation:
+    tg-spin 0.8s linear infinite,
+    tg-fade-in 0.2s ease-out 0.35s forwards;
+}
+@keyframes tg-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  [data-print-hide] {
+    display: none !important;
+  }
 }

@@ -1,0 +1,93 @@
+{
+ "clip_id": "IMG_7686_1_48MB",
+ "lesson": "chain-rule",
+ "summary": "Chain Rule intro, take judged BETTER (26.7 s). Script: 'Bismillah, alhamdulillah, salatu wa salam ala rasulullah, hello calculus students, today we're going to be taking derivatives using the chain rule. As we know, this is the formal definition of the chain rule, but I'll also show you the power case, which will be really helpful for you guys, especially those that are still in unit one of calculus and vectors. This is really the only case you'll be using the chain rule. Let's get right into it.' He points at the definition and then at the power case. Why it is better than IMG_7686_39MB: fluent, no grammar slips, names the course, ends on the series' usual lead-in, and finishes with a relieved hands-up gesture (likely the keeper retake). Keep 0.50-24.66. The opening 'And' in transcript.json (0.00-0.66, p=0.19) is an 80 ms click, not speech; real speech starts 0.70. Post-roll from 24.66: click, hands up, exhale, walks off. If the chain-rule video is published without worked examples (none were recorded), optionally end at 23.33 so it doesn't say 'Let's get right into it' and then stop. No worked examples.",
+ "board_at_start": "Unchanged for the whole clip (identical in IMG_7686_1_48MB and IMG_7686_39MB). Title: 'Derivatives Using The Chain Rule'. Definition: [f(g(x))]' = f'(g(x)) · g'(x)  i.e. [f(g(x))]'=f'(g(x))\\cdot g'(x). Below in large writing: 'Power Case: ([g(x)]^n)' = n(g(x))^{n-1} · g'(x)'  i.e. \\left([g(x)]^n\\right)'=n\\,(g(x))^{n-1}\\cdot g'(x). Both formulas are correct. Minor notation inconsistency: square brackets on the left, round on the right. Faint ghosting of erased writing near the definition line.",
+ "board_at_end": "Unchanged for the whole clip (identical in IMG_7686_1_48MB and IMG_7686_39MB). Title: 'Derivatives Using The Chain Rule'. Definition: [f(g(x))]' = f'(g(x)) · g'(x)  i.e. [f(g(x))]'=f'(g(x))\\cdot g'(x). Below in large writing: 'Power Case: ([g(x)]^n)' = n(g(x))^{n-1} · g'(x)'  i.e. \\left([g(x)]^n\\right)'=n\\,(g(x))^{n-1}\\cdot g'(x). Both formulas are correct. Minor notation inconsistency: square brackets on the left, round on the right. Faint ghosting of erased writing near the definition line.",
+ "teaching_segments": [
+  {
+   "start": 0.5,
+   "end": 8.4,
+   "label": "Greeting: 'today we're going to be taking derivatives using the chain rule'"
+  },
+  {
+   "start": 8.4,
+   "end": 12.7,
+   "label": "Formal definition [f(g(x))]'=f'(g(x))·g'(x) (points at it)"
+  },
+  {
+   "start": 12.7,
+   "end": 23.33,
+   "label": "Power case ([g(x)]^n)'=n(g(x))^(n-1)·g'(x): really helpful, especially in unit one of Calculus & Vectors, 'really the only case you'll be using the chain rule'"
+  },
+  {
+   "start": 23.33,
+   "end": 24.66,
+   "label": "Lead-in: 'Let's get right into it.'"
+  }
+ ],
+ "cuts": [
+  {
+   "start": 0.0,
+   "end": 0.5,
+   "reason": "pre-roll",
+   "detail": "80 ms click at 0.00-0.08 (the split point of the original recording), then silence. Speech onset 0.70. transcript.json shows a spurious 'And' at 0.00-0.66 (p=0.19), so verify_cuts may call IN 0.50 'inside' that word. Ignore it; do not snap back to 0.00 or the click returns.",
+   "confidence": "high"
+  },
+  {
+   "start": 24.66,
+   "end": 26.713,
+   "reason": "post-roll",
+   "detail": "After 'Let's get right into it.' (ends 24.38): click at 24.72, raises both hands (~25.5), exhale/'whoo' 25.68-26.0, walks off to the right toward the camera.",
+   "confidence": "high"
+  },
+  {
+   "start": 23.33,
+   "end": 24.66,
+   "reason": "reference-to-missing-content",
+   "detail": "Optional: 'Let's get right into it.' (23.38-24.38) leads into chain-rule examples that were never recorded. Cut only if this intro is published on its own; it then ends on '...the only case you'll be using the chain rule.' (ends 23.14, clean silence 23.15-23.60).",
+   "confidence": "low"
+  }
+ ],
+ "speedups": [],
+ "examples": [],
+ "concepts": [
+  {
+   "t": 8.7,
+   "idea": "Formal definition of the chain rule (board): [f(g(x))]'=f'(g(x))\\cdot g'(x)."
+  },
+  {
+   "t": 12.78,
+   "idea": "Power case of the chain rule (board): \\left([g(x)]^n\\right)'=n(g(x))^{n-1}\\cdot g'(x). 'Really helpful for you guys.'"
+  },
+  {
+   "t": 16.58,
+   "idea": "Tip: for students still in unit one of Calculus & Vectors, the power case is 'really the only case you'll be using the chain rule'. Slight overgeneralization: the chain rule is used later in MCV4U with exponential and trig functions, but his 'unit one' qualifier covers it."
+  }
+ ],
+ "references_to_missing_content": [
+  "23.38-24.38 'Let's get right into it.' leads into chain-rule worked examples that were never recorded."
+ ],
+ "reshoot_notes": [
+  "No chain-rule worked examples were recorded. The lesson needs examples, which means a re-record.",
+  "His head partly leaves the frame at the right edge around 5.5-7.7 s while he points up at the title/definition.",
+  "'unit one of calculus and vectors' depends on the school's unit order. It can't be trimmed cleanly: 16.58-19.90 is one phrase.",
+  "Tiny hesitation 'derivatives using ... the chain rule' (0.4 s silence 6.21-6.60). Left in; natural.",
+  "Spurious transcript word 'And' 0.00-0.66 is a click. Keep IN at 0.50."
+ ],
+ "chapter_marks": [
+  {
+   "t": 0.5,
+   "title": "Intro: The Chain Rule"
+  },
+  {
+   "t": 8.4,
+   "title": "Formal definition"
+  },
+  {
+   "t": 12.7,
+   "title": "The power case"
+  }
+ ],
+ "best_poster_t": 22.1
+}

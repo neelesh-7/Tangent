@@ -1,0 +1,220 @@
+{
+ "id": "power-rule",
+ "title": "Derivatives Using the Power Rule",
+ "segments": [
+  {
+   "clip": "IMG_7674_243MB",
+   "in": 118.85,
+   "out": 127.1,
+   "note": "Intro take 12 of 12 (his own 'good enough' take): still pose, greeting, name, points at f(x)=x^n -> f'(x)=nx^(n-1), holds. 'rule' ends 126.56 by audio. OUT 127.10 is flagged by verify_cuts because transcript.json stretches 'That's' to 126.53; the real onset is 127.34 (false flag, do not move earlier)."
+  },
+  {
+   "clip": "IMG_7676_439MB",
+   "in": 1.8,
+   "out": 30.6,
+   "note": "'So let's dive right into some of the examples' + Example 1 set-up. Cuts walk-in pre-roll."
+  },
+  {
+   "clip": "IMG_7676_439MB",
+   "in": 32.55,
+   "out": 141.6,
+   "note": "Cuts the immediate repeat 'Applying the power rule to our first term,'. Splice re-transcribed '...to our first term. We have here n equals 3.' Ends 0.3 s after Example 1's answer."
+  },
+  {
+   "clip": "IMG_7676_439MB",
+   "in": 143.1,
+   "out": 223.8,
+   "note": "Cuts 1.5 s dead air (he is out of frame at the left edge). Example 2 through 'y' = 6x + 5'. Cuts the abandoned Example 3 start (224.1-233.8, re-done cleanly in IMG_7681_277MB)."
+  },
+  {
+   "clip": "IMG_7681_277MB",
+   "in": 1.45,
+   "out": 38.8,
+   "note": "Example 3 clean intro 'Now on to our next example' (audio onset 1.86)."
+  },
+  {
+   "clip": "IMG_7681_277MB",
+   "in": 39.72,
+   "out": 111.16,
+   "note": "Cuts the aside 'one second,' while he wipes the identity. Splice re-transcribed '...what we're going to do here is before we go to h prime of x'. Finishing edit: OUT 111.16 cuts the verbal slip 'minus, or sorry,' (111.18-112.55) before 'plus 12'. transcript.json missed the slip (it stretches 'plus' over 111.00-111.78 and '12' over 111.78-113.64), so verify_cuts flags both edges falsely. Board unchanged: his hand hovers and he writes '+12' only as he says 'plus'. OUT is in silence (-79 dB 111.11-111.17, 'three' decays by 111.08)."
+  },
+  {
+   "clip": "IMG_7681_277MB",
+   "in": 112.58,
+   "out": 138.5,
+   "note": "Resumes 'plus 12, because since we have two negatives here, it's going to cancel out...'. IN 112.58 is in the -67 dB dip after 'sorry' and before the /p/ of 'plus' (112.61). Splice re-transcribed '...negative 12x to the negative 3 plus 12, because since we have two negatives here'. Frames on both sides are near-identical (hand hovering at the board). OUT 138.50 is in the dip after 'brought' (transcript 'we' 138.30 is mistimed: false flag)."
+  },
+  {
+   "clip": "IMG_7681_277MB",
+   "in": 138.87,
+   "out": 144.1,
+   "note": "Cuts the stutter 'we, we use'. Splice re-transcribed 'we just brought, we used the identity again.' (IN in the dip before the 2nd 'we'; false flag). Cuts the redundant 'On to our next example now' post-roll."
+  },
+  {
+   "clip": "IMG_7681_1_646MB",
+   "in": 2.5,
+   "out": 5.4,
+   "note": "Example 4 'On to our next one, we have g of x equals' (audio onset 2.90; he is walking to the right side of the board)."
+  },
+  {
+   "clip": "IMG_7681_1_646MB",
+   "in": 6.36,
+   "out": 33.62,
+   "note": "Cuts 'three x, uh' and keeps the corrected 'three square root x'. Splice re-transcribed 'g of x equals 3 square root x plus 2'. Both edges in silence; transcript.json merged this into one long 'square' word (false flags)."
+  },
+  {
+   "clip": "IMG_7681_1_646MB",
+   "in": 34.04,
+   "out": 49.06,
+   "note": "Cuts the stutter 'if you, if you' -> 'if you take something to the 1 over 2'. Both edges in silence (false flags). OUT 49.06 is in the dip after 'bottom' (verified: the pre-cut audio ends 'in the bottom.')."
+  },
+  {
+   "clip": "IMG_7681_1_646MB",
+   "in": 50.1,
+   "out": 183.66,
+   "note": "Cuts the restart 'we can take' -> '...in the bottom, we can make them a negative power'. Splice verified. OUT after 'because' (ends 183.58)."
+  },
+  {
+   "clip": "IMG_7681_1_646MB",
+   "in": 187.76,
+   "out": 200.55,
+   "note": "Cuts the rephrase 'an identity of x, when you're doing two powers,' -> 'because a power identity of x is if you have x to the a...'. Splice verified; a few strokes of x^a appear at the cut."
+  },
+  {
+   "clip": "IMG_7681_1_646MB",
+   "in": 203.55,
+   "out": 308.78,
+   "note": "Cuts 3 s of silent erasing/walking (identity (x^a)^b = x^(ab) is gone after the cut). Resumes 'f of x equals 9x^12...'. On-board sign fix at ~294 s is kept (it is real teaching). Finishing edit: OUT moved 308.60 -> 308.78 (still silent: 10 ms energy stays below -72 dB until the '102' onset at 308.86; verify_cuts flags 308.78 only because transcript.json starts '102' at 308.72, a false flag) so there is a natural ~0.3 s pause after 'do here,' before '108'."
+  },
+  {
+   "clip": "IMG_7681_1_646MB",
+   "in": 311.26,
+   "out": 337.45,
+   "note": "Cuts '102, or sorry,'. There is NO pause before '108': IN 311.30 is the local energy minimum; re-transcription reads 'so we can do here 108 x to the 11'. AUDITION THIS JOIN; if unnatural, merge with the previous segment (keep the slip). OUT after 'that is our last question.' before he walks out of frame (transcript 'thank' at 337.22 is mistimed: false flag). Finishing edit: auditioned. Spectral check puts the 'sorry'->'108' phoneme boundary at ~311.23-311.25 (the /i/ of 'sorry' ends, the /w/ of 'one' begins); IN moved 311.30 -> 311.26 so the /w/ onset is not shaved. Splice re-transcribes 'So we can do here, 108 x to the 11' (p=0.87 on '108', up from 0.65). Kept the cut."
+  },
+  {
+   "clip": "IMG_7681_1_646MB",
+   "in": 339.0,
+   "out": 340.95,
+   "note": "Sign-off 'Thank you very much and see you in the next one' after he walks back in (cuts the walk out of frame 337.45-339.0). Finishing edit: OUT moved 340.65 -> 340.95 so the video holds ~0.6 s on him looking at the lens after 'next one' instead of ending 0.3 s after the last word (he turns away at ~341.1)."
+  }
+ ],
+ "marks": [
+  {
+   "clip": "IMG_7674_243MB",
+   "t": 118.85,
+   "label": "Intro: the power rule",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7676_439MB",
+   "t": 1.8,
+   "label": "Example 1: f(x) = x^3 - x^2 + x",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7676_439MB",
+   "t": 1.8,
+   "label": "Example 1: f(x) = x^3 - x^2 + x",
+   "kind": "example"
+  },
+  {
+   "clip": "IMG_7676_439MB",
+   "t": 68.6,
+   "label": "Says 'arbitrary power of 1' (means implied/invisible); caption x = x^1",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7676_439MB",
+   "t": 118.3,
+   "label": "'Any number to the power of 0 equals 1' omits 'nonzero'; small on-screen note",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7676_439MB",
+   "t": 143.1,
+   "label": "Example 2: y = 3x^2 + 5x + 12",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7676_439MB",
+   "t": 143.1,
+   "label": "Example 2: y = 3x^2 + 5x + 12",
+   "kind": "example"
+  },
+  {
+   "clip": "IMG_7681_277MB",
+   "t": 1.45,
+   "label": "Example 3: h(x) = 6/x^2 - 4/x^3",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7681_277MB",
+   "t": 1.45,
+   "label": "Example 3: h(x) = 6/x^2 - 4/x^3",
+   "kind": "example"
+  },
+  {
+   "clip": "IMG_7681_277MB",
+   "t": 24.2,
+   "label": "Identity 1/x^n = x^-n is on the board for only ~6 s; overlay it here and again at ~137-144 s",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7681_277MB",
+   "t": 123.3,
+   "label": "Says 'derivative of h to the x' (means h of x); caption fix",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7681_1_646MB",
+   "t": 2.5,
+   "label": "Example 4: g(x) = 3√x + 2/√x",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7681_1_646MB",
+   "t": 2.5,
+   "label": "Example 4: g(x) = 3√x + 2/√x",
+   "kind": "example"
+  },
+  {
+   "clip": "IMG_7681_1_646MB",
+   "t": 137.4,
+   "label": "Reads 3/(2√x) aloud as '3 over 2 square root of x'; overlay the typeset answer",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7681_1_646MB",
+   "t": 164.9,
+   "label": "Example 5: f(x) = 9(x^4)^3 + 9/∛(x^2) + 13",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7681_1_646MB",
+   "t": 164.9,
+   "label": "Example 5: f(x) = 9(x^4)^3 + 9/∛(x^2) + 13",
+   "kind": "example"
+  },
+  {
+   "clip": "IMG_7681_1_646MB",
+   "t": 188.0,
+   "label": "Power-of-a-power identity (x^a)^b = x^(ab) is erased at ~200 s; overlay it",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7681_1_646MB",
+   "t": 269.0,
+   "label": "Board shows exponent 5/3 (missing minus) until he fixes it at ~294 s; overlay '-5/3'",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7681_1_646MB",
+   "t": 311.3,
+   "label": "Audition the '102, or sorry' cut (no pause before '108')",
+   "kind": "note"
+  }
+ ],
+ "poster_t": 8.05,
+ "est_duration": 691.64
+}

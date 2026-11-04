@@ -1,0 +1,417 @@
+/**
+ * Account session + progress sync engine (docs/ARCHITECTURE.md → "Sync").
+ * React-free; `account.ts` wraps it in a hook.
+ *
+ * Network policy: anonymous learners never hit the network. We remember a
+ * signed-in session with a small hint in localStorage ("tangent.account":
+ * account, last synced server version + fingerprint). Only when that hint
+ * exists do we call GET /api/me on start-up. A session cookie without a hint
+ * (someone cleared localStorage but not cookies) simply looks signed out;
+ * signing in again fixes it. That trade keeps every anonymous page view free
+ * of API calls.
+ *
+ * While signed in:
+ * - local changes are pushed 3 s after they stop (PUT with the last known
+ *   version; on 409 we merge the server copy and retry, max 3 times);
+ * - on start-up, window focus and tab show (throttled to 60 s) we pull,
+ *   merge and push back whatever the server is missing;
+ * - network failures set status 'offline' and retry with exponential backoff
+ *   (also immediately on the 'online' event); a 401 ends the session locally.
+ */
+import { ApiError, api, parseAccount } from '../api'
+import { AccountError, checkPassword, checkUsername, toAccountError } from './accountErrors'
+import { progressFingerprint } from './fingerprint'
+import { mergeProgress } from './merge'
+import { normalizeProgress } from './state'
+import { parseJson, safeStorage } from './storage'
+import { flushProgress, getProgress, replaceProgress, subscribeChanges } from './store'
+import type { Account, ProgressState, SyncStatus } from './types'
+
+export const ACCOUNT_HINT_KEY = 'tangent.account'
+export const PUSH_DEBOUNCE_MS = 3_000
+export const PULL_THROTTLE_MS = 60_000
+export const MAX_CONFLICT_RETRIES = 3
+export const RETRY_BASE_MS = 5_000
+export const RETRY_MAX_MS = 5 * 60_000
+/** How long sign-out waits for a final upload before giving up on it. */
+export const SIGN_OUT_FLUSH_MS = 4_000
+
+type SyncKind = 'push' | 'pull'
+
+interface AccountHint {
+  account: Account
+  /** server version we last synced with; null = never synced on this device */
+  version: number | null
+  /** fingerprint of the state at that version */
+  syncedFp: string | null
+  /** deviceId of the local state we synced (it changes when progress is reset) */
+  deviceId: string | null
+}
+
+export interface AccountSnapshot {
+  account: Account | null
+  status: SyncStatus
+  /** ms epoch of the last successful sync in this page session */
+  lastSyncedAt: number | null
+  /** false while a remembered session is still being checked with the server */
+  ready: boolean
+}
+
+// ---------------------------------------------------------------------------
+// Hint persistence
+// ---------------------------------------------------------------------------
+
+function readHint(): AccountHint | null {
+  const raw = parseJson(safeStorage().get(ACCOUNT_HINT_KEY))
+  if (typeof raw !== 'object' || raw === null) return null
+  const r = raw as Record<string, unknown>
+  const account = parseAccount(r.account)
+  if (!account) return null
+  return {
+    account,
+    version: typeof r.version === 'number' && Number.isFinite(r.version) ? r.version : null,
+    syncedFp: typeof r.syncedFp === 'string' ? r.syncedFp : null,
+    deviceId: typeof r.deviceId === 'string' ? r.deviceId : null,
+  }
+}
+
+function writeHint(hint: AccountHint): void {
+  safeStorage().set(ACCOUNT_HINT_KEY, JSON.stringify(hint))
+}
+
+function clearHint(): void {
+  safeStorage().remove(ACCOUNT_HINT_KEY)
+}
+
+// ---------------------------------------------------------------------------
+// Snapshot (for useSyncExternalStore)
+// ---------------------------------------------------------------------------
+
+let snapshot: AccountSnapshot | null = null
+const listeners = new Set<() => void>()
+
+function initialSnapshot(): AccountSnapshot {
+  const hint = readHint()
+  return hint
+    ? { account: hint.account, status: 'syncing', lastSyncedAt: null, ready: false }
+    : { account: null, status: 'local-only', lastSyncedAt: null, ready: true }
+}
+
+export function getAccountSnapshot(): AccountSnapshot {
+  snapshot ??= initialSnapshot()
+  return snapshot
+}
+
+export function subscribeAccount(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+function update(patch: Partial<AccountSnapshot>): void {
+  const cur = getAccountSnapshot()
+  const next = { ...cur, ...patch }
+  if (next.account === cur.account && next.status === cur.status && next.lastSyncedAt === cur.lastSyncedAt && next.ready === cur.ready) return
+  snapshot = next
+  for (const l of [...listeners]) l()
+}
+
+// ---------------------------------------------------------------------------
+// Engine state
+// ---------------------------------------------------------------------------
+
+let started = false
+/** Bumped on every sign-in/out so late responses from an old session are ignored. */
+let epoch = 0
+let inflight: Promise<void> | null = null
+let inflightEpoch = -1
+let queued: SyncKind | null = null
+let pushTimer: ReturnType<typeof setTimeout> | null = null
+let retryTimer: ReturnType<typeof setTimeout> | null = null
+let retryDelay = 0
+let lastPullAt = 0
+
+function clearTimers(): void {
+  if (pushTimer !== null) clearTimeout(pushTimer)
+  if (retryTimer !== null) clearTimeout(retryTimer)
+  pushTimer = null
+  retryTimer = null
+}
+
+function endSessionLocally(): void {
+  epoch += 1
+  clearTimers()
+  queued = null
+  retryDelay = 0
+  clearHint()
+  update({ account: null, status: 'local-only', lastSyncedAt: null, ready: true })
+}
+
+function beginSession(account: Account, hint: Omit<AccountHint, 'account'>): void {
+  startAccountSync()
+  epoch += 1
+  clearTimers()
+  queued = null
+  retryDelay = 0
+  lastPullAt = 0
+  writeHint({ account, ...hint })
+  update({ account, status: 'syncing', lastSyncedAt: null, ready: true })
+}
+
+function scheduleRetry(): void {
+  retryDelay = retryDelay === 0 ? RETRY_BASE_MS : Math.min(RETRY_MAX_MS, retryDelay * 2)
+  if (retryTimer !== null) clearTimeout(retryTimer)
+  const jittered = Math.round(retryDelay * (0.8 + Math.random() * 0.4))
+  retryTimer = setTimeout(() => {
+    retryTimer = null
+    void runSync('pull')
+  }, jittered)
+}
+
+function handleFailure(e: unknown, myEpoch: number): void {
+  if (myEpoch !== epoch) return
+  if (e instanceof ApiError && e.status === 401) {
+    endSessionLocally()
+    return
+  }
+  update({ status: e instanceof ApiError && e.isNetwork ? 'offline' : 'error', ready: true })
+  scheduleRetry()
+}
+
+function succeed(version: number, fp: string, deviceId: string): void {
+  const hint = readHint()
+  if (hint) writeHint({ ...hint, version, syncedFp: fp, deviceId })
+  retryDelay = 0
+  // a successful upload proves the server had nothing newer, so it counts as a fresh pull
+  lastPullAt = Date.now()
+  update({ status: 'synced', lastSyncedAt: Date.now(), ready: true })
+}
+
+// ---------------------------------------------------------------------------
+// Sync
+// ---------------------------------------------------------------------------
+
+async function syncOnce(kind: SyncKind, myEpoch: number): Promise<void> {
+  const hint = readHint()
+  if (!hint) return
+  if (retryTimer !== null) {
+    clearTimeout(retryTimer)
+    retryTimer = null
+  }
+  update({ status: 'syncing' })
+  try {
+    flushProgress()
+    // Uploading without looking only makes sense if our last sync is from this very state lineage.
+    const fastPush = kind === 'push' && hint.version !== null && hint.deviceId === getProgress().deviceId
+    let remote: ProgressState | null = null
+    let version: number
+    let serverUnchanged: boolean
+    if (fastPush && hint.version !== null) {
+      version = hint.version
+      serverUnchanged = true
+    } else {
+      lastPullAt = Date.now()
+      const res = await api.getProgress()
+      if (myEpoch !== epoch) return
+      remote = normalizeProgress(res.state)
+      version = res.version
+      serverUnchanged = res.version === hint.version
+    }
+
+    for (let round = 0; round <= MAX_CONFLICT_RETRIES; round++) {
+      flushProgress()
+      const local = getProgress()
+      // If the server hasn't moved since we last synced and this device wasn't reset,
+      // local already contains everything the server has.
+      const superset = serverUnchanged && hint.deviceId === local.deviceId
+      let upload = local
+      if (!superset && remote) {
+        upload = mergeProgress(local, remote)
+        if (progressFingerprint(upload) !== progressFingerprint(local)) replaceProgress(upload)
+      }
+      const fp = progressFingerprint(upload)
+      const serverFp = superset ? hint.syncedFp : remote ? progressFingerprint(remote) : null
+      if (fp === serverFp) {
+        succeed(version, fp, upload.deviceId)
+        return
+      }
+      const res = await api.putProgress(upload, version)
+      if (myEpoch !== epoch) return
+      if (res.status === 'ok') {
+        succeed(res.version, fp, upload.deviceId)
+        return
+      }
+      remote = normalizeProgress(res.state)
+      version = res.version
+      serverUnchanged = false
+    }
+    throw new Error('sync: gave up after repeated conflicts')
+  } catch (e) {
+    handleFailure(e, myEpoch)
+  }
+}
+
+/** Runs one sync at a time; requests made meanwhile are coalesced into one follow-up run (pull wins). */
+function runSync(kind: SyncKind): Promise<void> {
+  if (!readHint()) return Promise.resolve()
+  if (inflight) {
+    if (inflightEpoch !== epoch) return inflight.then(() => runSync(kind))
+    queued = queued === 'pull' || kind === 'pull' ? 'pull' : 'push'
+    return inflight
+  }
+  const myEpoch = epoch
+  inflightEpoch = myEpoch
+  inflight = (async () => {
+    let next: SyncKind | null = kind
+    while (next !== null && myEpoch === epoch) {
+      queued = null
+      await syncOnce(next, myEpoch)
+      next = queued
+    }
+  })().finally(() => {
+    inflight = null
+  })
+  return inflight
+}
+
+function schedulePush(): void {
+  if (retryTimer !== null) return // the pending retry will carry these changes
+  if (pushTimer !== null) clearTimeout(pushTimer)
+  pushTimer = setTimeout(() => {
+    pushTimer = null
+    void runSync('push')
+  }, PUSH_DEBOUNCE_MS)
+}
+
+function maybePull(): void {
+  if (!getAccountSnapshot().account) return
+  if (Date.now() - lastPullAt < PULL_THROTTLE_MS) return
+  void runSync('pull')
+}
+
+async function verifySession(): Promise<void> {
+  const myEpoch = epoch
+  try {
+    const account = await api.me()
+    if (myEpoch !== epoch) return
+    if (!account) {
+      endSessionLocally()
+      return
+    }
+    const hint = readHint()
+    if (hint) writeHint({ ...hint, account })
+    update({ account, ready: true })
+    await runSync('pull')
+  } catch (e) {
+    handleFailure(e, myEpoch)
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Wiring
+// ---------------------------------------------------------------------------
+
+function onHintStorage(e: StorageEvent): void {
+  if (e.key !== null && e.key !== ACCOUNT_HINT_KEY) return
+  const hint = readHint()
+  const cur = getAccountSnapshot()
+  if (!hint) {
+    if (cur.account) endSessionLocally()
+    return
+  }
+  if (!cur.account || cur.account.username !== hint.account.username) {
+    // signed in from another tab; that tab did the sync
+    epoch += 1
+    clearTimers()
+    update({ account: hint.account, status: 'synced', ready: true })
+  }
+}
+
+function onOnline(): void {
+  const { account, status } = getAccountSnapshot()
+  if (!account || (status !== 'offline' && status !== 'error')) return
+  if (retryTimer !== null) clearTimeout(retryTimer)
+  retryTimer = null
+  void runSync('pull')
+}
+
+/**
+ * Start the engine (idempotent). `useAccount` calls it; the app may also call
+ * it once at boot. Makes no request unless a signed-in session is remembered.
+ */
+export function startAccountSync(): void {
+  if (started) return
+  started = true
+  subscribeChanges((source) => {
+    // only this tab's own edits; other tabs push their own, and 'replace' is us
+    if (source === 'local' && getAccountSnapshot().account) schedulePush()
+  })
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('focus', maybePull)
+    window.addEventListener('online', onOnline)
+    window.addEventListener('storage', onHintStorage)
+  }
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') maybePull()
+    })
+  }
+  if (readHint()) void verifySession()
+}
+
+// ---------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------
+
+/** Create an account and upload this device's progress to it. Throws AccountError. */
+export async function signUp(username: string, password: string): Promise<void> {
+  const invalid = checkUsername(username) ?? checkPassword(password, 'signup')
+  if (invalid) throw new AccountError(invalid)
+  let account: Account
+  try {
+    account = await api.signup(username.trim(), password)
+  } catch (e) {
+    throw toAccountError(e)
+  }
+  flushProgress()
+  beginSession(account, { version: 0, syncedFp: null, deviceId: getProgress().deviceId })
+  await runSync('push')
+}
+
+/** Sign in, merge this device's progress with the account's, and keep them in sync. Throws AccountError. */
+export async function signIn(username: string, password: string): Promise<void> {
+  const invalid = checkUsername(username) ?? checkPassword(password, 'signin')
+  if (invalid) throw new AccountError(invalid)
+  let account: Account
+  try {
+    account = await api.login(username.trim(), password)
+  } catch (e) {
+    throw toAccountError(e)
+  }
+  beginSession(account, { version: null, syncedFp: null, deviceId: null })
+  await runSync('pull')
+}
+
+/** Sign out. Progress stays on this device; we try one last upload first (briefly). */
+export async function signOut(): Promise<void> {
+  if (readHint()) {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const giveUp = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, SIGN_OUT_FLUSH_MS)
+    })
+    await Promise.race([runSync('push'), giveUp])
+    clearTimeout(timer)
+  }
+  endSessionLocally()
+  try {
+    await api.logout()
+  } catch {
+    // the cookie expires on its own; locally we're already signed out
+  }
+}
+
+/** Pull + merge + push right now (the "Sync now" button). */
+export function syncNow(): Promise<void> {
+  return runSync('pull')
+}

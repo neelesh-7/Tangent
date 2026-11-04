@@ -1,4 +1,174 @@
-// STUB — owned by builder C. Header control: "Save progress" (signed out) or username + sync status (signed in).
+// Header control: "Save progress" (signed out) or username + sync status (signed in).
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { Link } from 'react-router-dom'
+import { useAccount } from '../../lib/progress/account'
+import type { Account, SyncStatus } from '../../lib/progress/types'
+import { ChartIcon, ChevronDownIcon, CloudIcon, LogOutIcon, UserIcon } from '../progress/icons'
+import { cx } from '../progress/styles'
+import { AccountDialog } from './AccountDialog'
+import { SIGNED_OUT_MESSAGE } from './copy'
+import { SyncStatusBadge } from './SyncStatusBadge'
+import { SYNC_DOT, SYNC_LABEL } from './syncStatus'
+import { Toaster } from './Toaster'
+import { showToast } from './toast'
+
 export function AccountMenu() {
-  return <button type="button">Save progress</button>
+  const { account, status } = useAccount()
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const chipRef = useRef<HTMLButtonElement>(null)
+  const saveRef = useRef<HTMLButtonElement>(null)
+
+  return (
+    <>
+      {account ? (
+        <UserMenu account={account} status={status} triggerRef={chipRef} onSignedOut={() => requestAnimationFrame(() => saveRef.current?.focus())} />
+      ) : (
+        <button
+          ref={saveRef}
+          type="button"
+          onClick={() => setDialogOpen(true)}
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+        >
+          <CloudIcon />
+          <span>Save progress</span>
+        </button>
+      )}
+      {/* stays mounted across the sign-in switch so it can close itself and confirm */}
+      <AccountDialog
+        open={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        finalFocus={() => chipRef.current ?? saveRef.current}
+      />
+      <Toaster />
+    </>
+  )
 }
+
+function initial(username: string): string {
+  return username.slice(0, 1).toUpperCase()
+}
+
+interface UserMenuProps {
+  account: Account
+  status: SyncStatus
+  triggerRef: RefObject<HTMLButtonElement | null>
+  onSignedOut: () => void
+}
+
+function UserMenu({ account, status, triggerRef, onSignedOut }: UserMenuProps) {
+  const { signOut } = useAccount()
+  const [open, setOpen] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
+  const menuId = useId()
+  const rootRef = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  const items = () => [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
+
+  useEffect(() => {
+    if (!open) return
+    items()[0]?.focus()
+    const onPointerDown = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [open])
+
+  function close(refocus: boolean) {
+    setOpen(false)
+    if (refocus) triggerRef.current?.focus()
+  }
+
+  function onMenuKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    const list = items()
+    const i = list.indexOf(document.activeElement as HTMLElement)
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      close(true)
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      list[(i + 1) % list.length]?.focus()
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      list[(i - 1 + list.length) % list.length]?.focus()
+    } else if (e.key === 'Home') {
+      e.preventDefault()
+      list[0]?.focus()
+    } else if (e.key === 'End') {
+      e.preventDefault()
+      list[list.length - 1]?.focus()
+    } else if (e.key === 'Tab') {
+      setOpen(false)
+    }
+  }
+
+  async function onSignOut() {
+    setSigningOut(true)
+    try {
+      await signOut()
+      showToast(SIGNED_OUT_MESSAGE, 'info')
+      onSignedOut()
+    } finally {
+      setSigningOut(false)
+      setOpen(false)
+    }
+  }
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => setOpen((v) => !v)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' && !open) {
+            e.preventDefault()
+            setOpen(true)
+          }
+        }}
+        className="inline-flex min-h-11 max-w-[11rem] items-center gap-2 rounded-xl border border-line bg-surface py-1 pr-2 pl-1 text-sm font-semibold text-ink transition-colors hover:border-line-strong hover:bg-surface-2 sm:max-w-[14rem]"
+      >
+        <span aria-hidden="true" className="relative grid size-8 shrink-0 place-items-center rounded-lg bg-brand-100 font-display text-sm text-brand-ink">
+          {initial(account.username)}
+          <span className="absolute -right-1 -bottom-1 grid place-items-center rounded-full bg-surface p-[2px]">
+            <span className={cx('block size-2.5 rounded-full', SYNC_DOT[status])} />
+          </span>
+        </span>
+        <span className="min-w-0 truncate">{account.username}</span>
+        <span className="sr-only">, {SYNC_LABEL[status]}</span>
+        <ChevronDownIcon size={16} className={cx('text-muted transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
+      </button>
+
+      {open ? (
+        <div className="absolute right-0 z-40 mt-2 w-64 origin-top-right rounded-card border border-line bg-surface p-1.5 shadow-pop motion-safe:animate-pop-in">
+          <div className="px-3 pt-2 pb-2.5">
+            <p className="truncate text-sm font-semibold text-ink">{account.username}</p>
+            <SyncStatusBadge status={status} showLabel className="mt-1" />
+          </div>
+          <div aria-hidden="true" className="my-1 h-px bg-line" />
+          <div ref={menuRef} id={menuId} role="menu" aria-label={`Account: ${account.username}`} onKeyDown={onMenuKeyDown}>
+            <Link role="menuitem" to="/progress" onClick={() => close(false)} className={menuItemClass}>
+              <ChartIcon className="text-muted" />
+              My progress
+            </Link>
+            <Link role="menuitem" to="/account" onClick={() => close(false)} className={menuItemClass}>
+              <UserIcon className="text-muted" />
+              Account
+            </Link>
+            <button role="menuitem" type="button" onClick={onSignOut} disabled={signingOut} className={cx(menuItemClass, 'w-full')}>
+              <LogOutIcon className="text-muted" />
+              {signingOut ? 'Signing out…' : 'Sign out'}
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+const menuItemClass =
+  'flex min-h-11 items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-ink hover:bg-surface-2 focus-visible:bg-surface-2 disabled:opacity-50'

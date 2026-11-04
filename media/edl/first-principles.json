@@ -1,0 +1,186 @@
+{
+ "id": "first-principles",
+ "title": "Derivatives Using First Principles",
+ "segments": [
+  {
+   "clip": "IMG_7670_19MB",
+   "in": 0.5,
+   "out": 9.05,
+   "note": "Greeting + lesson intro. Speech 1.07-8.76 by audio. Cuts the broken-take tail (doubtful look, hands over face)."
+  },
+  {
+   "clip": "IMG_7673_1_761MB",
+   "in": 20.39,
+   "out": 25.5,
+   "note": "Clean restart 'Let's dive right in... this is our first principles equation.' Cuts pre-roll + fumbled first take (0-20.39). IN moved 20.34->20.39 to drop most of the exhale tail (19.80-20.40, -46 dB at 20.34, -56 at 20.39) while keeping transcript 'Let's' (20.34) inside the caption window; audio onset 20.54. 'If' really starts 25.91."
+  },
+  {
+   "clip": "IMG_7673_1_761MB",
+   "in": 50.45,
+   "out": 355.01,
+   "note": "Cuts 25.5-50.45: plug for a 'limits and the derivative video on the channel' (not on Tangent). Resumes 'Either way, I don't want to bore you...'. OUT 355.01 is in a 60 ms dip after 'our' (audio); transcript.json starts 'H' at 354.93, so verify_cuts flags it falsely."
+  },
+  {
+   "clip": "IMG_7673_1_761MB",
+   "in": 357.27,
+   "out": 402.1,
+   "note": "Cuts the self-corrected slip 'H equals zero, or sorry, H goes'. Splice re-transcribed as '...applying our limit as h goes to zero to just one term.' IN 357.27 is in the silent dip before 'limit' (audio onset 357.31); transcript.json starts 'limit' at 357.09, so verify_cuts flags it falsely."
+  },
+  {
+   "clip": "IMG_7673_1018MB",
+   "in": 9.7,
+   "out": 118.4,
+   "note": "Example 2 starts 'Just like our first example...' (audio onset 10.05). Cuts pre-roll and 'Unfortunately... I ran out of space' (3.4-9.1). OUT 118.40 is in silence after 'conjugate.' (ends 117.92; 'what' really starts 118.71; transcript.json says 117.82, so it is a false flag)."
+  },
+  {
+   "clip": "IMG_7673_1018MB",
+   "in": 123.22,
+   "out": 138.66,
+   "note": "Cuts 'what a conjugate is, I actually made another video on this in the channel, but'. IN in silence before 'A simplified explanation' (onset 123.34; transcript.json 'a' 123.12 is a false flag). OUT after '4 over 4 equals 1' (ends 138.44)."
+  },
+  {
+   "clip": "IMG_7673_1018MB",
+   "in": 141.39,
+   "out": 152.95,
+   "note": "Cuts '5 over 5, oops, not 5 over 6' (board 6 wiped and rewritten). Splice re-transcribed '4 over 4 equals 1, 5 over 5 equals 1'. Both edges in dips; transcript.json word times are early (false flags). OUT 152.95 is in silence after 'break up'."
+  },
+  {
+   "clip": "IMG_7673_1018MB",
+   "in": 153.7,
+   "out": 224.65,
+   "note": "Cuts stutter 'our... our' (first 'our' 153.08-153.40 by audio). Splice re-transcribed 'helps break up our numerator.' IN is in silence before the 2nd 'our' (153.86); transcript.json times are off (false flag)."
+  },
+  {
+   "clip": "IMG_7673_1018MB",
+   "in": 224.65,
+   "out": 228.3,
+   "speed": 2.0,
+   "note": "Silent writing of the squared terms and fraction bar (speech stops 223.68, resumes 228.56) at 2x."
+  },
+  {
+   "clip": "IMG_7673_1018MB",
+   "in": 228.3,
+   "out": 247.85,
+   "note": "'then in the denominator...' through '...square root of 2x minus 1, okay?'."
+  },
+  {
+   "clip": "IMG_7673_1018MB",
+   "in": 259.05,
+   "out": 326.85,
+   "note": "Cuts 'If you're confused on how we got this expansion... my conjugate tool video' (248.7-258.35). Only an '=' for the next line is written during the cut. Resumes 'But this is always the formula...'."
+  },
+  {
+   "clip": "IMG_7673_1018MB",
+   "in": 326.85,
+   "out": 337.56,
+   "speed": 2.0,
+   "note": "Silent writing of the denominator h(...) (back to camera, ~11 s) at 2x. Ends before transcript 'okay' (337.61) so captions keep it; real onset 338.34."
+  },
+  {
+   "clip": "IMG_7673_1018MB",
+   "in": 337.56,
+   "out": 405.3,
+   "note": "OUT after the first 'we can' (ends 405.08 by audio). transcript.json 'we' 404.94-405.60 is mistimed (false flag)."
+  },
+  {
+   "clip": "IMG_7673_1018MB",
+   "in": 406.45,
+   "out": 537.7,
+   "note": "Cuts 'we can, we can' repeats + head scratch. Splice re-transcribed '...we can plug it in here'. IN in the dip before 'plug' (audio 406.50; transcript 406.32 is a false flag). Includes recap + sign-off; OUT 0.3 s after '...next one.' before hands-on-head."
+  }
+ ],
+ "marks": [
+  {
+   "clip": "IMG_7670_19MB",
+   "t": 0.5,
+   "label": "Intro",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7670_19MB",
+   "t": 0.5,
+   "label": "Board title is misspelled 'First Principals' (visible 0:00-0:09); cover with a corrected title overlay",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7673_1_761MB",
+   "t": 20.39,
+   "label": "The first principles formula",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7673_1_761MB",
+   "t": 103.6,
+   "label": "Example 1: f(x) = 3x^2 - 5x",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7673_1_761MB",
+   "t": 103.6,
+   "label": "Example 1: f(x) = 3x^2 - 5x",
+   "kind": "example"
+  },
+  {
+   "clip": "IMG_7673_1_761MB",
+   "t": 321.0,
+   "label": "Says 'becomes from h squared to just one'; overlay h^2 / h = h",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7673_1018MB",
+   "t": 9.7,
+   "label": "Example 2: f(x) = √(2x - 1)",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7673_1018MB",
+   "t": 9.7,
+   "label": "Example 2: f(x) = √(2x - 1)",
+   "kind": "example"
+  },
+  {
+   "clip": "IMG_7673_1018MB",
+   "t": 9.7,
+   "label": "Hard cut from the finished Example 1 board to the cleared Example 2 board; a short dissolve or 'Example 2' title card would help",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7673_1018MB",
+   "t": 259.05,
+   "label": "With the conjugate-video plugs cut, the difference of squares is barely justified; overlay (√A - √B)(√A + √B) = A - B",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7673_1018MB",
+   "t": 275.3,
+   "label": "Confusing wording for (√a)^2 = a; overlay it",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7673_1018MB",
+   "t": 322.0,
+   "label": "Listen-check: transcript hears '2h all over 2 of h'; board shows 2h / h(...)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7673_1018MB",
+   "t": 436.1,
+   "label": "Says '2 times 2x minus 1' for 2√(2x - 1); caption/overlay the board version",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7673_1018MB",
+   "t": 455.5,
+   "label": "Recap",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7673_1018MB",
+   "t": 521.7,
+   "label": "Recap drops 'square root of' on the first term and says 'numerator' twice (2nd should be 'denominator'); caption fix",
+   "kind": "note"
+  }
+ ],
+ "poster_t": 362.0,
+ "est_duration": 863.22
+}

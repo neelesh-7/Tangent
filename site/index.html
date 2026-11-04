@@ -2,10 +2,25 @@
 <html lang="en-CA">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <script>
+      // Apply the saved colour theme before first paint (no flash). Keep in sync with src/components/layout/theme.ts.
+      try {
+        var t = localStorage.getItem('tangent.theme')
+        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t)
+      } catch (e) {}
+    </script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/site.webmanifest" />
     <meta name="description" content="Free Grade 12 Calculus & Vectors (MCV4U) video lessons, practice and quizzes, taught the way Ontario schools teach it. No sign-up needed." />
-    <meta name="theme-color" content="#2f45d8" />
+    <meta name="theme-color" content="#f6f6f3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e1016" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Tangent" />
+    <meta property="og:title" content="Tangent — Calculus & Vectors, the Ontario way" />
+    <meta property="og:description" content="Free MCV4U video lessons, practice with instant feedback and timed quizzes. Built for Ontario students. No sign-up." />
+    <meta name="twitter:card" content="summary" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -15,6 +30,11 @@
     <title>Tangent — Calculus & Vectors, the Ontario way</title>
   </head>
   <body>
+    <noscript>
+      <p style="font-family: system-ui, sans-serif; padding: 2rem; max-width: 36rem">
+        Tangent needs JavaScript to run the lessons, practice and quizzes. Please turn it on and reload the page.
+      </p>
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

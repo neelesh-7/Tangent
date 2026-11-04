@@ -1,0 +1,128 @@
+"""Check (and optionally fix) every cut in an EDL so no word gets clipped.
+
+Usage:
+  python verify_cuts.py <edl.json>            report problems at each boundary
+  python verify_cuts.py <edl.json> --snap     rewrite the EDL with boundaries snapped into pauses
+  python verify_cuts.py <edl.json> --rendered re-transcribe the rendered video and diff against the
+                                              words the EDL should contain (catches clipped words)
+
+Snapping rules: an IN point moves to just before the first kept word (word.start - PAD_IN, but not
+earlier than the previous word's end + 0.05); an OUT point moves to just after the last kept word
+(word.end + PAD_OUT, but not later than the next word's start - 0.05). A boundary inside a word is
+moved outward so the whole word is kept.
+"""
+import json
+import re
+import sys
+from difflib import SequenceMatcher
+from pathlib import Path
+
+MEDIA = Path(__file__).resolve().parents[1]
+WORK = MEDIA / "work"
+PAD_IN, PAD_OUT = 0.18, 0.28
+
+
+def clip_words(clip: str) -> list[dict]:
+    data = json.loads((WORK / clip / "transcript.json").read_text(encoding="utf-8"))
+    return [w for s in data["segments"] for w in s["words"]]
+
+
+def norm(t: str) -> str:
+    return re.sub(r"[^a-z0-9']", "", t.lower())
+
+
+def snap_in(t: float, words: list[dict]) -> tuple[float, str]:
+    nxt = next((w for w in words if w["end"] > t), None)
+    if nxt is None:
+        return t, ""
+    prev = next((w for w in reversed(words) if w["end"] <= nxt["start"] and w is not nxt), None)
+    lo = (prev["end"] + 0.05) if prev else 0.0
+    inside = nxt["start"] < t
+    target = max(lo, nxt["start"] - PAD_IN)
+    msg = f"IN {t:.2f} cuts INTO '{nxt['word'].strip()}' ({nxt['start']:.2f}-{nxt['end']:.2f})" if inside else ""
+    if not inside and t - target > 0.6:
+        # boundary sits well before the word in silence: fine, but trim to the pad
+        return round(min(t, nxt["start"]) if t < nxt["start"] - PAD_IN else target, 2), ""
+    return round(target if (inside or t > target) else t, 2), msg
+
+
+def snap_out(t: float, words: list[dict]) -> tuple[float, str]:
+    last = next((w for w in reversed(words) if w["start"] < t), None)
+    if last is None:
+        return t, ""
+    nxt = next((w for w in words if w["start"] >= last["end"] and w is not last), None)
+    hi = (nxt["start"] - 0.05) if nxt else t + 1
+    inside = last["end"] > t
+    target = min(hi, last["end"] + PAD_OUT)
+    msg = f"OUT {t:.2f} cuts INTO '{last['word'].strip()}' ({last['start']:.2f}-{last['end']:.2f})" if inside else ""
+    return round(target if (inside or t < target) else t, 2), msg
+
+
+def expected_words(edl: dict) -> list[str]:
+    out = []
+    for seg in edl["segments"]:
+        for w in clip_words(seg["clip"]):
+            if w["start"] >= seg["in"] - 0.05 and w["end"] <= seg["out"] + 0.05:
+                out.append(norm(w["word"]))
+    return [w for w in out if w]
+
+
+def check_rendered(edl_path: Path, edl: dict) -> None:
+    import os
+
+    import nvidia  # CUDA libs for faster-whisper (see transcribe.py)
+
+    for base in nvidia.__path__:
+        for sub in ("cublas", "cudnn"):
+            d = os.path.join(base, sub, "bin")
+            if os.path.isdir(d):
+                os.add_dll_directory(d)
+                os.environ["PATH"] = d + os.pathsep + os.environ["PATH"]
+    from faster_whisper import WhisperModel
+
+    render = json.loads(edl_path.with_suffix(".render.json").read_text())
+    model = WhisperModel("large-v3-turbo", device="cuda", compute_type="float16")
+    segs, _ = model.transcribe(render["output"], language="en", word_timestamps=True, condition_on_previous_text=False)
+    got = [(norm(w.word), w.start) for s in segs for w in (s.words or []) if norm(w.word)]
+    exp = expected_words(edl)
+    sm = SequenceMatcher(None, exp, [g[0] for g in got], autojunk=False)
+    problems = 0
+    cut_times = [s["final_start"] for s in render["segments"][1:]]
+    for op, i1, i2, j1, j2 in sm.get_opcodes():
+        if op == "equal":
+            continue
+        t = got[min(j1, len(got) - 1)][1] if got else 0
+        near_cut = any(abs(t - c) < 2.0 for c in cut_times)
+        if near_cut:
+            problems += 1
+            print(f"  near cut @ {t:.1f}s: expected '{' '.join(exp[i1:i2])}' got '{' '.join(g[0] for g in got[j1:j2])}'")
+    ratio = sm.ratio()
+    print(f"rendered transcript similarity {ratio:.3f}; {problems} differences within 2 s of a cut ({len(cut_times)} cuts)")
+
+
+def main() -> None:
+    edl_path = Path(sys.argv[1]).resolve()
+    edl = json.loads(edl_path.read_text(encoding="utf-8"))
+    if "--rendered" in sys.argv:
+        check_rendered(edl_path, edl)
+        return
+    issues = 0
+    for i, seg in enumerate(edl["segments"]):
+        words = clip_words(seg["clip"])
+        new_in, m1 = snap_in(seg["in"], words)
+        new_out, m2 = snap_out(seg["out"], words)
+        for m in (m1, m2):
+            if m:
+                issues += 1
+                print(f"seg {i} [{seg['clip']}]: {m}")
+        if "--snap" in sys.argv:
+            seg["in"], seg["out"] = new_in, new_out
+    if "--snap" in sys.argv:
+        edl_path.write_text(json.dumps(edl, indent=1), encoding="utf-8")
+        print(f"snapped {len(edl['segments'])} segments ({issues} were clipping words)")
+    else:
+        print(f"{issues} boundaries clip a word")
+
+
+if __name__ == "__main__":
+    main()
