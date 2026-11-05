@@ -16,7 +16,7 @@ export interface MistakeCardProps {
   defaultOpen?: boolean
 }
 
-const MODE_LABEL: Record<Attempt['mode'], string> = { practice: 'Practice', quiz: 'Quiz', review: 'Review' }
+const MODE_LABEL: Record<Attempt['mode'], string> = { practice: 'Practice', quiz: 'Quiz', review: 'Review', 'unit-test': 'Unit test', exam: 'Exam', challenge: 'Mastery challenge' }
 
 /** Choice answers are stored as their (markdown) label; everything else as LaTeX. */
 function Answer({ part, value }: { part: AttemptPart; value: string }) {

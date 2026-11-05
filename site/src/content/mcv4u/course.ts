@@ -6,123 +6,130 @@ import { quotientRule } from './lessons/quotient-rule'
 /**
  * Ontario MCV4U — Calculus and Vectors (Grade 12, university prep).
  *
- * Order: calculus first, as most Peel/GTA schools teach it (Nelson Calculus
- * and Vectors 12 sequence), lessons named by topic rather than section
- * number because Nelson and McGraw-Hill number sections differently. Limits
- * and first principles are required MCV4U expectations (A1.4–A1.6, A2.3).
- * See reports/MCV4U curriculum misconceptions mastery.md.
+ * Units and lesson order follow the class's own course materials (the course
+ * Drive: "1. Derivatives", "2. Related Rates", … — see
+ * docs/curriculum/COURSE_MAP.md), not a textbook. A lesson becomes `ready`
+ * only once its video is recorded; practice is authored from that video.
  *
- * A lesson becomes `ready` once its video, practice and quiz exist.
+ * The three recorded lessons keep their original ids (progress keys) even
+ * though power and quotient rule now sit in Unit 1.
  */
 
-const soon = (unit: number, slug: string, title: string, summary: string): Lesson => ({
+const soon = (unit: string, slug: string, title: string, summary: string, opts: { extension?: boolean } = {}): Lesson => ({
   id: `mcv4u.u${unit}.${slug}`,
   slug,
   title,
   summary,
   status: 'coming-soon',
   skills: [],
+  ...(opts.extension ? { extension: true } : {}),
 })
 
 const units: Unit[] = [
   {
     id: 'mcv4u.u1',
-    slug: 'limits-and-first-principles',
+    slug: 'derivatives',
     number: 1,
-    title: 'Limits & First Principles',
-    summary: 'Rates of change, limits, and finding the derivative from its definition.',
+    title: 'Derivatives',
+    summary: 'The derivative from first principles, differentiability, limit laws, and every differentiation rule: power, product, quotient and chain.',
+    test: { targetMinutes: 30 },
     lessons: [
-      soon(1, 'rationalizing-with-the-conjugate', 'Rationalizing with the Conjugate', 'Multiply by the conjugate to simplify expressions with square roots.'),
-      soon(1, 'slope-of-a-tangent', 'Slope of a Tangent & Rates of Change', 'Secant slopes, tangent slopes and average vs. instantaneous rate of change.'),
-      soon(1, 'limits', 'Limits & Properties of Limits', 'What a limit is and how to evaluate one.'),
-      soon(1, 'indeterminate-limits', 'Limits in Indeterminate Form (0/0)', 'Factor, expand or rationalize to evaluate a 0/0 limit.'),
-      soon(1, 'continuity', 'Continuity', 'Where a function is continuous, and the kinds of discontinuity.'),
       firstPrinciples,
+      soon('1', 'differentiability', 'Differentiability', 'Use a graph to decide where f is not differentiable (cusp, corner, jump, hole) and explain why a unique tangent does not exist.'),
+      soon('1', 'limit-laws', 'Limit Laws', 'Evaluate a limit using one limit law per line, and recognise when a law can’t be used.', { extension: true }),
+      powerRule,
+      soon('1', 'equations-of-tangents', 'Equations of Tangents', 'Find a tangent line in standard form Ax + By + C = 0, and find the points where the slope has a given value.'),
+      soon('1', 'product-rule', 'The Product Rule', 'Differentiate products (including three factors and abstract functions), prove the rule, and use it for tangents.'),
+      quotientRule,
+      soon('1', 'composite-functions', 'Composite Functions', 'Write a function as f(g(x)) by choosing an easy outer and inner function.'),
+      soon('1', 'chain-rule-function-notation', 'The Chain Rule (Part I: Function Notation)', 'Apply h′(x) = f′[g(x)]·g′(x) using the “let f, let g” layout.'),
+      soon('1', 'chain-rule-leibniz', 'The Chain Rule Part II: Leibniz Notation', 'Write the chain rule as d(outer)/d(inner) · d(inner)/dx — the layout expected on tests.'),
+      soon('1', 'chain-rule-with-power-rule', 'Chain Rule with Power Rule', 'Use the n[f(x)]ⁿ⁻¹·f′(x) shortcut, including products of powers.'),
+      soon('1', 'combining-the-rules', 'The Chain Rule Part III: Combining the Rules', 'Combine the product, quotient and chain rules, then factor out the lowest powers.'),
     ],
   },
   {
     id: 'mcv4u.u2',
-    slug: 'derivative-rules',
+    slug: 'derivative-applications',
+    test: { targetMinutes: 30 },
     number: 2,
-    title: 'Derivative Rules',
-    summary: 'Shortcuts for differentiating: the power, product, quotient and chain rules.',
+    title: 'Derivative Applications',
+    summary: 'Higher derivatives, velocity and acceleration, implicit differentiation and related rates.',
     lessons: [
-      powerRule,
-      soon(2, 'product-rule', 'The Product Rule', 'Differentiate a product of two functions.'),
-      quotientRule,
-      soon(2, 'chain-rule', 'The Chain Rule', 'Differentiate composite functions, starting with the power case.'),
-      soon(2, 'combining-the-rules', 'Combining the Rules', 'Questions that need more than one rule.'),
+      soon('2', 'higher-order-derivatives', 'Second & Higher-Order Derivatives', 'Use the notation for f″, y⁽³⁾ and so on, and differentiate repeatedly.'),
+      soon('2', 'velocity-and-acceleration', 'Velocity and Acceleration', 'Use v = s′ and a = v′ = s″: maximum height, velocity at a given height, and when an object moves forward.'),
+      soon('2', 'implicit-differentiation', 'Implicit Differentiation', 'Differentiate implicitly in Leibniz layout, then find slopes, tangents and second derivatives.', { extension: true }),
+      soon('2', 'related-rates-circles-spheres-squares', 'Related Rates – Part I: Circles, Spheres, Squares', 'Relate rates through time with the chain rule using the Find/Given template.', { extension: true }),
+      soon('2', 'related-rates-spheres-cylinders-prisms', 'Related Rates – Part II: Spheres, Cylinders, Prisms', 'Find instant values from volume or elapsed time, and use the product rule when two dimensions change.', { extension: true }),
+      soon('2', 'related-rates-cartesian', 'Related Rates – Part III: Cartesian Problems', 'Ladders and moving objects with signed positions and rates.', { extension: true }),
+      soon('2', 'related-rates-similar-triangles', 'Related Rates – Part IV: Similar Triangles and Cones', 'Eliminate a variable with similar triangles before differentiating.', { extension: true }),
+      soon('2', 'related-rates-strategy', 'Related Rates – Recap: the 6-Step Strategy', 'Choose the formula and constants yourself, and never substitute a changing value before differentiating.', { extension: true }),
     ],
   },
   {
     id: 'mcv4u.u3',
-    slug: 'applications-of-derivatives',
+    slug: 'exponential-and-logarithmic-derivatives',
+    test: { targetMinutes: 30 },
     number: 3,
-    title: 'Applications of Derivatives',
-    summary: 'Velocity, acceleration, rates of change in context, extreme values and optimization.',
+    title: 'Derivatives of Exponential & Logarithmic Functions',
+    summary: 'The number e, the natural logarithm, and derivatives of bˣ and logᵦ x.',
     lessons: [
-      soon(3, 'velocity-and-acceleration', 'Higher-Order Derivatives, Velocity & Acceleration', 'Use first and second derivatives to describe motion.'),
-      soon(3, 'rates-of-change-in-context', 'Rates of Change in Context', 'Apply derivatives to real-world rates.'),
-      soon(3, 'extreme-values', 'Extreme Values on an Interval', 'Absolute maximum and minimum on a closed interval.'),
-      soon(3, 'optimization', 'Optimization', 'Find the best possible value in a real-world problem.'),
+      soon('3', 'the-number-e', 'The Number e', 'See why eˣ is its own derivative and differentiate e^{g(x)} with the chain rule.'),
+      soon('3', 'natural-logarithm', 'The Natural Logarithm and Its Derivative', 'Define ln x as the inverse of eˣ, show d/dx ln x = 1/x, and simplify with log laws first.', { extension: true }),
+      soon('3', 'derivative-of-b-to-the-x', 'Derivative of the Exponential Function bˣ', 'Derive d/dx bˣ = bˣ ln b and apply it to b^{g(x)} and to products.'),
+      soon('3', 'derivative-of-log-b', 'Derivative of the Logarithmic Function logᵦ x', 'Derive 1/(x ln b), differentiate logᵦ(g(x)), and find tangents in standard form.', { extension: true }),
+      soon('3', 'exponential-logarithmic-recap', 'Exponential & Logarithmic Derivatives: Recap', 'Compare routes with and without log laws and practise the test’s application questions.', { extension: true }),
     ],
   },
   {
     id: 'mcv4u.u4',
-    slug: 'curve-sketching',
+    slug: 'optimization',
+    test: { targetMinutes: 30 },
     number: 4,
-    title: 'Curve Sketching',
-    summary: 'Use the first and second derivatives to find where a function rises, falls, peaks and bends.',
+    title: 'Optimization',
+    summary: 'Absolute extrema on an interval and the optimization template for area, volume, cost, distance and time.',
     lessons: [
-      soon(4, 'increasing-decreasing', 'Increasing & Decreasing', 'Use the sign of f′(x) to find intervals of increase and decrease.'),
-      soon(4, 'critical-points', 'Critical Points, Local Max & Min', 'Find critical numbers and classify them.'),
-      soon(4, 'asymptotes', 'Rational Functions & Asymptotes', 'Vertical, horizontal and oblique asymptotes.'),
-      soon(4, 'concavity', 'Concavity & Points of Inflection', 'The second derivative and the shape of a graph.'),
-      soon(4, 'curve-sketching', 'The Curve-Sketching Algorithm', 'Put it all together to sketch a function by hand.'),
+      soon('4', 'absolute-extrema', 'Absolute Maximum & Minimum on an Interval', 'Find critical numbers, then test them and the endpoints to find the absolute max/min on [a, b].'),
+      soon('4', 'maximizing-area', 'Steps to Solving Optimization Problems: Maximizing Area', 'Work through the optimization template on fencing and pen problems.'),
+      soon('4', 'volume-and-surface-area', 'Max Volume / Min Surface Area', 'Open boxes from a sheet and cans or cylinders with “at least” constraints.'),
+      soon('4', 'exponential-optimization', 'Optimization Involving Exponential Functions', 'Exponential models (factor out e^{…}) and open domains.'),
+      soon('4', 'cost-distance-time', 'Minimize Cost / Distance / Time', 'Pythagorean cost and time problems, and set-up-only questions.'),
     ],
   },
   {
     id: 'mcv4u.u5',
-    slug: 'exponential-and-trig-derivatives',
+    slug: 'curve-sketching',
+    test: { targetMinutes: 30 },
     number: 5,
-    title: 'Derivatives of Exponential & Trig Functions',
-    summary: 'Differentiate eˣ, bˣ, sine, cosine and tangent, and apply them.',
+    title: 'Curve Sketching',
+    summary: 'Use the first and second derivatives to find where a function rises, falls, peaks and bends — then sketch it.',
     lessons: [
-      soon(5, 'derivative-of-e-to-the-x', 'The Derivative of eˣ', 'Why eˣ is its own derivative.'),
-      soon(5, 'derivative-of-b-to-the-x', 'The Derivative of bˣ', 'Exponential functions with any base.'),
-      soon(5, 'derivatives-of-sin-and-cos', 'Derivatives of sin x and cos x', 'The derivatives of sine and cosine.'),
-      soon(5, 'derivative-of-tan', 'The Derivative of tan x', 'Using the quotient rule on sin x / cos x.'),
-      soon(5, 'exponential-trig-applications', 'Applications of Exponential & Trig Derivatives', 'Growth, decay and periodic motion.'),
+      soon('5', 'increasing-decreasing', 'Increasing & Decreasing Functions', 'Link the sign of f′ to intervals where a function rises and falls.'),
+      soon('5', 'first-derivative-test', 'First Derivative Test for Local Extrema', 'Find critical numbers, classify them on a sign line and state the intervals.'),
+      soon('5', 'concavity-and-inflection', 'Concavity and Points of Inflection', 'Use the sign of f″ for concavity; a point of inflection only where f″ changes sign.'),
+      soon('5', 'second-derivative-test', 'Second Derivative Test for Local Extrema', 'Classify critical points with f″(c), falling back to the first derivative test when it’s inconclusive.'),
+      soon('5', 'sketching-polynomials', 'Sketching Polynomial Functions', 'The full checklist: intercepts, both sign lines and a labelled sketch.'),
+      soon('5', 'holes-and-asymptotes', 'Holes and Asymptotes', 'Vertical asymptotes, holes, horizontal asymptotes and oblique (linear) asymptotes.', { extension: true }),
+      soon('5', 'sketching-rational-functions', 'Sketching Rational Functions', 'Sketch from f, f′ and f″ with asymptotes on both sign lines.', { extension: true }),
+      soon('5', 'sketching-more-rational-functions', 'Sketching More Rational Functions', 'Rational functions with a hole, an oblique asymptote or odd symmetry.', { extension: true }),
     ],
   },
   {
-    id: 'mcv4u.u6',
-    slug: 'vectors',
-    number: 6,
-    title: 'Vectors',
-    summary: 'Geometric and Cartesian vectors, the dot product and the cross product.',
+    id: 'mcv4u.u5-5',
+    slug: 'trigonometric-derivatives',
+    test: { targetMinutes: 30 },
+    number: 5.5,
+    title: 'Derivatives of Trigonometric Functions',
+    summary: 'Trig limits and the derivatives of sine, cosine and tangent.',
     lessons: [
-      soon(6, 'geometric-vectors', 'Geometric Vectors & Bearings', 'Magnitude, direction and vector notation.'),
-      soon(6, 'vector-operations', 'Vector Operations', 'Add, subtract and scale vectors.'),
-      soon(6, 'cartesian-vectors', 'Cartesian Vectors in 2-Space & 3-Space', 'Vectors written with components.'),
-      soon(6, 'dot-product', 'The Dot Product', 'Compute and interpret the dot product.'),
-      soon(6, 'cross-product', 'The Cross Product', 'Compute and interpret the cross product.'),
-      soon(6, 'vector-applications', 'Applications of Vectors', 'Projections, work, area and torque.'),
+      soon('5-5', 'derivative-of-sine', 'Limits of Trig Functions & the Derivative of Sine', 'Use the basic trig limits (radians), derive d/dx sin x and apply the chain rule to sine.'),
+      soon('5-5', 'derivatives-of-cosine-and-tangent', 'Derivatives of Cosine and Tangent', 'Derive cos and tan, then use the chain, product and power rules with trig functions.'),
     ],
   },
-  {
-    id: 'mcv4u.u7',
-    slug: 'lines-and-planes',
-    number: 7,
-    title: 'Lines & Planes',
-    summary: 'Equations of lines and planes in 2D and 3D, and how they intersect.',
-    lessons: [
-      soon(7, 'equations-of-lines', 'Equations of Lines', 'Vector, parametric and symmetric equations of a line.'),
-      soon(7, 'equations-of-planes', 'Equations of Planes', 'Vector and scalar equations of a plane.'),
-      soon(7, 'intersections', 'Intersections of Lines & Planes', 'When and where lines and planes meet.'),
-      soon(7, 'distances', 'Distances', 'Distance from a point to a line or a plane.'),
-    ],
-  },
+  { id: 'mcv4u.u6', slug: 'geometric-vectors', number: 6, title: 'Geometric Vectors', summary: 'Coming later.', lessons: [] },
+  { id: 'mcv4u.u7', slug: 'algebraic-vectors', number: 7, title: 'Algebraic Vectors', summary: 'Coming later.', lessons: [] },
+  { id: 'mcv4u.u8', slug: 'lines-in-a-plane', number: 8, title: 'Lines in a Plane', summary: 'Coming later.', lessons: [] },
+  { id: 'mcv4u.u9', slug: 'equations-of-planes', number: 9, title: 'Equations of Planes', summary: 'Coming later.', lessons: [] },
 ]
 
 export const mcv4u: Course = {
@@ -136,4 +143,5 @@ export const mcv4u: Course = {
   status: 'ready',
   accent: 'indigo',
   units,
+  exam: { targetMinutes: 90 },
 }

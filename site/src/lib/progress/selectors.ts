@@ -392,3 +392,28 @@ export function dueSkills(s: ProgressState, now: number = Date.now()): { skillId
 export function upcomingReviews(s: ProgressState, now: number = Date.now()): ScheduledReview[] {
   return scheduledReviews(s).filter((r) => r.dueAt > now)
 }
+
+// ---------------------------------------------------------------------------
+// CONTRACT additions (WP4) — stubs, implemented by the progress package
+// ---------------------------------------------------------------------------
+
+export type ActivityType = 'video' | 'practice' | 'review' | 'unit-test' | 'exam' | 'challenge'
+export interface ActivityRow {
+  ts: number
+  type: ActivityType
+  title: string
+  href?: string
+  detail: string
+}
+
+const todoWp4 = (name: string): never => {
+  throw new Error(`selectors.${name} not implemented yet`)
+}
+
+/** "X of Y skills Proficient or higher" for a course, unit or lesson (ready lessons only). */
+export function proficientOrHigher(_s: ProgressState, _scope: Course | Unit | Lesson): { count: number; total: number; pct: number } { return todoWp4('proficientOrHigher') }
+/** level of each skill before and after a finished session */
+export function levelChanges(_s: ProgressState, _sessionId: string): { skillId: string; before: MasteryLevel; after: MasteryLevel }[] { return todoWp4('levelChanges') }
+export function challengeStatus(_s: ProgressState, _course: Course, _now?: number): { unlocked: boolean; familiarOrHigher: number; proficientOrHigher: number; doneToday: boolean } { return todoWp4('challengeStatus') }
+export function weeklyStreak(_s: ProgressState, _now?: number): { weeks: number; best: number; thisWeekDone: boolean; weekEndsAt: number } { return todoWp4('weeklyStreak') }
+export function activityLog(_s: ProgressState, _f: { from?: number; to?: number; types?: ActivityType[] }): ActivityRow[] { return todoWp4('activityLog') }

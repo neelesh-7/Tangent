@@ -30,7 +30,8 @@ export interface VideoProgress {
   updatedAt: number
 }
 
-export type SessionMode = 'practice' | 'quiz' | 'review'
+/** 'quiz' is legacy (lesson quizzes were removed) — still read for old saved data, never started. */
+export type SessionMode = 'practice' | 'quiz' | 'review' | 'unit-test' | 'exam' | 'challenge'
 
 /** One answered problem. */
 export interface Attempt {
@@ -84,6 +85,10 @@ export interface SessionRecord {
   marks?: QuizMarks
   /** practice: the one missed question was redeemed by a correct bonus question (Khan rule) */
   bonusRedeemed?: boolean
+  /** what the session covered when it isn't a single lesson (skill practice, unit test, exam, challenge) */
+  scope?: { kind: 'lesson' | 'skill' | 'unit' | 'course'; id: string }
+  /** unit tests can also be taken untimed for practice (no mastery effect) */
+  variant?: 'timed' | 'untimed'
 }
 
 export interface CategoryMarks {
@@ -96,6 +101,8 @@ export interface QuizMarks {
   earned: number
   possible: number
   byCategory: Partial<Record<AchievementCategory, CategoryMarks>>
+  /** exam: marks per part (one part per unit) */
+  byPart?: Record<string, CategoryMarks>
 }
 
 /** Khan-style mastery levels. Points: 0, 0, 50, 80, 100. */
@@ -117,6 +124,8 @@ export interface SkillProgress {
   reviewStage?: number
   /** ms epoch when this skill is next due for spaced review */
   nextReviewAt?: number
+  /** first time this skill reached Proficient or higher (weekly streak) */
+  firstProficientAt?: number
 }
 
 export const MASTERY_POINTS: Record<MasteryLevel, number> = {

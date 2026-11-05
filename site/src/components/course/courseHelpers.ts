@@ -91,6 +91,14 @@ export const paths = {
   quiz: (lessonId: string) => `/quiz/${encodeURIComponent(lessonId)}`,
   review: (lessonId?: string) => (lessonId ? `/review?lessonId=${encodeURIComponent(lessonId)}` : '/review'),
   worksheet: (lessonId: string) => `/worksheet/${encodeURIComponent(lessonId)}`,
+  unitTest: (unitId: string, untimed = false) => `/test/${encodeURIComponent(unitId)}${untimed ? '?mode=untimed' : ''}`,
+  exam: (courseId: string) => `/exam/${encodeURIComponent(courseId)}`,
+  challenge: (courseId: string) => `/challenge/${encodeURIComponent(courseId)}`,
+  skillPractice: (lessonId: string, skillId: string) => `/practice/${encodeURIComponent(lessonId)}?skill=${encodeURIComponent(skillId)}`,
+  notesPrint: (lessonId: string, v: 'blank' | 'filled' = 'filled') => `/print/notes/${encodeURIComponent(lessonId)}?v=${v}`,
+  unitPrint: (unitId: string, kind: 'notes' | 'notes-filled' | 'workbook' | 'workbook-solutions') => `/print/unit/${encodeURIComponent(unitId)}?kind=${kind}`,
+  search: (q?: string) => (q ? `/search?q=${encodeURIComponent(q)}` : '/search'),
+  settings: () => '/settings',
 }
 
 /** Ontario pathway from the course code's last letter (U, M, C, E, O). */

@@ -68,17 +68,50 @@ export interface Lesson {
   notes?: string
   skills: string[]
   practice?: PracticeSpec
+  /** @deprecated Lesson quizzes were removed (owner decision). Unit tests and the course exam replace them. Do not read or set. */
   quiz?: QuizSpec
+  /** beyond the 2007 Ontario MCV4U expectations but taught and tested by the class — show an "Extension" tag */
+  extension?: boolean
+  /** 1–4 "I can …" goals shown under "What you'll learn" */
+  goals?: string[]
+  /** the written lesson, following the video chapter by chapter (built from the video, never from other sources) */
+  notesDoc?: NotesBlock[]
 }
 
 export interface Unit {
   id: string
   slug: string
+  /** 5.5 is allowed (the class numbers the trig unit 5.5) */
   number: number
   title: string
   summary: string
   lessons: Lesson[]
+  /** unit test settings; items are derived by buildUnitTest (every skill of every ready lesson at least once) */
+  test?: AssessmentSpec
 }
+
+/** Timed assessment settings. Coverage beats the clock: every skill appears; the limit is a target. */
+export interface AssessmentSpec {
+  /** target time; the real limit is derived from item estimates and stays close to this */
+  targetMinutes: number
+  /** optional hand-picked extra items on top of the one-per-skill coverage */
+  extraItems?: SetItem[]
+}
+
+/** The course exam: one sitting, ~90 min, every skill of every ready lesson in the course. */
+export interface ExamSpec {
+  targetMinutes: number
+}
+
+/** `id` is stable (used for saved check answers and ponder notes). */
+export type NotesBlock =
+  | { id: string; kind: 'section'; title: string; chapter?: number } // chapter = index into video.chapters
+  | { id: string; kind: 'text'; md: string } // [[word]] marks a fill-in blank on the printable blank notes
+  | { id: string; kind: 'rule'; title: string; md: string } // boxed formula
+  | { id: string; kind: 'remember'; md: string } // "Remember:" tip box
+  | { id: string; kind: 'example'; title: string; prompt: string; steps: { math: string; why: string }[]; answer: string; t?: number } // t = video second
+  | { id: string; kind: 'check'; prompt: string; choices: { id: string; label: string; correct: boolean; why: string }[] }
+  | { id: string; kind: 'ponder'; prompt: string; reveal: string }
 
 export interface Course {
   id: string
@@ -94,6 +127,8 @@ export interface Course {
   /** accent colour token name used on cards, e.g. "indigo" */
   accent: string
   units: Unit[]
+  /** course exam settings (~90 min) */
+  exam?: ExamSpec
 }
 
 export interface ContentRegistry {
