@@ -13,12 +13,18 @@ expanding to university engineering courses.
    no 2FA, no marketing. Creating an account just saves/syncs progress across devices.
 3. **Khan-style depth where it matters:** courses → units → lessons; mastery levels per
    skill; My Progress dashboard; mistakes log; personalised review.
-4. **Every lesson = video + practice (~20 min) + quiz (~20 min, timed).**
+4. **Every recorded lesson = video + written notes + practice (~20 min). No lesson quizzes**
+   (owner decision). The timed steps are the **unit test** (~30 min) and **one course exam**
+   (~1 h 30 min, one sitting, no pause). Unrecorded lessons stay "Video coming soon" with no
+   content and never appear in a test.
    - Practice: instant feedback per question — right/wrong, *why* it was wrong
-     (misconception-specific when we can detect it), and the full worked solution using
-     the *same method as the video*.
-   - Quiz: timed, no feedback until submitted; then score, per-question review with
-     explanations.
+     (misconception-specific when we can detect it), one "Try again", and the full worked
+     solution using the *same method as the video*.
+   - Unit test / exam: timed, no feedback until handed in; then marks, Ontario level per
+     category (and per part on the exam), each skill's level before → after, and a
+     per-question review with explanations. **Coverage beats the clock:** every skill of every
+     recorded lesson in scope appears at least once; the time limit is derived from the items'
+     estimated times (see "Sessions & assessments").
 5. **Personalised review:** generated from the learner's own mistakes — fresh numbers,
    same skill, targeted at the misconception they made. Different for every learner.
 6. **Fast, clean, mobile-first.** Most students are on phones.
@@ -52,9 +58,13 @@ say so in your final report instead of installing.
 | Course outline & content registry | `src/content/index.ts`, `src/content/mcv4u/course.ts` | lead (content phase later) |
 | **A — Server** | `server/**` | A |
 | **B1 — Engine** | `src/engine/**` (except `types.ts`), `src/content/mcv4u/skills/**` (demo skills only) | B1 |
-| **B2 — Problem UI & sessions** | `src/components/math/**`, `src/components/problem/**`, `src/components/graph/**`, `src/pages/PracticePage.tsx`, `QuizPage.tsx`, `ReviewPage.tsx`, `WorksheetPage.tsx` | B2 |
+| **B2 — Problem UI & sessions** | `src/components/math/**`, `src/components/problem/**`, `src/components/graph/**`, `src/pages/PracticePage.tsx`, `ReviewPage.tsx`, `WorksheetPage.tsx` (QuizPage was removed with lesson quizzes) | B2 |
 | **C — Progress, account, dashboard** | `src/lib/progress/**` (except `types.ts`), `src/lib/api.ts`, `src/components/progress/**`, `src/components/account/**`, `src/pages/ProgressPage.tsx`, `AccountPage.tsx` | C |
 | **D — Shell, design, course & lesson pages, video** | `src/components/layout/**`, `src/components/ui/**`, `src/components/video/**`, `src/components/course/**`, `src/pages/HomePage.tsx`, `CoursesPage.tsx`, `CoursePage.tsx`, `LessonPage.tsx`, `NotFoundPage.tsx`, `src/config.ts`, `src/main.tsx`, `src/index.css` (may extend, keep tokens), `index.html`, `public/**` | D |
+
+(This table is the v1 split. The v3 packages WP1–WP5 and their files are in
+`docs/research/PARITY_PLAN.md` §4.0: assessments & practice loop, lesson & print, navigation &
+search, progress & settings, report a mistake.)
 
 Stub files already exist with the exact exported signatures each owner must implement.
 **Keep those signatures.** You may add new exports. If you need something from another
@@ -73,8 +83,13 @@ Cross-module imports go through the contracts only:
 
 ## Content model (see `src/content/types.ts`, `src/engine/types.ts`)
 
-Course → Unit → Lesson. A lesson has an optional `video`, `notes`, a list of `skills`,
-a `practice` spec and a `quiz` spec (lists of `{ skillId, count, difficulty? }`).
+Course → Unit → Lesson (unit numbers may be 5.5). A lesson has an optional `video`, short
+`notes` ("Key ideas"), `goals` ("I can …"), a `notesDoc` (the written lesson, one section per
+video chapter: text, boxed rules, "Remember" tips, two-column worked examples, quick checks,
+pause-and-think prompts), a list of `skills` and a `practice` spec (`{ skillId, count,
+difficulty? }` items, ~20 min). There is no lesson quiz. A unit may set `test: { targetMinutes,
+extraItems? }` (default 30 min) and the course `exam: { targetMinutes }` (90 min); the items
+themselves are derived from the recorded lessons.
 
 A **Skill** is a deterministic, seeded problem generator. `generate(rng, opts)` returns a
 `Problem` (pure data): a stem, 1+ parts, each part with an `answer`, `misconceptions`
@@ -107,11 +122,33 @@ Wrong → headline ("Not quite"), the misconception label + explanation if match
 generic hint for the generic mistake, then the full step-by-step solution expanded, plus
 "Rewatch this in the video (m:ss)" when `problem.video` is set.
 
-## Sessions (engine, B1)
+## Sessions & assessments (engine)
 
 - `buildPracticeSet(lesson)`: expand `lesson.practice.items` into refs with fresh random
-  seeds, ordered by difficulty ascending, interleaving skills. Target ≈ `targetMinutes`.
-- `buildQuiz(lesson)`: same from `lesson.quiz.items`, shuffled, fresh seeds every attempt.
+  seeds, ordered by difficulty ascending, interleaving skills. Target ≈ `targetMinutes`
+  (topped up below 80 %, trimmed above 125 %).
+- `src/engine/assessments.ts` (re-exported from `api.ts`):
+  - `buildUnitTest(unit)` / `unitTestBlueprint(unit)` and `buildExam(course)` /
+    `examBlueprint(course)`: one item per skill of every **ready** lesson in scope, at
+    difficulty 2; while the estimate is over the target the longest item drops to a shorter
+    variant, so a tight unit test runs on every skill's shortest variant (Unit 1 today: 19
+    questions, 35 min, 51 marks). Second items (authored `extraItems` first, then automatic
+    ones, at most 2 per skill) are added only while they fit, so they are the first thing the
+    clock drops (they never take the estimate past the target: only coverage can); skills are
+    never dropped. The plan depends only on the content, never on the learner's progress, so
+    a blueprint's questions, marks and `minutes` are exactly what every attempt gets, and
+    `minutes` is the time limit the timer runs (`TimedAssessment` takes it as a prop; an
+    item's time is its skill's average `estSeconds`, sampled widely when it varies by case).
+    The limit is the estimated total rounded up to
+    5 minutes (the exam today: 38 questions, 90 min, 110 marks, one part per unit). Laid out
+    K/U → Application → Thinking → Communication, fresh seeds every attempt.
+  - `buildSkillPractice(skillId)`: 4 questions at difficulties 1, 2, 2, 3.
+  - `buildMasteryChallenge(progress, course)`: 6 questions on 3 skills (due for review, then
+    open misconceptions, then Familiar → Mastered, least recently seen first); unlocks at
+    3 skills Familiar+ and 1 Proficient+, at most one per 12 hours.
+  - `estSeconds` on every generated problem is the expected time for an average student at
+    test pace (working on paper, typing the final answer); practice and test lengths are sums
+    of it.
 - `buildReviewSet(progress, { lessonId?, max = 10 })`: personalised. Score each skill by
   recent wrong attempts (decay by age), open misconceptions, low mastery. For each chosen
   skill emit refs with `targetMisconception` = one of its open misconceptions (round robin),
@@ -120,20 +157,27 @@ generic hint for the generic mistake, then the full step-by-step solution expand
   skills. Returns [] only for a brand-new learner.
 - `estimateMinutes(refs)`: sum of generated `estSeconds` / 60.
 
-## Mastery rules (progress, C)
+## Mastery rules (progress)
 
 Levels: not-started → attempted → familiar → proficient → mastered (points 0/0/50/80/100).
+The full rules (with spaced review) are in the header of `src/lib/progress/mastery.ts`.
 Applied per skill:
 - Any attempt moves `not-started` → `attempted`.
-- **Practice session finished:** per skill in the session, accuracy ≥ 70 % → at least
-  `familiar`; 100 % (and ≥ 2 questions) → at least `proficient`.
-- **Quiz finished:** per skill in the quiz, all correct → up one level (attempted/familiar
-  → proficient max via quiz is fine; proficient → mastered); any wrong → down one level
-  (never below `attempted`).
-- **Review:** a correct answer on a targeted misconception removes it from
-  `openMisconceptions`; any wrong answer adds its misconception there.
-- Lesson level = lowest level across its skills; lesson points = average points.
-  Course/unit mastery % = average points over all skills in ready lessons.
+- **Practice or skill practice finished:** accuracy ≥ 70 % → at least `familiar`; 100 % (and
+  ≥ 2 questions) → at least `proficient`. Never lowers a level, never grants `mastered`. One
+  miss redeemed by the bonus question counts as 100 %.
+- **Timed unit test or exam handed in (or timed out):** all correct on the skill → up one level
+  (max `mastered`); all wrong → down one (never below `attempted`); a split (e.g. 1 of 2 on the
+  exam) → no change (PARITY_PLAN §2.1). Blanks count as wrong. An
+  untimed unit test, or a test that was started but never handed in, changes no levels.
+- **Mastery challenge:** 2 of 2 → up one (may reach `mastered`); 0 of 2 → down one; 1 of 2 →
+  no change.
+- **Every mode:** a wrong answer adds its misconception to `openMisconceptions`; a correct
+  answer on a targeted misconception removes it.
+- Lesson level = lowest level across its skills. Mastery % everywhere = "X of Y skills
+  Proficient or higher" over the skills of ready lessons. No nagging: course and unit pages show
+  no "0%" before the first checked answer, the weekly streak appears only once earned, and
+  Up next is hidden for a brand-new visitor.
 
 ## Server API (A) — JSON, cookie session
 
@@ -149,9 +193,16 @@ All under `/api`. Session cookie `tg_session` (httpOnly, SameSite=Lax, Secure in
 | GET | `/api/me` | – | `{ account }` or 401 |
 | GET | `/api/progress` | – | `{ state: ProgressState \| null, version: number }` (401 if signed out) |
 | PUT | `/api/progress` | `{ state, baseVersion }` | `{ version }` or 409 `{ error: 'conflict', state, version }` |
+| POST | `/api/auth/change-password` (alias `/api/auth/password`) | `{ currentPassword, newPassword }` (or `{ current, next }`) | `{ ok: true, account }`; signs out every other session and sets a fresh cookie. 401 `unauthenticated`, 400 `invalid_body` \| `weak_password`, 403 `bad_credentials` (wrong current password, deliberately not 401); tries are counted per session, not per account (another session can never lock the owner out): the 11th try in 10 minutes signs that session out, 401 `too_many_tries` |
+| POST | `/api/reports` | `{ kind, category, message?, context }` (whitelisted fields only; no email, name or IP is ever stored) | 201; 429 with `Retry-After` past 20 / IP / hour (2000 / hour overall) |
+| GET | `/api/reports` | header `x-admin-token` | 404 unless `ADMIN_TOKEN` (16+ chars) is set; 403 on a wrong token |
 
 Username: 3–24 chars `[a-zA-Z0-9_.-]`, case-insensitive unique. Password: ≥ 6 chars.
-Login rate limit: 10 failures / 10 min per IP+username. Body limit 2 MB.
+Login rate limit: 10 failures / 10 min per IP+username. Sign-ups: 300 / IP / hour and 1000 / hour
+overall (`SIGNUP_GLOBAL_LIMIT_PER_HOUR`). Body limit 2 MB. `PUT /api/progress` stores only the
+ProgressState fields the client reads (`schemaVersion`, `deviceId`, `updatedAt`, `videos`,
+`attempts`, `sessions`, `skills`, `baseline`; at most 4000 attempts and 3000 sessions), so an
+account can't be used to park arbitrary JSON.
 `account = { username, createdAt }`.
 
 ## Sync (C)
@@ -160,6 +211,18 @@ Login rate limit: 10 failures / 10 min per IP+username. Body limit 2 MB.
 `mergeProgress(local, remote)` (union attempts/sessions by id; videos take max; recompute
 skills from merged attempts + sessions by replaying in time order), PUT the merge, then
 `replaceProgress`. While signed in: debounce-push 3 s after changes; on 409 merge + retry.
+Sign-out that can't reach the server is finished later (`tangent.account.logout`, retried at
+start-up and on `online`). "Report a mistake" sends no cookie unless the dialog said the report
+is linked to the account and that account is still signed in when it goes out.
+
+**Size and history.** `attempts` stays under MAX_ATTEMPTS (3000) without losing any level:
+past the cap the oldest answers are folded into `state.baseline` (the skills as they stood at a
+cut-off that never splits a finished session, plus level-up moments for the weekly streak), and
+every replay (`recomputeSkills`, level changes, merges) starts from it. Older wrong answers stay
+for the mistakes log while there is room; correct answers beyond the newest 500 lose their
+snapshots and typed answers. Sessions are capped at 2000 (folded ones go first). Imported or
+synced data is validated: records with times in the future (more than a day of clock skew) or
+before 1970 and ids that are Object.prototype names are dropped.
 Pull on window focus. Offline → `status: 'offline'`, retry later. Signed-out users never
 hit the network.
 

@@ -12,11 +12,45 @@ import { sendError } from './http.ts'
 
 export const PROGRESS_BODY_LIMIT = '2mb'
 
-/** Minimal structural check; the client owns the full ProgressState shape. */
+/** The client keeps at most 3,000 answers (MAX_ATTEMPTS) and 2,000 sessions; a little slack for merges. */
+export const MAX_STORED_ATTEMPTS = 4_000
+export const MAX_STORED_SESSIONS = 3_000
+/** Lessons with video progress, skills, or skills in the folded baseline: far more than any course has. */
+const MAX_STORED_KEYS = 5_000
+
+const isPlainObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const isListOfObjects = (v: unknown, max: number): v is Record<string, unknown>[] => Array.isArray(v) && v.length <= max && v.every(isPlainObject)
+const isSmallMap = (v: unknown): v is Record<string, unknown> => isPlainObject(v) && Object.keys(v).length <= MAX_STORED_KEYS
+
+/**
+ * Structural check plus a whitelist: only the ProgressState fields the client
+ * reads are kept (the client owns and fully validates their contents), so a
+ * throwaway account can't park arbitrary JSON here. Returns what to store, or
+ * null when the value isn't a progress state.
+ */
+export function sanitizeProgressState(value: unknown): Record<string, unknown> | null {
+  if (!isPlainObject(value) || value.schemaVersion !== 1) return null
+  const { deviceId, updatedAt, videos, attempts, sessions, skills, baseline } = value
+  if (!isListOfObjects(attempts, MAX_STORED_ATTEMPTS) || !isListOfObjects(sessions, MAX_STORED_SESSIONS)) return null
+  if (typeof deviceId !== 'string' || deviceId === '' || deviceId.length > 128) return null
+  const out: Record<string, unknown> = {
+    schemaVersion: 1,
+    deviceId,
+    updatedAt: typeof updatedAt === 'number' && Number.isFinite(updatedAt) ? updatedAt : 0,
+    videos: isSmallMap(videos) ? videos : {},
+    attempts,
+    sessions,
+    skills: isSmallMap(skills) ? skills : {},
+  }
+  if (isPlainObject(baseline) && typeof baseline.at === 'number' && isSmallMap(baseline.skills) && Array.isArray(baseline.ups)) {
+    out.baseline = { at: baseline.at, skills: baseline.skills, ups: baseline.ups.filter((t) => typeof t === 'number').slice(-2_000) }
+  }
+  return out
+}
+
+/** Kept for callers that only need the yes/no answer. */
 export function isProgressState(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
-  const v = value as Record<string, unknown>
-  return v.schemaVersion === 1 && Array.isArray(v.attempts) && Array.isArray(v.sessions)
+  return sanitizeProgressState(value) !== null
 }
 
 function parseStored(json: string): unknown {
@@ -45,9 +79,10 @@ export function createProgressRouter(db: Db, auth: Auth, now: () => number = Dat
     if (typeof baseVersion !== 'number' || !Number.isSafeInteger(baseVersion) || baseVersion < 0) {
       return sendError(res, 400, 'invalid_version')
     }
-    if (!isProgressState(state)) return sendError(res, 400, 'invalid_state')
+    const clean = sanitizeProgressState(state)
+    if (!clean) return sendError(res, 400, 'invalid_state')
 
-    const json = JSON.stringify(state)
+    const json = JSON.stringify(clean)
     const t = now()
     const saved = baseVersion === 0 ? (db.insertProgress(user.id, json, t) ? 1 : undefined) : db.updateProgress(user.id, json, baseVersion, t)
     if (saved !== undefined) return void res.json({ version: saved })

@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { createBrowserRouter, Navigate, RouterProvider, useParams } from 'react-router-dom'
 import { AppLayout } from './components/layout/AppLayout'
+import { RouteError } from './components/layout/RouteError'
 
 // Route → page file. Each page file is owned by one builder (see docs/ARCHITECTURE.md).
 const HomePage = lazy(() => import('./pages/HomePage'))
@@ -33,29 +34,37 @@ const page = (el: React.ReactNode) => <Suspense fallback={<div className="page-l
 const router = createBrowserRouter([
   {
     element: <AppLayout />,
+    // a crash in the layout itself replaces the whole page…
+    errorElement: <RouteError />,
     children: [
-      { path: '/', element: page(<HomePage />) },
-      { path: '/courses', element: page(<CoursesPage />) },
-      { path: '/course/:courseSlug', element: page(<CoursePage />) },
-      { path: '/course/:courseSlug/:unitSlug', element: page(<UnitPage />) },
-      { path: '/course/:courseSlug/:unitSlug/:lessonSlug', element: page(<LessonPage />) },
-      { path: '/practice/:lessonId', element: page(<PracticePage />) },
-      { path: '/quiz/:lessonId', element: <LegacyQuizRedirect /> },
-      { path: '/test/:unitId', element: page(<UnitTestPage />) },
-      { path: '/exam/:courseId', element: page(<ExamPage />) },
-      { path: '/challenge/:courseId', element: page(<ChallengePage />) },
-      { path: '/search', element: page(<SearchPage />) },
-      { path: '/settings', element: page(<SettingsPage />) },
-      { path: '/review', element: page(<ReviewPage />) },
-      { path: '/progress', element: page(<ProgressPage />) },
-      { path: '/account', element: page(<AccountPage />) },
-      { path: '*', element: page(<NotFoundPage />) },
+      {
+        // …a crash in a page keeps the header and tab bar around the message
+        errorElement: <RouteError />,
+        children: [
+          { path: '/', element: page(<HomePage />) },
+          { path: '/courses', element: page(<CoursesPage />) },
+          { path: '/course/:courseSlug', element: page(<CoursePage />) },
+          { path: '/course/:courseSlug/:unitSlug', element: page(<UnitPage />) },
+          { path: '/course/:courseSlug/:unitSlug/:lessonSlug', element: page(<LessonPage />) },
+          { path: '/practice/:lessonId', element: page(<PracticePage />) },
+          { path: '/quiz/:lessonId', element: <LegacyQuizRedirect /> },
+          { path: '/test/:unitId', element: page(<UnitTestPage />) },
+          { path: '/exam/:courseId', element: page(<ExamPage />) },
+          { path: '/challenge/:courseId', element: page(<ChallengePage />) },
+          { path: '/search', element: page(<SearchPage />) },
+          { path: '/settings', element: page(<SettingsPage />) },
+          { path: '/review', element: page(<ReviewPage />) },
+          { path: '/progress', element: page(<ProgressPage />) },
+          { path: '/account', element: page(<AccountPage />) },
+          { path: '*', element: page(<NotFoundPage />) },
+        ],
+      },
     ],
   },
   // Print-friendly, no app chrome.
-  { path: '/worksheet/:lessonId', element: page(<WorksheetPage />) },
-  { path: '/print/notes/:lessonId', element: page(<NotesPrintPage />) },
-  { path: '/print/unit/:unitId', element: page(<UnitPrintPage />) },
+  { path: '/worksheet/:lessonId', element: page(<WorksheetPage />), errorElement: <RouteError /> },
+  { path: '/print/notes/:lessonId', element: page(<NotesPrintPage />), errorElement: <RouteError /> },
+  { path: '/print/unit/:unitId', element: page(<UnitPrintPage />), errorElement: <RouteError /> },
 ])
 
 export default function App() {

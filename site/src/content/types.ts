@@ -37,7 +37,7 @@ export interface VideoCallout {
   text: string
 }
 
-/** One line of a practice set or quiz: `count` problems from `skillId`. */
+/** One line of a practice set (or an authored extra test item): `count` problems from `skillId`. */
 export interface SetItem {
   skillId: string
   count: number
@@ -48,11 +48,6 @@ export interface PracticeSpec {
   items: SetItem[]
   /** target length for an average student */
   targetMinutes: number
-}
-
-export interface QuizSpec {
-  items: SetItem[]
-  timeLimitMinutes: number
 }
 
 export interface Lesson {
@@ -68,8 +63,7 @@ export interface Lesson {
   notes?: string
   skills: string[]
   practice?: PracticeSpec
-  /** @deprecated Lesson quizzes were removed (owner decision). Unit tests and the course exam replace them. Do not read or set. */
-  quiz?: QuizSpec
+  // (No lesson quiz: owner decision. Practice leads to the unit test and the course exam.)
   /** beyond the 2007 Ontario MCV4U expectations but taught and tested by the class — show an "Extension" tag */
   extension?: boolean
   /** 1–4 "I can …" goals shown under "What you'll learn" */
@@ -94,7 +88,7 @@ export interface Unit {
 export interface AssessmentSpec {
   /** target time; the real limit is derived from item estimates and stays close to this */
   targetMinutes: number
-  /** optional hand-picked extra items on top of the one-per-skill coverage */
+  /** optional hand-picked extra items on top of the one-per-skill coverage (added only while they fit the target) */
   extraItems?: SetItem[]
 }
 

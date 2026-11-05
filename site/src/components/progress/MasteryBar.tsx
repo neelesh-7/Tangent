@@ -1,13 +1,13 @@
-// Segmented bar + % for a unit/course MasterySummary.
+// Segmented bar + "X of Y skills Proficient or higher" + % for a unit/course MasterySummary.
 import type { CSSProperties } from 'react'
 import type { MasterySummary } from '../../lib/progress/selectors'
-import { plural } from './format'
 import { MasteryLegend } from './MasteryLegend'
-import { ATTEMPTED_STRIPES, LEVEL_FILL, LEVELS_HIGH_TO_LOW, describeCounts } from './masteryLevels'
+import { ATTEMPTED_STRIPES, LEVEL_FILL, LEVELS_HIGH_TO_LOW, describeCounts, proficientLine } from './masteryLevels'
 import { cx } from './styles'
 
 export interface MasteryBarProps {
   summary: MasterySummary
+  /** heading above the bar, e.g. "Course mastery" or "Unit 1: Derivatives" */
   label?: string
   /** show the colour key (with counts) under the bar */
   showLegend?: boolean
@@ -16,15 +16,16 @@ export interface MasteryBarProps {
 }
 
 /**
- * Attempted skills earn no mastery points, so their part of the bar is a
- * light hatched tint rather than a solid fill, and a bar at 0 % with skills
- * attempted says so in words (a full-looking bar next to "0%" read as a bug).
+ * The % is skills at Proficient or Mastered ÷ all skills in ready lessons.
+ * The bar keeps one segment per level (attempted is a light hatch, so
+ * "started, not there yet" never reads as a solid fill).
  */
 export function MasteryBar({ summary, label, showLegend = false, size = 'md', className }: MasteryBarProps) {
   const { pct, counts, totalSkills } = summary
-  const attempted = counts.attempted
-  const onlyAttempted = pct === 0 && attempted > 0
-  const description = `${label ? `${label}: ` : ''}${pct}% mastery. ${describeCounts(counts)}.${attempted > 0 ? ' Attempted skills earn mastery points once they reach Familiar.' : ''}`
+  // Older callers may hand a summary without the count; derive it.
+  const count = summary.proficientOrHigher ?? counts.proficient + counts.mastered
+  const line = proficientLine({ proficientOrHigher: count, totalSkills })
+  const description = `${label ? `${label}: ` : ''}${line} (${pct}%). ${describeCounts(counts)}.`
   const filled = LEVELS_HIGH_TO_LOW.filter((l) => l !== 'not-started' && counts[l] > 0)
 
   const bar = (
@@ -44,32 +45,23 @@ export function MasteryBar({ summary, label, showLegend = false, size = 'md', cl
   )
 
   const pctText = (
-    <span aria-hidden="true" className={cx('shrink-0 font-semibold tabular-nums', onlyAttempted ? 'text-muted' : 'text-ink')}>
+    <span aria-hidden="true" className={cx('shrink-0 font-semibold tabular-nums', count === 0 ? 'text-muted' : 'text-ink')}>
       {pct}%
     </span>
   )
 
   return (
     <div className={className}>
-      {label ? (
-        <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
-          <span className="min-w-0 truncate font-medium text-ink">{label}</span>
-          {pctText}
-        </div>
-      ) : null}
-      {label ? (
-        bar
-      ) : (
-        <div className="flex items-center gap-3 text-sm">
-          {bar}
-          <span className="w-10 shrink-0 text-right">{pctText}</span>
-        </div>
-      )}
-      {onlyAttempted && size === 'md' ? (
-        <p aria-hidden="true" className="mt-1.5 text-xs text-muted">
-          {plural(attempted, 'skill')} attempted. Mastery starts at Familiar (70%+ on a practice set).
-        </p>
-      ) : null}
+      <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
+        <span className="min-w-0">
+          {label ? <span className="block truncate font-medium text-ink">{label}</span> : null}
+          <span aria-hidden="true" className={cx('block', label ? 'text-xs text-muted' : 'font-medium text-ink')}>
+            {line}
+          </span>
+        </span>
+        {pctText}
+      </div>
+      {bar}
       {showLegend ? <MasteryLegend counts={counts} className="mt-3" /> : null}
     </div>
   )

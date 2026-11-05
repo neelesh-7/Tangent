@@ -1,9 +1,10 @@
 # Tangent
 
 Free, Khan-style study site for Ontario high-school math, starting with Grade 12
-**MCV4U Calculus & Vectors**. Every lesson is a video, ~20 min of practice with instant,
-misconception-aware feedback, and a ~20 min timed quiz. Progress saves in the browser with no
-sign-up; an optional username + password account syncs it across devices.
+**MCV4U Calculus & Vectors**. Every recorded lesson is a video, written notes and ~20 min of
+practice with instant, misconception-aware feedback; each unit ends in a ~30 min timed unit test,
+and the course in one ~1 h 30 min timed exam (there are no lesson quizzes). Progress saves in
+the browser with no sign-up; an optional username + password account syncs it across devices.
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the product spec, module contracts and
 data model, and [`server/README.md`](server/README.md) for the API, environment variables and
@@ -41,6 +42,6 @@ the API; the Vite proxy follows it.
 
 ## Bundles
 
-The app shell is about 135 kB of gzipped JS, and pages that show maths add KaTeX (~80 kB). The answer checker's maths engine
-(`compute-engine-*.js`, ~1.6 MB gzipped) and MathLive (~220 kB gzipped) are separate chunks,
-loaded only by the practice, quiz, review and worksheet pages.
+The app shell is about 135 kB of gzipped JS, and pages that show maths add KaTeX (~80 kB). The answer checker
+(`src/engine/latex/`, ~14 kB gzipped) and MathLive (~220 kB gzipped) are separate chunks,
+loaded only by the pages that take answers: practice, unit tests, the exam, challenges, review and worksheets.

@@ -16,6 +16,22 @@ export interface ProgressState {
   attempts: Attempt[] // newest last
   sessions: SessionRecord[] // practice sets, quizzes, reviews
   skills: Record<string, SkillProgress> // by skillId
+  /**
+   * Older history folded away to keep `attempts` under MAX_ATTEMPTS (state.ts
+   * `foldHistory`): replays start from these skills instead of from nothing,
+   * so trimming old answers never changes a level. Absent until the first fold.
+   */
+  baseline?: ProgressBaseline
+}
+
+/** What the folded-away history added up to. */
+export interface ProgressBaseline {
+  /** ms epoch: every answer at or before it, and every session that ended at or before it, is counted in `skills` */
+  at: number
+  /** every skill as it stood at `at` */
+  skills: Record<string, SkillProgress>
+  /** when folded sessions moved a skill up a level (weekly streak); a few per day at most */
+  ups: number[]
 }
 
 export interface VideoProgress {

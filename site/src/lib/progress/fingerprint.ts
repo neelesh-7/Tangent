@@ -36,6 +36,7 @@ export function progressFingerprint(s: ProgressState): string {
   for (const x of s.sessions) {
     h.add(`${x.id}|${x.finishedAt ?? '-'}|${x.attemptIds.length}|${x.correct}|${x.total}|${x.timedOut === true ? 1 : 0}`)
   }
+  if (s.baseline) h.add(`b${s.baseline.at}|${Object.keys(s.baseline.skills).length}|${s.baseline.ups.length}`)
   const lessons = Object.keys(s.videos).sort()
   h.add(`v${lessons.length}`)
   for (const id of lessons) {

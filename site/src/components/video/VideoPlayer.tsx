@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import type { LessonVideo, VideoChapter } from '../../content/types'
 import { peekVideoProgress } from '../../lib/progress/store'
 import { cx } from '../ui/cx'
@@ -7,6 +7,7 @@ import { prepareCallouts, type PreparedCallout } from './callouts'
 import { ChapterList } from './ChapterList'
 import { Html5Player, type PlayerHandle } from './Html5Player'
 import { YouTubeEmbed } from './YouTubeEmbed'
+import { prefersReducedMotion } from '../ui/useMediaQuery'
 
 export interface VideoPlayerProps {
   lessonId: string
@@ -16,7 +17,7 @@ export interface VideoPlayerProps {
   /** start position in seconds (from a `?t=` deep link) */
   startAt?: number
   /**
-   * Content over the video when it finishes, e.g. the practice / quiz end card.
+   * Content over the video when it finishes, e.g. the practice / unit test end card.
    * A function receives `replay` and renders its own Replay button.
    */
   endScreen?: ReactNode | ((api: { replay: () => void }) => ReactNode)
@@ -25,7 +26,14 @@ export interface VideoPlayerProps {
   /** render "Notes & corrections" (the video's callouts) under the player; default true */
   showNotes?: boolean
   className?: string
+  /** playback position in seconds, at most 4 times a second (self-hosted player only; YouTube reports nothing) */
+  onTimeUpdate?: (sec: number) => void
+  /** lets the page jump the video: `seek(t)` brings the player into view, moves to `t` and plays */
+  controlRef?: Ref<{ seek(t: number): void }>
 }
+
+/** onTimeUpdate fires at most this often */
+const TIME_UPDATE_MS = 250
 
 const NO_KEYS: readonly string[] = []
 
@@ -35,7 +43,18 @@ const NO_KEYS: readonly string[] = []
  * "Notes & corrections" list. Resumes from where the learner stopped last
  * time and reports progress to the store.
  */
-export function VideoPlayer({ lessonId, video, title, startAt, endScreen, showChapters = true, showNotes = true, className }: VideoPlayerProps) {
+export function VideoPlayer({
+  lessonId,
+  video,
+  title,
+  startAt,
+  endScreen,
+  showChapters = true,
+  showNotes = true,
+  className,
+  onTimeUpdate,
+  controlRef,
+}: VideoPlayerProps) {
   const playerRef = useRef<PlayerHandle>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   const [chapterIndex, setChapterIndex] = useState(-1)
@@ -55,7 +74,7 @@ export function VideoPlayer({ lessonId, video, title, startAt, endScreen, showCh
     const r = el.getBoundingClientRect()
     const headerPx = parseFloat(getComputedStyle(document.documentElement).fontSize) * 3.5
     if (r.top >= headerPx && r.bottom <= window.innerHeight) return
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const reduced = prefersReducedMotion()
     el.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' })
   }
 
@@ -75,6 +94,41 @@ export function VideoPlayer({ lessonId, video, title, startAt, endScreen, showCh
   }
 
   const onCallout = (c: PreparedCallout) => jumpTo(c.t)
+
+  useImperativeHandle(controlRef, () => ({ seek: (t: number) => jumpTo(t) }))
+
+  // Report the playback position, throttled. Media events don't bubble, so listen in the
+  // capture phase on the wrapper: that also survives the <video> being swapped (quality switch).
+  const timeRef = useRef(onTimeUpdate)
+  useEffect(() => {
+    timeRef.current = onTimeUpdate
+  })
+  const reportsTime = onTimeUpdate !== undefined
+  useEffect(() => {
+    const box = boxRef.current
+    if (!box || !reportsTime) return
+    const t: { last: number; timer: number; media: HTMLMediaElement | null } = { last: 0, timer: 0, media: null }
+    const emit = () => {
+      t.timer = 0
+      t.last = performance.now()
+      if (t.media) timeRef.current?.(t.media.currentTime)
+    }
+    const onEvent = (e: Event) => {
+      if (!(e.target instanceof HTMLMediaElement)) return
+      t.media = e.target
+      const wait = TIME_UPDATE_MS - (performance.now() - t.last)
+      if (wait <= 0) {
+        window.clearTimeout(t.timer)
+        emit()
+      } else if (!t.timer) t.timer = window.setTimeout(emit, wait)
+    }
+    const events = ['timeupdate', 'seeking', 'seeked', 'loadedmetadata', 'emptied'] as const
+    events.forEach((name) => box.addEventListener(name, onEvent, true))
+    return () => {
+      window.clearTimeout(t.timer)
+      events.forEach((name) => box.removeEventListener(name, onEvent, true))
+    }
+  }, [reportsTime])
 
   const onActiveCallouts = useCallback((keys: string[]) => {
     setActiveCallouts((prev) => (prev.length === keys.length && prev.every((k, i) => k === keys[i]) ? prev : keys.length ? keys : NO_KEYS))

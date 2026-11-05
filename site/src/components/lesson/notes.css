@@ -1,0 +1,62 @@
+/*
+ * Written lesson notes (screen) and the pieces the printable notes share.
+ * Colours come from the design tokens, so dark mode follows automatically.
+ */
+
+/* A fill-in word on screen: reads normally, with a soft marigold underline. */
+.tg-fill {
+  background-image: linear-gradient(
+    to top,
+    color-mix(in oklab, var(--color-accent-400) 36%, transparent) 0.34em,
+    transparent 0.34em
+  );
+  border-radius: 2px;
+  padding-inline: 0.06em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* A blank on the printable blank notes: a writing line on the baseline. */
+.tg-blank-line {
+  display: inline-block;
+  height: 1em;
+  margin-inline: 0.15em;
+  vertical-align: -0.2em;
+  border-bottom: 1px solid currentColor;
+}
+
+/* A filled-in blank on the printable filled notes. */
+.tg-filled {
+  color: var(--tg-print-accent, var(--color-brand-ink));
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+/* Worked-example steps: maths on the left, the reason on the right from 640 px. */
+.tg-step + .tg-step {
+  border-top: 1px dashed var(--color-line);
+}
+@media (min-width: 640px) {
+  .tg-steps {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) minmax(13rem, 1fr);
+    column-gap: 1.75rem;
+  }
+  .tg-step {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+  }
+  /* maths too wide for its column: full width, the reason underneath */
+  .tg-step-wide > * {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A revealed step fades in (motion is removed globally under reduced motion). */
+.tg-step-new {
+  animation: var(--animate-pop-in);
+}

@@ -1,4 +1,4 @@
-// "My progress" dashboard (owned by builder C, see docs/ARCHITECTURE.md).
+// "My progress" dashboard (owned by WP4): Overview · Activity · Mistakes.
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AccountDialog } from '../components/account/AccountDialog'
@@ -6,26 +6,31 @@ import { Toaster } from '../components/account/Toaster'
 import { Container } from '../components/layout/Container'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { ActivityCalendar } from '../components/progress/ActivityCalendar'
+import { ActivityLog } from '../components/progress/ActivityLog'
 import { CourseMasteryCard } from '../components/progress/CourseMasteryCard'
-import { DataControls } from '../components/progress/DataControls'
 import { plural } from '../components/progress/format'
-import { AlertIcon, ArrowRightIcon, CloudIcon, FlameIcon, TargetIcon } from '../components/progress/icons'
+import { AlertIcon, ArrowRightIcon, ChartIcon, CloudIcon, CogIcon, TargetIcon } from '../components/progress/icons'
 import { MistakesLog } from '../components/progress/MistakesLog'
 import { reviewHref } from '../components/progress/names'
 import { ReviewDueCard } from '../components/progress/ReviewDue'
-import { PracticeHistory, QuizHistory } from '../components/progress/SessionHistory'
+import { PracticeHistory, TestsHistory } from '../components/progress/SessionHistory'
 import { StatCard } from '../components/progress/StatCard'
 import { buttonClass, cardClass, cx, sectionTitleClass, tintedCardClass } from '../components/progress/styles'
+import { useVisibleStreak } from '../components/progress/streak'
+import { StreakStat } from '../components/progress/WeeklyStreak'
 import { WeakSpots } from '../components/progress/WeakSpots'
+import { Tabs } from '../components/ui/Tabs'
 import { courses, lessonPath } from '../content'
 import { useAccount } from '../lib/progress/account'
+import { PREF_KEYS, readPref, writePref } from '../lib/progress/preferences'
 import {
+  assessmentHistory,
   continueLesson,
   courseStarted,
   dailyActivity,
-  finishedSessions,
   hasActivity,
   openMisconceptionCount,
+  practiceHistory,
   totals,
   weakSkills,
 } from '../lib/progress/selectors'
@@ -33,6 +38,14 @@ import { isProgressPersistent, useProgress } from '../lib/progress/store'
 import type { ProgressState } from '../lib/progress/types'
 
 const PAGE_TITLE_ID = 'progress-title'
+
+type TabId = 'overview' | 'activity' | 'mistakes'
+const TAB_IDS: readonly TabId[] = ['overview', 'activity', 'mistakes']
+
+function initialTab(): TabId {
+  const saved = readPref(PREF_KEYS.progressTab)
+  return (TAB_IDS as readonly string[]).includes(saved ?? '') ? (saved as TabId) : 'overview'
+}
 
 export default function ProgressPage() {
   useDocumentTitle('My progress')
@@ -42,14 +55,20 @@ export default function ProgressPage() {
 
   return (
     <Container className="pt-8 pb-16 sm:pt-12">
-      <header className="max-w-2xl motion-safe:animate-rise">
-        <h1 id={PAGE_TITLE_ID} tabIndex={-1} className="text-4xl leading-[1.05] font-extrabold text-ink outline-none sm:text-5xl">
-          My progress
-        </h1>
-        <p className="mt-3 text-lg leading-relaxed text-muted">Everything you’ve watched, practised and got wrong — and what to work on next.</p>
+      <header className="flex flex-wrap items-start justify-between gap-4 motion-safe:animate-rise">
+        <div className="max-w-2xl">
+          <h1 id={PAGE_TITLE_ID} tabIndex={-1} className="text-4xl leading-[1.05] font-extrabold text-ink outline-none sm:text-5xl">
+            My progress
+          </h1>
+          <p className="mt-3 text-lg leading-relaxed text-muted">What you’ve watched, practised and tested, and what to work on next.</p>
+        </div>
+        <Link to="/settings" className={buttonClass('ghost', 'sm', 'min-h-11 text-muted')}>
+          <CogIcon size={18} />
+          Settings
+        </Link>
       </header>
 
-      <div className="mt-6 space-y-3">
+      <div className="mt-6 space-y-3 empty:hidden">
         {!isProgressPersistent() ? <StorageWarning signedIn={account !== null} /> : null}
         {account === null ? <SignedOutBanner onCreate={() => setDialogOpen(true)} /> : null}
       </div>
@@ -81,35 +100,61 @@ function Section({ title, description, action, children }: { title: string; desc
 }
 
 function Dashboard({ state }: { state: ProgressState }) {
+  const [tab, setTab] = useState<TabId>(initialTab)
+  const openMistakes = openMisconceptionCount(state)
+
+  return (
+    <Tabs<TabId>
+      label="Progress views"
+      variant="underline"
+      className="mt-8"
+      value={tab}
+      onValueChange={(t) => {
+        setTab(t)
+        writePref(PREF_KEYS.progressTab, t === 'overview' ? null : t)
+      }}
+      tabs={[
+        { id: 'overview', label: 'Overview', panel: <Overview state={state} openMistakes={openMistakes} /> },
+        { id: 'activity', label: 'Activity', panel: <ActivityPanel state={state} /> },
+        {
+          id: 'mistakes',
+          label: 'Mistakes',
+          badge:
+            openMistakes > 0 ? (
+              <span className="rounded-full bg-danger-soft px-1.5 text-xs font-semibold text-danger tabular-nums">
+                {openMistakes}
+                <span className="sr-only"> to fix</span>
+              </span>
+            ) : undefined,
+          panel: <MistakesPanel state={state} />,
+        },
+      ]}
+    />
+  )
+}
+
+function Overview({ state, openMistakes }: { state: ProgressState; openMistakes: number }) {
   const t = useMemo(() => totals(state), [state])
   const started = useMemo(() => courses.filter((c) => c.status === 'ready' && courseStarted(state, c)), [state])
   const weak = useMemo(() => weakSkills(state, 5), [state])
   const activity = useMemo(() => dailyActivity(state), [state])
-  const quizzes = useMemo(() => finishedSessions(state, 'quiz'), [state])
-  const practice = useMemo(() => finishedSessions(state).filter((s) => s.mode !== 'quiz'), [state])
+  const tests = useMemo(() => assessmentHistory(state), [state])
+  const practice = useMemo(() => practiceHistory(state), [state])
   const practiceSec = useMemo(() => {
     const byId = new Map(state.attempts.map((a) => [a.id, a.timeSec]))
     return new Map(state.sessions.map((s) => [s.id, s.attemptIds.reduce((n, id) => n + (byId.get(id) ?? 0), 0)]))
   }, [state])
-  const openMistakes = openMisconceptionCount(state)
+  const streak = useVisibleStreak(state)
   const accuracy = t.questions > 0 ? Math.round((t.correct / t.questions) * 100) : null
 
   return (
     <>
-      <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <dl className={cx('grid grid-cols-2 gap-3 sm:grid-cols-3', streak ? 'lg:grid-cols-5' : 'lg:grid-cols-4')}>
         <StatCard label="Questions answered" value={t.questions.toLocaleString('en-CA')} />
         <StatCard label="Accuracy" value={accuracy === null ? '—' : accuracy} unit={accuracy === null ? undefined : '%'} />
         <StatCard label="Minutes watched" value={t.minutesWatched.toLocaleString('en-CA')} unit="min" />
         <StatCard label="Minutes practising" value={t.minutesPracticed.toLocaleString('en-CA')} unit="min" />
-        <StatCard
-          label="Day streak"
-          value={t.streakDays}
-          unit={t.streakDays === 1 ? 'day' : 'days'}
-          icon={<FlameIcon size={16} />}
-          tone={t.streakDays > 0 ? 'accent' : 'default'}
-          hint={t.streakDays > 0 ? 'Practise today to keep it going.' : 'Answer a question to start one.'}
-          className="col-span-2 sm:col-span-1"
-        />
+        <StreakStat state={state} className="col-span-2 sm:col-span-1" />
       </dl>
 
       <div className="mt-6 space-y-3 empty:hidden">
@@ -118,7 +163,10 @@ function Dashboard({ state }: { state: ProgressState }) {
       </div>
 
       {started.length > 0 ? (
-        <Section title="Course mastery" description="Squares show each skill in a lesson. Fill them by practising and passing quizzes.">
+        <Section
+          title="Course mastery"
+          description="One square per skill. Practice can take a skill to Proficient; unit tests, the course exam and mastery challenges take it to Mastered."
+        >
           <div className="space-y-4">
             {started.map((c) => (
               <CourseMasteryCard key={c.id} course={c} state={state} />
@@ -131,28 +179,51 @@ function Dashboard({ state }: { state: ProgressState }) {
         <WeakSpots state={state} weak={weak} />
       </Section>
 
-      <Section title="Activity" description="Days you watched or practised, over the last 10 weeks.">
-        <div className={cx(cardClass, 'p-5 sm:p-6')}>
-          <ActivityCalendar activity={activity} />
-        </div>
-      </Section>
-
-      <Section title="Quiz history" description="Marks, percentage and Ontario level for each quiz. Open one for marks by category.">
-        <QuizHistory sessions={quizzes} />
+      <Section title="Tests & exams" description="Unit tests, the course exam and mastery challenges: marks, Ontario level, and which skills moved. Open one for the breakdown.">
+        <TestsHistory sessions={tests} state={state} />
       </Section>
 
       <Section title="Practice history">
         <PracticeHistory sessions={practice} practiceSec={practiceSec} />
       </Section>
 
-      <Section title="Mistakes log" description="Every question you got wrong, with why and how to do it.">
-        <MistakesLog state={state} />
+      <Section title="Days active" description="Days you watched or practised, over the last 10 weeks.">
+        <div className={cx(cardClass, 'p-5 sm:p-6')}>
+          <ActivityCalendar activity={activity} />
+        </div>
       </Section>
 
-      <Section title="Your data" description="Progress is saved in this browser automatically.">
-        <DataControls afterReset={() => document.getElementById(PAGE_TITLE_ID)} />
+      <Section title="Your data">
+        <Link
+          to="/settings"
+          className={cx(cardClass, 'flex min-h-16 items-center justify-between gap-3 px-5 py-4 transition-colors hover:border-brand-400 hover:bg-brand-50')}
+        >
+          <span className="min-w-0">
+            <span className="block font-semibold text-ink">Download, import or reset your progress</span>
+            <span className="mt-0.5 block text-sm text-muted">In Settings. Progress is saved in this browser automatically.</span>
+          </span>
+          <ArrowRightIcon className="shrink-0 text-brand-ink" />
+        </Link>
       </Section>
     </>
+  )
+}
+
+function ActivityPanel({ state }: { state: ProgressState }) {
+  return (
+    <section aria-label="Activity log" className="mt-2">
+      <p className="mb-4 text-sm text-muted">Everything you finished, newest first. Open a test or practice set to see which skills moved.</p>
+      <ActivityLog state={state} />
+    </section>
+  )
+}
+
+function MistakesPanel({ state }: { state: ProgressState }) {
+  return (
+    <section aria-label="Mistakes log" className="mt-2">
+      <p className="mb-4 text-sm text-muted">Every question you got wrong, with why and how to do it.</p>
+      <MistakesLog state={state} />
+    </section>
   )
 }
 
@@ -182,7 +253,7 @@ function SignedOutBanner({ onCreate }: { onCreate: () => void }) {
       <CloudIcon size={22} className="hidden text-muted sm:block" />
       <p className="min-w-0 flex-1 text-sm text-ink">
         <span className="font-semibold">Your progress is saved on this device.</span>{' '}
-        <span className="text-muted">Create a free account — no email — to keep it everywhere.</span>
+        <span className="text-muted">Create a free account (no email) to keep it on every device.</span>
       </p>
       <button type="button" onClick={onCreate} className={buttonClass('secondary', 'sm', 'shrink-0 self-start sm:self-auto')}>
         Create a free account
@@ -197,7 +268,7 @@ function StorageWarning({ signedIn }: { signedIn: boolean }) {
       <AlertIcon className="mt-0.5 text-warning" />
       <p>
         <span className="font-semibold">This browser isn’t letting us save progress</span> (private browsing or blocked storage).{' '}
-        {signedIn ? 'Your account still syncs while this tab is open.' : 'It will be lost when you close this tab — a free account keeps it safe.'}
+        {signedIn ? 'Your account still syncs while this tab is open.' : 'It will be lost when you close this tab. A free account keeps it safe.'}
       </p>
     </div>
   )
@@ -209,11 +280,11 @@ function EmptyState({ state }: { state: ProgressState }) {
   return (
     <div className={cx(cardClass, 'mt-8 px-6 py-10 text-center sm:py-14')}>
       <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-brand-50 text-brand-ink">
-        <FlameIcon size={28} />
+        <ChartIcon size={28} />
       </span>
       <h2 className="mt-4 text-2xl font-semibold text-ink">Your progress shows up here</h2>
       <p className="mx-auto mt-2 max-w-md text-muted">
-        Watch a lesson, try the practice questions and take the quiz. Mastery, streaks and a log of your mistakes build up as you go.
+        Watch a lesson and try the practice questions. Skill levels, test results and a log of your mistakes build up as you go.
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
         {next ? (

@@ -28,9 +28,31 @@ export interface ProgressRecord {
   updatedAt: number
 }
 
+/** A "Report a mistake" submission. Never holds an IP address, name or email. */
+export interface NewReport {
+  createdAt: number
+  kind: string
+  category: string
+  /** null when the reporter left the message box empty */
+  message: string | null
+  /** JSON text of the whitelisted context (lessonId, skillId, seed, difficulty, path) */
+  contextJson: string
+  /** the signed-in account, or null for an anonymous report */
+  userId: number | null
+}
+
+export interface ReportRecord extends NewReport {
+  id: number
+}
+
 export interface Db {
   ping(): boolean
   findUserByUsername(username: string): UserRecord | undefined
+  findUserById(id: number): UserRecord | undefined
+  /** Replaces the stored password hash. Returns false if the user no longer exists. */
+  updatePassword(userId: number, passHash: string, salt: string): boolean
+  /** Deletes every session of a user (all devices); returns how many. */
+  deleteSessionsForUser(userId: number): number
   /** Inserts a user; returns undefined if the username (case-insensitive) is taken. */
   createUser(username: string, passHash: string, salt: string, createdAt: number): UserRecord | undefined
   createSession(tokenHash: string, userId: number, createdAt: number, expiresAt: number): void
@@ -44,6 +66,10 @@ export interface Db {
   insertProgress(userId: number, state: string, updatedAt: number): boolean
   /** Compare-and-swap on version. Returns the new version, or undefined if `baseVersion` is stale. */
   updateProgress(userId: number, state: string, baseVersion: number, updatedAt: number): number | undefined
+  /** Stores a report; returns its id. */
+  insertReport(report: NewReport): number
+  /** Newest first. `beforeId` pages backwards (ids strictly below it). */
+  listReports(opts: { limit: number; beforeId?: number }): ReportRecord[]
   close(): void
 }
 
@@ -69,6 +95,16 @@ CREATE TABLE IF NOT EXISTS progress (
   version INTEGER NOT NULL,
   updated_at INTEGER
 );
+CREATE TABLE IF NOT EXISTS reports (
+  id INTEGER PRIMARY KEY,
+  created_at INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  category TEXT NOT NULL,
+  message TEXT,
+  context_json TEXT NOT NULL DEFAULT '{}',
+  user_id INTEGER REFERENCES users ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS reports_created_at ON reports (created_at);
 `
 
 type Row = Record<string, SQLOutputValue>
@@ -84,6 +120,18 @@ function str(v: SQLOutputValue | undefined): string {
   if (typeof v === 'string') return v
   if (v === null || v === undefined) return ''
   throw new TypeError('Expected a text column')
+}
+
+function toReport(row: Row): ReportRecord {
+  return {
+    id: num(row.id),
+    createdAt: num(row.created_at),
+    kind: str(row.kind),
+    category: str(row.category),
+    message: row.message === null || row.message === undefined ? null : str(row.message),
+    contextJson: str(row.context_json) || '{}',
+    userId: row.user_id === null || row.user_id === undefined ? null : num(row.user_id),
+  }
 }
 
 function toUser(row: Row): UserRecord {
@@ -110,6 +158,9 @@ export function openDb(path: string): Db {
   const q = {
     ping: db.prepare('SELECT 1 AS ok'),
     userByName: db.prepare(`SELECT ${userCols} FROM users WHERE username = ?`),
+    userById: db.prepare(`SELECT ${userCols} FROM users WHERE id = ?`),
+    updatePassword: db.prepare('UPDATE users SET pass_hash = ?, salt = ? WHERE id = ?'),
+    deleteUserSessions: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
     insertUser: db.prepare(
       `INSERT INTO users (username, pass_hash, salt, created_at) VALUES (?, ?, ?, ?)
        ON CONFLICT (username) DO NOTHING RETURNING ${userCols}`,
@@ -131,6 +182,12 @@ export function openDb(path: string): Db {
     updateProgress: db.prepare(
       'UPDATE progress SET state = ?, version = version + 1, updated_at = ? WHERE user_id = ? AND version = ?',
     ),
+    insertReport: db.prepare(
+      'INSERT INTO reports (created_at, kind, category, message, context_json, user_id) VALUES (?, ?, ?, ?, ?, ?) RETURNING id',
+    ),
+    listReports: db.prepare(
+      'SELECT id, created_at, kind, category, message, context_json, user_id FROM reports WHERE id < ? ORDER BY id DESC LIMIT ?',
+    ),
   }
 
   return {
@@ -140,6 +197,16 @@ export function openDb(path: string): Db {
     findUserByUsername(username) {
       const row = q.userByName.get(username)
       return row ? toUser(row) : undefined
+    },
+    findUserById(id) {
+      const row = q.userById.get(id)
+      return row ? toUser(row) : undefined
+    },
+    updatePassword(userId, passHash, salt) {
+      return num(q.updatePassword.run(passHash, salt, userId).changes) === 1
+    },
+    deleteSessionsForUser(userId) {
+      return num(q.deleteUserSessions.run(userId).changes)
     },
     createUser(username, passHash, salt, createdAt) {
       const row = q.insertUser.get(username, passHash, salt, createdAt)
@@ -178,6 +245,13 @@ export function openDb(path: string): Db {
     updateProgress(userId, state, baseVersion, updatedAt) {
       const changed = num(q.updateProgress.run(state, updatedAt, userId, baseVersion).changes)
       return changed === 1 ? baseVersion + 1 : undefined
+    },
+    insertReport(r) {
+      const row = q.insertReport.get(r.createdAt, r.kind, r.category, r.message, r.contextJson, r.userId)
+      return num(row?.id)
+    },
+    listReports({ limit, beforeId }) {
+      return q.listReports.all(beforeId ?? Number.MAX_SAFE_INTEGER, limit).map(toReport)
     },
     close() {
       if (db.isOpen) db.close()

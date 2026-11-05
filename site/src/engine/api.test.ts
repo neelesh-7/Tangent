@@ -1,4 +1,4 @@
-/** End-to-end use of the public engine API, the way the practice/quiz pages use it. */
+/** End-to-end use of the public engine API, the way the practice and test pages use it. */
 import { describe, expect, it } from 'vitest'
 import { demoLesson } from '../content/mcv4u/skills/demoLesson'
 import * as engine from './api'
@@ -19,12 +19,20 @@ describe('engine api', () => {
       'responseToLatex',
       'answerToLatex',
       'buildPracticeSet',
-      'buildQuiz',
       'buildReviewSet',
       'estimateMinutes',
+      'unitTestBlueprint',
+      'examBlueprint',
+      'buildUnitTest',
+      'buildExam',
+      'buildSkillPractice',
+      'buildMasteryChallenge',
+      'challengeAvailability',
     ] as const) {
       expect(typeof engine[name], name).toBe('function')
     }
+    // lesson quizzes were removed (owner decision)
+    expect('buildQuiz' in engine).toBe(false)
   })
 
   it('warms up the parser without throwing', () => {

@@ -1,14 +1,16 @@
 import type { MasteryLevel } from '../../lib/progress/types'
+import { isLevelUp } from '../../lib/progress/mastery'
 import { getSkill } from '../../content/index'
 import { MasterySquares } from '../progress/MasterySquares'
 import { cx } from '../ui/cx'
 import { ArrowRightIcon } from '../ui/Icon'
 import { percent } from './format'
-import { MASTERY_LABEL, MASTERY_ORDER, type SkillRow } from './skillRows'
+import { MASTERY_LABEL, type SkillRow } from './skillRows'
 
 function LevelChange({ before, after }: { before?: MasteryLevel; after: MasteryLevel }) {
-  const changed = before !== undefined && before !== after
-  const up = changed && MASTERY_ORDER.indexOf(after) > MASTERY_ORDER.indexOf(before)
+  // Not started → Attempted is no change (any answer, even a blank, earns Attempted), the same as the Activity log says
+  const up = before !== undefined && isLevelUp(before, after)
+  const changed = before !== undefined && (up || isLevelUp(after, before))
   return (
     <span className="inline-flex items-center gap-2 text-sm">
       {changed ? (

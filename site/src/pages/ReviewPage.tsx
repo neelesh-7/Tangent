@@ -65,6 +65,7 @@ export function ReviewScreen({ lessonId, loc, focus }: { lessonId: string | unde
     const cleared = run.id > 1
     return (
       <EmptyState
+        level={1}
         icon={<TargetIcon size={22} />}
         title={cleared ? 'You’re all caught up' : loc ? 'Nothing to review in this lesson yet' : 'Nothing to review yet'}
         actions={
@@ -81,8 +82,8 @@ export function ReviewScreen({ lessonId, loc, focus }: { lessonId: string | unde
         }
       >
         {cleared
-          ? 'You fixed every mistake on your list and nothing is due for review. Keep it that way with a practice set or the quiz.'
-          : 'Your review set is built from your own mistakes — every learner gets a different one. Do some practice or take a quiz, and the questions you miss will show up here with fresh numbers. Skills you’ve learned come back here too when they’re due for a quick review.'}
+          ? 'You fixed every mistake on your list and nothing is due for review. Keep it that way with a practice set or a unit test.'
+          : 'Your review set is built from your own mistakes — every learner gets a different one. Do some practice or a unit test, and the questions you miss will show up here with fresh numbers. Skills you’ve learned come back here too when they’re due for a quick review.'}
       </EmptyState>
     )
   }
@@ -93,7 +94,7 @@ export function ReviewScreen({ lessonId, loc, focus }: { lessonId: string | unde
     return (
       <>
         <h1 className="sr-only">{mistake.count || weak.count ? 'Review your mistakes' : 'Spaced review'}</h1>
-        <PracticeRunner key={run.id} mode="review" refs={run.refs} lessonId={lessonId ?? null} onRestart={restart} />
+        <PracticeRunner key={run.id} mode="review" refs={run.refs} lessonId={lessonId ?? null} onRestart={restart} focusOnStart />
       </>
     )
   }

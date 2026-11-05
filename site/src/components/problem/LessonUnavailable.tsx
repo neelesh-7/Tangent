@@ -3,11 +3,11 @@ import { Button } from '../ui/Button'
 import { EmptyState } from '../ui/EmptyState'
 import { BookIcon, ClockIcon } from '../ui/Icon'
 
-/** Friendly state for an unknown lesson id or a lesson whose practice/quiz isn't ready yet. */
-export function LessonUnavailable({ loc, what }: { loc: LessonLocation | undefined; what: 'practice' | 'quiz' | 'worksheet' }) {
+/** Friendly state for an unknown lesson id or a lesson whose practice isn't ready yet (no video yet: no content). */
+export function LessonUnavailable({ loc, what }: { loc: LessonLocation | undefined; what: 'practice' | 'worksheet' }) {
   if (!loc) {
     return (
-      <EmptyState
+      <EmptyState level={1}
         icon={<BookIcon size={22} />}
         title="We couldn’t find that lesson"
         actions={
@@ -20,9 +20,9 @@ export function LessonUnavailable({ loc, what }: { loc: LessonLocation | undefin
       </EmptyState>
     )
   }
-  const noun = what === 'quiz' ? 'The quiz' : what === 'worksheet' ? 'A printable worksheet' : 'Practice'
+  const noun = what === 'worksheet' ? 'A printable worksheet' : 'Practice'
   return (
-    <EmptyState
+    <EmptyState level={1}
       icon={<ClockIcon size={22} />}
       title={`${noun} for “${loc.lesson.title}” is coming soon`}
       actions={
@@ -36,7 +36,7 @@ export function LessonUnavailable({ loc, what }: { loc: LessonLocation | undefin
         </>
       }
     >
-      We’re still building this one. In the meantime, try a lesson that’s ready.
+      Video coming soon. Practice for a lesson opens once its video is recorded. In the meantime, try a lesson that’s ready.
     </EmptyState>
   )
 }

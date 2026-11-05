@@ -1,5 +1,5 @@
 // /account — create/sign in (signed out) or account details + sync (signed in). Owned by builder C.
-import { useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import { AccountForm } from '../components/account/AccountForm'
 import { ACCOUNT_PITCH, SIGNED_OUT_MESSAGE, successMessage } from '../components/account/copy'
@@ -16,20 +16,34 @@ import { useAccount, type AccountApi } from '../lib/progress/account'
 export default function AccountPage() {
   const acct = useAccount()
   useDocumentTitle(acct.account ? 'Account' : 'Save your progress')
+  // Signing up, in or out swaps the whole page and the button that was pressed disappears:
+  // move focus to the new page's heading instead of losing it.
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const signedIn = acct.account !== null
+  const firstRender = useRef(true)
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false
+      return
+    }
+    headingRef.current?.focus()
+  }, [signedIn])
 
   return (
     <Container size="narrow" className="pt-8 pb-16 sm:pt-12">
-      {acct.account ? <SignedIn acct={acct} /> : <SignedOut />}
+      {acct.account ? <SignedIn acct={acct} headingRef={headingRef} /> : <SignedOut headingRef={headingRef} />}
       <Toaster />
     </Container>
   )
 }
 
-function SignedOut() {
+function SignedOut({ headingRef }: { headingRef: RefObject<HTMLHeadingElement | null> }) {
   return (
     <div className="mx-auto max-w-md">
       <header className="motion-safe:animate-rise">
-        <h1 className="text-4xl leading-[1.05] font-extrabold text-ink sm:text-5xl">Save your progress</h1>
+        <h1 ref={headingRef} tabIndex={-1} className="text-4xl leading-[1.05] font-extrabold text-ink outline-none sm:text-5xl">
+          Save your progress
+        </h1>
         <p className="mt-3 text-lg leading-relaxed text-muted">{ACCOUNT_PITCH}</p>
       </header>
       <div className={cx(cardClass, 'mt-8 p-5 sm:p-6')}>
@@ -45,7 +59,7 @@ function SignedOut() {
   )
 }
 
-function SignedIn({ acct }: { acct: AccountApi }) {
+function SignedIn({ acct, headingRef }: { acct: AccountApi; headingRef: RefObject<HTMLHeadingElement | null> }) {
   const { account, status, lastSyncedAt, signOut, syncNow } = acct
   const [syncing, setSyncing] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
@@ -75,7 +89,9 @@ function SignedIn({ acct }: { acct: AccountApi }) {
   return (
     <>
       <header className="motion-safe:animate-rise">
-        <h1 className="text-4xl leading-[1.05] font-extrabold text-ink sm:text-5xl">Account</h1>
+        <h1 ref={headingRef} tabIndex={-1} className="text-4xl leading-[1.05] font-extrabold text-ink outline-none sm:text-5xl">
+          Account
+        </h1>
         <p className="mt-3 text-lg leading-relaxed text-muted">Your progress is saved to your account and kept in sync on every device you sign in on.</p>
       </header>
 

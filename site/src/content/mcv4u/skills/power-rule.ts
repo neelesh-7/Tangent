@@ -11,6 +11,11 @@
  *     brackets and constants going straight to 0;
  *  3. simplify, then (optionally) rewrite back into fractions and roots.
  *
+ * Class conventions that don't clash with the video: every solution ends with a
+ * "∴ …" line, and a final derivative is shown with positive exponents (he rewrites
+ * back in Examples 3–5 and calls it optional; tests ask for it). Tangent lines are
+ * a separate class lesson, so the Application skill stops at f'(a).
+ *
  * Video times are FINAL-video seconds (media/edl/power-rule.render.json), checked
  * against frame grabs of site/media/videos/power-rule.mp4.
  */
@@ -118,6 +123,28 @@ const OVER = (coef: number, n: number): OTerm => ({ coef, shape: { kind: 'over',
 const ROOT = (coef: number, m: number, k: number): OTerm => ({ coef, shape: { kind: 'root', m, k } })
 const OVERROOT = (coef: number, m: number, k: number): OTerm => ({ coef, shape: { kind: 'overRoot', m, k } })
 const POWPOW = (coef: number, p: number, q: number): OTerm => ({ coef, shape: { kind: 'powPow', p, q } })
+
+/**
+ * The five functions worked on the board in the video. Students have just watched them, so
+ * practice, tests and review never ask them again (in any term order), the same way the
+ * first-principles skills skip their video examples.
+ */
+const BOARD_EXAMPLES: readonly OTerm[][] = [
+  [POW(1, 3), POW(-1, 2), POW(1, 1)], // Example 1: x³ − x² + x
+  [POW(3, 2), POW(5, 1), C(12)], // Example 2: 3x² + 5x + 12
+  [OVER(6, 2), OVER(-4, 3)], // Example 3: 6/x² − 4/x³
+  [ROOT(3, 1, 2), OVERROOT(2, 1, 2)], // Example 4: 3√x + 2/√x
+  [POWPOW(9, 4, 3), OVERROOT(9, 2, 3), C(13)], // Example 5: 9(x⁴)³ + 9/∛(x²) + 13
+]
+const termKey = (t: OTerm): string => {
+  const sh = t.shape
+  const params = sh.kind === 'pow' || sh.kind === 'over' ? [sh.n] : sh.kind === 'root' || sh.kind === 'overRoot' ? [sh.m, sh.k] : sh.kind === 'powPow' ? [sh.p, sh.q] : []
+  return `${sh.kind}:${params.join(',')}:${t.coef}`
+}
+const functionKey = (ts: readonly OTerm[]): string => ts.map(termKey).sort().join('|')
+const BOARD_KEYS = new Set(BOARD_EXAMPLES.map(functionKey))
+/** True for one of the video's board examples (term order doesn't matter). */
+export const isBoardExample = (ts: readonly OTerm[]): boolean => BOARD_KEYS.has(functionKey(ts))
 
 function shapePow(s: Shape): Fraction {
   switch (s.kind) {
@@ -378,9 +405,13 @@ interface DerivStepOptions {
   unitLine?: boolean
   /** Example 5's "+ (-6x^{...})" line */
   bracket?: boolean
-  /** rewrite back into fractions and roots */
+  /**
+   * rewrite back into fractions and roots: 'required' when the question asks for radical
+   * form; otherwise a final answer with negative or fractional powers is still rewritten
+   * back as an optional last line ("if you want"), so the ∴ line has positive exponents
+   */
   radical?: 'optional' | 'required' | 'none'
-  /** false when the derivative is only a step (tangent problems) */
+  /** false when the derivative is only a step (evaluating f'(a)) */
   final?: boolean
 }
 
@@ -431,14 +462,19 @@ function derivativeSteps(o: DerivStepOptions): SolutionStep[] {
     simplifyText = `Expand: do the subtraction in each power (${arithmetic})${products ? ` and multiply each factor into its bracket: ${products}` : ''}.`
   }
   const back = naturalPoly(deriv)
-  const rewriteBack = o.radical !== 'none' && o.radical !== undefined && back !== poly(deriv)
-  const done = rewriteBack || o.final === false ? '' : ' That’s our answer.'
+  const final = o.final !== false
+  // A final answer always ends with positive exponents (fractions and roots), the way he
+  // finishes Examples 3–5 and the way the class's tests ask; the checker accepts both forms.
+  const rewriteBack = final && back !== poly(deriv)
+  const done = rewriteBack || !final ? '' : ' That’s our answer.'
+  // the class ends every solution with a "∴" line; here it is the last line of the work
+  const lastLine = final && !rewriteBack ? `\\therefore ${prime} = ${poly(deriv)}` : `= ${poly(deriv)}`
   const bl = o.bracket ? bracketLine(deriv) : null
   if (bl) {
     steps.push({ text: simplifyText, math: `= ${bl}` })
-    steps.push({ text: `A plus and a minus together become a minus.${done}`, math: `= ${poly(deriv)}` })
+    steps.push({ text: `A plus and a minus together become a minus.${done}`, math: lastLine })
   } else {
-    steps.push({ text: `${simplifyText}${done}`, math: `= ${poly(deriv)}` })
+    steps.push({ text: `${simplifyText}${done}`, math: lastLine })
   }
 
   if (rewriteBack) {
@@ -453,9 +489,9 @@ function derivativeSteps(o: DerivStepOptions): SolutionStep[] {
         o.radical === 'required'
           ? `The question asks for radical form, so rewrite it back. ${how}`
           : roots
-            ? `This is a full answer. If you want, put it back into roots and fractions. ${how}`
-            : `This is a full answer. If you want, put it in the same form we had originally. ${how}`,
-      math: `${prime} = ${back}`,
+            ? `This is a full answer. If you want (tests usually ask for positive exponents), put it back into roots and fractions. ${how}`
+            : `This is a full answer. If you want (tests usually ask for positive exponents), put it in the same form we had originally. ${how}`,
+      math: `\\therefore ${prime} = ${back}`,
     })
   }
   return steps
@@ -551,8 +587,8 @@ function basicTerms(rng: Rng, d: Difficulty, target: BasicMis | undefined): OTer
 }
 
 const BASIC_FALLBACK: Record<Difficulty, OTerm[]> = {
-  1: [POW(1, 3), POW(-1, 2), POW(1, 1)],
-  2: [POW(3, 2), POW(5, 1), C(12)],
+  1: [POW(1, 4), POW(-1, 2), POW(1, 1)],
+  2: [POW(4, 2), POW(-7, 1), C(9)],
   3: [POW(2, 5), POW(-4, 3), POW(7, 1), C(-9)],
 }
 // with a target that needs a feature the plain fallback lacks
@@ -617,6 +653,7 @@ function generateBasic(rng: Rng, opts: GenerateOptions): Problem {
   const orig = generateUntil(
     () => basicTerms(rng, d, target),
     (cand) => {
+      if (isBoardExample(cand)) return false
       const ts = rewrite(cand)
       return acceptMistakes(D.correct(ts), basicMistakes(ts), ALL, target)
     },
@@ -663,7 +700,7 @@ function generateBasic(rng: Rng, opts: GenerateOptions): Problem {
     ],
     hint: 'Bring the $n$ in front of the $x$ and subtract 1 from the power. A constant goes straight to $0$.',
     video,
-    estSeconds: d === 1 ? 60 : d === 2 ? 75 : 90,
+    estSeconds: d === 1 ? 45 : d === 2 ? 60 : 75,
     category: 'KU',
     marks: 2,
     meta: { var: 'x', f: symOriginal(orig), answer: symTerms(deriv), answerPart: 'a' },
@@ -746,7 +783,7 @@ function negTerms(rng: Rng, d: Difficulty): OTerm[] {
 
 const NEG_FALLBACK: Record<Difficulty, OTerm[]> = {
   1: [POW(4, 3), OVER(5, 2)],
-  2: [OVER(6, 2), OVER(-4, 3)],
+  2: [OVER(8, 2), OVER(-5, 3)],
   3: [POW(2, 3), OVER(6, 2), OVER(-4, 3), C(7)],
 }
 
@@ -832,6 +869,7 @@ function generateNeg(rng: Rng, opts: GenerateOptions): Problem {
   const orig = generateUntil(
     () => negTerms(rng, d),
     (cand) => {
+      if (isBoardExample(cand)) return false
       const rw = negRewrites(cand)
       if (!choiceLabels(Object.values(rw))) return false
       const ts = rw.correct.terms
@@ -868,7 +906,7 @@ function generateNeg(rng: Rng, opts: GenerateOptions): Problem {
       },
       {
         text: `So ${listText(overs.map((t) => `$${natTerm({ coef: Math.abs(t.coef), shape: t.shape })} = ${term(Math.abs(t.coef), 'x', shapePow(t.shape))}$`))}.`,
-        math: `${lhs} = ${rw.correct.latex}`,
+        math: `\\therefore ${lhs} = ${rw.correct.latex}`,
       },
     ],
   }
@@ -896,7 +934,7 @@ function generateNeg(rng: Rng, opts: GenerateOptions): Problem {
     parts: [partA, partB],
     hint: 'Rewrite first: $\\frac{1}{x^{n}} = x^{-n}$ and the number stays on top. Then bring the $n$ down and subtract 1: $-2 - 1 = -3$.',
     video,
-    estSeconds: d === 1 ? 90 : d === 2 ? 110 : 130,
+    estSeconds: d === 1 ? 75 : d === 2 ? 90 : 110,
     category: 'KU',
     marks: 2,
     meta: { var: 'x', positive: true, f: symOriginal(orig), rewritten: symTerms(ts), answer: symTerms(deriv), answerPart: 'b' },
@@ -959,7 +997,7 @@ function rootTerms(rng: Rng, d: Difficulty): OTerm[] {
 }
 
 const ROOT_FALLBACK: Record<Difficulty, OTerm[]> = {
-  1: [ROOT(3, 1, 2), OVERROOT(2, 1, 2)],
+  1: [ROOT(5, 1, 2), OVERROOT(4, 1, 2)],
   2: [ROOT(3, 1, 2), OVERROOT(2, 1, 2), POW(-5, 1)],
   3: [ROOT(4, 1, 2), OVERROOT(-6, 1, 2), POW(2, 3), C(7)],
 }
@@ -1067,6 +1105,7 @@ function generateRoots(rng: Rng, opts: GenerateOptions): Problem {
   const orig = generateUntil(
     () => rootTerms(rng, d),
     (cand) => {
+      if (isBoardExample(cand)) return false
       const rw = rootRewrites(cand)
       if (!choiceLabels(Object.values(rw))) return false
       const a = (cand[0] as OTerm).coef
@@ -1103,7 +1142,7 @@ function generateRoots(rng: Rng, opts: GenerateOptions): Problem {
       },
       {
         text: 'Just like the last example, a power in the bottom can be made negative and put back on top.',
-        math: `${lhs} = ${rw.correct.latex}`,
+        math: `\\therefore ${lhs} = ${rw.correct.latex}`,
       },
     ],
   }
@@ -1131,7 +1170,7 @@ function generateRoots(rng: Rng, opts: GenerateOptions): Problem {
     parts: [partA, partB],
     hint: 'Rewrite first: $\\sqrt{x} = x^{\\frac{1}{2}}$ and $\\frac{1}{\\sqrt{x}} = x^{-\\frac{1}{2}}$. Then $\\frac{1}{2} - 1 = -\\frac{1}{2}$.',
     video,
-    estSeconds: d === 1 ? 110 : d === 2 ? 130 : 150,
+    estSeconds: d === 1 ? 90 : d === 2 ? 110 : 130,
     category: 'KU',
     marks: radical ? 3 : 2,
     meta: { var: 'x', positive: true, f: symOriginal(orig), rewritten: symTerms(ts), answer: symTerms(deriv), answerPart: 'b', radical },
@@ -1207,7 +1246,7 @@ function mixTerms(rng: Rng, d: Difficulty): OTerm[] {
 
 const MIX_FALLBACK: Record<Difficulty, OTerm[]> = {
   1: [POWPOW(2, 2, 3), OVERROOT(6, 1, 3), C(5)],
-  2: [POWPOW(9, 4, 3), OVERROOT(9, 2, 3), C(13)],
+  2: [POWPOW(6, 3, 4), OVERROOT(12, 2, 3), C(11)],
   3: [POWPOW(9, 4, 3), OVERROOT(-6, 4, 3), POW(5, 1), C(13)],
 }
 
@@ -1295,6 +1334,7 @@ function generateMixed(rng: Rng, opts: GenerateOptions): Problem {
   const orig = generateUntil(
     () => mixTerms(rng, d),
     (cand) => {
+      if (isBoardExample(cand)) return false
       const rw = mixRewrites(cand)
       if (!choiceLabels(Object.values(rw))) return false
       return acceptMistakes(D.correct(rw.correct.terms), mixMistakes(cand), MIX_RANGE, target, MIX_MIS)
@@ -1341,7 +1381,7 @@ function generateMixed(rng: Rng, opts: GenerateOptions): Problem {
       },
       {
         text: 'Keep the constant as it is, and put it all together.',
-        math: `${lhs} = ${rw.correct.latex}`,
+        math: `\\therefore ${lhs} = ${rw.correct.latex}`,
       },
     ],
   }
@@ -1379,7 +1419,7 @@ function generateMixed(rng: Rng, opts: GenerateOptions): Problem {
     parts: [partA, partB],
     hint: 'Rewrite each term first: $(x^{a})^{b} = x^{ab}$ and $\\frac{1}{\\sqrt[3]{x^{2}}} = x^{-\\frac{2}{3}}$. Keep the negative when you subtract 1.',
     video,
-    estSeconds: d === 1 ? 130 : d === 2 ? 150 : 170,
+    estSeconds: d === 1 ? 110 : d === 2 ? 130 : 150,
     category: 'KU',
     marks: 3,
     meta: { var: 'x', positive: true, f: symOriginal(orig), rewritten: symTerms(ts), answer: symTerms(deriv), answerPart: 'b', radical },
@@ -1396,21 +1436,25 @@ const mixed: Skill = {
 }
 
 // ===========================================================================
-// Skill 5: tangent slope / tangent line (Application)
+// Skill 5: evaluate the derivative at a point (Application)
 // ===========================================================================
 
-const TAN_ID = `${P}tangent-slope`
-const TAN_MIS = ['used-f-of-a', 'kept-exponent', 'b-sign-error', 'forgot-b'] as const
-type TanMis = (typeof TAN_MIS)[number]
-const TAN_LINE_ONLY: readonly TanMis[] = ['b-sign-error', 'forgot-b']
+/**
+ * Differentiate with the power rule, then plug x = a into f'(x). Tangent LINES are taught in
+ * their own lesson ("Equations of Tangents", not recorded yet), so this skill stops at f'(a).
+ * The id keeps its old name ("tangent-slope") because saved progress is keyed by it.
+ */
+const AT_ID = `${P}tangent-slope`
+const AT_MIS = ['used-f-of-a', 'kept-exponent'] as const
+type AtMis = (typeof AT_MIS)[number]
 
-interface TanSetup {
+interface AtSetup {
   orig: OTerm[]
   a: number
   kind: 'poly' | 'neg' | 'root'
 }
 
-function tanSetup(rng: Rng, d: Difficulty): TanSetup {
+function atSetup(rng: Rng, d: Difficulty): AtSetup {
   const s = () => (rng.bool(0.4) ? -1 : 1)
   const nz = (ts: OTerm[]) => ts.filter((t) => t.coef !== 0)
   // the leading term and the x term are never 0, so f always has at least two terms
@@ -1442,117 +1486,76 @@ function tanSetup(rng: Rng, d: Difficulty): TanSetup {
   return { orig: nz([OVER(rng.pick([4, 8, 16]) * s(), 2), POW(rng.nonZeroInt(-6, 6), 1), C(rng.int(-9, 9))]), a, kind: 'neg' }
 }
 
-const TAN_FALLBACK: Record<Difficulty, TanSetup> = {
+const AT_FALLBACK: Record<Difficulty, AtSetup> = {
   1: { orig: [POW(2, 2), POW(-3, 1), C(1)], a: 2, kind: 'poly' },
   2: { orig: [POW(1, 3), POW(-2, 1), C(1)], a: 2, kind: 'poly' },
-  // 8√x + x + 3 at x = 4 (the old 4√x − x + 3 had slope 0 there)
+  // 8√x + x + 3 at x = 4 (4√x − x + 3 would give f'(4) = 0)
   3: { orig: [ROOT(8, 1, 2), POW(1, 1), C(3)], a: 4, kind: 'root' },
 }
 
-interface TanValues {
+interface AtValues {
   ts: Term[]
   deriv: Term[]
+  /** f(a): the answer a student gets by not differentiating */
   fa: Fraction
+  /** f'(a) */
   m: Fraction
+  /** the answer with the power kept (x^n → nx^n) */
   kept: Fraction
-  b: Fraction
 }
 
-function tanValues(s: TanSetup): TanValues | null {
+function atValues(s: AtSetup): AtValues | null {
   try {
     const ts = rewrite(s.orig)
     const deriv = D.correct(ts)
-    const fa = polyEvalExact(ts, s.a)
-    const m = polyEvalExact(deriv, s.a)
-    const kept = polyEvalExact(D.kept(ts), s.a)
-    return { ts, deriv, fa, m, kept, b: fa.sub(m.mul(s.a)) }
+    return { ts, deriv, fa: polyEvalExact(ts, s.a), m: polyEvalExact(deriv, s.a), kept: polyEvalExact(D.kept(ts), s.a) }
   } catch {
     return null
   }
 }
 
-interface Line {
-  m: Fraction
-  b: Fraction
-}
-
-function tanLines(s: TanSetup, v: TanValues): Record<'correct' | 'used-f-of-a' | 'kept-exponent' | 'b-sign-error' | 'forgot-b', Line> {
-  return {
-    correct: { m: v.m, b: v.b },
-    'used-f-of-a': { m: v.fa, b: v.fa.sub(v.fa.mul(s.a)) },
-    'kept-exponent': { m: v.kept, b: v.fa.sub(v.kept.mul(s.a)) },
-    'b-sign-error': { m: v.m, b: v.fa.add(v.m.mul(s.a)) },
-    'forgot-b': { m: v.m, b: fr(0) },
-  }
-}
-
-const lineLatex = (l: Line): string => joinTerms([term(l.m, 'x', 1), num(l.b)])
-
-function tanOk(s: TanSetup, twoParts: boolean): boolean {
+function atOk(s: AtSetup): boolean {
   if (s.orig.length < 2) return false
-  const v = tanValues(s)
+  const v = atValues(s)
   if (!v) return false
   // whole numbers of at most two digits, so the arithmetic stays about the power rule
   const nice = (f: Fraction) => f.isInteger() && Math.abs(f.num) <= 100
-  if (!nice(v.fa) || !nice(v.m) || !nice(v.kept) || !nice(v.b)) return false
+  if (!nice(v.fa) || !nice(v.m) || !nice(v.kept)) return false
   if (v.m.isZero() || v.fa.isZero()) return false
   const vals = [v.m, v.fa, v.kept]
-  if (vals.some((x, i) => vals.slice(0, i).some((y) => y.equals(x)))) return false
-  if (!twoParts) return true
-  if (v.b.isZero()) return false
-  const lines = Object.values(tanLines(s, v))
-  return lines.every((l, i) => lines.slice(0, i).every((o) => !(o.m.equals(l.m) && o.b.equals(l.b))))
+  return !vals.some((x, i) => vals.slice(0, i).some((y) => y.equals(x)))
 }
 
-function tanInfo(id: TanMis, s: TanSetup, v: TanValues, part: 'slope' | 'line'): MisconceptionInfo {
+function atInfo(id: AtMis, s: AtSetup, v: AtValues): MisconceptionInfo {
   const a = s.a
   switch (id) {
     case 'used-f-of-a':
-      return part === 'slope'
-        ? {
-            label: `Gave $f(${a})$ instead of $f'(${a})$`,
-            explanation: `$f(${a}) = ${num(v.fa)}$ is the height of the graph at $x = ${a}$, not its slope. Differentiate first, then plug $x = ${a}$ into $f'(x)$: $f'(${a}) = ${num(v.m)}$.`,
-          }
-        : {
-            label: `Used $f(${a})$ as the slope`,
-            explanation: `The slope of the tangent is $m = f'(${a}) = ${num(v.m)}$. $f(${a}) = ${num(v.fa)}$ is only the $y$-coordinate of the point of tangency.`,
-          }
+      return {
+        label: `Gave $f(${a})$ instead of $f'(${a})$`,
+        explanation: `$f(${a}) = ${num(v.fa)}$ is the original function at $x = ${a}$. The question asks for the derivative there: differentiate first, then plug $x = ${a}$ into $f'(x)$, so $f'(${a}) = ${num(v.m)}$.`,
+      }
     case 'kept-exponent':
       return {
         label: 'Power rule slip: kept the original power',
         explanation: `When you bring the $n$ in front of the $x$, also subtract 1 from the power: $f'(x) = ${poly(v.deriv)}$, so $f'(${a}) = ${num(v.m)}$.`,
       }
-    case 'b-sign-error':
-      return {
-        label: 'Sign slip when solving for $b$',
-        explanation: `From $${num(v.fa)} = ${num(v.m)}(${a}) + b$, move $${num(v.m)}(${a}) = ${num(v.m.mul(a))}$ to the other side, which changes its sign: $b = ${num(v.fa)} - ${par(v.m.mul(a))} = ${num(v.b)}$.`,
-      }
-    case 'forgot-b':
-      return {
-        label: 'Left out $b$',
-        explanation: `$y = ${term(v.m, 'x', 1)}$ goes through the origin, not through $(${a}, ${num(v.fa)})$. Substitute the point into $y = mx + b$ to find $b = ${num(v.b)}$.`,
-      }
   }
 }
 
-function generateTangent(rng: Rng, opts: GenerateOptions): Problem {
+function generateAtPoint(rng: Rng, opts: GenerateOptions): Problem {
   const d = difficultyOf(opts)
-  const target = targetOf(opts, TAN_MIS)
-  const twoParts = d > 1 || (target !== undefined && TAN_LINE_ONLY.includes(target))
   const setup = generateUntil(
-    () => tanSetup(rng, d),
-    (s) => tanOk(s, twoParts),
-    { attempts: 120, fallback: () => TAN_FALLBACK[d] },
+    () => atSetup(rng, d),
+    (s) => atOk(s),
+    { attempts: 120, fallback: () => AT_FALLBACK[d] },
   )
-  const v = tanValues(setup) as TanValues
+  const v = atValues(setup) as AtValues
   const { a, orig } = setup
-  const lines = tanLines(setup, v)
   const needsRewrite = setup.kind !== 'poly'
-  const P0 = `(${a}, ${num(v.fa)})`
 
-  const slopeSteps: SolutionStep[] = []
+  const steps: SolutionStep[] = []
   if (needsRewrite) {
-    slopeSteps.push({
+    steps.push({
       text:
         setup.kind === 'root'
           ? 'First rewrite each term as a power of $x$: $\\sqrt{x} = x^{\\frac{1}{2}}$.'
@@ -1560,84 +1563,51 @@ function generateTangent(rng: Rng, opts: GenerateOptions): Problem {
       math: `f(x) = ${poly(v.ts)}`,
     })
   }
-  slopeSteps.push(...derivativeSteps({ prime: "f'(x)", terms: v.ts, simplifiedLine: !needsRewrite, radical: 'none', final: false }))
-  slopeSteps.push({
-    text: `The slope of the tangent at $x = ${a}$ is $f'(${a})$, so plug $x = ${a}$ into $f'(x)$.`,
+  steps.push(...derivativeSteps({ prime: "f'(x)", terms: v.ts, simplifiedLine: !needsRewrite, radical: 'none', final: false }))
+  steps.push({
+    text: `Now plug $x = ${a}$ into $f'(x)$.`,
     math: `f'(${a}) = ${substitute(v.deriv, a)} = ${num(v.m)}`,
   })
-  slopeSteps.push({ text: `Therefore, the slope of the tangent at $x = ${a}$ is $${num(v.m)}$.` })
-
-  const partA: ProblemPart = {
-    id: 'a',
-    prompt: `Find the slope of the tangent to $y = f(x)$ at $x = ${a}$.`,
-    answer: numericAnswer(v.m),
-    misconceptions: [
-      misconception('used-f-of-a', tanInfo('used-f-of-a', setup, v, 'slope'), numericAnswer(v.fa)),
-      misconception('kept-exponent', tanInfo('kept-exponent', setup, v, 'slope'), numericAnswer(v.kept)),
-    ],
-    steps: slopeSteps,
-  }
-  const parts: ProblemPart[] = [partA]
-  if (twoParts) {
-    const lineSpec = (l: Line) => expressionAnswer(lineLatex(l), { prefixLatex: 'y =' })
-    parts.push({
-      id: 'b',
-      prompt: `Find the equation of the tangent line at $x = ${a}$. Write it in the form $y = mx + b$.`,
-      answer: lineSpec(lines.correct),
-      misconceptions: (['used-f-of-a', 'kept-exponent', 'b-sign-error', 'forgot-b'] as const).map((id) => misconception(id, tanInfo(id, setup, v, 'line'), lineSpec(lines[id]))),
-      steps: [
-        {
-          text: `Find the point of tangency: plug $x = ${a}$ into the original $f(x)$.`,
-          math: `f(${a}) = ${substitute(v.ts, a)} = ${num(v.fa)}`,
-        },
-        {
-          text: `Use $y = mx + b$ with the slope $m = ${num(v.m)}$ from part (a) and the point $${P0}$.`,
-          math: `${num(v.fa)} = ${num(v.m)}(${a}) + b`,
-        },
-        { text: 'Solve for $b$.', math: `b = ${num(v.fa)} - ${par(v.m.mul(a))} = ${num(v.b)}` },
-        { text: `Therefore, the equation of the tangent line at $x = ${a}$ is $y = ${lineLatex(lines.correct)}$.`, math: `y = ${lineLatex(lines.correct)}` },
-      ],
-    })
-  }
+  steps.push({ text: 'That’s our answer.', math: `\\therefore f'(${a}) = ${num(v.m)}` })
 
   const video = setup.kind === 'root' ? V.ex4PowerRule : setup.kind === 'neg' ? V.ex3PowerRule : V.ex2Factor
-  const meta: Record<string, string | number | boolean> = {
-    var: 'x',
-    f: symOriginal(orig),
-    fprime: symTerms(v.deriv),
-    a,
-    slope: v.m.toNumber(),
-    fa: v.fa.toNumber(),
-    positive: setup.kind === 'root',
-  }
-  if (twoParts) {
-    meta.intercept = v.b.toNumber()
-    meta.answer = `${symNum(v.m)}*x + (${symNum(v.b)})`
-    meta.answerPart = 'b'
-  } else {
-    meta.answer = symNum(v.m)
-    meta.answerPart = 'a'
-  }
-
-  return build(TAN_ID, opts, {
+  return build(AT_ID, opts, {
     stem: `Let $f(x) = ${natural(orig)}$.`,
-    parts,
-    hint: twoParts ? "The slope is $m = f'(a)$ and the point is $(a, f(a))$. Put both into $y = mx + b$ and solve for $b$." : "Differentiate first, then plug $x = a$ into $f'(x)$.",
+    parts: [
+      {
+        id: 'a',
+        prompt: `Find $f'(${a})$.`,
+        answer: numericAnswer(v.m),
+        misconceptions: AT_MIS.map((id) => misconception(id, atInfo(id, setup, v), numericAnswer(id === 'used-f-of-a' ? v.fa : v.kept))),
+        steps,
+      },
+    ],
+    hint: "Differentiate first, then plug $x = a$ into $f'(x)$.",
     video,
-    estSeconds: twoParts ? (d === 3 ? 180 : d === 2 ? 160 : 150) : 90,
+    estSeconds: d === 1 ? 70 : d === 2 ? 85 : 100,
     category: 'APP',
-    marks: twoParts ? 3 : 2,
-    meta,
+    marks: 2,
+    meta: {
+      var: 'x',
+      f: symOriginal(orig),
+      fprime: symTerms(v.deriv),
+      a,
+      value: v.m.toNumber(),
+      fa: v.fa.toNumber(),
+      positive: setup.kind === 'root',
+      answer: symNum(v.m),
+      answerPart: 'a',
+    },
   })
 }
 
-const tangentSlope: Skill = {
-  id: TAN_ID,
-  title: 'Tangent slope and tangent line',
-  description: "Use the power rule to find f′(a) and the equation of the tangent line y = mx + b.",
+const derivativeAtPoint: Skill = {
+  id: AT_ID,
+  title: 'Evaluate f′(a) with the power rule',
+  description: "Use the power rule to find f′(x), then plug in x = a to find f′(a).",
   lessonId: LESSON_ID,
-  misconceptionIds: [...TAN_MIS],
-  generate: generateTangent,
+  misconceptionIds: [...AT_MIS],
+  generate: generateAtPoint,
 }
 
 // ===========================================================================
@@ -1681,6 +1651,13 @@ const ERR_DISTRACTORS: Record<ErrMis, ErrDesc[]> = {
   'rewrite-positive-power': ['neg-exponent-plus-one', 'rewrite-moved-coefficient', 'kept-exponent', 'coefficient-not-multiplied'],
   'root-power-inverted': ['rewrite-positive-power', 'kept-exponent', 'fraction-minus-one-numerator', 'coefficient-not-multiplied'],
   'power-of-power-added': ['kept-exponent', 'coefficient-not-multiplied', 'constant-not-zero', 'not-brought-down'],
+}
+
+/** A wrong description must still be about something in f: no "constant" without a constant, no "x term" without one. */
+function errDescFits(id: ErrDesc, orig: readonly OTerm[]): boolean {
+  if (id === 'constant-not-zero') return orig.some((t) => t.shape.kind === 'const')
+  if (id === 'x-zero-power-is-zero') return orig.some((t) => t.shape.kind === 'pow' && t.shape.n === 1)
+  return true
 }
 
 const ERR_BY_DIFFICULTY: Record<Difficulty, ErrMis[]> = {
@@ -1908,7 +1885,7 @@ function generateError(rng: Rng, opts: GenerateOptions): Problem {
   const prime = "f'(x)"
   const orig = generateUntil(
     () => errFunction(rng, d, type),
-    (cand) => errWorkUnambiguous(cand, type, studentWork(cand, type, prime, lhs).wrong),
+    (cand) => !isBoardExample(cand) && errWorkUnambiguous(cand, type, studentWork(cand, type, prime, lhs).wrong),
     { attempts: 120, fallback: () => ERR_FALLBACK[type] },
   )
   const ts = rewrite(orig)
@@ -1916,7 +1893,7 @@ function generateError(rng: Rng, opts: GenerateOptions): Problem {
   const range = rangeFor(ts)
   const w = studentWork(orig, type, prime, lhs)
   const spec = expressionAnswer(poly(deriv), { prefixLatex: `${prime} =`, sampleRange: range })
-  const distractors = sample(rng, ERR_DISTRACTORS[type], 3)
+  const distractors = sample(rng, ERR_DISTRACTORS[type].filter((id) => errDescFits(id, orig)), 3)
   const needsRewrite = orig.some((t) => t.shape.kind !== 'pow' && t.shape.kind !== 'const')
 
   const work = w.lines.map((l, i) => `**Line ${i + 1}:** $${l}$`).join('\n\n')
@@ -1932,7 +1909,7 @@ function generateError(rng: Rng, opts: GenerateOptions): Problem {
     misconceptions: [],
     steps: [
       { text: `Check each line against the method from the video. The first problem is in Line ${w.errorLine}. It should be:`, math: w.fix },
-      { text: `So the student ${ERR_DESC[type].charAt(0).toLowerCase()}${ERR_DESC[type].slice(1)}.` },
+      { text: `$\\therefore$ The student ${ERR_DESC[type].charAt(0).toLowerCase()}${ERR_DESC[type].slice(1)}.` },
     ],
   }
   const stepsB: SolutionStep[] = []
@@ -1966,7 +1943,7 @@ function generateError(rng: Rng, opts: GenerateOptions): Problem {
     parts: [partA, partB],
     hint: 'Redo the problem yourself line by line, the way the video does it, and compare.',
     video: video[type],
-    estSeconds: d === 1 ? 100 : d === 2 ? 110 : 130,
+    estSeconds: d === 1 ? 80 : d === 2 ? 90 : 110,
     category: 'TH',
     marks: 2,
     meta: {
@@ -2050,8 +2027,11 @@ interface NoteFunction {
 function noteFunction(rng: Rng, d: Difficulty): NoteFunction {
   const s = () => (rng.bool(0.4) ? -1 : 1)
   if (d < 3) {
-    // Example 2: y = 3x^2 + 5x + 12
-    return { name: 'y', lhs: 'y', prime: fnPrime('y'), orig: [POW(rng.int(2, 9), rng.int(2, 4)), POW(rng.int(2, 9) * s(), 1), C(rng.int(2, 15) * s())] }
+    // Example 2 style: y = 3x^2 + 5x + 12 (never that one itself)
+    let orig = [POW(rng.int(2, 9), rng.int(2, 4)), POW(rng.int(2, 9) * s(), 1), C(rng.int(2, 15) * s())]
+    for (let i = 0; i < 20 && isBoardExample(orig); i++) orig = [POW(rng.int(2, 9), rng.int(2, 4)), POW(rng.int(2, 9) * s(), 1), C(rng.int(2, 15) * s())]
+    if (isBoardExample(orig)) orig = [POW(4, 2), POW(-7, 1), C(9)]
+    return { name: 'y', lhs: 'y', prime: fnPrime('y'), orig }
   }
   // Example 1: f(x) = x^3 - x^2 + x, with numbers in front
   const name = rng.pick(['f', 'g', 'h'] as const)
@@ -2164,7 +2144,7 @@ function generateNotation(rng: Rng, opts: GenerateOptions): Problem {
           fn.name === 'y'
             ? 'The derivative of $y$ is written $y\'$ (say "y prime"), the same way $f(x)$ becomes $f\'(x)$ (Example 2). Write the function on one line and its derivative on the next, and never join them with an equals sign.'
             : `The derivative of $${lhs}$ is written $${prime}$ (say "${fn.name} prime of x"), as in Example 1. Write the function on one line and its derivative on the next, and never join them with an equals sign.`,
-        math: `${prime} = ${dLat}`,
+        math: `\\therefore ${prime} = ${dLat}`,
       },
     ],
   }
@@ -2181,7 +2161,7 @@ function generateNotation(rng: Rng, opts: GenerateOptions): Problem {
         text: b.pow.isInteger()
           ? 'The negative puts the $x$ part in the denominator, and the power becomes positive. The number in front stays on top, with its sign.'
           : 'The negative puts the $x$ part in the denominator. The denominator of the power is the root, and the numerator is the power inside the root. The number in front stays on top, with its sign.',
-        math: `${expr} = ${back.correct}`,
+        math: `\\therefore ${expr} = ${back.correct}`,
       },
     ],
   }
@@ -2194,7 +2174,7 @@ function generateNotation(rng: Rng, opts: GenerateOptions): Problem {
     parts: [partA, partB],
     hint: "The derivative keeps the function's name and gets a prime: $y \\to y'$, $f(x) \\to f'(x)$. For negative powers: $x^{-n} = \\frac{1}{x^{n}}$, and the number stays on top.",
     video,
-    estSeconds: d === 1 ? 60 : d === 2 ? 70 : 80,
+    estSeconds: d === 1 ? 50 : d === 2 ? 60 : 70,
     category: 'COM',
     marks: 2,
     meta: {
@@ -2219,7 +2199,7 @@ const notation: Skill = {
 
 // ===========================================================================
 
-export const powerRuleSkills: Skill[] = [basicPolynomial, negativeExponents, roots, mixed, tangentSlope, errorAnalysis, notation]
+export const powerRuleSkills: Skill[] = [basicPolynomial, negativeExponents, roots, mixed, derivativeAtPoint, errorAnalysis, notation]
 
 /** Skill ids, for the lesson file. */
 export const POWER_RULE_SKILL_IDS = {
@@ -2227,7 +2207,8 @@ export const POWER_RULE_SKILL_IDS = {
   negativeExponents: NEG_ID,
   roots: ROOT_ID,
   mixed: MIX_ID,
-  tangentSlope: TAN_ID,
+  /** id kept as "…tangent-slope" (progress key); the skill now stops at f'(a) */
+  derivativeAtPoint: AT_ID,
   errorAnalysis: ERR_ID,
   notation: NOTE_ID,
 } as const

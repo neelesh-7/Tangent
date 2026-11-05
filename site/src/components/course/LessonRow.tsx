@@ -5,7 +5,7 @@ import { MasterySquares } from '../progress/MasterySquares'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { cx } from '../ui/cx'
-import { ClockIcon, PencilIcon, PlayIcon, StopwatchIcon } from '../ui/Icon'
+import { ClockIcon, PencilIcon, PlayIcon } from '../ui/Icon'
 import { VisuallyHidden } from '../ui/VisuallyHidden'
 import { formatClock, lessonLevels, lessonNumber, lessonState, paths, questionCount, safeLessonStatus } from './courseHelpers'
 import { LessonStatusIcon } from './LessonStatusIcon'
@@ -17,14 +17,28 @@ export interface LessonRowProps {
   progress: ProgressState
   /** heading level for the lesson title; default 3 */
   headingLevel?: 3 | 4
+  /** marks the lesson holding the learner's Up next step */
+  upNext?: boolean
+}
+
+/** Shown on lessons beyond the 2007 Ontario expectations that the class still teaches and tests. */
+export const EXTENSION_HINT = 'Beyond the Ontario MCV4U expectations, but taught and tested in class'
+
+export function ExtensionBadge() {
+  return (
+    <Badge tone="neutral" size="sm" title={EXTENSION_HINT}>
+      Extension
+    </Badge>
+  )
 }
 
 /**
  * One lesson in a course outline: status, title (stretched link), summary,
- * video length, skill mastery squares and quick Watch / Practise / Quiz actions.
- * Coming-soon lessons are dimmed and not clickable.
+ * video length, skill mastery squares and quick Watch / Practise actions.
+ * Lessons without a recorded video are dimmed, labelled "Video coming soon"
+ * and not clickable.
  */
-export function LessonRow({ course, unit, lesson, progress, headingLevel = 3 }: LessonRowProps) {
+export function LessonRow({ course, unit, lesson, progress, headingLevel = 3, upNext = false }: LessonRowProps) {
   const ready = lesson.status === 'ready'
   const status = safeLessonStatus(progress, lesson)
   const state = lessonState(lesson, status)
@@ -59,11 +73,17 @@ export function LessonRow({ course, unit, lesson, progress, headingLevel = 3 }: 
               lesson.title
             )}
           </Heading>
+          {lesson.extension ? <ExtensionBadge /> : null}
           {ready ? null : (
             <Badge tone="outline" size="sm">
-              Coming soon
+              Video coming soon
             </Badge>
           )}
+          {upNext ? (
+            <Badge tone="brand" size="sm">
+              Up next
+            </Badge>
+          ) : null}
         </div>
         <p className="mt-1 text-sm leading-relaxed text-muted">{lesson.summary}</p>
 
@@ -79,7 +99,7 @@ export function LessonRow({ course, unit, lesson, progress, headingLevel = 3 }: 
               </span>
             ) : null}
             {practiceQs > 0 ? <span>{practiceQs} practice questions</span> : null}
-            {status?.quizBest != null ? <span className="text-ink">Quiz best {Math.round(status.quizBest)}%</span> : null}
+            {status?.practiceBest != null ? <span className="text-ink">Practice best {Math.round(status.practiceBest)}%</span> : null}
             {levels.length > 0 ? (
               <span className="inline-flex items-center gap-1.5">
                 <VisuallyHidden>Skill mastery:</VisuallyHidden>
@@ -98,11 +118,6 @@ export function LessonRow({ course, unit, lesson, progress, headingLevel = 3 }: 
           {lesson.practice ? (
             <Button to={paths.practice(lesson.id)} size="sm" variant="ghost" className="max-sm:px-2.5" leading={<PencilIcon size={15} />}>
               Practise<VisuallyHidden>: {lesson.title}</VisuallyHidden>
-            </Button>
-          ) : null}
-          {lesson.quiz ? (
-            <Button to={paths.quiz(lesson.id)} size="sm" variant="ghost" className="max-sm:px-2.5" leading={<StopwatchIcon size={15} />}>
-              Quiz<VisuallyHidden>: {lesson.title}</VisuallyHidden>
             </Button>
           ) : null}
         </div>

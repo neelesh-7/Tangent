@@ -25,11 +25,35 @@ export { generateProblem, generateWith, tryGenerateProblem, UnknownSkillError, G
 // genericHint(generic): default student-facing copy for a generic mistake
 export { checkPart, checkProblem, responseToLatex, answerToLatex, genericHint } from './check'
 
-// buildPracticeSet(lesson) · buildQuiz(lesson) · buildReviewSet(progress, { lessonId?, max? }) · estimateMinutes(refs)
-// Quizzes are ordered K/U -> Application -> Thinking -> Communication (QUIZ_SECTION_ORDER, quizSectionOf).
+// buildPracticeSet(lesson) · buildReviewSet(progress, { lessonId?, max? }) · estimateMinutes(refs)
+// Timed tests are laid out K/U -> Application -> Thinking -> Communication (QUIZ_SECTION_ORDER, quizSectionOf).
 // Review refs carry why they were chosen (ReviewRef.reason: 'mistake' | 'due' | 'weak').
-export { buildPracticeSet, buildQuiz, buildReviewSet, estimateMinutes, QUIZ_SECTION_ORDER, quizSectionOf, DUE_PER_SKILL } from './session'
+// (Lesson quizzes were removed by owner decision; unit tests and the course exam replace them.)
+export { buildPracticeSet, buildReviewSet, estimateMinutes, QUIZ_SECTION_ORDER, quizSectionOf, DUE_PER_SKILL } from './session'
 export type { ReviewRef, ReviewReason } from './session'
+
+// Unit tests (~30 min), the course exam (~90 min, one sitting), 4-question skill practice and
+// mastery challenges (./assessments.ts). Coverage beats the clock: every skill of every ready lesson
+// in scope appears at least once and the time limit is derived from the items' estimates.
+// Pages that only show blueprints (cards, intros) may import ./assessments directly so the answer
+// checker stays out of their bundle.
+export {
+  unitTestBlueprint,
+  examBlueprint,
+  buildUnitTest,
+  buildExam,
+  buildSkillPractice,
+  buildMasteryChallenge,
+  challengeAvailability,
+  challengeSkills,
+  readyLessonsOf,
+  courseReadyLessons,
+  timeLimitMinutes,
+  UNIT_TEST_TARGET_MINUTES,
+  EXAM_TARGET_MINUTES,
+  MAX_PER_SKILL,
+} from './assessments'
+export type { Blueprint, ExamBlueprint, ExamPartBlueprint, ExamRef, ChallengeAvailability } from './assessments'
 
 /** Warm up the answer parser (a few ms once) so the first answer check is instant. Safe to call repeatedly. */
 export { preloadEngine } from './parse'

@@ -7,7 +7,8 @@ import type { MasteryLevel } from '../../lib/progress/types'
 import { MasterySquares } from '../progress/MasterySquares'
 import { Button } from '../ui/Button'
 import { cx } from '../ui/cx'
-import { ArrowLeftIcon, ArrowRightIcon, ExternalLinkIcon, PencilIcon, PrinterIcon, StopwatchIcon, TargetIcon } from '../ui/Icon'
+import { ArrowLeftIcon, ArrowRightIcon, PencilIcon, StopwatchIcon, TargetIcon } from '../ui/Icon'
+import { partialCoverage, type BestUnitTest, type UnitTestInfo } from '../lesson/unitTest'
 import { lessonNumber, paths, questionCount } from './courseHelpers'
 
 function ActionCard({
@@ -75,37 +76,53 @@ export function PracticeCard({ lesson, status }: { lesson: Lesson; status: Lesso
   )
 }
 
-export function QuizCard({ lesson, status }: { lesson: Lesson; status: LessonStatus }) {
-  if (!lesson.quiz) return null
-  const n = questionCount(lesson.quiz)
-  const tried = status.quizAttempts > 0
+/**
+ * The unit test, the timed step after lesson practice (lesson quizzes were
+ * removed). Shown disabled, with the reason, when the unit has no test yet.
+ */
+export function UnitTestCard({ unit, info, best }: { unit: Unit; info: UnitTestInfo; best: BestUnitTest | null }) {
+  const coverage = partialCoverage(info)
+  const title = `Unit ${unit.number} test`
+  if (!info.available) {
+    return (
+      <ActionCard
+        icon={<StopwatchIcon size={22} />}
+        tone="brand"
+        title={title}
+        meta={<>At least one question on every skill in this unit, timed like a real test.</>}
+        footer={info.reason}
+        action={
+          <Button size="sm" variant="secondary" disabled>
+            Not available yet
+          </Button>
+        }
+      />
+    )
+  }
   return (
     <ActionCard
       icon={<StopwatchIcon size={22} />}
       tone="brand"
-      title="Quiz"
+      title={title}
       meta={
         <>
-          {n} questions · {lesson.quiz.timeLimitMinutes} min timed · results and solutions at the end
+          {info.length} · at least one question on every skill in this unit, timed like a real test
+          {coverage ? <span className="mt-1 block">{coverage}</span> : null}
         </>
       }
       footer={
-        tried ? (
+        best ? (
           <>
-            {status.quizBest !== null ? (
-              <>
-                Best <strong className="font-semibold text-ink">{pct(status.quizBest)}</strong> ·{' '}
-              </>
-            ) : null}
-            {status.quizAttempts} {status.quizAttempts === 1 ? 'attempt' : 'attempts'}
+            Best <strong className="font-semibold text-ink">Level {best.level} ({pct(best.pct)})</strong>
           </>
         ) : (
           'No attempts yet'
         )
       }
       action={
-        <Button to={paths.quiz(lesson.id)} size="sm" variant={tried ? 'secondary' : 'primary'} trailing={<ArrowRightIcon size={16} />}>
-          {tried ? 'Retake quiz' : 'Take the quiz'}
+        // secondary: the lesson's filled buttons are Up next and Practice; the test comes after practice
+        <Button to={paths.unitTest(unit.id)} size="sm" variant="secondary" trailing={<ArrowRightIcon size={16} />}>
+          {best ? 'Retake unit test' : 'Start unit test'}
         </Button>
       }
     />
@@ -162,17 +179,6 @@ export function SkillsCard({ lesson, levels }: { lesson: Lesson; levels: Mastery
           )
         })}
       </ul>
-      <a
-        href={paths.worksheet(lesson.id)}
-        target="_blank"
-        rel="noopener"
-        className="mt-4 flex min-h-11 items-center gap-3 rounded-xl border border-line px-3.5 text-sm font-semibold text-ink transition-colors hover:border-brand-400 hover:bg-brand-50 hover:text-brand-ink"
-      >
-        <PrinterIcon size={18} className="text-muted" />
-        <span className="flex-1">Printable worksheet</span>
-        <ExternalLinkIcon size={16} className="text-muted" />
-        <span className="sr-only">(opens in a new tab)</span>
-      </a>
     </section>
   )
 }
@@ -191,7 +197,7 @@ export function LessonPager({
 }) {
   if (!prev && !next && !upcoming) return null
   return (
-    <nav aria-label="Lessons" className="grid gap-3 sm:grid-cols-2">
+    <nav aria-label="Lessons" className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
       {prev ? (
         <Link
           to={paths.lesson(course, prev.unit, prev.lesson)}

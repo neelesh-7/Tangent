@@ -1,18 +1,13 @@
 import { useId, useMemo, useState } from 'react'
-import { getLesson } from '../../content'
-import { mistakes } from '../../lib/progress/selectors'
-import type { Attempt, ProgressState } from '../../lib/progress/types'
+import { getLesson, getSkill } from '../../content'
+import { isBlankAttempt, mistakes } from '../../lib/progress/selectors'
+import type { ProgressState } from '../../lib/progress/types'
 import { plural } from './format'
 import { MistakeCard } from './MistakeCard'
 import { lessonTitle } from './names'
 import { buttonClass, cardClass, cx, inputClass } from './styles'
 
 export const MISTAKES_PAGE_SIZE = 10
-
-/** Every part left blank (quiz ran out of time, or "Show me how" in practice). */
-function isBlankAttempt(a: Attempt): boolean {
-  return a.parts.length > 0 && a.parts.every((p) => p.generic === 'blank' || (!p.correct && p.response === null))
-}
 
 /** Every wrong answer, newest first, filterable by lesson, 10 at a time. */
 export function MistakesLog({ state }: { state: ProgressState }) {
@@ -22,9 +17,10 @@ export function MistakesLog({ state }: { state: ProgressState }) {
   const [shown, setShown] = useState(MISTAKES_PAGE_SIZE)
   const [includeBlank, setIncludeBlank] = useState(false)
 
-  const everything = useMemo(() => mistakes(state), [state])
+  // only skills a lesson teaches (old answers on a skill that was retired or never part of a lesson stay hidden)
+  const everything = useMemo(() => mistakes(state).filter((a) => getSkill(a.skillId) !== undefined), [state])
   const blankCount = useMemo(() => everything.filter(isBlankAttempt).length, [everything])
-  // Blank answers (timed-out quizzes, "Show me how") would bury the real mistakes, so they're opt-in.
+  // Blank answers (timed-out tests, "Show me how") would bury the real mistakes, so they're opt-in.
   const all = useMemo(
     () => (includeBlank || blankCount === everything.length ? everything : everything.filter((a) => !isBlankAttempt(a))),
     [everything, includeBlank, blankCount],

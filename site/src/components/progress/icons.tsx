@@ -150,3 +150,53 @@ export function ChartIcon(p: IconProps) {
     </Svg>
   )
 }
+
+export function CogIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 8.96 4.6 1.7 1.7 0 0 0 10 3.04V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.2.6.76 1 1.4 1.03H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15Z" />
+    </Svg>
+  )
+}
+
+export function UploadIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M12 15.5V4.5m-4.5 4.5L12 4.5 16.5 9M4.5 15.5v2.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2.5" />
+    </Svg>
+  )
+}
+
+export function PlayCircleIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m10.25 8.75 5 3.25-5 3.25v-6.5Z" />
+    </Svg>
+  )
+}
+
+export function PencilIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="m14.5 5.5 4 4M4.5 19.5l1-4.5L15.75 4.75a1.77 1.77 0 0 1 2.5 0l1 1a1.77 1.77 0 0 1 0 2.5L9 18.5l-4.5 1Z" />
+    </Svg>
+  )
+}
+
+export function ClipboardIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M9 4.5h6M9 4.5a1.5 1.5 0 0 0 0 3h6a1.5 1.5 0 0 0 0-3M9 4.5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-12a2 2 0 0 0-2-2h-2M8.5 12.5l2.25 2.25 4.75-4.75" />
+    </Svg>
+  )
+}
+
+export function BoltIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M13 3.5 5.5 13.5H12l-1 7 7.5-10H12l1-7Z" />
+    </Svg>
+  )
+}

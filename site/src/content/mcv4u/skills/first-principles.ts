@@ -15,6 +15,10 @@
  *  first² − second²; keep the bottom as h(…); cancel h; plug in h = 0;
  *  √A + √A = 2√A; reduce.
  *
+ * Class conventions that don't clash with the video: a full solution opens with the
+ * formula f'(x) = lim_{h→0} [f(x+h) − f(x)]/h (the class gives a mark for it, and it is
+ * on his board before each example), and every part ends with a "∴ …" line.
+ *
  * Misconceptions follow the research catalogue (FP-01…FP-09, SR-01…SR-08 in
  * reports/MCV4U curriculum misconceptions mastery.md); every wrong answer is
  * computed by actually making that mistake on the instance.
@@ -83,6 +87,25 @@ const AT = {
 } satisfies Record<string, Moment>
 
 const video = (m: Moment) => ({ lessonId: LESSON_ID, t: m.t, label: m.label })
+
+// ---------------------------------------------------------------------------
+// Class conventions that don't clash with the video: the formula is written first (the
+// class gives a mark for it; his board has it up before every example), and every
+// solution ends with a "∴" line.
+// ---------------------------------------------------------------------------
+
+const FORMULA_STEP: SolutionStep = {
+  text: 'Start with our first principles formula. We will plug $f(x+h)$ and $f(x)$ into it.',
+  math: `f'(x) = ${LIM} \\frac{f(x+h) - f(x)}{h}`,
+}
+
+/** The last line of a part, restated with its left side after "∴". */
+function concluded(steps: SolutionStep[], lhs: string): SolutionStep[] {
+  const last = steps[steps.length - 1]
+  if (!last?.math) return steps
+  const m = last.math.trim()
+  return [...steps.slice(0, -1), { ...last, math: m.startsWith('=') ? `\\therefore ${lhs} ${m}` : `\\therefore ${m}` }]
+}
 
 // ---------------------------------------------------------------------------
 // Polynomials in x, and expressions in x and h
@@ -404,7 +427,12 @@ function limitSteps(w: PolyWork): SolutionStep[] {
 // Instance generation (polynomials)
 // ---------------------------------------------------------------------------
 
-type PolyKind = 'quad2' | 'quadc' | 'quad3' | 'cubic'
+/**
+ * The shapes the video works: a quadratic (3x² − 5x) and a root (√(2x − 1)). Difficulty 3
+ * stays on those shapes with harder numbers (`quad3hard`): a cubic would need the (x + h)³
+ * expansion, which the video never shows.
+ */
+type PolyKind = 'quad2' | 'quadc' | 'quad3' | 'quad3hard'
 
 const lead = (rng: Rng, lo: number, hi: number, pNeg: number): number => rng.int(lo, hi) * (rng.bool(pNeg) ? -1 : 1)
 
@@ -450,15 +478,12 @@ function rawPoly(rng: Rng, kind: PolyKind): Poly {
         { c: rng.int(2, 9) * rng.sign(), n: 1 },
         { c: rng.nonZeroInt(-9, 9), n: 0 },
       ]
-    case 'cubic': {
-      const shape = rng.pick([[3, 1], [3, 2, 1], [3, 1, 0], [3, 2, 0]] as const)
-      return shape.map((n) => {
-        if (n === 3) return { c: lead(rng, 2, 4, 0.2), n }
-        if (n === 2) return { c: rng.int(2, 6) * rng.sign(), n }
-        if (n === 1) return { c: rng.int(2, 9) * rng.sign(), n }
-        return { c: rng.nonZeroInt(-9, 9), n }
-      })
-    }
+    case 'quad3hard':
+      return [
+        { c: lead(rng, 3, 9, 0.45), n: 2 },
+        { c: rng.int(2, 13) * rng.sign(), n: 1 },
+        { c: rng.int(2, 15) * rng.sign(), n: 0 },
+      ]
   }
 }
 
@@ -476,9 +501,10 @@ const POLY_FALLBACK: Record<PolyKind, Poly> = {
     { c: 3, n: 1 },
     { c: -4, n: 0 },
   ],
-  cubic: [
-    { c: 2, n: 3 },
-    { c: -5, n: 1 },
+  quad3hard: [
+    { c: -4, n: 2 },
+    { c: 7, n: 1 },
+    { c: -11, n: 0 },
   ],
 }
 
@@ -708,7 +734,7 @@ function fxhKind(rng: Rng, d: Difficulty, target: string | undefined): PolyKind 
     return needsLinear ? 'quad2' : rng.pick(['quad2', 'quadc'] as const)
   }
   if (d === 2) return 'quad3'
-  return 'cubic'
+  return 'quad3hard'
 }
 
 function generateFxh(rng: Rng, opts: GenerateOptions): Problem {
@@ -742,19 +768,19 @@ function generateFxh(rng: Rng, opts: GenerateOptions): Problem {
         prompt: 'Find $f(x+h)$. (You can leave it in brackets for now.)',
         answer: expressionAnswer(bracketLine(p), answerOpts),
         misconceptions: exprMisconceptions(wrongs, info, answerOpts),
-        steps: [bracketStep(p)],
+        steps: concluded([bracketStep(p)], 'f(x+h)'),
       },
       {
         id: 'b',
         prompt: 'Now expand $f(x+h)$ fully and check for like terms. Which is correct?',
         answer: { kind: 'choice', choices },
         misconceptions: distractors.map((x) => misconception(x.id, info(x.id))),
-        steps: [{ text: 'Start from $f(x+h)$ with its brackets.', math: `f(x+h) = ${bracketLine(p)}` }, ...expandSteps(w)],
+        steps: concluded([{ text: 'Start from $f(x+h)$ with its brackets.', math: `f(x+h) = ${bracketLine(p)}` }, ...expandSteps(w)], 'f(x+h)'),
       },
     ],
     hint: 'Rewrite $f(x)$, erase every $x$, and put $(x+h)$ in brackets in each spot. Then expand.',
     video: video(opts.targetMisconception ? polyVideo(opts.targetMisconception) : AT.fxhRule),
-    estSeconds: d === 1 ? 90 : d === 2 ? 110 : 140,
+    estSeconds: d === 1 ? 60 : d === 2 ? 75 : 90,
     category: 'KU',
     marks: d === 1 ? 2 : 3,
     meta: { f: polySym(p), answer: monosSym(w.fxh), var: 'x', vars: 'x,h' },
@@ -834,7 +860,7 @@ function polyPartsOk(w: PolyWork, target: string | undefined): boolean {
   )
 }
 
-const POLY_KIND: Record<Difficulty, PolyKind> = { 1: 'quad2', 2: 'quad3', 3: 'cubic' }
+const POLY_KIND: Record<Difficulty, PolyKind> = { 1: 'quad2', 2: 'quad3', 3: 'quad3hard' }
 
 function generatePolyDerivative(rng: Rng, opts: GenerateOptions): Problem {
   const d = difficultyOf(opts)
@@ -858,21 +884,21 @@ function generatePolyDerivative(rng: Rng, opts: GenerateOptions): Problem {
       prompt: 'Find $f(x+h)$. Expand it and check for like terms, because the expanded form is what you plug into the formula in part (b).',
       answer: expressionAnswer(monosLatex(w.fxh), optsA),
       misconceptions: exprMisconceptions(wrongs.a, info, optsA),
-      steps: fxhSteps(w),
+      steps: concluded([FORMULA_STEP, ...fxhSteps(w)], 'f(x+h)'),
     },
     {
       id: 'b',
       prompt: `Plug into $f'(x) = ${LIM} \\frac{f(x+h) - f(x)}{h}$, cancel like terms, and divide one $h$ out of every term. You'll have $${LIM}\\left(\\ \\ldots\\ \\right)$. Enter just what goes inside the brackets.`,
       answer: expressionAnswer(monosLatex(w.dq), optsB),
       misconceptions: exprMisconceptions(wrongs.b, info, optsB),
-      steps: quotientSteps(w),
+      steps: concluded(quotientSteps(w), "f'(x)"),
     },
     {
       id: 'c',
       prompt: "Send $h$ to $0$ to find $f'(x)$.",
       answer: expressionAnswer(polyLatex(w.deriv), optsC),
       misconceptions: exprMisconceptions(wrongs.c, info, optsC),
-      steps: limitSteps(w),
+      steps: concluded(limitSteps(w), "f'(x)"),
     },
   ]
 
@@ -881,7 +907,7 @@ function generatePolyDerivative(rng: Rng, opts: GenerateOptions): Problem {
     parts,
     hint: 'Find $f(x+h)$ first. Then plug it and $f(x)$ into the formula, and remember: negative $f(x)$ means the negative goes on every term.',
     video: video(polyVideo(opts.targetMisconception)),
-    estSeconds: d === 1 ? 210 : d === 2 ? 240 : 300,
+    estSeconds: d === 1 ? 180 : d === 2 ? 210 : 240,
     category: 'KU',
     marks: 4,
     meta: { f: polySym(p), fxh: monosSym(w.fxh), dq: monosSym(w.dq), answer: polySym(w.deriv), var: 'x' },
@@ -1152,18 +1178,19 @@ function niceRoot(rng: Rng, c: number, aMax: number, bMax: number, aMin = 2): Ro
 }
 
 function genRoot(rng: Rng, d: Difficulty, target: string | undefined): RootCase {
-  // the coefficient slip needs a coefficient: use a small one at the easier levels
-  if (target === 'coef-not-squared' && d < 3) return niceRoot(rng, 2, 4, 5)
+  // The video's root has no number in front, so neither do these: a coefficient (2√(3x − 2))
+  // would need (c√u)² = c²u, which it never shows. Only a review aimed at that slip (saved
+  // before this rule) still gets one, with small numbers.
+  if (target === 'coef-not-squared') return niceRoot(rng, 2, 4, 5)
   if (d === 1) return niceRoot(rng, 1, 5, 7)
   if (d === 2) return niceRoot(rng, 1, 9, 9, 3)
-  // keep c²a small: 4·5 = 20 or 9·3 = 27 on top
-  return rng.bool(0.3) ? niceRoot(rng, 3, 3, 5) : niceRoot(rng, 2, 5, 7)
+  return niceRoot(rng, 1, 12, 15, 4)
 }
 
 const ROOT_FALLBACK: Record<Difficulty, RootCase> = {
   1: { c: 1, a: 3, b: -2 },
   2: { c: 1, a: 5, b: 4 },
-  3: { c: 2, a: 3, b: -2 },
+  3: { c: 1, a: 7, b: -5 },
 }
 
 function rootOk(r: RootCase, target: string | undefined): boolean {
@@ -1232,19 +1259,19 @@ function generateRootDerivative(rng: Rng, opts: GenerateOptions): Problem {
           'Find $f(x+h)$, plug into the formula and multiply by the conjugate. Once the top is squared out and simplified (keep the bottom as $h(\\ldots)$), what is the **numerator**?',
         answer: expressionAnswer(monoLatex({ c: r.c * r.c * r.a, i: 0, j: 1 }), optsA),
         misconceptions: exprMisconceptions(wrongs.a, info, optsA),
-        steps: steps.a,
+        steps: concluded([FORMULA_STEP, ...steps.a], "f'(x)"),
       },
       {
         id: 'b',
         prompt: "Cancel the $h$, then send $h$ to $0$ to find $f'(x)$.",
         answer: expressionAnswer(overRoot(rootDerivative(r), B), optsB),
         misconceptions: exprMisconceptions(wrongs.b, info, optsB),
-        steps: steps.b,
+        steps: concluded(steps.b, "f'(x)"),
       },
     ],
     hint: "A square root can't be split. Multiply top and bottom by the conjugate: the same two terms with the sign in the middle changed.",
     video: video(rootVideo(opts.targetMisconception)),
-    estSeconds: d === 1 ? 240 : d === 2 ? 270 : 300,
+    estSeconds: d === 1 ? 210 : d === 2 ? 240 : 255,
     category: 'KU',
     marks: 3,
     meta: {
@@ -1268,7 +1295,13 @@ const rootDerivativeSkill: Skill = {
 }
 
 // ---------------------------------------------------------------------------
-// Skill 4: slope of the tangent at x = a, by first principles (Application)
+// Skill 4: evaluate f'(a), with f'(x) found by first principles (Application)
+//
+// The video never talks about slopes or tangents: it finds f'(x) and stops.
+// Tangent lines have their own lesson ("Equations of Tangents", not recorded
+// yet), so — like the power- and quotient-rule versions — this skill only asks
+// for f'(a). The id keeps its old name ("slope-at-point") because saved
+// progress is keyed by it.
 // ---------------------------------------------------------------------------
 
 const SLOPE_POLY_ONLY = ['binomial-square', 'coef-one-term', 'fxh-no-brackets-linear', 'h-squared-to-one', 'partial-division', 'limit-not-taken'] as const
@@ -1285,7 +1318,7 @@ interface SlopeWrong {
 
 const isSlopeId = (id: string): id is SlopeId => (SLOPE_MISCONCEPTIONS as readonly string[]).includes(id)
 
-/** Part (a): wrong f'(x)'s; part (b): the slope each of them gives at x0 (plus f(a) for the slope). */
+/** Part (a): wrong f'(x)'s; part (b): the value each of them gives at x0 (plus f(a) for f'(a)). */
 function slopeWork(s: SlopeCase): { fprime: Fn; derivWrongs: Wrong[]; m: Fraction; fa: Fraction; wrongs: SlopeWrong[] } {
   if (s.kind === 'poly') {
     const w = polyWork(s.p)
@@ -1339,7 +1372,7 @@ function genSlopeCase(rng: Rng, d: Difficulty, useRoot: boolean): SlopeCase {
     const b = k * k - a * x0
     return { kind: 'root', r: { c: 1, a, b }, x0, k }
   }
-  if (d === 3) return { kind: 'poly', p: genPoly(rng, 'cubic'), x0: rng.pick([-2, -1, 1, 2]) }
+  if (d === 3) return { kind: 'poly', p: genPoly(rng, 'quad3hard'), x0: intExcept(rng, -4, 4, [0]) }
   return { kind: 'poly', p: genPoly(rng, 'quad3'), x0: d === 1 ? rng.int(1, 3) : intExcept(rng, -3, 3, [0]) }
 }
 
@@ -1365,10 +1398,11 @@ const SLOPE_FALLBACK: Record<Difficulty, SlopeCase> = {
   3: {
     kind: 'poly',
     p: [
-      { c: 2, n: 3 },
-      { c: -5, n: 1 },
+      { c: -4, n: 2 },
+      { c: 7, n: 1 },
+      { c: -11, n: 0 },
     ],
-    x0: 2,
+    x0: 3,
   },
 }
 const SLOPE_ROOT_FALLBACK: SlopeCase = { kind: 'root', r: { c: 1, a: 3, b: 1 }, x0: 5, k: 4 }
@@ -1376,8 +1410,8 @@ const SLOPE_ROOT_FALLBACK: SlopeCase = { kind: 'root', r: { c: 1, a: 3, b: 1 }, 
 function slopeInfo(s: SlopeCase, id: SlopeId, fa: Fraction): MisconceptionInfo {
   if (id === 'used-f-of-a') {
     return {
-      label: "Gave $f(a)$ instead of the slope $f'(a)$",
-      explanation: `$f(${s.x0}) = ${num(fa)}$ is the height of the graph at $x = ${s.x0}$, not its slope. Find $f'(x)$ by first principles, then plug $x = ${s.x0}$ into $f'(x)$.`,
+      label: `Gave $f(${s.x0})$ instead of $f'(${s.x0})$`,
+      explanation: `$f(${s.x0}) = ${num(fa)}$ is the original function at $x = ${s.x0}$. The question asks for the derivative there: find $f'(x)$ by first principles, then plug $x = ${s.x0}$ into $f'(x)$.`,
     }
   }
   if (s.kind === 'poly') return polyInfo(polyWork(s.p), id as PolyMisconception)
@@ -1407,8 +1441,8 @@ function slopeEvalSteps(s: SlopeCase, m: Fraction): SolutionStep[] {
     evaluation = `f'(${s.x0}) = ${[overRoot(ans, `${a}(${s.x0})${signed(b)}`), atK, ...(atK === num(m) ? [] : [num(m)])].join(' = ')}`
   }
   return [
-    { text: `The slope of the tangent at $x = ${s.x0}$ is $f'(${s.x0})$, so plug $x = ${s.x0}$ into $f'(x)$.`, math: evaluation },
-    { text: `So the slope of the tangent at $x = ${s.x0}$ is $${num(m)}$.` },
+    { text: `Now plug $x = ${s.x0}$ into $f'(x)$.`, math: evaluation },
+    { text: 'That’s our answer.', math: `\\therefore f'(${s.x0}) = ${num(m)}` },
   ]
 }
 
@@ -1431,18 +1465,18 @@ function generateSlope(rng: Rng, opts: GenerateOptions): Problem {
   const derivLatex = s.kind === 'poly' ? polyLatex(polyWork(s.p).deriv) : overRoot(rootDerivative(s.r), rootInner(s.r))
 
   return makeProblem(ID.slope, opts, {
-    stem: `Let $f(x) = ${fLatex}$. The slope of the tangent to the graph of $f$ at $x = a$ is $f'(a)$.`,
+    stem: `Let $f(x) = ${fLatex}$.`,
     parts: [
       {
         id: 'a',
         prompt: "Use first principles to find $f'(x)$.",
         answer: expressionAnswer(derivLatex, optsA),
         misconceptions: exprMisconceptions(v.derivWrongs, info, optsA),
-        steps: slopeDerivSteps(s),
+        steps: concluded([FORMULA_STEP, ...slopeDerivSteps(s)], "f'(x)"),
       },
       {
         id: 'b',
-        prompt: `Find the slope of the tangent to the graph of $f$ at $x = ${s.x0}$.`,
+        prompt: `Find $f'(${s.x0})$.`,
         answer: numericAnswer(v.m),
         misconceptions: v.wrongs.map((wr) => misconception(wr.id, info(wr.id), numericAnswer(wr.value))),
         steps: slopeEvalSteps(s, v.m),
@@ -1450,7 +1484,7 @@ function generateSlope(rng: Rng, opts: GenerateOptions): Problem {
     ],
     hint: "Find $f'(x)$ by first principles first, then plug in the $x$-value.",
     video: video(moment),
-    estSeconds: s.kind === 'root' ? 280 : d === 1 ? 230 : d === 2 ? 250 : 280,
+    estSeconds: s.kind === 'root' ? 250 : d === 1 ? 200 : d === 2 ? 220 : 235,
     category: 'APP',
     marks: 5,
     meta: {
@@ -1466,8 +1500,8 @@ function generateSlope(rng: Rng, opts: GenerateOptions): Problem {
 
 const slopeSkill: Skill = {
   id: ID.slope,
-  title: 'Slope of a tangent by first principles',
-  description: 'Use the limit definition to find f′(x), then the slope of the tangent at a point.',
+  title: 'Evaluate f′(a) by first principles',
+  description: 'Use the limit definition to find f′(x), then plug in x = a to find f′(a).',
   lessonId: LESSON_ID,
   misconceptionIds: [...SLOPE_MISCONCEPTIONS],
   generate: generateSlope,
@@ -1537,7 +1571,7 @@ function polyErrorWork(p: Poly, error: (typeof ERROR_POLY)[number]): ShownWork {
           explanation: `The first error is on ${lineRef(0)}: $${polyLatex([lin])}$ should become $${bracketTerm(lin)}$, in brackets, so the $${lin.c}$ multiplies both terms: $${bracketTerm(lin)} = ${monosLatex(expandPower(lin.c, 1))}$. Writing $${noBracketTerm(lin)}$ looks like the $${lin.c}$ only multiplies the $x$.`,
         },
         moment: AT.bracketAnalogy,
-        seconds: 240,
+        seconds: 210,
       }
     }
     case 'binomial-square': {
@@ -1555,7 +1589,7 @@ function polyErrorWork(p: Poly, error: (typeof ERROR_POLY)[number]): ShownWork {
           explanation: `The first error is on ${lineRef(1)}: $(x+h)^{2} = x^{2} + 2xh + h^{2}$, so $${bracketTerm(t)} = ${monosLatex(expandPower(t.c, 2))}$. The middle term $${monoLatex({ c: 2 * t.c, i: 1, j: 1 })}$ is missing.`,
         },
         moment: AT.expand,
-        seconds: 240,
+        seconds: 210,
       }
     }
     case 'negative-not-distributed': {
@@ -1579,7 +1613,7 @@ function polyErrorWork(p: Poly, error: (typeof ERROR_POLY)[number]): ShownWork {
           explanation: `The first error is on ${lineRef(2)}: negative $f(x)$ means we apply the negative to **every** term, so $-(${polyLatex(p)}) = ${monosLatex(negF)}$, not $${monosLatex(wrongMinus)}$. Then every $f(x)$ term cancels and every term left has an $h$.`,
         },
         moment: AT.negativeFx,
-        seconds: 200,
+        seconds: 175,
       }
     }
     case 'h-zero-too-early':
@@ -1593,7 +1627,7 @@ function polyErrorWork(p: Poly, error: (typeof ERROR_POLY)[number]): ShownWork {
           explanation: `The first error is on ${lineRef(4)}: you can't plug in $h = 0$ while $h$ is still in the denominator, because that gives $0$ on the bottom (undefined). There's an $h$ in every term, so first divide one $h$ out of each term: $${LIM}\\left(${monosLatex(w.dq)}\\right)$. Then send $h$ to $0$.`,
         },
         moment: AT.cantPlugZero,
-        seconds: 150,
+        seconds: 130,
       }
     case 'h-squared-to-one': {
       const raw = w.num.map((m) => ({ ...m, j: 0 }))
@@ -1610,7 +1644,7 @@ function polyErrorWork(p: Poly, error: (typeof ERROR_POLY)[number]): ShownWork {
           explanation: `The first error is on ${lineRef(4)}: divide **one** $h$ out of each term, so $\\frac{${monoLatex(m2)}}{h} = ${monoLatex({ ...m2, j: m2.j - 1 })}$, not $${monoLatex({ ...m2, j: 0 })}$. The line should be $${LIM}\\left(${monosLatex(w.dq)}\\right)$.`,
         },
         moment: AT.divideH,
-        seconds: 150,
+        seconds: 130,
       }
     }
   }
@@ -1651,7 +1685,7 @@ function rootErrorWork(r: RootCase, error: (typeof ERROR_ROOT)[number]): ShownWo
           explanation: `The first error is on ${lineRef(0)}: erase the $x$ and put $(x+h)$ in brackets, so $f(x+h) = \\sqrt{${a}(x + h)${signed(b)}} = \\sqrt{${A}}$. The $${a}$ multiplies the $h$ too.`,
         },
         moment: AT.rootFxh,
-        seconds: 300,
+        seconds: 270,
       }
     }
     case 'split-root':
@@ -1673,7 +1707,7 @@ function rootErrorWork(r: RootCase, error: (typeof ERROR_ROOT)[number]): ShownWo
           explanation: `The first error is on ${lineRef(2)}: a square root doesn't split over $+$ and $-$, so $\\sqrt{${A}} \\neq ${splitRootLatex(r, true)}$. Keep the roots whole and multiply by the conjugate, $\\frac{${conj}}{${conj}}$.`,
         },
         moment: AT.rootNoSplit,
-        seconds: 270,
+        seconds: 240,
       }
     case 'top-only':
       return {
@@ -1695,7 +1729,7 @@ function rootErrorWork(r: RootCase, error: (typeof ERROR_ROOT)[number]): ShownWo
           explanation: `The first error is on ${lineRef(1)}: whatever's in the numerator, we've got to put in the denominator too, so multiply by $\\frac{${conj}}{${conj}}$, which equals $1$. Multiplying by $${conj}$ on its own changes the value. With the conjugate on the bottom too, only the $h$ cancels and $f'(x) = ${overRoot(rootDerivative(r), B)}$.`,
         },
         moment: AT.sameTopBottom,
-        seconds: 270,
+        seconds: 240,
       }
     case 'negative-not-distributed': {
       const wrongTop = `${A} - ${monoLatex({ c: a, i: 1, j: 0 })}${signed(b)}`
@@ -1717,7 +1751,7 @@ function rootErrorWork(r: RootCase, error: (typeof ERROR_ROOT)[number]): ShownWo
           explanation: `The first error is on ${lineRef(3)}: keep $(${B})$ in brackets and apply the negative to both terms: $-(${B}) = ${joinTerms([monoLatex({ c: -a, i: 1, j: 0 }), num(-b)])}$. Then everything cancels except $${monoLatex({ c: a, i: 0, j: 1 })}$, and that $h$ cancels with the $h$ on the bottom.`,
         },
         moment: AT.rootNegative,
-        seconds: 220,
+        seconds: 195,
       }
     }
   }
@@ -1803,7 +1837,7 @@ function generateErrorAnalysis(rng: Rng, opts: GenerateOptions): Problem {
     prompt: "Correct the work and find $f'(x)$.",
     answer: expressionAnswer(answerLatex, answerOpts),
     misconceptions: work.finalWrong ? [misconception(ec.error, work.info, expressionAnswer(work.finalWrong.latex, answerOpts))] : [],
-    steps: fullSteps,
+    steps: concluded([FORMULA_STEP, ...fullSteps], "f'(x)"),
   }
 
   const workMd = work.lines.map((l, k) => `$$\\text{Line ${k + 1}:}\\quad ${l}$$`).join('\n\n')
@@ -1829,6 +1863,7 @@ function generateErrorAnalysis(rng: Rng, opts: GenerateOptions): Problem {
         steps: [
           { text: `Check each line against the one before it. ${work.info.explanation}` },
           { text: 'That line should read:', math: work.correctLine },
+          { text: `$\\therefore$ The first error is on ${lineRef(work.errorLine)}.` },
         ],
       },
       partB,
@@ -1970,24 +2005,24 @@ function notationPolyParts(rng: Rng, d: Difficulty): { fLatex: string; parts: Pr
         prompt: 'Which is the correct way to write the line after plugging $f(x+h)$ and $f(x)$ into the formula?',
         answer: { kind: 'choice', choices: setupChoices },
         misconceptions: (['dropped-limit', 'wrong-limit-variable', 'missing-prime'] as const).map((id) => misconception(id, info(id))),
-        steps: [
+        steps: concluded([
           {
             text: "Write $f'(x)$ on the left (we're finding the derivative), keep $\\lim_{h \\to 0}$ in front (it's $h$ that goes to $0$), and put the whole numerator over $h$.",
             math: `f'(x) = ${LIM} \\frac{${setupTop}}{h}`,
           },
-        ],
+        ], "f'(x)"),
       },
       {
         id: 'b',
         prompt: 'Which is the correct way to write the line after dividing one $h$ out of every term?',
         answer: { kind: 'choice', choices: laterChoices },
         misconceptions: (['limit-brackets', 'dropped-limit', 'wrong-limit-variable'] as const).map((id) => misconception(id, info(id))),
-        steps: [
+        steps: concluded([
           {
             text: "There's more than one term now, so they go in brackets after the limit; without brackets it looks like the limit only applies to the first term. Keep $\\lim_{h \\to 0}$ until you actually send $h$ to $0$.",
             math: `= ${laterLatex}`,
           },
-        ],
+        ], "f'(x)"),
       },
     ],
   }
@@ -2024,24 +2059,24 @@ function notationRootParts(rng: Rng): { fLatex: string; parts: ProblemPart[]; me
         prompt: 'Which is the correct way to write the line where we multiply by the conjugate?',
         answer: { kind: 'choice', choices: conjugateChoices },
         misconceptions: (['wrong-conjugate', 'top-only', 'dropped-limit'] as const).map((id) => misconception(id, info(id))),
-        steps: [
+        steps: concluded([
           {
             text: "The conjugate keeps the same two terms but changes the sign in the middle. Put it on top and bottom, so we're multiplying by $1$, and keep $\\lim_{h \\to 0}$ in front.",
             math: `f'(x) = ${LIM} \\frac{${top}}{h} \\times \\frac{${conj}}{${conj}}`,
           },
-        ],
+        ], "f'(x)"),
       },
       {
         id: 'b',
         prompt: `After multiplying out and cancelling the $h$, the student has $${LIM} \\frac{${r.a}}{${conj}}$. Why can we plug in $h = 0$ now, when we couldn't before?`,
         answer: { kind: 'choice', choices: whyChoices },
         misconceptions: (['why-numerator', 'why-roots-gone', 'h-zero-too-early'] as const).map((id) => misconception(id, info(id))),
-        steps: [
+        steps: concluded([
           {
             text: `Before, the bottom was $h\\left(${conj}\\right)$: plugging in $h = 0$ makes it $0$, and dividing by $0$ is undefined. Now that $h$ has cancelled, and the $h$ left is inside a root that's being added, so the bottom won't go to $0$.`,
             math: `= \\frac{${r.a}}{\\sqrt{${B}} + \\sqrt{${B}}} = \\frac{${r.a}}{2\\sqrt{${B}}}`,
           },
-        ],
+        ], "f'(x)"),
       },
     ],
   }

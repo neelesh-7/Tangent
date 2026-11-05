@@ -191,10 +191,11 @@ describe('quiz session end', () => {
     expect(quiz(withLevel('mastered'), [true])).toBe('mastered')
   })
 
-  it('any wrong → down one level', () => {
-    expect(quiz(withLevel('mastered'), [true, false])).toBe('proficient')
+  it('all wrong → down one level; a split leaves the level alone (PARITY_PLAN §2.1)', () => {
     expect(quiz(withLevel('proficient'), [false])).toBe('familiar')
-    expect(quiz(withLevel('familiar'), [false, true])).toBe('attempted')
+    expect(quiz(withLevel('familiar'), [false, false])).toBe('attempted')
+    expect(quiz(withLevel('mastered'), [true, false])).toBe('mastered')
+    expect(quiz(withLevel('familiar'), [false, true])).toBe('familiar')
   })
 
   it('never drops below attempted', () => {
@@ -203,7 +204,8 @@ describe('quiz session end', () => {
 
   it('no level-up when the quiz ended with unanswered questions', () => {
     expect(quiz(withLevel('familiar'), [true, true], { total: 5, timedOut: true })).toBe('familiar')
-    expect(quiz(withLevel('familiar'), [true, false], { total: 5, timedOut: true })).toBe('attempted')
+    expect(quiz(withLevel('familiar'), [true, false], { total: 5, timedOut: true })).toBe('familiar')
+    expect(quiz(withLevel('familiar'), [false, false], { total: 5, timedOut: true })).toBe('attempted')
   })
 })
 
@@ -282,7 +284,8 @@ describe('bonus question', () => {
   it('only applies to practice sets', () => {
     const { session, attempts } = sessionWith([{ correct: true }, { correct: false }], { mode: 'quiz', bonusRedeemed: true })
     expect(bonusApplies(session, attempts)).toBe(false)
-    expect(applySessionEnd(withLevel('familiar'), session, attempts).S1.level).toBe('attempted')
+    // a split on a quiz keeps the level; with the bonus it would have counted as 2 of 2 (→ proficient)
+    expect(applySessionEnd(withLevel('familiar'), session, attempts).S1.level).toBe('familiar')
   })
 
   it('erases the miss for the skill it belonged to; other skills are judged as usual', () => {
@@ -313,7 +316,7 @@ describe('bonus question', () => {
 describe('spaced review schedule', () => {
   const DAY = DAY_MS
   const scheduled = (level: MasteryLevel, stage: number, nextReviewAt: number, skillId = 'S1'): Record<string, SkillProgress> => ({
-    [skillId]: { ...emptySkill(skillId), level, total: 1, reviewStage: stage, nextReviewAt },
+    [skillId]: { ...emptySkill(skillId), level, total: 1, reviewStage: stage, nextReviewAt, ...(level === 'proficient' || level === 'mastered' ? { firstProficientAt: 1 } : {}) },
   })
   /** Run one session (S1 answers) on `skills`; returns the new map, its S1 and the session's finishedAt. */
   function run(skills: Record<string, SkillProgress>, results: boolean[], opts: Parameters<typeof sessionWith>[1]) {
@@ -398,9 +401,11 @@ describe('spaced review schedule', () => {
     expect(run(skills, [false, false], { mode: 'review', start: 30 * DAY }).out).toBe(skills)
   })
 
-  it('a quiz miss on a scheduled skill resets it to stage 1 (the quiz rule drops the level)', () => {
+  it('a quiz miss on a scheduled skill resets it to stage 1 (a split keeps the level, all wrong drops it)', () => {
     const { sk, at } = run(scheduled('mastered', 2, 50 * DAY), [true, false], { mode: 'quiz', start: 30 * DAY })
-    expect(sk).toMatchObject({ level: 'proficient', reviewStage: 1, nextReviewAt: at + DAY })
+    expect(sk).toMatchObject({ level: 'mastered', reviewStage: 1, nextReviewAt: at + DAY })
+    const wrong = run(scheduled('mastered', 2, 50 * DAY), [false, false], { mode: 'quiz', start: 30 * DAY })
+    expect(wrong.sk).toMatchObject({ level: 'proficient', reviewStage: 1, nextReviewAt: wrong.at + DAY })
   })
 
   it('a complete all-correct quiz counts as a review when due, and leaves the schedule alone when not', () => {

@@ -32,7 +32,8 @@ export function ChoiceInput({ answer, response, onChange, onSubmit, locked, reve
   }
 
   return (
-    <div role="radiogroup" aria-labelledby={labelledBy} aria-disabled={locked || undefined} className="grid gap-2.5">
+    // minmax(0, 1fr): an option with wide maths scrolls inside its card instead of widening the page
+    <div role="radiogroup" aria-labelledby={labelledBy} aria-disabled={locked || undefined} className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
       {answer.choices.map((choice, i) => {
         const selected = selectedId === choice.id
         const state = revealed ? (choice.correct ? 'correct' : selected ? 'wrong' : 'dim') : selected ? 'selected' : 'idle'
@@ -40,10 +41,10 @@ export function ChoiceInput({ answer, response, onChange, onSubmit, locked, reve
           <label
             key={choice.id}
             className={cx(
-              'group relative flex min-h-14 items-center gap-3 rounded-xl border-[1.5px] px-3.5 py-3 text-lg leading-snug transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none',
+              'group relative flex min-h-14 min-w-0 items-center gap-3 rounded-xl border-[1.5px] px-3.5 py-3 text-lg leading-snug transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none',
               'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-500',
               locked ? 'cursor-default' : 'cursor-pointer',
-              state === 'idle' && 'border-line-strong bg-surface hover:border-brand-400 hover:bg-brand-50/60',
+              state === 'idle' && 'border-field bg-surface hover:border-brand-400 hover:bg-brand-50/60',
               state === 'selected' && 'border-brand-500 bg-brand-50 shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-brand-500)_15%,transparent)]',
               state === 'correct' && 'border-success bg-success-soft',
               state === 'wrong' && 'border-danger bg-danger-soft',
@@ -74,7 +75,7 @@ export function ChoiceInput({ answer, response, onChange, onSubmit, locked, reve
             >
               {state === 'correct' ? <CheckIcon size={16} strokeWidth={3} /> : state === 'wrong' ? <XIcon size={14} strokeWidth={3} /> : String.fromCharCode(65 + i)}
             </span>
-            <span className="min-w-0 flex-1 text-ink">
+            <span className="tg-math-scroll flex-1 text-ink">
               <MathText source={choice.label} displayStyle />
             </span>
             {state === 'correct' ? <span className="sr-only">(correct answer)</span> : null}

@@ -16,6 +16,8 @@ class FakeServer {
   progress = new Map<string, StoredProgress>()
   session: string | null = null
   online = true
+  /** false = a server without the change-password route (404) */
+  passwordRoute = true
   calls: string[] = []
 
   handle(method: string, path: string, headers: Record<string, string>, body: unknown): { status: number; body: unknown } {
@@ -43,6 +45,15 @@ class FakeServer {
       case 'POST /api/auth/logout':
         this.session = null
         return { status: 200, body: { ok: true } }
+      case 'POST /api/auth/password': {
+        if (!this.passwordRoute) return { status: 404, body: { error: 'not_found' } }
+        if (!this.session) return { status: 401, body: { error: 'unauthorized' } }
+        const acct = this.accounts.get(this.session)
+        if (!acct || acct.password !== b.current) return { status: 403, body: { error: 'bad_credentials' } }
+        if (String(b.next).length < 6) return { status: 400, body: { error: 'weak_password' } }
+        acct.password = String(b.next)
+        return { status: 200, body: { ok: true } }
+      }
       case 'GET /api/me':
         return this.session ? { status: 200, body: { account: account(this.session) } } : { status: 401, body: { error: 'unauthorized' } }
       case 'GET /api/progress': {
@@ -326,6 +337,32 @@ describe('while signed in', () => {
     expect(server.calls).toHaveLength(2)
   })
 
+  it('finishes an offline sign-out on the server later (next start or back online)', async () => {
+    const { sync } = await signedIn()
+    server.online = false
+    await sync.signOut()
+    expect(sync.getAccountSnapshot().account).toBeNull()
+    expect(server.session).toBe('sam') // the server never heard
+    expect(storage.getItem(sync.PENDING_LOGOUT_KEY)).toBe('1')
+    server.online = true
+    win.dispatchEvent(new Event('online'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(server.session).toBeNull()
+    expect(storage.getItem(sync.PENDING_LOGOUT_KEY)).toBeNull()
+  })
+
+  it('a sign-in after an offline sign-out drops the pending logout (the new sign-in replaced that session)', async () => {
+    const { sync } = await signedIn()
+    server.online = false
+    await sync.signOut()
+    server.online = true
+    await sync.signIn('sam', 'secret1')
+    expect(storage.getItem(sync.PENDING_LOGOUT_KEY)).toBeNull()
+    win.dispatchEvent(new Event('online'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(server.session).toBe('sam')
+  })
+
   it('follows sign-out in another tab', async () => {
     const { sync } = await signedIn()
     storage.removeItem(sync.ACCOUNT_HINT_KEY)
@@ -375,3 +412,39 @@ function answerShape(): Attempt {
     stemSnapshot: '',
   }
 }
+
+describe('changePassword', () => {
+  it('changes the password of the signed-in account; the new one works at sign-in', async () => {
+    const { sync } = await load()
+    await sync.signUp('sam_12', 'secret1')
+    await sync.changePassword('secret1', 'better-secret')
+    expect(server.accounts.get('sam_12')?.password).toBe('better-secret')
+    expect(sync.getAccountSnapshot().account?.username).toBe('sam_12')
+  })
+
+  it('validates first, then maps server answers to friendly errors', async () => {
+    const { sync } = await load()
+    await expect(sync.changePassword('secret1', 'whatever1')).rejects.toMatchObject({ code: 'not_signed_in' })
+    await sync.signUp('sam_12', 'secret1')
+    server.calls = []
+    await expect(sync.changePassword('', 'whatever1')).rejects.toMatchObject({ code: 'missing_current_password', field: 'current' })
+    await expect(sync.changePassword('secret1', '123')).rejects.toMatchObject({ code: 'weak_password', field: 'password' })
+    await expect(sync.changePassword('secret1', 'secret1')).rejects.toMatchObject({ code: 'same_password', field: 'password' })
+    expect(server.calls).toEqual([])
+    await expect(sync.changePassword('nope-nope', 'whatever1')).rejects.toMatchObject({
+      code: 'wrong_current_password',
+      field: 'current',
+      message: 'Your current password doesn’t match.',
+    })
+    server.passwordRoute = false
+    await expect(sync.changePassword('secret1', 'whatever1')).rejects.toMatchObject({ code: 'not_available' })
+  })
+
+  it('a lost session signs out locally', async () => {
+    const { sync } = await load()
+    await sync.signUp('sam_12', 'secret1')
+    server.session = null
+    await expect(sync.changePassword('secret1', 'whatever1')).rejects.toMatchObject({ code: 'not_signed_in' })
+    expect(sync.getAccountSnapshot().account).toBeNull()
+  })
+})

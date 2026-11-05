@@ -60,8 +60,8 @@ describe('mergeProgress', () => {
   it('recomputes skills from the merged history', () => {
     const m = mergeProgress(local, remote)
     expect(m.skills).toEqual(recomputeSkills(m))
-    // phone practice 2/2 → proficient, then laptop quiz with a wrong answer → familiar
-    expect(m.skills.S1).toMatchObject({ level: 'familiar', total: 4, correct: 3, openMisconceptions: ['m1'] })
+    // phone practice 2/2 → proficient, then a laptop quiz 1 of 2 (a split) → unchanged
+    expect(m.skills.S1).toMatchObject({ level: 'proficient', total: 4, correct: 3, openMisconceptions: ['m1'] })
     expect(m.skills.S2).toMatchObject({ level: 'proficient', total: 2 })
   })
 

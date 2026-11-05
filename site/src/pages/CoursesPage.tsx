@@ -22,7 +22,7 @@ export default function CoursesPage() {
       <header className="max-w-2xl animate-rise">
         <h1 className="text-4xl font-extrabold leading-[1.05] text-ink sm:text-5xl">Courses</h1>
         <p className="mt-3 text-lg leading-relaxed text-muted">
-          Free lessons, practice and quizzes. Start any course without an account — your progress saves as you go.
+          Free lessons, practice, unit tests and a practice exam. Start any course without an account — your progress saves as you go.
         </p>
       </header>
 

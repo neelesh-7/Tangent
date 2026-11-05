@@ -26,7 +26,8 @@ const tones: Record<ButtonTone, string> = {
 }
 
 const sizes: Record<ButtonSize, string> = {
-  sm: 'min-h-9 rounded-lg px-3 text-sm',
+  // 44 px on touch screens (WCAG 2.5.5), 36 px for a mouse
+  sm: 'min-h-9 pointer-coarse:min-h-11 rounded-lg px-3 text-sm',
   md: 'min-h-11 rounded-xl px-4 text-[0.95rem]',
 }
 
@@ -47,7 +48,7 @@ export function tintedCardClass(tone: 'brand' | 'accent'): string {
 }
 
 export const inputClass =
-  'block min-h-11 w-full rounded-xl border border-line-strong bg-surface px-3.5 text-base text-ink placeholder:text-faint ' +
+  'block min-h-11 w-full rounded-xl border border-field bg-surface px-3.5 text-base text-ink placeholder:text-faint ' +
   'transition-colors focus:border-brand-500 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500 ' +
   'aria-invalid:border-danger'
 

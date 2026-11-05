@@ -5,16 +5,27 @@ import {
   KU_MC,
   KU_POWER,
   ontarioFixtureLesson,
+  ontarioFixtureTestItems,
   registerOntarioFixtures,
   TH_FIND_AB,
 } from '../components/problem/__fixtures__/ontarioQuiz'
 import { demoLesson } from '../content/mcv4u/skills/demoLesson'
-import type { Lesson } from '../content/types'
+import type { Lesson, SetItem } from '../content/types'
 import type { Attempt, MasteryLevel, ProgressState, SkillProgress } from '../lib/progress/types'
 import type { ProblemRef } from './api'
 import { generateProblem } from './generate'
 import { createRng } from './rng'
-import { buildPracticeSet, buildQuiz, buildReviewSet, DUE_PER_SKILL, estimateMinutes, quizSectionOf, QUIZ_SECTION_ORDER, rampDifficulties } from './session'
+import {
+  buildPracticeSet,
+  buildReviewSet,
+  buildSectionedTest,
+  DUE_PER_SKILL,
+  estimateMinutes,
+  quizSectionOf,
+  QUIZ_SECTION_ORDER,
+  rampDifficulties,
+  slotsFromItems,
+} from './session'
 import type { AchievementCategory, Difficulty } from './types'
 
 beforeAll(() => registerOntarioFixtures())
@@ -182,28 +193,38 @@ describe('buildPracticeSet', () => {
   })
 })
 
-describe('buildQuiz', () => {
+// the demo lesson's old quiz counts, now just a list of test items
+const DEMO_TEST_ITEMS: SetItem[] = [
+  { skillId: POWER, count: 4 },
+  { skillId: SLOPE, count: 3 },
+  { skillId: LINE, count: 2 },
+]
+const demoTest = (opts: Parameters<typeof buildSectionedTest>[1] = {}) => buildSectionedTest(slotsFromItems(DEMO_TEST_ITEMS), opts)
+const fixtureTest = (opts: Parameters<typeof buildSectionedTest>[1] = {}) => buildSectionedTest(slotsFromItems(ontarioFixtureTestItems), opts)
+
+describe('buildSectionedTest', () => {
   it('uses the authored counts, shuffled, with fresh seeds', () => {
-    const refs = buildQuiz(lesson(), { rng: createRng(11) })
+    const refs = demoTest({ rng: createRng(11) })
     expect(countBy(refs, (r) => r.skillId)).toEqual({ [POWER]: 4, [SLOPE]: 3, [LINE]: 2 })
     expect(new Set(refs.map(fingerprint)).size).toBe(refs.length)
-    const orders = new Set(Array.from({ length: 8 }, (_, i) => buildQuiz(lesson(), { rng: createRng(i) }).map((r) => r.skillId).join()))
+    const orders = new Set(Array.from({ length: 8 }, (_, i) => demoTest({ rng: createRng(i) }).map((r) => r.skillId).join()))
     expect(orders.size).toBeGreaterThan(1)
-    const a = buildQuiz(lesson())
-    const b = buildQuiz(lesson())
+    const a = demoTest()
+    const b = demoTest()
     expect(a.map((r) => r.seed)).not.toEqual(b.map((r) => r.seed))
   })
 
   it('avoids back-to-back repeats of a skill when it can', () => {
     for (let i = 0; i < 20; i++) {
-      const refs = buildQuiz(lesson(), { rng: createRng(i) })
+      const refs = demoTest({ rng: createRng(i) })
       const repeats = refs.filter((r, k) => k > 0 && refs[k - 1]?.skillId === r.skillId).length
       expect(repeats).toBe(0)
     }
   })
 
-  it('returns [] without a quiz spec', () => {
-    expect(buildQuiz({ ...lesson(), quiz: undefined })).toEqual([])
+  it('returns [] for no slots and skips unknown skills', () => {
+    expect(buildSectionedTest([])).toEqual([])
+    expect(buildSectionedTest([{ skillId: 'nope.missing', difficulty: 2 }, { skillId: POWER, difficulty: 1 }]).map((r) => r.skillId)).toEqual([POWER])
   })
 
   const sectionsOf = (refs: ProblemRef[]): AchievementCategory[] => refs.map((r) => quizSectionOf(generateProblem(r)))
@@ -212,7 +233,7 @@ describe('buildQuiz', () => {
   it('lays the quiz out in Ontario test sections: K/U, Application, Thinking, Communication', () => {
     expect(QUIZ_SECTION_ORDER).toEqual(['KU', 'APP', 'TH', 'COM'])
     for (let i = 0; i < 10; i++) {
-      const refs = buildQuiz(ontarioFixtureLesson, { rng: createRng(i) })
+      const refs = fixtureTest({ rng: createRng(i) })
       // authored COM-first; built K/U-first
       expect(countBy(refs, (r) => r.skillId)).toEqual({ [COM_NOTATION]: 2, [TH_FIND_AB]: 1, [APP_TANGENT]: 1, [KU_POWER]: 2, [KU_MC]: 2 })
       const sections = sectionsOf(refs)
@@ -224,7 +245,7 @@ describe('buildQuiz', () => {
   it('shuffles within a section and keeps skills spread out there', () => {
     const kuOrders = new Set<string>()
     for (let i = 0; i < 12; i++) {
-      const ku = buildQuiz(ontarioFixtureLesson, { rng: createRng(i) }).slice(0, 4)
+      const ku = fixtureTest({ rng: createRng(i) }).slice(0, 4)
       expect(ku.filter((r, k) => k > 0 && ku[k - 1]?.skillId === r.skillId)).toHaveLength(0)
       kuOrders.add(ku.map((r) => r.skillId).join())
     }
@@ -234,28 +255,22 @@ describe('buildQuiz', () => {
   it('puts uncategorised items in Knowledge/Understanding', () => {
     expect(quizSectionOf({})).toBe('KU')
     expect(quizSectionOf(null)).toBe('KU')
-    const mixed: Lesson = {
-      ...ontarioFixtureLesson,
-      quiz: {
-        timeLimitMinutes: 20,
-        items: [
-          { skillId: COM_NOTATION, count: 1 },
-          { skillId: APP_TANGENT, count: 1 },
-          { skillId: POWER, count: 2 },
-        ],
-      },
-    }
+    const mixed: SetItem[] = [
+      { skillId: COM_NOTATION, count: 1 },
+      { skillId: APP_TANGENT, count: 1 },
+      { skillId: POWER, count: 2 },
+    ]
     for (let i = 0; i < 5; i++) {
-      const refs = buildQuiz(mixed, { rng: createRng(i) })
+      const refs = buildSectionedTest(slotsFromItems(mixed), { rng: createRng(i) })
       expect(refs.map((r) => r.skillId).slice(0, 2)).toEqual([POWER, POWER])
       expect(refs.map((r) => r.skillId).slice(2)).toEqual([APP_TANGENT, COM_NOTATION])
     }
   })
 
   it('is deterministic with an rng and fresh without one', () => {
-    expect(buildQuiz(ontarioFixtureLesson, { rng: createRng(5) })).toEqual(buildQuiz(ontarioFixtureLesson, { rng: createRng(5) }))
-    const a = buildQuiz(ontarioFixtureLesson)
-    const b = buildQuiz(ontarioFixtureLesson)
+    expect(fixtureTest({ rng: createRng(5) })).toEqual(fixtureTest({ rng: createRng(5) }))
+    const a = fixtureTest()
+    const b = fixtureTest()
     expect(a.map((r) => r.seed)).not.toEqual(b.map((r) => r.seed))
     expect(sectionsOf(a)).toEqual(sectionsOf(b))
   })

@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom'
 import type { Course } from '../../content/types'
-import { courseMastery } from '../../lib/progress/selectors'
 import type { ProgressState } from '../../lib/progress/types'
 import { Badge } from '../ui/Badge'
 import { cx } from '../ui/cx'
 import { ArrowRightIcon, ClockIcon } from '../ui/Icon'
+import { skillStats } from './assessmentInfo'
 import { courseTouched, lessonCounts, paths } from './courseHelpers'
 
 export interface CourseCardProps {
@@ -18,13 +18,15 @@ export interface CourseCardProps {
 
 /**
  * Course tile. Ready courses link to their course page and show lesson counts
- * and mastery once started; coming-soon courses are quiet and not clickable.
+ * and "X of Y skills Proficient" once started; coming-soon courses are quiet
+ * and not clickable.
  */
 export function CourseCard({ course, progress, variant = 'compact', headingLevel = 3, className }: CourseCardProps) {
   const ready = course.status === 'ready'
   const counts = lessonCounts(course)
   const started = ready && courseTouched(progress, course)
-  const mastery = started ? Math.round(courseMastery(progress, course).pct) : null
+  const stats = started ? skillStats(progress, course) : null
+  const mastery = stats ? stats.pct : null
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
   const feature = variant === 'feature' && ready
 
@@ -57,7 +59,7 @@ export function CourseCard({ course, progress, variant = 'compact', headingLevel
         <span className="ml-auto">
           {ready ? (
             mastery !== null ? (
-              <Badge tone="brand">{mastery > 0 ? `${mastery}% mastered` : 'In progress'}</Badge>
+              <Badge tone="brand">{stats && stats.count > 0 ? `${stats.count} of ${stats.total} skills Proficient` : 'In progress'}</Badge>
             ) : counts.ready < counts.total ? (
               <Badge tone="accent">Now open</Badge>
             ) : (
@@ -105,7 +107,7 @@ export function CourseCard({ course, progress, variant = 'compact', headingLevel
               {counts.ready < counts.total ? (
                 <>
                   {' '}
-                  · <span className="font-semibold text-ink">{counts.ready}</span> ready
+                  · <span className="font-semibold text-ink">{counts.ready}</span> recorded
                 </>
               ) : null}
             </span>

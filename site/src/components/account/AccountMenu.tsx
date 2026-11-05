@@ -2,8 +2,9 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import { useAccount } from '../../lib/progress/account'
+import { applyMotionPreference } from '../../lib/progress/preferences'
 import type { Account, SyncStatus } from '../../lib/progress/types'
-import { ChartIcon, ChevronDownIcon, CloudIcon, LogOutIcon, UserIcon } from '../progress/icons'
+import { ChartIcon, ChevronDownIcon, CloudIcon, CogIcon, LogOutIcon, UserIcon } from '../progress/icons'
 import { cx } from '../progress/styles'
 import { AccountDialog } from './AccountDialog'
 import { SIGNED_OUT_MESSAGE } from './copy'
@@ -14,6 +15,9 @@ import { showToast } from './toast'
 
 export function AccountMenu() {
   const { account, status } = useAccount()
+  // main.tsx applies the "Always reduce motion" setting before the first render; this re-applies
+  // it after a remount (e.g. hot reload) and is a no-op otherwise.
+  useEffect(() => applyMotionPreference(), [])
   const [dialogOpen, setDialogOpen] = useState(false)
   const chipRef = useRef<HTMLButtonElement>(null)
   const saveRef = useRef<HTMLButtonElement>(null)
@@ -30,7 +34,10 @@ export function AccountMenu() {
           className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-ink"
         >
           <CloudIcon />
-          <span>Save progress</span>
+          {/* under 400 px only "Save" shows (the full name stays for screen readers), so the header fits a 320 px phone */}
+          <span>
+            Save<span className="max-[399px]:sr-only"> progress</span>
+          </span>
         </button>
       )}
       {/* stays mounted across the sign-in switch so it can close itself and confirm */}
@@ -116,7 +123,7 @@ function UserMenu({ account, status, triggerRef, onSignedOut }: UserMenuProps) {
   }
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className="relative flex min-w-0">
       <button
         ref={triggerRef}
         type="button"
@@ -130,7 +137,7 @@ function UserMenu({ account, status, triggerRef, onSignedOut }: UserMenuProps) {
             setOpen(true)
           }
         }}
-        className="inline-flex min-h-11 max-w-[11rem] items-center gap-2 rounded-xl border border-line bg-surface py-1 pr-2 pl-1 text-sm font-semibold text-ink transition-colors hover:border-line-strong hover:bg-surface-2 sm:max-w-[14rem]"
+        className="inline-flex min-h-11 min-w-0 max-w-[11rem] items-center gap-2 rounded-xl border border-line bg-surface py-1 pr-2 pl-1 text-sm font-semibold text-ink transition-colors hover:border-line-strong hover:bg-surface-2 sm:max-w-[14rem]"
       >
         <span aria-hidden="true" className="relative grid size-8 shrink-0 place-items-center rounded-lg bg-brand-100 font-display text-sm text-brand-ink">
           {initial(account.username)}
@@ -158,6 +165,10 @@ function UserMenu({ account, status, triggerRef, onSignedOut }: UserMenuProps) {
             <Link role="menuitem" to="/account" onClick={() => close(false)} className={menuItemClass}>
               <UserIcon className="text-muted" />
               Account
+            </Link>
+            <Link role="menuitem" to="/settings" onClick={() => close(false)} className={menuItemClass}>
+              <CogIcon className="text-muted" />
+              Settings
             </Link>
             <button role="menuitem" type="button" onClick={onSignOut} disabled={signingOut} className={cx(menuItemClass, 'w-full')}>
               <LogOutIcon className="text-muted" />

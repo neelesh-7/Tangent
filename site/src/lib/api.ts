@@ -150,6 +150,18 @@ export const api = {
     return { state: isRecord(r.data) ? (r.data.state ?? null) : null, version: versionFrom(r) }
   },
 
+  /**
+   * Change the signed-in account's password (server/auth.ts):
+   * POST /api/auth/password { current, next } → 200 { ok: true, account } and a fresh session
+   * cookie (every other session of the account is signed out);
+   * 403 { error: 'bad_credentials' } (current password wrong), 400 { error: 'weak_password' },
+   * 401 { error: 'unauthenticated' } (no session), 429 { error: 'rate_limited' }.
+   * An older server without the route answers 404 (ApiError code 'http_404' or 'not_found').
+   */
+  async changePassword(current: string, next: string): Promise<void> {
+    ensureOk(await send('POST', '/api/auth/password', { current, next }))
+  },
+
   /** Uploads `state` if the server is still at `baseVersion`; otherwise returns the server's copy. */
   async putProgress(state: unknown, baseVersion: number): Promise<PutProgressResult> {
     const r = await send('PUT', '/api/progress', { state, baseVersion })

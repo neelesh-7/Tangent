@@ -1,6 +1,8 @@
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { ABOUT_LINE, CONTACT, DEFAULT_COURSE_SLUG, DISCLAIMER, REGION_LINE, SITE_NAME } from '../../config'
-import { courses } from '../../content'
+import { courses, getCourse } from '../../content'
+import { paths } from '../course/courseHelpers'
+import { ReportButton } from '../feedback/ReportButton'
 import { Badge } from '../ui/Badge'
 import { Logo } from '../ui/Logo'
 import { Container } from './Container'
@@ -11,6 +13,8 @@ const headingClass = 'flex items-center gap-2 text-xs font-bold uppercase tracki
 
 export function SiteFooter() {
   const university = courses.filter((c) => c.category === 'university')
+  const flagship = getCourse(DEFAULT_COURSE_SLUG)
+  const { pathname } = useLocation()
   return (
     <footer data-print-hide className="mt-20 border-t border-line bg-surface">
       <Container size="wide" className="grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
@@ -25,11 +29,13 @@ export function SiteFooter() {
         <nav aria-label="Learn">
           <h2 className={headingClass}>Learn</h2>
           <ul className="mt-3">
-            <li>
-              <Link className={linkClass} to={`/course/${DEFAULT_COURSE_SLUG}`}>
-                Calculus &amp; Vectors (MCV4U)
-              </Link>
-            </li>
+            {flagship ? (
+              <li>
+                <Link className={linkClass} to={paths.course(flagship)}>
+                  {flagship.title} ({flagship.code})
+                </Link>
+              </li>
+            ) : null}
             <li>
               <Link className={linkClass} to="/courses">
                 All courses
@@ -45,6 +51,11 @@ export function SiteFooter() {
                 My progress
               </Link>
             </li>
+            <li>
+              <Link className={linkClass} to={paths.search()}>
+                Search
+              </Link>
+            </li>
           </ul>
         </nav>
 
@@ -57,10 +68,20 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
-              <a className={linkClass} href={`mailto:${CONTACT.email}`}>
-                {CONTACT.label}
-              </a>
+              <Link className={linkClass} to={paths.settings()}>
+                Settings
+              </Link>
             </li>
+            <li>
+              <ReportButton context={{ kind: 'site', path: pathname }} variant="link" className={linkClass} />
+            </li>
+            {CONTACT.email ? (
+              <li>
+                <a className={linkClass} href={`mailto:${CONTACT.email}`}>
+                  {CONTACT.label}
+                </a>
+              </li>
+            ) : null}
           </ul>
           <p className="mt-3 max-w-60 text-xs leading-relaxed text-muted">
             No sign-up needed. Your progress is saved in this browser automatically.

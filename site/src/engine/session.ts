@@ -1,7 +1,9 @@
 /**
- * Session builders: practice sets, quizzes and the personalised review set
- * (see "Sessions" in docs/ARCHITECTURE.md). All refs get fresh seeds; pass
- * `{ rng }` to make a build deterministic (tests, previews).
+ * Session builders: practice sets, sectioned (Ontario-style) test layouts and
+ * the personalised review set (see "Sessions" in docs/ARCHITECTURE.md). Unit
+ * tests, the course exam, skill practice and mastery challenges live in
+ * ./assessments.ts and reuse the helpers exported here. All refs get fresh
+ * seeds; pass `{ rng }` to make a build deterministic (tests, previews).
  */
 import { getLesson, getSkill } from '../content/index'
 import type { Lesson, SetItem } from '../content/types'
@@ -17,13 +19,13 @@ export interface BuildOptions {
   rng?: Rng
 }
 
-type SeedSource = () => number
+export type SeedSource = () => number
 
-function seedSource(rng: Rng | undefined): SeedSource {
+export function seedSource(rng: Rng | undefined): SeedSource {
   return rng ? () => rng.int(0, 0xffff_ffff) : randomSeed
 }
 
-const clampDifficulty = (d: number): Difficulty => (d <= 1 ? 1 : d >= 3 ? 3 : 2)
+export const clampDifficulty = (d: number): Difficulty => (d <= 1 ? 1 : d >= 3 ? 3 : 2)
 
 /** Spread `count` problems over difficulties 1→3: 4 → [1, 1, 2, 3], 3 → [1, 2, 3], 1 → [1]. */
 export function rampDifficulties(count: number): Difficulty[] {
@@ -40,7 +42,7 @@ const functionOf = (p: Problem): string | undefined => (typeof p.meta?.f === 'st
  * (small parameter spaces can repeat by chance) and, when skills say which
  * function a problem is about (`meta.f`), no function is used twice.
  */
-class RefFactory {
+export class RefFactory {
   private readonly seen = new Set<string>()
   private readonly seenF = new Set<string>()
   private readonly seeds: SeedSource
@@ -131,7 +133,7 @@ export function estimateMinutes(refs: readonly ProblemRef[]): number {
   return seconds / 60
 }
 
-function estSecondsFor(skillId: string, difficulty: Difficulty): number {
+export function estSecondsFor(skillId: string, difficulty: Difficulty): number {
   return tryGenerateProblem({ skillId, seed: 1, difficulty })?.estSeconds ?? DEFAULT_EST_SECONDS
 }
 
@@ -191,7 +193,7 @@ export function buildPracticeSet(lesson: Lesson, opts: BuildOptions = {}): Probl
  * that is possible): each next skill is drawn weighted by how many it has left,
  * except a skill that must go now to stay spreadable.
  */
-function shuffleSpread<T extends { skillId: string }>(items: readonly T[], rng: Rng): T[] {
+export function shuffleSpread<T extends { skillId: string }>(items: readonly T[], rng: Rng): T[] {
   const queues = new Map<string, T[]>()
   for (const item of rng.shuffle(items)) queues.set(item.skillId, [...(queues.get(item.skillId) ?? []), item])
   const out: T[] = []
@@ -225,24 +227,37 @@ export function quizSectionOf(problem: Pick<Problem, 'category'> | null | undefi
   return c === 'APP' || c === 'TH' || c === 'COM' ? c : 'KU'
 }
 
+/** One line of a sectioned test: a skill at a difficulty, optionally aimed at a misconception. */
+export interface TestSlot {
+  skillId: string
+  difficulty: Difficulty
+  targetMisconception?: string
+}
+
 /**
- * Timed quiz from lesson.quiz, laid out like an Ontario unit test: authored
- * counts, grouped into sections K/U → Application → Thinking → Communication
- * (by each generated problem's `category`; uncategorised items go into K/U),
- * random order within a section (skills spread out), fresh seeds every attempt.
+ * Builds refs for the given slots (fresh seeds, no two identical stems, no
+ * function reused across skills) and lays them out like an Ontario test:
+ * sections K/U → Application → Thinking → Communication (by each generated
+ * problem's `category`; uncategorised items go into K/U), random order inside
+ * a section with the same skill never twice in a row when that can be avoided.
+ * Slots whose skill is unknown are skipped.
  */
-export function buildQuiz(lesson: Lesson, opts: BuildOptions = {}): ProblemRef[] {
-  const spec = lesson.quiz
-  if (!spec) return []
+export function buildSectionedTest(slots: readonly TestSlot[], opts: BuildOptions = {}): ProblemRef[] {
   const rng = opts.rng ?? createRng(randomSeed())
   const factory = new RefFactory(seedSource(rng))
   const sections = new Map<AchievementCategory, ProblemRef[]>()
-  for (const s of slotsFor(knownItems(spec.items))) {
-    const { ref, problem } = factory.makeWithProblem(s.skillId, s.difficulty)
+  for (const s of slots) {
+    if (!getSkill(s.skillId)) continue
+    const { ref, problem } = factory.makeWithProblem(s.skillId, s.difficulty, s.targetMisconception)
     const section = quizSectionOf(problem)
     sections.set(section, [...(sections.get(section) ?? []), ref])
   }
   return QUIZ_SECTION_ORDER.flatMap((section) => shuffleSpread(sections.get(section) ?? [], rng))
+}
+
+/** Expands authored set items into test slots (a fixed difficulty, or an easy → hard ramp). */
+export function slotsFromItems(items: readonly SetItem[]): TestSlot[] {
+  return slotsFor(knownItems(items)).map(({ skillId, difficulty }) => ({ skillId, difficulty }))
 }
 
 // ---------------------------------------------------------------------------

@@ -159,7 +159,7 @@ export interface Problem {
   /** shared setup text above the parts (markdown) */
   stem: string
   parts: ProblemPart[]
-  /** optional nudge shown on request in practice mode (never in quizzes) */
+  /** optional nudge shown on request in practice mode (never in timed unit tests or the exam) */
   hint?: string
   figure?: FigureSpec
   /** "Rewatch how this is done" link into the lesson video */
@@ -169,10 +169,10 @@ export interface Problem {
   /**
    * Ontario achievement-chart category this item assesses (Growing Success):
    * KU = Knowledge/Understanding, APP = Application, TH = Thinking,
-   * COM = Communication. Quizzes are sectioned and scored by category.
+   * COM = Communication. Unit tests and the exam are sectioned and scored by category.
    */
   category?: AchievementCategory
-  /** marks for this item on a quiz, shown as [3]; default = number of parts */
+  /** marks for this item on a unit test or the exam, shown as [3]; default = number of parts */
   marks?: number
   /**
    * Machine-readable facts for offline verification (never shown to students),

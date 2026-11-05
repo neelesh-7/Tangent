@@ -1,13 +1,17 @@
-/** Dev-only: renders the quiz / practice / worksheet / review screens on the categorised fixture lesson, with an answer key. */
-import { useEffect, useState } from 'react'
+/** Dev-only: renders the unit test / practice / worksheet / review screens on the categorised fixture lesson, with an answer key. */
+import { useCallback, useEffect, useState } from 'react'
 import { answerToLatex, buildPracticeSet, type ProblemRef } from '../../../engine/api'
+import { buildUnitTest, unitTestBlueprint } from '../../../engine/assessments'
 import { getProgress, replaceProgress, resetProgress } from '../../../lib/progress/store'
-import { QuizScreen } from '../../../pages/QuizPage'
+import { AssessmentIntro } from '../../assessment/AssessmentIntro'
+import { timedRules } from '../../assessment/copy'
+import { assessmentKeys } from '../../assessment/storage'
+import { TimedAssessment } from '../../assessment/TimedAssessment'
 import { ReviewScreen } from '../../../pages/ReviewPage'
 import { Worksheet } from '../../../pages/WorksheetPage'
 import { Tex } from '../../math/MathText'
 import { Button } from '../../ui/Button'
-import { FIXTURE_LESSON_ID, ontarioFixtureLocation, ontarioFixtureSkills } from '../__fixtures__/ontarioQuiz'
+import { FIXTURE_LESSON_ID, ontarioFixtureCourse, ontarioFixtureLocation, ontarioFixtureSkills, ontarioFixtureUnit } from '../__fixtures__/ontarioQuiz'
 import { itemMarks, sectionOf } from '../ontario'
 import { PracticeRunner } from '../PracticeRunner'
 import { generateEntries } from '../problemSet'
@@ -36,13 +40,16 @@ function AnswerKey({ refs }: { refs: ProblemRef[] }) {
   )
 }
 
-/** Answer key for the quiz saved in localStorage (polled; dev only). */
-function QuizKey() {
+const TEST_KEY = assessmentKeys.unitTest(ontarioFixtureUnit.id)
+
+/** Answer key for the test saved in storage (polled; dev only). */
+function TestKey() {
   const [refs, setRefs] = useState<ProblemRef[]>([])
   useEffect(() => {
     const read = () => {
       try {
-        const raw = window.localStorage.getItem(`tangent.quiz.v1.${FIXTURE_LESSON_ID}`) ?? window.sessionStorage.getItem(`tangent.quiz.v1.${FIXTURE_LESSON_ID}`)
+        const k = `tangent.assessment.v1.${TEST_KEY}`
+        const raw = window.localStorage.getItem(k) ?? window.sessionStorage.getItem(k)
         const next = raw ? ((JSON.parse(raw) as { refs: ProblemRef[] }).refs ?? []) : []
         setRefs((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
       } catch {
@@ -54,6 +61,42 @@ function QuizKey() {
     return () => window.clearInterval(id)
   }, [])
   return refs.length ? <AnswerKey refs={refs} /> : null
+}
+
+function TestView() {
+  const build = useCallback(() => buildUnitTest(ontarioFixtureUnit), [])
+  const fixtureMinutes = unitTestBlueprint(ontarioFixtureUnit).minutes
+  return (
+    <>
+      <TimedAssessment
+        storageKey={TEST_KEY}
+        mode="unit-test"
+        scope={{ kind: 'unit', id: ontarioFixtureUnit.id }}
+        build={build}
+        minutes={fixtureMinutes}
+        noun="test"
+        label={`Unit ${ontarioFixtureUnit.number} test`}
+        title={ontarioFixtureUnit.title}
+        course={ontarioFixtureCourse}
+        back={{ to: '/', label: 'Back' }}
+        renderIntro={({ draft, minutes, marks, onStart, startError, notice }) => (
+          <AssessmentIntro
+            eyebrow={`Unit ${ontarioFixtureUnit.number} test (fixture)`}
+            title={ontarioFixtureUnit.title}
+            notice={notice}
+            questions={draft.length}
+            marks={marks}
+            minutes={minutes}
+            rules={timedRules('test')}
+            startLabel="Start unit test"
+            onStart={onStart}
+            error={startError}
+          />
+        )}
+      />
+      <TestKey />
+    </>
+  )
 }
 
 function PracticeView() {
@@ -98,7 +141,7 @@ export function OntarioHarness({ view }: { view: string }) {
     <div className="min-h-dvh bg-canvas pb-24" style={{ ['--app-header-h' as string]: '0px' }}>
       <div className="mx-auto w-full max-w-[760px] px-4 pb-10 pt-5 sm:px-6 sm:pt-8">
         <div className="mb-4 flex flex-wrap gap-2" data-print-hide>
-          {['quiz', 'practice', 'worksheet', 'review'].map((v) => (
+          {['test', 'practice', 'worksheet', 'review'].map((v) => (
             <Button key={v} size="sm" variant={v === view ? 'primary' : 'secondary'} href={`?view=${v}`}>
               {v}
             </Button>
@@ -113,7 +156,7 @@ export function OntarioHarness({ view }: { view: string }) {
             variant="ghost"
             onClick={() => {
               resetProgress()
-              window.localStorage.removeItem(`tangent.quiz.v1.${FIXTURE_LESSON_ID}`)
+              window.localStorage.removeItem(`tangent.assessment.v1.${TEST_KEY}`)
               window.sessionStorage.clear()
               window.location.reload()
             }}
@@ -121,11 +164,8 @@ export function OntarioHarness({ view }: { view: string }) {
             Reset all
           </Button>
         </div>
-        {view === 'quiz' ? (
-          <>
-            <QuizScreen loc={loc} />
-            <QuizKey />
-          </>
+        {view === 'test' ? (
+          <TestView />
         ) : view === 'practice' ? (
           <PracticeView />
         ) : (

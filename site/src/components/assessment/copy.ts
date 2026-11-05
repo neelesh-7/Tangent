@@ -1,0 +1,69 @@
+/** Copy shared by the unit test and exam screens (Canadian spelling, neutral tone). */
+
+export function timedRules(noun: 'test' | 'exam'): string[] {
+  return [
+    'Each question shows its marks in brackets, e.g. [3]. A question with several parts earns marks for the parts you get right.',
+    `No feedback until you hand it in. Then you’ll see your marks, your level in each category, every answer, why it was wrong and how to do it.`,
+    'Move between questions and change your answers any time. Flag a question to come back to it.',
+    `The timer keeps running even if you close this tab. When it reaches zero, your ${noun} is handed in automatically.`,
+    'Questions are new every time.',
+  ]
+}
+
+/**
+ * The class's calculator policy by unit (docs/curriculum/TEST_FORMAT.md §2.1): no calculator
+ * for Units 1, 2, 3 and 5.5; a calculator for Units 4 (Optimization) and 5 (Curve Sketching).
+ * Units not listed (vectors) have no stated policy yet, so they add no line.
+ */
+const NO_CALCULATOR_UNITS: ReadonlySet<number> = new Set([1, 2, 3, 5.5])
+const CALCULATOR_UNITS: ReadonlySet<number> = new Set([4, 5])
+
+const unitList = (units: readonly number[]) => {
+  const names = units.map((n) => `Unit ${n}`)
+  return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
+/** The calculator line for a test or exam over these units, or null when the class has no stated policy for them. */
+export function calculatorRule(unitNumbers: readonly number[], noun: 'test' | 'exam'): string | null {
+  const known = unitNumbers.filter((n) => NO_CALCULATOR_UNITS.has(n) || CALCULATOR_UNITS.has(n))
+  if (known.length === 0) return null
+  const allowed = known.filter((n) => CALCULATOR_UNITS.has(n))
+  if (allowed.length === 0) return noun === 'exam' && known.length > 1 ? 'No calculator, as on the class’s tests for these units.' : 'No calculator, as on the class’s test for this unit.'
+  if (allowed.length === known.length) return 'Calculator allowed, as on the class’s tests.'
+  return `Calculator allowed only on the ${unitList(allowed)} part${allowed.length === 1 ? '' : 's'}; none on the others.`
+}
+
+/** The exam's conventions (Ontario exam style), with the calculator line for the units it covers. */
+export function examConventions(unitNumbers: readonly number[]): string[] {
+  const calc = calculatorRule(unitNumbers, 'exam')
+  return [
+    ...(calc ? [calc] : []),
+    'Work on paper, then type your final answer.',
+    'Give exact values unless a question asks you to round.',
+    'One sitting: there is no pause.',
+  ]
+}
+
+/** "Covers the 3 lessons that are recorded" / "Covers all 4 lessons in this unit". */
+export function coverageHeading(ready: number, total: number, where: 'unit' | 'course'): string {
+  if (ready >= total) return ready === 1 ? `Covers the 1 lesson in this ${where}` : `Covers all ${ready} lessons in this ${where}`
+  return ready === 1 ? 'Covers the 1 lesson that’s recorded so far' : `Covers the ${ready} lessons that are recorded so far`
+}
+
+/**
+ * A note when the derived limit differs from the target (coverage beats the clock).
+ * `onePerSkill`: the questions are one per skill with nothing extra, so coverage alone set the length.
+ */
+export function timeNote(minutes: number, target: number, noun: 'test' | 'exam', partial: boolean, onePerSkill: boolean): string | null {
+  if (minutes >= target + 5 && onePerSkill) return `This ${noun} runs ${minutes} min instead of the usual ${target} so that every skill gets at least one question.`
+  if (minutes <= target - 5 && partial) return `Shorter than the usual ${target} min because only some lessons are recorded so far.`
+  return null
+}
+
+export function shortDate(ts: number): string {
+  try {
+    return new Date(ts).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })
+  } catch {
+    return ''
+  }
+}

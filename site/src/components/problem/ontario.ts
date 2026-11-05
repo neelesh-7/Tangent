@@ -1,5 +1,5 @@
 /**
- * Ontario-test conventions for quizzes and worksheets: achievement-chart
+ * Ontario-test conventions for unit tests, the exam and worksheets: achievement-chart
  * sections, bracketed marks, partial marks and the provincial levels
  * (Growing Success: R < 50, Level 1 50–59, Level 2 60–69, Level 3 70–79,
  * Level 4 80–100; Level 3 is the provincial standard).
@@ -7,7 +7,7 @@
 import type { AchievementCategory, Problem, ProblemResult } from '../../engine/types'
 import type { CategoryMarks, QuizMarks } from '../../lib/progress/types'
 
-/** Section order on an Ontario test (matches buildQuiz in src/engine/session.ts). */
+/** Section order on an Ontario test (matches buildSectionedTest in src/engine/session.ts). */
 export const SECTION_ORDER: readonly AchievementCategory[] = ['KU', 'APP', 'TH', 'COM']
 
 export const CATEGORY_LABEL: Record<AchievementCategory, string> = {
@@ -49,7 +49,7 @@ export function awardedMarks(problem: Pick<Problem, 'marks' | 'parts'>, result: 
   return Math.max(0, Math.min(possible - 1, Math.floor((possible * right) / parts)))
 }
 
-/** Overall and per-category marks for a finished quiz (problems and results in quiz order). */
+/** Overall and per-category marks for a finished test (problems and results in test order). */
 export function computeQuizMarks(problems: readonly Pick<Problem, 'marks' | 'parts' | 'category'>[], results: readonly (ProblemResult | null | undefined)[]): QuizMarks {
   const byCategory: Partial<Record<AchievementCategory, CategoryMarks>> = {}
   let earned = 0
@@ -110,7 +110,7 @@ export interface Section {
   marks: number
 }
 
-/** Item indices grouped by section, sections in SECTION_ORDER (quiz/worksheet items are already in that order). */
+/** Item indices grouped by section, sections in SECTION_ORDER (test/worksheet items are already in that order). */
 export function groupSections(problems: readonly Pick<Problem, 'marks' | 'parts' | 'category'>[]): Section[] {
   const by = new Map<AchievementCategory, Section>()
   problems.forEach((p, i) => {

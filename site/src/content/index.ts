@@ -79,7 +79,12 @@ export function lessonPath(lessonId: string): string {
 }
 
 export function getSkill(skillId: string): Skill | undefined {
-  return skills[skillId]
+  return Object.hasOwn(skills, skillId) ? skills[skillId] : undefined
+}
+
+/** Tests only (src/test-setup.ts): add fixture skills, e.g. the demo lesson's, to the registry. */
+export function registerTestSkills(list: readonly Skill[]): void {
+  for (const s of list) skills[s.id] = s
 }
 
 export function allLessons(): LessonLocation[] {

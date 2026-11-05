@@ -12,11 +12,12 @@ import cookieParser from 'cookie-parser'
 import { existsSync, realpathSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createAuth } from './auth.ts'
+import { DEFAULT_SIGNUP_GLOBAL_LIMIT, createAuth } from './auth.ts'
 import { contentSecurityPolicy, parseOrigins } from './csp.ts'
 import { openDb } from './db.ts'
 import { apiNotFound, csrfGuard, errorHandler, noStore, securityHeaders, sendError } from './http.ts'
 import { createProgressRouter } from './progress.ts'
+import { ADMIN_TOKEN_MIN_LENGTH, DEFAULT_REPORTS_GLOBAL_LIMIT, DEFAULT_REPORTS_LIMIT, createReports } from './reports.ts'
 import { mediaHandler, spaRouter } from './static.ts'
 
 export type TrustProxy = boolean | number | string
@@ -32,8 +33,19 @@ export interface CreateAppOptions {
   trustProxy?: TrustProxy
   /** Successful sign-ups allowed per IP per hour. Default: env SIGNUP_LIMIT_PER_HOUR or 300 (a whole school shares one IP). */
   signupLimitPerHour?: number
+  /** Successful sign-ups allowed per hour from all IPs together. Default: env SIGNUP_GLOBAL_LIMIT_PER_HOUR or 1000. */
+  signupGlobalLimitPerHour?: number
   /** Extra origins allowed for video/images in the CSP (e.g. a media CDN). Default: env CSP_MEDIA_ORIGINS. */
   cspMediaOrigins?: string[]
+  /** Reports ("Report a mistake") accepted per IP per hour. Default: env REPORTS_LIMIT_PER_HOUR or 20. */
+  reportsLimitPerHour?: number
+  /** Reports accepted per hour from all IPs together. Default: env REPORTS_GLOBAL_LIMIT_PER_HOUR or 2000. */
+  reportsGlobalLimitPerHour?: number
+  /**
+   * Enables the read-only GET /api/reports admin view for requests sending it as `x-admin-token`.
+   * Default: env ADMIN_TOKEN. Unset (or shorter than 16 characters) keeps the view off.
+   */
+  adminToken?: string
   /** Where unexpected (500) errors are reported. Default: console.error. */
   logError?: (err: unknown) => void
 }
@@ -85,6 +97,20 @@ export function createApp(opts: CreateAppOptions): TangentApp {
     db,
     secureCookies: opts.secureCookies ?? opts.prod,
     signupLimitPerHour: opts.signupLimitPerHour ?? parsePositiveInt(process.env.SIGNUP_LIMIT_PER_HOUR, DEFAULT_SIGNUP_LIMIT),
+    signupGlobalLimitPerHour: opts.signupGlobalLimitPerHour ?? parsePositiveInt(process.env.SIGNUP_GLOBAL_LIMIT_PER_HOUR, DEFAULT_SIGNUP_GLOBAL_LIMIT),
+  })
+
+  const adminToken = opts.adminToken ?? process.env.ADMIN_TOKEN?.trim()
+  if (adminToken && adminToken.length < ADMIN_TOKEN_MIN_LENGTH) {
+    console.warn(`[tangent] ADMIN_TOKEN is shorter than ${ADMIN_TOKEN_MIN_LENGTH} characters; the reports admin view stays off`)
+  }
+  const reports = createReports({
+    db,
+    auth,
+    limitPerHour: opts.reportsLimitPerHour ?? parsePositiveInt(process.env.REPORTS_LIMIT_PER_HOUR, DEFAULT_REPORTS_LIMIT),
+    globalLimitPerHour:
+      opts.reportsGlobalLimitPerHour ?? parsePositiveInt(process.env.REPORTS_GLOBAL_LIMIT_PER_HOUR, DEFAULT_REPORTS_GLOBAL_LIMIT),
+    adminToken,
   })
 
   const app = express()
@@ -109,6 +135,7 @@ export function createApp(opts: CreateAppOptions): TangentApp {
   api.use(auth.session)
   api.use(auth.router)
   api.use('/progress', createProgressRouter(db, auth))
+  api.use('/reports', reports.router)
   api.use(apiNotFound)
   app.use('/api', api)
 
@@ -124,6 +151,7 @@ export function createApp(opts: CreateAppOptions): TangentApp {
       closed = true
       clearInterval(purgeTimer)
       auth.dispose()
+      reports.dispose()
       db.close()
     },
   })

@@ -24,5 +24,7 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'server/**/*.test.ts'],
     environment: 'node',
+    // registers the demo-lesson fixture skills (not part of the app's registry)
+    setupFiles: ['src/test-setup.ts'],
   },
 })

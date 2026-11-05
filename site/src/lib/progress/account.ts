@@ -6,7 +6,7 @@
  * The engine lives in ./sync.ts (network policy documented there).
  */
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
-import { getAccountSnapshot, signIn, signOut, signUp, startAccountSync, subscribeAccount, syncNow } from './sync'
+import { changePassword, getAccountSnapshot, signIn, signOut, signUp, startAccountSync, subscribeAccount, syncNow } from './sync'
 import type { Account, SyncStatus } from './types'
 
 export { AccountError, MIN_PASSWORD_LENGTH, USERNAME_PATTERN, checkPassword, checkUsername, friendlyMessage } from './accountErrors'
@@ -26,6 +26,8 @@ export interface AccountApi {
   ready: boolean
   /** pull + merge + push now */
   syncNow(): Promise<void>
+  /** Change the password (signed in only). Throws AccountError (field 'current' or 'password'). */
+  changePassword(current: string, next: string): Promise<void>
 }
 
 export function useAccount(): AccountApi {
@@ -43,6 +45,7 @@ export function useAccount(): AccountApi {
       signIn,
       signOut,
       syncNow,
+      changePassword,
     }),
     [snap],
   )

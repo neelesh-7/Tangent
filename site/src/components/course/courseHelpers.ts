@@ -11,7 +11,7 @@ export function lessonState(lesson: Lesson, status: LessonStatus | null): Lesson
   if (lesson.status !== 'ready') return 'coming-soon'
   if (!status) return 'not-started'
   if (status.level === 'proficient' || status.level === 'mastered') return 'complete'
-  if (status.videoPct > 0 || status.practiceBest !== null || status.quizAttempts > 0 || status.level !== 'not-started') {
+  if (status.videoPct > 0 || status.practiceBest !== null || status.level !== 'not-started') {
     return 'in-progress'
   }
   return 'not-started'
@@ -26,7 +26,7 @@ export function safeLessonStatus(state: ProgressState, lesson: Lesson): LessonSt
   return lesson.status === 'ready' ? lessonStatus(state, lesson) : null
 }
 
-/** True once the learner has watched, practised or quizzed anything. */
+/** True once the learner has watched or practised anything. */
 export function hasAnyProgress(state: ProgressState): boolean {
   return state.attempts.length > 0 || state.sessions.length > 0 || Object.keys(state.videos).length > 0
 }
@@ -48,6 +48,21 @@ export function allLessonsOf(course: Course): Lesson[] {
 export function lessonCounts(course: Course | Unit): { total: number; ready: number } {
   const lessons = 'units' in course ? allLessonsOf(course) : course.lessons
   return { total: lessons.length, ready: lessons.filter((l) => l.status === 'ready').length }
+}
+
+/** "Unit 5.5" (the class numbers the trig unit 5.5). */
+export function unitLabel(unit: Unit): string {
+  return `Unit ${unit.number}`
+}
+
+/** "Unit 1: Derivatives". */
+export function unitHeading(unit: Unit): string {
+  return `${unitLabel(unit)}: ${unit.title}`
+}
+
+/** Units 6–9 have no lessons in the outline yet: shown as "Coming later". */
+export function isComingLater(unit: Unit): boolean {
+  return unit.lessons.length === 0
 }
 
 /** "1.3" — unit number + position in the unit. */
@@ -88,7 +103,6 @@ export const paths = {
   unit: (course: Course, unit: Unit) => `/course/${course.slug}/${unit.slug}`,
   lesson: (course: Course, unit: Unit, lesson: Lesson) => `/course/${course.slug}/${unit.slug}/${lesson.slug}`,
   practice: (lessonId: string) => `/practice/${encodeURIComponent(lessonId)}`,
-  quiz: (lessonId: string) => `/quiz/${encodeURIComponent(lessonId)}`,
   review: (lessonId?: string) => (lessonId ? `/review?lessonId=${encodeURIComponent(lessonId)}` : '/review'),
   worksheet: (lessonId: string) => `/worksheet/${encodeURIComponent(lessonId)}`,
   unitTest: (unitId: string, untimed = false) => `/test/${encodeURIComponent(unitId)}${untimed ? '?mode=untimed' : ''}`,

@@ -8,11 +8,13 @@ import { cx } from '../ui/cx'
 import { ArrowLeftIcon, ArrowRightIcon, PencilIcon, PlayIcon, StopwatchIcon } from '../ui/Icon'
 import { adjacentReadyLessons, formatClock, lessonNumber, paths, unitOf } from './courseHelpers'
 import { LessonBreadcrumb } from './LessonBreadcrumb'
+import { EXTENSION_HINT, ExtensionBadge } from './LessonRow'
 
 /**
- * A lesson that isn't recorded yet: a friendly "Recording coming soon"
- * placeholder, what the lesson will cover, and the nearest lessons that are
- * ready now (coming-soon lessons are skipped).
+ * A lesson that isn't recorded yet: "Video coming soon", what the lesson will
+ * cover (and an Extension tag when it goes beyond the Ontario expectations),
+ * and the nearest lessons that are ready now (coming-soon lessons are
+ * skipped). No practice, notes or worksheet until the video exists.
  */
 export function ComingSoonLesson({ course, unit, lesson }: { course: Course; unit: Unit; lesson: Lesson }) {
   const { prev, next } = adjacentReadyLessons(course, lesson.id)
@@ -27,10 +29,12 @@ export function ComingSoonLesson({ course, unit, lesson }: { course: Course; uni
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <p className="text-xs font-bold uppercase tracking-[0.12em] text-accent-ink">Lesson {lessonNumber(unit, lesson)}</p>
         <Badge tone="outline" size="sm">
-          Coming soon
+          Video coming soon
         </Badge>
+        {lesson.extension ? <ExtensionBadge /> : null}
       </div>
       <h1 className="mt-1.5 text-3xl font-extrabold leading-[1.08] text-ink sm:text-4xl">{lesson.title}</h1>
+      {lesson.extension ? <p className="mt-2 text-sm text-muted">Extension: {EXTENSION_HINT.charAt(0).toLowerCase() + EXTENSION_HINT.slice(1)}.</p> : null}
 
       <div className="mt-6 overflow-hidden rounded-card border border-line bg-surface shadow-card">
         {/* where the video will be */}
@@ -41,7 +45,7 @@ export function ComingSoonLesson({ course, unit, lesson }: { course: Course; uni
               <CameraIcon />
               <span aria-hidden="true" className="absolute right-2 top-2 size-2 rounded-full bg-danger motion-safe:animate-pulse" />
             </span>
-            <p className="mt-3 font-display text-xl font-bold text-ink sm:text-2xl">Recording coming soon</p>
+            <p className="mt-3 font-display text-xl font-bold text-ink sm:text-2xl">Video coming soon</p>
             <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-muted">
               We’re filming this lesson on the board, then writing practice questions that use the same steps.
             </p>
@@ -63,7 +67,7 @@ export function ComingSoonLesson({ course, unit, lesson }: { course: Course; uni
             <ul className="mt-3 space-y-2.5 text-sm text-ink">
               <Included icon={<PlayIcon size={15} />}>A short video lesson worked on the board</Included>
               <Included icon={<PencilIcon size={15} />}>Practice with instant feedback (about 20 min)</Included>
-              <Included icon={<StopwatchIcon size={15} />}>A timed quiz (about 20 min)</Included>
+              <Included icon={<StopwatchIcon size={15} />}>Questions on it in the Unit {unit.number} test</Included>
             </ul>
           </section>
         </div>

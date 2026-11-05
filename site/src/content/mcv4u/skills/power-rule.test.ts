@@ -6,19 +6,20 @@
  *  - meta.answer is the derivative of meta.f (central differences) and meta.rewritten is f;
  *  - multi-part problems are internally consistent: the correct rewrite choice equals f,
  *    every rewrite distractor differs from f, every "=" line in the worked solution equals
- *    the function / derivative it claims to, slope → point → tangent line;
+ *    the function / derivative it claims to (∴ lines included), f'(a) chains;
  *  - error analysis shows genuinely wrong work, notation choices match their meaning;
- *  - the lesson's practice and quiz have the intended length and Ontario mark split, and
+ *  - every final answer ends on a ∴ line with positive exponents (class convention);
+ *  - the lesson's practice has the intended length, there is no lesson quiz, and
  *    every video link / callout lies inside the video.
  */
 import katex from 'katex'
 import { describe, expect, it } from 'vitest'
-import { checkPart } from '../../../engine/api'
+import { buildPracticeSet, checkPart, createRng, estimateMinutes } from '../../../engine/api'
 import { generateWith } from '../../../engine/generate'
 import { compileExpression, parseNumber, splitTopLevel } from '../../../engine/parse'
 import type { Difficulty, ExpressionAnswer, Problem, ProblemPart } from '../../../engine/types'
 import { powerRule as lesson } from '../lessons/power-rule'
-import { POWER_RULE_SKILL_IDS as S, powerRuleSkills } from './power-rule'
+import { POWER_RULE_SKILL_IDS as S, isBoardExample, powerRuleSkills } from './power-rule'
 
 const SEEDS = 200
 const STEP_SEEDS = 40
@@ -251,7 +252,7 @@ function stepsConsistent(p: Problem, part: ProblemPart, f: Fn, df: Fn, where: st
   let current: 'f' | 'df' | null = null
   for (const [i, st] of part.steps.entries()) {
     if (!st.math) continue
-    const m = st.math.trim()
+    const m = st.math.trim().replace(/^\\therefore\s*/, '')
     if (/^[fghy]'(\(x\))?\s*=/.test(m)) current = 'df'
     else if (/^([fgh]\(x\)|y)\s*=/.test(m)) current = 'f'
     else if (!m.startsWith('=')) continue // a sub-step such as \frac{6}{x^{2}} = 6x^{-2}
@@ -313,39 +314,49 @@ describe('power-rule skills: meta, checker and worked solutions agree', () => {
     }
   })
 
-  it(`${S.tangentSlope}: slope = f'(a), point = (a, f(a)), line consistent`, () => {
-    eachProblem(S.tangentSlope, SEEDS, (p, where) => {
+  it(`${S.derivativeAtPoint}: one part, the answer is f'(a), and no tangent line is asked for`, () => {
+    eachProblem(S.derivativeAtPoint, SEEDS, (p, where) => {
       const meta = p.meta ?? {}
       const f = fnOf(meta.f)
       const a = Number(meta.a)
-      const m = Number(meta.slope)
+      const m = Number(meta.value)
       expect(close(derivative(f)(a), m, 1e-5), `${where}: f'(a)`).toBe(true)
       expect(close(fnOf(meta.fprime)(a), m), `${where}: meta.fprime(a)`).toBe(true)
       expect(close(f(a), Number(meta.fa)), `${where}: f(a)`).toBe(true)
+      expect(p.parts.length, `${where}: one part`).toBe(1)
       const pa = partById(p, 'a')
       expect(pa.answer.kind === 'numeric' && close(pa.answer.value, m), `${where}: part a value`).toBe(true)
+      expect(JSON.stringify({ stem: p.stem, parts: p.parts, hint: p.hint }), `${where}: no tangent line`).not.toMatch(/tangent|y = mx/)
       metaAnswerMatches(p, where)
-      if (p.parts.length > 1) {
-        const line = fnOf(meta.answer)
-        expect(close(line(a), f(a)), `${where}: tangent passes through (a, f(a))`).toBe(true)
-        expect(close(line(a + 1) - line(a), m), `${where}: tangent slope`).toBe(true)
-        expect(close(Number(meta.intercept), line(0)), `${where}: intercept`).toBe(true)
-      }
-      // numeric chains in the steps: f'(a) = ... = m, f(a) = ... = f(a), b = ... = b
-      for (const part of p.parts) {
-        for (const st of part.steps) {
-          if (!st.math) continue
-          const segs = splitTopLevel(st.math, ['=']).map((s) => s.trim())
-          const head = segs[0] ?? ''
-          const want = head.startsWith("f'(") && head !== "f'(x)" ? m : head.startsWith('f(') && head !== 'f(x)' ? f(a) : head === 'b' ? Number(meta.intercept) : null
-          if (want === null) continue
-          for (const seg of segs.slice(1)) {
-            const r = parseNumber(seg)
-            expect(r.ok && close(r.value, want, 1e-9), `${where}: "${st.math}" segment "${seg}"`).toBe(true)
-          }
+      // numeric chains in the steps (∴ line included): f'(a) = ... = m
+      let chains = 0
+      for (const st of pa.steps) {
+        if (!st.math) continue
+        const segs = splitTopLevel(st.math.replace(/^\\therefore\s*/, ''), ['=']).map((s) => s.trim())
+        const head = segs[0] ?? ''
+        if (!(head.startsWith("f'(") && head !== "f'(x)")) continue
+        chains++
+        for (const seg of segs.slice(1)) {
+          const r = parseNumber(seg)
+          expect(r.ok && close(r.value, m, 1e-9), `${where}: "${st.math}" segment "${seg}"`).toBe(true)
         }
       }
+      expect(chains, `${where}: substitution line and ∴ line`).toBe(2)
+      expect(pa.steps[pa.steps.length - 1]?.math, where).toMatch(/^\\therefore f'\(-?\d+\) = /)
     })
+  }, 120_000)
+
+  it('every final derivative ends on a ∴ line with positive exponents', () => {
+    for (const id of [S.basicPolynomial, S.negativeExponents, S.roots, S.mixed, S.errorAnalysis]) {
+      eachProblem(id, 60, (p, where) => {
+        for (const part of p.parts) {
+          const last = part.steps[part.steps.length - 1]
+          // a ∴ line in maths, or (for "which statement" choices) a ∴ sentence
+          expect(last?.math ?? last?.text ?? '', `${where} part ${part.id}: ∴ line`).toMatch(/^\$?\\therefore/)
+          if (part.answer.kind === 'expression') expect(last?.math ?? '', `${where} part ${part.id}: positive exponents`).not.toMatch(/\^\{-/)
+        }
+      })
+    }
   }, 120_000)
 
   it(`${S.errorAnalysis}: the shown work is wrong, the fix is right`, () => {
@@ -396,6 +407,29 @@ describe('power-rule skills: meta, checker and worked solutions agree', () => {
       expect(sign?.label === 'Made the term negative', `${where}: rewrite-back-sign label for ${String(meta.expr)}`).toBe(!negative)
     })
   }, 120_000)
+})
+
+describe('power-rule skills: the video’s own board examples are never asked', () => {
+  const key = (f: string) => f.split(' + ').map((t) => t.trim()).sort().join(' + ')
+  const board = [
+    '(1)*x**3 + (-1)*x**2 + (1)*x**1', // Example 1
+    '(3)*x**2 + (5)*x**1 + (12)', // Example 2
+    '(6)/x**2 + (-4)/x**3', // Example 3
+    '(3)*sqrt(x) + (2)/sqrt(x)', // Example 4
+    '(9)*(x**4)**3 + (9)/root(x**2, 3) + (13)', // Example 5
+  ].map(key)
+
+  it('in any term order, at any difficulty', () => {
+    expect(isBoardExample([])).toBe(false)
+    for (const skill of powerRuleSkills) {
+      for (const difficulty of DIFFICULTIES) {
+        for (let seed = 1; seed <= 400; seed++) {
+          const f = String(generateWith(skill.id, seed, { difficulty }).meta?.f ?? '')
+          expect(board, `${skill.id} d=${difficulty} seed=${seed}`).not.toContain(key(f))
+        }
+      }
+    }
+  })
 })
 
 describe('power-rule skills: fidelity guards (verifier findings)', () => {
@@ -455,12 +489,12 @@ describe('power-rule skills: fidelity guards (verifier findings)', () => {
     }, 120)
   }, 120_000)
 
-  it(`${S.tangentSlope}: at least two terms and two-digit numbers`, () => {
+  it(`${S.derivativeAtPoint}: at least two terms and two-digit numbers`, () => {
     all((p, where) => {
-      if (p.skillId !== S.tangentSlope) return
+      if (p.skillId !== S.derivativeAtPoint) return
       const meta = p.meta ?? {}
       expect(String(meta.f), `${where}: ${String(meta.f)}`).toContain(' + ')
-      for (const k of ['fa', 'slope', 'intercept']) if (meta[k] !== undefined) expect(Math.abs(Number(meta[k])), `${where}: ${k}`).toBeLessThanOrEqual(100)
+      for (const k of ['fa', 'value']) if (meta[k] !== undefined) expect(Math.abs(Number(meta[k])), `${where}: ${k}`).toBeLessThanOrEqual(100)
     }, 200)
   }, 120_000)
 
@@ -491,7 +525,7 @@ describe('power-rule skills: problem metadata', () => {
       [S.negativeExponents]: 'KU',
       [S.roots]: 'KU',
       [S.mixed]: 'KU',
-      [S.tangentSlope]: 'APP',
+      [S.derivativeAtPoint]: 'APP',
       [S.errorAnalysis]: 'TH',
       [S.notation]: 'COM',
     }
@@ -522,7 +556,7 @@ describe('power-rule skills: problem metadata', () => {
   })
 })
 
-describe('power-rule lesson: practice, quiz and video', () => {
+describe('power-rule lesson: practice and video', () => {
   const secondsOf = (items: { skillId: string; count: number; difficulty?: Difficulty }[]) =>
     items.reduce((sum, it) => sum + it.count * generateWith(it.skillId, 1, { difficulty: it.difficulty ?? 2 }).estSeconds, 0)
 
@@ -534,27 +568,15 @@ describe('power-rule lesson: practice, quiz and video', () => {
     expect(lesson.practice?.targetMinutes).toBe(20)
   })
 
-  it('quiz is a ~20-mark mini unit test (35/25/20/20) that fits in 20 minutes', () => {
-    const items = lesson.quiz?.items ?? []
-    const marks: Record<string, number> = { KU: 0, APP: 0, TH: 0, COM: 0 }
+  it('practice builds land near 20 minutes, and there is no lesson quiz', () => {
     let total = 0
-    for (const it of items) {
-      for (let k = 0; k < it.count; k++) {
-        const p = generateWith(it.skillId, 100 + k, { difficulty: it.difficulty ?? 2 })
-        marks[p.category ?? 'KU'] = (marks[p.category ?? 'KU'] ?? 0) + (p.marks ?? p.parts.length)
-        total += p.marks ?? p.parts.length
-      }
-    }
-    expect(total).toBe(20)
-    expect(marks).toEqual({ KU: 7, APP: 5, TH: 4, COM: 4 })
-    const minutes = secondsOf(items) / 60
-    expect(minutes).toBeGreaterThanOrEqual(15)
-    expect(minutes).toBeLessThanOrEqual(17)
-    expect(lesson.quiz?.timeLimitMinutes).toBe(20)
-    // two items of one skill never share a difficulty (they would be near-duplicates)
-    const keys = items.map((it) => `${it.skillId}|${it.difficulty ?? 2}`)
-    expect(new Set(keys).size).toBe(keys.length)
-    for (const it of items) expect(it.count, it.skillId).toBe(1)
+    const builds = 40
+    for (let b = 0; b < builds; b++) total += estimateMinutes(buildPracticeSet(lesson, { rng: createRng(2000 + b) }))
+    const avg = total / builds
+    expect(avg).toBeGreaterThan(18)
+    expect(avg).toBeLessThan(22)
+    // owner decision: no lesson quizzes (unit tests and the course exam replace them)
+    expect('quiz' in lesson).toBe(false)
   })
 
   it('notes and callouts render with KaTeX', () => {

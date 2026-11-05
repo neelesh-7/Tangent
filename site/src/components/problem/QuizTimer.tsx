@@ -24,7 +24,7 @@ export function QuizTimer({ remainingSec, limitSec, className }: QuizTimerProps)
     for (const t of WARNINGS) {
       if (remainingSec <= t && remainingSec > 0 && !announced.current.has(t)) {
         announced.current.add(t)
-        setAnnouncement(t === 60 ? '1 minute left in the quiz.' : `${t / 60} minutes left in the quiz.`)
+        setAnnouncement(t === 60 ? '1 minute left.' : `${t / 60} minutes left.`)
       }
     }
   }, [remainingSec])

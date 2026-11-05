@@ -6,7 +6,7 @@ import { MathText, Tex } from '../math/MathText'
 import { formatDate, formatTime } from './format'
 import { ArrowRightIcon, ChevronDownIcon } from './icons'
 import { explainPart, matchesSnapshot, mistakeHeadline, regenerateProblem, solutionSteps } from './mistakeDetails'
-import { lessonTitle, reviewHref, skillTitle } from './names'
+import { lessonTitle, modeLabel, reviewHref, skillTitle } from './names'
 import { buttonClass, cardClass, cx } from './styles'
 
 export interface MistakeCardProps {
@@ -15,8 +15,6 @@ export interface MistakeCardProps {
   showLesson?: boolean
   defaultOpen?: boolean
 }
-
-const MODE_LABEL: Record<Attempt['mode'], string> = { practice: 'Practice', quiz: 'Quiz', review: 'Review', 'unit-test': 'Unit test', exam: 'Exam', challenge: 'Mastery challenge' }
 
 /** Choice answers are stored as their (markdown) label; everything else as LaTeX. */
 function Answer({ part, value }: { part: AttemptPart; value: string }) {
@@ -51,7 +49,7 @@ export function MistakeCard({ attempt, showLesson = true, defaultOpen = false }:
               {showLesson ? <> · {lessonTitle(attempt.lessonId)}</> : null}
             </span>
             <span className="mt-0.5 block font-sans text-xs font-normal tracking-normal text-faint">
-              {MODE_LABEL[attempt.mode]} · <time dateTime={new Date(attempt.ts).toISOString()}>{formatDate(attempt.ts)}, {formatTime(attempt.ts)}</time>
+              {modeLabel(attempt.mode)} · <time dateTime={new Date(attempt.ts).toISOString()}>{formatDate(attempt.ts)}, {formatTime(attempt.ts)}</time>
             </span>
           </span>
           <ChevronDownIcon className={cx('mt-1 text-muted transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
@@ -70,7 +68,7 @@ export function MistakeCard({ attempt, showLesson = true, defaultOpen = false }:
                     <MathText source={part.promptSnapshot} block className="min-w-0 flex-1" />
                   </div>
                 ) : null}
-                <dl className="grid gap-2 sm:grid-cols-2">
+                <dl className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
                   <div className={cx('rounded-xl border px-3 py-2', part.correct ? 'border-success/30 bg-success-soft' : 'border-danger/30 bg-danger-soft')}>
                     <dt className={cx('text-xs font-semibold tracking-wide uppercase', part.correct ? 'text-success' : 'text-danger')}>
                       Your answer{part.correct ? ' (correct)' : ''}

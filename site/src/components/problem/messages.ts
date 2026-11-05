@@ -21,3 +21,19 @@ export const GENERIC_MISTAKE_COPY: Record<GenericMistake, string> = {
 }
 
 export const FALLBACK_MISTAKE_COPY = 'Compare your work with the steps below to find where it went off track.'
+
+/** Self-check line shown with the first "Not quite" when the problem has no hint of its own (by answer kind). */
+export const SELF_CHECK_COPY: Record<'numeric' | 'expression' | 'choice' | 'tuple' | 'set', string> = {
+  expression: 'Check yourself: put a simple value such as $x = 1$ into your answer and into your last line before simplifying. If the two numbers differ, the slip is in the simplifying.',
+  numeric: 'Check yourself: estimate the answer first. Is your value the right sign and roughly the right size?',
+  choice: 'Check yourself: go through the options one at a time and say why each wrong one is wrong.',
+  tuple: 'Check yourself: put your values back into the question. Do they fit every condition?',
+  set: 'Check yourself: substitute each value back in. Every one should work, and none should be missing.',
+}
+
+/** First miss with no recognised mistake (no solution is shown yet). */
+export const HINT_FALLBACK_COPY = 'Something went off track. Go back through your work one line at a time and look for the first step that changed the answer.'
+
+export const TRY_AGAIN_NOTE = 'Fix it and check again. Your first answer is the one that counts for your score.'
+
+export const RETRY_CORRECT_LINE = 'This one still counts as missed, and we’ll bring the skill back in your review.'

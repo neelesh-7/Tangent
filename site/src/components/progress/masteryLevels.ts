@@ -51,3 +51,9 @@ export function describeCounts(counts: Record<MasteryLevel, number>): string {
   const rest = LEVELS_HIGH_TO_LOW.filter((l) => l !== 'mastered' && counts[l] > 0).map((l) => `${counts[l]} ${LEVEL_LABEL[l].toLowerCase()}`)
   return rest.length ? `${head} (${rest.join(', ')})` : head
 }
+
+/** "5 of 19 skills Proficient or higher" — the one mastery number used everywhere. */
+export function proficientLine(summary: { proficientOrHigher: number; totalSkills: number }): string {
+  const { proficientOrHigher: x, totalSkills: y } = summary
+  return `${x} of ${y} ${y === 1 ? 'skill' : 'skills'} Proficient or higher`
+}

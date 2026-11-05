@@ -203,6 +203,37 @@ describe('sessions and attempts', () => {
     const fresh = store.startSession('practice', 'L1')
     expect(store.getProgress().sessions.map((x) => x.id)).toEqual([fresh.id])
   })
+
+  it('keeps an empty timed unit test or exam: it records its answers only when handed in', async () => {
+    const store = await freshStore()
+    const scope = { kind: 'unit' as const, id: 'U1' }
+    const test = store.startSession('unit-test', null, { timeLimitSec: 35 * 60, total: 2, scope, variant: 'timed' })
+    const exam = store.startSession('exam', null, { timeLimitSec: 90 * 60, total: 2, scope: { kind: 'course', id: 'C' } })
+    vi.advanceTimersByTime(20 * 60 * 60 * 1000)
+    store.startSession('practice', 'L1')
+    expect(store.getProgress().sessions.map((x) => x.id)).toEqual(expect.arrayContaining([test.id, exam.id]))
+    // coming back: time is up, the page hands it in
+    answer(store, test.id, true, { mode: 'unit-test' })
+    answer(store, test.id, false, { mode: 'unit-test' })
+    const done = store.finishSession(test.id, { timedOut: true, scope, variant: 'timed' })
+    expect(done).toMatchObject({ scope, variant: 'timed', timeLimitSec: 35 * 60, timedOut: true, lessonId: null, total: 2 })
+  })
+
+  it('rebuilds a vanished unit test with the scope, variant and limit the page passes', async () => {
+    const store = await freshStore()
+    answer(store, 'gone', true, { mode: 'unit-test' })
+    answer(store, 'gone', false, { mode: 'unit-test' })
+    const rec = store.finishSession('gone', {
+      timedOut: false,
+      scope: { kind: 'unit', id: 'U1' },
+      variant: 'timed',
+      timeLimitSec: 1800,
+      startedAt: 5,
+      total: 3,
+    })
+    expect(rec).toMatchObject({ mode: 'unit-test', lessonId: null, scope: { kind: 'unit', id: 'U1' }, variant: 'timed', timeLimitSec: 1800, startedAt: 5, total: 3 })
+    expect(store.getProgress().sessions.find((x) => x.id === 'gone')).toMatchObject({ scope: { kind: 'unit', id: 'U1' }, variant: 'timed' })
+  })
 })
 
 describe('bonus question, quiz marks and spaced review', () => {
@@ -242,10 +273,43 @@ describe('bonus question, quiz marks and spaced review', () => {
     expect(store.finishSession(quiz.id, { bonusRedeemed: true }).bonusRedeemed).toBeUndefined()
   })
 
-  it('stores sanitised quiz marks; lessonStatus.quizBest scores by marks', async () => {
+  it('unit tests carry scope, variant, time limit, timed out and marks; untimed ones change no levels', async () => {
     const store = await freshStore()
-    const { lessonStatus } = await import('./selectors')
-    const { makeLesson } = await import('./fixtures')
+    const t = store.startSession('unit-test', null, { total: 2, timeLimitSec: 1800, scope: { kind: 'unit', id: 'U1' }, variant: 'timed' })
+    expect(t).toMatchObject({ scope: { kind: 'unit', id: 'U1' }, variant: 'timed', timeLimitSec: 1800, lessonId: null })
+    answer(store, t.id, true, { mode: 'unit-test' })
+    answer(store, t.id, true, { mode: 'unit-test' })
+    const done = store.finishSession(t.id, { timedOut: true, marks: { earned: 4, possible: 4, byCategory: {}, byPart: { u1: { earned: 4, possible: 4 } } } })
+    expect(done).toMatchObject({ timedOut: true, marks: { earned: 4, possible: 4, byPart: { u1: { earned: 4, possible: 4 } } } })
+    expect(store.getProgress().skills.S1.level).toBe('familiar')
+
+    const u = store.startSession('unit-test', null, { total: 2, scope: { kind: 'unit', id: 'U1' }, variant: 'untimed' })
+    answer(store, u.id, true, { mode: 'unit-test' })
+    answer(store, u.id, true, { mode: 'unit-test' })
+    const after = store.finishSession(u.id)
+    expect(after.timedOut).toBeUndefined()
+    expect(store.getProgress().skills.S1.level).toBe('familiar')
+    expect(recomputeSkills(store.getProgress())).toEqual(store.getProgress().skills)
+  })
+
+  it('a challenge can take a skill to Mastered; firstProficientAt matches a replay', async () => {
+    const store = await freshStore()
+    const p = store.startSession('practice', 'L1', { total: 2 })
+    answer(store, p.id, true)
+    answer(store, p.id, true)
+    const practiced = store.finishSession(p.id)
+    expect(store.getProgress().skills.S1).toMatchObject({ level: 'proficient', firstProficientAt: practiced.finishedAt })
+    const c = store.startSession('challenge', null, { total: 2, scope: { kind: 'course', id: 'C' } })
+    answer(store, c.id, true, { mode: 'challenge' })
+    answer(store, c.id, true, { mode: 'challenge' })
+    store.finishSession(c.id)
+    expect(store.getProgress().skills.S1).toMatchObject({ level: 'mastered', firstProficientAt: practiced.finishedAt })
+    expect(recomputeSkills(store.getProgress())).toEqual(store.getProgress().skills)
+  })
+
+  it('stores sanitised marks on an old lesson quiz; its result scores by marks', async () => {
+    const store = await freshStore()
+    const { quizResult } = await import('./selectors')
     const quiz = store.startSession('quiz', 'L1', { total: 2 })
     answer(store, quiz.id, true, { mode: 'quiz' })
     answer(store, quiz.id, false, { mode: 'quiz' })
@@ -254,7 +318,7 @@ describe('bonus question, quiz marks and spaced review', () => {
     })
     expect(done.marks).toEqual({ earned: 15, possible: 20, byCategory: { KU: { earned: 7, possible: 7 }, APP: { earned: 5, possible: 5 } } })
     expect(store.getProgress().sessions[0].marks).toEqual(done.marks)
-    expect(lessonStatus(store.getProgress(), makeLesson('L1', ['S1'])).quizBest).toBe(75)
+    expect(quizResult(store.getProgress().sessions[0])?.pct).toBe(75)
 
     const bad = store.startSession('quiz', 'L1')
     answer(store, bad.id, true, { mode: 'quiz' })

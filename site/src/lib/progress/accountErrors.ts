@@ -15,6 +15,13 @@ const MESSAGES: Record<string, string> = {
   timeout: "Can't reach Tangent right now. Check your connection and try again.",
   missing_username: 'Pick a username.',
   missing_password: 'Enter your password.',
+  // change password
+  wrong_current_password: 'Your current password doesn’t match.',
+  missing_current_password: 'Enter your current password.',
+  same_password: 'Pick a password that’s different from your current one.',
+  not_signed_in: 'You’ve been signed out. Sign in again, then change your password.',
+  password_tries_signed_out: 'Too many wrong passwords, so you’ve been signed out on this device. Sign in again to change your password.',
+  not_available: 'Changing your password isn’t available yet. Please try again later.',
 }
 
 const FALLBACK = 'Something went wrong on our side. Please try again.'
@@ -24,16 +31,18 @@ export function friendlyMessage(code: string): string {
 }
 
 /** Which form field an error code belongs to, for inline placement. */
-export function errorField(code: string): 'username' | 'password' | null {
+export function errorField(code: string): 'username' | 'password' | 'current' | null {
   if (code === 'username_taken' || code === 'invalid_username' || code === 'missing_username') return 'username'
-  if (code === 'weak_password' || code === 'missing_password') return 'password'
+  if (code === 'weak_password' || code === 'missing_password' || code === 'same_password') return 'password'
+  if (code === 'wrong_current_password' || code === 'missing_current_password') return 'current'
   return null
 }
 
 /** Thrown by signUp / signIn. `message` is ready to show to the learner. */
 export class AccountError extends Error {
   readonly code: string
-  readonly field: 'username' | 'password' | null
+  /** 'current' = the current-password box of the change-password form */
+  readonly field: 'username' | 'password' | 'current' | null
 
   constructor(code: string) {
     super(friendlyMessage(code))

@@ -1,8 +1,8 @@
 /**
- * Dev-only harness (not part of the app build) for the Ontario-style quiz, the
- * practice bonus question, the sectioned worksheet and the spaced review, using
- * the categorised fixture lesson (real skills don't carry categories yet).
- * Open /src/components/problem/__dev__/ontario.html?view=quiz|practice|worksheet|review
+ * Dev-only harness (not part of the app build) for the timed Ontario-style unit
+ * test, the practice loop (try again, bonus question), the sectioned worksheet
+ * and the spaced review, using the categorised fixture lesson.
+ * Open /src/components/problem/__dev__/ontario.html?view=test|practice|worksheet|review
  * on the Vite dev server.
  */
 import { StrictMode } from 'react'
@@ -15,7 +15,7 @@ import { OntarioHarness } from './OntarioHarness'
 registerOntarioFixtures()
 
 const params = new URLSearchParams(window.location.search)
-const view = params.get('view') ?? 'quiz'
+const view = params.get('view') ?? 'test'
 const seed = params.get('seed')
 
 createRoot(document.getElementById('root')!).render(

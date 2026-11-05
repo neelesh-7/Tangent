@@ -15,7 +15,7 @@ import { useSyncExternalStore } from 'react'
 import { uuid } from './ids'
 import { applyAttemptToSkills, applySessionEnd, bonusApplies } from './mastery'
 import { mergeProgress } from './merge'
-import { coerceMarks, createEmptyProgress, latestStamp, normalizeProgress, trimAttempts } from './state'
+import { coerceMarks, createEmptyProgress, latestStamp, normalizeProgress, trimHistory } from './state'
 import { parseJson, safeStorage } from './storage'
 import type { Attempt, ProgressState, QuizMarks, SessionMode, SessionRecord, VideoProgress } from './types'
 
@@ -26,7 +26,12 @@ export const WRITE_DELAY_MS = 200
 export const VIDEO_COMMIT_MS = 15_000
 export const VIDEO_COMPLETE_RATIO = 0.9
 export const MAX_PLAYED_DELTA_SEC = 30
-/** Unfinished sessions with no answers older than this are dropped when a new session starts. */
+/**
+ * Unfinished sessions with no answers older than this are dropped when a new
+ * session starts. Timed unit tests and the exam are kept: they record their
+ * answers only when handed in, so an empty one may still be running (or due
+ * to be handed in automatically when the learner comes back).
+ */
 export const ABANDONED_SESSION_MS = 6 * 60 * 60 * 1000
 
 /** Why the state changed: this tab's own action, another tab, a whole-state replace (sync), or a reset. */
@@ -295,7 +300,27 @@ export function recordVideoProgress(lessonId: string, p: { positionSec: number; 
 // Sessions & attempts
 // ---------------------------------------------------------------------------
 
-export function startSession(mode: SessionMode, lessonId: string | null, opts?: { timeLimitSec?: number; total?: number }): SessionRecord {
+/** Modes that run against a clock and record whether they timed out. */
+const TIMED_MODES: readonly SessionMode[] = ['quiz', 'unit-test', 'exam']
+
+export interface StartSessionOptions {
+  /** timed unit tests and the exam: the time limit in seconds */
+  timeLimitSec?: number
+  /** planned number of questions (unanswered ones count as missing) */
+  total?: number
+  /** what the session covers when it isn't a single lesson: skill practice, unit test, exam, challenge */
+  scope?: NonNullable<SessionRecord['scope']>
+  /** unit tests: 'untimed' is the practice version (no mastery effect) */
+  variant?: NonNullable<SessionRecord['variant']>
+}
+
+/**
+ * Starts a session. Lesson practice and review pass the lessonId (null for
+ * cross-lesson review); unit tests, the exam and challenges pass null plus a
+ * `scope` ({ kind: 'unit' | 'course', id }), skill practice its lesson plus
+ * `scope: { kind: 'skill', id: skillId }`.
+ */
+export function startSession(mode: SessionMode, lessonId: string | null, opts?: StartSessionOptions): SessionRecord {
   const s = ensure()
   const startedAt = stamp()
   const record: SessionRecord = {
@@ -309,8 +334,12 @@ export function startSession(mode: SessionMode, lessonId: string | null, opts?: 
     attemptIds: [],
   }
   if (opts?.timeLimitSec !== undefined && Number.isFinite(opts.timeLimitSec)) record.timeLimitSec = opts.timeLimitSec
+  if (opts?.scope && opts.scope.id) record.scope = { kind: opts.scope.kind, id: opts.scope.id }
+  if (opts?.variant === 'timed' || opts?.variant === 'untimed') record.variant = opts.variant
   const cutoff = startedAt - ABANDONED_SESSION_MS
-  const kept = s.sessions.filter((x) => !(x.finishedAt === null && x.attemptIds.length === 0 && x.startedAt < cutoff))
+  const runningTimed = (x: SessionRecord) => TIMED_MODES.includes(x.mode) && x.variant !== 'untimed'
+  const abandoned = (x: SessionRecord) => x.finishedAt === null && x.attemptIds.length === 0 && x.startedAt < cutoff && !runningTimed(x)
+  const kept = s.sessions.filter((x) => !abandoned(x))
   commit({ ...s, sessions: [...kept, record], updatedAt: startedAt }, 'local')
   return record
 }
@@ -329,21 +358,43 @@ export function recordAttempt(a: Omit<Attempt, 'id' | 'ts'>): Attempt {
         }
       : x,
   )
-  commit(
-    {
-      ...s,
-      attempts: trimAttempts([...s.attempts, attempt]),
-      sessions,
-      skills: applyAttemptToSkills(s.skills, attempt),
-      updatedAt: attempt.ts,
-    },
-    'local',
-  )
+  // past MAX_ATTEMPTS the oldest answers are folded into `baseline` (levels unchanged)
+  const history = trimHistory({ attempts: [...s.attempts, attempt], sessions, baseline: s.baseline })
+  const next: ProgressState = {
+    ...s,
+    attempts: history.attempts,
+    sessions,
+    skills: applyAttemptToSkills(s.skills, attempt),
+    updatedAt: attempt.ts,
+  }
+  if (history.baseline) next.baseline = history.baseline
+  commit(next, 'local')
   return attempt
 }
 
-/** Closes a session; applies end-of-session mastery rules (see docs/ARCHITECTURE.md). */
-export function finishSession(sessionId: string, opts?: { timedOut?: boolean; marks?: QuizMarks; bonusRedeemed?: boolean }): SessionRecord {
+export interface FinishSessionOptions {
+  timedOut?: boolean
+  marks?: QuizMarks
+  bonusRedeemed?: boolean
+  /**
+   * What the page knows about the session, used only if the stored record has
+   * vanished and has to be rebuilt from its answers (e.g. progress was reset
+   * or merged away in another tab), so a unit test still counts as one.
+   */
+  scope?: SessionRecord['scope']
+  variant?: SessionRecord['variant']
+  timeLimitSec?: number
+  startedAt?: number
+  total?: number
+}
+
+/**
+ * Closes a session; applies end-of-session mastery rules (mastery.ts). Timed
+ * tests and the exam pass `timedOut` and their Ontario `marks` (with
+ * `byPart` for the exam). Call it only when the learner submits or the time
+ * runs out: an assessment that is never finished changes no levels.
+ */
+export function finishSession(sessionId: string, opts?: FinishSessionOptions): SessionRecord {
   const s = ensure()
   let session = s.sessions.find((x) => x.id === sessionId)
   if (session && session.finishedAt !== null) return session
@@ -353,22 +404,29 @@ export function finishSession(sessionId: string, opts?: { timedOut?: boolean; ma
     // The record vanished (e.g. progress was reset in another tab mid-session).
     // Rebuild it from its attempts if there are any; otherwise hand back an unsaved stub.
     const own = s.attempts.filter((a) => a.sessionId === sessionId)
+    const scope = opts?.scope && opts.scope.id ? { kind: opts.scope.kind, id: opts.scope.id } : undefined
+    // a unit test, the exam or a challenge spans lessons; skill practice keeps its lesson
+    const crossLesson = scope !== undefined && scope.kind !== 'skill' && scope.kind !== 'lesson'
+    const startedAt = opts?.startedAt !== undefined && Number.isFinite(opts.startedAt) ? Math.min(opts.startedAt, own[0]?.ts ?? opts.startedAt) : (own[0]?.ts ?? Date.now())
     session = {
       id: sessionId,
       mode: own[0]?.mode ?? 'practice',
-      lessonId: own[0]?.lessonId ?? null,
-      startedAt: own[0]?.ts ?? Date.now(),
+      lessonId: crossLesson ? null : (own[0]?.lessonId ?? null),
+      startedAt,
       finishedAt: null,
-      total: own.length,
+      total: Math.max(own.length, Math.floor(opts?.total ?? 0)),
       correct: own.filter((a) => a.correct).length,
       attemptIds: own.map((a) => a.id),
     }
+    if (scope) session.scope = scope
+    if (opts?.variant === 'timed' || opts?.variant === 'untimed') session.variant = opts.variant
+    if (opts?.timeLimitSec !== undefined && Number.isFinite(opts.timeLimitSec)) session.timeLimitSec = opts.timeLimitSec
     if (own.length === 0) return { ...session, finishedAt: Date.now() }
   }
 
   const finishedAt = stamp()
   const finished: SessionRecord = { ...session, finishedAt, total: Math.max(session.total, session.attemptIds.length) }
-  if (finished.mode === 'quiz') finished.timedOut = opts?.timedOut ?? false
+  if (TIMED_MODES.includes(finished.mode) && finished.variant !== 'untimed') finished.timedOut = opts?.timedOut ?? false
   const own = finished.attemptIds.map((id) => byId.get(id)).filter((a): a is Attempt => a !== undefined)
   const marks = opts?.marks === undefined ? null : coerceMarks(opts.marks)
   if (marks) finished.marks = marks

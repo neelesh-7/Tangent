@@ -4,10 +4,11 @@ import { AccountMenu } from '../account/AccountMenu'
 import { cx } from '../ui/cx'
 import { Logo } from '../ui/Logo'
 import { Container } from './Container'
+import { HeaderSearch } from './HeaderSearch'
 import { HEADER_NAV } from './navItems'
 import { ThemeToggle } from './ThemeToggle'
 
-/** Sticky top bar: logo, primary nav (md+), theme toggle and account menu. */
+/** Sticky top bar: logo, primary nav (md+), search, theme toggle and account menu. */
 export function SiteHeader() {
   const { pathname } = useLocation()
   return (
@@ -16,7 +17,7 @@ export function SiteHeader() {
         <Link
           to="/"
           aria-label={`${SITE_NAME} home`}
-          className="-ml-1 flex min-h-11 items-center rounded-xl px-1 transition-opacity hover:opacity-85"
+          className="-ml-1 flex min-h-11 shrink-0 items-center rounded-xl px-1 transition-opacity hover:opacity-85"
         >
           <Logo size={30} />
         </Link>
@@ -47,7 +48,9 @@ export function SiteHeader() {
           })}
         </nav>
 
-        <div className="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap sm:gap-2">
+        {/* min-w-0: on a narrow phone the signed-in chip truncates the username instead of pushing the page wider */}
+        <div className="ml-auto flex min-w-0 items-center gap-0.5 whitespace-nowrap sm:gap-2">
+          <HeaderSearch />
           <ThemeToggle />
           <AccountMenu />
         </div>

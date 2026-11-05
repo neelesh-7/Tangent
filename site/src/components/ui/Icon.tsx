@@ -436,6 +436,33 @@ export function CogIcon(props: IconProps) {
   )
 }
 
+export function SearchIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="m15.5 15.5 5 5" />
+    </IconBase>
+  )
+}
+
+/** Unit test marker in the skill grid. */
+export function StarIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="m12 3.6 2.55 5.17 5.7.83-4.13 4.02.98 5.68L12 16.62 6.9 19.3l.98-5.68L3.75 9.6l5.7-.83Z" />
+    </IconBase>
+  )
+}
+
+export function LayersIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="m12 3.5 9 4.75-9 4.75-9-4.75Z" />
+      <path d="m3 12.25 9 4.75 9-4.75M3 16.25 12 21l9-4.75" />
+    </IconBase>
+  )
+}
+
 /** Spinning indicator for loading states. Decorative; pair with visible or sr-only text. */
 export function Spinner({ size = 18, className }: { size?: number; className?: string }) {
   return (

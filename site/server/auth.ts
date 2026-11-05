@@ -23,6 +23,14 @@ export const PASSWORD_MAX = 200
 const LOGIN_FAILURE_LIMIT = 10
 const LOGIN_WINDOW_MS = 10 * 60 * 1000
 const SIGNUP_WINDOW_MS = 60 * 60 * 1000
+/**
+ * Change-password attempts per *session* per window. Counted per session, not
+ * per account, so another session (a cookie left on a shared PC, or a stolen
+ * one) can't lock the owner out of changing the password — the one way to
+ * sign every other session out. A session that uses up its tries is signed out.
+ */
+export const PASSWORD_CHANGE_LIMIT = 10
+const PASSWORD_CHANGE_WINDOW_MS = 10 * 60 * 1000
 
 export interface SessionUser {
   id: number
@@ -36,13 +44,19 @@ export interface AuthOptions {
   secureCookies: boolean
   /** successful sign-ups allowed per IP per hour */
   signupLimitPerHour: number
+  /** successful sign-ups allowed per hour from everyone together (a ceiling on storage growth during a flood) */
+  signupGlobalLimitPerHour?: number
   now?: () => number
 }
+
+/** Default ceiling on sign-ups per hour across all IPs. */
+export const DEFAULT_SIGNUP_GLOBAL_LIMIT = 1_000
+const GLOBAL_KEY = '*'
 
 export interface Auth {
   /** Reads tg_session, attaches the signed-in user, slides the expiry. Mount before `router`. */
   session: RequestHandler
-  /** /auth/signup, /auth/login, /auth/logout, /me (mount under /api). */
+  /** /auth/signup, /auth/login, /auth/logout, /auth/change-password, /me (mount under /api). */
   router: Router
   /** 401 unless signed in. */
   requireUser: RequestHandler
@@ -81,6 +95,8 @@ export function createAuth(opts: AuthOptions): Auth {
   const users = new WeakMap<Request, SessionUser>()
   const loginFailures = new RateLimiter({ limit: LOGIN_FAILURE_LIMIT, windowMs: LOGIN_WINDOW_MS, now })
   const signups = new RateLimiter({ limit: opts.signupLimitPerHour, windowMs: SIGNUP_WINDOW_MS, now })
+  const allSignups = new RateLimiter({ limit: opts.signupGlobalLimitPerHour ?? DEFAULT_SIGNUP_GLOBAL_LIMIT, windowMs: SIGNUP_WINDOW_MS, now })
+  const passwordChanges = new RateLimiter({ limit: PASSWORD_CHANGE_LIMIT, windowMs: PASSWORD_CHANGE_WINDOW_MS, now })
 
   const cookieOptions = { httpOnly: true, sameSite: 'lax', secure: secureCookies, path: '/' } as const
   warmUpDummyHash()
@@ -149,7 +165,7 @@ export function createAuth(opts: AuthOptions): Auth {
     if (password === undefined || !isValidPassword(password)) return sendError(res, 400, 'weak_password')
 
     const ip = clientIp(req)
-    if (signups.isLimited(ip)) return sendError(res, 429, 'rate_limited')
+    if (signups.isLimited(ip) || allSignups.isLimited(GLOBAL_KEY)) return sendError(res, 429, 'rate_limited')
     if (db.findUserByUsername(username)) return sendError(res, 409, 'username_taken')
 
     const { hash, salt } = await hashPassword(password)
@@ -157,6 +173,7 @@ export function createAuth(opts: AuthOptions): Auth {
     const user = db.createUser(username, hash, salt, now())
     if (!user) return sendError(res, 409, 'username_taken')
     signups.hit(ip)
+    allSignups.hit(GLOBAL_KEY)
 
     startSession(req, res, user)
     res.status(201).json({ account: account(user) })
@@ -195,6 +212,43 @@ export function createAuth(opts: AuthOptions): Auth {
     res.json({ ok: true })
   })
 
+  /**
+   * Signed-in users only. Body `{ currentPassword, newPassword }` (`{ current, next }` is accepted too,
+   * and so is the path /auth/password). On success every session of the account is revoked (other
+   * devices are signed out) and this device gets a fresh session cookie.
+   */
+  router.post(['/auth/change-password', '/auth/password'], json, async (req, res) => {
+    const signedIn = users.get(req)
+    if (!signedIn) return sendError(res, 401, 'unauthenticated')
+    const current = field(req.body, 'currentPassword') ?? field(req.body, 'current')
+    const next = field(req.body, 'newPassword') ?? field(req.body, 'next')
+    if (current === undefined || next === undefined) return sendError(res, 400, 'invalid_body')
+    if (!isValidPassword(next)) return sendError(res, 400, 'weak_password')
+
+    // Counted before checking (so parallel guesses count too) and per session (see PASSWORD_CHANGE_LIMIT).
+    const key = `session:${signedIn.tokenHash}`
+    passwordChanges.hit(key)
+    if (passwordChanges.count(key) > PASSWORD_CHANGE_LIMIT) {
+      passwordChanges.reset(key)
+      db.deleteSession(signedIn.tokenHash)
+      clearSessionCookie(res)
+      return sendError(res, 401, 'too_many_tries')
+    }
+
+    const user = db.findUserById(signedIn.id)
+    if (!user) return sendError(res, 401, 'unauthenticated')
+    const ok = current.length <= PASSWORD_MAX * 2 && (await verifyPassword(current, { hash: user.passHash, salt: user.salt }))
+    // 403, not 401: the session is fine, only the typed password is wrong.
+    if (!ok) return sendError(res, 403, 'bad_credentials')
+    passwordChanges.reset(key)
+
+    const { hash, salt } = await hashPassword(next)
+    if (!db.updatePassword(user.id, hash, salt)) return sendError(res, 401, 'unauthenticated')
+    db.deleteSessionsForUser(user.id)
+    startSession(req, res, user)
+    res.json({ ok: true, account: account(user) })
+  })
+
   router.get('/me', (req, res) => {
     const user = users.get(req)
     if (!user) return sendError(res, 401, 'unauthenticated')
@@ -209,6 +263,8 @@ export function createAuth(opts: AuthOptions): Auth {
     dispose() {
       loginFailures.dispose()
       signups.dispose()
+      allSignups.dispose()
+      passwordChanges.dispose()
     },
   }
 }

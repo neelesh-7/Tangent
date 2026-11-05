@@ -7,14 +7,18 @@
  *   ids are unioned.
  * - videos: max of maxWatchedSec / watchedSec, resume position from the most
  *   recently updated copy, completed if either is.
- * - skills: recomputed from the merged attempts + sessions (mastery.ts).
+ * - baseline (history folded away by the attempt cap): the later fold wins,
+ *   since it has seen more; sessions it never saw that ended before its
+ *   cut-off (e.g. old work done signed out on this device) are applied on top
+ *   of it, late rather than lost. Level-up moments for the streak are unioned.
+ * - skills: recomputed from the merged history (mastery.ts).
  *
  * Deterministic, commutative (apart from deviceId, which always stays the
  * local one) and idempotent.
  */
-import { recomputeSkills } from './mastery'
-import { trimAttempts } from './state'
-import type { Attempt, ProgressState, SessionRecord, VideoProgress } from './types'
+import { isLevelUp, recomputeSkills, replayProgress } from './mastery'
+import { compactUps, trimHistory } from './state'
+import type { Attempt, ProgressBaseline, ProgressState, SessionRecord, VideoProgress } from './types'
 
 const cmpStr = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
@@ -79,6 +83,27 @@ function unionById<T extends { id: string }>(a: readonly T[], b: readonly T[], m
   return [...map.values()]
 }
 
+function mergeBaselines(local: ProgressState, remote: ProgressState, attempts: readonly Attempt[], sessions: readonly SessionRecord[]): ProgressBaseline | undefined {
+  const a = local.baseline
+  const b = remote.baseline
+  if (!a && !b) return undefined
+  const useA = !b || (a !== undefined && (a.at !== b.at ? a.at > b.at : tieBreak(a, b) === a))
+  const base = (useA ? a : b) as ProgressBaseline
+  const owner = useA ? local : remote
+  const ups = [...(a?.ups ?? []), ...(b?.ups ?? [])]
+  const known = new Set(owner.sessions.map((x) => x.id))
+  const missing = sessions.filter((x) => !known.has(x.id) && x.finishedAt !== null && x.finishedAt <= base.at)
+  let skills = base.skills
+  if (missing.length > 0) {
+    const ids = new Set(missing.map((x) => x.id))
+    // start from the baseline and apply these sessions in their own time order, ignoring its cut-off
+    const r = replayProgress({ attempts: attempts.filter((x) => ids.has(x.sessionId)), sessions: missing, baseline: { at: Number.NEGATIVE_INFINITY, skills: base.skills, ups: [] } })
+    skills = r.skills
+    for (const x of missing) if ((r.changes.get(x.id) ?? []).some((c) => isLevelUp(c.before, c.after))) ups.push(x.finishedAt as number)
+  }
+  return { at: base.at, skills, ups: compactUps(ups) }
+}
+
 export function mergeProgress(local: ProgressState, remote: ProgressState): ProgressState {
   const attempts = unionById(local.attempts, remote.attempts, pickAttempt).sort((x, y) => x.ts - y.ts || cmpStr(x.id, y.id))
   const sessions = unionById(local.sessions, remote.sessions, mergeSession).sort(
@@ -93,14 +118,16 @@ export function mergeProgress(local: ProgressState, remote: ProgressState): Prog
     videos[id] = a && b ? mergeVideo(a, b) : (a ?? b)
   }
 
-  const trimmed = trimAttempts(attempts)
-  return {
+  const history = trimHistory({ attempts, sessions, baseline: mergeBaselines(local, remote, attempts, sessions) })
+  const merged: ProgressState = {
     schemaVersion: 1,
     deviceId: local.deviceId,
     updatedAt: Math.max(local.updatedAt, remote.updatedAt),
     videos,
-    attempts: trimmed,
+    attempts: history.attempts,
     sessions,
-    skills: recomputeSkills({ attempts: trimmed, sessions }),
+    skills: recomputeSkills(history),
   }
+  if (history.baseline) merged.baseline = history.baseline
+  return merged
 }

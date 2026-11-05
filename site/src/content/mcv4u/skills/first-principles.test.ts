@@ -359,16 +359,25 @@ describe('first-principles skills', () => {
     })
   }, 120_000)
 
-  it('the quiz is 20 marks at 35/25/20/20 and the practice set is about 20 minutes', () => {
-    if (!lesson.quiz || !lesson.practice) throw new Error('lesson missing')
-    const byCat: Record<string, number> = {}
-    for (const item of lesson.quiz.items) {
-      for (let k = 0; k < item.count; k++) {
-        const p = generateWith(item.skillId, 1, { difficulty: item.difficulty ?? 2 })
-        byCat[p.category ?? 'KU'] = (byCat[p.category ?? 'KU'] ?? 0) + (p.marks ?? p.parts.length)
-      }
+  it('class conventions: full solutions open with the formula, and every part ends on a ∴ line', () => {
+    const formula = "f'(x) = \\lim_{h \\to 0} \\frac{f(x+h) - f(x)}{h}"
+    for (const skill of firstPrinciplesSkills) {
+      each(skill.id, (p, where) => {
+        for (const q of p.parts) {
+          const last = q.steps[q.steps.length - 1]
+          expect(last?.math ?? last?.text ?? '', `${where} part ${q.id}: ∴ line`).toMatch(/^\$?\\therefore/)
+        }
+        // the part that starts a whole first-principles solution writes the formula first
+        const opener = skill.id === ID.poly || skill.id === ID.root || skill.id === ID.slope ? part(p, 'a') : skill.id === ID.error ? part(p, 'b') : null
+        if (opener) expect(opener.steps[0]?.math, `${where}: formula first`).toBe(formula)
+      })
     }
-    expect(byCat).toEqual({ KU: 7, APP: 5, TH: 4, COM: 4 })
+  }, 120_000)
+
+  it('the practice set is about 20 minutes, and there is no lesson quiz', () => {
+    if (!lesson.practice) throw new Error('lesson missing')
+    // owner decision: no lesson quizzes (unit tests and the course exam replace them)
+    expect('quiz' in lesson).toBe(false)
     let total = 0
     const builds = 40
     for (let b = 0; b < builds; b++) total += estimateMinutes(buildPracticeSet(lesson, { rng: createRng(1000 + b) }))

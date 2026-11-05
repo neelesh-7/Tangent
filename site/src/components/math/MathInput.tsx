@@ -147,7 +147,7 @@ export function MathInput({
       autoComplete="off"
       autoCapitalize="off"
       spellCheck={false}
-      className="tg-math-fallback block min-h-12 w-full rounded-xl border-[1.5px] border-line-strong bg-surface px-3 py-2 font-mono text-lg text-ink placeholder:text-faint focus:border-brand-500 focus:outline-none data-[locked=true]:bg-surface-2 data-[status=correct]:border-success data-[status=correct]:bg-success-soft data-[status=wrong]:border-danger data-[status=wrong]:bg-danger-soft"
+      className="tg-math-fallback block min-h-12 w-full rounded-xl border-[1.5px] border-field bg-surface px-3 py-2 font-mono text-lg text-ink placeholder:text-faint focus:border-brand-500 focus:outline-none data-[locked=true]:bg-surface-2 data-[status=correct]:border-success data-[status=correct]:bg-success-soft data-[status=wrong]:border-danger data-[status=wrong]:bg-danger-soft"
       value={value}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => {
@@ -177,7 +177,7 @@ export function MathInput({
     />
   ) : (
     <div
-      className="flex min-h-12 w-full items-center rounded-xl border-[1.5px] border-line-strong bg-surface px-3 text-faint"
+      className="flex min-h-12 w-full items-center rounded-xl border-[1.5px] border-field bg-surface px-3 text-faint"
       aria-busy="true"
       aria-label={`${ariaLabel} (loading)`}
       role="status"

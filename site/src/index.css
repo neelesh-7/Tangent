@@ -7,9 +7,12 @@
  * Never hard-code hex colours in components. Dark mode flips the semantic
  * tokens automatically (prefers-color-scheme, or <html data-theme="dark">).
  *
- * Text colour rules of thumb (all AA on surface/canvas in both themes):
- *   body text → text-ink · secondary → text-muted · brand-coloured text/links → text-brand-ink
- *   accent text → text-accent-ink · on a filled brand button → text-on-brand
+ * Text colour rules of thumb (all AA, 4.5:1, on surface, canvas and surface-2 in both themes):
+ *   body text → text-ink · secondary → text-muted · tertiary (meta, "Coming later") → text-faint
+ *   brand-coloured text/links → text-brand-ink · accent text → text-accent-ink
+ *   on a filled brand button → text-on-brand · success/warning text also passes on its -soft fill
+ * Form fields (inputs, selects, math answers, answer choices) take border-field: 3:1 against
+ * the page (WCAG 1.4.11). border-line / border-line-strong are for decoration only.
  */
 
 /* `dark:` follows the same rules as the tokens: forced theme first, then the OS. */
@@ -58,16 +61,17 @@
   --color-surface-2: #f1f1ed;
   --color-ink: #14161f;
   --color-muted: #5b6070;
-  --color-faint: #8b90a0;
+  --color-faint: #656a7b;
   --color-line: #e3e3dc;
   --color-line-strong: #cfcfc6;
+  --color-field: #878b7d;
   --color-scrim: rgb(9 11 18 / 0.55);
 
-  --color-success: #11845b;
+  --color-success: #0e7650;
   --color-success-soft: #e3f6ee;
   --color-danger: #c8313a;
   --color-danger-soft: #fdeaea;
-  --color-warning: #b45f06;
+  --color-warning: #a05405;
   --color-warning-soft: #fff3df;
 
   /* mastery scale (Khan-style) */
@@ -159,9 +163,10 @@
       --color-surface-2: #1d212c;
       --color-ink: #eceef4;
       --color-muted: #a3a8b8;
-      --color-faint: #747a8c;
+      --color-faint: #858b9e;
       --color-line: #2a2f3c;
       --color-line-strong: #3a4050;
+      --color-field: #6b7286;
       --color-success: #3fcf8e;
       --color-success-soft: #0f2a20;
       --color-danger: #ff6b72;
@@ -193,9 +198,10 @@
     --color-surface-2: #1d212c;
     --color-ink: #eceef4;
     --color-muted: #a3a8b8;
-    --color-faint: #747a8c;
+    --color-faint: #858b9e;
     --color-line: #2a2f3c;
     --color-line-strong: #3a4050;
+    --color-field: #6b7286;
     --color-success: #3fcf8e;
     --color-success-soft: #0f2a20;
     --color-danger: #ff6b72;
@@ -229,6 +235,8 @@
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
     scroll-padding-top: calc(var(--app-header-h) + 1rem);
+    /* keyboard focus and in-page jumps stop above the tab bar and a pinned Up-next bar */
+    scroll-padding-bottom: calc(var(--app-tabbar-h) + var(--app-pinned-h, 0px) + 1rem);
   }
 
   body {
@@ -480,6 +488,41 @@
   padding: 0.25rem 0;
 }
 
+/* A line of maths that can be wider than a phone (answer choices, answer boxes): it scrolls
+   sideways inside its box instead of making the whole page scroll. Printed in full. */
+.tg-math-scroll {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.15em;
+}
+@media print {
+  .tg-math-scroll {
+    overflow: visible;
+  }
+}
+
+/* Search: highlighted match inside a result title or snippet. */
+mark.search-hit {
+  background: color-mix(in oklab, var(--color-accent-400) 42%, transparent);
+  color: inherit;
+  border-radius: 3px;
+  padding-inline: 0.05em;
+}
+/* On a dark page a strong marigold behind light (or muted) text drops below 4.5:1: keep it dim. */
+:root[data-theme='dark'] mark.search-hit {
+  background: color-mix(in oklab, var(--color-accent-400) 16%, transparent);
+  box-shadow: inset 0 -2px 0 var(--color-accent-400);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) mark.search-hit {
+    background: color-mix(in oklab, var(--color-accent-400) 16%, transparent);
+    box-shadow: inset 0 -2px 0 var(--color-accent-400);
+  }
+}
+
 /* Lazy route fallback (rendered by App.tsx): a spinner that only appears if loading is slow. */
 .page-loading {
   position: relative;
@@ -516,6 +559,17 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Settings → "Always reduce motion" (set on <html> by applyMotionPreference, src/lib/progress/preferences.ts). */
+:root[data-reduce-motion],
+:root[data-reduce-motion] *,
+:root[data-reduce-motion] ::before,
+:root[data-reduce-motion] ::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }
 
 @media print {

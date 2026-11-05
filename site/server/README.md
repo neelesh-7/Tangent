@@ -1,6 +1,6 @@
 # Tangent server
 
-Express 5 + `node:sqlite`. Serves `/api/*` (accounts and progress sync), `/media/*`
+Express 5 + `node:sqlite`. Serves `/api/*` (accounts, progress sync and "Report a mistake"), `/media/*`
 (lesson videos, posters and captions, with HTTP Range support for seeking) and, in
 production, the built SPA from `dist/` with history-API fallback.
 
@@ -31,6 +31,10 @@ npx vitest run server
 | `TRUST_PROXY` | off | Express `trust proxy`: `true`, a hop count (`1`), or `loopback` / CIDR list. Set it behind a proxy or CDN so rate limits see real client IPs. |
 | `COOKIE_SECURE` | on in production | `0` lets you run the production build over plain HTTP on a LAN. Never turn it off on the public site. |
 | `SIGNUP_LIMIT_PER_HOUR` | `300` | Successful sign-ups per IP per hour. A whole school signing up from one network shares one IP, which is why the default is high. |
+| `SIGNUP_GLOBAL_LIMIT_PER_HOUR` | `1000` | Successful sign-ups per hour from everyone together: a ceiling on how fast throwaway accounts can grow the database. Signing in is never affected. |
+| `REPORTS_LIMIT_PER_HOUR` | `20` | "Report a mistake" submissions accepted per IP per hour. |
+| `REPORTS_GLOBAL_LIMIT_PER_HOUR` | `2000` | Reports accepted per hour from everyone together, a ceiling on table growth during a flood. |
+| `ADMIN_TOKEN` | none (admin view off) | Turns on the read-only `GET /api/reports` view (see "Reports" below). Use a long random value (at least 16 characters, e.g. `openssl rand -base64 32`); shorter values are ignored with a warning. |
 | `CSP_MEDIA_ORIGINS` | none | Space-separated origins added to the CSP's `media-src` and `img-src`, e.g. `https://media.example.com` when videos and posters come from a CDN. |
 
 ## Security headers
@@ -54,10 +58,65 @@ picked up automatically; inline scripts injected at runtime are blocked.
 - Errors always look like `{ error: '<code>' }`: `invalid_username`, `weak_password` (also
   used for passwords over 200 characters), `username_taken`, `bad_credentials`, `rate_limited`,
   `unauthenticated` (401), `invalid_body`, `invalid_state`, `invalid_version`, `invalid_json`,
-  `payload_too_large` (413), `conflict` (409, with `state` and `version`), `not_found`, `server_error`.
+  `payload_too_large` (413), `conflict` (409, with `state` and `version`), `not_found`, `server_error`,
+  and for reports `invalid_kind`, `invalid_category`, `invalid_message`, `invalid_context`, `forbidden` (403).
+- `POST /api/auth/change-password { currentPassword, newPassword }` (signed in only; `/api/auth/password`
+  with `{ current, next }` is an alias). `200 { ok: true, account }` with a fresh session cookie for this
+  device; every other session of the account is signed out. Errors: `401 unauthenticated`,
+  `400 invalid_body` / `weak_password`, `403 bad_credentials` (wrong current password; deliberately not
+  401, so clients don't mistake it for an expired session), `401 too_many_tries`: tries are counted per
+  *session* (not per account, so a session left signed in elsewhere, or a stolen cookie, can never lock
+  the owner out of the one way to sign other sessions out); the 11th try in 10 minutes ends that session.
 - `GET /api/progress` for a user with nothing saved returns `{ state: null, version: 0 }`. The first
-  `PUT` uses `baseVersion: 0`.
+  `PUT` uses `baseVersion: 0`. Only the fields the client reads are stored (`schemaVersion`, `deviceId`,
+  `updatedAt`, `videos`, `attempts`, `sessions`, `skills`, `baseline`); anything else in the state is
+  dropped, and a state with more than 4,000 attempts or 3,000 sessions, or with non-object records, is
+  `400 invalid_state`. The client validates the contents itself.
 - All `/api` responses send `Cache-Control: no-store`.
+
+## Reports ("Report a mistake")
+
+`POST /api/reports` needs no account.
+
+```json
+{
+  "kind": "problem",
+  "category": "wrong-answer",
+  "message": "Step 3 should be -12x^{-3}.",
+  "context": { "lessonId": "mcv4u.u1.l3", "skillId": "power-rule", "seed": 48213, "difficulty": 2, "path": "/practice/mcv4u.u1.l3" }
+}
+```
+
+- `kind`: `problem` | `lesson` | `site`. `category`: `wrong-answer` | `unclear` | `typo` | `video` | `other`.
+- `message` is optional, at most 1,000 characters (trimmed; control, zero-width and bidi characters
+  removed, so the admin output can't be made to show something other than what was sent).
+- `context` is optional. Only the five keys above are kept, and a malformed value is dropped rather than
+  failing the report. `path` must be a same-site path (a `#fragment` is cut off) with no raw
+  whitespace, control, zero-width or bidi characters (a browser sends addresses percent-encoded).
+- Anything else in the body (an `email`, a `name`, ...) is ignored and never stored. There is no
+  contact field.
+- Answers `201 { ok: true }`. Body limit 8 KB (413 above). `429 rate_limited` with `Retry-After` after
+  20 reports per IP per hour (`REPORTS_LIMIT_PER_HOUR`).
+
+**Privacy.** Rows go into the `reports` table: `id, created_at, kind, category, message, context_json,
+user_id`. `user_id` is NULL unless the reporter was signed in and the dialog told them the report is
+linked to their account (the client sends the cookie only then). No IP address is kept for reports,
+in the database or in the limiter's memory: the rate limiter keys on an HMAC-SHA256 of the IP under a random salt that
+lives only in memory and is replaced at every UTC midnight (yesterday's salt is kept one more day so a
+limit window can span midnight, then discarded). Restarting the server also discards it.
+
+**Reading reports.** There is no public listing and no admin web UI. Set `ADMIN_TOKEN` and send it in
+the `x-admin-token` header (never in the URL):
+
+```sh
+curl -s -H "x-admin-token: $ADMIN_TOKEN" "https://example.com/api/reports?limit=50"
+# older pages: add &before=<nextBefore from the previous response>
+```
+
+The response is `{ reports: [{ id, createdAt, date, kind, category, message, context, userId }], nextBefore }`,
+newest first (`limit` 1-200, default 50). Without `ADMIN_TOKEN` the route is a 404; a missing or wrong
+header is a 403, and 10 wrong tokens from one IP in 10 minutes lock that IP out (429). On the server
+itself you can also read the table directly: `sqlite3 data/tangent.db "SELECT * FROM reports ORDER BY id DESC LIMIT 50"`.
 
 ## Data
 

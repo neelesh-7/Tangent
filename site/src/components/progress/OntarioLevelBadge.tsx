@@ -1,4 +1,4 @@
-// Ontario achievement level (Growing Success) for a quiz score: R, 1, 2, 3, 4.
+// Ontario achievement level (Growing Success) for a test or exam score: R, 1, 2, 3, 4.
 import type { OntarioLevel } from '../../lib/progress/selectors'
 import { LEVEL_BAND, levelText } from './ontarioLevels'
 import { cx } from './styles'

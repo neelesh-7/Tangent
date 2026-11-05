@@ -11,33 +11,37 @@ export interface EndCardAction {
 
 export interface EndCardProps {
   practice?: EndCardAction
-  quiz?: EndCardAction
-  /** shown instead when the lesson has neither practice nor a quiz */
+  /** the unit test, when this lesson's unit has one available */
+  unitTest?: EndCardAction & { title?: string }
+  /** shown in place of the unit test when there isn't one */
   next?: { to: string; title: string }
   onReplay: () => void
 }
 
 /**
  * What the player shows when the video ends: "Nice work — now practise it"
- * with Practice and Quiz, plus Replay. Sized with container queries so it
- * fits a phone-width player as well as fullscreen.
+ * with Practice, then the unit test (or the next lesson when the unit test
+ * isn't available), plus Replay. Sized with container queries so it fits a
+ * phone-width player as well as fullscreen.
  */
-export function EndCard({ practice, quiz, next, onReplay }: EndCardProps) {
-  const hasWork = Boolean(practice || quiz)
+export function EndCard({ practice, unitTest, next, onReplay }: EndCardProps) {
   return (
     <div className="flex w-full max-w-2xl flex-col items-center text-center">
       <p className="font-display text-base font-bold leading-tight text-white @md:text-xl @3xl:text-3xl @6xl:text-4xl">
-        {hasWork ? 'Nice work — now practise it' : 'Nice work'}
+        {practice ? 'Nice work — now practise it' : 'Nice work'}
       </p>
-      {hasWork ? (
+      {practice ? (
         <p className="mt-1 hidden text-sm text-white/70 @lg:block @3xl:text-base">Same steps as the video, with instant feedback.</p>
       ) : null}
       <div className="mt-2.5 flex w-full flex-wrap items-stretch justify-center gap-2 @md:mt-4 @3xl:mt-6 @3xl:gap-3">
         {practice ? (
           <Tile to={practice.to} primary icon={<PencilIcon size={18} />} title="Practice" meta={practice.meta} />
         ) : null}
-        {quiz ? <Tile to={quiz.to} icon={<StopwatchIcon size={18} />} title="Quiz" meta={quiz.meta} /> : null}
-        {!hasWork && next ? <Tile to={next.to} primary icon={<ArrowRightIcon size={18} />} title="Next lesson" meta={next.title} /> : null}
+        {unitTest ? (
+          <Tile to={unitTest.to} primary={!practice} icon={<StopwatchIcon size={18} />} title={unitTest.title ?? 'Unit test'} meta={unitTest.meta} />
+        ) : next ? (
+          <Tile to={next.to} primary={!practice} icon={<ArrowRightIcon size={18} />} title="Next lesson" meta={next.title} />
+        ) : null}
         <button
           type="button"
           onClick={onReplay}

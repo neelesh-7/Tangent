@@ -7,7 +7,7 @@
 import { expressionAnswer, makeProblem, misconception, numericAnswer } from '../../../engine/author'
 import { choiceShuffle, num, signed, term } from '../../../engine/fmt'
 import type { GenerateOptions, Rng, Skill } from '../../../engine/types'
-import type { Course, Lesson, Unit } from '../../../content/types'
+import type { Course, Lesson, SetItem, Unit } from '../../../content/types'
 import { skills as registry } from '../../../content/index'
 import type { LessonLocation } from '../../../content/index'
 
@@ -227,11 +227,19 @@ const comNotation: Skill = {
 
 export const ontarioFixtureSkills: Skill[] = [kuPower, kuMc, appTangent, thFindAb, comNotation]
 
-/** Quiz items listed out of section order on purpose (buildQuiz must sort them). */
+/** Test items listed out of section order on purpose (buildSectionedTest must sort them). */
+export const ontarioFixtureTestItems: SetItem[] = [
+  { skillId: COM_NOTATION, count: 2 },
+  { skillId: TH_FIND_AB, count: 1 },
+  { skillId: APP_TANGENT, count: 1 },
+  { skillId: KU_POWER, count: 2 },
+  { skillId: KU_MC, count: 2 },
+]
+
 export const ontarioFixtureLesson: Lesson = {
   id: FIXTURE_LESSON_ID,
   slug: 'ontario-fixture',
-  title: 'Derivative Rules (Ontario quiz fixture)',
+  title: 'Derivative Rules (Ontario test fixture)',
   summary: 'Fixture lesson with categorised, marked problems.',
   status: 'ready',
   skills: ontarioFixtureSkills.map((s) => s.id),
@@ -245,19 +253,9 @@ export const ontarioFixtureLesson: Lesson = {
       { skillId: TH_FIND_AB, count: 1 },
     ],
   },
-  quiz: {
-    timeLimitMinutes: 20,
-    items: [
-      { skillId: COM_NOTATION, count: 2 },
-      { skillId: TH_FIND_AB, count: 1 },
-      { skillId: APP_TANGENT, count: 1 },
-      { skillId: KU_POWER, count: 2 },
-      { skillId: KU_MC, count: 2 },
-    ],
-  },
 }
 
-const fixtureUnit: Unit = { id: 'fixture.unit', slug: 'fixture-unit', number: 2, title: 'Derivatives (fixture)', summary: '', lessons: [ontarioFixtureLesson] }
+const fixtureUnit: Unit = { id: 'fixture.unit', slug: 'fixture-unit', number: 2, title: 'Derivatives (fixture)', summary: '', lessons: [ontarioFixtureLesson], test: { targetMinutes: 10 } }
 const fixtureCourse: Course = {
   id: 'fixture-course',
   slug: 'fixture-course',
@@ -269,7 +267,11 @@ const fixtureCourse: Course = {
   status: 'ready',
   accent: 'indigo',
   units: [fixtureUnit],
+  exam: { targetMinutes: 15 },
 }
+
+/** The fixture unit and course (not in the course outline; used by the dev harness and tests). */
+export { fixtureUnit as ontarioFixtureUnit, fixtureCourse as ontarioFixtureCourse }
 
 /** A LessonLocation for the fixture lesson (it is not in the course outline). */
 export const ontarioFixtureLocation: LessonLocation = { course: fixtureCourse, unit: fixtureUnit, lesson: ontarioFixtureLesson, index: 0 }

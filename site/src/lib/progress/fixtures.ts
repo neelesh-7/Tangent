@@ -67,6 +67,8 @@ export function sessionWith(
     timedOut?: boolean
     bonusRedeemed?: boolean
     marks?: QuizMarks
+    scope?: SessionRecord['scope']
+    variant?: SessionRecord['variant']
   } = {},
 ): { session: SessionRecord; attempts: Attempt[] } {
   const start = opts.start ?? 10_000
@@ -93,9 +95,11 @@ export function sessionWith(
     correct: results.filter((r) => r.correct).length,
     attemptIds: attempts.map((a) => a.id),
   }
-  if (session.mode === 'quiz') session.timedOut = opts.timedOut ?? false
+  if (session.mode === 'quiz' || session.mode === 'unit-test' || session.mode === 'exam') session.timedOut = opts.timedOut ?? false
   if (opts.bonusRedeemed) session.bonusRedeemed = true
   if (opts.marks) session.marks = opts.marks
+  if (opts.scope) session.scope = opts.scope
+  if (opts.variant) session.variant = opts.variant
   return { session, attempts }
 }
 
@@ -117,7 +121,6 @@ export function makeLesson(id: string, skills: string[], over: Partial<Lesson> =
     skills,
     video: { src: '/v.mp4', durationSec: 100, chapters: [] },
     practice: { targetMinutes: 20, items: skills.map((skillId) => ({ skillId, count: 3 })) },
-    quiz: { timeLimitMinutes: 20, items: skills.map((skillId) => ({ skillId, count: 2 })) },
     ...over,
   }
 }

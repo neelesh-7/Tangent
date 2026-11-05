@@ -31,12 +31,4 @@ export const demoLesson: Lesson = {
       { skillId: 'mcv4u.u1.l1.tangent-line', count: 3 },
     ],
   },
-  quiz: {
-    timeLimitMinutes: 20,
-    items: [
-      { skillId: 'mcv4u.u1.l1.power-rule', count: 4 },
-      { skillId: 'mcv4u.u1.l1.tangent-slope', count: 3 },
-      { skillId: 'mcv4u.u1.l1.tangent-line', count: 2 },
-    ],
-  },
 }

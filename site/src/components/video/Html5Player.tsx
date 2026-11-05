@@ -110,6 +110,8 @@ export function Html5Player({
 }: Html5PlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const trackRef = useRef<HTMLTrackElement>(null)
+  /** the control bar's play/pause button: where focus goes when an overlay button vanishes on play */
+  const playPauseRef = useRef<HTMLButtonElement>(null)
   // the element lives in a ref for imperative calls and in state so hooks re-run once it mounts
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const [el, setEl] = useState<HTMLVideoElement | null>(null)
@@ -194,6 +196,11 @@ export function Html5Player({
     v.play().catch(() => {
       // autoplay policy or a decode error; the error event covers real failures
     })
+  }, [])
+
+  /** The overlay button just pressed is about to disappear: keep keyboard focus in the player. */
+  const focusControls = useCallback(() => {
+    window.requestAnimationFrame(() => playPauseRef.current?.focus({ preventScroll: true }))
   }, [])
 
   const togglePlay = useCallback(() => {
@@ -628,14 +635,20 @@ export function Html5Player({
             <div className="pointer-events-auto flex animate-pop-in items-center gap-1 rounded-full bg-black/80 p-1 text-sm shadow-pop backdrop-blur">
               <button
                 type="button"
-                onClick={() => play()}
+                onClick={() => {
+                  play()
+                  focusControls()
+                }}
                 className="h-9 rounded-full bg-white px-3.5 font-semibold text-black transition-colors hover:bg-accent-100 focus-visible:outline-2 focus-visible:outline-accent-400"
               >
                 Resume from {formatClock(resumeOffer)}
               </button>
               <button
                 type="button"
-                onClick={() => seek(0, true)}
+                onClick={() => {
+                  seek(0, true)
+                  focusControls()
+                }}
                 className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 font-semibold text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-accent-400"
               >
                 <RotateIcon size={15} />
@@ -648,6 +661,7 @@ export function Html5Player({
               onClick={() => {
                 play()
                 poke()
+                focusControls()
               }}
               aria-label={`Play video (${spokenDuration(duration)}${chapterText ? `, ${chapterText}` : ''})`}
               className="pointer-events-auto grid size-14 place-items-center rounded-full bg-brand-600 text-white shadow-pop ring-4 ring-white/15 transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-400 sm:size-20 @5xl:size-24"
@@ -678,6 +692,7 @@ export function Html5Player({
             onClick={() => {
               play()
               poke()
+              focusControls()
             }}
             aria-label="Play"
             className="pointer-events-auto grid size-14 place-items-center rounded-full bg-brand-600 text-white shadow-pop ring-4 ring-white/15 transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-400 sm:size-20 @5xl:size-24"
@@ -757,7 +772,7 @@ export function Html5Player({
         </div>
         <div className="flex items-center gap-0.5">
           <Tooltip content={playing ? 'Pause (k)' : 'Play (k)'} align="start">
-            <button type="button" onClick={togglePlay} aria-label={playing ? 'Pause' : 'Play'} aria-keyshortcuts="k Space" className={ctrlBtn}>
+            <button ref={playPauseRef} type="button" onClick={togglePlay} aria-label={playing ? 'Pause' : 'Play'} aria-keyshortcuts="k Space" className={ctrlBtn}>
               {playing ? <PauseIcon size={22} /> : <PlayIcon size={22} />}
             </button>
           </Tooltip>

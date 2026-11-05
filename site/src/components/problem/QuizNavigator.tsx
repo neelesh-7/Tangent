@@ -1,3 +1,4 @@
+import { useState, type KeyboardEvent } from 'react'
 import { cx } from '../ui/cx'
 import { FlagIcon } from '../ui/Icon'
 import { marksLabel } from './ontario'
@@ -17,6 +18,8 @@ export interface QuizNavigatorProps {
   count: number
   current: number
   answered: boolean[]
+  /** some parts answered, others blank (multi-part questions) */
+  partial?: boolean[]
   flagged: boolean[]
   onSelect: (index: number) => void
   /** group the buttons under section headings (Ontario test sections) */
@@ -28,28 +31,42 @@ function QuestionButton({
   i,
   current,
   answered,
+  partial,
   flagged,
+  tabbable,
   onSelect,
+  onFocus,
 }: {
   i: number
   current: number
   answered: boolean
+  partial: boolean
   flagged: boolean
+  /** roving tab stop: one button in the grid is in the Tab order, arrow keys move between them */
+  tabbable: boolean
   onSelect: (index: number) => void
+  onFocus: (index: number) => void
 }) {
   const isCurrent = i === current
-  const states = [answered ? 'answered' : 'not answered', flagged ? 'flagged for review' : null].filter(Boolean).join(', ')
+  const states = [answered ? 'answered' : partial ? 'partly answered' : 'not answered', flagged ? 'flagged for review' : null].filter(Boolean).join(', ')
   return (
     <li>
       <button
         type="button"
+        data-question-index={i}
+        tabIndex={tabbable ? 0 : -1}
         onClick={() => onSelect(i)}
+        onFocus={() => onFocus(i)}
         aria-current={isCurrent ? 'step' : undefined}
         aria-label={`Question ${i + 1}, ${states}`}
         className={cx(
           'relative grid size-11 place-items-center rounded-xl border-[1.5px] text-[0.95rem] font-bold tabular-nums transition-[background-color,border-color,color] duration-150 motion-reduce:transition-none',
-          answered ? 'border-brand-200 bg-brand-50 text-brand-ink' : 'border-line-strong bg-surface text-muted hover:border-faint hover:text-ink',
-          isCurrent && 'border-brand-600 ring-2 ring-brand-500/30',
+          answered
+            ? 'border-brand-200 bg-brand-50 text-brand-ink'
+            : partial
+              ? 'border-dashed border-brand-400 bg-surface text-brand-ink'
+              : 'border-line-strong bg-surface text-muted hover:border-faint hover:text-ink',
+          isCurrent && 'border-solid border-brand-600 ring-2 ring-brand-500/30',
           isCurrent && !answered && 'text-ink',
         )}
       >
@@ -65,13 +82,46 @@ function QuestionButton({
   )
 }
 
-/** Grid of question buttons showing answered / flagged / current, optionally grouped by test section. */
-export function QuizNavigator({ count, current, answered, flagged, onSelect, sections, className }: QuizNavigatorProps) {
-  const button = (i: number) => <QuestionButton key={i} i={i} current={current} answered={Boolean(answered[i])} flagged={Boolean(flagged[i])} onSelect={onSelect} />
+/**
+ * Grid of question buttons showing answered / flagged / current, optionally
+ * grouped by test section. One Tab stop: the arrow keys (and Home / End) move
+ * between the questions, Enter or Space opens one.
+ */
+export function QuizNavigator({ count, current, answered, partial, flagged, onSelect, sections, className }: QuizNavigatorProps) {
+  const [focusIndex, setFocusIndex] = useState<number | null>(null)
+  const stop = focusIndex !== null && focusIndex >= 0 && focusIndex < count ? focusIndex : current
+  const button = (i: number) => (
+    <QuestionButton
+      key={i}
+      i={i}
+      current={current}
+      answered={Boolean(answered[i])}
+      partial={Boolean(partial?.[i])}
+      flagged={Boolean(flagged[i])}
+      tabbable={i === stop}
+      onSelect={onSelect}
+      onFocus={setFocusIndex}
+    />
+  )
   const grouped = sections && sections.length > 0
+  const anyPartial = Boolean(partial?.some(Boolean))
+
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    const from = Number((e.target as HTMLElement).dataset?.questionIndex)
+    if (!Number.isInteger(from)) return
+    let to: number
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') to = Math.min(count - 1, from + 1)
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') to = Math.max(0, from - 1)
+    else if (e.key === 'Home') to = 0
+    else if (e.key === 'End') to = count - 1
+    else return
+    e.preventDefault()
+    setFocusIndex(to)
+    e.currentTarget.querySelector<HTMLButtonElement>(`[data-question-index="${to}"]`)?.focus()
+  }
 
   return (
-    <nav aria-label="Questions" className={className}>
+    <nav aria-label="Questions" className={className} onKeyDown={onKeyDown} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setFocusIndex(null)}>
       {grouped ? (
         <div className="flex flex-wrap gap-x-6 gap-y-3">
           {sections.map((sec) => {
@@ -103,6 +153,11 @@ export function QuizNavigator({ count, current, answered, flagged, onSelect, sec
         <li className="flex items-center gap-1.5">
           <span className="size-3 rounded border-[1.5px] border-brand-200 bg-brand-50" /> Answered
         </li>
+        {anyPartial ? (
+          <li className="flex items-center gap-1.5">
+            <span className="size-3 rounded border-[1.5px] border-dashed border-brand-400 bg-surface" /> Partly answered
+          </li>
+        ) : null}
         <li className="flex items-center gap-1.5">
           <span className="size-3 rounded border-[1.5px] border-line-strong bg-surface" /> Not answered
         </li>

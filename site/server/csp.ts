@@ -30,10 +30,15 @@ const RECHECK_MS = 2_000
 
 const SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi
 
-/** 'sha256-…' sources for each inline script (no src attribute) in an HTML document. */
+/**
+ * 'sha256-…' sources for each inline script (no src attribute) in an HTML
+ * document. Browsers hash the script text after the HTML parser has turned
+ * every CRLF and lone CR into LF, so the same is done here: a checkout with
+ * Windows line endings must produce the hash the browser computes.
+ */
 export function inlineScriptHashes(html: string): string[] {
   const out: string[] = []
-  for (const m of html.matchAll(SCRIPT_RE)) {
+  for (const m of html.replace(/\r\n?/g, '\n').matchAll(SCRIPT_RE)) {
     const attrs = m[1] ?? ''
     const body = m[2] ?? ''
     if (/\bsrc\s*=/i.test(attrs) || body.trim() === '') continue

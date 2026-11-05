@@ -9,7 +9,7 @@ export function LessonBreadcrumb({ course, unit }: { course: Course; unit: Unit 
     <nav aria-label="Breadcrumb">
       <ol className="flex flex-wrap items-center gap-x-1 gap-y-1 text-sm">
         <li>
-          <Link to={paths.course(course)} className="rounded-md font-semibold text-brand-ink hover:underline">
+          <Link to={paths.course(course)} className="inline-flex min-h-8 items-center rounded-md font-semibold text-brand-ink hover:underline pointer-coarse:min-h-11">
             {course.title}
           </Link>
         </li>
@@ -17,7 +17,10 @@ export function LessonBreadcrumb({ course, unit }: { course: Course; unit: Unit 
           <ChevronRightIcon size={14} />
         </li>
         <li>
-          <Link to={paths.unit(course, unit)} className="rounded-md font-medium text-muted hover:text-ink hover:underline">
+          <Link
+            to={paths.unit(course, unit)}
+            className="inline-flex min-h-8 items-center rounded-md font-medium text-muted hover:text-ink hover:underline pointer-coarse:min-h-11"
+          >
             Unit {unit.number}: {unit.title}
           </Link>
         </li>

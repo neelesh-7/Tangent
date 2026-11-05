@@ -55,10 +55,11 @@ describe('lessonStatus', () => {
       videoPct: 0,
       videoCompleted: false,
       practiceBest: null,
-      quizBest: null,
-      quizAttempts: 0,
       level: 'not-started',
       points: 0,
+      proficientOrHigher: 0,
+      totalSkills: 2,
+      pct: 0,
     })
   })
 
@@ -84,7 +85,7 @@ describe('lessonStatus', () => {
     expect(lessonStatus(s, lesson).videoPct).toBe(25)
   })
 
-  it('best practice and quiz scores count finished sessions only', () => {
+  it('best practice score counts finished practice sessions only (old lesson quizzes are ignored)', () => {
     const s = stateFrom([
       sessionWith([{ correct: true }, { correct: false }], { start: 1_000 }),
       sessionWith([{ correct: true }, { correct: true }, { correct: true }, { correct: false }], { start: 2_000 }),
@@ -92,7 +93,8 @@ describe('lessonStatus', () => {
       sessionWith([{ correct: true }, { correct: false }], { mode: 'quiz', start: 4_000 }),
       sessionWith([{ correct: false }, { correct: false }], { mode: 'quiz', start: 5_000, lessonId: 'OTHER' }),
     ])
-    expect(lessonStatus(s, lesson)).toMatchObject({ practiceBest: 75, quizBest: 50, quizAttempts: 1 })
+    expect(lessonStatus(s, lesson)).toMatchObject({ practiceBest: 75 })
+    expect(lessonStatus(s, lesson)).not.toHaveProperty('quizBest')
   })
 })
 
@@ -108,12 +110,16 @@ describe('unit and course mastery', () => {
     const summary = unitMastery(s, unit)
     expect(summary.totalSkills).toBe(3)
     expect(summary.counts).toEqual({ 'not-started': 1, attempted: 0, familiar: 1, proficient: 0, mastered: 1 })
-    expect(summary.pct).toBe(50)
+    // "1 of 3 skills Proficient or higher"
+    expect(summary.proficientOrHigher).toBe(1)
+    expect(summary.pct).toBe(33)
   })
 
   it('course mastery spans every unit', () => {
     const s = makeState({ skills: levels({ S1: 'mastered', S2: 'mastered', S3: 'mastered', S5: 'proficient' }) })
-    expect(courseMastery(s, course)).toMatchObject({ totalSkills: 4, pct: 95 })
+    expect(courseMastery(s, course)).toMatchObject({ totalSkills: 4, proficientOrHigher: 4, pct: 100 })
+    const some = makeState({ skills: levels({ S1: 'mastered', S2: 'familiar', S3: 'attempted', S5: 'proficient' }) })
+    expect(courseMastery(some, course)).toMatchObject({ totalSkills: 4, proficientOrHigher: 2, pct: 50 })
   })
 
   it('is 0 % when nothing is ready', () => {
@@ -352,6 +358,12 @@ describe('quiz marks and Ontario levels', () => {
     expect(sessionScorePct(makeSession({ total: 0 }))).toBeNull()
   })
 
+  it('sessionScorePct counts a practice set redeemed by the bonus question as perfect', () => {
+    const redeemed = makeSession({ mode: 'practice', finishedAt: 9, total: 9, correct: 8, bonusRedeemed: true })
+    expect(sessionScorePct(redeemed)).toBe(100)
+    expect(sessionScorePct({ ...redeemed, bonusRedeemed: undefined })).toBe(89)
+  })
+
   it('quizResult gives marks, %, level and the category breakdown in K/U, App, Thinking, Comm order', () => {
     const s = makeSession({
       mode: 'quiz',
@@ -376,6 +388,7 @@ describe('quiz marks and Ontario levels', () => {
         { category: 'TH', earned: 2, possible: 4, pct: 50, level: '1' },
         { category: 'COM', earned: 2, possible: 4, pct: 50, level: '1' },
       ],
+      parts: [],
     })
   })
 
@@ -387,19 +400,20 @@ describe('quiz marks and Ontario levels', () => {
       level: 'R',
       byMarks: false,
       categories: [],
+      parts: [],
     })
     expect(quizResult(makeSession({ mode: 'quiz', finishedAt: 9 }))).toBeNull()
   })
 
-  it('lessonStatus.quizBest picks the best quiz by its shown score', () => {
-    const lesson = makeLesson('L1', ['S1'])
+  it('an old saved quiz is scored by marks when it has them, else by questions', () => {
     const byQuestions = sessionWith([{ correct: true }, { correct: false }], { mode: 'quiz', start: 1_000 })
     const byMarks = sessionWith([{ correct: true }, { correct: false }], {
       mode: 'quiz',
       start: 2_000,
       marks: { earned: 4, possible: 5, byCategory: {} },
     })
-    expect(lessonStatus(stateFrom([byQuestions, byMarks]), lesson)).toMatchObject({ quizBest: 80, quizAttempts: 2 })
+    expect(quizResult(byQuestions.session)?.pct).toBe(50)
+    expect(quizResult(byMarks.session)?.pct).toBe(80)
   })
 })
 

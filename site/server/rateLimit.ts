@@ -51,6 +51,17 @@ export class RateLimiter {
     this.windows.set(key, { count: 1, resetAt: now + this.windowMs })
   }
 
+  /** Hits recorded for `key` in its current window (0 when none). */
+  count(key: string): number {
+    return this.current(key)?.count ?? 0
+  }
+
+  /** Milliseconds until `key`'s current window ends (0 when it has none). */
+  resetIn(key: string): number {
+    const w = this.current(key)
+    return w ? Math.max(0, w.resetAt - this.now()) : 0
+  }
+
   reset(key: string): void {
     this.windows.delete(key)
   }

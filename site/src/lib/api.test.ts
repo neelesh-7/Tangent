@@ -55,6 +55,24 @@ describe('requests', () => {
   })
 })
 
+describe('changePassword', () => {
+  it('POSTs current + next and resolves on 200', async () => {
+    const fetch = stubFetch(() => json(200, { ok: true }))
+    await api.changePassword('old-secret', 'new-secret')
+    const [path, init] = fetch.mock.calls[0] as FetchArgs
+    expect(path).toBe('/api/auth/password')
+    expect(init.method).toBe('POST')
+    expect(JSON.parse(String(init.body))).toEqual({ current: 'old-secret', next: 'new-secret' })
+  })
+
+  it('surfaces server codes, and http_404 when the route does not exist', async () => {
+    stubFetch(() => json(403, { error: 'bad_credentials' }))
+    await expect(api.changePassword('a', 'bbbbbb')).rejects.toMatchObject({ status: 403, code: 'bad_credentials' })
+    stubFetch(() => new Response('Not found', { status: 404 }))
+    await expect(api.changePassword('a', 'bbbbbb')).rejects.toMatchObject({ status: 404, code: 'http_404' })
+  })
+})
+
 describe('responses', () => {
   it('maps server error codes onto ApiError', async () => {
     stubFetch(() => json(409, { error: 'username_taken' }))

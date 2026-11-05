@@ -38,6 +38,13 @@ describe('inlineScriptHashes', () => {
     expect(inlineScriptHashes(html)).toEqual([sha(THEME_SCRIPT), sha('a()')])
   })
 
+  it('hashes the text the browser sees: CRLF and lone CR become LF first (HTML input-stream rules)', () => {
+    const lf = THEME_SCRIPT
+    expect(inlineScriptHashes(indexHtml(lf.replace(/\n/g, '\r\n')))).toEqual([sha(lf)])
+    expect(inlineScriptHashes(indexHtml(lf.replace(/\n/g, '\r')))).toEqual([sha(lf)])
+    expect(inlineScriptHashes(indexHtml(lf))).toEqual([sha(lf)])
+  })
+
   it('returns nothing for a page without inline scripts', () => {
     expect(inlineScriptHashes('<!doctype html><div id="root"></div>')).toEqual([])
   })
@@ -57,7 +64,7 @@ describe('buildCsp', () => {
   it('allows what the app needs and nothing more', () => {
     const csp = buildCsp({ scriptHashes: ["'sha256-abc'"], mediaOrigins: ['https://cdn.example.com'] })
     expect(directive(csp, 'default-src')).toBe("default-src 'self'")
-    // the answer checker compiles expressions with new Function, so eval must stay allowed
+    // no 'unsafe-eval': the answer checker evaluates its own syntax tree (no eval / new Function)
     expect(directive(csp, 'script-src')).toBe("script-src 'self' 'sha256-abc'")
     expect(directive(csp, 'script-src')).not.toContain("'unsafe-inline'")
     expect(directive(csp, 'style-src')).toBe("style-src 'self' 'unsafe-inline' https://fonts.googleapis.com")

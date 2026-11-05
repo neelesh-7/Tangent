@@ -1,0 +1,15 @@
+# Keep line endings LF in the repo and the working tree on every OS (Windows checkouts too).
+# The CSP hashes the inline script in index.html; browsers see LF either way, but diffs stay clean.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.mp4 binary
+*.webm binary
+*.woff binary
+*.woff2 binary
+*.db binary
+*.pdf binary

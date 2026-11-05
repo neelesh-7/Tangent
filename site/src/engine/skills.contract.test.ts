@@ -195,7 +195,7 @@ describe('skill registry', () => {
 
   it('resolves every skill referenced by a lesson', () => {
     for (const { lesson } of allLessons()) {
-      const refs = [...lesson.skills, ...(lesson.practice?.items ?? []).map((i) => i.skillId), ...(lesson.quiz?.items ?? []).map((i) => i.skillId)]
+      const refs = [...lesson.skills, ...(lesson.practice?.items ?? []).map((i) => i.skillId)]
       for (const id of refs) expect(skills[id], `${lesson.id} references ${id}`).toBeDefined()
     }
   })

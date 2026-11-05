@@ -1,8 +1,13 @@
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
+import { ChallengeCard, ExamCard } from '../components/course/AssessmentCards'
+import { challengeInfo, examInfo } from '../components/course/assessmentInfo'
 import { CourseCard } from '../components/course/CourseCard'
-import { hasAnyProgress, lessonCounts, paths, unitOf } from '../components/course/courseHelpers'
+import { isComingLater, lessonCounts, paths, unitLabel } from '../components/course/courseHelpers'
+import { UpNextCard } from '../components/course/UpNextCard'
 import { Container } from '../components/layout/Container'
 import { ReviewDueChip } from '../components/progress/ReviewDue'
+import { WeeklyStreakChip } from '../components/progress/WeeklyStreak'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
@@ -13,8 +18,7 @@ import {
   GraduationIcon,
   PencilIcon,
   PlayIcon,
-  StopwatchIcon,
-  TargetIcon,
+  StarIcon,
   UserIcon,
   type IconComponent,
 } from '../components/ui/Icon'
@@ -22,7 +26,7 @@ import { TangentPlot } from '../components/ui/TangentPlot'
 import { DEFAULT_COURSE_SLUG, FEATURES, REGION_LINE } from '../config'
 import { courses, getCourse } from '../content'
 import type { Course } from '../content/types'
-import { continueLesson } from '../lib/progress/selectors'
+import { hasCourseActivity, nextStep, type NextStep } from '../lib/nextStep'
 import type { ProgressState } from '../lib/progress/types'
 import { useProgress } from '../lib/progress/store'
 
@@ -30,10 +34,14 @@ export default function HomePage() {
   useDocumentTitle(null)
   const progress = useProgress()
   const flagship = getCourse(DEFAULT_COURSE_SLUG) ?? courses[0]
+  const returning = hasCourseActivity(progress, flagship)
+  // home only: a due mastery challenge may take the Up next slot
+  const step = useMemo(() => nextStep(progress, flagship, undefined, { challenge: true }), [progress, flagship])
 
   return (
     <>
-      <Hero course={flagship} progress={progress} />
+      <Hero course={flagship} progress={progress} returning={returning} step={step} />
+      {returning ? <KeepGoing course={flagship} progress={progress} step={step} /> : null}
       <HowItWorks />
       <CourseShelf progress={progress} />
       <CurriculumNote course={flagship} />
@@ -45,11 +53,7 @@ export default function HomePage() {
 
 // ---------------------------------------------------------------------------
 
-function Hero({ course, progress }: { course: Course; progress: ProgressState }) {
-  const started = hasAnyProgress(progress)
-  const next = started ? continueLesson(progress, course) : null
-  const nextUnit = next ? unitOf(course, next.id) : undefined
-
+function Hero({ course, progress, returning, step }: { course: Course; progress: ProgressState; returning: boolean; step: NextStep | null }) {
   return (
     <section className="relative overflow-hidden border-b border-line">
       <div aria-hidden="true" className="bg-graph mask-fade pointer-events-none absolute inset-0 opacity-80" />
@@ -68,25 +72,31 @@ function Hero({ course, progress }: { course: Course; progress: ProgressState })
           </h1>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted sm:text-xl">
             <strong className="font-semibold text-ink">Free, no sign-up.</strong> Short video lessons, practice that tells you{' '}
-            <em className="text-ink">why</em> an answer is wrong, and timed quizzes — in the order Peel and GTA schools teach it.
+            <em className="text-ink">why</em> an answer is wrong, then timed unit tests and a practice exam — in the order Peel and GTA
+            schools teach it.
           </p>
 
-          {/* progress widget (builder C): spaced-review reminder, only when something is due */}
-          <ReviewDueChip state={progress} className="mt-6" />
+          {/* progress widgets: spaced-review reminder (only when something is due) and the quiet weekly
+              streak (only once a week has been earned; can be hidden in Settings). Empty → no gap. */}
+          <div className="mt-6 flex flex-wrap items-center gap-3 empty:hidden">
+            <ReviewDueChip state={progress} />
+            <WeeklyStreakChip state={progress} />
+          </div>
 
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            {next && nextUnit ? (
+          {step ? <UpNextCard step={step} tone="flat" className="mt-7 max-w-xl" /> : null}
+
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            {step ? (
+              <Button to={paths.course(course)} size="lg" variant="secondary">
+                Course overview
+              </Button>
+            ) : returning ? (
               <>
-                <Button
-                  to={paths.lesson(course, nextUnit, next)}
-                  size="lg"
-                  leading={<PlayIcon size={16} />}
-                  className="max-w-full"
-                >
-                  <span className="min-w-0 truncate">Continue: {next.title}</span>
-                </Button>
-                <Button to={paths.course(course)} size="lg" variant="secondary">
+                <Button to={paths.course(course)} size="lg" trailing={<ArrowRightIcon size={18} />}>
                   Course overview
+                </Button>
+                <Button to="/progress" size="lg" variant="secondary">
+                  My progress
                 </Button>
               </>
             ) : (
@@ -132,6 +142,23 @@ function Hero({ course, progress }: { course: Course; progress: ProgressState })
 
 // ---------------------------------------------------------------------------
 
+/** Returning visitors: the mastery challenge (once unlocked) and the course exam, under the hero. */
+function KeepGoing({ course, progress, step }: { course: Course; progress: ProgressState; step: NextStep | null }) {
+  const showExam = examInfo(course).questions > 0 && step?.kind !== 'exam'
+  const showChallenge = step?.kind !== 'challenge' && challengeInfo(progress, course).unlocked
+  if (!showExam && !showChallenge) return null
+  return (
+    <section aria-label="Test yourself" className="border-b border-line bg-surface-2/40 py-8 sm:py-10">
+      <Container size="wide" className="grid gap-4 lg:grid-cols-2 lg:items-start">
+        {showChallenge ? <ChallengeCard course={course} progress={progress} /> : null}
+        {showExam ? <ExamCard course={course} progress={progress} headingLevel={2} /> : null}
+      </Container>
+    </section>
+  )
+}
+
+// ---------------------------------------------------------------------------
+
 const STEPS: { icon: IconComponent; title: string; time: string; body: string }[] = [
   {
     icon: PlayIcon,
@@ -142,20 +169,20 @@ const STEPS: { icon: IconComponent; title: string; time: string; body: string }[
   {
     icon: PencilIcon,
     title: 'Practise',
-    time: '~20 min',
-    body: 'Instant feedback that explains why an answer is wrong, then the full worked solution using the same method as the video.',
+    time: '~20 min a lesson',
+    body: 'Instant feedback that explains why an answer is wrong, then the full worked solution using the same method as the video. Review sets come from your own mistakes.',
   },
   {
-    icon: StopwatchIcon,
-    title: 'Quiz',
-    time: '~20 min, timed',
-    body: 'Feels like a real test: no hints, a clock in the corner. Your score and every solution appear at the end.',
+    icon: StarIcon,
+    title: 'Unit test',
+    time: '~30 min, timed',
+    body: 'Every kind of question from the unit, at least once. No hints and a clock in the corner. Your marks and every solution appear when you hand it in.',
   },
   {
-    icon: TargetIcon,
-    title: 'Review your mistakes',
-    time: 'Made for you',
-    body: 'A personalised set built from the exact mistakes you made — fresh numbers, same skills — until they stick.',
+    icon: GraduationIcon,
+    title: 'Course exam',
+    time: '~1 h 30 min, timed',
+    body: 'One sitting that covers every recorded lesson, so the real final exam holds no surprises.',
   },
 ]
 
@@ -166,7 +193,7 @@ function HowItWorks() {
         <div className="max-w-2xl">
           <p className="text-sm font-bold uppercase tracking-[0.12em] text-accent-ink">How it works</p>
           <h2 id="how-heading" className="mt-2 text-3xl font-extrabold leading-tight text-ink sm:text-4xl">
-            Every lesson, four steps. About an hour, start to finish.
+            Watch, practise, then test yourself.
           </h2>
         </div>
         <ol className="relative mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -246,8 +273,8 @@ function CourseShelf({ progress }: { progress: ProgressState }) {
 
 const STRANDS = [
   { letter: 'A', title: 'Rate of Change', units: 'Unit 1' },
-  { letter: 'B', title: 'Derivatives and Their Applications', units: 'Units 1–3' },
-  { letter: 'C', title: 'Geometry and Algebra of Vectors', units: 'Units 4–6' },
+  { letter: 'B', title: 'Derivatives and Their Applications', units: 'Units 2–5.5' },
+  { letter: 'C', title: 'Geometry and Algebra of Vectors', units: 'Units 6–9' },
 ]
 
 function CurriculumNote({ course }: { course: Course }) {
@@ -261,9 +288,9 @@ function CurriculumNote({ course }: { course: Course }) {
             Built for MCV4U, in the order your school teaches it.
           </h2>
           <p className="mt-4 text-base leading-relaxed text-muted">
-            Lessons cover the Ontario Grade 12 Calculus and Vectors (MCV4U) expectations and follow the unit order most Peel and
-            GTA classrooms use — derivatives first, then curve sketching, then vectors — so what you watch tonight matches
-            what you saw in class today.
+            Lessons cover the Ontario Grade 12 Calculus and Vectors (MCV4U) expectations and follow the class’s own unit order —
+            derivatives first, then their applications, curve sketching and trig, then vectors — so what you watch tonight
+            matches what you saw in class today.
           </p>
           <ul className="mt-6 space-y-2.5">
             {STRANDS.map((s) => (
@@ -297,13 +324,14 @@ function CurriculumNote({ course }: { course: Course }) {
                     to={paths.unit(course, unit)}
                     className="group flex min-h-16 items-center gap-4 bg-surface px-4 py-3 transition-colors hover:bg-brand-50"
                   >
-                    <span className="font-display text-2xl font-extrabold tabular-nums text-faint transition-colors group-hover:text-brand-ink">
-                      {String(unit.number).padStart(2, '0')}
+                    <span className="w-10 shrink-0 font-display text-2xl font-extrabold tabular-nums text-faint transition-colors group-hover:text-brand-ink">
+                      <span className="sr-only">{unitLabel(unit)}: </span>
+                      {unit.number}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold leading-snug text-ink">{unit.title}</span>
                       <span className="mt-0.5 block text-xs text-muted">
-                        {c.total} lessons{c.ready > 0 ? ` · ${c.ready} ready now` : ''}
+                        {isComingLater(unit) ? 'Coming later' : `${c.total} lessons${c.ready > 0 ? ` · ${c.ready} recorded` : ' · videos coming soon'}`}
                       </span>
                     </span>
                     {c.ready > 0 ? <Badge tone="success">Open</Badge> : null}

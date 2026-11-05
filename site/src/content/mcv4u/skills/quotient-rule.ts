@@ -12,11 +12,14 @@
  *   6. collect like terms; leave the bottom as (g)^2, never expanded;
  *   7. optionally factor out a common factor such as -2 ("not required").
  *
+ * Every solution ends with a "∴ …" line (class convention; it doesn't change his steps).
+ * Tangent lines are a separate class lesson, so the Application skill stops at h'(a).
+ *
  * Only power-rule derivatives appear (no chain rule yet). Answers are checked by
  * numeric equivalence, so any equivalent form (expanded, factored, product-rule route)
  * is accepted. Every polynomial here has integer coefficients, high power -> low.
  */
-import { choiceShuffle, Fraction, gcd, generateUntil, intExcept, joinTerms, linearExpr, num, poly, polyEvalExact, substitute, term, type Term } from '../../../engine/fmt'
+import { choiceShuffle, Fraction, gcd, generateUntil, intExcept, joinTerms, num, poly, polyEvalExact, substitute, term, type Term } from '../../../engine/fmt'
 import { difficultyOf, expressionAnswer, makeProblem, misconception, numericAnswer, type MisconceptionInfo } from '../../../engine/author'
 import type { Difficulty, ExpressionAnswer, GenerateOptions, Misconception, Problem, ProblemPart, Rng, Skill, SolutionStep } from '../../../engine/types'
 
@@ -373,6 +376,14 @@ function simplifySteps(w: Work, from: 'plug-in' | 'expand' | 'negative' = 'plug-
 
 const fullSteps = (w: Work): SolutionStep[] => [identifyStep(w), primesStep(w), ...simplifySteps(w)]
 
+/** The class ends every solution with a "∴" line: the last line of a part, restated with its left side. */
+function concluded(steps: SolutionStep[], lhs = "h'(x)"): SolutionStep[] {
+  const last = steps[steps.length - 1]
+  if (!last?.math) return steps
+  const m = last.math.trim()
+  return [...steps.slice(0, -1), { ...last, math: m.startsWith('=') ? `\\therefore ${lhs} ${m}` : `\\therefore ${m}` }]
+}
+
 // ---------------------------------------------------------------------------
 // Misconception copy, specific to the instance
 // ---------------------------------------------------------------------------
@@ -382,8 +393,6 @@ type MistakeId =
   | 'kept-exponent'
   | 'f-and-g-swapped'
   | 'used-h-of-a'
-  | 'forgot-b'
-  | 'b-sign-error'
   | 'like-terms-slip'
   | 'denominator-expanded-wrong'
   | NotationMistake
@@ -399,9 +408,6 @@ const LABELS: Record<MistakeId, string> = {
   'kept-exponent': 'Kept the exponent in the power rule',
   'f-and-g-swapped': 'Mixed up $f$ and $g$',
   'used-h-of-a': "Used $h(a)$ instead of $h'(a)$",
-  // same ids and wording as the power-rule lesson's tangent line (y = mx + b, solve for b)
-  'forgot-b': 'Left out $b$',
-  'b-sign-error': 'Sign slip when solving for $b$',
   'like-terms-slip': 'Sign slip when collecting like terms',
   'denominator-expanded-wrong': 'Expanded the bottom incorrectly',
   'missing-brackets': 'Left out the brackets around a product',
@@ -623,10 +629,10 @@ function generateLoq(rng: Rng, opts: GenerateOptions): Problem {
         exprAnswer(P(w.gp), fPrefix),
       ),
     ],
-    steps: [
+    steps: concluded([
       identifyStep(w),
       { text: `Take the prime of the top with the power rule. ${primeSentence(w.f)}`, math: `f'(x) = ${P(w.fp)}` },
-    ],
+    ]),
   }
   const kept = keptExponent(w.g)
   const partB: ProblemPart = {
@@ -652,22 +658,22 @@ function generateLoq(rng: Rng, opts: GenerateOptions): Problem {
         exprAnswer(P(w.fp), gPrefix),
       ),
     ],
-    steps: [
+    steps: concluded([
       { text: `The bottom is $g(x) = ${P(w.g)}$. Take its prime with the power rule. ${primeSentence(w.g)}`, math: `g'(x) = ${P(w.gp)}` },
-    ],
+    ]),
   }
   const partC: ProblemPart = {
     id: 'c',
     prompt: "Use the quotient rule to find $h'(x)$. Simplify the top.",
     answer: ratAnswer(correct),
     misconceptions: quotientMisconceptions(w, QUOTIENT_MISTAKES),
-    steps: [
+    steps: concluded([
       {
         text: "Now we have our $f'(x)$ and our $g'(x)$ from parts (a) and (b).",
         math: `f(x) = ${P(w.f)},\\ f'(x) = ${P(w.fp)} \\qquad g(x) = ${P(w.g)},\\ g'(x) = ${P(w.gp)}`,
       },
       ...simplifySteps(w),
-    ],
+    ]),
   }
 
   return makeProblem(LOQ_ID, opts, {
@@ -675,7 +681,7 @@ function generateLoq(rng: Rng, opts: GenerateOptions): Problem {
     parts: [partA, partB, partC],
     hint: QUOTIENT_HINT,
     video: videoFor(opts.targetMisconception, FROM_THE_START),
-    estSeconds: d === 1 ? 170 : d === 2 ? 190 : 210,
+    estSeconds: d === 1 ? 150 : d === 2 ? 170 : 190,
     category: 'KU',
     marks: 4,
     meta: { ...quotientMeta(w), part_a: sym(w.fp), part_b: sym(w.gp), part_c: correct.sympy },
@@ -738,12 +744,12 @@ function generateDifferentiate(rng: Rng, opts: GenerateOptions): Problem {
         prompt: "Find $h'(x)$. Simplify the top; you can leave the bottom as $(g(x))^{2}$.",
         answer: ratAnswer(correct),
         misconceptions: quotientMisconceptions(w, QUOTIENT_MISTAKES),
-        steps: fullSteps(w),
+        steps: concluded(fullSteps(w)),
       },
     ],
     hint: QUOTIENT_HINT,
     video: videoFor(opts.targetMisconception, FROM_THE_START),
-    estSeconds: d === 1 ? 130 : d === 2 ? 180 : 220,
+    estSeconds: d === 1 ? 110 : d === 2 ? 160 : 200,
     category: 'KU',
     marks: d === 3 ? 4 : 3,
     meta: quotientMeta(w),
@@ -760,14 +766,18 @@ const differentiate: Skill = {
 }
 
 // ---------------------------------------------------------------------------
-// Skill 3: slope of the tangent / tangent line at x = a (Application)
+// Skill 3: evaluate the derivative at a point (Application)
 // ---------------------------------------------------------------------------
 
-const TANGENT_ID = 'mcv4u.quotient-rule.tangent-slope'
+/**
+ * The quotient rule, then substitute x = a into h'(x). Tangent LINES are taught in their own
+ * lesson ("Equations of Tangents", not recorded yet), so this skill stops at h'(a).
+ * The id keeps its old name ("tangent-slope") because saved progress is keyed by it.
+ */
+const AT_ID = 'mcv4u.quotient-rule.tangent-slope'
 
-type SlopeMistake = 'used-h-of-a' | 'reversed-order' | 'denominator-not-squared' | 'plus-instead-of-minus' | 'g-prime-in-denominator' | 'quotient-of-derivatives' | 'negative-not-distributed'
-type LineMistake = SlopeMistake | 'forgot-b' | 'b-sign-error'
-const SLOPE_MISTAKES: SlopeMistake[] = [
+type AtMistake = 'used-h-of-a' | 'reversed-order' | 'denominator-not-squared' | 'plus-instead-of-minus' | 'g-prime-in-denominator' | 'quotient-of-derivatives' | 'negative-not-distributed'
+const AT_MISTAKES: AtMistake[] = [
   'used-h-of-a',
   'reversed-order',
   'denominator-not-squared',
@@ -776,36 +786,24 @@ const SLOPE_MISTAKES: SlopeMistake[] = [
   'quotient-of-derivatives',
   'negative-not-distributed',
 ]
-/** Always visible (and distinct) in a tangent-line question. */
-const LINE_MISTAKES: LineMistake[] = ['used-h-of-a', 'reversed-order', 'forgot-b', 'b-sign-error']
-/** A wrong slope from part (a) carried into an otherwise correct line: listed in part (b) when it gives a line of its own. */
-const CARRIED_SLOPES: SlopeMistake[] = ['denominator-not-squared', 'plus-instead-of-minus', 'g-prime-in-denominator', 'quotient-of-derivatives', 'negative-not-distributed']
-const TANGENT_MISCONCEPTIONS = [...SLOPE_MISTAKES, 'forgot-b', 'b-sign-error'] as const
 
-interface TangentSetup {
+interface AtSetup {
   w: Work
   a: number
 }
 
-interface Line {
-  m: Fraction
-  b: Fraction
-}
-
-interface TangentValues {
+interface AtValues {
   /** h(a) */
   fa: Fraction
   /** h'(a) */
   m: Fraction
-  /** y-intercept of the tangent line: b = h(a) - m(a) */
-  b: Fraction
-  slopes: Record<SlopeMistake, Fraction | null>
-  lines: Record<LineMistake, Line | null> & { correct: Line }
+  /** the value each mistake gives (null when it can't happen here, e.g. g'(a) = 0) */
+  values: Record<AtMistake, Fraction | null>
 }
 
 const evalP = (p: Poly, a: number): Fraction => polyEvalExact(p, a)
 
-function tangentValues({ w, a }: TangentSetup): TangentValues {
+function atValues({ w, a }: AtSetup): AtValues {
   const ga = evalP(w.g, a)
   const g2 = ga.mul(ga)
   const fa = evalP(w.f, a).div(ga)
@@ -813,31 +811,17 @@ function tangentValues({ w, a }: TangentSetup): TangentValues {
   const m = Na.div(g2)
   const gpa = evalP(w.gp, a)
   const negNot = padd(psub(w.A, w.B), pscale(restOf(w.B), 2))
-  const slopes: Record<SlopeMistake, Fraction | null> = {
-    'used-h-of-a': fa,
-    'reversed-order': m.neg(),
-    'denominator-not-squared': Na.div(ga),
-    'plus-instead-of-minus': evalP(padd(w.A, w.B), a).div(g2),
-    'g-prime-in-denominator': gpa.isZero() ? null : Na.div(gpa.mul(gpa)),
-    'quotient-of-derivatives': gpa.isZero() ? null : evalP(w.fp, a).div(gpa),
-    'negative-not-distributed': evalP(negNot, a).div(g2),
-  }
-  // y = mx + b through (a, h(a)): h(a) = m(a) + b, so b = h(a) - m(a)
-  const through = (slope: Fraction): Line => ({ m: slope, b: fa.sub(slope.mul(a)) })
-  const correct = through(m)
-  const carried = Object.fromEntries(SLOPE_MISTAKES.map((id) => [id, slopes[id] === null ? null : through(slopes[id] as Fraction)])) as Record<SlopeMistake, Line | null>
   return {
     fa,
     m,
-    b: correct.b,
-    slopes,
-    lines: {
-      ...carried,
-      correct,
-      // y = mx
-      'forgot-b': { m, b: new Fraction(0) },
-      // b = h(a) + m(a): moved m(a) across without changing its sign
-      'b-sign-error': a === 0 ? null : { m, b: fa.add(m.mul(a)) },
+    values: {
+      'used-h-of-a': fa,
+      'reversed-order': m.neg(),
+      'denominator-not-squared': Na.div(ga),
+      'plus-instead-of-minus': evalP(padd(w.A, w.B), a).div(g2),
+      'g-prime-in-denominator': gpa.isZero() ? null : Na.div(gpa.mul(gpa)),
+      'quotient-of-derivatives': gpa.isZero() ? null : evalP(w.fp, a).div(gpa),
+      'negative-not-distributed': evalP(negNot, a).div(g2),
     },
   }
 }
@@ -846,42 +830,18 @@ const fracsDistinct = (correct: Fraction, list: readonly (Fraction | null)[]): b
   const vals = list.filter((v): v is Fraction => v !== null)
   return vals.every((v, i) => !v.equals(correct) && vals.slice(0, i).every((o) => !o.equals(v)))
 }
-const sameLine = (l: Line, o: Line): boolean => l.m.equals(o.m) && l.b.equals(o.b)
-const linesDistinct = (correct: Line, list: readonly (Line | null)[]): boolean => {
-  if (list.some((l) => l === null)) return false
-  const vals = list as Line[]
-  return vals.every((v, i) => !sameLine(v, correct) && vals.slice(0, i).every((o) => !sameLine(o, v)))
-}
 
-/** The line mistakes listed in part (b): the four core ones, plus each carried-over slope that gives a line of its own. */
-function lineMistakesFor(v: TangentValues): LineMistake[] {
-  const out: LineMistake[] = [...LINE_MISTAKES]
-  const seen: Line[] = [v.lines.correct, ...LINE_MISTAKES.map((id) => v.lines[id] as Line)]
-  for (const id of CARRIED_SLOPES) {
-    const l = v.lines[id]
-    if (l === null || seen.some((o) => sameLine(o, l))) continue
-    out.push(id)
-    seen.push(l)
-  }
-  return out
-}
-
-function tangentFamily(rng: Rng, d: Difficulty): Family {
+function atFamily(rng: Rng, d: Difficulty): Family {
   if (d === 1) return rng.pick(['lin-quad', 'lin-quad', 'lin-lin'] as const)
   if (d === 2) return rng.pick(['lin-pquad', 'quad-lin', 'lin-lin'] as const)
   return rng.pick(['quad-lin', 'quad-quad', 'lin-fullquad'] as const)
 }
 
-/**
- * Fallback, taken from an instance the generator accepts with a line part at difficulty 1
- * (the tightest limits): h = (4x - 9)/(x^2 + 4) at x = 1 gives m = 6/5, h(1) = -1, b = -11/5,
- * g'(1) = 2, and every wrong slope and wrong line is distinct.
- */
-const TANGENT_FALLBACK: TangentSetup = { w: work([4, -9], [1, 0, 4]), a: 1 }
+/** h = (4x - 9)/(x^2 + 4) at x = 1: h'(1) = 6/5, h(1) = -1, g'(1) = 2, and every wrong value is distinct. */
+const AT_FALLBACK: AtSetup = { w: work([4, -9], [1, 0, 4]), a: 1 }
 
-/** Largest denominator for the slope, and [denominator, numerator] for the y-intercept, by difficulty. */
-const SLOPE_LIMIT: Record<Difficulty, number> = { 1: 16, 2: 16, 3: 25 }
-const INTERCEPT_LIMIT: Record<Difficulty, [number, number]> = { 1: [16, 99], 2: [16, 99], 3: [25, 120] }
+/** Largest denominator for h'(a), by difficulty. */
+const VALUE_LIMIT: Record<Difficulty, number> = { 1: 16, 2: 16, 3: 25 }
 
 const fracDenOk = (f: Fraction, maxDen: number, maxNum = 99): boolean => f.den <= maxDen && Math.abs(f.num) <= maxNum
 
@@ -898,165 +858,91 @@ const rawFrac = (n: Fraction, d: Fraction): string => {
   return bot === 1 ? String(top) : `\\frac{${top}}{${bot}}`
 }
 
-/** `\left(-\frac{2}{3}\right)` for a negative or a fraction, plain otherwise (as in the power-rule lesson). */
-const par = (f: Fraction): string => (f.sign() < 0 || !f.isInteger() ? `\\left(${num(f)}\\right)` : num(f))
-
-function slopeSteps(s: TangentSetup, v: TangentValues, withDerivative: boolean): SolutionStep[] {
+function atSteps(s: AtSetup, v: AtValues): SolutionStep[] {
   const { w, a } = s
-  const steps: SolutionStep[] = withDerivative ? fullSteps(w) : []
   const Na = evalP(w.N, a)
   const ga = evalP(w.g, a)
-  const raw = rawFrac(Na, ga.mul(ga))
-  steps.push({
-    text: `The slope of the tangent at $x = ${a}$ is $h'(${a})$, so substitute $x = ${a}$ into $h'(x)$.`,
-    math: `h'(${a}) = ${chain([`\\frac{${substitute(toTerms(w.N), a)}}{(${substitute(toTerms(w.g), a)})^{2}}`, raw, num(v.m)])}`,
-  })
-  steps.push({ text: `So the slope of the tangent at $x = ${a}$ is $m = ${num(v.m)}$.` })
-  return steps
-}
-
-/** Part (b), the power-rule lesson's way: put m and the point into y = mx + b and solve for b. */
-function lineSteps(s: TangentSetup, v: TangentValues): SolutionStep[] {
-  const { w, a } = s
-  const fa = evalP(w.f, a)
-  const ga = evalP(w.g, a)
-  const pt = `\\left(${a}, ${num(v.fa)}\\right)`
-  const line = linearExpr(v.m, v.b)
   return [
+    ...fullSteps(w),
     {
-      text: `Find the point of tangency: substitute $x = ${a}$ into the original $h(x)$.`,
-      math: `h(${a}) = ${chain([`\\frac{${substitute(toTerms(w.f), a)}}{${substitute(toTerms(w.g), a)}}`, rawFrac(fa, ga), num(v.fa)])}`,
+      text: `Now substitute $x = ${a}$ into $h'(x)$. Use the collected top over $${sq(w.g)}$.`,
+      math: `h'(${a}) = ${chain([`\\frac{${substitute(toTerms(w.N), a)}}{(${substitute(toTerms(w.g), a)})^{2}}`, rawFrac(Na, ga.mul(ga)), num(v.m)])}`,
     },
-    {
-      text: `Use $y = mx + b$ with the slope $m = ${num(v.m)}$ from part (a) and the point $${pt}$.`,
-      math: `${num(v.fa)} = ${num(v.m)}(${a}) + b`,
-    },
-    { text: 'Solve for $b$.', math: `b = ${num(v.fa)} - ${par(v.m.mul(a))} = ${num(v.b)}` },
-    { text: `Therefore, the equation of the tangent line at $x = ${a}$ is $y = ${line}$.`, math: `y = ${line}` },
+    { text: 'That is our answer.', math: `\\therefore h'(${a}) = ${num(v.m)}` },
   ]
 }
 
-function tangentInfo(id: LineMistake, s: TangentSetup, v: TangentValues, part: 'slope' | 'line'): MisconceptionInfo {
+function atInfo(id: AtMistake, s: AtSetup, v: AtValues): MisconceptionInfo {
   const { w, a } = s
-  const label = LABELS[id]
-  const pt = `\\left(${a}, ${num(v.fa)}\\right)`
-  switch (id) {
-    case 'used-h-of-a':
-      return {
-        label,
-        explanation: `$h(${a}) = ${num(v.fa)}$ is the height of the graph at $x = ${a}$, not its slope. Find $h'(x)$ with the quotient rule first, then substitute $x = ${a}$: the slope is $h'(${a}) = ${num(v.m)}$.`,
-      }
-    case 'forgot-b':
-      return {
-        label,
-        explanation: `$y = ${term(v.m, 'x', 1)}$ goes through the origin, not through $${pt}$. Substitute the point into $y = mx + b$ to find $b = ${num(v.b)}$.`,
-      }
-    case 'b-sign-error': {
-      const ma = v.m.mul(a)
-      return {
-        label,
-        explanation: `From $${num(v.fa)} = ${num(v.m)}(${a}) + b$, move $${num(v.m)}(${a}) = ${num(ma)}$ to the other side, which changes its sign: $b = ${num(v.fa)} - ${par(ma)} = ${num(v.b)}$.`,
-      }
-    }
-    default: {
-      const info = quotientInfo(id, w)
-      return part === 'line' && id !== 'reversed-order'
-        ? { label, explanation: `${info.explanation} That gives the slope $m = h'(${a}) = ${num(v.m)}$ to use in $y = mx + b$.` }
-        : info
+  if (id === 'used-h-of-a') {
+    return {
+      label: LABELS[id],
+      explanation: `$h(${a}) = ${num(v.fa)}$ is the original function at $x = ${a}$. The question asks for the derivative there: find $h'(x)$ with the quotient rule first, then substitute $x = ${a}$, so $h'(${a}) = ${num(v.m)}$.`,
     }
   }
+  return quotientInfo(id, w)
 }
 
-function generateTangent(rng: Rng, opts: GenerateOptions): Problem {
+function generateAtPoint(rng: Rng, opts: GenerateOptions): Problem {
   const d = difficultyOf(opts)
   const target = opts.targetMisconception
-  // A line misconception can only show up in a tangent-LINE question, so ask for the line.
-  const withLine = d >= 2 || target === 'forgot-b' || target === 'b-sign-error'
   const setup = generateUntil(
-    (): TangentSetup => {
-      const q = makeFamily(rng, tangentFamily(rng, d))
-      // x = 0 would make "solve for b" trivial (b = h(0)), so the line version never uses it
-      return { w: work(q.f, q.g), a: withLine ? intExcept(rng, -3, 3, [0]) : rng.int(-3, 3) }
+    (): AtSetup => {
+      const q = makeFamily(rng, atFamily(rng, d))
+      return { w: work(q.f, q.g), a: d === 1 ? rng.int(-3, 3) : intExcept(rng, -3, 3, [0]) }
     },
     (s) => {
       if (!niceWork(s.w, 40)) return false
       const ga = evalP(s.w.g, s.a)
       if (Math.abs(ga.toNumber()) < 2) return false
-      const v = tangentValues(s)
-      if (v.m.isZero() || !fracDenOk(v.m, SLOPE_LIMIT[d]) || !fracDenOk(v.fa, 9)) return false
-      const slopeList = SLOPE_MISTAKES.map((id) => v.slopes[id])
-      if (!fracsDistinct(v.m, slopeList)) return false
-      if (target && (SLOPE_MISTAKES as string[]).includes(target) && v.slopes[target as SlopeMistake] === null) return false
-      if (withLine) {
-        const [maxDen, maxNum] = INTERCEPT_LIMIT[d]
-        if (v.b.isZero() || !fracDenOk(v.b, maxDen, maxNum)) return false
-        if (!linesDistinct(v.lines.correct, LINE_MISTAKES.map((id) => v.lines[id]))) return false
-      }
-      return true
+      const v = atValues(s)
+      if (v.m.isZero() || !fracDenOk(v.m, VALUE_LIMIT[d]) || !fracDenOk(v.fa, 9)) return false
+      if (!fracsDistinct(v.m, AT_MISTAKES.map((id) => v.values[id]))) return false
+      return !(target && (AT_MISTAKES as string[]).includes(target) && v.values[target as AtMistake] === null)
     },
-    { attempts: 200, fallback: () => TANGENT_FALLBACK },
+    { attempts: 200, fallback: () => AT_FALLBACK },
   )
-  const v = tangentValues(setup)
+  const v = atValues(setup)
   const { w, a } = setup
 
-  const partA: ProblemPart = {
-    id: 'a',
-    prompt: `Find the slope of the tangent to the graph of $y = h(x)$ at $x = ${a}$.`,
-    answer: numericAnswer(v.m),
-    misconceptions: SLOPE_MISTAKES.flatMap((id) => {
-      const value = v.slopes[id]
-      return value === null ? [] : [misconception(id, tangentInfo(id, setup, v, 'slope'), numericAnswer(value))]
-    }),
-    steps: slopeSteps(setup, v, true),
-  }
-  const parts: ProblemPart[] = [partA]
-  if (withLine) {
-    const lineAnswer = (l: Line) => expressionAnswer(linearExpr(l.m, l.b), { prefixLatex: 'y =' })
-    parts.push({
-      id: 'b',
-      prompt: `Find the equation of the tangent line at $x = ${a}$. Write it in the form $y = mx + b$.`,
-      answer: lineAnswer(v.lines.correct),
-      misconceptions: lineMistakesFor(v).map((id) => misconception(id, tangentInfo(id, setup, v, 'line'), lineAnswer(v.lines[id] as Line))),
-      steps: lineSteps(setup, v),
-    })
-  }
-
-  const meta: Record<string, string | number> = {
-    ...quotientMeta(w),
-    a,
-    slope: symFrac(v.m),
-    point_y: symFrac(v.fa),
-    part_a: symFrac(v.m),
-  }
-  if (withLine) {
-    meta.intercept = symFrac(v.b)
-    meta.line = `(${symFrac(v.m)})*x + (${symFrac(v.b)})`
-    meta.part_b = meta.line
-  }
-  meta.answer = withLine ? (meta.line as string) : symFrac(v.m)
-  meta.derivative = correctRat(w).sympy
-
-  return makeProblem(TANGENT_ID, opts, {
+  return makeProblem(AT_ID, opts, {
     stem: `Let $h(x) = ${hLatex(w)}$.`,
-    parts,
-    hint: withLine
-      ? "The slope is $m = h'(a)$: find $h'(x)$ with the quotient rule, then substitute. The point is $(a, h(a))$. Put both into $y = mx + b$ and solve for $b$."
-      : "The slope of the tangent at $x = a$ is $h'(a)$: use the quotient rule to find $h'(x)$ first, then substitute.",
+    parts: [
+      {
+        id: 'a',
+        prompt: `Find $h'(${a})$.`,
+        answer: numericAnswer(v.m),
+        misconceptions: AT_MISTAKES.flatMap((id) => {
+          const value = v.values[id]
+          return value === null ? [] : [misconception(id, atInfo(id, setup, v), numericAnswer(value))]
+        }),
+        steps: atSteps(setup, v),
+      },
+    ],
+    hint: "Find $h'(x)$ with the quotient rule first, then substitute $x = a$.",
     video: videoFor(target, FROM_THE_START),
-    estSeconds: withLine ? (d === 3 ? 260 : 240) : 180,
+    estSeconds: d === 1 ? 130 : d === 2 ? 180 : 220,
     category: 'APP',
-    marks: withLine ? 5 : 3,
-    meta,
+    marks: 3,
+    meta: {
+      ...quotientMeta(w),
+      a,
+      value: symFrac(v.m),
+      h_of_a: symFrac(v.fa),
+      part_a: symFrac(v.m),
+      answer: symFrac(v.m),
+      derivative: correctRat(w).sympy,
+    },
   })
 }
 
-const tangentSlope: Skill = {
-  id: TANGENT_ID,
-  title: 'Tangent slope and tangent line',
-  description: 'Use the quotient rule to find h′(a), then the tangent line y = mx + b at x = a.',
+const derivativeAtPoint: Skill = {
+  id: AT_ID,
+  title: 'Evaluate h′(a) with the quotient rule',
+  description: 'Use the quotient rule to find h′(x), then substitute x = a to find h′(a).',
   lessonId: LESSON_ID,
-  misconceptionIds: [...TANGENT_MISCONCEPTIONS],
-  generate: generateTangent,
+  misconceptionIds: [...AT_MISTAKES],
+  generate: generateAtPoint,
 }
 
 // ---------------------------------------------------------------------------
@@ -1193,7 +1079,8 @@ function generateErrorAnalysis(rng: Rng, opts: GenerateOptions): Problem {
         text: "Check each line against the quotient rule the way we set it up: $f'(x)$ times $g(x)$ first, minus $f(x)$ times $g'(x)$, all divided by $g(x)$ squared, then apply the negative to every term.",
         math: sw.wrongLine,
       },
-      { text: `${errorDiagnosis(w, shown)} The line should be:`, math: sw.fixedLine },
+      { text: 'The line should be:', math: sw.fixedLine },
+      { text: `$\\therefore$ ${errorDiagnosis(w, shown)}` },
     ],
   }
   const partB: ProblemPart = {
@@ -1201,7 +1088,7 @@ function generateErrorAnalysis(rng: Rng, opts: GenerateOptions): Problem {
     prompt: "Find the correct $h'(x)$.",
     answer: ratAnswer(correct),
     misconceptions: quotientMisconceptions(w, SHOWN_ERRORS),
-    steps: fullSteps(w),
+    steps: concluded(fullSteps(w)),
   }
   const work$ = sw.lines.map((l) => `$$${l}$$`).join('\n\n')
   return makeProblem(EA_ID, opts, {
@@ -1209,7 +1096,7 @@ function generateErrorAnalysis(rng: Rng, opts: GenerateOptions): Problem {
     parts: [partA, partB],
     hint: "Compare each line with $\\frac{f'g - fg'}{g^{2}}$: order on top, the minus, the bottom squared, and the negative on every term.",
     video: videoFor(shown, { t: T.plugIn, label: 'Plug into the quotient rule' }),
-    estSeconds: d === 1 ? 180 : d === 2 ? 200 : 220,
+    estSeconds: d === 1 ? 140 : d === 2 ? 170 : 200,
     category: 'TH',
     marks: d === 1 ? 3 : 4,
     meta: {
@@ -1337,7 +1224,10 @@ function generateSimplify(rng: Rng, opts: GenerateOptions): Problem {
   // difficulty 1 starts after "expand the top"; 2-3 start at the plugged-in line
   const startLine = d === 1 ? `h'(x) = ${over(expandTop(w), w)}` : substitutionLine(w)
   const steps = simplifySteps(w, d === 1 ? 'negative' : 'expand')
-  steps.push({ text: `So the simplified answer is the choice with the collected top over $${sq(w.g)}$. Factoring is optional, so none of the choices is factored.` })
+  steps.push({
+    text: `So the simplified answer is the choice with the collected top over $${sq(w.g)}$. Factoring is optional, so none of the choices is factored.`,
+    math: `\\therefore h'(x) = ${over(P(w.N), w)}`,
+  })
 
   const meta: Record<string, string> = {
     ...quotientMeta(w),
@@ -1364,7 +1254,7 @@ function generateSimplify(rng: Rng, opts: GenerateOptions): Problem {
     ],
     hint: 'Apply the negative to every term in the bracket, then collect like terms with their signs. The bottom stays $(g(x))^{2}$.',
     video: videoFor(target, { t: T.expand, label: 'Expand the top, apply the negative, collect like terms' }),
-    estSeconds: d === 1 ? 90 : d === 2 ? 110 : 130,
+    estSeconds: d === 1 ? 60 : d === 2 ? 80 : 100,
     category: 'COM',
     marks: d === 1 ? 1 : 2,
     meta,
@@ -1482,7 +1372,7 @@ function generateNotation(rng: Rng, opts: GenerateOptions): Problem {
     steps: [
       {
         text: "Start with $h'(x) =$, since this is the derivative. On top, $f'(x)$ times $g(x)$, minus $f(x)$ times $g'(x)$, with each product in brackets. On the bottom, $g(x)$ all squared: the brackets make the whole bottom squared.",
-        math: substitutionLine(w),
+        math: `\\therefore ${substitutionLine(w)}`,
       },
     ],
   }
@@ -1497,7 +1387,7 @@ function generateNotation(rng: Rng, opts: GenerateOptions): Problem {
     steps: [
       {
         text: `Expand each product: $${fpgLatex(w)} = ${P(w.A)}$ and $${fgpLatex(w)} = ${P(w.B)}$. Keep the product we're subtracting in brackets until we apply the negative, and keep the bottom, $${bottom}$, on every line.`,
-        math: `= ${over(expandedTop, w)}`,
+        math: `\\therefore h'(x) = ${over(expandedTop, w)}`,
       },
     ],
   }
@@ -1507,7 +1397,7 @@ function generateNotation(rng: Rng, opts: GenerateOptions): Problem {
     parts: [partA, partB],
     hint: "Start with $h'(x) =$. Put each product in brackets, and put brackets around the bottom before squaring it.",
     video: videoFor(target, { t: T.plugIn, label: "h'(x) is equal to f'(x) g(x) ..." }),
-    estSeconds: d === 1 ? 70 : d === 2 ? 80 : 90,
+    estSeconds: d === 1 ? 60 : d === 2 ? 70 : 80,
     category: 'COM',
     marks: 2,
     meta: {
@@ -1529,13 +1419,14 @@ const notation: Skill = {
 
 // ---------------------------------------------------------------------------
 
-export const quotientRuleSkills: Skill[] = [linearOverQuadratic, differentiate, tangentSlope, errorAnalysis, simplify, notation]
+export const quotientRuleSkills: Skill[] = [linearOverQuadratic, differentiate, derivativeAtPoint, errorAnalysis, simplify, notation]
 
 /** Skill ids, for the lesson file. */
 export const QUOTIENT_RULE_SKILL_IDS = {
   linearOverQuadratic: LOQ_ID,
   differentiate: DIFF_ID,
-  tangentSlope: TANGENT_ID,
+  /** id kept as "…tangent-slope" (progress key); the skill now stops at h'(a) */
+  derivativeAtPoint: AT_ID,
   errorAnalysis: EA_ID,
   simplify: SIMPLIFY_ID,
   notation: NOTATION_ID,

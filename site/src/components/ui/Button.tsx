@@ -15,6 +15,8 @@ interface CommonProps {
   trailing?: ReactNode
   /** stretch to the container width */
   block?: boolean
+  /** a long label that may wrap onto a second line (never runs out of the button) */
+  wrap?: boolean
   className?: string
   children?: ReactNode
 }
@@ -49,11 +51,11 @@ export type ButtonProps = NativeButtonProps | RouterLinkProps | AnchorProps
  * a plain <a> when `href` is given, otherwise a <button type="button">.
  */
 export function Button(props: ButtonProps) {
-  const { variant, size, leading, trailing, block, className, children } = props
-  const classes = buttonClasses({ variant, size, block, className })
+  const { variant, size, leading, trailing, block, wrap, className, children } = props
+  const classes = buttonClasses({ variant, size, block, wrap, className })
 
   if (props.to !== undefined) {
-    const { variant: _v, size: _s, leading: _l, trailing: _t, block: _b, className: _c, children: _ch, loading: _lo, ...linkProps } = props
+    const { variant: _v, size: _s, leading: _l, trailing: _t, block: _b, wrap: _w, className: _c, children: _ch, loading: _lo, ...linkProps } = props
     return (
       <Link {...linkProps} className={classes}>
         {leading}
@@ -64,7 +66,7 @@ export function Button(props: ButtonProps) {
   }
 
   if (props.href !== undefined) {
-    const { variant: _v, size: _s, leading: _l, trailing: _t, block: _b, className: _c, children: _ch, loading: _lo, ...anchorProps } = props
+    const { variant: _v, size: _s, leading: _l, trailing: _t, block: _b, wrap: _w, className: _c, children: _ch, loading: _lo, ...anchorProps } = props
     return (
       <a {...anchorProps} className={classes}>
         {leading}
@@ -80,6 +82,7 @@ export function Button(props: ButtonProps) {
     leading: _l,
     trailing: _t,
     block: _b,
+    wrap: _w,
     className: _c,
     children: _ch,
     loading,
@@ -94,7 +97,7 @@ export function Button(props: ButtonProps) {
           <Spinner size={18} />
         </span>
       ) : null}
-      <span className={cx('inline-flex items-center justify-center gap-2', loading && 'invisible')}>
+      <span className={cx('inline-flex items-center justify-center gap-2', wrap && 'min-w-0', loading && 'invisible')}>
         {leading}
         {children}
         {trailing}

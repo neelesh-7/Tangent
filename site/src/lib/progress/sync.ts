@@ -28,6 +28,12 @@ import { flushProgress, getProgress, replaceProgress, subscribeChanges } from '.
 import type { Account, ProgressState, SyncStatus } from './types'
 
 export const ACCOUNT_HINT_KEY = 'tangent.account'
+/**
+ * Set when sign-out couldn't reach the server: the server still holds that
+ * session, so the logout is retried on the next start-up or 'online' event
+ * (meanwhile reports are sent without the cookie, see lib/reports.ts).
+ */
+export const PENDING_LOGOUT_KEY = 'tangent.account.logout'
 export const PUSH_DEBOUNCE_MS = 3_000
 export const PULL_THROTTLE_MS = 60_000
 export const MAX_CONFLICT_RETRIES = 3
@@ -148,8 +154,26 @@ function endSessionLocally(): void {
   update({ account: null, status: 'local-only', lastSyncedAt: null, ready: true })
 }
 
+/** Finish a sign-out that couldn't reach the server. Signing in again since also ends that session (server side). */
+async function retryPendingLogout(): Promise<void> {
+  const storage = safeStorage()
+  if (storage.get(PENDING_LOGOUT_KEY) === null) return
+  if (readHint()) {
+    storage.remove(PENDING_LOGOUT_KEY)
+    return
+  }
+  try {
+    await api.logout()
+    storage.remove(PENDING_LOGOUT_KEY)
+  } catch (e) {
+    // any answer from the server settles it; no answer: try again later
+    if (e instanceof ApiError && !e.isNetwork) storage.remove(PENDING_LOGOUT_KEY)
+  }
+}
+
 function beginSession(account: Account, hint: Omit<AccountHint, 'account'>): void {
   startAccountSync()
+  safeStorage().remove(PENDING_LOGOUT_KEY)
   epoch += 1
   clearTimers()
   queued = null
@@ -329,6 +353,7 @@ function onHintStorage(e: StorageEvent): void {
 }
 
 function onOnline(): void {
+  void retryPendingLogout()
   const { account, status } = getAccountSnapshot()
   if (!account || (status !== 'offline' && status !== 'error')) return
   if (retryTimer !== null) clearTimeout(retryTimer)
@@ -358,6 +383,7 @@ export function startAccountSync(): void {
     })
   }
   if (readHint()) void verifySession()
+  else void retryPendingLogout()
 }
 
 // ---------------------------------------------------------------------------
@@ -406,8 +432,43 @@ export async function signOut(): Promise<void> {
   endSessionLocally()
   try {
     await api.logout()
-  } catch {
-    // the cookie expires on its own; locally we're already signed out
+    safeStorage().remove(PENDING_LOGOUT_KEY)
+  } catch (e) {
+    // Locally we're signed out already. If the server never heard, it still holds the session:
+    // remember to end it there as soon as we can (start-up or 'online').
+    if (!(e instanceof ApiError) || e.isNetwork) safeStorage().set(PENDING_LOGOUT_KEY, '1')
+  }
+}
+
+/**
+ * Change the signed-in account's password (current + new, at least 6
+ * characters; no email involved). Progress and the session are unaffected.
+ * Throws AccountError with `field` 'current' or 'password' when it belongs
+ * to one of the boxes.
+ */
+export async function changePassword(current: string, next: string): Promise<void> {
+  if (!getAccountSnapshot().account) throw new AccountError('not_signed_in')
+  if (current === '') throw new AccountError('missing_current_password')
+  const invalid = checkPassword(next, 'signup')
+  if (invalid) throw new AccountError(invalid)
+  if (next === current) throw new AccountError('same_password')
+  try {
+    await api.changePassword(current, next)
+  } catch (e) {
+    if (e instanceof ApiError) {
+      if (e.code === 'bad_credentials') throw new AccountError('wrong_current_password')
+      if (e.status === 404) throw new AccountError('not_available')
+      if (e.status === 401 && e.code === 'too_many_tries') {
+        // the server signed this session out after too many wrong current passwords
+        endSessionLocally()
+        throw new AccountError('password_tries_signed_out')
+      }
+      if (e.status === 401) {
+        endSessionLocally()
+        throw new AccountError('not_signed_in')
+      }
+    }
+    throw toAccountError(e)
   }
 }
 

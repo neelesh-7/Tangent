@@ -1,0 +1,50 @@
+/*
+ * Printable lesson notes and unit packages. They share the paper root
+ * (.tg-worksheet / .tg-sheet, see ../problem/worksheet.css) with the worksheet:
+ * paper on screen, plain black on white in print.
+ *
+ * Filled-in content (blanks, example steps, answers) uses a dark red "pen"
+ * colour, like a teacher's filled-in note; it stays legible in greyscale.
+ */
+.tg-worksheet {
+  --tg-print-accent: #8b1a1a;
+}
+
+.tg-accent {
+  color: var(--tg-print-accent);
+}
+
+/* ruled working space on the blank notes */
+.tg-work-line {
+  height: 2.15em;
+  border-bottom: 1px solid var(--color-line-strong);
+}
+
+/* worked steps on paper: each line of maths gets the full width, its reason underneath */
+.tg-print-steps > li + li {
+  border-top: 1px dashed var(--color-line);
+}
+
+@media print {
+  /* lesson notes and unit packages: 18 mm margins (the worksheet keeps its own) */
+  @page tg-notes {
+    margin: 18mm;
+  }
+  .tg-notes-print {
+    page: tg-notes;
+  }
+
+  .tg-worksheet .tg-accent,
+  .tg-worksheet .tg-accent .katex,
+  .tg-worksheet .tg-filled {
+    color: var(--tg-print-accent) !important;
+  }
+  .tg-worksheet .tg-work-line {
+    border-bottom-color: #9a9a9a;
+  }
+
+  /* a scroll box prints as a clipped window: let display maths use the page instead */
+  .tg-worksheet .tg-tex-display {
+    overflow: visible !important;
+  }
+}
