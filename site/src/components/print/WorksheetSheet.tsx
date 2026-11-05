@@ -14,7 +14,7 @@ import { answerToLatex, buildPracticeSet, createRng } from '../../engine/api'
 import type { Problem, ProblemPart } from '../../engine/types'
 import type { LessonLocation } from '../../content'
 import { SITE_NAME } from '../../config'
-import { lessonNumber } from '../course/courseHelpers'
+import { lessonNo, lessonNumber } from '../course/courseHelpers'
 import { Graph } from '../graph/Graph'
 import { MathText, Tex } from '../math/MathText'
 import { CorrectValue } from '../problem/AnswerValue'
@@ -69,7 +69,7 @@ export function WorksheetSheet({
           {[course.code, course.title].filter(Boolean).join(' · ')} — Unit {unit.number}: {unit.title}
         </p>
         <Title id={`${idBase}-title`} className="mt-1 text-2xl font-extrabold text-ink sm:text-3xl">
-          L{lessonNumber(unit, lesson)} {lesson.title}
+          L{lessonNo(lesson) ?? lessonNumber(unit, lesson)} {lesson.title}
         </Title>
         <p className="mt-0.5 text-base text-muted">
           {solutions ? 'Worksheet solutions' : 'Practice worksheet'} · {entries.length} questions ·{' '}

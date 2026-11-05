@@ -33,6 +33,14 @@ export function calculatorRule(unitNumbers: readonly number[], noun: 'test' | 'e
   return `Calculator allowed only on the ${unitList(allowed)} part${allowed.length === 1 ? '' : 's'}; none on the others.`
 }
 
+/** "No calculator" / "Calculator allowed" / "Calculator on some parts" for the intro's facts line; null when the class has no stated policy. */
+export function calculatorNote(unitNumbers: readonly number[]): string | null {
+  const known = unitNumbers.filter((n) => NO_CALCULATOR_UNITS.has(n) || CALCULATOR_UNITS.has(n))
+  if (known.length === 0) return null
+  const allowed = known.filter((n) => CALCULATOR_UNITS.has(n)).length
+  return allowed === 0 ? 'No calculator' : allowed === known.length ? 'Calculator allowed' : 'Calculator on some parts'
+}
+
 /** The exam's conventions (Ontario exam style), with the calculator line for the units it covers. */
 export function examConventions(unitNumbers: readonly number[]): string[] {
   const calc = calculatorRule(unitNumbers, 'exam')

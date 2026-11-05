@@ -1,19 +1,16 @@
 import { useEffect, useRef } from 'react'
+import { Link } from 'react-router-dom'
 import type { ProblemResult } from '../../engine/types'
 import type { SessionRecord } from '../../lib/progress/types'
-import { getCourse, getLesson, lessonPath } from '../../content/index'
-import { nextStep } from '../../lib/nextStep'
-import { useProgress } from '../../lib/progress/store'
-import { courseOfSkills, missedSkills, reviewHref, skillRowsWithChanges } from '../assessment/results'
-import { GoOverThese, UpNextButton } from '../assessment/resultsParts'
-import { paths } from '../course/courseHelpers'
+import { lessonPath } from '../../content/index'
+import { missedSkills, reviewHref } from '../assessment/results'
+import { nextAfterLesson } from '../course/lessonOrder'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
-import { ArrowLeftIcon, BoltIcon, RotateIcon, StopwatchIcon, TargetIcon } from '../ui/Icon'
+import { ArrowLeftIcon, ArrowRightIcon, BoltIcon } from '../ui/Icon'
 import type { ProblemEntry } from './problemSet'
 import type { RunnerMode } from './PracticeRunner'
 import { ScoreHeader } from './ScoreHeader'
-import { SkillBreakdown } from './SkillBreakdown'
 
 /** How the bonus question went (practice sets that ended with exactly one miss). */
 export interface BonusOutcome {
@@ -24,8 +21,6 @@ export interface BonusOutcome {
 
 export interface SessionSummaryProps {
   mode: RunnerMode
-  /** the finished progress session (for level changes) */
-  sessionId: string
   entries: ProblemEntry[]
   /** results of the set's questions (not the bonus) */
   results: (ProblemResult | null)[]
@@ -34,129 +29,94 @@ export interface SessionSummaryProps {
   lessonId: string | null
   scope?: SessionRecord['scope']
   variant?: SessionRecord['variant']
-  /** omitted = no restart button (e.g. a mastery challenge, once per 12 hours) */
-  onRestart?: () => void
   bonus?: BonusOutcome
 }
 
-function eyebrowFor(mode: RunnerMode, scope: SessionRecord['scope']): string {
-  if (mode === 'review') return 'Review set complete'
-  if (mode === 'unit-test') return 'Untimed unit test complete'
+function eyebrowFor(mode: RunnerMode, scope: SessionRecord['scope'], variant: SessionRecord['variant']): string {
+  if (mode === 'review') return 'Review complete'
+  if (mode === 'unit-test') return variant === 'untimed' ? 'Untimed unit test complete' : 'Unit test complete'
   if (mode === 'challenge') return 'Mastery challenge complete'
   return scope?.kind === 'skill' ? 'Skill practice complete' : 'Practice complete'
 }
 
-/** End-of-set screen: score, time, each skill's level before → after, what to go over, and the Up next step. */
-export function SessionSummary({ mode, sessionId, entries, results, times, lessonId, scope, variant, onRestart, bonus }: SessionSummaryProps) {
-  const progress = useProgress()
+interface Action {
+  to: string
+  label: string
+  back?: boolean
+}
+
+/** The ONE next step after a set, plus the quiet links beside it. */
+function actionsFor(mode: RunnerMode, lessonId: string | null, mistakesHref: string | null): { primary: Action; links: Action[] } {
+  const toLesson: Action | null = lessonId ? { to: lessonPath(lessonId), label: 'Back to the lesson', back: true } : null
+  const mistakes: Action[] = mistakesHref ? [{ to: mistakesHref, label: 'Practise my mistakes' }] : []
+  if (mode === 'review') return { primary: toLesson ?? { to: '/progress', label: 'Back to my progress', back: true }, links: [] }
+  if (mode === 'practice' && lessonId) {
+    const next = nextAfterLesson(lessonId)
+    const primary: Action =
+      next?.kind === 'lesson'
+        ? { to: next.href, label: `Next lesson: ${next.lesson.title}` }
+        : next?.kind === 'unit-test'
+          ? { to: next.href, label: `Take the ${next.label}` }
+          : { to: '/', label: 'Back to lessons', back: true }
+    return { primary, links: [...(toLesson ? [toLesson] : []), ...mistakes] }
+  }
+  return { primary: { to: '/', label: 'Back to lessons', back: true }, links: mistakes }
+}
+
+/** End-of-set screen: the score, then ONE button for what to do next. */
+export function SessionSummary({ mode, entries, results, times, lessonId, scope, variant, bonus }: SessionSummaryProps) {
   const headingRef = useRef<HTMLDivElement>(null)
   const redeemed = bonus?.correct === true
   // a redeemed bonus counts as a perfect set (Khan rule): the missed question is forgiven
   const checked = entries.map((e, i) => ({
-    skillId: e.problem.skillId,
     problem: e.problem,
     correct: Boolean(results[i]?.correct) || (redeemed && i === bonus?.missedIndex),
   }))
   const correct = checked.filter((c) => c.correct).length
   const anyWrong = correct < checked.length
   const totalTime = times.reduce((a, b) => a + (b || 0), 0)
-  const rows = skillRowsWithChanges(progress, sessionId, checked)
-  const missed = missedSkills(checked)
-
-  const loc = lessonId ? getLesson(lessonId) : undefined
-  const unitId = scope?.kind === 'unit' ? scope.id : undefined
-  const course = loc?.course ?? (scope?.kind === 'course' ? getCourse(scope.id) : undefined) ?? courseOfSkills(checked.map((c) => c.skillId))
-  const from = unitId ? { unitId } : lessonId ? { lessonId } : undefined
-  const step = course ? nextStep(progress, course, from) : null
-  const untimedTest = mode === 'unit-test' && variant === 'untimed'
+  const mistakesHref = anyWrong && mode !== 'review' ? reviewHref(missedSkills(checked).map((m) => m.lessonId)) : null
+  const { primary, links } = actionsFor(mode, lessonId, mistakesHref)
 
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: false })
   }, [])
 
-  const restartLabel = mode === 'review' ? 'New review set' : mode === 'unit-test' ? 'Retake with new questions' : 'Practise again'
-
   return (
-    <div className="space-y-6 animate-rise motion-reduce:animate-none">
-      <Card padding="lg">
-        <div ref={headingRef} tabIndex={-1} className="outline-none">
-          <ScoreHeader eyebrow={eyebrowFor(mode, scope)} correct={correct} total={checked.length} timeSec={totalTime}>
-            {bonus ? (
-              <p className="flex items-start gap-2 text-[0.98rem] font-medium text-ink">
-                <BoltIcon size={18} className="mt-0.5 shrink-0 text-accent-ink" />
-                {redeemed
-                  ? `You missed question ${bonus.missedIndex + 1}, then got the bonus question right — so this counts as a perfect set.`
-                  : 'The bonus question didn’t go your way this time, so your score stays as it was.'}
-              </p>
-            ) : null}
-            <p className="text-[0.98rem] text-muted">
-              {untimedTest
-                ? 'This was the practice version, so your levels stay as they were. Take the timed test when you’re ready.'
-                : mode === 'challenge'
-                  ? 'Both right on a skill moves it up a level; both wrong moves it down. Your next challenge opens in 12 hours.'
-                  : anyWrong
-                    ? mode === 'review'
-                      ? 'Anything you missed goes back into your review list, so it will come up again.'
-                      : 'Every mistake is saved — practise them with fresh numbers whenever you like.'
-                    : redeemed
-                      ? 'Your skill levels below have been updated.'
-                      : 'Every question right. Your skill levels below have been updated.'}
+    <Card padding="lg" className="animate-rise motion-reduce:animate-none">
+      <div ref={headingRef} tabIndex={-1} className="outline-none">
+        <ScoreHeader eyebrow={eyebrowFor(mode, scope, variant)} correct={correct} total={checked.length} timeSec={totalTime}>
+          {/* only when it explains the score: a redeemed bonus makes it 100% */}
+          {redeemed && bonus ? (
+            <p className="flex items-start gap-2 text-[0.98rem] font-medium text-ink">
+              <BoltIcon size={18} className="mt-0.5 shrink-0 text-accent-ink" />
+              Bonus question right, so this counts as a perfect set.
             </p>
-          </ScoreHeader>
-        </div>
-
-        <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
-          {untimedTest && unitId ? (
-            <Button to={paths.unitTest(unitId)} size="lg" leading={<StopwatchIcon size={18} />}>
-              Take the timed test
-            </Button>
-          ) : (
-            <UpNextButton step={step} />
-          )}
-          {anyWrong && mode !== 'review' ? (
-            <Button
-              to={reviewHref(missed.map((m) => m.lessonId))}
-              size="lg"
-              variant={step || untimedTest ? 'secondary' : 'primary'}
-              leading={<TargetIcon size={18} />}
-            >
-              Practise my mistakes
-            </Button>
           ) : null}
-          {onRestart ? (
-            <Button size="lg" variant={mode === 'review' && !step ? 'primary' : 'secondary'} onClick={onRestart} leading={<RotateIcon size={18} />}>
-              {restartLabel}
-            </Button>
-          ) : null}
-          {lessonId ? (
-            <Button to={lessonPath(lessonId)} size="lg" variant="ghost" leading={<ArrowLeftIcon size={18} />}>
-              Back to lesson
-            </Button>
-          ) : course && (mode === 'challenge' || mode === 'unit-test') ? (
-            <Button to={paths.course(course)} size="lg" variant="ghost" leading={<ArrowLeftIcon size={18} />}>
-              Back to {course.code || course.title}
-            </Button>
-          ) : (
-            <Button to="/progress" size="lg" variant="ghost">
-              See my progress
-            </Button>
-          )}
-        </div>
-      </Card>
+        </ScoreHeader>
+      </div>
 
-      <Card padding="md">
-        <h2 className="text-lg font-bold text-ink">By skill</h2>
-        <p className="mt-0.5 text-sm text-muted">Your score on each skill in this set, and your level before → after.</p>
-        <SkillBreakdown rows={rows} className="mt-2" />
-      </Card>
-
-      {missed.length > 0 && (mode === 'unit-test' || mode === 'challenge') ? (
-        <Card padding="md">
-          <h2 className="text-lg font-bold text-ink">Go over these</h2>
-          <p className="mt-0.5 text-sm text-muted">Rewatch the moment in the video, then practise the skill with 4 new questions.</p>
-          <GoOverThese skills={missed} className="mt-1" />
-        </Card>
-      ) : null}
-    </div>
+      <div className="mt-7 flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6">
+        <Button
+          to={primary.to}
+          size="lg"
+          wrap
+          leading={primary.back ? <ArrowLeftIcon size={18} className="shrink-0" /> : undefined}
+          trailing={primary.back ? undefined : <ArrowRightIcon size={18} className="shrink-0" />}
+          className="justify-center"
+        >
+          {primary.label}
+        </Button>
+        {links.map((l) => (
+          <Link
+            key={l.to + l.label}
+            to={l.to}
+            className="inline-flex min-h-11 items-center justify-center rounded-lg font-semibold text-brand-ink underline-offset-4 hover:underline"
+          >
+            {l.label}
+          </Link>
+        ))}
+      </div>
+    </Card>
   )
 }

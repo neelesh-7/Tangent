@@ -58,17 +58,15 @@ describe('site search ranking', () => {
     expect(hits[0].doc.comingSoon).toBe(false)
   })
 
-  it('"power rule" ranks the lesson above its skills and the chain-rule lesson', () => {
-    const t = titles('power rule', 10)
-    expect(t[0]).toBe('The Power Rule')
-    expect(t.indexOf('The Power Rule')).toBeLessThan(t.indexOf('Chain Rule with Power Rule'))
+  it('"power rule" ranks the lesson above its skills', () => {
+    const hits = searchSite('power rule', { limit: 10 })
+    expect(hits[0].doc.title).toBe('The Power Rule')
+    expect(hits.slice(1).some((h) => h.doc.kind === 'skill')).toBe(true)
   })
 
-  it('"chain" → chain rule lessons, labelled coming soon', () => {
-    const lessons = groupHits(searchSite('chain')).lessons
-    expect(lessons.length).toBeGreaterThanOrEqual(3)
-    expect(lessons[0].doc.title).toMatch(/Chain Rule/)
-    expect(lessons.filter((h) => h.doc.kind === 'lesson').every((h) => h.doc.comingSoon)).toBe(true)
+  it('indexes only published lessons: nothing that is still coming soon (e.g. the chain rule)', () => {
+    expect(siteSearchIndex().every((d) => !d.comingSoon)).toBe(true)
+    expect(searchSite('chain rule', { limit: 50 }).some((h) => /Chain Rule/.test(h.doc.title))).toBe(false)
   })
 
   it('"example 3" → video moments with times', () => {
@@ -94,11 +92,10 @@ describe('site search ranking', () => {
     expect(hit!.snippet.toLowerCase()).toContain('invisible')
   })
 
-  it('finds units, including ones coming later', () => {
-    const hits = searchSite('vectors')
-    const units = hits.filter((h) => h.doc.kind === 'unit')
-    expect(units.map((h) => h.doc.title)).toContain('Unit 6: Geometric Vectors')
-    expect(units.every((h) => h.doc.comingSoon)).toBe(true)
+  it('finds the published unit, and no unit that has no recorded lesson yet', () => {
+    const units = searchSite('derivatives', { limit: 50 }).filter((h) => h.doc.kind === 'unit')
+    expect(units.map((h) => h.doc.title)).toContain('Unit 1: Derivatives')
+    expect(searchSite('vectors', { limit: 50 }).filter((h) => h.doc.kind === 'unit')).toEqual([])
   })
 
   it('requires every word to match and returns nothing for a blank query', () => {
@@ -114,7 +111,7 @@ describe('site search ranking', () => {
 
   it('stays fast and small', () => {
     const docs = siteSearchIndex()
-    expect(docs.length).toBeGreaterThan(50)
+    expect(docs.length).toBeGreaterThan(20)
     const t0 = performance.now()
     for (const q of ['p', 'po', 'pow', 'powe', 'power', 'power r', 'power ru', 'power rul', 'power rule']) searchSite(q)
     expect((performance.now() - t0) / 9).toBeLessThan(16)

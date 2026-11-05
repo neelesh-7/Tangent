@@ -1,30 +1,26 @@
+/**
+ * The content registry that every page, the search index, nextStep and the assessments read.
+ *
+ * It is the PUBLISHED view of the outline: only units with at least one ready (recorded) lesson,
+ * and only those ready lessons. The full plan stays in the course files (src/content/mcv4u/course.ts
+ * lists every planned lesson); import it from there when you genuinely need the plan. The only
+ * thing the site says about anything unpublished is the course's `comingSoon` line on the home page.
+ */
+import { STATIC_SITE } from '../config'
 import type { Skill } from '../engine/types'
 import type { ContentRegistry, Course, Lesson, Unit } from './types'
 import { mcv4u } from './mcv4u/course'
 import { mcv4uSkills } from './mcv4u/skills'
 
-const upcoming = (id: string, code: string, title: string, level: string, category: Course['category'], summary: string, accent: string): Course => ({
-  id,
-  slug: id,
-  code,
-  title,
-  level,
-  category,
-  summary,
-  status: 'coming-soon',
-  accent,
-  units: [],
-})
+/** A course as the site shows it: units that have a ready lesson, each with only its ready lessons. */
+export function publishedCourse(course: Course): Course {
+  const units = course.units
+    .map((unit) => ({ ...unit, lessons: unit.lessons.filter((l) => l.status === 'ready') }))
+    .filter((unit) => unit.lessons.length > 0)
+  return { ...course, units }
+}
 
-export const courses: Course[] = [
-  mcv4u,
-  upcoming('mhf4u', 'MHF4U', 'Advanced Functions', 'Grade 12', 'high-school', 'Polynomial, rational, logarithmic and trig functions.', 'teal'),
-  upcoming('mdm4u', 'MDM4U', 'Data Management', 'Grade 12', 'high-school', 'Counting, probability and statistics.', 'amber'),
-  upcoming('mcr3u', 'MCR3U', 'Functions', 'Grade 11', 'high-school', 'Functions, transformations, sequences and trig.', 'rose'),
-  upcoming('eng-calc-1', '', 'Calculus I for Engineers', '1st-year Engineering', 'university', 'Limits, derivatives and integrals at university pace.', 'sky'),
-  upcoming('eng-linear-algebra', '', 'Linear Algebra', '1st-year Engineering', 'university', 'Matrices, systems, vector spaces and eigenvalues.', 'violet'),
-  upcoming('ee-circuits-1', '', 'Electric Circuits I', '2nd-year Electrical Engineering', 'university', 'DC/AC circuit analysis, Thevenin, Norton and phasors.', 'lime'),
-]
+export const courses: Course[] = [mcv4u].map(publishedCourse).filter((c) => c.units.length > 0)
 
 const skillList: Skill[] = [...mcv4uSkills]
 
@@ -36,7 +32,7 @@ export interface LessonLocation {
   course: Course
   unit: Unit
   lesson: Lesson
-  /** position across the whole course, 0-based */
+  /** position among the course's published lessons, 0-based (the lesson's number on the site is index + 1) */
   index: number
   prev?: Lesson
   next?: Lesson
@@ -57,12 +53,28 @@ for (const course of courses) {
   })
 }
 
+// The static site (GitHub Pages) publishes only the 720p files: every lesson video plays its
+// 720p file, so there is a single quality and the player offers no 1080p choice.
+if (STATIC_SITE) {
+  for (const { lesson } of lessonIndex.values()) {
+    if (!lesson.video?.srcSd) continue
+    const { srcSd, ...rest } = lesson.video
+    lesson.video = { ...rest, src: srcSd }
+  }
+}
+
 export function getCourse(idOrSlug: string): Course | undefined {
   return courses.find((c) => c.id === idOrSlug || c.slug === idOrSlug)
 }
 
 export function getLesson(lessonId: string): LessonLocation | undefined {
   return lessonIndex.get(lessonId)
+}
+
+/** The lesson's number on the site: its position among the published lessons, 1-based ("2. The Power Rule"). */
+export function lessonNumberOf(lessonId: string): number | undefined {
+  const loc = lessonIndex.get(lessonId)
+  return loc ? loc.index + 1 : undefined
 }
 
 export function findLessonBySlugs(courseSlug: string, unitSlug: string, lessonSlug: string): LessonLocation | undefined {

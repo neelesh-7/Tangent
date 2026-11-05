@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { SITE_NAME } from '../config'
 import { courses, getLesson, type LessonLocation } from '../content/index'
 import type { Course, Unit } from '../content/types'
-import { lessonNumber, paths } from '../components/course/courseHelpers'
+import { lessonNo } from '../components/course/courseHelpers'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { defaultSetNumber, parseSeed } from '../components/lesson/sheetSeed'
 import { MathText } from '../components/math/MathText'
@@ -14,7 +14,7 @@ import { useLightPaper } from '../components/print/useLightPaper'
 import { WorksheetSheet } from '../components/print/WorksheetSheet'
 import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
-import { ClockIcon } from '../components/ui/Icon'
+import { BookIcon } from '../components/ui/Icon'
 import '../components/problem/worksheet.css'
 import '../components/print/print.css'
 
@@ -62,15 +62,15 @@ export default function UnitPrintPage() {
       ) : (
         <main className="mx-auto max-w-2xl px-4 py-16">
           <EmptyState level={1}
-            icon={<ClockIcon size={22} />}
+            icon={<BookIcon size={22} />}
             title="We couldn’t find that unit"
             actions={
-              <Button to="/courses" variant="primary">
-                Browse courses
+              <Button to="/" variant="primary">
+                Back to lessons
               </Button>
             }
           >
-            The link may be old or mistyped. Every unit is listed on the course page.
+            The link may be old or mistyped.
           </EmptyState>
         </main>
       )}
@@ -91,8 +91,8 @@ function UnitPackage({ course, unit, kind, seedParam }: { course: Course; unit: 
   )
   const toolbar = (
     <PrintToolbar
-      backTo={paths.unit(course, unit)}
-      backLabel={`Back to Unit ${unit.number}`}
+      backTo="/"
+      backLabel="Back to lessons"
       choicesLabel="Package"
       choices={UNIT_PRINT_KINDS.map((k) => ({
         label: KIND_SHORT[k],
@@ -108,15 +108,15 @@ function UnitPackage({ course, unit, kind, seedParam }: { course: Course; unit: 
         {toolbar}
         <main className="mx-auto max-w-2xl px-4 py-16">
           <EmptyState level={1}
-            icon={<ClockIcon size={22} />}
-            title={`Nothing to print for Unit ${unit.number} yet`}
+            icon={<BookIcon size={22} />}
+            title={`Nothing to print for Unit ${unit.number}`}
             actions={
-              <Button to={paths.unit(course, unit)} variant="primary">
-                Back to Unit {unit.number}
+              <Button to="/" variant="primary">
+                Back to lessons
               </Button>
             }
           >
-            Video coming soon. A lesson joins the {notes ? 'notes package' : 'workbook'} once its video is recorded.
+            None of this unit’s lessons has {notes ? 'written notes' : 'a worksheet'} to print.
           </EmptyState>
         </main>
       </>
@@ -162,7 +162,7 @@ function UnitPackage({ course, unit, kind, seedParam }: { course: Course; unit: 
             <tbody>
               {included.map(({ lesson }) => (
                 <tr key={lesson.id} className="border-b border-line-strong align-top break-inside-avoid">
-                  <td className="py-2 pr-3 font-semibold tabular-nums">L{lessonNumber(unit, lesson)}</td>
+                  <td className="py-2 pr-3 font-semibold tabular-nums">L{lessonNo(lesson) ?? ''}</td>
                   <td className="py-2 pr-3 font-semibold">{lesson.title}</td>
                   <td className="py-2">
                     {(lesson.goals ?? []).length > 0 ? (
@@ -181,12 +181,6 @@ function UnitPackage({ course, unit, kind, seedParam }: { course: Course; unit: 
               ))}
             </tbody>
           </table>
-          {included.length < unit.lessons.length ? (
-            <p className="mt-4 text-sm leading-relaxed text-muted">
-              {included.length} of {unit.lessons.length} lessons in this unit are included. Only lessons with a recorded video are in the package; the
-              others are added when their videos are recorded.
-            </p>
-          ) : null}
         </section>
 
         {included.map((loc, i) => (
@@ -202,7 +196,7 @@ function UnitPackage({ course, unit, kind, seedParam }: { course: Course; unit: 
               <footer className="mt-12 border-t border-line pt-3 text-xs text-muted">
                 <p>
                   Unit {unit.number}: {unit.title} · {KIND_TITLE[kind]}
-                  {notes ? '' : ` · set ${seed}`} · {SITE_NAME} — free MCV4U · <span className="break-all">{reprint}</span>
+                  {notes ? '' : ` · set ${seed}`} · {SITE_NAME} — free Grade 12 Calculus · <span className="break-all">{reprint}</span>
                 </p>
               </footer>
             ) : null}

@@ -884,7 +884,8 @@ function TimeReadout({
     <div className="ml-1.5 flex min-w-0 items-center gap-2 text-[0.8rem] sm:text-sm">
       <span className="whitespace-nowrap font-mono tabular-nums text-white/90">
         {formatClock(time)}
-        <span className="text-white/60"> / {formatClock(duration)}</span>
+        {/* on the narrowest phones the controls only fit with the current time (the seek bar shows the rest) */}
+        <span className="text-white/60 max-[359px]:hidden"> / {formatClock(duration)}</span>
       </span>
       {chapter ? (
         <span className="hidden min-w-0 truncate text-white/75 md:inline">

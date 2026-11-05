@@ -19,20 +19,16 @@ export interface EndCardProps {
 }
 
 /**
- * What the player shows when the video ends: "Nice work — now practise it"
- * with Practice, then the unit test (or the next lesson when the unit test
- * isn't available), plus Replay. Sized with container queries so it fits a
+ * What the player shows when the video ends: "Now practise it" with Practice,
+ * then the unit test (or the next lesson) when the page passes one, plus Replay. Sized with container queries so it fits a
  * phone-width player as well as fullscreen.
  */
 export function EndCard({ practice, unitTest, next, onReplay }: EndCardProps) {
   return (
     <div className="flex w-full max-w-2xl flex-col items-center text-center">
       <p className="font-display text-base font-bold leading-tight text-white @md:text-xl @3xl:text-3xl @6xl:text-4xl">
-        {practice ? 'Nice work — now practise it' : 'Nice work'}
+        {practice ? 'Now practise it' : 'Nice work'}
       </p>
-      {practice ? (
-        <p className="mt-1 hidden text-sm text-white/70 @lg:block @3xl:text-base">Same steps as the video, with instant feedback.</p>
-      ) : null}
       <div className="mt-2.5 flex w-full flex-wrap items-stretch justify-center gap-2 @md:mt-4 @3xl:mt-6 @3xl:gap-3">
         {practice ? (
           <Tile to={practice.to} primary icon={<PencilIcon size={18} />} title="Practice" meta={practice.meta} />

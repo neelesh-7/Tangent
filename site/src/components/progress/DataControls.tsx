@@ -99,7 +99,6 @@ export function DataControls({ afterReset }: { afterReset?: () => HTMLElement | 
     <div className={cx(cardClass, 'divide-y divide-line')}>
       <Row
         title="Download my progress (.json)"
-        body="Everything saved in this browser, as a file you can keep or import on another device."
         action={
           <button type="button" onClick={downloadProgressJson} className={buttonClass('secondary', 'md', 'w-full sm:w-auto')}>
             <DownloadIcon />
@@ -109,7 +108,6 @@ export function DataControls({ afterReset }: { afterReset?: () => HTMLElement | 
       />
       <Row
         title="Import progress (.json)"
-        body="Adds a downloaded progress file to what’s on this device. Nothing here is deleted, and nothing is counted twice."
         action={
           <>
             <input ref={fileRef} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onFile} />
@@ -134,7 +132,6 @@ export function DataControls({ afterReset }: { afterReset?: () => HTMLElement | 
       </Row>
       <Row
         title="Reset all progress"
-        body={account ? 'Clears this browser and signs you out. Your account keeps its copy.' : 'Deletes everything saved on this device. It can’t be undone.'}
         action={
           <button type="button" onClick={() => setConfirmingReset(true)} className={buttonClass('danger-outline', 'md', 'w-full sm:w-auto')}>
             <RefreshIcon />
@@ -184,12 +181,12 @@ export function DataControls({ afterReset }: { afterReset?: () => HTMLElement | 
   )
 }
 
-function Row({ title, body, action, children }: { title: string; body: string; action: ReactNode; children?: ReactNode }) {
+/** One data action: what it is and its button (what it does in detail is said in its confirm dialog). */
+function Row({ title, action, children }: { title: string; action: ReactNode; children?: ReactNode }) {
   return (
     <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:gap-6">
       <div className="min-w-0 flex-1">
         <h3 className="font-sans text-base font-semibold tracking-normal text-ink">{title}</h3>
-        <p className="mt-1 text-sm text-muted">{body}</p>
         {children}
       </div>
       <div className="shrink-0">{action}</div>

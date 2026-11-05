@@ -29,6 +29,29 @@ expanding to university engineering courses.
    same skill, targeted at the misconception they made. Different for every learner.
 6. **Fast, clean, mobile-first.** Most students are on phones.
 
+## Published view and site map
+
+`src/content/index.ts` is the **published view** of the outline: only units with at least one
+ready lesson, and only those lessons (the full plan stays in `src/content/mcv4u/course.ts`; import
+it from there when you need the plan). Every page, the search index, `nextStep` and the
+assessments read the published view, lessons are numbered 1, 2, 3 by their position in it
+(`lessonNo` / `numberedTitle` in `courseHelpers.ts`), and the only mention of anything
+unpublished is the course's `comingSoon` line ("Coming soon: Vectors") on the home page.
+
+Straight to the point: each screen is its content plus one next action, and every page under the
+home page starts with a one-line breadcrumb.
+
+- Header: logo, **Lessons** (`/`), **My progress** (`/progress`); "Sign in" only when accounts are on.
+  Footer: one line (name, Settings, "Report a mistake" when reports are on). No mobile tab bar.
+- `/` — the lesson list (3Blue1Brown-style): the current lesson as a large video card, one row per
+  lesson, "Test yourself" (unit tests, practice exam), "Coming soon: …".
+- Lesson — title, video, **Practise this lesson**, printables, the written notes, a folded
+  transcript, Previous / Next (after a unit's last lesson: that unit's test). Order lives in
+  `components/course/lessonOrder.ts`.
+- Practice, review, unit test, practice exam — straight into the runner (tests: one Start), and
+  results end in one button: next lesson / unit test, back to lessons, or back to My progress.
+- `/courses`, `/course/:c`, `/course/:c/:u` and `/search` redirect to `/`.
+
 ## Stack
 
 - Vite + React 19 + TypeScript (TS 7) + React Router 7 (data router, `src/App.tsx`).

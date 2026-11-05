@@ -1,21 +1,18 @@
 import type { ReactNode } from 'react'
 import { Button } from '../ui/Button'
-import { ArrowRightIcon, HomeIcon } from '../ui/Icon'
+import { ArrowLeftIcon } from '../ui/Icon'
 import { Container } from './Container'
 import { useDocumentTitle } from './useDocumentTitle'
 
 export interface NotFoundViewProps {
   title?: string
   message?: ReactNode
-  /** extra actions shown before the defaults */
-  actions?: ReactNode
 }
 
-/** Friendly 404 body, used by the catch-all route and by pages with unknown slugs. */
+/** Friendly 404 body, used by the catch-all route and by pages with unknown slugs. One way out: the lesson list. */
 export function NotFoundView({
   title = 'This page went off on a tangent.',
-  message = 'We couldn’t find what you were looking for. The link might have a typo, or it points to a lesson we haven’t recorded yet.',
-  actions,
+  message = 'We couldn’t find what you were looking for. The link might have a typo or be out of date.',
 }: NotFoundViewProps) {
   useDocumentTitle('Page not found')
   return (
@@ -25,13 +22,9 @@ export function NotFoundView({
           <p className="text-sm font-bold uppercase tracking-[0.12em] text-accent-ink">Error 404</p>
           <h1 className="mt-3 text-4xl font-extrabold leading-[1.05] text-ink sm:text-5xl">{title}</h1>
           <p className="mt-4 max-w-md text-base leading-relaxed text-muted sm:text-lg">{message}</p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            {actions}
-            <Button to="/" size="lg" leading={<HomeIcon size={18} />}>
-              Back to home
-            </Button>
-            <Button to="/courses" size="lg" variant="secondary" trailing={<ArrowRightIcon size={18} />}>
-              Browse courses
+          <div className="mt-8">
+            <Button to="/" size="lg" leading={<ArrowLeftIcon size={18} />}>
+              Back to lessons
             </Button>
           </div>
         </div>

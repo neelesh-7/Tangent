@@ -19,6 +19,7 @@
  *   (also immediately on the 'online' event); a 401 ends the session locally.
  */
 import { ApiError, api, parseAccount } from '../api'
+import { FEATURES } from '../../config'
 import { AccountError, checkPassword, checkUsername, toAccountError } from './accountErrors'
 import { progressFingerprint } from './fingerprint'
 import { mergeProgress } from './merge'
@@ -366,7 +367,7 @@ function onOnline(): void {
  * it once at boot. Makes no request unless a signed-in session is remembered.
  */
 export function startAccountSync(): void {
-  if (started) return
+  if (started || !FEATURES.accounts) return
   started = true
   subscribeChanges((source) => {
     // only this tab's own edits; other tabs push their own, and 'replace' is us

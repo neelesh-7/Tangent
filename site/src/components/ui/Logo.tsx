@@ -18,12 +18,23 @@ export function LogoMark({ size = 32, className }: { size?: number; className?: 
 }
 
 /** Mark + wordmark. Purely visual; wrap it in a link with an accessible name. */
-export function Logo({ size = 30, className, showWordmark = true }: { size?: number; className?: string; showWordmark?: boolean }) {
+export function Logo({
+  size = 30,
+  className,
+  showWordmark = true,
+  wordmarkClassName,
+}: {
+  size?: number
+  className?: string
+  showWordmark?: boolean
+  /** e.g. hide the wordmark on very narrow screens */
+  wordmarkClassName?: string
+}) {
   return (
     <span className={cx('inline-flex items-center gap-2', className)}>
       <LogoMark size={size} />
       {showWordmark ? (
-        <span className="font-display text-[1.3rem] font-extrabold leading-none tracking-[-0.035em] text-ink">{SITE_NAME}</span>
+        <span className={cx('font-display text-[1.3rem] font-extrabold leading-none tracking-[-0.035em] text-ink', wordmarkClassName)}>{SITE_NAME}</span>
       ) : null}
     </span>
   )

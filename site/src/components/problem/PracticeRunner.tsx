@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { checkProblem, randomSeed, type ProblemRef, type ReviewReason } from '../../engine/api'
+import { checkProblem, randomSeed, type ProblemRef } from '../../engine/api'
 import type { Problem, ProblemResult, StudentResponse } from '../../engine/types'
 import type { SessionRecord } from '../../lib/progress/types'
 import { getSkill } from '../../content/index'
@@ -46,14 +46,6 @@ function missedOnlyOne(results: readonly (ProblemResult | null)[]): number | nul
   return wrong.length === 1 ? (wrong[0] as number) : null
 }
 
-const REASON_BADGE: Partial<Record<ReviewReason, string>> = { mistake: 'From your mistakes', due: 'Due for review' }
-
-/** Review refs from buildReviewSet carry why they were chosen. */
-function reasonOf(ref: ProblemRef): ReviewReason | undefined {
-  const r = (ref as { reason?: unknown }).reason
-  return r === 'mistake' || r === 'due' || r === 'weak' ? r : undefined
-}
-
 const allBlank = (r: ProblemResult) => r.parts.length > 0 && r.parts.every((p) => p.generic === 'blank')
 
 /**
@@ -88,7 +80,7 @@ export interface PracticeRunnerProps {
   scope?: SessionRecord['scope']
   /** the untimed unit test is `variant: 'untimed'` */
   variant?: SessionRecord['variant']
-  /** start a fresh set ("Practise again" / "New review set"); omitted = no restart button */
+  /** build a fresh set, offered as "Try again" when this one couldn't be built */
   onRestart?: () => void
   /**
    * The runner appears because the learner pressed Start (or Practise again): bring
@@ -349,18 +341,7 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
   if (finished) {
     const outcome: BonusOutcome | undefined = bonus ? { missedIndex: bonus.missedIndex, correct: Boolean(results[entries.length]?.correct) } : undefined
     return (
-      <SessionSummary
-        mode={mode}
-        sessionId={finishedId ?? ''}
-        entries={entries}
-        results={mainResults}
-        times={times}
-        lessonId={lessonId}
-        scope={scope}
-        variant={variant}
-        onRestart={onRestart}
-        bonus={outcome}
-      />
+      <SessionSummary mode={mode} entries={entries} results={mainResults} times={times} lessonId={lessonId} scope={scope} variant={variant} bonus={outcome} />
     )
   }
 
@@ -408,22 +389,8 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
   const answered = isProblemAnswered(entry.problem, responses)
   // after the last main question, a single miss leads to the bonus offer
   const leadsToBonus = isLast && !isBonus && done && missedOnlyOne(mainResults) !== null && mode === 'practice'
-  const reason = mode === 'review' ? reasonOf(entry.ref) : undefined
-  const badgeText = reason ? REASON_BADGE[reason] : mode === 'review' && entry.ref.targetMisconception ? 'From your mistakes' : undefined
-  let aside: ReactNode = null
-  if (isBonus) aside = <span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent-ink">Bonus</span>
-  else if (badgeText)
-    aside = (
-      <span
-        className={
-          reason === 'due'
-            ? 'rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-ink'
-            : 'rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent-ink'
-        }
-      >
-        {badgeText}
-      </span>
-    )
+  // (review questions carry no "From your mistakes" label: on that page they all are)
+  const aside: ReactNode = isBonus ? <span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent-ink">Bonus</span> : null
 
   // what the card shows: the first result (hint), nothing while retrying, then the final result
   const shown = stage === 'answer' || stage === 'retry' ? null : stage === 'hint' ? result : (retryResult ?? result)

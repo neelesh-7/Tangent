@@ -3,53 +3,45 @@ import { useParams } from 'react-router-dom'
 import { getCourse } from '../content/index'
 import type { Course } from '../content/types'
 import { buildExam, courseReadyLessons, examBlueprint } from '../engine/assessments'
+import { examBest } from '../components/course/assessmentInfo'
+import { Breadcrumb } from '../components/layout/Breadcrumb'
+import { LESSONS_CRUMB } from '../components/layout/crumbs'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
-import { paths, unitOf } from '../components/course/courseHelpers'
-import { AssessmentIntro, type IntroSectionRow } from '../components/assessment/AssessmentIntro'
-import { coverageHeading, examConventions, timedRules, timeNote } from '../components/assessment/copy'
+import { calculatorNote } from '../components/assessment/copy'
 import { assessmentKeys } from '../components/assessment/storage'
+import { TestIntro } from '../components/assessment/TestIntro'
 import { TimedAssessment, type IntroRenderProps } from '../components/assessment/TimedAssessment'
-import { CategoryName } from '../components/problem/Marks'
 import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
-import { BookIcon, ClockIcon } from '../components/ui/Icon'
+import { BookIcon } from '../components/ui/Icon'
+import { useProgress } from '../lib/progress/store'
+
+const TITLE = 'Practice exam'
 
 /**
- * /exam/:courseId — the course exam: one ~90-minute sitting with no pause,
- * every skill of every recorded lesson at least once (at most twice), one part
- * per unit. While the course is only partly recorded it says which lessons it
- * covers (and is shorter when there isn't enough to fill 90 minutes).
+ * /exam/:courseId — the practice exam: one timed sitting with no pause, every skill of every
+ * published lesson at least once (at most twice), one part per unit.
  */
 export default function ExamPage() {
   const { courseId = '' } = useParams()
   const course = getCourse(courseId)
-  useDocumentTitle(course ? `${course.code || course.title} exam` : 'Course exam')
+  useDocumentTitle(TITLE)
 
   return (
-    <div className="mx-auto w-full max-w-[760px] px-4 pb-10 pt-5 sm:px-6 sm:pt-8">
-      {!course ? (
-        <EmptyState level={1}
+    <div className="mx-auto w-full max-w-[760px] px-4 pb-10 pt-4 sm:px-6 sm:pt-6">
+      <Breadcrumb items={[LESSONS_CRUMB, { label: TITLE }]} className="mb-4" />
+      {!course || courseReadyLessons(course).length === 0 ? (
+        <EmptyState
+          level={1}
           icon={<BookIcon size={22} />}
-          title="We couldn’t find that course exam"
+          title="We couldn’t find that exam"
           actions={
-            <Button to="/courses" variant="primary">
-              Browse courses
+            <Button to="/" variant="primary">
+              Back to lessons
             </Button>
           }
         >
-          The link may be old or mistyped. Open the course page instead.
-        </EmptyState>
-      ) : courseReadyLessons(course).length === 0 ? (
-        <EmptyState level={1}
-          icon={<ClockIcon size={22} />}
-          title="The exam unlocks when lessons are recorded"
-          actions={
-            <Button to={paths.course(course)} variant="primary">
-              {course.code || course.title} lessons
-            </Button>
-          }
-        >
-          No lesson in {course.title} has a video yet. The exam will cover each lesson once its video is recorded.
+          The link may be old or mistyped. The practice exam is listed under “Test yourself” on the Lessons page.
         </EmptyState>
       ) : (
         <CourseExam key={course.id} course={course} />
@@ -59,56 +51,30 @@ export default function ExamPage() {
 }
 
 function CourseExam({ course }: { course: Course }) {
+  const progress = useProgress()
   const build = useCallback(() => buildExam(course), [course])
   const scope = useMemo(() => ({ kind: 'course' as const, id: course.id }), [course.id])
   const blueprint = useMemo(() => examBlueprint(course), [course])
   const partTitles = useMemo(() => Object.fromEntries(blueprint.parts.map((p) => [p.id, `Unit ${p.unitNumber}: ${p.title}`])), [blueprint])
-  const ready = courseReadyLessons(course)
-  const allLessons = course.units.reduce((n, u) => n + u.lessons.length, 0)
-  const label = `${course.code ? `${course.code} ` : ''}exam`
+  const best = examBest(progress, course)?.pct ?? null
+  // what it covers, for the bar above the questions: "Unit 1: Derivatives" or "Units 1–3"
+  const parts = blueprint.parts
+  const covers =
+    parts.length === 1 ? `Unit ${parts[0].unitNumber}: ${parts[0].title}` : parts.length > 1 ? `Units ${parts[0].unitNumber}–${parts[parts.length - 1].unitNumber}` : course.title
 
-  const renderIntro = ({ draft, layout, minutes, marks, onStart, startError, notice }: IntroRenderProps) => {
-    const sections: IntroSectionRow[] = layout.parts.flatMap((part) => [
-      { key: `part-${part.id}`, title: `Part ${part.number} · ${part.title}`, questions: part.indices.length, marks: part.marks },
-      ...part.sections.map((sec) => ({
-        key: sec.key,
-        letter: sec.letter,
-        title: <CategoryName category={sec.category} />,
-        questions: sec.indices.length,
-        marks: sec.marks,
-        nested: true,
-      })),
-    ])
-    const note = timeNote(minutes, blueprint.targetMinutes, 'exam', blueprint.partial, draft.length <= blueprint.skills)
-    return (
-      <AssessmentIntro
-        back={{ to: paths.course(course), label: course.title }}
-        eyebrow={`${course.code ? `${course.code} · ` : ''}Course exam`}
-        title={`${course.title} exam`}
-        lead="Every skill from the recorded lessons, in one timed sitting like the final exam. One part per unit, with Ontario sections and marks."
-        notice={notice}
-        questions={draft.length}
-        marks={marks}
-        minutes={minutes}
-        coverage={{
-          heading: coverageHeading(ready.length, allLessons, 'course'),
-          lessons: ready.map((l) => {
-            const unit = unitOf(course, l.id)
-            return { id: l.id, title: unit ? `Unit ${unit.number} · ${l.title}` : l.title, href: unit ? paths.lesson(course, unit, l) : undefined }
-          }),
-          note: blueprint.partial ? 'Lessons without a video yet aren’t on the exam. More questions appear as lessons are recorded.' : undefined,
-        }}
-        sections={sections}
-        sectionsHeading="Parts"
-        rules={[...examConventions(blueprint.parts.map((p) => p.unitNumber)), ...timedRules('exam')]}
-        startLabel="Start the exam"
-        onStart={onStart}
-        error={startError}
-      >
-        {note ? <p className="mt-5 text-[0.98rem] text-muted">{note}</p> : null}
-      </AssessmentIntro>
-    )
-  }
+  const renderIntro = ({ draft, minutes, onStart, startError, notice }: IntroRenderProps) => (
+    <TestIntro
+      title={TITLE}
+      questions={draft.length}
+      minutes={minutes}
+      facts={['One sitting', calculatorNote(blueprint.parts.map((p) => p.unitNumber))]}
+      best={best}
+      notice={notice}
+      error={startError}
+      startLabel="Start the exam"
+      onStart={onStart}
+    />
+  )
 
   return (
     <TimedAssessment
@@ -118,11 +84,9 @@ function CourseExam({ course }: { course: Course }) {
       build={build}
       minutes={blueprint.minutes}
       noun="exam"
-      label={label.charAt(0).toUpperCase() + label.slice(1)}
-      title={course.title}
+      label={TITLE}
+      title={covers}
       partTitles={partTitles}
-      course={course}
-      back={{ to: paths.course(course), label: `Back to ${course.code || course.title}` }}
       renderIntro={renderIntro}
     />
   )

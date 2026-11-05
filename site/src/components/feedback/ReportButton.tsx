@@ -1,5 +1,6 @@
 // CONTRACT (WP5): anonymous "Report a mistake" — no account, no email.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { FEATURES } from '../../config'
 import { getAccountSnapshot } from '../../lib/progress/account'
 import {
   REPORT_CATEGORIES,
@@ -54,7 +55,12 @@ const contextKey = (c: ReportContext) => [c.kind, c.lessonId, c.skillId, c.seed,
  * (lesson, question seed, path) is attached automatically. Offline reports are kept on the device
  * and sent when the connection returns.
  */
-export function ReportButton({ context, variant = 'link', className }: { context: ReportContext; variant?: 'link' | 'button'; className?: string }) {
+export function ReportButton(props: { context: ReportContext; variant?: 'link' | 'button'; className?: string }) {
+  // the static site (GitHub Pages) has no server to receive reports
+  return FEATURES.reports ? <ReportButtonWithDialog {...props} /> : null
+}
+
+function ReportButtonWithDialog({ context, variant = 'link', className }: { context: ReportContext; variant?: 'link' | 'button'; className?: string }) {
   const [open, setOpen] = useState(false)
   const [phase, setPhase] = useState<Phase>('form')
   const [category, setCategory] = useState<ReportCategory>(() => defaultCategory(context.kind))

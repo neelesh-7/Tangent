@@ -4,12 +4,12 @@ import { cx } from '../ui/cx'
 
 /**
  * The Check / Next row. On phones it is pinned to the bottom of the screen
- * (above the tab bar, or above MathLive's on-screen keyboard when it is
- * open); from `sm` up it sits inline under the problem.
+ * (above MathLive's on-screen keyboard when it is open); from `sm` up it sits
+ * inline under the problem.
  */
 export function ActionBar({ children, className }: { children: ReactNode; className?: string }) {
   const keyboard = useVirtualKeyboardInset()
-  const style = { '--tg-bar-bottom': keyboard > 0 ? `${keyboard}px` : 'var(--app-tabbar-h, 0px)' } as CSSProperties
+  const style = { '--tg-bar-bottom': keyboard > 0 ? `${keyboard}px` : '0px' } as CSSProperties
   return (
     <>
       {/* keeps the last content clear of the pinned bar on phones */}
@@ -19,7 +19,7 @@ export function ActionBar({ children, className }: { children: ReactNode; classN
         data-print-hide
         className={cx(
           'fixed inset-x-0 bottom-(--tg-bar-bottom) z-30 border-t border-line bg-surface/95 px-4 pt-3 backdrop-blur-md',
-          'pb-[max(0.75rem,calc(env(safe-area-inset-bottom)_-_var(--app-tabbar-h,0px)))]',
+          'pb-[max(0.75rem,env(safe-area-inset-bottom))]',
           'sm:static sm:z-auto sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none',
           className,
         )}

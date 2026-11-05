@@ -1,3 +1,4 @@
+import { lessonNumberOf } from '../../content'
 import type { Course, Lesson, Unit } from '../../content/types'
 import { lessonStatus, skillLevel, type LessonStatus } from '../../lib/progress/selectors'
 import type { MasteryLevel, ProgressState } from '../../lib/progress/types'
@@ -65,9 +66,23 @@ export function isComingLater(unit: Unit): boolean {
   return unit.lessons.length === 0
 }
 
-/** "1.3" — unit number + position in the unit. */
+/**
+ * "1.3" — the outline number (unit number + position in the unit). The site doesn't show it any
+ * more (lessons are numbered 1, 2, 3 by `lessonNo`); nextStep's labels and the search index keep it.
+ */
 export function lessonNumber(unit: Unit, lesson: Lesson): string {
   return `${unit.number}.${unit.lessons.indexOf(lesson) + 1}`
+}
+
+/** The lesson's number on the site: its position among the published lessons (1, 2, 3 …); null if it isn't published. */
+export function lessonNo(lesson: Pick<Lesson, 'id'>): number | null {
+  return lessonNumberOf(lesson.id) ?? null
+}
+
+/** "2. The Power Rule" — how the site names a lesson in lists and breadcrumbs. */
+export function numberedTitle(lesson: Pick<Lesson, 'id' | 'title'>): string {
+  const n = lessonNo(lesson)
+  return n === null ? lesson.title : `${n}. ${lesson.title}`
 }
 
 export function questionCount(spec: { items: { count: number }[] } | undefined): number {

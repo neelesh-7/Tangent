@@ -51,8 +51,9 @@ export function ScoreHeader({ eyebrow, correct, total, timeSec, timeNote, marks,
         <h2 className="text-3xl font-extrabold text-ink sm:text-4xl">{scoreHeadline(pct)}</h2>
         {marks ? (
           <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 sm:justify-start">
+            {/* the ring already shows the percentage */}
             <span className="font-display text-2xl font-extrabold tabular-nums text-ink">
-              {marks.earned}/{marks.possible} <span className="text-lg font-bold text-muted">({pct}%)</span>
+              {marks.earned}/{marks.possible} <span className="text-lg font-bold text-muted">marks</span>
             </span>
             {badge}
           </p>

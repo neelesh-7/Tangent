@@ -53,12 +53,12 @@ export function courseTitle(courseId: string): string {
   return getCourse(courseId)?.title ?? humanizeId(courseId)
 }
 
-/** "1.4 The Power Rule" — the lesson's number in its unit plus its title. */
+/** "2. The Power Rule" — the lesson's number on the site plus its title. */
 export function numberedLessonTitle(lessonId: string | null): string {
   if (!lessonId) return 'Mixed review'
   const loc = getLesson(lessonId)
   if (!loc) return 'Removed lesson'
-  return `${loc.unit.number}.${loc.unit.lessons.indexOf(loc.lesson) + 1} ${loc.lesson.title}`
+  return `${loc.index + 1}. ${loc.lesson.title}`
 }
 
 /** Where to go again for a session (retake, practise again). */
@@ -101,7 +101,7 @@ export const MODE_LABEL: Record<SessionRecord['mode'], string> = {
   quiz: 'Lesson quiz (old)',
   review: 'Review',
   'unit-test': 'Unit test',
-  exam: 'Course exam',
+  exam: 'Practice exam',
   challenge: 'Mastery challenge',
 }
 

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { getSkill } from '../../content/index'
-import type { Course } from '../../content/types'
 import { checkProblem } from '../../engine/api'
 import type { StudentResponse } from '../../engine/types'
 import type { SessionRecord } from '../../lib/progress/types'
@@ -53,16 +52,12 @@ export interface TimedAssessmentProps {
   minutes: number
   /** "test" or "exam" (copy) */
   noun: 'test' | 'exam'
-  /** sticky bar eyebrow, e.g. "Unit 1 test" */
+  /** sticky bar eyebrow, e.g. "Unit 1 test", "Practice exam" */
   label: string
   /** e.g. the unit title */
   title: string
   /** exam: part titles by part id */
   partTitles?: Record<string, string>
-  course: Course | undefined
-  /** where nextStep looks from on the results screen */
-  nextFrom?: { unitId?: string; lessonId?: string }
-  back: { to: string; label: string }
   renderIntro: (p: IntroRenderProps) => ReactNode
 }
 
@@ -96,7 +91,7 @@ const limitFor = (minutes: number, entries: readonly ProblemEntry[]) => (Number.
  * recorded on submit, each under the lesson that owns its skill.
  */
 export function TimedAssessment(props: TimedAssessmentProps) {
-  const { storageKey, mode, scope, build, minutes, noun, label, title, partTitles, course, nextFrom, back, renderIntro } = props
+  const { storageKey, mode, scope, build, minutes, noun, label, title, partTitles, renderIntro } = props
   const [state, setState] = useState<AssessmentState | null>(() => {
     const saved = loadAssessment(storageKey)
     if (!saved || !regenerate(saved.refs)) return null // its questions can no longer be rebuilt
@@ -141,12 +136,13 @@ export function TimedAssessment(props: TimedAssessmentProps) {
     },
     [build],
   )
-  const onFinishedElsewhere = useCallback(() => toIntro(`This ${noun} was handed in in another tab. Its result is saved in your progress.`), [toIntro, noun])
+  const named = noun === 'exam' ? 'practice exam' : 'test'
+  const onFinishedElsewhere = useCallback(() => toIntro(`This ${named} was handed in in another tab. Its result is saved in your progress.`), [toIntro, named])
 
   const start = () => {
     const built = draft.length > 0 ? draft : generateEntries(build()).entries
     if (built.length === 0) {
-      setStartError(`We couldn’t build this ${noun} right now. Please try again in a moment.`)
+      setStartError(`We couldn’t build this ${named} right now. Please try again in a moment.`)
       return
     }
     const timeLimitSec = limitFor(minutes, built) * 60
@@ -180,17 +176,7 @@ export function TimedAssessment(props: TimedAssessmentProps) {
         <h1 className="sr-only">
           {label} results: {title}
         </h1>
-        <AssessmentResults
-          state={state}
-          entries={entries}
-          layout={layout}
-          noun={noun}
-          eyebrow={`${label} results`}
-          course={course}
-          nextFrom={nextFrom}
-          onRetake={() => toIntro()}
-          back={back}
-        />
+        <AssessmentResults state={state} entries={entries} layout={layout} noun={noun} eyebrow={`${label} results`} />
       </>
     )
   }
@@ -407,7 +393,7 @@ function ActiveRun({
   const marks = itemMarks(entry.problem)
   const firstInSection = section?.indices[0] === current
   const firstInPart = part?.indices[0] === current
-  const Noun = noun === 'exam' ? 'exam' : 'test'
+  const Noun = noun === 'exam' ? 'practice exam' : 'test'
 
   const jumpList = (indices: number[], tone: 'plain' | 'flag') =>
     indices.map((i) => (
@@ -544,7 +530,7 @@ function ActiveRun({
             <Button ref={keepWorkingRef} variant="secondary" onClick={() => setConfirmOpen(false)}>
               Keep working
             </Button>
-            <Button onClick={() => submit(false)}>Hand in {Noun}</Button>
+            <Button onClick={() => submit(false)}>Hand in</Button>
           </>
         }
       >
@@ -574,7 +560,6 @@ function ActiveRun({
               ) : null}
             </ul>
           ) : null}
-          <p className="text-sm text-muted">After you hand it in you’ll see your marks and level, the right answers and a full solution for each question.</p>
         </div>
       </Dialog>
     </>

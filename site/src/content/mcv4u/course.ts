@@ -11,6 +11,10 @@ import { quotientRule } from './lessons/quotient-rule'
  * docs/curriculum/COURSE_MAP.md), not a textbook. A lesson becomes `ready`
  * only once its video is recorded; practice is authored from that video.
  *
+ * This file is the full plan. The site only ever sees the published view
+ * (src/content/index.ts): units with a ready lesson, and only their ready
+ * lessons. Nothing else is mentioned anywhere except `comingSoon`.
+ *
  * The three recorded lessons keep their original ids (progress keys) even
  * though power and quotient rule now sit in Unit 1.
  */
@@ -144,4 +148,5 @@ export const mcv4u: Course = {
   accent: 'indigo',
   units,
   exam: { targetMinutes: 90 },
+  comingSoon: [{ title: 'Vectors' }],
 }

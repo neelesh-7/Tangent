@@ -129,6 +129,11 @@ export interface Course {
   units: Unit[]
   /** course exam settings (~90 min) */
   exam?: ExamSpec
+  /**
+   * What's next for the course, shown as one quiet line on the home page ("Coming soon: Vectors").
+   * The only place the site mentions anything that isn't published yet.
+   */
+  comingSoon?: { title: string; summary?: string }[]
 }
 
 export interface ContentRegistry {

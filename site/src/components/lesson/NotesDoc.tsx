@@ -412,7 +412,6 @@ function Check({ block, lessonId }: { block: CheckBlock; lessonId: string }) {
             Check
           </Button>
         )}
-        <span className="text-xs text-muted">Not marked. Your answer stays on this device.</span>
       </div>
     </div>
   )
