@@ -13,6 +13,7 @@ import { existsSync, realpathSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createAuth } from './auth.ts'
+import { contentSecurityPolicy, parseOrigins } from './csp.ts'
 import { openDb } from './db.ts'
 import { apiNotFound, csrfGuard, errorHandler, noStore, securityHeaders, sendError } from './http.ts'
 import { createProgressRouter } from './progress.ts'
@@ -29,8 +30,10 @@ export interface CreateAppOptions {
   secureCookies?: boolean
   /** Express "trust proxy" setting. Default: parsed from env TRUST_PROXY (off when unset). */
   trustProxy?: TrustProxy
-  /** Successful sign-ups allowed per IP per hour. Default: env SIGNUP_LIMIT_PER_HOUR or 30. */
+  /** Successful sign-ups allowed per IP per hour. Default: env SIGNUP_LIMIT_PER_HOUR or 300 (a whole school shares one IP). */
   signupLimitPerHour?: number
+  /** Extra origins allowed for video/images in the CSP (e.g. a media CDN). Default: env CSP_MEDIA_ORIGINS. */
+  cspMediaOrigins?: string[]
   /** Where unexpected (500) errors are reported. Default: console.error. */
   logError?: (err: unknown) => void
 }
@@ -39,7 +42,8 @@ export interface CreateAppOptions {
 export type TangentApp = Express & { shutdown(): void }
 
 const HOUR_MS = 60 * 60 * 1000
-const DEFAULT_SIGNUP_LIMIT = 30
+/** School networks put every student behind one IP, so a class signing up at once must fit comfortably. */
+export const DEFAULT_SIGNUP_LIMIT = 300
 
 const serverDir = dirname(fileURLToPath(import.meta.url))
 const siteDir = resolve(serverDir, '..')
@@ -87,6 +91,13 @@ export function createApp(opts: CreateAppOptions): TangentApp {
   app.disable('x-powered-by')
   app.set('trust proxy', opts.trustProxy ?? parseTrustProxy(process.env.TRUST_PROXY))
   app.use(securityHeaders)
+  app.use(
+    contentSecurityPolicy({
+      // the SPA is only served in production; its inline theme script is allowed by hash
+      indexFile: opts.prod ? join(opts.distDir, 'index.html') : undefined,
+      mediaOrigins: opts.cspMediaOrigins ?? parseOrigins(process.env.CSP_MEDIA_ORIGINS),
+    }),
+  )
 
   const api = express.Router()
   api.use(noStore)

@@ -76,6 +76,7 @@ export function SeekBar({ video, duration, chapters, onSeek }: SeekBarProps) {
 
   return (
     <div
+      data-seekbar=""
       className="group/seek relative flex h-6 cursor-pointer touch-none items-center"
       onPointerMove={onPointerMove}
       onPointerLeave={() => !scrubbing && setHover(null)}

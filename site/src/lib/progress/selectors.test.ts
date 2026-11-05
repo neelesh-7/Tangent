@@ -6,17 +6,22 @@ import {
   courseMastery,
   courseStarted,
   dailyActivity,
+  dueSkills,
   finishedSessions,
   hasActivity,
   humanizeId,
   isLessonComplete,
   lessonStatus,
   mistakes,
+  ontarioLevel,
   openMisconceptionCount,
+  quizResult,
+  sessionScorePct,
   sessionsFor,
   skillLevel,
   totals,
   unitMastery,
+  upcomingReviews,
   weakSkills,
 } from './selectors'
 import type { MasteryLevel, ProgressState, SkillProgress } from './types'
@@ -299,6 +304,13 @@ describe('activity helpers', () => {
     expect(dailyActivity(s).get('2026-11-04')).toEqual({ questions: 2, videos: 1 })
   })
 
+  it('courseStarted works with ids shaped like the real course', () => {
+    const lesson = makeLesson('mcv4u.u2.power-rule', ['mcv4u.power-rule.basic'])
+    const course = makeCourse([makeUnit('U2', [lesson])])
+    const h = sessionWith([{ skillId: 'mcv4u.power-rule.basic', correct: true }], { lessonId: 'mcv4u.u2.power-rule' })
+    expect(courseStarted(stateFrom([h]), course)).toBe(true)
+  })
+
   it('hasActivity, openMisconceptionCount and courseStarted', () => {
     const empty = makeState()
     const course = makeCourse([makeUnit('U1', [makeLesson('L1', ['S1'])])])
@@ -309,5 +321,111 @@ describe('activity helpers', () => {
     expect(hasActivity(s)).toBe(true)
     expect(openMisconceptionCount(s)).toBe(1)
     expect(courseStarted(s, course)).toBe(true)
+  })
+})
+
+describe('quiz marks and Ontario levels', () => {
+  it('ontarioLevel uses the Growing Success bands on the shown (rounded) percentage', () => {
+    const cases: [number, string][] = [
+      [0, 'R'],
+      [49, 'R'],
+      [49.4, 'R'],
+      [49.5, '1'],
+      [50, '1'],
+      [59, '1'],
+      [60, '2'],
+      [69, '2'],
+      [70, '3'],
+      [79, '3'],
+      [79.6, '4'],
+      [80, '4'],
+      [100, '4'],
+    ]
+    for (const [pct, level] of cases) expect([pct, ontarioLevel(pct)]).toEqual([pct, level])
+  })
+
+  it('sessionScorePct scores by marks when a quiz has them', () => {
+    const plain = makeSession({ mode: 'quiz', finishedAt: 9, total: 4, correct: 3 })
+    expect(sessionScorePct(plain)).toBe(75)
+    expect(sessionScorePct({ ...plain, marks: { earned: 13, possible: 20, byCategory: {} } })).toBe(65)
+    expect(sessionScorePct({ ...plain, marks: { earned: 0, possible: 0, byCategory: {} } })).toBe(75)
+    expect(sessionScorePct(makeSession({ total: 0 }))).toBeNull()
+  })
+
+  it('quizResult gives marks, %, level and the category breakdown in K/U, App, Thinking, Comm order', () => {
+    const s = makeSession({
+      mode: 'quiz',
+      finishedAt: 9,
+      total: 8,
+      correct: 6,
+      marks: {
+        earned: 15,
+        possible: 20,
+        byCategory: { COM: { earned: 2, possible: 4 }, KU: { earned: 7, possible: 7 }, APP: { earned: 4, possible: 5 }, TH: { earned: 2, possible: 4 } },
+      },
+    })
+    expect(quizResult(s)).toEqual({
+      earned: 15,
+      possible: 20,
+      pct: 75,
+      level: '3',
+      byMarks: true,
+      categories: [
+        { category: 'KU', earned: 7, possible: 7, pct: 100, level: '4' },
+        { category: 'APP', earned: 4, possible: 5, pct: 80, level: '4' },
+        { category: 'TH', earned: 2, possible: 4, pct: 50, level: '1' },
+        { category: 'COM', earned: 2, possible: 4, pct: 50, level: '1' },
+      ],
+    })
+  })
+
+  it('quizResult falls back to questions right for quizzes saved without marks', () => {
+    expect(quizResult(makeSession({ mode: 'quiz', finishedAt: 9, total: 5, correct: 2 }))).toEqual({
+      earned: 2,
+      possible: 5,
+      pct: 40,
+      level: 'R',
+      byMarks: false,
+      categories: [],
+    })
+    expect(quizResult(makeSession({ mode: 'quiz', finishedAt: 9 }))).toBeNull()
+  })
+
+  it('lessonStatus.quizBest picks the best quiz by its shown score', () => {
+    const lesson = makeLesson('L1', ['S1'])
+    const byQuestions = sessionWith([{ correct: true }, { correct: false }], { mode: 'quiz', start: 1_000 })
+    const byMarks = sessionWith([{ correct: true }, { correct: false }], {
+      mode: 'quiz',
+      start: 2_000,
+      marks: { earned: 4, possible: 5, byCategory: {} },
+    })
+    expect(lessonStatus(stateFrom([byQuestions, byMarks]), lesson)).toMatchObject({ quizBest: 80, quizAttempts: 2 })
+  })
+})
+
+describe('spaced review selectors', () => {
+  const DAY = 24 * 60 * 60 * 1000
+  const sched = (id: string, stage: number, at: number): SkillProgress => ({ ...emptySkill(id), level: 'proficient', reviewStage: stage, nextReviewAt: at })
+
+  it('dueSkills lists due skills, most overdue first, with the lesson of their latest attempt', () => {
+    const s = makeState({
+      attempts: [makeAttempt({ skillId: 'A', lessonId: 'mcv4u.u1.first-principles' }), makeAttempt({ skillId: 'B', lessonId: 'mcv4u.u2.power-rule' })],
+      skills: { A: sched('A', 1, 5 * DAY), B: sched('B', 2, 3 * DAY), C: sched('C', 3, 9 * DAY), D: { ...emptySkill('D'), level: 'familiar' } },
+    })
+    expect(dueSkills(s, 6 * DAY)).toEqual([
+      { skillId: 'B', lessonId: 'mcv4u.u2.power-rule', dueSince: 3 * DAY },
+      { skillId: 'A', lessonId: 'mcv4u.u1.first-principles', dueSince: 5 * DAY },
+    ])
+    expect(dueSkills(s, 5 * DAY).map((d) => d.skillId)).toEqual(['B', 'A'])
+    expect(dueSkills(s, 3 * DAY - 1)).toEqual([])
+    expect(upcomingReviews(s, 6 * DAY)).toEqual([{ skillId: 'C', lessonId: null, dueAt: 9 * DAY, stage: 3 }])
+  })
+
+  it('a skill made proficient today is due tomorrow, not today', () => {
+    const h = sessionWith([{ correct: true }, { correct: true }], { start: 10 * DAY })
+    const s = stateFrom([h])
+    const done = h.session.finishedAt as number
+    expect(dueSkills(s, done + DAY - 1)).toEqual([])
+    expect(dueSkills(s, done + DAY)).toEqual([{ skillId: 'S1', lessonId: 'L1', dueSince: done + DAY }])
   })
 })

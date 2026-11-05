@@ -1,0 +1,217 @@
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { cx } from '../ui/cx'
+import { CogIcon } from '../ui/Icon'
+import { PLAYBACK_RATES, type PlaybackRate } from './prefs'
+import { QUALITY_LABEL, type Quality, type QualityPref } from './quality'
+
+export interface SettingsMenuProps {
+  /** omitted when the lesson has no 720p file */
+  quality?: {
+    pref: QualityPref
+    /** what is playing now */
+    playing: Quality
+    /** what Auto resolves to right now */
+    auto: Quality
+    onChange: (pref: QualityPref) => void
+  }
+  rate: PlaybackRate
+  onRate: (rate: PlaybackRate) => void
+  buttonClassName: string
+}
+
+interface Item {
+  id: string
+  group: 'quality' | 'speed'
+  label: ReactNode
+  /** accessible name when the label is terse */
+  name: string
+  checked: boolean
+  select: () => void
+}
+
+/**
+ * Player settings: Quality (Auto / 1080p / 720p) and Speed, as two compact
+ * rows of choices so the popover fits on a phone-sized player.
+ * A role="menu" with grouped menuitemradio items: arrows / Home / End move,
+ * Enter / Space choose (and close), Esc closes and returns focus.
+ */
+export function SettingsMenu({ quality, rate, onRate, buttonClassName }: SettingsMenuProps) {
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
+
+  const items: Item[] = []
+  if (quality) {
+    const prefs: QualityPref[] = ['auto', 'hd', 'sd']
+    for (const p of prefs) {
+      const label = p === 'auto' ? `Auto (${QUALITY_LABEL[quality.auto]})` : QUALITY_LABEL[p]
+      items.push({
+        id: `q-${p}`,
+        group: 'quality',
+        label:
+          p === 'hd' ? (
+            <>
+              1080p<sup className="ml-0.5 text-[0.58rem] font-bold text-accent-400">HD</sup>
+            </>
+          ) : (
+            label
+          ),
+        name: p === 'hd' ? '1080p HD' : label,
+        checked: quality.pref === p,
+        select: () => quality.onChange(p),
+      })
+    }
+  }
+  for (const r of PLAYBACK_RATES) {
+    items.push({
+      id: `r-${r}`,
+      group: 'speed',
+      label: `${r}×`,
+      name: r === 1 ? 'Normal speed' : `${r} times speed`,
+      checked: rate === r,
+      select: () => onRate(r),
+    })
+  }
+
+  useEffect(() => {
+    if (!open) return
+    // focus the current choice (the quality row comes first)
+    const els = itemRefs.current.filter((el): el is HTMLButtonElement => el !== null)
+    ;(els.find((el) => el.getAttribute('aria-checked') === 'true') ?? els[0])?.focus()
+    const onPointerDown = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [open])
+
+  const close = (refocus: boolean) => {
+    setOpen(false)
+    if (refocus) triggerRef.current?.focus()
+  }
+
+  const onMenuKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    // keep the player's shortcuts (k, j, l, arrows…) from firing while the menu is open
+    e.stopPropagation()
+    const els = itemRefs.current.filter((el): el is HTMLButtonElement => el !== null)
+    const current = els.indexOf(document.activeElement as HTMLButtonElement)
+    let next = -1
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = (current + 1) % els.length
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next = (current - 1 + els.length) % els.length
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = els.length - 1
+    else if (e.key === 'Escape') {
+      e.preventDefault()
+      close(true)
+      return
+    } else if (e.key === 'Tab') {
+      setOpen(false)
+      return
+    }
+    if (next >= 0) {
+      e.preventDefault()
+      els[next]?.focus()
+    }
+  }
+
+  const qualityItems = items.filter((it) => it.group === 'quality')
+  const speedItems = items.filter((it) => it.group === 'speed')
+  const renderItem = (it: Item) => {
+    // DOM order matches `items` (quality row, then speed row)
+    const i = items.indexOf(it)
+    return (
+      <button
+        key={it.id}
+        ref={(el) => {
+          itemRefs.current[i] = el
+        }}
+        type="button"
+        role="menuitemradio"
+        aria-checked={it.checked}
+        aria-label={it.name}
+        tabIndex={-1}
+        onClick={() => {
+          it.select()
+          close(true)
+        }}
+        className={cx(
+          'h-9 shrink-0 whitespace-nowrap rounded-lg px-1.5 text-[0.8rem] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-400',
+          it.group === 'speed' && 'min-w-9 font-mono tabular-nums',
+          it.checked ? 'bg-white text-black' : 'text-white/85 hover:bg-white/12 hover:text-white focus-visible:bg-white/12',
+        )}
+      >
+        {it.label}
+      </button>
+    )
+  }
+
+  const playingLabel = quality ? QUALITY_LABEL[quality.playing] : null
+
+  return (
+    // not positioned: the popover anchors to the control bar's right edge, so it never runs off a phone-width player
+    <div ref={rootRef} className="inline-flex">
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label={playingLabel ? `Settings (quality ${playingLabel}, speed ${rate}×)` : `Settings (speed ${rate}×)`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? `${id}-menu` : undefined}
+        onClick={() => setOpen((o) => !o)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault()
+            e.stopPropagation()
+            setOpen(true)
+          }
+        }}
+        className={cx(buttonClassName, 'relative')}
+      >
+        <CogIcon size={22} className={cx('transition-transform duration-300', open && 'rotate-45')} />
+        {quality?.playing === 'hd' ? (
+          <span
+            aria-hidden="true"
+            className="absolute right-1 top-1.5 rounded-[3px] bg-accent-400 px-[3px] text-[0.55rem] font-extrabold leading-[0.8rem] text-black"
+          >
+            HD
+          </span>
+        ) : null}
+      </button>
+      {open ? (
+        <div
+          id={`${id}-menu`}
+          role="menu"
+          aria-label="Settings"
+          onKeyDown={onMenuKey}
+          className={cx(
+            'absolute right-2 z-50 w-max max-w-[calc(100%-1rem)] animate-pop-in space-y-2.5 rounded-xl border border-white/10 bg-black/88 p-2.5 text-white shadow-pop backdrop-blur-md',
+            // small players: cover the control row instead of rising off the top of the video
+            'bottom-1 @md:bottom-[3.75rem] sm:@md:bottom-[4rem]',
+          )}
+        >
+          {qualityItems.length > 0 ? (
+            <Group id={`${id}-q`} label="Quality">
+              {qualityItems.map(renderItem)}
+            </Group>
+          ) : null}
+          <Group id={`${id}-s`} label="Speed">
+            {speedItems.map(renderItem)}
+          </Group>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function Group({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-labelledby={id}>
+      <div id={id} className="px-1 pb-1 text-[0.66rem] font-bold uppercase tracking-[0.1em] text-white/60">
+        {label}
+      </div>
+      <div className="flex flex-wrap gap-1">{children}</div>
+    </div>
+  )
+}

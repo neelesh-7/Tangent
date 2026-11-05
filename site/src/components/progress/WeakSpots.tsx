@@ -3,7 +3,7 @@ import { WEAK_ACCURACY, skillLevel, type WeakSkill } from '../../lib/progress/se
 import type { ProgressState } from '../../lib/progress/types'
 import { MathText } from '../math/MathText'
 import { plural } from './format'
-import { lessonTitle, reviewHref } from './names'
+import { lessonTitle, reviewHref, skillLessonId } from './names'
 import { SkillRow } from './SkillRow'
 import { buttonClass, cardClass, cx } from './styles'
 
@@ -21,6 +21,7 @@ export function WeakSpots({ state, weak }: { state: ProgressState; weak: WeakSki
       {weak.map((w) => {
         const open = new Set(state.skills[w.skillId]?.openMisconceptions ?? [])
         const pct = Math.round(w.accuracy * 100)
+        const lessonId = skillLessonId(w.skillId, w.lessonId)
         const stats =
           w.accuracy >= WEAK_ACCURACY && open.size > 0
             ? `${pct}% right recently, but ${plural(open.size, 'mistake')} still to fix`
@@ -30,10 +31,10 @@ export function WeakSpots({ state, weak }: { state: ProgressState; weak: WeakSki
             <SkillRow
               skillId={w.skillId}
               level={skillLevel(state, w.skillId)}
-              subtitle={lessonTitle(w.lessonId)}
+              subtitle={lessonTitle(lessonId)}
               stats={stats}
               action={
-                <Link to={reviewHref(w.lessonId)} className={buttonClass('secondary', 'sm', 'w-full sm:w-auto')}>
+                <Link to={reviewHref(lessonId)} className={buttonClass('secondary', 'sm', 'w-full sm:w-auto')}>
                   Practise this
                 </Link>
               }

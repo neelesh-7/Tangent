@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { cardClass, cx } from './styles'
+import { cardClass, cx, tintedCardClass } from './styles'
 
 export interface StatCardProps {
   label: string
@@ -15,7 +15,7 @@ export interface StatCardProps {
 /** One headline number. Render inside a <dl> (it outputs a dt/dd pair). */
 export function StatCard({ label, value, unit, hint, icon, tone = 'default', className }: StatCardProps) {
   return (
-    <div className={cx(cardClass, 'flex flex-col gap-1 p-4', tone === 'accent' && 'border-accent-400/60 bg-accent-soft', className)}>
+    <div className={cx(tone === 'accent' ? tintedCardClass('accent') : cardClass, 'flex flex-col gap-1 p-4', className)}>
       <dt className="flex items-center gap-1.5 text-sm font-medium text-muted">
         {icon ? <span className={tone === 'accent' ? 'text-accent-ink' : 'text-faint'}>{icon}</span> : null}
         {label}

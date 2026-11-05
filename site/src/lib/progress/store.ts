@@ -13,9 +13,9 @@
  */
 import { useSyncExternalStore } from 'react'
 import { uuid } from './ids'
-import { applyAttemptToSkills, applySessionEnd } from './mastery'
+import { applyAttemptToSkills, applySessionEnd, bonusApplies } from './mastery'
 import { mergeProgress } from './merge'
-import { createEmptyProgress, latestStamp, normalizeProgress, trimAttempts } from './state'
+import { coerceMarks, createEmptyProgress, latestStamp, normalizeProgress, trimAttempts } from './state'
 import { parseJson, safeStorage } from './storage'
 import type { Attempt, ProgressState, QuizMarks, SessionMode, SessionRecord, VideoProgress } from './types'
 
@@ -370,6 +370,10 @@ export function finishSession(sessionId: string, opts?: { timedOut?: boolean; ma
   const finished: SessionRecord = { ...session, finishedAt, total: Math.max(session.total, session.attemptIds.length) }
   if (finished.mode === 'quiz') finished.timedOut = opts?.timedOut ?? false
   const own = finished.attemptIds.map((id) => byId.get(id)).filter((a): a is Attempt => a !== undefined)
+  const marks = opts?.marks === undefined ? null : coerceMarks(opts.marks)
+  if (marks) finished.marks = marks
+  // Only a practice set with exactly one miss can be redeemed (mastery.ts → bonusApplies).
+  if (opts?.bonusRedeemed === true && bonusApplies({ mode: finished.mode, bonusRedeemed: true }, own)) finished.bonusRedeemed = true
   const exists = s.sessions.some((x) => x.id === sessionId)
   commit(
     {

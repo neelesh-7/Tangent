@@ -1,0 +1,79 @@
+import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { cx } from '../ui/cx'
+import { ArrowRightIcon, PencilIcon, RotateIcon, StopwatchIcon } from '../ui/Icon'
+
+export interface EndCardAction {
+  to: string
+  /** e.g. "~12 questions · ~20 min" */
+  meta: string
+}
+
+export interface EndCardProps {
+  practice?: EndCardAction
+  quiz?: EndCardAction
+  /** shown instead when the lesson has neither practice nor a quiz */
+  next?: { to: string; title: string }
+  onReplay: () => void
+}
+
+/**
+ * What the player shows when the video ends: "Nice work — now practise it"
+ * with Practice and Quiz, plus Replay. Sized with container queries so it
+ * fits a phone-width player as well as fullscreen.
+ */
+export function EndCard({ practice, quiz, next, onReplay }: EndCardProps) {
+  const hasWork = Boolean(practice || quiz)
+  return (
+    <div className="flex w-full max-w-2xl flex-col items-center text-center">
+      <p className="font-display text-base font-bold leading-tight text-white @md:text-xl @3xl:text-3xl @6xl:text-4xl">
+        {hasWork ? 'Nice work — now practise it' : 'Nice work'}
+      </p>
+      {hasWork ? (
+        <p className="mt-1 hidden text-sm text-white/70 @lg:block @3xl:text-base">Same steps as the video, with instant feedback.</p>
+      ) : null}
+      <div className="mt-2.5 flex w-full flex-wrap items-stretch justify-center gap-2 @md:mt-4 @3xl:mt-6 @3xl:gap-3">
+        {practice ? (
+          <Tile to={practice.to} primary icon={<PencilIcon size={18} />} title="Practice" meta={practice.meta} />
+        ) : null}
+        {quiz ? <Tile to={quiz.to} icon={<StopwatchIcon size={18} />} title="Quiz" meta={quiz.meta} /> : null}
+        {!hasWork && next ? <Tile to={next.to} primary icon={<ArrowRightIcon size={18} />} title="Next lesson" meta={next.title} /> : null}
+        <button
+          type="button"
+          onClick={onReplay}
+          aria-label="Replay video"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-white/90 ring-1 ring-white/20 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-400 @3xl:px-4 @3xl:text-base"
+        >
+          <RotateIcon size={17} />
+          <span className="hidden @md:inline">Replay</span>
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function Tile({ to, icon, title, meta, primary }: { to: string; icon: ReactNode; title: string; meta: string; primary?: boolean }) {
+  return (
+    <Link
+      to={to}
+      className={cx(
+        'group flex min-h-11 min-w-0 flex-1 basis-28 items-center gap-2.5 rounded-xl px-2.5 py-1.5 @md:px-3 text-left transition-[background-color,transform] duration-150 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-400 @md:max-w-64 @md:py-2 @3xl:max-w-72 @3xl:gap-3 @3xl:px-4 @3xl:py-3',
+        primary ? 'bg-brand-600 text-white hover:bg-brand-500' : 'bg-white text-black hover:bg-accent-100',
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cx('hidden size-8 shrink-0 place-items-center rounded-lg @md:grid @3xl:size-10', primary ? 'bg-white/15' : 'bg-black/[0.06]')}
+      >
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-bold leading-tight @3xl:text-base">{title}</span>
+        <span className={cx('block text-[0.7rem] font-medium leading-tight @md:truncate @md:text-xs @3xl:text-sm', primary ? 'text-white/80' : 'text-black/60')}>
+          {meta}
+        </span>
+      </span>
+      <ArrowRightIcon size={16} className="hidden shrink-0 opacity-70 transition-transform group-hover:translate-x-0.5 @lg:block" />
+    </Link>
+  )
+}

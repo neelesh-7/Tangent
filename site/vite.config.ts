@@ -15,19 +15,11 @@ export default defineConfig({
       '/media': `http://localhost:${API_PORT}`,
     },
   },
+  // (The answer checker no longer ships @cortex-js/compute-engine — src/engine/latex/ replaced it —
+  // so no manual chunk groups are needed.)
   build: {
-    rolldownOptions: {
-      output: {
-        codeSplitting: {
-          groups: [
-            // The answer checker's maths engine (~5 MB) gets its own long-cached chunk. It is only
-            // loaded by the practice/quiz/review/worksheet pages (via src/engine/api.ts), never on
-            // first paint, and app deploys don't invalidate it.
-            { name: 'compute-engine', test: /node_modules[\\/]@cortex-js[\\/]compute-engine[\\/]/ },
-          ],
-        },
-      },
-    },
+    // MathLive (~800 kB, ~220 kB gzip) is one vendor chunk, loaded lazily by the math input only.
+    chunkSizeWarningLimit: 850,
   },
   test: {
     include: ['src/**/*.test.ts', 'server/**/*.test.ts'],

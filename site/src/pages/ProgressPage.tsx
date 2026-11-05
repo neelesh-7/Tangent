@@ -12,9 +12,10 @@ import { plural } from '../components/progress/format'
 import { AlertIcon, ArrowRightIcon, CloudIcon, FlameIcon, TargetIcon } from '../components/progress/icons'
 import { MistakesLog } from '../components/progress/MistakesLog'
 import { reviewHref } from '../components/progress/names'
+import { ReviewDueCard } from '../components/progress/ReviewDue'
 import { PracticeHistory, QuizHistory } from '../components/progress/SessionHistory'
 import { StatCard } from '../components/progress/StatCard'
-import { buttonClass, cardClass, cx, sectionTitleClass } from '../components/progress/styles'
+import { buttonClass, cardClass, cx, sectionTitleClass, tintedCardClass } from '../components/progress/styles'
 import { WeakSpots } from '../components/progress/WeakSpots'
 import { courses, lessonPath } from '../content'
 import { useAccount } from '../lib/progress/account'
@@ -111,7 +112,10 @@ function Dashboard({ state }: { state: ProgressState }) {
         />
       </dl>
 
-      {openMistakes > 0 ? <MistakesCta count={openMistakes} /> : null}
+      <div className="mt-6 space-y-3 empty:hidden">
+        <ReviewDueCard state={state} />
+        {openMistakes > 0 ? <MistakesCta count={openMistakes} /> : null}
+      </div>
 
       {started.length > 0 ? (
         <Section title="Course mastery" description="Squares show each skill in a lesson. Fill them by practising and passing quizzes.">
@@ -133,7 +137,7 @@ function Dashboard({ state }: { state: ProgressState }) {
         </div>
       </Section>
 
-      <Section title="Quiz history">
+      <Section title="Quiz history" description="Marks, percentage and Ontario level for each quiz. Open one for marks by category.">
         <QuizHistory sessions={quizzes} />
       </Section>
 
@@ -154,7 +158,7 @@ function Dashboard({ state }: { state: ProgressState }) {
 
 function MistakesCta({ count }: { count: number }) {
   return (
-    <div className={cx(cardClass, 'mt-6 flex flex-col gap-4 border-brand-200 bg-brand-50 p-5 sm:flex-row sm:items-center sm:p-6')}>
+    <div className={cx(tintedCardClass('brand'), 'flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:p-6')}>
       <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-600 text-on-brand">
         <TargetIcon size={24} />
       </span>

@@ -1,5 +1,6 @@
 import { STORAGE_KEYS } from '../../config'
 import { readStorage, writeStorage } from '../ui/storage'
+import type { QualityPref } from './quality'
 
 export const PLAYBACK_RATES = [0.75, 1, 1.25, 1.5, 1.75, 2] as const
 export type PlaybackRate = (typeof PLAYBACK_RATES)[number]
@@ -23,6 +24,19 @@ export function loadCaptions(): boolean {
 
 export function saveCaptions(on: boolean): void {
   writeStorage(STORAGE_KEYS.videoCaptions, on ? 'on' : null)
+}
+
+/** Kept as a named export for existing imports; the key lives in config.ts STORAGE_KEYS. */
+export const QUALITY_STORAGE_KEY = STORAGE_KEYS.videoQuality
+
+/** 'auto' unless the learner picked 1080p ('hd') or 720p ('sd') in the player settings. */
+export function loadQuality(): QualityPref {
+  const raw = readStorage(QUALITY_STORAGE_KEY)
+  return raw === 'hd' || raw === 'sd' ? raw : 'auto'
+}
+
+export function saveQuality(pref: QualityPref): void {
+  writeStorage(QUALITY_STORAGE_KEY, pref === 'auto' ? null : pref)
 }
 
 export function loadVolume(): number {

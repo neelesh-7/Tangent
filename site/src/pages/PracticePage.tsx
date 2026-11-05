@@ -36,7 +36,8 @@ export default function PracticePage() {
   )
 }
 
-function PracticeScreen({ loc }: { loc: LessonLocation }) {
+/** Intro + practice runner for one lesson. Exported for the dev harness. */
+export function PracticeScreen({ loc }: { loc: LessonLocation }) {
   const { lesson, unit, course } = loc
   const [run, setRun] = useState<{ id: number; refs: ProblemRef[] } | null>(null)
 

@@ -25,6 +25,9 @@ const WORDS: Record<string, string> = {
   '\\tan': ' tangent ',
   '\\ln': ' natural log ',
   '\\log': ' log ',
+  '\\to': ' approaches ',
+  '\\Rightarrow': ' so ',
+  '\\therefore': ' therefore ',
 }
 
 /** Reads `{...}` starting at s[i] === '{'; returns [content, indexAfter]. A bare token is read as one char. */
@@ -58,7 +61,7 @@ function power(exp: string): string {
 export function texToSpeech(tex: string): string {
   let out = ''
   let i = 0
-  const s = tex.replace(/\\left|\\right|\\displaystyle/g, '').replace(/\\[,;:! ]/g, ' ')
+  const s = tex.replace(/\\left|\\right|\\displaystyle|\\(?:no)?limits/g, '').replace(/\\[,;:! ]/g, ' ')
   while (i < s.length) {
     const ch = s[i]
     if (s.startsWith('\\frac', i) || s.startsWith('\\dfrac', i) || s.startsWith('\\tfrac', i)) {
@@ -80,6 +83,17 @@ export function texToSpeech(tex: string): string {
       const [arg, a] = group(s, at)
       out += ` ${arg} `
       i = a
+      continue
+    }
+    if (s.startsWith('\\lim', i) && !/[a-zA-Z]/.test(s[i + 4] ?? '')) {
+      // \lim_{h \to 0} → "the limit as h approaches 0 of"
+      i += 4
+      while (s[i] === ' ') i++
+      if (s[i] === '_') {
+        const [sub, a] = group(s, i + 1)
+        out += ` the limit as ${texToSpeech(sub).trim()} of `
+        i = a
+      } else out += ' the limit of '
       continue
     }
     if (ch === '\\') {

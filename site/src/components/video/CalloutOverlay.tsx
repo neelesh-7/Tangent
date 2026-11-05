@@ -1,0 +1,251 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import type { VideoCallout } from '../../content/types'
+import { MathText } from '../math/MathText'
+import { mathTextToSpeech } from '../math/speech'
+import { cx } from '../ui/cx'
+import { AlertIcon, XIcon } from '../ui/Icon'
+import { activeCallouts, CALLOUT_LABEL, calloutSetKey, type PreparedCallout } from './callouts'
+
+export interface CalloutOverlayProps {
+  video: HTMLVideoElement | null
+  /** from prepareCallouts() — sorted, keyed */
+  callouts: PreparedCallout[]
+  /** false before the first play and while the end card or an error covers the video */
+  enabled: boolean
+  /** the control bar is up: lower-thirds and captions sit above it */
+  controlsShown: boolean
+  /** current caption text ('' when captions are off or silent) */
+  caption: string
+  /** keys of the callouts whose time window contains the playhead (for the list under the video) */
+  onActiveChange?: (keys: string[]) => void
+}
+
+/** Board-ink colours on the always-dark player (the warning token's dark-mode value, cobalt 300). */
+const KIND_STYLE: Record<Exclude<VideoCallout['kind'], 'title'>, { bar: string; label: string }> = {
+  correction: { bar: 'bg-[#ffb84d]', label: 'text-[#ffb84d]' },
+  'key-step': { bar: 'bg-brand-300', label: 'text-brand-300' },
+}
+
+/**
+ * Timed pop-ups drawn inside the player (so they also show in fullscreen):
+ * corrections and key steps as a lower-third card above the control bar,
+ * and `title` callouts as a strip across the top of the frame that covers
+ * the board's title area. Each one can be dismissed for its current showing;
+ * seeking back to its start shows it again. Corrections are announced
+ * politely to screen readers. The captions share the lower stack so the two
+ * never overlap.
+ */
+export function CalloutOverlay({ video, callouts, enabled, controlsShown, caption, onActiveChange }: CalloutOverlayProps) {
+  const rootRef = useRef<HTMLDivElement>(null)
+  const [activeKey, setActiveKey] = useState('')
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set())
+  const frame = useVideoFrame(rootRef, video)
+
+  // Track which callouts the playhead is inside. State only changes when that set changes,
+  // so this doesn't re-render on every timeupdate.
+  useEffect(() => {
+    if (!video) return
+    const update = () => {
+      // a source switch (quality change) empties the element for a moment: keep what's showing
+      if (video.readyState < 1) return
+      const now = activeCallouts(callouts, video.currentTime)
+      const key = calloutSetKey(now)
+      setActiveKey(key)
+      // a dismissal only lasts for the current showing
+      setDismissed((prev) => {
+        if (prev.size === 0) return prev
+        const keep = new Set([...prev].filter((k) => now.some((c) => c.key === k)))
+        return keep.size === prev.size ? prev : keep
+      })
+    }
+    const onSeeked = () => {
+      // jumping to a callout's start (e.g. from "Notes & corrections") shows it again
+      const t = video.currentTime
+      setDismissed((prev) => {
+        const keep = new Set([...prev].filter((k) => !callouts.some((c) => c.key === k && Math.abs(c.t - t) < 1)))
+        return keep.size === prev.size ? prev : keep
+      })
+      update()
+    }
+    const events = ['timeupdate', 'seeking', 'loadedmetadata', 'durationchange'] as const
+    events.forEach((e) => video.addEventListener(e, update))
+    video.addEventListener('seeked', onSeeked)
+    update()
+    return () => {
+      events.forEach((e) => video.removeEventListener(e, update))
+      video.removeEventListener('seeked', onSeeked)
+    }
+  }, [video, callouts])
+
+  const active = useMemo(() => {
+    const keys = new Set(activeKey.split('|'))
+    return callouts.filter((c) => keys.has(c.key))
+  }, [activeKey, callouts])
+
+  useEffect(() => {
+    onActiveChange?.(activeKey === '' ? [] : activeKey.split('|'))
+  }, [activeKey, onActiveChange])
+
+  const visible = enabled ? active.filter((c) => !dismissed.has(c.key)) : []
+  const title = visible.filter((c) => c.kind === 'title').at(-1)
+  const cards = visible.filter((c) => c.kind !== 'title')
+  const corrections = visible.filter((c) => c.kind === 'correction')
+  const dismiss = (key: string) => setDismissed((prev) => new Set(prev).add(key))
+
+  return (
+    <div ref={rootRef} className="pointer-events-none absolute inset-0 z-20">
+      {title ? (
+        <div className="@container absolute" style={frame ?? { inset: 0 }}>
+          <TitleStrip key={title.key} callout={title} onDismiss={() => dismiss(title.key)} />
+        </div>
+      ) : null}
+
+      {/* lower third: cards above captions, both above the control bar when it's up */}
+      <div
+        className={cx(
+          'absolute flex flex-col gap-2 px-3 transition-[bottom,opacity] duration-200 @lg:px-4 @5xl:gap-3 @5xl:px-6',
+          frame ? null : 'inset-x-0',
+          controlsShown ? 'bottom-[5.25rem] sm:bottom-[5.5rem]' : 'bottom-4 sm:bottom-5 @5xl:bottom-8',
+          // get out of the way of open player menus and of the seek-bar time preview
+          'group-has-[[role=menu]]/player:invisible group-has-[[data-seekbar]:hover]/player:opacity-0',
+        )}
+        // line up with the picture, not the letterbox/pillarbox bars
+        style={frame ? { left: frame.left, width: frame.width } : undefined}
+      >
+        {cards.map((c) => (
+          <LowerThird key={c.key} callout={c} onDismiss={() => dismiss(c.key)} />
+        ))}
+        {caption ? (
+          <div aria-hidden="true" className="flex justify-center">
+            <p className="max-w-[90%] whitespace-pre-line rounded-md bg-black/80 px-3 py-1.5 text-center text-sm leading-snug font-medium text-white sm:text-lg @5xl:text-2xl">
+              {caption}
+            </p>
+          </div>
+        ) : null}
+      </div>
+
+      <div aria-live="polite" className="sr-only">
+        {corrections.map((c) => (
+          <p key={c.key}>Correction: {mathTextToSpeech(c.text)}</p>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function DismissButton({ label, onClick, tone }: { label: string; onClick: () => void; tone: 'dark' | 'light' }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className={cx(
+        // 32 px visual, 44 px hit area
+        'pointer-events-auto relative grid size-8 shrink-0 place-items-center rounded-lg transition-colors after:absolute after:-inset-1.5 after:content-[""] focus-visible:outline-2 focus-visible:outline-accent-400',
+        tone === 'dark' ? 'text-white/65 hover:bg-white/10 hover:text-white' : 'text-[#14182e]/55 hover:bg-black/5 hover:text-[#14182e]',
+      )}
+    >
+      <XIcon size={16} />
+    </button>
+  )
+}
+
+function LowerThird({ callout, onDismiss }: { callout: PreparedCallout; onDismiss: () => void }) {
+  const kind = callout.kind === 'correction' ? 'correction' : 'key-step'
+  const style = KIND_STYLE[kind]
+  const label = CALLOUT_LABEL[kind]
+  return (
+    <div
+      role="note"
+      aria-label={label}
+      className={cx(
+        'pointer-events-auto flex w-fit max-w-[min(100%,24rem)] animate-pop-in self-start overflow-hidden rounded-xl bg-[#0c0f1d]/88 text-white shadow-pop ring-1 ring-white/10 backdrop-blur-md',
+        '@2xl:max-w-[30rem] @5xl:max-w-[38rem] @7xl:max-w-[46rem]',
+      )}
+    >
+      <span aria-hidden="true" className={cx('w-1 shrink-0 @5xl:w-1.5', style.bar)} />
+      <div className="min-w-0 flex-1 py-1.5 pl-2.5 @md:py-2 @md:pl-3 @lg:py-2.5 @lg:pl-3.5 @5xl:py-3.5 @5xl:pl-5">
+        <p
+          className={cx(
+            'flex items-center gap-1.5 text-[0.6rem] font-bold uppercase leading-none tracking-[0.12em] @md:text-[0.66rem] @3xl:text-[0.72rem] @5xl:text-sm',
+            style.label,
+          )}
+        >
+          {kind === 'correction' ? <AlertIcon size={13} strokeWidth={2.4} className="@5xl:size-4" /> : <KeyIcon size={13} />}
+          {label}
+        </p>
+        <MathText
+          source={callout.text}
+          className="mt-1 block text-xs font-medium leading-snug text-white @md:text-[0.8125rem] @lg:text-sm @3xl:text-base @5xl:mt-1.5 @5xl:text-xl @7xl:text-2xl"
+        />
+      </div>
+      <div className="p-0.5 @md:p-1 @5xl:p-2">
+        <DismissButton label={`Dismiss ${label.toLowerCase()}`} onClick={onDismiss} tone="dark" />
+      </div>
+    </div>
+  )
+}
+
+function TitleStrip({ callout, onDismiss }: { callout: PreparedCallout; onDismiss: () => void }) {
+  return (
+    <div
+      role="note"
+      aria-label="Lesson title"
+      className="pointer-events-auto absolute inset-x-0 top-0 flex animate-fade-in items-center gap-[1.4cqw] bg-[#f8f8f5]/97 py-[1.1cqw] pl-[3.2cqw] pr-[1.2cqw] text-[#14182e] shadow-[0_1px_0_rgb(20_24_46/0.08),0_10px_24px_-14px_rgb(0_0_0/0.45)]"
+    >
+      <span aria-hidden="true" className="my-[0.3cqw] w-[3px] shrink-0 self-stretch rounded-full bg-brand-600 @3xl:w-1" />
+      <MathText
+        source={callout.text}
+        className="min-w-0 flex-1 font-display text-[length:clamp(0.85rem,2.9cqw,2.6rem)] font-bold leading-tight tracking-tight"
+      />
+      <DismissButton label="Dismiss title" onClick={onDismiss} tone="light" />
+    </div>
+  )
+}
+
+function KeyIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <circle cx="8" cy="15" r="4" />
+      <path d="m10.85 12.15 8.65-8.65M16 7l2.5 2.5M18.5 4.5l2 2" />
+    </svg>
+  )
+}
+
+/**
+ * Where the picture actually sits inside the player (object-contain), so the
+ * title strip lines up with the top of the frame even when fullscreen
+ * letterboxes a 16:9 video on a 16:10 screen.
+ */
+function useVideoFrame(
+  rootRef: RefObject<HTMLDivElement | null>,
+  video: HTMLVideoElement | null,
+): { left: number; top: number; width: number; height: number } | null {
+  const [box, setBox] = useState({ w: 0, h: 0 })
+  const [ratio, setRatio] = useState(16 / 9)
+
+  useLayoutEffect(() => {
+    const el = rootRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const measure = () => setBox((prev) => (prev.w === el.clientWidth && prev.h === el.clientHeight ? prev : { w: el.clientWidth, h: el.clientHeight }))
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    measure()
+    return () => ro.disconnect()
+  }, [rootRef])
+
+  useEffect(() => {
+    if (!video) return
+    const read = () => {
+      if (video.videoWidth > 0 && video.videoHeight > 0) setRatio(video.videoWidth / video.videoHeight)
+    }
+    video.addEventListener('loadedmetadata', read)
+    read()
+    return () => video.removeEventListener('loadedmetadata', read)
+  }, [video])
+
+  if (box.w === 0 || box.h === 0) return null
+  const width = Math.min(box.w, box.h * ratio)
+  const height = width / ratio
+  return { left: (box.w - width) / 2, top: (box.h - height) / 2, width, height }
+}

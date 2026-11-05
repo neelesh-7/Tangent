@@ -2,14 +2,16 @@
  * Constructing, validating and trimming ProgressState values. Pure helpers
  * shared by the store, the merge and sync code.
  */
-import type { Difficulty, GenericMistake, StudentResponse } from '../../engine/types'
+import type { AchievementCategory, Difficulty, GenericMistake, StudentResponse } from '../../engine/types'
 import { uuid } from './ids'
-import { MASTERY_LEVELS, recomputeSkills } from './mastery'
+import { MASTERY_LEVELS, MAX_REVIEW_STAGE, needsSchedule, recomputeSkills } from './mastery'
 import {
   MAX_ATTEMPTS,
   type Attempt,
   type AttemptPart,
+  type CategoryMarks,
   type MasteryLevel,
+  type QuizMarks,
   type ProgressState,
   type SessionMode,
   type SessionRecord,
@@ -99,6 +101,27 @@ export function coerceAttempt(v: unknown): Attempt | null {
   return a
 }
 
+export const ACHIEVEMENT_CATEGORIES: readonly AchievementCategory[] = ['KU', 'APP', 'TH', 'COM']
+
+function coerceCategoryMarks(v: unknown): CategoryMarks | null {
+  if (!isRecord(v) || !isFiniteNumber(v.earned) || !isFiniteNumber(v.possible) || v.possible <= 0) return null
+  return { earned: Math.min(v.possible, Math.max(0, v.earned)), possible: v.possible }
+}
+
+/** Validate quiz marks (from the quiz page or storage): positive totals, earned clamped to [0, possible]. */
+export function coerceMarks(v: unknown): QuizMarks | null {
+  const total = coerceCategoryMarks(v)
+  if (!total || !isRecord(v)) return null
+  const byCategory: QuizMarks['byCategory'] = {}
+  if (isRecord(v.byCategory)) {
+    for (const cat of ACHIEVEMENT_CATEGORIES) {
+      const m = coerceCategoryMarks(v.byCategory[cat])
+      if (m) byCategory[cat] = m
+    }
+  }
+  return { ...total, byCategory }
+}
+
 export function coerceSession(v: unknown): SessionRecord | null {
   if (!isRecord(v) || typeof v.id !== 'string' || !isMode(v.mode) || !isFiniteNumber(v.startedAt)) return null
   const attemptIds = Array.isArray(v.attemptIds) ? v.attemptIds.filter((x): x is string => typeof x === 'string') : []
@@ -114,6 +137,9 @@ export function coerceSession(v: unknown): SessionRecord | null {
   }
   if (isFiniteNumber(v.timeLimitSec)) s.timeLimitSec = v.timeLimitSec
   if (typeof v.timedOut === 'boolean') s.timedOut = v.timedOut
+  const marks = v.marks === undefined ? null : coerceMarks(v.marks)
+  if (marks) s.marks = marks
+  if (v.bonusRedeemed === true) s.bonusRedeemed = true
   return s
 }
 
@@ -138,7 +164,7 @@ function coerceSkill(skillId: string, v: unknown): SkillProgress | null {
   if (!isRecord(v.misconceptions) || !Array.isArray(v.openMisconceptions)) return null
   const misconceptions: Record<string, number> = {}
   for (const [k, n] of Object.entries(v.misconceptions)) if (isFiniteNumber(n)) misconceptions[k] = n
-  return {
+  const sk: SkillProgress = {
     skillId,
     level: v.level,
     correct: v.correct,
@@ -148,6 +174,12 @@ function coerceSkill(skillId: string, v: unknown): SkillProgress | null {
     misconceptions,
     openMisconceptions: v.openMisconceptions.filter((x): x is string => typeof x === 'string'),
   }
+  const stage = v.reviewStage
+  if (isFiniteNumber(stage) && Number.isInteger(stage) && stage >= 1 && stage <= MAX_REVIEW_STAGE && isFiniteNumber(v.nextReviewAt)) {
+    sk.reviewStage = stage
+    sk.nextReviewAt = v.nextReviewAt
+  }
+  return sk
 }
 
 const byTsThenId = (a: Attempt, b: Attempt) => a.ts - b.ts || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
@@ -201,6 +233,8 @@ export function normalizeProgress(raw: unknown): ProgressState | null {
     }
   }
   if (skills && attempts.some((a) => !skills?.[a.skillId])) skills = null
+  // saved before spaced review existed: rebuild so Proficient+ skills get their schedule
+  if (skills && Object.values(skills).some(needsSchedule)) skills = null
 
   const base = { attempts: capAttempts(attempts), sessions }
   return {

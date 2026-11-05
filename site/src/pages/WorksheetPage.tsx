@@ -10,6 +10,8 @@ import { MathText, Tex } from '../components/math/MathText'
 import { CorrectValue } from '../components/problem/AnswerValue'
 import { partLetter } from '../components/problem/format'
 import { LessonUnavailable } from '../components/problem/LessonUnavailable'
+import { CategoryName, MarksTag } from '../components/problem/Marks'
+import { groupSections, itemMarks, marksLabel, sortBySection, TEST_INSTRUCTIONS } from '../components/problem/ontario'
 import { generateEntries, type ProblemEntry } from '../components/problem/problemSet'
 import { SolutionSteps } from '../components/problem/SolutionSteps'
 import { Button } from '../components/ui/Button'
@@ -57,7 +59,8 @@ export default function WorksheetPage() {
   )
 }
 
-function Worksheet({ loc }: { loc: LessonLocation }) {
+/** The printable sheet for one lesson. Exported for the dev harness. */
+export function Worksheet({ loc }: { loc: LessonLocation }) {
   const { lesson, unit, course } = loc
   const [params, setParams] = useSearchParams()
   const [fallbackSeed] = useState(() => randomSeed())
@@ -77,7 +80,13 @@ function Worksheet({ loc }: { loc: LessonLocation }) {
     )
   }, [params, seed, setParams])
 
-  const entries = useMemo(() => generateEntries(buildPracticeSet(lesson, { rng: createRng(seed) })).entries, [lesson, seed])
+  // Laid out like an Ontario test: sections K/U → Application → Thinking → Communication (easy → hard within each).
+  const entries = useMemo(
+    () => sortBySection(generateEntries(buildPracticeSet(lesson, { rng: createRng(seed) })).entries, (e) => e.problem),
+    [lesson, seed],
+  )
+  const sections = useMemo(() => groupSections(entries.map((e) => e.problem)), [entries])
+  const totalMarks = sections.reduce((n, sec) => n + sec.marks, 0)
 
   const keyToggleHref = () => {
     const next = new URLSearchParams()
@@ -126,7 +135,10 @@ function Worksheet({ loc }: { loc: LessonLocation }) {
             {[course.code, course.title].filter(Boolean).join(' · ')} — Unit {unit.number}: {unit.title}
           </p>
           <h1 className="mt-1 text-2xl font-extrabold text-ink sm:text-3xl">{lesson.title}</h1>
-          <p className="mt-0.5 text-base text-muted">Practice worksheet · {entries.length} questions</p>
+          <p className="mt-0.5 text-base text-muted">
+            Practice worksheet · {entries.length} questions · <strong className="font-semibold text-ink">Total: {marksLabel(totalMarks)}</strong>
+          </p>
+          <p className="mt-2 text-base font-semibold text-ink">{TEST_INSTRUCTIONS}</p>
           <div className="mt-6 grid grid-cols-[auto_1fr] items-end gap-x-3 gap-y-4 text-base sm:grid-cols-[auto_1fr_auto_12rem]">
             <span className="font-semibold text-ink">Name</span>
             <span className="h-6 border-b border-ink" aria-hidden="true" />
@@ -135,11 +147,25 @@ function Worksheet({ loc }: { loc: LessonLocation }) {
           </div>
         </header>
 
-        <ol className="mt-8 space-y-9">
-          {entries.map((entry, i) => (
-            <WorksheetQuestion key={i} number={i + 1} entry={entry} />
-          ))}
-        </ol>
+        {sections.map((sec, k) => (
+          <section key={sec.category} aria-labelledby={`ws-section-${sec.category}`} className="mt-9">
+            <h2
+              id={`ws-section-${sec.category}`}
+              className="flex items-baseline justify-between gap-3 border-b border-ink pb-1.5 text-lg font-extrabold text-ink break-after-avoid"
+            >
+              <span>
+                <span className="mr-2 text-muted">Section {String.fromCharCode(65 + k)}</span>
+                <CategoryName category={sec.category} />
+              </span>
+              <MarksTag possible={sec.marks} className="text-base" />
+            </h2>
+            <ol className="mt-6 space-y-9">
+              {sec.indices.map((i) => (
+                <WorksheetQuestion key={i} number={i + 1} entry={entries[i] as ProblemEntry} />
+              ))}
+            </ol>
+          </section>
+        ))}
 
         {showKey ? <AnswerKey entries={entries} /> : null}
 
@@ -208,7 +234,10 @@ function WorksheetQuestion({ number, entry }: { number: number; entry: ProblemEn
       <div className="flex gap-3">
         <span className="w-7 shrink-0 text-lg font-bold tabular-nums text-ink">{number}.</span>
         <div className="min-w-0 flex-1 space-y-4">
-          {problem.stem ? <MathText block source={problem.stem} className="text-lg leading-relaxed text-ink" /> : null}
+          <div className="flex items-start gap-3">
+            {problem.stem ? <MathText block source={problem.stem} className="min-w-0 flex-1 text-lg leading-relaxed text-ink" /> : <span className="flex-1" />}
+            <MarksTag possible={itemMarks(problem)} className="mt-0.5 shrink-0 text-lg" />
+          </div>
           {problem.figure ? (
             <figure className="w-full max-w-xs">
               <Graph spec={problem.figure} />

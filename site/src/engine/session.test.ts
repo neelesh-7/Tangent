@@ -1,12 +1,23 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
+import {
+  APP_TANGENT,
+  COM_NOTATION,
+  KU_MC,
+  KU_POWER,
+  ontarioFixtureLesson,
+  registerOntarioFixtures,
+  TH_FIND_AB,
+} from '../components/problem/__fixtures__/ontarioQuiz'
 import { demoLesson } from '../content/mcv4u/skills/demoLesson'
 import type { Lesson } from '../content/types'
 import type { Attempt, MasteryLevel, ProgressState, SkillProgress } from '../lib/progress/types'
 import type { ProblemRef } from './api'
 import { generateProblem } from './generate'
 import { createRng } from './rng'
-import { buildPracticeSet, buildQuiz, buildReviewSet, estimateMinutes, rampDifficulties } from './session'
-import type { Difficulty } from './types'
+import { buildPracticeSet, buildQuiz, buildReviewSet, DUE_PER_SKILL, estimateMinutes, quizSectionOf, QUIZ_SECTION_ORDER, rampDifficulties } from './session'
+import type { AchievementCategory, Difficulty } from './types'
+
+beforeAll(() => registerOntarioFixtures())
 
 const POWER = 'mcv4u.u1.l1.power-rule'
 const SLOPE = 'mcv4u.u1.l1.tangent-slope'
@@ -68,6 +79,11 @@ function skill(skillId: string, level: MasteryLevel, open: string[] = [], counts
   return { skillId, level, correct: 0, total: 0, streak, lastSeen: NOW, misconceptions: counts, openMisconceptions: open }
 }
 
+/** A skill scheduled for spaced review `daysAgo` days ago (due now when daysAgo >= 0). */
+function dueSkill(skillId: string, daysAgo: number, level: MasteryLevel = 'proficient'): SkillProgress {
+  return { ...skill(skillId, level, [], {}, 3), reviewStage: 1, nextReviewAt: NOW - daysAgo * DAY }
+}
+
 function state(attempts: Attempt[], skills: SkillProgress[] = []): ProgressState {
   return {
     schemaVersion: 1,
@@ -80,7 +96,7 @@ function state(attempts: Attempt[], skills: SkillProgress[] = []): ProgressState
   }
 }
 
-const review = (s: ProgressState, opts: { lessonId?: string; max?: number } = {}) => buildReviewSet(s, { ...opts, now: NOW, rng: createRng(1) })
+const review = (s: ProgressState, opts: { lessonId?: string; max?: number; focus?: 'due' } = {}) => buildReviewSet(s, { ...opts, now: NOW, rng: createRng(1) })
 const countBy = (refs: ProblemRef[], key: (r: ProblemRef) => string) => refs.reduce<Record<string, number>>((acc, r) => ({ ...acc, [key(r)]: (acc[key(r)] ?? 0) + 1 }), {})
 
 // ---------------------------------------------------------------------------
@@ -188,6 +204,60 @@ describe('buildQuiz', () => {
 
   it('returns [] without a quiz spec', () => {
     expect(buildQuiz({ ...lesson(), quiz: undefined })).toEqual([])
+  })
+
+  const sectionsOf = (refs: ProblemRef[]): AchievementCategory[] => refs.map((r) => quizSectionOf(generateProblem(r)))
+  const rank = (c: AchievementCategory) => QUIZ_SECTION_ORDER.indexOf(c)
+
+  it('lays the quiz out in Ontario test sections: K/U, Application, Thinking, Communication', () => {
+    expect(QUIZ_SECTION_ORDER).toEqual(['KU', 'APP', 'TH', 'COM'])
+    for (let i = 0; i < 10; i++) {
+      const refs = buildQuiz(ontarioFixtureLesson, { rng: createRng(i) })
+      // authored COM-first; built K/U-first
+      expect(countBy(refs, (r) => r.skillId)).toEqual({ [COM_NOTATION]: 2, [TH_FIND_AB]: 1, [APP_TANGENT]: 1, [KU_POWER]: 2, [KU_MC]: 2 })
+      const sections = sectionsOf(refs)
+      expect(sections).toEqual([...sections].sort((a, b) => rank(a) - rank(b)))
+      expect(sections).toEqual(['KU', 'KU', 'KU', 'KU', 'APP', 'TH', 'COM', 'COM'])
+    }
+  })
+
+  it('shuffles within a section and keeps skills spread out there', () => {
+    const kuOrders = new Set<string>()
+    for (let i = 0; i < 12; i++) {
+      const ku = buildQuiz(ontarioFixtureLesson, { rng: createRng(i) }).slice(0, 4)
+      expect(ku.filter((r, k) => k > 0 && ku[k - 1]?.skillId === r.skillId)).toHaveLength(0)
+      kuOrders.add(ku.map((r) => r.skillId).join())
+    }
+    expect(kuOrders.size).toBeGreaterThan(1)
+  })
+
+  it('puts uncategorised items in Knowledge/Understanding', () => {
+    expect(quizSectionOf({})).toBe('KU')
+    expect(quizSectionOf(null)).toBe('KU')
+    const mixed: Lesson = {
+      ...ontarioFixtureLesson,
+      quiz: {
+        timeLimitMinutes: 20,
+        items: [
+          { skillId: COM_NOTATION, count: 1 },
+          { skillId: APP_TANGENT, count: 1 },
+          { skillId: POWER, count: 2 },
+        ],
+      },
+    }
+    for (let i = 0; i < 5; i++) {
+      const refs = buildQuiz(mixed, { rng: createRng(i) })
+      expect(refs.map((r) => r.skillId).slice(0, 2)).toEqual([POWER, POWER])
+      expect(refs.map((r) => r.skillId).slice(2)).toEqual([APP_TANGENT, COM_NOTATION])
+    }
+  })
+
+  it('is deterministic with an rng and fresh without one', () => {
+    expect(buildQuiz(ontarioFixtureLesson, { rng: createRng(5) })).toEqual(buildQuiz(ontarioFixtureLesson, { rng: createRng(5) }))
+    const a = buildQuiz(ontarioFixtureLesson)
+    const b = buildQuiz(ontarioFixtureLesson)
+    expect(a.map((r) => r.seed)).not.toEqual(b.map((r) => r.seed))
+    expect(sectionsOf(a)).toEqual(sectionsOf(b))
   })
 })
 
@@ -338,6 +408,111 @@ describe('buildReviewSet', () => {
   it('uses recent misconceptions from attempts when the store has none open', () => {
     const s = state([attempt({ skillId: LINE, correct: false, misconceptionId: 'forgot-y-coordinate' })])
     expect(review(s).map((r) => r.targetMisconception)).toContain('forgot-y-coordinate')
+  })
+
+  it('labels mistake-driven and fallback items', () => {
+    const wrong = state([attempt({ skillId: POWER, correct: false })])
+    expect(review(wrong).every((r) => r.reason === 'mistake')).toBe(true)
+    const allRight = state([attempt({ skillId: POWER, correct: true })], [skill(POWER, 'familiar')])
+    expect(review(allRight).every((r) => r.reason === 'weak')).toBe(true)
+  })
+
+  it('fills the set with skills due for spaced review, most overdue first', () => {
+    const s = state(
+      [
+        attempt({ skillId: POWER, correct: false, misconceptionId: 'kept-exponent' }),
+        attempt({ skillId: SLOPE, correct: true, difficulty: 3, daysAgo: 8 }),
+        attempt({ skillId: LINE, correct: true, difficulty: 2, daysAgo: 9 }),
+      ],
+      [skill(POWER, 'attempted', ['kept-exponent'], { 'kept-exponent': 1 }), dueSkill(SLOPE, 1), dueSkill(LINE, 3)],
+    )
+    const refs = review(s, { max: 10 })
+    const firstDue = refs.findIndex((r) => r.reason === 'due')
+    expect(firstDue).toBeGreaterThan(0)
+    // mistakes first, then the due skills
+    expect(refs.slice(0, firstDue).every((r) => r.reason === 'mistake' && r.skillId === POWER)).toBe(true)
+    const due = refs.slice(firstDue)
+    expect(due.every((r) => r.reason === 'due' && r.targetMisconception === undefined)).toBe(true)
+    expect(countBy(due, (r) => r.skillId)).toEqual({ [LINE]: DUE_PER_SKILL, [SLOPE]: DUE_PER_SKILL })
+    expect(due[0]?.skillId).toBe(LINE) // more overdue
+    // at the difficulty they last got right
+    expect(due.filter((r) => r.skillId === SLOPE).every((r) => r.difficulty === 3)).toBe(true)
+    expect(due.filter((r) => r.skillId === LINE).every((r) => r.difficulty === 2)).toBe(true)
+    expect(new Set(refs.map(fingerprint)).size).toBe(refs.length)
+  })
+
+  it('only adds due skills when the mistakes leave room under max', () => {
+    const s = state(
+      [
+        attempt({ skillId: POWER, correct: false, misconceptionId: 'kept-exponent' }),
+        attempt({ skillId: POWER, correct: false, misconceptionId: 'kept-exponent' }),
+        attempt({ skillId: POWER, correct: false }),
+        attempt({ skillId: SLOPE, correct: true, daysAgo: 8 }),
+      ],
+      [skill(POWER, 'attempted', ['kept-exponent'], { 'kept-exponent': 2 }), dueSkill(SLOPE, 1)],
+    )
+    expect(review(s, { max: 2 }).map((r) => r.reason)).toEqual(['mistake', 'mistake'])
+    const roomy = review(s, { max: 10 })
+    const mistakes = roomy.filter((r) => r.reason === 'mistake').length
+    expect(mistakes).toBeGreaterThanOrEqual(2)
+    expect(roomy).toHaveLength(mistakes + DUE_PER_SKILL)
+    expect(roomy.slice(mistakes).every((r) => r.skillId === SLOPE && r.reason === 'due')).toBe(true)
+    const tight = review(s, { max: mistakes + 1 })
+    expect(tight.length).toBeLessThanOrEqual(mistakes + 1)
+    expect(tight.at(-1)).toMatchObject({ skillId: SLOPE, reason: 'due' })
+  })
+
+  it('spreads limited room over several due skills before doubling up', () => {
+    const s = state([], [dueSkill(POWER, 3), dueSkill(SLOPE, 2), dueSkill(LINE, 1)])
+    const refs = review(s, { max: 3 })
+    expect(refs.map((r) => r.skillId)).toEqual([POWER, SLOPE, LINE])
+    expect(review(s, { max: 10 })).toHaveLength(3 * DUE_PER_SKILL)
+  })
+
+  it('reviews due skills even with nothing wrong (instead of the weakest-skills fallback)', () => {
+    const s = state(
+      [attempt({ skillId: POWER, correct: true, difficulty: 2, daysAgo: 2 }), attempt({ skillId: SLOPE, correct: true, daysAgo: 2 })],
+      [dueSkill(POWER, 0.5), skill(SLOPE, 'familiar')],
+    )
+    const refs = review(s)
+    expect(refs.length).toBe(DUE_PER_SKILL)
+    expect(refs.every((r) => r.skillId === POWER && r.reason === 'due' && r.difficulty === 2)).toBe(true)
+  })
+
+  it('ignores skills not yet due, unknown skills and skills outside the lesson', () => {
+    const s = state([], [dueSkill(POWER, -1), dueSkill('old.skill', 2), dueSkill(KU_POWER, 2)])
+    expect(review(s)).toEqual(review(s))
+    expect(review(s).map((r) => r.skillId)).toEqual([KU_POWER, KU_POWER])
+    expect(review(s, { lessonId: LESSON_ID })).toEqual([])
+    expect(review(s, { lessonId: ontarioFixtureLesson.id }).map((r) => r.skillId)).toEqual([KU_POWER, KU_POWER])
+  })
+
+  it("focus: 'due' gives every slot to due skills, even with open mistakes", () => {
+    const s = state(
+      [
+        attempt({ skillId: POWER, correct: false, misconceptionId: 'kept-exponent' }),
+        attempt({ skillId: POWER, correct: false, misconceptionId: 'kept-exponent' }),
+        attempt({ skillId: SLOPE, correct: true, daysAgo: 8 }),
+      ],
+      [skill(POWER, 'attempted', ['kept-exponent'], { 'kept-exponent': 2 }), dueSkill(SLOPE, 1), dueSkill(LINE, 2)],
+    )
+    // a full mistakes set leaves no room, so the normal set has no due items with max 2…
+    expect(review(s, { max: 2 }).every((r) => r.reason === 'mistake')).toBe(true)
+    // …but the "Review due" card asks for the due skills only
+    const due = review(s, { max: 2, focus: 'due' })
+    expect(due.map((r) => [r.skillId, r.reason])).toEqual([
+      [LINE, 'due'],
+      [SLOPE, 'due'],
+    ])
+    expect(review(s, { focus: 'due' })).toHaveLength(2 * DUE_PER_SKILL)
+    // nothing due: the normal set
+    const none = state([attempt({ skillId: POWER, correct: false })])
+    expect(review(none, { focus: 'due' }).every((r) => r.reason === 'mistake')).toBe(true)
+  })
+
+  it('does not list a skill twice when it is both wrong lately and due', () => {
+    const s = state([attempt({ skillId: POWER, correct: false })], [{ ...dueSkill(POWER, 1), level: 'attempted' }])
+    expect(review(s).every((r) => r.reason === 'mistake')).toBe(true)
   })
 
   it('is deterministic with an rng and fresh without one', () => {

@@ -97,6 +97,19 @@ describe('mergeProgress', () => {
     expect(mergeProgress(m, local)).toEqual(m)
   })
 
+  it('rebuilds review schedules from both devices deterministically', () => {
+    const DAY = 24 * 60 * 60 * 1000
+    // phone: practice on day 1 (S3 → proficient, review due day 2); laptop: a due review on day 3 that goes wrong
+    const practice = sessionWith([{ skillId: 'S3', correct: true }, { skillId: 'S3', correct: true }], { start: DAY })
+    const review = sessionWith([{ skillId: 'S3', correct: false, misconceptionId: 'm3' }], { mode: 'review', start: 3 * DAY })
+    const a = build('device-a', [practice])
+    const b = build('device-b', [practice, review])
+    const ab = mergeProgress(a, b)
+    expect(ab.skills).toEqual(mergeProgress(b, a).skills)
+    expect(ab.skills.S3).toMatchObject({ level: 'familiar', reviewStage: 1, nextReviewAt: (review.session.finishedAt as number) + DAY })
+    expect(a.skills.S3).toMatchObject({ level: 'proficient', reviewStage: 1, nextReviewAt: (practice.session.finishedAt as number) + DAY })
+  })
+
   it('merging with an empty state changes nothing but the deviceId', () => {
     const empty = makeState({ deviceId: 'fresh' })
     expect(mergeProgress(empty, local)).toEqual({ ...local, deviceId: 'fresh' })

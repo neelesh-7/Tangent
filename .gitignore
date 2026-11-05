@@ -21,3 +21,7 @@ media/previews/
 __pycache__/
 *.pyc
 *.wav
+
+# third-party materials / screenshots used only for research (not ours to publish)
+docs/curriculum/raw/
+docs/research/img/

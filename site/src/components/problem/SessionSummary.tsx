@@ -6,27 +6,39 @@ import { useProgress } from '../../lib/progress/store'
 import { skillLevel } from '../../lib/progress/selectors'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
-import { ArrowLeftIcon, RotateIcon, StopwatchIcon, TargetIcon } from '../ui/Icon'
+import { ArrowLeftIcon, BoltIcon, RotateIcon, StopwatchIcon, TargetIcon } from '../ui/Icon'
 import type { ProblemEntry } from './problemSet'
 import { ScoreHeader } from './ScoreHeader'
 import { SkillBreakdown } from './SkillBreakdown'
 import { groupBySkill } from './skillRows'
 
+/** How the bonus question went (practice sets that ended with exactly one miss). */
+export interface BonusOutcome {
+  /** index of the one missed question in the set */
+  missedIndex: number
+  correct: boolean
+}
+
 export interface SessionSummaryProps {
   mode: 'practice' | 'review'
   entries: ProblemEntry[]
+  /** results of the set's questions (not the bonus) */
   results: (ProblemResult | null)[]
+  /** seconds per question, including the bonus question's if there was one */
   times: number[]
   levelsBefore: Record<string, MasteryLevel>
   lessonId: string | null
   onRestart: () => void
+  bonus?: BonusOutcome
 }
 
 /** End-of-set screen: score, time, per-skill breakdown with mastery, next steps. */
-export function SessionSummary({ mode, entries, results, times, levelsBefore, lessonId, onRestart }: SessionSummaryProps) {
+export function SessionSummary({ mode, entries, results, times, levelsBefore, lessonId, onRestart, bonus }: SessionSummaryProps) {
   const progress = useProgress()
   const headingRef = useRef<HTMLDivElement>(null)
-  const checked = entries.map((e, i) => ({ skillId: e.problem.skillId, correct: Boolean(results[i]?.correct) }))
+  const redeemed = bonus?.correct === true
+  // a redeemed bonus counts as a perfect set (Khan rule): the missed question is forgiven
+  const checked = entries.map((e, i) => ({ skillId: e.problem.skillId, correct: Boolean(results[i]?.correct) || (redeemed && i === bonus?.missedIndex) }))
   const correct = checked.filter((c) => c.correct).length
   const anyWrong = correct < checked.length
   const totalTime = times.reduce((a, b) => a + (b || 0), 0)
@@ -52,12 +64,22 @@ export function SessionSummary({ mode, entries, results, times, levelsBefore, le
             total={checked.length}
             timeSec={totalTime}
           >
+            {bonus ? (
+              <p className="flex items-start gap-2 text-[0.98rem] font-medium text-ink">
+                <BoltIcon size={18} className="mt-0.5 shrink-0 text-accent-ink" />
+                {redeemed
+                  ? `You missed question ${bonus.missedIndex + 1}, then got the bonus question right — so this counts as a perfect set.`
+                  : 'The bonus question didn’t go your way this time, so your score stays as it was.'}
+              </p>
+            ) : null}
             <p className="text-[0.98rem] text-muted">
               {anyWrong
                 ? mode === 'review'
                   ? 'Anything you missed goes back into your review list, so it will come up again.'
                   : 'Every mistake is saved — practise them with fresh numbers whenever you like.'
-                : 'Every question right. Your mastery levels below have been updated.'}
+                : redeemed
+                  ? 'Your mastery levels below have been updated.'
+                  : 'Every question right. Your mastery levels below have been updated.'}
             </p>
           </ScoreHeader>
         </div>

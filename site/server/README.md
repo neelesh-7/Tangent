@@ -30,7 +30,19 @@ npx vitest run server
 | `DIST_DIR` | `site/dist` | |
 | `TRUST_PROXY` | off | Express `trust proxy`: `true`, a hop count (`1`), or `loopback` / CIDR list. Set it behind a proxy or CDN so rate limits see real client IPs. |
 | `COOKIE_SECURE` | on in production | `0` lets you run the production build over plain HTTP on a LAN. Never turn it off on the public site. |
-| `SIGNUP_LIMIT_PER_HOUR` | `30` | Successful sign-ups per IP per hour. A whole class signing up from one school network shares one IP, so raise this if teachers report it. |
+| `SIGNUP_LIMIT_PER_HOUR` | `300` | Successful sign-ups per IP per hour. A whole school signing up from one network shares one IP, which is why the default is high. |
+| `CSP_MEDIA_ORIGINS` | none | Space-separated origins added to the CSP's `media-src` and `img-src`, e.g. `https://media.example.com` when videos and posters come from a CDN. |
+
+## Security headers
+
+Every response gets `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options: SAMEORIGIN` and a
+`Content-Security-Policy` (`csp.ts`): scripts from this origin only, plus a `sha256` hash of each inline
+`<script>` found in the built `dist/index.html` (the theme script; recomputed when the file changes, so
+nothing to update by hand). There is no `'unsafe-eval'`: the answer checker (`src/engine/latex/`) evaluates
+its own syntax tree, and nothing in the bundle uses `eval` or `new Function`. Styles allow `'unsafe-inline'` (KaTeX and MathLive) and Google Fonts; fonts
+come from this origin and `fonts.gstatic.com`; media and images from this origin (plus `CSP_MEDIA_ORIGINS`);
+the only frame allowed is `www.youtube-nocookie.com`. If you add an inline script to `index.html`, it is
+picked up automatically; inline scripts injected at runtime are blocked.
 
 ## API notes for client code
 

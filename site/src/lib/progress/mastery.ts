@@ -4,6 +4,8 @@
  * - Any attempt moves `not-started` → `attempted`.
  * - Practice session finished: per skill, accuracy ≥ 70 % → at least `familiar`;
  *   100 % with ≥ 2 questions → at least `proficient`. Never lowers a level.
+ * - Bonus question (Khan rule): a practice set finished with exactly one wrong
+ *   answer and `bonusRedeemed` counts as 100 % for the practice rules.
  * - Quiz finished: per skill, all correct → up one level (max `mastered`);
  *   any wrong → down one level (never below `attempted`). If the quiz ended
  *   with unanswered questions (attempts < planned total) nobody moves up,
@@ -11,9 +13,23 @@
  * - Review (and every other mode): a wrong answer adds its misconceptions to
  *   `openMisconceptions`; a correct answer on a targeted misconception removes it.
  *
+ * Spaced review (reports/MCV4U curriculum misconceptions mastery.md: about
+ * 1 day, 1 week and 3 weeks):
+ * - A skill joins the schedule at stage 1 (due 1 day later) when it reaches
+ *   Proficient or Mastered, or when a complete quiz has it all correct.
+ * - A successful review (a review session or a complete quiz with every
+ *   answer on the skill right, while the skill is due) moves it one stage on:
+ *   stage 2 → due 7 days later, stage 3 → due 21 days later. Stage 3 repeats.
+ * - A wrong answer on a scheduled skill resets it to stage 1 (due 1 day
+ *   later). In a review session it also drops one level (never below
+ *   `attempted`); in a quiz the quiz rule has already dropped it.
+ * - Practice sets never move an existing schedule, and a review before the
+ *   due time doesn't advance it. Every time is the session's `finishedAt`.
+ * - Unscheduled skills in a review session keep their level (as before).
+ *
  * The store applies these incrementally; `recomputeSkills` replays the same
  * rules over attempts + finished sessions in time order (used after a merge),
- * so both paths agree.
+ * so both paths agree, review schedules included.
  */
 import {
   MASTERY_POINTS,
@@ -30,6 +46,11 @@ export const MASTERY_LEVELS: readonly MasteryLevel[] = ['not-started', 'attempte
 export const PRACTICE_FAMILIAR_RATIO = { num: 7, den: 10 } as const
 /** Minimum questions on a skill for a perfect practice set to count as `proficient`. */
 export const PRACTICE_PROFICIENT_MIN_QUESTIONS = 2
+
+export const DAY_MS = 24 * 60 * 60 * 1000
+/** Days from a success until the next spaced review, by stage (index 0 = stage 1). */
+export const REVIEW_INTERVAL_DAYS: readonly number[] = [1, 7, 21]
+export const MAX_REVIEW_STAGE = REVIEW_INTERVAL_DAYS.length
 
 export function levelRank(level: MasteryLevel): number {
   return MASTERY_LEVELS.indexOf(level)
@@ -105,7 +126,7 @@ export function applyAttempt(prev: SkillProgress | undefined, a: Attempt): Skill
     open = [...open.filter((id) => !fresh.includes(id)), ...fresh]
   }
 
-  return {
+  const next: SkillProgress = {
     skillId: base.skillId,
     level: atLeast(base.level, 'attempted'),
     correct: base.correct + (a.correct ? 1 : 0),
@@ -115,6 +136,12 @@ export function applyAttempt(prev: SkillProgress | undefined, a: Attempt): Skill
     misconceptions,
     openMisconceptions: open,
   }
+  // the review schedule only changes when a session ends
+  if (isScheduled(base)) {
+    next.reviewStage = base.reviewStage
+    next.nextReviewAt = base.nextReviewAt
+  }
+  return next
 }
 
 export function applyAttemptToSkills(skills: Record<string, SkillProgress>, a: Attempt): Record<string, SkillProgress> {
@@ -149,26 +176,115 @@ function quizLevel(level: MasteryLevel, t: Tally, complete: boolean): MasteryLev
   return complete ? stepLevel(level, 1, { min: 'attempted' }) : level
 }
 
+// ---------------------------------------------------------------------------
+// Spaced review schedule
+// ---------------------------------------------------------------------------
+
+/** True when the skill is on the spaced-review schedule. */
+export function isScheduled(sk: SkillProgress | undefined): sk is SkillProgress & { reviewStage: number; nextReviewAt: number } {
+  return sk !== undefined && (sk.reviewStage ?? 0) >= 1 && typeof sk.nextReviewAt === 'number'
+}
+
+/** True when a scheduled skill's next review is due at `t`. */
+export function isReviewDue(sk: SkillProgress | undefined, t: number): boolean {
+  return isScheduled(sk) && sk.nextReviewAt <= t
+}
+
+/** When a review at `stage` (clamped to 1..MAX_REVIEW_STAGE) falls due after a success at `from`. */
+export function reviewDueAt(stage: number, from: number): number {
+  const s = Math.min(MAX_REVIEW_STAGE, Math.max(1, Math.floor(stage)))
+  return from + REVIEW_INTERVAL_DAYS[s - 1] * DAY_MS
+}
+
+function withSchedule(sk: SkillProgress, stage: number, from: number): SkillProgress {
+  const reviewStage = Math.min(MAX_REVIEW_STAGE, Math.max(1, stage))
+  const nextReviewAt = reviewDueAt(reviewStage, from)
+  if (sk.reviewStage === reviewStage && sk.nextReviewAt === nextReviewAt) return sk
+  return { ...sk, reviewStage, nextReviewAt }
+}
+
+/** Put a Proficient/Mastered skill on the schedule (stage 1) if it isn't on it yet. */
+function ensureScheduled(sk: SkillProgress, t: number): SkillProgress {
+  if (isScheduled(sk) || levelRank(sk.level) < levelRank('proficient')) return sk
+  return withSchedule(sk, 1, t)
+}
+
+/** A successful review: one stage on if due (stage 3 repeats), or join the schedule at stage 1. */
+function reviewSucceeded(sk: SkillProgress, t: number): SkillProgress {
+  if (!isScheduled(sk)) return withSchedule(sk, 1, t)
+  return isReviewDue(sk, t) ? withSchedule(sk, sk.reviewStage + 1, t) : sk
+}
+
+function setLevel(sk: SkillProgress, level: MasteryLevel): SkillProgress {
+  return sk.level === level ? sk : { ...sk, level }
+}
+
+// ---------------------------------------------------------------------------
+// Session end
+// ---------------------------------------------------------------------------
+
+/**
+ * True when a practice session's bonus question erased its one miss: the
+ * session says so and exactly one of its answers was wrong. (If the bonus
+ * question itself was recorded it was right, so the count is still one.)
+ */
+export function bonusApplies(session: Pick<SessionRecord, 'mode' | 'bonusRedeemed'>, sessionAttempts: readonly Attempt[]): boolean {
+  if (session.mode !== 'practice' || session.bonusRedeemed !== true) return false
+  let wrong = 0
+  for (const a of sessionAttempts) if (!a.correct) wrong += 1
+  return wrong === 1
+}
+
+function endSkill(cur: SkillProgress, mode: SessionRecord['mode'], t: Tally, complete: boolean, at: number): SkillProgress {
+  const from = setLevel(cur, atLeast(cur.level, 'attempted'))
+  const allRight = t.correct === t.total
+  let next: SkillProgress
+  if (mode === 'practice') {
+    next = setLevel(from, practiceLevel(from.level, t))
+  } else if (mode === 'quiz') {
+    next = setLevel(from, quizLevel(from.level, t, complete))
+    if (!allRight) {
+      if (isScheduled(next)) next = withSchedule(next, 1, at)
+    } else if (complete) {
+      next = reviewSucceeded(next, at)
+    }
+  } else if (!isScheduled(from)) {
+    next = from
+  } else if (!allRight) {
+    next = withSchedule(setLevel(from, stepLevel(from.level, -1, { min: 'attempted' })), 1, at)
+  } else {
+    next = reviewSucceeded(from, at)
+  }
+  return ensureScheduled(next, at)
+}
+
 /**
  * End-of-session rules. `sessionAttempts` are the attempts recorded in the
- * session (the caller resolves `session.attemptIds`). Review sessions don't
- * change levels.
+ * session (the caller resolves `session.attemptIds`). Returns `skills`
+ * itself when nothing changed.
  */
 export function applySessionEnd(
   skills: Record<string, SkillProgress>,
   session: SessionRecord,
   sessionAttempts: readonly Attempt[],
 ): Record<string, SkillProgress> {
-  if (session.mode === 'review' || sessionAttempts.length === 0) return skills
+  if (sessionAttempts.length === 0) return skills
   const complete = session.attemptIds.length >= session.total
-  const next = { ...skills }
-  for (const [skillId, t] of tallyBySkill(sessionAttempts)) {
-    const cur = next[skillId] ?? emptySkill(skillId)
-    const from = atLeast(cur.level, 'attempted')
-    const level = session.mode === 'practice' ? practiceLevel(from, t) : quizLevel(from, t, complete)
-    if (level !== cur.level) next[skillId] = { ...cur, level }
+  const bonus = bonusApplies(session, sessionAttempts)
+  let at = session.finishedAt ?? 0
+  if (session.finishedAt === null) for (const a of sessionAttempts) at = Math.max(at, a.ts)
+
+  let next: Record<string, SkillProgress> | null = null
+  for (const [skillId, tally] of tallyBySkill(sessionAttempts)) {
+    const cur = skills[skillId] ?? emptySkill(skillId)
+    const t = bonus ? { correct: tally.total, total: tally.total } : tally
+    const out = endSkill(cur, session.mode, t, complete, at)
+    if (out !== cur) {
+      next ??= { ...skills }
+      next[skillId] = out
+    }
   }
-  return next
+  return next ?? skills
 }
 
 type ReplayEvent = { t: number; order: 0; id: string; attempt: Attempt } | { t: number; order: 1; id: string; session: SessionRecord }
@@ -182,7 +298,7 @@ export function recomputeSkills(state: Pick<ProgressState, 'attempts' | 'session
   const byId = new Map(state.attempts.map((a) => [a.id, a]))
   const events: ReplayEvent[] = state.attempts.map((a) => ({ t: a.ts, order: 0, id: a.id, attempt: a }))
   for (const s of state.sessions) {
-    if (s.finishedAt !== null && s.mode !== 'review') events.push({ t: s.finishedAt, order: 1, id: s.id, session: s })
+    if (s.finishedAt !== null) events.push({ t: s.finishedAt, order: 1, id: s.id, session: s })
   }
   events.sort((x, y) => x.t - y.t || x.order - y.order || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))
 
@@ -196,4 +312,9 @@ export function recomputeSkills(state: Pick<ProgressState, 'attempts' | 'session
     }
   }
   return skills
+}
+
+/** True when a stored skill breaks the "Proficient or better is on the review schedule" rule (data saved before schedules existed). */
+export function needsSchedule(sk: SkillProgress): boolean {
+  return levelRank(sk.level) >= levelRank('proficient') && !isScheduled(sk)
 }

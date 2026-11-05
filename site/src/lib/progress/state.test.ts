@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { makeAttempt, makeSession, makeState, sessionWith } from './fixtures'
-import { recomputeSkills } from './mastery'
-import { capAttempts, compactSnapshots, createEmptyProgress, normalizeProgress } from './state'
+import { DAY_MS, emptySkill, recomputeSkills } from './mastery'
+import { capAttempts, coerceMarks, compactSnapshots, createEmptyProgress, normalizeProgress } from './state'
 import { MAX_ATTEMPTS } from './types'
 
 describe('capAttempts', () => {
@@ -90,5 +90,49 @@ describe('normalizeProgress', () => {
     const a = makeAttempt()
     const out = normalizeProgress({ ...createEmptyProgress('d', 0), attempts: [a], skills: {} })
     expect(out?.skills.S1.total).toBe(1)
+  })
+
+  it('round-trips quiz marks, bonus redemptions and review schedules', () => {
+    const quiz = sessionWith([{ correct: true }, { correct: true }], {
+      mode: 'quiz',
+      start: 1_000,
+      marks: { earned: 5, possible: 6, byCategory: { KU: { earned: 2, possible: 3 }, TH: { earned: 3, possible: 3 } } },
+    })
+    const practice = sessionWith([{ correct: true }, { correct: false }, { correct: true }], { start: 2_000, bonusRedeemed: true })
+    const attempts = [...quiz.attempts, ...practice.attempts]
+    const sessions = [quiz.session, practice.session]
+    const s = makeState({ attempts, sessions, skills: recomputeSkills({ attempts, sessions }) })
+    expect(s.skills.S1.reviewStage).toBe(1)
+    const out = normalizeProgress(JSON.parse(JSON.stringify(s)))
+    expect(out).toEqual(s)
+    expect(out?.sessions[0].marks?.byCategory.KU).toEqual({ earned: 2, possible: 3 })
+    expect(out?.sessions[1].bonusRedeemed).toBe(true)
+  })
+
+  it('drops malformed marks, bonus flags and schedules', () => {
+    const out = normalizeProgress({
+      ...createEmptyProgress('d', 0),
+      sessions: [
+        { ...makeSession({ id: 'q1', mode: 'quiz' }), marks: { earned: 'x', possible: 5 }, bonusRedeemed: 'yes' },
+        { ...makeSession({ id: 'q2', mode: 'quiz' }), marks: { earned: 9, possible: 4, byCategory: { KU: { earned: -1, possible: 2 }, XX: { earned: 1, possible: 1 } } } },
+      ],
+      skills: {
+        S1: { ...emptySkill('S1'), level: 'familiar', reviewStage: 7, nextReviewAt: 5 },
+        S2: { ...emptySkill('S2'), level: 'familiar', reviewStage: 2 },
+      },
+    })
+    expect(out?.sessions[0].marks).toBeUndefined()
+    expect(out?.sessions[0].bonusRedeemed).toBeUndefined()
+    expect(out?.sessions[1].marks).toEqual({ earned: 4, possible: 4, byCategory: { KU: { earned: 0, possible: 2 } } })
+    expect(out?.skills.S1.reviewStage).toBeUndefined()
+    expect(out?.skills.S2.reviewStage).toBeUndefined()
+    expect(coerceMarks(null)).toBeNull()
+  })
+
+  it('rebuilds skills saved before review schedules existed', () => {
+    const h = sessionWith([{ correct: true }, { correct: true }], { start: 5_000 })
+    const legacy = { ...emptySkill('S1'), level: 'proficient' as const, correct: 2, total: 2, streak: 2, lastSeen: 5_002 }
+    const out = normalizeProgress({ ...createEmptyProgress('d', 0), attempts: h.attempts, sessions: [h.session], skills: { S1: legacy } })
+    expect(out?.skills.S1).toMatchObject({ level: 'proficient', reviewStage: 1, nextReviewAt: (h.session.finishedAt as number) + DAY_MS })
   })
 })

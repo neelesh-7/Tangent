@@ -1,6 +1,6 @@
 /**
  * LIGHT PUBLIC ENGINE ENTRY (contract). Problem regeneration only — no answer
- * checking — so it does not pull in the ~4.6 MB Compute Engine. Use this from
+ * checking — so it does not pull in the answer parser (src/engine/latex). Use this from
  * pages that just need to show past problems (e.g. the mistakes log); use
  * `./api` when you need checkPart/checkProblem or the session builders.
  */

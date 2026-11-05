@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { CourseCard } from '../components/course/CourseCard'
 import { hasAnyProgress, lessonCounts, paths, unitOf } from '../components/course/courseHelpers'
 import { Container } from '../components/layout/Container'
+import { ReviewDueChip } from '../components/progress/ReviewDue'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
@@ -69,6 +70,9 @@ function Hero({ course, progress }: { course: Course; progress: ProgressState })
             <strong className="font-semibold text-ink">Free, no sign-up.</strong> Short video lessons, practice that tells you{' '}
             <em className="text-ink">why</em> an answer is wrong, and timed quizzes — in the order Peel and GTA schools teach it.
           </p>
+
+          {/* progress widget (builder C): spaced-review reminder, only when something is due */}
+          <ReviewDueChip state={progress} className="mt-6" />
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             {next && nextUnit ? (

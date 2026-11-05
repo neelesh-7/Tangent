@@ -205,6 +205,81 @@ describe('sessions and attempts', () => {
   })
 })
 
+describe('bonus question, quiz marks and spaced review', () => {
+  it('a redeemed bonus on a set with exactly one miss is stored and counts as 100 %', async () => {
+    const store = await freshStore()
+    const p = store.startSession('practice', 'L1', { total: 4 })
+    answer(store, p.id, true)
+    answer(store, p.id, false)
+    answer(store, p.id, true)
+    answer(store, p.id, true)
+    answer(store, p.id, true) // the bonus question itself
+    const done = store.finishSession(p.id, { bonusRedeemed: true })
+    expect(done.bonusRedeemed).toBe(true)
+    expect(done).toMatchObject({ correct: 4, total: 5 }) // the real score is kept
+    const s = store.getProgress()
+    expect(s.skills.S1.level).toBe('proficient')
+    expect(s.sessions[0].bonusRedeemed).toBe(true)
+    expect(s.skills).toEqual(recomputeSkills(s))
+  })
+
+  it('ignores bonusRedeemed when the set had no miss, two misses, or was not practice', async () => {
+    const store = await freshStore()
+    const perfect = store.startSession('practice', 'L1')
+    answer(store, perfect.id, true)
+    answer(store, perfect.id, true)
+    expect(store.finishSession(perfect.id, { bonusRedeemed: true }).bonusRedeemed).toBeUndefined()
+
+    const two = store.startSession('practice', 'L1')
+    answer(store, two.id, false, { skillId: 'S2' })
+    answer(store, two.id, false, { skillId: 'S2' })
+    answer(store, two.id, true, { skillId: 'S2' })
+    expect(store.finishSession(two.id, { bonusRedeemed: true }).bonusRedeemed).toBeUndefined()
+    expect(store.getProgress().skills.S2.level).toBe('attempted')
+
+    const quiz = store.startSession('quiz', 'L1')
+    answer(store, quiz.id, false, { mode: 'quiz', skillId: 'S3' })
+    expect(store.finishSession(quiz.id, { bonusRedeemed: true }).bonusRedeemed).toBeUndefined()
+  })
+
+  it('stores sanitised quiz marks; lessonStatus.quizBest scores by marks', async () => {
+    const store = await freshStore()
+    const { lessonStatus } = await import('./selectors')
+    const { makeLesson } = await import('./fixtures')
+    const quiz = store.startSession('quiz', 'L1', { total: 2 })
+    answer(store, quiz.id, true, { mode: 'quiz' })
+    answer(store, quiz.id, false, { mode: 'quiz' })
+    const done = store.finishSession(quiz.id, {
+      marks: { earned: 15, possible: 20, byCategory: { KU: { earned: 7, possible: 7 }, APP: { earned: 9, possible: 5 }, TH: { earned: 1, possible: 0 } } },
+    })
+    expect(done.marks).toEqual({ earned: 15, possible: 20, byCategory: { KU: { earned: 7, possible: 7 }, APP: { earned: 5, possible: 5 } } })
+    expect(store.getProgress().sessions[0].marks).toEqual(done.marks)
+    expect(lessonStatus(store.getProgress(), makeLesson('L1', ['S1'])).quizBest).toBe(75)
+
+    const bad = store.startSession('quiz', 'L1')
+    answer(store, bad.id, true, { mode: 'quiz' })
+    expect(store.finishSession(bad.id, { marks: { earned: 3, possible: 0, byCategory: {} } }).marks).toBeUndefined()
+  })
+
+  it('schedules a review one day after a skill reaches proficient; finishing a due review moves it on', async () => {
+    const store = await freshStore()
+    const p = store.startSession('practice', 'L1')
+    answer(store, p.id, true)
+    answer(store, p.id, true)
+    const done = store.finishSession(p.id)
+    const sk = store.getProgress().skills.S1
+    expect(sk).toMatchObject({ reviewStage: 1, nextReviewAt: (done.finishedAt as number) + 24 * 60 * 60 * 1000 })
+
+    vi.advanceTimersByTime(25 * 60 * 60 * 1000)
+    const r = store.startSession('review', null)
+    answer(store, r.id, true, { mode: 'review' })
+    const reviewed = store.finishSession(r.id)
+    const s = store.getProgress()
+    expect(s.skills.S1).toMatchObject({ level: 'proficient', reviewStage: 2, nextReviewAt: (reviewed.finishedAt as number) + 7 * 24 * 60 * 60 * 1000 })
+    expect(s.skills).toEqual(recomputeSkills(s))
+  })
+})
+
 describe('video progress', () => {
   const tick = (store: Store, positionSec: number, playedDeltaSec = 5, durationSec = 100) =>
     store.recordVideoProgress('L1', { positionSec, durationSec, playedDeltaSec })

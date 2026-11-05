@@ -3,9 +3,12 @@ import type { ProblemResult } from '../../engine/types'
 import type { Responses } from './responses'
 
 /**
- * In-progress and just-finished quizzes live in sessionStorage (per tab), so a
- * refresh resumes the quiz with the timer based on `startedAt`, and results
- * stay viewable until the learner leaves the page.
+ * An in-progress quiz lives in localStorage (keyed by lesson), so closing the
+ * tab or the browser doesn't lose it: coming back resumes it with the timer
+ * still counting from `startedAt`, and a quiz whose time ran out meanwhile is
+ * submitted automatically (timedOut). Just-finished results live in
+ * sessionStorage (per tab), so a refresh keeps them on screen but they are
+ * gone once the learner leaves.
  */
 export interface QuizActiveState {
   v: 1
@@ -43,13 +46,19 @@ export type QuizState = QuizActiveState | QuizResultsState
 
 const keyFor = (lessonId: string) => `tangent.quiz.v1.${lessonId}`
 
-function storage(): Storage | null {
+type Area = 'local' | 'session'
+
+function storage(area: Area): Storage | null {
   try {
-    return typeof window !== 'undefined' ? window.sessionStorage : null
+    if (typeof window === 'undefined') return null
+    return area === 'local' ? window.localStorage : window.sessionStorage
   } catch {
     return null // storage disabled (privacy mode)
   }
 }
+
+/** Where a state of this phase is kept. */
+const areaFor = (state: QuizState): Area => (state.phase === 'active' ? 'local' : 'session')
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
@@ -81,8 +90,8 @@ function isValid(v: unknown, lessonId: string): v is QuizState {
   return false
 }
 
-export function loadQuiz(lessonId: string): QuizState | null {
-  const s = storage()
+function read(area: Area, lessonId: string): QuizState | null {
+  const s = storage(area)
   if (!s) return null
   try {
     const raw = s.getItem(keyFor(lessonId))
@@ -96,23 +105,43 @@ export function loadQuiz(lessonId: string): QuizState | null {
   return null
 }
 
-export function saveQuiz(state: QuizState): void {
+function remove(area: Area, lessonId: string): void {
   try {
-    storage()?.setItem(keyFor(state.lessonId), JSON.stringify(state))
-  } catch {
-    // quota or privacy mode: the quiz still works, it just won't survive a refresh
-  }
-}
-
-export function clearQuiz(lessonId: string): void {
-  try {
-    storage()?.removeItem(keyFor(lessonId))
+    storage(area)?.removeItem(keyFor(lessonId))
   } catch {
     // ignore
   }
 }
 
-/** True if this tab has an unfinished quiz for the lesson (e.g. for a "Resume quiz" button). */
+/**
+ * The saved quiz for a lesson: an unfinished one (localStorage) wins over this
+ * tab's results. An unfinished quiz from an older version kept in
+ * sessionStorage is still picked up (and moves to localStorage on next save).
+ */
+export function loadQuiz(lessonId: string): QuizState | null {
+  const active = read('local', lessonId)
+  if (active?.phase === 'active') return active
+  const tab = read('session', lessonId)
+  return tab ?? active
+}
+
+export function saveQuiz(state: QuizState): void {
+  const area = areaFor(state)
+  try {
+    storage(area)?.setItem(keyFor(state.lessonId), JSON.stringify(state))
+  } catch {
+    // quota or privacy mode: the quiz still works, it just won't survive a refresh
+  }
+  // never leave the other phase behind (e.g. a submitted quiz still "active" in localStorage)
+  remove(area === 'local' ? 'session' : 'local', state.lessonId)
+}
+
+export function clearQuiz(lessonId: string): void {
+  remove('local', lessonId)
+  remove('session', lessonId)
+}
+
+/** True if there is an unfinished quiz for the lesson in this browser (e.g. for a "Resume quiz" button). */
 export function hasActiveQuiz(lessonId: string): boolean {
   return loadQuiz(lessonId)?.phase === 'active'
 }

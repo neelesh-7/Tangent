@@ -27,8 +27,9 @@ expanding to university engineering courses.
 
 - Vite + React 19 + TypeScript (TS 7) + React Router 7 (data router, `src/App.tsx`).
 - Tailwind CSS v4 (`@tailwindcss/vite`), tokens in `src/index.css` (`@theme`).
-- KaTeX for rendering math; MathLive (`<math-field>`) for math input;
-  `@cortex-js/compute-engine` for parsing student LaTeX to numbers.
+- KaTeX for rendering math; MathLive (`<math-field>`) for math input; a small in-house LaTeX
+  parser/evaluator (`src/engine/latex/`, ~14 KB gzip) for turning student LaTeX into numbers. It
+  replaced `@cortex-js/compute-engine`, which is now only used by the differential test.
 - Server: Express 5 + `node:sqlite` (built into Node 25, no native build) in `server/`.
   Serves `/api/*`, `/media/*` (videos with HTTP range support) and, with `--prod`, the
   built SPA from `dist/` with history fallback.
@@ -63,7 +64,7 @@ mention it in your report — don't edit their files.
 Cross-module imports go through the contracts only:
 - Engine: `src/engine/api.ts` (plus types from `src/engine/types.ts`). Code that only regenerates
   problems (no answer checking, e.g. the mistakes log) imports `src/engine/problems.ts` instead, which
-  keeps the ~4.6 MB Compute Engine out of that page's bundle.
+  keeps the answer parser out of that page's bundle.
 - Progress: `src/lib/progress/store.ts`, `selectors.ts`, `account.ts`.
 - Math rendering: `src/components/math/MathText.tsx` (`MathText`, `Tex`).
 - Content: `src/content/index.ts`.
@@ -88,7 +89,7 @@ Answer kinds: `numeric`, `expression` (numeric-equivalence check), `choice`, `tu
 `checkPart(part, response)`:
 1. Blank → `generic: 'blank'`. Unparseable → `generic: 'unparseable'` (never throw).
 2. Compare to the correct answer:
-   - numeric/tuple/set: parse each LaTeX value with the Compute Engine (`\frac`, `\sqrt`,
+   - numeric/tuple/set: parse each LaTeX value with `src/engine/latex` (`\frac`, `\sqrt`,
      decimals, `3/4`, negative signs, `\pi`, `e`), compare within tolerance (default 1e-6
      absolute **or** 1e-9 relative).
    - expression: parse student + correct LaTeX; evaluate both at ≥ 6 random points in

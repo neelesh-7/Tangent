@@ -1,33 +1,24 @@
 /**
  * Turns student/author LaTeX (MathLive output or plain typing) into numbers and
- * fast callable functions, via @cortex-js/compute-engine.
+ * fast callable functions.
+ *
+ * Pipeline: `cleanLatex` (MathLive noise, unicode, units) → `stripAnswerPrefix`
+ * ("y =", "f'(x) =") → `compileCore` in ./latex (a small purpose-built parser +
+ * closure compiler; it replaced @cortex-js/compute-engine, ~1.5 MB gzipped, and
+ * reads school notation the same way — see ./latex/parser.ts for the grammar and
+ * the few deliberate differences, ./latex/differential.test.ts for the proof).
  *
  * Never throws: every entry point returns a `ParseResult`. Expressions are
  * compiled once (and cached), then evaluated many times.
  */
-import { ComputeEngine, compile } from '@cortex-js/compute-engine'
+import { compileCore } from './latex/core'
+import { fail, MAX_LENGTH, type ParseResult } from './latex/result'
 
 // ---------------------------------------------------------------------------
 // Results
 // ---------------------------------------------------------------------------
 
-export type ParseFailureReason =
-  | 'blank' // nothing entered
-  | 'syntax' // could not be read as maths
-  | 'unknown-symbol' // uses a letter/function that isn't allowed here (e.g. t when the answer is in x)
-  | 'unsupported' // uses notation we don't accept as an answer (derivative operators, integrals, ...)
-  | 'not-a-number' // a number was expected but the input has variables or no real value
-  | 'ambiguous' // e.g. "2,500": thousands separator or decimal comma?
-  | 'too-long'
-
-export interface ParseFailure {
-  ok: false
-  reason: ParseFailureReason
-  /** developer-facing detail (not student copy) */
-  detail?: string
-}
-
-export type ParseResult<T> = { ok: true; value: T } | ParseFailure
+export type { ParseFailure, ParseFailureReason, ParseResult } from './latex/result'
 
 /** A compiled expression. `evaluate` returns NaN where the expression is undefined or non-real. */
 export interface CompiledExpression {
@@ -37,24 +28,9 @@ export interface CompiledExpression {
   evaluate(point: Readonly<Record<string, number>>): number
 }
 
-const fail = (reason: ParseFailureReason, detail?: string): ParseFailure => ({ ok: false, reason, detail })
-
-const MAX_LENGTH = 600
-
-// ---------------------------------------------------------------------------
-// Engine (lazy singleton)
-// ---------------------------------------------------------------------------
-
-let engine: ComputeEngine | null = null
-
-function getEngine(): ComputeEngine {
-  if (!engine) engine = new ComputeEngine()
-  return engine
-}
-
 /**
- * Creates the Compute Engine and JIT-warms the parser/compiler (~100–200 ms
- * once). Call when a practice/quiz page mounts so the first check is instant.
+ * Warms up the parser (a few microseconds now; it used to create the Compute
+ * Engine). Kept so callers can still invoke it when a practice/quiz page mounts.
  */
 export function preloadEngine(): void {
   compileExpression('3x^{2}+\\frac{1}{x}-\\sqrt{x}+\\sin x', ['x'])
@@ -174,8 +150,8 @@ function unicodeToLatex(s: string): string {
 }
 
 /**
- * Normalise LaTeX from MathLive or a keyboard into something the Compute
- * Engine reads reliably. Does NOT strip "y =" style prefixes (see
+ * Normalise LaTeX from MathLive or a keyboard into something the parser in
+ * ./latex reads reliably. Does NOT strip "y =" style prefixes (see
  * `stripAnswerPrefix`). Example: `cleanLatex('\\left(x+1\\right)\\,\\text{cm}')` → `(x+1)`.
  */
 export function cleanLatex(input: string): string {
@@ -190,7 +166,7 @@ export function cleanLatex(input: string): string {
     if (KNOWN_FUNCTIONS.has(alias)) return `\\${alias} `
     if (/^[a-zA-Z]$/.test(name)) return name // \mathrm{e}, \mathrm{d}, \mathit{x}
     if (/^[0-9.]+$/.test(name)) return name
-    if (cmd === 'operatorname') return `\\operatorname{${name}}` // let the engine decide
+    if (cmd === 'operatorname') return `\\operatorname{${name}}` // let the parser decide
     return UNIT // a unit such as \mathrm{cm}
   })
   s = dropUnits(s)
@@ -293,103 +269,8 @@ export function stripAnswerPrefix(latex: string): Stripped {
 }
 
 // ---------------------------------------------------------------------------
-// Compute Engine bridge
+// Compiled expressions
 // ---------------------------------------------------------------------------
-
-type Json = unknown
-
-const ALLOWED_OPERATORS = new Set([
-  'Add', 'Subtract', 'Negate', 'Multiply', 'Divide', 'Power', 'Sqrt', 'Root', 'Rational', 'Square', 'Half', 'Exp',
-  'Ln', 'Log', 'Lb', 'Lg', 'Abs', 'Sin', 'Cos', 'Tan', 'Sec', 'Csc', 'Cot', 'Arcsin', 'Arccos', 'Arctan', 'Arcsec',
-  'Arccsc', 'Arccot', 'Sinh', 'Cosh', 'Tanh', 'Sech', 'Csch', 'Coth', 'Arsinh', 'Arcosh', 'Artanh', 'Factorial',
-  'Complex',
-])
-const ALLOWED_CONSTANTS = new Set(['Pi', 'ExponentialE', 'PositiveInfinity', 'NegativeInfinity', 'ComplexInfinity', 'Indeterminate', 'NaN'])
-
-/** Walk MathJSON; returns a failure if it contains errors, banned operators or stray symbols. */
-function validateTree(node: Json, vars: ReadonlySet<string>): ParseFailure | null {
-  if (typeof node === 'number') return null
-  if (typeof node === 'string') {
-    if (node.startsWith("'")) return fail('syntax', `string ${node}`)
-    if (vars.has(node) || ALLOWED_CONSTANTS.has(node)) return null
-    return fail('unknown-symbol', node)
-  }
-  if (Array.isArray(node)) {
-    const [head, ...args] = node as Json[]
-    if (head === 'Error') return fail('syntax', JSON.stringify(node))
-    if (typeof head !== 'string' || !ALLOWED_OPERATORS.has(head)) {
-      // g(x) → unknown function; D(...) and N(...) are engine operators (derivative, numeric eval)
-      if (typeof head === 'string' && /^[a-zA-Z]$/.test(head) && head !== 'D' && head !== 'N') return fail('unknown-symbol', head)
-      return fail('unsupported', JSON.stringify(head))
-    }
-    for (const a of args) {
-      const issue = validateTree(a, vars)
-      if (issue) return issue
-    }
-    return null
-  }
-  if (node && typeof node === 'object') {
-    const obj = node as Record<string, Json>
-    if ('num' in obj) return null
-    if ('sym' in obj) return validateTree(obj.sym, vars)
-    if ('fn' in obj) return validateTree(obj.fn, vars)
-    if ('str' in obj) return fail('syntax', 'string')
-  }
-  return fail('syntax', 'unrecognised node')
-}
-
-type Runner = (point: Record<string, number>) => number
-
-function toReal(value: unknown): number {
-  if (typeof value === 'number') return value
-  if (value && typeof value === 'object' && 're' in value && 'im' in value) {
-    const c = value as { re: unknown; im: unknown }
-    if (typeof c.re === 'number' && typeof c.im === 'number' && Math.abs(c.im) < 1e-12) return c.re
-  }
-  return Number.NaN
-}
-
-/** Parse + validate + compile one cleaned LaTeX string (no "=" at top level). */
-function compileCore(latex: string, vars: readonly string[]): ParseResult<Runner> {
-  if (latex.trim() === '') return fail('blank')
-  if (latex.length > MAX_LENGTH) return fail('too-long')
-  let ce: ComputeEngine
-  try {
-    ce = getEngine()
-  } catch (e) {
-    return fail('unsupported', `engine unavailable: ${String(e)}`)
-  }
-  let pushed = false
-  try {
-    ce.pushScope()
-    pushed = true
-    const expr = ce.parse(latex, { strict: false })
-    if (!expr.isValid) return fail('syntax', JSON.stringify(expr.json))
-    const issue = validateTree(expr.json, new Set(vars))
-    if (issue) return issue
-    const result = compile(expr, { fallback: false, mode: 'strict' })
-    const run = result.run
-    if (!result.success || typeof run !== 'function') return fail('unsupported', result.error)
-    const runner: Runner = (point) => {
-      try {
-        return toReal(run(point))
-      } catch {
-        return Number.NaN
-      }
-    }
-    return { ok: true, value: runner }
-  } catch (e) {
-    return fail('syntax', e instanceof Error ? e.message : String(e))
-  } finally {
-    if (pushed) {
-      try {
-        ce.popScope()
-      } catch {
-        // scope stack already unwound; nothing to restore
-      }
-    }
-  }
-}
 
 // Small LRU so the correct answer / misconception answers compile once per problem.
 const CACHE_LIMIT = 400

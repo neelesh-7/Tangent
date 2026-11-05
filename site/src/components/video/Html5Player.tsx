@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
   type FocusEvent,
@@ -12,7 +13,7 @@ import {
 } from 'react'
 import type { LessonVideo } from '../../content/types'
 import { cx } from '../ui/cx'
-import { formatClock } from '../ui/format'
+import { formatClock, spokenDuration } from '../ui/format'
 import {
   AlertIcon,
   CaptionsIcon,
@@ -37,8 +38,23 @@ import {
   toggleFullscreen,
   togglePictureInPicture,
 } from './fullscreen'
-import { loadCaptions, loadRate, loadVolume, PLAYBACK_RATES, saveCaptions, saveRate, saveVolume, type PlaybackRate } from './prefs'
+import { CalloutOverlay } from './CalloutOverlay'
+import { prepareCallouts, type PreparedCallout } from './callouts'
+import {
+  loadCaptions,
+  loadQuality,
+  loadRate,
+  loadVolume,
+  PLAYBACK_RATES,
+  saveCaptions,
+  saveQuality,
+  saveRate,
+  saveVolume,
+  type PlaybackRate,
+} from './prefs'
+import { effectiveQuality, QUALITY_LABEL, sourceFor, useAutoQuality, type Quality, type QualityPref } from './quality'
 import { SeekBar } from './SeekBar'
+import { SettingsMenu } from './SettingsMenu'
 import { ShortcutsDialog } from './ShortcutsDialog'
 import { chapterIndexAt, useMediaTime } from './useMediaTime'
 import { useProgressReporter } from './useProgressReporter'
@@ -58,8 +74,15 @@ export interface Html5PlayerProps {
   /** where the learner stopped last time; offered as "Resume from m:ss" */
   resumeAt?: number | null
   onChapterChange?: (index: number) => void
-  /** shown over the video when it ends (next to "Replay") */
-  endScreen?: ReactNode
+  /**
+   * Shown over the video when it ends. A node gets a "Replay" button under it;
+   * a function receives `replay` and renders everything itself.
+   */
+  endScreen?: ReactNode | ((api: { replay: () => void }) => ReactNode)
+  /** prepared on-screen callouts; defaults to `video.callouts` */
+  callouts?: PreparedCallout[]
+  /** keys of the callouts whose time window contains the playhead */
+  onActiveCalloutsChange?: (keys: string[]) => void
   ref?: Ref<PlayerHandle>
 }
 
@@ -73,7 +96,18 @@ function setTrackMode(track: TextTrack | undefined, mode: TextTrackMode) {
   if (track) track.mode = mode
 }
 
-export function Html5Player({ lessonId, video, title, startAt, resumeAt, onChapterChange, endScreen, ref }: Html5PlayerProps) {
+export function Html5Player({
+  lessonId,
+  video,
+  title,
+  startAt,
+  resumeAt,
+  onChapterChange,
+  endScreen,
+  callouts: calloutsProp,
+  onActiveCalloutsChange,
+  ref,
+}: Html5PlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const trackRef = useRef<HTMLTrackElement>(null)
   // the element lives in a ref for imperative calls and in state so hooks re-run once it mounts
@@ -103,6 +137,22 @@ export function Html5Player({ lessonId, video, title, startAt, resumeAt, onChapt
   const [bezel, setBezel] = useState<{ id: number; text: string } | null>(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
 
+  // Quality: Auto picks 720p on narrow viewports / data saver / 2g-3g, else 1080p. Auto's choice is
+  // locked once playback starts so a resize or a flaky connection never interrupts the lesson.
+  const [qualityPref, setQualityPref] = useState<QualityPref>(loadQuality)
+  const liveAuto = useAutoQuality()
+  const [lockedAuto, setLockedAuto] = useState<Quality | null>(null)
+  const [switching, setSwitching] = useState(false)
+  const hasSd = Boolean(video.srcSd)
+  const autoChoice = lockedAuto ?? liveAuto
+  const quality = effectiveQuality(qualityPref, autoChoice, hasSd)
+  const src = sourceFor(video, quality)
+  const liveAutoRef = useRef(liveAuto)
+  /** set right before a quality switch: where to pick up once the new file's metadata arrives */
+  const switchRef = useRef<{ time: number; play: boolean } | null>(null)
+  const fallbackCallouts = useMemo(() => prepareCallouts(video.callouts), [video.callouts])
+  const callouts = calloutsProp ?? fallbackCallouts
+
   const hideTimer = useRef<number | undefined>(undefined)
   const bezelTimer = useRef<number | undefined>(undefined)
   const tapTimer = useRef<number | undefined>(undefined)
@@ -112,6 +162,7 @@ export function Html5Player({ lessonId, video, title, startAt, resumeAt, onChapt
   const prefsRef = useRef({ rate, volume, captionsOn, startAt, resumeAt })
   useEffect(() => {
     prefsRef.current = { rate, volume, captionsOn, startAt, resumeAt }
+    liveAutoRef.current = liveAuto
   })
 
   useProgressReporter(el, lessonId, video.durationSec)
@@ -188,6 +239,20 @@ export function Html5Player({ lessonId, video, title, startAt, resumeAt, onChapt
     [],
   )
 
+  const changeQuality = (pref: QualityPref) => {
+    setQualityPref(pref)
+    saveQuality(pref)
+    const next = effectiveQuality(pref, autoChoice, hasSd)
+    if (next === quality) return
+    const v = videoRef.current
+    // keep the place and the play state across the source swap (picked up in onMeta)
+    if (v && (started || v.currentTime > 0)) {
+      switchRef.current = { time: v.currentTime, play: !v.paused && !v.ended }
+      setSwitching(true)
+    }
+    flash(QUALITY_LABEL[next])
+  }
+
   const stepRate = (dir: 1 | -1) => {
     const i = PLAYBACK_RATES.indexOf(rate)
     const next = PLAYBACK_RATES[Math.min(PLAYBACK_RATES.length - 1, Math.max(0, i + dir))]
@@ -249,6 +314,21 @@ export function Html5Player({ lessonId, video, title, startAt, resumeAt, onChapt
       media.playbackRate = r
       media.defaultPlaybackRate = r
       media.volume = v
+      const sw = switchRef.current
+      if (sw) {
+        // a quality switch: same place, same play state
+        switchRef.current = null
+        media.currentTime = Math.min(sw.time, Math.max(0, d - 0.25))
+        if (sw.play) {
+          media.play().catch(() => {
+            setPlaying(false)
+            setSwitching(false)
+          })
+        } else {
+          setPlaying(false)
+        }
+        return
+      }
       if (s !== undefined && s > 0) {
         media.currentTime = Math.min(s, Math.max(0, d - 0.5))
         startApplied.current = s
@@ -265,6 +345,7 @@ export function Html5Player({ lessonId, video, title, startAt, resumeAt, onChapt
       setEnded(false)
       setResumeOffer(null)
       setError(false)
+      setLockedAuto((prev) => prev ?? liveAutoRef.current)
     }
     const onPause = () => setPlaying(false)
     const onEnded = () => {
@@ -272,7 +353,15 @@ export function Html5Player({ lessonId, video, title, startAt, resumeAt, onChapt
       setEnded(true)
     }
     const onWaiting = () => setWaiting(true)
-    const onReady = () => setWaiting(false)
+    // scrubbing back from the end card (seek bar, chapters, keys) hides it again
+    const onSeeked = () => {
+      onReady()
+      if (!media.ended) setEnded(false)
+    }
+    const onReady = () => {
+      setWaiting(false)
+      if (switchRef.current === null) setSwitching(false)
+    }
     const onVolume = () => {
       setMuted(media.muted)
       setVolume(media.volume)
@@ -284,6 +373,7 @@ export function Html5Player({ lessonId, video, title, startAt, resumeAt, onChapt
     const onError = () => {
       setError(true)
       setWaiting(false)
+      setSwitching(false)
     }
     const onPipIn = () => setPip(true)
     const onPipOut = () => setPip(false)
@@ -303,7 +393,7 @@ export function Html5Player({ lessonId, video, title, startAt, resumeAt, onChapt
       ['waiting', onWaiting],
       ['playing', onReady],
       ['canplay', onReady],
-      ['seeked', onReady],
+      ['seeked', onSeeked],
       ['volumechange', onVolume],
       ['ratechange', onRate],
       ['error', onError],
@@ -463,8 +553,12 @@ export function Html5Player({ lessonId, video, title, startAt, resumeAt, onChapt
 
   const supportsPip = canPictureInPicture(el)
   const supportsFs = canFullscreenVideo(el)
-  // the resume pill replaces the big play button (they would overlap on small screens)
-  const showBigPlay = !playing && !waiting && !ended && !error && !(resumeOffer !== null && !started)
+  // before the first play the poster block (play or resume, plus length) owns the centre
+  const showPoster = !started && !error && !waiting && !switching
+  const showBigPlay = started && !playing && !waiting && !switching && !ended && !error
+  const replay = useCallback(() => seek(0, true), [seek])
+  const chapterCount = video.chapters.length
+  const chapterText = chapterCount > 0 ? `${chapterCount} ${chapterCount === 1 ? 'chapter' : 'chapters'}` : ''
 
   return (
     <div
@@ -480,14 +574,14 @@ export function Html5Player({ lessonId, video, title, startAt, resumeAt, onChapt
         if (playing) setIdle(true)
       }}
       className={cx(
-        'group/player relative isolate aspect-video w-full overflow-hidden bg-black text-white select-none',
+        'group/player @container relative isolate aspect-video w-full overflow-hidden bg-black text-white select-none',
         fullscreen ? 'rounded-none' : 'rounded-card shadow-lift',
         !controlsShown && 'cursor-none',
       )}
     >
       <video
         ref={attachVideo}
-        src={video.src}
+        src={src}
         poster={video.poster}
         preload="metadata"
         playsInline
@@ -507,23 +601,18 @@ export function Html5Player({ lessonId, video, title, startAt, resumeAt, onChapt
         }}
       />
 
-      {/* captions */}
-      {captionsOn && cue ? (
-        <div
-          aria-hidden="true"
-          className={cx(
-            'pointer-events-none absolute inset-x-4 flex justify-center transition-[bottom] duration-200',
-            controlsShown ? 'bottom-[5.5rem]' : 'bottom-5',
-          )}
-        >
-          <p className="max-w-[90%] whitespace-pre-line rounded-md bg-black/80 px-3 py-1.5 text-center text-sm leading-snug font-medium text-white sm:text-lg">
-            {cue}
-          </p>
-        </div>
-      ) : null}
+      {/* callouts (lower thirds, title strip) and captions */}
+      <CalloutOverlay
+        video={el}
+        callouts={callouts}
+        enabled={started && !ended && !error}
+        controlsShown={controlsShown}
+        caption={captionsOn ? cue : ''}
+        onActiveChange={onActiveCalloutsChange}
+      />
 
       {/* buffering */}
-      {waiting && !error ? (
+      {(waiting || switching) && !error ? (
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
           <span className="grid size-16 place-items-center rounded-full bg-black/50 animate-fade-in [animation-delay:300ms]">
             <Spinner size={30} />
@@ -532,7 +621,56 @@ export function Html5Player({ lessonId, video, title, startAt, resumeAt, onChapt
         </div>
       ) : null}
 
-      {/* big play button */}
+      {/* poster: play (or resume) plus the video's length and chapter count */}
+      {showPoster ? (
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-linear-to-t from-black/60 via-black/10 to-black/5 px-3 pb-10 sm:gap-3.5 sm:pb-14">
+          {resumeOffer !== null ? (
+            <div className="pointer-events-auto flex animate-pop-in items-center gap-1 rounded-full bg-black/80 p-1 text-sm shadow-pop backdrop-blur">
+              <button
+                type="button"
+                onClick={() => play()}
+                className="h-9 rounded-full bg-white px-3.5 font-semibold text-black transition-colors hover:bg-accent-100 focus-visible:outline-2 focus-visible:outline-accent-400"
+              >
+                Resume from {formatClock(resumeOffer)}
+              </button>
+              <button
+                type="button"
+                onClick={() => seek(0, true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 font-semibold text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-accent-400"
+              >
+                <RotateIcon size={15} />
+                Start over
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                play()
+                poke()
+              }}
+              aria-label={`Play video (${spokenDuration(duration)}${chapterText ? `, ${chapterText}` : ''})`}
+              className="pointer-events-auto grid size-14 place-items-center rounded-full bg-brand-600 text-white shadow-pop ring-4 ring-white/15 transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-400 sm:size-20 @5xl:size-24"
+            >
+              <PlayIcon size={30} className="ml-1" />
+            </button>
+          )}
+          <p
+            aria-hidden="true"
+            className="flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white/90 shadow-pop backdrop-blur-sm sm:text-[0.8rem] @5xl:text-sm"
+          >
+            <span className="font-mono tabular-nums">{formatClock(duration)}</span>
+            {chapterText ? (
+              <>
+                <span className="text-white/45">·</span>
+                <span>{chapterText}</span>
+              </>
+            ) : null}
+          </p>
+        </div>
+      ) : null}
+
+      {/* big play button (paused mid-video) */}
       {showBigPlay ? (
         <div className="pointer-events-none absolute inset-0 grid place-items-center bg-linear-to-t from-black/45 via-transparent to-transparent">
           <button
@@ -541,34 +679,11 @@ export function Html5Player({ lessonId, video, title, startAt, resumeAt, onChapt
               play()
               poke()
             }}
-            aria-label={started ? 'Play' : resumeOffer ? `Resume from ${formatClock(resumeOffer)}` : 'Play video'}
-            className="pointer-events-auto grid size-14 place-items-center rounded-full bg-brand-600 text-white shadow-pop ring-4 ring-white/15 transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-400 sm:size-20"
+            aria-label="Play"
+            className="pointer-events-auto grid size-14 place-items-center rounded-full bg-brand-600 text-white shadow-pop ring-4 ring-white/15 transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-400 sm:size-20 @5xl:size-24"
           >
             <PlayIcon size={30} className="ml-1" />
           </button>
-        </div>
-      ) : null}
-
-      {/* resume offer */}
-      {resumeOffer !== null && !started ? (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-3 pb-10 sm:pb-14">
-          <div className="pointer-events-auto flex animate-pop-in items-center gap-1 rounded-full bg-black/80 p-1 text-sm shadow-pop backdrop-blur">
-            <button
-              type="button"
-              onClick={() => play()}
-              className="h-9 rounded-full bg-white px-3.5 font-semibold text-black transition-colors hover:bg-accent-100 focus-visible:outline-2 focus-visible:outline-accent-400"
-            >
-              Resume from {formatClock(resumeOffer)}
-            </button>
-            <button
-              type="button"
-              onClick={() => seek(0, true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 font-semibold text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-accent-400"
-            >
-              <RotateIcon size={15} />
-              Start over
-            </button>
-          </div>
         </div>
       ) : null}
 
@@ -581,20 +696,24 @@ export function Html5Player({ lessonId, video, title, startAt, resumeAt, onChapt
         </div>
       ) : null}
 
-      {/* end screen */}
+      {/* end screen (kept clear of the control bar, which stays up for scrubbing back) */}
       {ended ? (
-        <div className="absolute inset-0 grid animate-fade-in place-items-center bg-black/70 p-4 text-center backdrop-blur-[2px]">
-          <div className="flex flex-col items-center gap-3">
-            {endScreen}
-            <button
-              type="button"
-              onClick={() => seek(0, true)}
-              className="inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-accent-400"
-            >
-              <RotateIcon size={16} />
-              Replay
-            </button>
-          </div>
+        <div className="absolute inset-0 grid animate-fade-in place-items-center overflow-y-auto bg-black/75 px-3 pb-[4.75rem] pt-3 text-center backdrop-blur-[3px] sm:pb-[5.25rem] @md:px-6">
+          {typeof endScreen === 'function' ? (
+            <EndScreenSlot render={endScreen} replay={replay} />
+          ) : (
+            <div className="flex flex-col items-center gap-3">
+              {endScreen}
+              <button
+                type="button"
+                onClick={replay}
+                className="inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-accent-400"
+              >
+                <RotateIcon size={16} />
+                Replay
+              </button>
+            </div>
+          )}
         </div>
       ) : null}
 
@@ -656,7 +775,9 @@ export function Html5Player({ lessonId, video, title, startAt, resumeAt, onChapt
           <TimeReadout video={el} duration={duration} chapters={video.chapters} onChapterChange={onChapterChange} />
 
           <div className="ml-auto flex items-center gap-0.5">
+            {/* phones get speed from the settings menu */}
             <SelectMenu
+              className="max-sm:hidden"
               triggerLabel={`Playback speed: ${rateLabel(rate)}`}
               menuLabel="Speed"
               trigger={<span className="font-mono text-[0.8rem] font-semibold tabular-nums">{rate}×</span>}
@@ -685,6 +806,12 @@ export function Html5Player({ lessonId, video, title, startAt, resumeAt, onChapt
                 </button>
               </Tooltip>
             ) : null}
+            <SettingsMenu
+              quality={hasSd ? { pref: qualityPref, playing: quality, auto: autoChoice, onChange: changeQuality } : undefined}
+              rate={rate}
+              onRate={changeRate}
+              buttonClassName={ctrlBtn}
+            />
             {supportsPip ? (
               <Tooltip content={pip ? 'Exit picture-in-picture' : 'Picture-in-picture'}>
                 <button type="button" onClick={togglePip} aria-label="Picture-in-picture" aria-pressed={pip} className={cx(ctrlBtn, 'hidden sm:grid')}>
@@ -711,6 +838,11 @@ export function Html5Player({ lessonId, video, title, startAt, resumeAt, onChapt
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </div>
   )
+}
+
+/** Renders a function-style end screen (it only calls `replay` from its own click handlers). */
+function EndScreenSlot({ render, replay }: { render: (api: { replay: () => void }) => ReactNode; replay: () => void }) {
+  return render({ replay })
 }
 
 /** "1:23 / 4:56 · Chapter title" — re-renders on timeupdate only. Also reports chapter changes upward. */

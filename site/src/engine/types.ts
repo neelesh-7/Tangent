@@ -50,7 +50,7 @@ export interface NumericAnswer {
  */
 export interface ExpressionAnswer {
   kind: 'expression'
-  /** canonical correct answer as LaTeX; must parse with the Compute Engine */
+  /** canonical correct answer as LaTeX; must parse with the answer checker (src/engine/latex/parser.ts) */
   latex: string
   /** variables the expression may use, e.g. ["x"] */
   vars: string[]

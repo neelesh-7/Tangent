@@ -9,23 +9,31 @@ export const LEVEL_LABEL: Record<MasteryLevel, string> = {
   mastered: 'Mastered',
 }
 
-/** Square/legend swatch per level: outline for not started, then filled, darkest (or brightest in dark mode) = mastered. */
+/**
+ * Square/legend swatch per level: outline for not started, a light tint with
+ * an outline for attempted (no mastery points yet), then solid fills, darkest
+ * (or brightest in dark mode) = mastered.
+ */
 export const LEVEL_SWATCH: Record<MasteryLevel, string> = {
   'not-started': 'border-[1.5px] border-line-strong bg-transparent',
-  attempted: 'bg-mastery-attempted',
+  attempted: 'border-[1.5px] border-mastery-attempted bg-mastery-attempted/35',
   familiar: 'bg-mastery-familiar',
   proficient: 'bg-mastery-proficient',
   mastered: 'bg-mastery-mastered',
 }
 
-/** Bar segment fill per level (not started is the empty track). */
+/** Bar segment fill per level (not started is the empty track; attempted also gets ATTEMPTED_STRIPES). */
 export const LEVEL_FILL: Record<MasteryLevel, string> = {
   'not-started': 'bg-transparent',
-  attempted: 'bg-mastery-attempted',
+  attempted: 'bg-mastery-attempted/30',
   familiar: 'bg-mastery-familiar',
   proficient: 'bg-mastery-proficient',
   mastered: 'bg-mastery-mastered',
 }
+
+/** Hatching laid over the attempted tint in mastery bars, so "started, no points yet" never reads as a solid fill. */
+export const ATTEMPTED_STRIPES =
+  'repeating-linear-gradient(-45deg, var(--color-mastery-attempted) 0 2px, transparent 2px 5px)'
 
 export const LEVELS_HIGH_TO_LOW: readonly MasteryLevel[] = ['mastered', 'proficient', 'familiar', 'attempted', 'not-started']
 

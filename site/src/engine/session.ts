@@ -5,11 +5,12 @@
  */
 import { getLesson, getSkill } from '../content/index'
 import type { Lesson, SetItem } from '../content/types'
+import { dueSkills } from '../lib/progress/selectors'
 import type { Attempt, MasteryLevel, ProgressState, SkillProgress } from '../lib/progress/types'
 import type { ProblemRef } from './api'
 import { tryGenerateProblem } from './generate'
 import { createRng, randomSeed } from './rng'
-import type { Difficulty, Problem, Rng } from './types'
+import type { AchievementCategory, Difficulty, Problem, Rng } from './types'
 
 export interface BuildOptions {
   /** source of seeds and shuffles; defaults to crypto randomness */
@@ -31,12 +32,17 @@ export function rampDifficulties(count: number): Difficulty[] {
 
 const fingerprint = (p: Problem): string => `${p.stem}\u0000${p.parts.map((part) => part.prompt).join('\u0000')}`
 
+/** The function a problem is about (skills put it in `meta.f`), so one session doesn't reuse it across skills. */
+const functionOf = (p: Problem): string | undefined => (typeof p.meta?.f === 'string' && p.meta.f !== '' ? p.meta.f : undefined)
+
 /**
  * Picks seeds so that no two problems in one session look identical
- * (small parameter spaces can repeat by chance).
+ * (small parameter spaces can repeat by chance) and, when skills say which
+ * function a problem is about (`meta.f`), no function is used twice.
  */
 class RefFactory {
   private readonly seen = new Set<string>()
+  private readonly seenF = new Set<string>()
   private readonly seeds: SeedSource
 
   constructor(seeds: SeedSource) {
@@ -44,18 +50,32 @@ class RefFactory {
   }
 
   make(skillId: string, difficulty: Difficulty, targetMisconception?: string): ProblemRef {
+    return this.makeWithProblem(skillId, difficulty, targetMisconception).ref
+  }
+
+  /** Like make(), plus the generated problem (null if the generator failed). */
+  makeWithProblem(skillId: string, difficulty: Difficulty, targetMisconception?: string): { ref: ProblemRef; problem: Problem | null } {
     let ref = this.ref(skillId, difficulty, targetMisconception)
+    let problem: Problem | null = null
     for (let attempt = 0; attempt < 8; attempt++) {
-      const problem = tryGenerateProblem(ref)
-      if (!problem) return ref
-      const fp = fingerprint(problem)
-      if (!this.seen.has(fp)) {
-        this.seen.add(fp)
-        return ref
+      problem = tryGenerateProblem(ref)
+      if (!problem) return { ref, problem }
+      const f = functionOf(problem)
+      if (!this.seen.has(fingerprint(problem)) && (f === undefined || !this.seenF.has(f))) {
+        this.remember(problem)
+        return { ref, problem }
       }
       ref = this.ref(skillId, difficulty, targetMisconception)
     }
-    return ref
+    problem = tryGenerateProblem(ref)
+    if (problem) this.remember(problem)
+    return { ref, problem }
+  }
+
+  private remember(problem: Problem): void {
+    this.seen.add(fingerprint(problem))
+    const f = functionOf(problem)
+    if (f !== undefined) this.seenF.add(f)
   }
 
   private ref(skillId: string, difficulty: Difficulty, targetMisconception?: string): ProblemRef {
@@ -193,14 +213,36 @@ function shuffleSpread<T extends { skillId: string }>(items: readonly T[], rng: 
   return out
 }
 
-/** Timed quiz from lesson.quiz: authored counts, random order (skills spread out), fresh seeds every attempt. */
+/**
+ * Ontario test sections in the order they appear on a test (Growing Success
+ * achievement chart): Knowledge/Understanding, Application, Thinking, Communication.
+ */
+export const QUIZ_SECTION_ORDER: readonly AchievementCategory[] = ['KU', 'APP', 'TH', 'COM']
+
+/** The quiz section a problem belongs to; uncategorised items count as Knowledge/Understanding. */
+export function quizSectionOf(problem: Pick<Problem, 'category'> | null | undefined): AchievementCategory {
+  const c = problem?.category
+  return c === 'APP' || c === 'TH' || c === 'COM' ? c : 'KU'
+}
+
+/**
+ * Timed quiz from lesson.quiz, laid out like an Ontario unit test: authored
+ * counts, grouped into sections K/U → Application → Thinking → Communication
+ * (by each generated problem's `category`; uncategorised items go into K/U),
+ * random order within a section (skills spread out), fresh seeds every attempt.
+ */
 export function buildQuiz(lesson: Lesson, opts: BuildOptions = {}): ProblemRef[] {
   const spec = lesson.quiz
   if (!spec) return []
   const rng = opts.rng ?? createRng(randomSeed())
   const factory = new RefFactory(seedSource(rng))
-  const refs = slotsFor(knownItems(spec.items)).map((s) => factory.make(s.skillId, s.difficulty))
-  return shuffleSpread(refs, rng)
+  const sections = new Map<AchievementCategory, ProblemRef[]>()
+  for (const s of slotsFor(knownItems(spec.items))) {
+    const { ref, problem } = factory.makeWithProblem(s.skillId, s.difficulty)
+    const section = quizSectionOf(problem)
+    sections.set(section, [...(sections.get(section) ?? []), ref])
+  }
+  return QUIZ_SECTION_ORDER.flatMap((section) => shuffleSpread(sections.get(section) ?? [], rng))
 }
 
 // ---------------------------------------------------------------------------
@@ -214,7 +256,29 @@ export interface ReviewOptions extends BuildOptions {
   max?: number
   /** "now" in ms (defaults to Date.now()); mistakes fade with a 3-day half-life */
   now?: number
+  /**
+   * 'due': a spaced review only (the "Review due" card) — every slot goes to
+   * skills whose review is due, even when there are open mistakes. Falls back
+   * to the normal set when nothing is due.
+   */
+  focus?: 'due'
 }
+
+/**
+ * Why a review problem is in the set: `mistake` = driven by the learner's
+ * recent wrong answers / open misconceptions; `due` = spaced review of a skill
+ * whose `nextReviewAt` has passed; `weak` = nothing is wrong or due, so the
+ * weakest skills get another look.
+ */
+export type ReviewReason = 'mistake' | 'due' | 'weak'
+
+/** A review problem plus why it was chosen (UI labels: "From your mistakes" / "Due for review"). */
+export interface ReviewRef extends ProblemRef {
+  reason: ReviewReason
+}
+
+/** Problems per due skill in a spaced review (Khan's Mastery Challenges ask 2 per skill). */
+export const DUE_PER_SKILL = 2
 
 const DAY_MS = 86_400_000
 export const REVIEW_HALF_LIFE_DAYS = 3
@@ -342,42 +406,100 @@ function allocate(scores: readonly { score: number; cap: number }[], total: numb
   return alloc
 }
 
+/** Interleave per-skill lists: one from each (in priority order), then the next round. */
+function interleave<T>(lists: readonly T[][], limit: number): T[] {
+  const out: T[] = []
+  for (let round = 0; out.length < limit; round++) {
+    let progressed = false
+    for (const list of lists) {
+      const item = list[round]
+      if (item !== undefined && out.length < limit) {
+        out.push(item)
+        progressed = true
+      }
+    }
+    if (!progressed) break
+  }
+  return out
+}
+
+/** Difficulty for a spaced-review question: where they last succeeded (else where they last were). */
+function dueDifficulty(attempts: readonly Attempt[]): Difficulty {
+  const last = attempts.filter((a) => a.correct).at(-1) ?? attempts.at(-1)
+  return clampDifficulty(last?.difficulty ?? 2)
+}
+
 /**
  * Personalised review from the learner's own mistakes: skills weighted by
  * recent wrong answers (3-day half-life), open misconceptions and low mastery;
  * spread across skills; each problem targets one of the skill's misconceptions
  * (round robin); difficulty matches the mistake (one lower after repeated misses,
- * climbing back for the last problem). Falls back to the lowest-mastery skills
- * when nothing is wrong; returns [] only when there are no attempts in scope.
+ * climbing back for the last problem). When that leaves room under `max`, skills
+ * due for spaced review (`dueSkills`) fill it, DUE_PER_SKILL each, most overdue
+ * first. Falls back to the lowest-mastery skills when nothing is wrong or due;
+ * returns [] only when there is nothing in scope at all. Every ref says why it
+ * was chosen (`reason`); mistake-driven refs come first.
  */
-export function buildReviewSet(progress: ProgressState, opts: ReviewOptions = {}): ProblemRef[] {
+export function buildReviewSet(progress: ProgressState, opts: ReviewOptions = {}): ReviewRef[] {
   const max = Math.floor(opts.max ?? 10)
   if (!(max > 0)) return []
   const now = opts.now ?? Date.now()
-  const lessonSkills = opts.lessonId ? new Set(getLesson(opts.lessonId)?.lesson.skills ?? []) : null
-  const scope = (a: Attempt): boolean => !opts.lessonId || a.lessonId === opts.lessonId || (lessonSkills?.has(a.skillId) ?? false)
+  const lessonId = opts.lessonId
+  const lessonSkills = lessonId ? new Set(getLesson(lessonId)?.lesson.skills ?? []) : null
+  const inLesson = (skillId: string, attemptLesson: string | null | undefined): boolean =>
+    !lessonId || attemptLesson === lessonId || (lessonSkills?.has(skillId) ?? false) || getSkill(skillId)?.lessonId === lessonId
+  const scope = (a: Attempt): boolean => inLesson(a.skillId, a.lessonId)
   const stats = collectStats(progress, scope, now)
-  if (stats.length === 0) return []
+  const due = dueSkills(progress, now).filter((d) => getSkill(d.skillId) !== undefined && inLesson(d.skillId, d.lessonId))
+  if (stats.length === 0 && due.length === 0) return []
 
+  const factory = new RefFactory(seedSource(opts.rng))
+  const tag = (reason: ReviewReason) => (ref: ProblemRef): ReviewRef => ({ ...ref, reason })
+
+  const dueFocus = opts.focus === 'due' && due.length > 0
+  // 1. From your mistakes (skipped for a due-only review).
   const perSkillCap = Math.max(2, Math.ceil(max * 0.6))
-  let chosen = stats.filter((s) => s.score > 0).sort((a, b) => b.score - a.score || a.skillId.localeCompare(b.skillId))
-  let demand = chosen.map((s) => Math.min(perSkillCap, Math.max(2, 1 + s.open.length + Math.ceil(Math.min(s.wrongWeight, 4)))))
-  if (chosen.length === 0) {
-    // Nothing wrong lately: revisit the weakest skills.
-    const accuracy = (s: SkillStats) => s.correctWeight / Math.max(1e-9, s.correctWeight + s.wrongWeight)
-    chosen = [...stats]
-      .sort((a, b) => MASTERY_RANK[a.level] - MASTERY_RANK[b.level] || accuracy(a) - accuracy(b) || (a.attempts.at(-1)?.ts ?? 0) - (b.attempts.at(-1)?.ts ?? 0))
-      .slice(0, 3)
-      .map((s, rank) => ({ ...s, score: 1 / (rank + 1) }))
-    demand = chosen.map(() => 2)
+  const chosen = dueFocus ? [] : stats.filter((s) => s.score > 0).sort((a, b) => b.score - a.score || a.skillId.localeCompare(b.skillId))
+  const demand = chosen.map((s) => Math.min(perSkillCap, Math.max(2, 1 + s.open.length + Math.ceil(Math.min(s.wrongWeight, 4)))))
+  const mistakes = refsFor(chosen, demand, Math.min(max, demand.reduce((a, b) => a + b, 0)), factory).map(tag('mistake'))
+
+  // 2. Due for spaced review, in the room the mistakes leave.
+  const taken = new Set(chosen.map((s) => s.skillId))
+  const statsBySkill = new Map(stats.map((s) => [s.skillId, s]))
+  const dueSkillIds = [...new Set(due.map((d) => d.skillId))].filter((id) => !taken.has(id))
+  const room = max - mistakes.length
+  const dueAlloc = dueSkillIds.map(() => 0)
+  for (let k = 0, left = room; k < DUE_PER_SKILL && left > 0; k++) {
+    for (let i = 0; i < dueSkillIds.length && left > 0; i++) {
+      dueAlloc[i] = (dueAlloc[i] as number) + 1
+      left--
+    }
   }
-  const total = Math.min(max, demand.reduce((a, b) => a + b, 0))
+  const dueLists = dueSkillIds.map((skillId, i) => {
+    const difficulty = dueDifficulty(statsBySkill.get(skillId)?.attempts ?? [])
+    return Array.from({ length: dueAlloc[i] as number }, () => factory.make(skillId, difficulty)).map(tag('due'))
+  })
+  const dueRefs = interleave(dueLists, Math.max(0, room))
+
+  if (mistakes.length > 0 || dueRefs.length > 0) return [...mistakes, ...dueRefs]
+
+  // 3. Nothing wrong or due lately: revisit the weakest skills.
+  const accuracy = (s: SkillStats) => s.correctWeight / Math.max(1e-9, s.correctWeight + s.wrongWeight)
+  const weakest = [...stats]
+    .sort((a, b) => MASTERY_RANK[a.level] - MASTERY_RANK[b.level] || accuracy(a) - accuracy(b) || (a.attempts.at(-1)?.ts ?? 0) - (b.attempts.at(-1)?.ts ?? 0))
+    .slice(0, 3)
+    .map((s, rank) => ({ ...s, score: 1 / (rank + 1) }))
+  const weakDemand = weakest.map(() => 2)
+  return refsFor(weakest, weakDemand, Math.min(max, weakDemand.reduce((a, b) => a + b, 0)), factory).map(tag('weak'))
+}
+
+/** Allocates `total` problems over the chosen skills and builds them, skills interleaved (highest priority first). */
+function refsFor(chosen: readonly SkillStats[], demand: readonly number[], total: number, factory: RefFactory): ProblemRef[] {
+  if (chosen.length === 0 || total <= 0) return []
   const alloc = allocate(
     chosen.map((s, i) => ({ score: s.score, cap: demand[i] as number })),
     total,
   )
-
-  const factory = new RefFactory(seedSource(opts.rng))
   const perSkill: ProblemRef[][] = chosen.map((s, i) => {
     const n = alloc[i] as number
     const targets = targetsFor(s)
@@ -391,19 +513,5 @@ export function buildReviewSet(progress: ProgressState, opts: ReviewOptions = {}
     }
     return refs.sort((a, b) => a.difficulty - b.difficulty)
   })
-
-  // Interleave skills (highest priority first in each round).
-  const out: ProblemRef[] = []
-  for (let round = 0; out.length < total; round++) {
-    let progressed = false
-    for (const refs of perSkill) {
-      const ref = refs[round]
-      if (ref) {
-        out.push(ref)
-        progressed = true
-      }
-    }
-    if (!progressed) break
-  }
-  return out
+  return interleave(perSkill, total)
 }

@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { AddressInfo } from 'node:net'
 import type { Server } from 'node:http'
+import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { createApp, type CreateAppOptions, type TangentApp } from './index.ts'
+import { DEFAULT_SIGNUP_LIMIT, createApp, type CreateAppOptions, type TangentApp } from './index.ts'
 
 interface Harness {
   base: string
@@ -108,6 +109,18 @@ describe('basics', () => {
     expect(res.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin')
     expect(res.headers.get('x-frame-options')).toBe('SAMEORIGIN')
     expect(res.headers.get('cache-control')).toBe('no-store')
+  })
+
+  it('sends a Content-Security-Policy on every response', async () => {
+    for (const path of ['/api/health', '/media/captions/clip.vtt', '/nope']) {
+      const res = await fetch(h.base + path)
+      const csp = res.headers.get('content-security-policy') ?? ''
+      expect(csp, path).toContain("default-src 'self'")
+      expect(csp, path).toContain("object-src 'none'")
+      expect(csp, path).toContain("frame-ancestors 'self'")
+      expect(csp, path).toMatch(/script-src 'self'(;|$)/) // no inline hashes outside production
+      await res.arrayBuffer()
+    }
   })
 
   it('returns JSON 404 for unknown API routes', async () => {
@@ -234,6 +247,10 @@ describe('accounts', () => {
     expect(right.status).toBe(429)
     const other = await json(h.base, '/api/auth/login', { body: { username: 'Bobby', password: 'hunter22' } })
     expect(other.status).toBe(200)
+  })
+
+  it('lets a whole school network sign up: 300 per IP per hour by default', () => {
+    expect(DEFAULT_SIGNUP_LIMIT).toBe(300)
   })
 
   it('caps sign-ups per IP per hour', async () => {
@@ -437,6 +454,25 @@ describe('production mode', () => {
       expect(res.headers.get('content-type'), path).toMatch(/^text\/html/)
       expect(res.headers.get('cache-control'), path).toBe('no-cache')
       expect(await res.text(), path).toContain('<div id="root">')
+    }
+  })
+
+  it("allows the built index.html's inline theme script by hash in the CSP", async () => {
+    const themeDist = join(tmpRoot, 'dist-theme')
+    mkdirSync(themeDist, { recursive: true })
+    const script = "\n      try { var t = localStorage.getItem('tangent.theme') } catch (e) {}\n    "
+    writeFileSync(join(themeDist, 'index.html'), `<!doctype html><script>${script}</script><div id="root"></div>`)
+    const themed = await start('prod-csp', { prod: true, distDir: themeDist, cspMediaOrigins: ['https://media.example.com'] })
+    try {
+      const res = await fetch(`${themed.base}/course/mcv4u`)
+      expect(res.status).toBe(200)
+      const csp = res.headers.get('content-security-policy') ?? ''
+      const hash = createHash('sha256').update(script, 'utf8').digest('base64')
+      expect(csp).toContain(`script-src 'self' 'sha256-${hash}'`)
+      expect(csp).toContain("media-src 'self' blob: https://media.example.com")
+      await res.text()
+    } finally {
+      await stop(themed)
     }
   })
 

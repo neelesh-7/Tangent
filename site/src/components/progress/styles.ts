@@ -36,6 +36,16 @@ export function buttonClass(tone: ButtonTone = 'primary', size: ButtonSize = 'md
 
 export const cardClass = 'rounded-card border border-line bg-surface shadow-card'
 
+/**
+ * A tinted card. `cx` doesn't merge Tailwind classes, so adding a background
+ * to `cardClass` loses to its bg-surface; use this instead.
+ */
+export function tintedCardClass(tone: 'brand' | 'accent'): string {
+  return tone === 'brand'
+    ? 'rounded-card border border-brand-200 bg-brand-50 shadow-card dark:border-brand-100'
+    : 'rounded-card border border-accent-400/60 bg-accent-soft shadow-card'
+}
+
 export const inputClass =
   'block min-h-11 w-full rounded-xl border border-line-strong bg-surface px-3.5 text-base text-ink placeholder:text-faint ' +
   'transition-colors focus:border-brand-500 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500 ' +

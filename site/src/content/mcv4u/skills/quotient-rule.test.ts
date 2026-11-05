@@ -1,0 +1,384 @@
+/**
+ * Lesson-specific checks for the quotient-rule skills (the generic contract lives in
+ * src/engine/skills.contract.test.ts):
+ *  - problem.meta (SymPy syntax, which is also valid JS) evaluates to the same function or
+ *    number as each part's answer, and the engine checker accepts it as a student response;
+ *  - the meta derivative agrees with an independent numerical derivative of num/den;
+ *  - multi-part problems are internally consistent (f′, g′ → h′; slope → tangent line);
+ *  - error-analysis, simplify and notation items show genuinely wrong work / distractors;
+ *  - every bottom g is square-free (so N/g^2 is in lowest terms) and his worked example never appears;
+ *  - the lesson's practice and quiz have the intended length and Ontario mark split.
+ */
+import { describe, expect, it } from 'vitest'
+import { checkPart } from '../../../engine/api'
+import { generateWith } from '../../../engine/generate'
+import { compileExpression } from '../../../engine/parse'
+import type { Difficulty, Problem, ProblemPart } from '../../../engine/types'
+import { quotientRule as lesson } from '../lessons/quotient-rule'
+import { quotientRuleSkills } from './quotient-rule'
+
+const SEEDS = 200
+const DIFFICULTIES: Difficulty[] = [1, 2, 3]
+const POINTS = [-2.7, -1.9, -1.15, -0.6, 0.35, 0.8, 1.45, 2.45]
+
+type Fn = (x: number) => number
+
+const fnCache = new Map<string, Fn>()
+/** SymPy syntax ("-2*x**2 + 3", "(5/32)*x + (-7/32)") is valid JS; build a function of x. */
+function fn(expr: string | number | boolean | undefined): Fn {
+  if (typeof expr !== 'string' && typeof expr !== 'number') throw new Error(`meta expression missing: ${String(expr)}`)
+  const src = String(expr)
+  expect(src, 'meta must be SymPy/JS arithmetic in x').toMatch(/^[\dx+\-*/().\s]+$/)
+  let f = fnCache.get(src)
+  if (!f) {
+    f = new Function('x', `return (${src})`) as Fn
+    fnCache.set(src, f)
+  }
+  return f
+}
+
+/** SymPy syntax → LaTeX a student could type ("x**2" → "x^{2}", "*" → "\cdot"). */
+const toLatex = (expr: string): string => expr.replace(/\*\*(\d+)/g, '^{$1}').replace(/\*/g, () => ' \\cdot ')
+
+const close = (a: number, b: number, tol = 1e-7): boolean => Math.abs(a - b) <= tol * Math.max(1, Math.abs(a), Math.abs(b))
+
+/** Points where every given function is finite and not near a pole. */
+function usablePoints(...fs: Fn[]): number[] {
+  return POINTS.filter((x) => fs.every((f) => Number.isFinite(f(x)) && Math.abs(f(x)) < 1e6))
+}
+
+function sameFn(f: Fn, g: Fn, where: string): void {
+  const pts = usablePoints(f, g)
+  expect(pts.length, `${where}: usable sample points`).toBeGreaterThanOrEqual(4)
+  for (const x of pts) expect(close(f(x), g(x)), `${where}: at x = ${x}: ${f(x)} vs ${g(x)}`).toBe(true)
+}
+
+function differentFn(f: Fn, g: Fn, where: string): void {
+  const pts = usablePoints(f, g)
+  expect(
+    pts.some((x) => !close(f(x), g(x), 1e-6)),
+    `${where}: should differ`,
+  ).toBe(true)
+}
+
+/** Central-difference derivative of num/den (independent of the generator's algebra). */
+function numericDerivative(num: Fn, den: Fn): Fn {
+  const h = (x: number) => num(x) / den(x)
+  return (x: number) => {
+    const e = 1e-5
+    return (h(x + e) - h(x - e)) / (2 * e)
+  }
+}
+
+function derivativeMatches(answer: Fn, num: Fn, den: Fn, where: string): void {
+  const d = numericDerivative(num, den)
+  const pts = POINTS.filter((x) => Math.abs(den(x)) > 0.4 && Number.isFinite(answer(x)))
+  expect(pts.length, `${where}: points away from poles`).toBeGreaterThanOrEqual(4)
+  for (const x of pts) expect(close(answer(x), d(x), 2e-4), `${where}: h'(${x}) = ${answer(x)} vs numeric ${d(x)}`).toBe(true)
+}
+
+/** The engine must accept the meta expression for this part as a correct student answer. */
+function checkerAccepts(part: ProblemPart, expr: string, where: string): void {
+  const a = part.answer
+  if (a.kind === 'expression') {
+    const r = checkPart(part, { kind: 'expression', latex: toLatex(expr) })
+    expect(r.correct, `${where}: checker should accept meta ${expr} for part ${part.id}`).toBe(true)
+    // and the part's own LaTeX evaluates to the same function
+    const compiled = compileExpression(a.latex, a.vars)
+    expect(compiled.ok, `${where}: answer LaTeX compiles`).toBe(true)
+    if (compiled.ok) sameFn(fn(expr), (x) => compiled.value.evaluate({ x }), `${where} part ${part.id} vs meta`)
+  } else if (a.kind === 'numeric') {
+    expect(close(fn(expr)(0), a.value, 1e-12), `${where}: meta ${expr} vs numeric ${a.value}`).toBe(true)
+    const r = checkPart(part, { kind: 'numeric', latex: expr })
+    expect(r.correct, `${where}: checker should accept ${expr}`).toBe(true)
+  } else {
+    throw new Error(`${where}: unexpected answer kind ${a.kind}`)
+  }
+}
+
+/** Numeric value of a choice label like "$\dfrac{-2(x^{2} + x + 3)}{(x^{2} - 3)^{2}}$" (null for words). */
+function choiceFn(label: string): Fn | null {
+  const m = /^\$([^$]+)\$$/.exec(label.trim())
+  if (!m) return null
+  const r = compileExpression(m[1] as string, ['x'])
+  if (!r.ok) throw new Error(`choice label does not compile: ${label}`)
+  return (x) => r.value.evaluate({ x })
+}
+
+const part = (p: Problem, id: string): ProblemPart => {
+  const found = p.parts.find((q) => q.id === id)
+  if (!found) throw new Error(`no part ${id}`)
+  return found
+}
+
+const skillById = (suffix: string) => {
+  const s = quotientRuleSkills.find((k) => k.id === `mcv4u.quotient-rule.${suffix}`)
+  if (!s) throw new Error(`missing skill ${suffix}`)
+  return s
+}
+
+function forEachProblem(suffix: string, body: (p: Problem, where: string) => void): void {
+  const skill = skillById(suffix)
+  for (const d of DIFFICULTIES) {
+    for (let seed = 1; seed <= SEEDS; seed++) {
+      const p = generateWith(skill.id, seed, { difficulty: d })
+      body(p, `${skill.id} seed=${seed} d=${d}`)
+    }
+  }
+}
+
+describe('quotient-rule skills: meta agrees with the answers', () => {
+  it('linear-over-quadratic: f′, g′ and h′ are consistent and match the checker', () => {
+    forEachProblem('linear-over-quadratic', (p, where) => {
+      const m = p.meta ?? {}
+      const num = fn(m.num)
+      const den = fn(m.den)
+      expect(p.parts.map((q) => q.id)).toEqual(['a', 'b', 'c'])
+      checkerAccepts(part(p, 'a'), String(m.part_a), where)
+      checkerAccepts(part(p, 'b'), String(m.part_b), where)
+      checkerAccepts(part(p, 'c'), String(m.part_c), where)
+      expect(m.part_c).toBe(m.answer)
+      // (a), (b) really are the derivatives of the top and bottom
+      derivativeMatches(fn(m.part_a), num, () => 1, `${where} f'`)
+      derivativeMatches(fn(m.part_b), den, () => 1, `${where} g'`)
+      // (c) follows from (a) and (b) by the quotient rule, and is the derivative of h
+      const fa = fn(m.part_a)
+      const gb = fn(m.part_b)
+      sameFn(fn(m.part_c), (x) => (fa(x) * den(x) - num(x) * gb(x)) / den(x) ** 2, `${where} quotient rule`)
+      derivativeMatches(fn(m.answer), num, den, where)
+    })
+  })
+
+  it('differentiate: answer is h′ and the checker accepts it', () => {
+    forEachProblem('differentiate', (p, where) => {
+      const m = p.meta ?? {}
+      checkerAccepts(part(p, 'a'), String(m.answer), where)
+      derivativeMatches(fn(m.answer), fn(m.num), fn(m.den), where)
+      derivativeMatches(fn(m.fprime), fn(m.num), () => 1, `${where} f'`)
+      derivativeMatches(fn(m.gprime), fn(m.den), () => 1, `${where} g'`)
+    })
+  })
+
+  it('tangent-slope: slope = h′(a), the line passes through (a, h(a)) with that slope', () => {
+    forEachProblem('tangent-slope', (p, where) => {
+      const m = p.meta ?? {}
+      const a = Number(m.a)
+      const num = fn(m.num)
+      const den = fn(m.den)
+      const slope = fn(m.slope)(0)
+      derivativeMatches(fn(m.derivative), num, den, where)
+      expect(close(slope, fn(m.derivative)(a), 1e-9), `${where}: slope = h'(a)`).toBe(true)
+      expect(close(fn(m.point_y)(0), num(a) / den(a), 1e-12), `${where}: point_y = h(a)`).toBe(true)
+      checkerAccepts(part(p, 'a'), String(m.part_a), where)
+      if (p.parts.length > 1) {
+        const line = fn(m.line)
+        checkerAccepts(part(p, 'b'), String(m.part_b), where)
+        expect(close(line(a), num(a) / den(a), 1e-9), `${where}: line through the point`).toBe(true)
+        expect(close(line(a + 1) - line(a), slope, 1e-9), `${where}: line has slope h'(a)`).toBe(true)
+        expect(close(fn(m.intercept)(0), line(0), 1e-12), `${where}: intercept b = h(a) - m(a)`).toBe(true)
+        expect(m.answer).toBe(m.line)
+        // y = mx + b, then solve for b, as in the power-rule lesson
+        const maths = part(p, 'b').steps.map((st) => st.math ?? '')
+        expect(maths.some((x) => /\(-?\d+\) \+ b$/.test(x)), `${where}: substitutes into y = mx + b`).toBe(true)
+        expect(maths.some((x) => x.startsWith('b = ')), `${where}: solves for b`).toBe(true)
+      } else {
+        expect(p.difficulty, `${where}: only difficulty 1 is slope-only`).toBe(1)
+        expect(m.answer).toBe(m.slope)
+      }
+    })
+  })
+
+  it('error-analysis: the shown work is wrong, the fix is right', () => {
+    forEachProblem('error-analysis', (p, where) => {
+      const m = p.meta ?? {}
+      const answer = fn(m.answer)
+      derivativeMatches(answer, fn(m.num), fn(m.den), where)
+      checkerAccepts(part(p, 'b'), String(m.part_b), where)
+      sameFn(fn(m.correct_line), answer, `${where} correct line`)
+      sameFn(fn(m.shown_line), fn(m.shown_wrong), `${where} shown line → shown answer`)
+      differentFn(fn(m.shown_wrong), answer, `${where} shown answer`)
+      // the student's final answer is recognised as the shown misconception in part (b)
+      const r = checkPart(part(p, 'b'), { kind: 'expression', latex: toLatex(String(m.shown_wrong)) })
+      expect(r.correct, where).toBe(false)
+      expect(r.misconception?.id, `${where}: shown error recognised`).toBe(m.error)
+      // part (a): the "no mistake" choice maps to the shown error
+      const a = part(p, 'a').answer
+      if (a.kind !== 'choice') throw new Error('part a must be a choice')
+      expect(a.choices.find((c) => /no mistake/i.test(c.label))?.misconceptionId).toBe(m.error)
+    })
+  })
+
+  it('simplify: the correct choice is the collected answer; every distractor is wrong; nothing is factored', () => {
+    forEachProblem('simplify', (p, where) => {
+      const m = p.meta ?? {}
+      const answer = fn(m.answer)
+      sameFn(answer, fn(m.collected), `${where} answer = collected`)
+      derivativeMatches(answer, fn(m.num), fn(m.den), where)
+      sameFn(fn(m.start_line), answer, `${where} start line`)
+      const a = part(p, 'a').answer
+      if (a.kind !== 'choice') throw new Error('part a must be a choice')
+      for (const c of a.choices) {
+        const f = choiceFn(c.label)
+        if (!f) throw new Error(`${where}: choice ${c.id} is not maths`)
+        // factoring is optional in the video, so no choice is in factored form
+        expect(c.label, `${where}: choice ${c.id} is factored`).not.toMatch(/dfrac\{-?\d*\(/)
+        if (c.correct) sameFn(f, answer, `${where} correct choice`)
+        else {
+          differentFn(f, answer, `${where} choice ${c.id}`)
+          const key = `wrong_${(c.misconceptionId ?? '').replace(/-/g, '_')}`
+          expect(m[key], `${where}: meta ${key}`).toBeDefined()
+          sameFn(f, fn(m[key]), `${where} ${key}`)
+        }
+      }
+      // like his example there is a common factor he could take out, as an optional last step
+      expect(Math.abs(Number(m.factor))).toBeGreaterThanOrEqual(2)
+      const text = part(p, 'a').steps.map((st) => st.text).join(' ')
+      expect(text, where).toMatch(/It is not required/)
+    })
+  })
+
+  it('notation: the correct lines are the plugged-in and expanded lines; bracket slips really change the maths', () => {
+    const strip = (label: string, prefix: RegExp): Fn => {
+      const body = /^\$([^$]+)\$$/.exec(label.trim())?.[1] ?? ''
+      const r = compileExpression(body.replace(prefix, ''), ['x'])
+      if (!r.ok) throw new Error(`does not compile: ${label}`)
+      return (x) => r.value.evaluate({ x })
+    }
+    forEachProblem('notation', (p, where) => {
+      const m = p.meta ?? {}
+      const answer = fn(m.answer)
+      derivativeMatches(answer, fn(m.num), fn(m.den), where)
+      sameFn(fn(m.correct_line), answer, `${where} correct line`)
+      sameFn(fn(m.expanded_line), answer, `${where} expanded line`)
+      for (const id of ['a', 'b']) {
+        const a = part(p, id).answer
+        if (a.kind !== 'choice') throw new Error(`part ${id} must be a choice`)
+        const prefix = id === 'a' ? /^h'\(x\) = / : /^= /
+        for (const c of a.choices) {
+          if (c.correct) {
+            expect(c.label, where).toMatch(id === 'a' ? /^\$h'\(x\) = / : /^\$= /)
+            sameFn(strip(c.label, prefix), answer, `${where} part ${id} correct`)
+          } else if (c.misconceptionId === 'prime-dropped' || c.misconceptionId === 'equals-chain') {
+            expect(c.label, where).toMatch(/^\$h\(x\) = /)
+          } else if (c.misconceptionId === 'missing-brackets' || c.misconceptionId === 'bottom-not-bracketed') {
+            differentFn(strip(c.label, prefix), answer, `${where} part ${id} ${c.misconceptionId}`)
+          } else {
+            expect(c.misconceptionId, where).toBe('bottom-dropped')
+            expect(c.label, where).not.toMatch(/frac/)
+          }
+        }
+      }
+    })
+  })
+})
+
+describe('quotient-rule skills: nice instances', () => {
+  /** Coefficients [a, b, c] of a polynomial of degree <= 2, or null when the degree is higher. */
+  function quadCoeffs(g: Fn): [number, number, number] | null {
+    const c = g(0)
+    const b = (g(1) - g(-1)) / 2
+    const a = (g(1) + g(-1)) / 2 - c
+    return close(g(2), 4 * a + 2 * b + c, 1e-12) && close(g(-3), 9 * a - 3 * b + c, 1e-12) ? [a, b, c] : null
+  }
+
+  it('every bottom is square-free (no repeated factor), and his worked example is never asked', () => {
+    for (const skill of quotientRuleSkills) {
+      for (const d of DIFFICULTIES) {
+        for (let seed = 1; seed <= SEEDS; seed++) {
+          const p = generateWith(skill.id, seed, { difficulty: d })
+          const where = `${skill.id} seed=${seed} d=${d}`
+          const m = p.meta ?? {}
+          expect(m.num === '2*x + 1' && m.den === 'x**2 - 3', `${where}: his example`).toBe(false)
+          const q = quadCoeffs(fn(m.den))
+          expect(q, `${where}: bottom of degree <= 2`).not.toBeNull()
+          const [a, b, c] = q as [number, number, number]
+          if (a !== 0) expect(b * b - 4 * a * c, `${where}: ${m.den} is a perfect square`).not.toBe(0)
+        }
+      }
+    }
+  })
+
+  it('tangent steps never show a negative denominator', () => {
+    forEachProblem('tangent-slope', (p, where) => {
+      const maths = p.parts.flatMap((q) => q.steps.map((st) => st.math ?? '')).join(' ')
+      expect(maths, where).not.toMatch(/\\frac\{-?\d+\}\{-\d+\}/)
+    })
+  })
+})
+
+describe('quotient-rule lesson', () => {
+  const skillIds = new Set(quotientRuleSkills.map((s) => s.id))
+  const est = (skillId: string, d: Difficulty) => generateWith(skillId, 1, { difficulty: d }).estSeconds
+  const ramp = (count: number): Difficulty[] =>
+    Array.from({ length: count }, (_, i) => Math.min(3, Math.max(1, 1 + Math.floor((i * 3) / count))) as Difficulty)
+  const expand = (items: { skillId: string; count: number; difficulty?: Difficulty }[]) =>
+    items.flatMap((it) => (it.difficulty ? Array.from({ length: it.count }, () => it.difficulty as Difficulty) : ramp(it.count)).map((d) => ({ skillId: it.skillId, d })))
+
+  it('lists every skill, and only its own', () => {
+    expect(new Set(lesson.skills)).toEqual(skillIds)
+    for (const it of [...(lesson.practice?.items ?? []), ...(lesson.quiz?.items ?? [])]) expect(skillIds.has(it.skillId), it.skillId).toBe(true)
+  })
+
+  it('practice is about 20 minutes, uses every skill and reaches difficulty 3', () => {
+    const slots = expand(lesson.practice?.items ?? [])
+    const minutes = slots.reduce((s, x) => s + est(x.skillId, x.d), 0) / 60
+    expect(minutes).toBeGreaterThanOrEqual(18)
+    expect(minutes).toBeLessThanOrEqual(22)
+    expect(new Set(slots.map((s) => s.skillId))).toEqual(skillIds)
+    expect(slots.some((s) => s.d === 3)).toBe(true)
+  })
+
+  it('quiz is a 20-mark mini test, ~35/25/20/20 K/A/T/C, workable in 15–17 minutes', () => {
+    const slots = expand(lesson.quiz?.items ?? [])
+    const marks: Record<string, number> = { KU: 0, APP: 0, TH: 0, COM: 0 }
+    let seconds = 0
+    for (const s of slots) {
+      // marks and category must not depend on the seed
+      const probs = [1, 2, 3, 4, 5].map((seed) => generateWith(s.skillId, seed, { difficulty: s.d }))
+      expect(new Set(probs.map((p) => `${p.category}|${p.marks}`)).size, s.skillId).toBe(1)
+      const p = probs[0] as Problem
+      marks[p.category as string] = (marks[p.category as string] ?? 0) + (p.marks ?? p.parts.length)
+      seconds += p.estSeconds
+    }
+    expect(marks).toEqual({ KU: 7, APP: 5, TH: 4, COM: 4 })
+    // the Communication marks come from two different skills, not two copies of one item
+    const com = slots.filter((s) => generateWith(s.skillId, 1, { difficulty: s.d }).category === 'COM')
+    expect(new Set(com.map((s) => s.skillId)).size).toBe(com.length)
+    expect(seconds / 60).toBeGreaterThanOrEqual(15)
+    expect(seconds / 60).toBeLessThanOrEqual(17)
+    expect(lesson.quiz?.timeLimitMinutes).toBe(20)
+  })
+
+  it('callouts are ordered, short and inside the video', () => {
+    const v = lesson.video
+    const callouts = v?.callouts ?? []
+    expect(callouts.length).toBeGreaterThan(0)
+    let last = -1
+    for (const c of callouts) {
+      expect(c.t).toBeGreaterThanOrEqual(last)
+      expect(c.until).toBeGreaterThan(c.t)
+      expect(c.until).toBeLessThanOrEqual(v?.durationSec ?? 0)
+      expect(c.until - c.t).toBeLessThanOrEqual(14)
+      expect(c.text.split('\n').length).toBeLessThanOrEqual(2)
+      last = c.until
+    }
+  })
+
+  it('a whole-quotient question rewatches from "identify f and g"', () => {
+    for (const suffix of ['linear-over-quadratic', 'differentiate', 'tangent-slope']) {
+      const p = generateWith(skillById(suffix).id, 1, { difficulty: 2 })
+      expect(p.video?.t, suffix).toBe(30.9)
+    }
+  })
+
+  it('every rewatch link points inside the video', () => {
+    for (const skill of quotientRuleSkills) {
+      for (const target of [undefined, ...skill.misconceptionIds]) {
+        const p = generateWith(skill.id, 3, target ? { difficulty: 2, targetMisconception: target } : { difficulty: 2 })
+        expect(p.video?.lessonId).toBe(lesson.id)
+        expect(p.video?.t ?? -1).toBeGreaterThanOrEqual(0)
+        expect(p.video?.t ?? Infinity).toBeLessThan(lesson.video?.durationSec ?? 0)
+      }
+    }
+  })
+})

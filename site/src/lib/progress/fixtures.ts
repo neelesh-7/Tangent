@@ -4,7 +4,7 @@
  */
 import type { Lesson, Unit, Course } from '../../content/types'
 import { createEmptyProgress } from './state'
-import type { Attempt, AttemptPart, ProgressState, SessionRecord, VideoProgress } from './types'
+import type { Attempt, AttemptPart, ProgressState, QuizMarks, SessionRecord, VideoProgress } from './types'
 
 let counter = 0
 const nextId = (prefix: string) => `${prefix}-${String(++counter).padStart(5, '0')}`
@@ -58,7 +58,16 @@ export function makeSession(over: Partial<SessionRecord> = {}): SessionRecord {
 /** A finished session plus its attempts (timestamps ascending from `start`). */
 export function sessionWith(
   results: { skillId?: string; correct: boolean; misconceptionId?: string; targetMisconception?: string }[],
-  opts: { mode?: SessionRecord['mode']; lessonId?: string; start?: number; total?: number; finished?: boolean; timedOut?: boolean } = {},
+  opts: {
+    mode?: SessionRecord['mode']
+    lessonId?: string
+    start?: number
+    total?: number
+    finished?: boolean
+    timedOut?: boolean
+    bonusRedeemed?: boolean
+    marks?: QuizMarks
+  } = {},
 ): { session: SessionRecord; attempts: Attempt[] } {
   const start = opts.start ?? 10_000
   const id = nextId('ses')
@@ -85,6 +94,8 @@ export function sessionWith(
     attemptIds: attempts.map((a) => a.id),
   }
   if (session.mode === 'quiz') session.timedOut = opts.timedOut ?? false
+  if (opts.bonusRedeemed) session.bonusRedeemed = true
+  if (opts.marks) session.marks = opts.marks
   return { session, attempts }
 }
 

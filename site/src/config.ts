@@ -42,4 +42,5 @@ export const STORAGE_KEYS = {
   videoRate: 'tangent.video.rate',
   videoCaptions: 'tangent.video.captions',
   videoVolume: 'tangent.video.volume',
+  videoQuality: 'tangent.video.quality',
 } as const
