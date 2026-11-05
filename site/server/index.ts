@@ -178,9 +178,13 @@ function main(): void {
   }
   const distDir = envPath('DIST_DIR', defaultPaths.distDir)
 
-  const port = Number(process.env.API_PORT ?? process.env.PORT ?? 8787)
+  // PORT is the public port: in production this server is the whole site, so it
+  // may take PORT (hosting platforms set it). In dev, PORT belongs to Vite (which
+  // proxies /api and /media here), so the API keeps to API_PORT / 8787.
+  const portSetting = prod ? (process.env.API_PORT ?? process.env.PORT) : process.env.API_PORT
+  const port = Number(portSetting ?? 8787)
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    console.error(`[tangent] invalid port: ${process.env.API_PORT ?? process.env.PORT}`)
+    console.error(`[tangent] invalid port: ${portSetting}`)
     process.exit(1)
   }
   if (prod && !existsSync(join(distDir, 'index.html'))) {
