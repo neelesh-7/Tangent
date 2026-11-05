@@ -25,3 +25,6 @@ __pycache__/
 # third-party materials / screenshots used only for research (not ours to publish)
 docs/curriculum/raw/
 docs/research/img/
+
+# GitHub Pages build + its own git repo (published to neelesh-7.github.io)
+deploy/

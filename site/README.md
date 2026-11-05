@@ -28,6 +28,19 @@ npm run lint       # oxlint
 Run the two halves separately with `npm run dev:web` / `npm run dev:api`. Set `API_PORT` to move
 the API; the Vite proxy follows it.
 
+## Preview on GitHub Pages
+
+```sh
+node scripts/deploy-pages.mjs --push   # build the static preview and publish it to https://<you>.github.io
+```
+
+The static build (`VITE_STATIC_SITE=1`) has no server, so the optional accounts/sync and "Report a
+mistake" are switched off and every lesson plays its 720p file; progress still saves in the
+browser. It reads the lesson videos from `../deploy/web-videos/<id>-720p.mp4` (each must stay
+under GitHub's 100 MB file limit), publishes only the built site and media (no source code), and
+keeps the preview out of search engines (`noindex` + `robots.txt`). Without `--push` it only
+stages the site in `../deploy/site`.
+
 ## Layout
 
 | Path | What |
