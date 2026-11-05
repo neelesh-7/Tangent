@@ -1,6 +1,7 @@
 import { useId, type ReactNode, type Ref } from 'react'
 import { Link } from 'react-router-dom'
 import type { PartResult, Problem, ProblemPart, ProblemResult } from '../../engine/types'
+import { FEATURES } from '../../config'
 import { getSkill, lessonPath } from '../../content/index'
 import { ReportButton } from '../feedback/ReportButton'
 import { MathText } from '../math/MathText'
@@ -258,7 +259,7 @@ export function FeedbackPanel({
 
       {problem.video ? <RewatchLink video={problem.video} /> : null}
 
-      {variant === 'practice' ? (
+      {variant === 'practice' && FEATURES.reports ? (
         <div className="border-t border-line/70 pt-2">
           <ReportButton
             variant="link"
