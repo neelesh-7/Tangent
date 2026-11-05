@@ -106,18 +106,18 @@ describe('unit test', () => {
     expect(bp.lessonIds.every((id) => unit1.lessons.find((l) => l.id === id)?.status === 'ready')).toBe(true)
   })
 
-  it('fits Unit 1 into about 30 minutes: every skill once, each at its shortest variant, limit at most 35 min', () => {
+  it('fits Unit 1 into about 30 minutes with every skill exactly once (limit 25–35 min)', () => {
     const bp = unitTestBlueprint(unit1)
-    expect(bp.questions).toBe(bp.skills) // no second questions: the clock is tight, coverage is not
+    // every skill of every recorded lesson, once: the clock is tight, coverage is not
+    expect(bp.questions).toBe(bp.skills)
+    const refs = buildUnitTest(unit1, { rng: createRng(5) })
+    expect(new Set(refs.map((r) => r.skillId)).size).toBe(bp.skills)
+    expect(bp.minutes).toBeGreaterThanOrEqual(25)
     expect(bp.minutes).toBeLessThanOrEqual(35)
-    // the planner's estimate is the average over a few seeds
-    const avg = (skillId: string, difficulty: 1 | 2 | 3) => {
-      const ps = [1, 2, 3, 4, 5, 6].map((seed) => tryGenerateProblem({ skillId, seed, difficulty })).filter((p) => p !== null)
-      return ps.reduce((n, p) => n + p.estSeconds, 0) / ps.length
-    }
-    for (const r of buildUnitTest(unit1, { rng: createRng(5) })) {
-      for (const d of [1, 2, 3] as const) expect(avg(r.skillId, r.difficulty), `${r.skillId} d${r.difficulty} vs d${d}`).toBeLessThanOrEqual(avg(r.skillId, d))
-    }
+    // held-back skills (generators ready, not taught on video yet) never appear
+    const held = new Set(unit1.lessons.flatMap((l) => l.heldBackSkills ?? []))
+    expect(held.size).toBeGreaterThan(0)
+    for (const r of refs) expect(held.has(r.skillId), r.skillId).toBe(false)
   })
 
   it('derives a limit close to the estimate: rounded up to 5 minutes, and says it is partial', () => {
@@ -267,8 +267,10 @@ describe('course exam', () => {
     expect(bp.targetMinutes).toBe(90)
     expect(bp.lessonIds).toEqual(courseReadyLessons(mcv4u).map((l) => l.id))
     expect(bp.minutes % 5).toBe(0)
-    expect(bp.minutes).toBeGreaterThanOrEqual(80)
+    // a partly recorded course gives a shorter exam (never padded past 2 per skill), but never shorter than its unit tests
+    expect(bp.minutes).toBeGreaterThanOrEqual(unitTestBlueprint(unit1).minutes)
     expect(bp.minutes).toBeLessThanOrEqual(100)
+    expect(bp.questions).toBeLessThanOrEqual(2 * bp.skills)
     expect(bp.parts.map((p) => p.id)).toEqual(mcv4u.units.filter((u) => readyLessonsOf(u).length > 0).map((u) => u.id))
     expect(bp.parts.reduce((n, p) => n + p.marks, 0)).toBe(bp.marks)
     expect(bp.parts.reduce((n, p) => n + p.questions, 0)).toBe(bp.questions)

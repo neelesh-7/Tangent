@@ -320,9 +320,12 @@ describe('quotient-rule lesson', () => {
   const expand = (items: { skillId: string; count: number; difficulty?: Difficulty }[]) =>
     items.flatMap((it) => (it.difficulty ? Array.from({ length: it.count }, () => it.difficulty as Difficulty) : ramp(it.count)).map((d) => ({ skillId: it.skillId, d })))
 
-  it('lists every skill, and only its own', () => {
-    expect(new Set(lesson.skills)).toEqual(skillIds)
-    for (const it of lesson.practice?.items ?? []) expect(skillIds.has(it.skillId), it.skillId).toBe(true)
+  it('lists every skill (or holds it back until a video teaches it), and only its own', () => {
+    expect(new Set([...lesson.skills, ...(lesson.heldBackSkills ?? [])])).toEqual(skillIds)
+    for (const it of lesson.practice?.items ?? []) {
+      expect(skillIds.has(it.skillId), it.skillId).toBe(true)
+      expect(lesson.heldBackSkills ?? [], `practice never uses held-back ${it.skillId}`).not.toContain(it.skillId)
+    }
   }, 120_000)
 
   it('practice is about 20 minutes, uses every skill and reaches difficulty 3', () => {
@@ -330,7 +333,7 @@ describe('quotient-rule lesson', () => {
     const minutes = slots.reduce((s, x) => s + est(x.skillId, x.d), 0) / 60
     expect(minutes).toBeGreaterThanOrEqual(18)
     expect(minutes).toBeLessThanOrEqual(22)
-    expect(new Set(slots.map((s) => s.skillId))).toEqual(skillIds)
+    expect(new Set(slots.map((s) => s.skillId))).toEqual(new Set(lesson.skills))
     expect(slots.some((s) => s.d === 3)).toBe(true)
   }, 120_000)
 

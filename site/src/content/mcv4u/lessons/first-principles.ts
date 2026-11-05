@@ -19,6 +19,8 @@ const SKILL = {
   fxh: 'mcv4u.first-principles.fxh',
   poly: 'mcv4u.first-principles.poly-derivative',
   root: 'mcv4u.first-principles.root-derivative',
+  // Held back: evaluating f'(a) isn't done in this video (the class teaches it in
+  // "Equations of Tangents", not recorded yet). Re-add it to `skills`/`practice` then.
   slope: 'mcv4u.first-principles.slope-at-point',
   error: 'mcv4u.first-principles.error-analysis',
   notation: 'mcv4u.first-principles.notation',
@@ -347,22 +349,23 @@ export const firstPrinciples: Lesson = {
     '**Square roots**',
     "A root doesn't split: $\\sqrt{2x + 2h - 1} \\neq \\sqrt{2x} + \\sqrt{2h} - \\sqrt{1}$. Multiply by the conjugate: keep the same two terms, change the sign in the middle, and put the same thing on top and bottom. The top becomes first squared minus second squared; keep the bottom as $h(\\ldots)$, cancel the $h$, then plug in $h = 0$. Two of the same root: $\\sqrt{2x - 1} + \\sqrt{2x - 1} = 2\\sqrt{2x - 1}$.",
   ].join('\n'),
-  skills: [SKILL.fxh, SKILL.poly, SKILL.root, SKILL.slope, SKILL.error, SKILL.notation],
+  skills: [SKILL.fxh, SKILL.poly, SKILL.root, SKILL.error, SKILL.notation],
+  heldBackSkills: [SKILL.slope],
   practice: {
     targetMinutes: 20,
     // ≈ 20 min for an average student (seconds): two f(x+h) warm-ups 60 + 60, then the
     // full polynomial method 180, notation 60, error analysis ≈ 175 (130–270: it depends
-    // on how much of the work has to be redone from the wrong line), slope 200 (the full
-    // method again, then f'(a)), the polynomial method once more on a three-term f (210),
-    // and the conjugate question last, 240. The two f(x+h) items are listed separately so
-    // they come first, back to back, instead of one dropping in after the slope question.
+    // on how much of the work has to be redone from the wrong line), a first conjugate
+    // question, the polynomial method once more on a three-term f (210), and a harder
+    // conjugate question last — the video's two examples, twice each. The two f(x+h) items
+    // are listed separately so they come first, back to back.
     items: [
       { skillId: SKILL.fxh, count: 1, difficulty: 1 },
       { skillId: SKILL.fxh, count: 1, difficulty: 1 },
       { skillId: SKILL.poly, count: 1, difficulty: 1 },
       { skillId: SKILL.notation, count: 1, difficulty: 1 },
       { skillId: SKILL.error, count: 1, difficulty: 1 },
-      { skillId: SKILL.slope, count: 1, difficulty: 1 },
+      { skillId: SKILL.root, count: 1, difficulty: 1 },
       { skillId: SKILL.poly, count: 1, difficulty: 2 },
       { skillId: SKILL.root, count: 1, difficulty: 2 },
     ],

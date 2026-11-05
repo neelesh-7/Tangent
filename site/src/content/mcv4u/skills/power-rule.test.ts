@@ -549,10 +549,12 @@ describe('power-rule skills: problem metadata', () => {
     }
   })
 
-  it('every skill is used by the lesson', () => {
+  it('every skill is used by the lesson, or deliberately held back until a video teaches it', () => {
     const ids = powerRuleSkills.map((s) => s.id)
-    expect([...lesson.skills].sort()).toEqual([...ids].sort())
-    for (const id of ids) expect(lesson.practice?.items.some((i) => i.skillId === id), `practice uses ${id}`).toBe(true)
+    const held = lesson.heldBackSkills ?? []
+    expect([...lesson.skills, ...held].sort()).toEqual([...ids].sort())
+    for (const id of lesson.skills) expect(lesson.practice?.items.some((i) => i.skillId === id), `practice uses ${id}`).toBe(true)
+    for (const id of held) expect(lesson.practice?.items.some((i) => i.skillId === id), `practice never uses held-back ${id}`).toBe(false)
   })
 })
 

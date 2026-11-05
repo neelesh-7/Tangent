@@ -299,8 +299,11 @@ export const powerRule: Lesson = {
     'Watch the powers: $-2 - 1 = -3$, $\\frac{1}{2} - 1 = -\\frac{1}{2}$, $-\\frac{2}{3} - 1 = -\\frac{5}{3}$. Keep the negative!',
     'Negative exponents are a full answer. If you want (or the test asks), rewrite back: $-12x^{-3} = -\\frac{12}{x^{3}}$ and $\\frac{3}{2}x^{-\\frac{1}{2}} = \\frac{3}{2\\sqrt{x}}$.',
   ].join('\n\n'),
-  skills: [S.basicPolynomial, S.negativeExponents, S.roots, S.mixed, S.derivativeAtPoint, S.errorAnalysis, S.notation],
-  // ≈ 20.75 min for an average student (sum of estSeconds = 1245 s), easy → hard
+  // S.derivativeAtPoint is held back: evaluating f'(a) isn't done in this video (the class
+  // teaches it in "Equations of Tangents", not recorded yet). Re-add it here and below then.
+  skills: [S.basicPolynomial, S.negativeExponents, S.roots, S.mixed, S.errorAnalysis, S.notation],
+  heldBackSkills: [S.derivativeAtPoint],
+  // ≈ 20 min for an average student, easy → hard (scripts/measure-assessments.ts)
   practice: {
     targetMinutes: 20,
     items: [
@@ -312,12 +315,13 @@ export const powerRule: Lesson = {
       { skillId: S.negativeExponents, count: 1, difficulty: 2 },
       { skillId: S.roots, count: 1, difficulty: 1 },
       { skillId: S.roots, count: 1, difficulty: 2 },
-      { skillId: S.derivativeAtPoint, count: 1, difficulty: 1 },
+      // Example 3's kind once more, with more terms
+      { skillId: S.negativeExponents, count: 1, difficulty: 3 },
       // Example 5's kind twice (rewrite a power of a power and a cube root first), easier one first
       { skillId: S.mixed, count: 1, difficulty: 1 },
       { skillId: S.mixed, count: 1, difficulty: 2 },
       { skillId: S.errorAnalysis, count: 1, difficulty: 2 },
-      { skillId: S.derivativeAtPoint, count: 1, difficulty: 2 },
+      { skillId: S.errorAnalysis, count: 1, difficulty: 3 },
       // last: g'(x) written back in radical form, the way he finishes Example 4
       { skillId: S.roots, count: 1, difficulty: 3 },
     ],

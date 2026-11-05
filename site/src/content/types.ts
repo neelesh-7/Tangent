@@ -62,6 +62,12 @@ export interface Lesson {
   /** short "key ideas" notes under the video (markdown with $latex$) */
   notes?: string
   skills: string[]
+  /**
+   * Skills whose generators exist but that this lesson's video doesn't teach yet
+   * (e.g. evaluating f′(a), taught in "Equations of Tangents"). Never shown, practised
+   * or tested until a video covers them — then move them into `skills`.
+   */
+  heldBackSkills?: string[]
   practice?: PracticeSpec
   // (No lesson quiz: owner decision. Practice leads to the unit test and the course exam.)
   /** beyond the 2007 Ontario MCV4U expectations but taught and tested by the class — show an "Extension" tag */

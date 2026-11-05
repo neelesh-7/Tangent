@@ -253,8 +253,11 @@ export const quotientRule: Lesson = {
     "**Example:** $h(x) = \\dfrac{2x + 1}{x^{2} - 3}$ gives $h'(x) = \\dfrac{-2x^{2} - 2x - 6}{(x^{2} - 3)^{2}} = \\dfrac{-2(x^{2} + x + 3)}{(x^{2} - 3)^{2}}$.",
     "*Tips from us (not from the video):* order matters on top. $f'g$ comes first; writing $fg' - f'g$ flips the sign of your answer. And $\\left(\\dfrac{f}{g}\\right)'$ is **not** $\\dfrac{f'}{g'}$. You don't need to expand the bottom. Any equivalent answer is marked correct, factored or not.",
   ].join('\n\n'),
-  skills: [SKILL.linearOverQuadratic, SKILL.differentiate, SKILL.derivativeAtPoint, SKILL.errorAnalysis, SKILL.simplify, SKILL.notation],
-  // ≈ 19.2 min: 170 + 70 + 180 + 110 + 200 + 200 + 220 s (easy → hard; the session builder orders by difficulty).
+  // SKILL.derivativeAtPoint is held back: evaluating h'(a) isn't done in this video (the class
+  // teaches it in "Equations of Tangents", not recorded yet). Re-add it here and below then.
+  skills: [SKILL.linearOverQuadratic, SKILL.differentiate, SKILL.errorAnalysis, SKILL.simplify, SKILL.notation],
+  heldBackSkills: [SKILL.derivativeAtPoint],
+  // ≈ 20 min (easy → hard; the session builder orders by difficulty — scripts/measure-assessments.ts).
   // One problem per slot, so a set mixes linear and quadratic tops and bottoms and ends on a
   // difficulty-3 quotient (quadratic or cubic over quadratic).
   practice: {
@@ -265,9 +268,9 @@ export const quotientRule: Lesson = {
       { skillId: SKILL.linearOverQuadratic, count: 1, difficulty: 2 },
       { skillId: SKILL.notation, count: 1, difficulty: 1 },
       { skillId: SKILL.differentiate, count: 1, difficulty: 2 },
+      { skillId: SKILL.differentiate, count: 1, difficulty: 2 },
       { skillId: SKILL.simplify, count: 1, difficulty: 2 },
       { skillId: SKILL.errorAnalysis, count: 1, difficulty: 2 },
-      { skillId: SKILL.derivativeAtPoint, count: 1, difficulty: 2 },
       { skillId: SKILL.differentiate, count: 1, difficulty: 3 },
     ],
   },
