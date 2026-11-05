@@ -1,5 +1,8 @@
 # Tangent: Test & Quiz Format (MCV4U Units 1–5.5)
 
+> **OWNER DECISION (overrides this document):** no lesson quizzes. Unit tests are ~30 minutes and the course exam ~1 h 30 min (one sitting, no pause). Coverage beats the clock: every kind of question taught must appear, so the time may run a bit over or under. Ignore the 75-minute and lesson-quiz recommendations below.
+
+
 This page covers two things:
 - how the class's unit tests are built (from the marked copies in the Drive), and
 - the structure we recommend for Tangent's timed unit tests and lesson quizzes.
