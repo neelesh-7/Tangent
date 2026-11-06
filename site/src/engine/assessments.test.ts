@@ -268,9 +268,11 @@ describe('course exam', () => {
     expect(bp.targetMinutes).toBe(90)
     expect(bp.lessonIds).toEqual(courseReadyLessons(mcv4u).map((l) => l.id))
     expect(bp.minutes % 5).toBe(0)
-    // a partly recorded course gives a shorter exam (never padded past 2 per skill), but never shorter than its unit tests
+    // never padded past 2 per skill, and never shorter than its unit tests. Coverage beats the clock
+    // (owner: every kind of question appears), so with 3 units it runs past the 90-min target; the
+    // 120-min ceiling flags the point where the owner should decide whether to sample per lesson instead
     expect(bp.minutes).toBeGreaterThanOrEqual(unitTestBlueprint(unit1).minutes)
-    expect(bp.minutes).toBeLessThanOrEqual(100)
+    expect(bp.minutes).toBeLessThanOrEqual(120)
     expect(bp.questions).toBeLessThanOrEqual(2 * bp.skills)
     expect(bp.parts.map((p) => p.id)).toEqual(mcv4u.units.filter((u) => readyLessonsOf(u).length > 0).map((u) => u.id))
     expect(bp.parts.reduce((n, p) => n + p.marks, 0)).toBe(bp.marks)
