@@ -18,6 +18,13 @@
  * Only power-rule derivatives appear (no chain rule yet). Answers are checked by
  * numeric equivalence, so any equivalent form (expanded, factored, product-rule route)
  * is accepted. Every polynomial here has integer coefficients, high power -> low.
+ *
+ * Worksheets (docs/curriculum/unit-1-derivatives.md, Day 6, and the Unit 1 tests): the
+ * quotients look like the handout's (linear over x² + c, a quadratic over x³ + c, a quadratic
+ * with no constant over a line, a single power over ax² + b), the stems use its wording
+ * ("Differentiate h(x) = …", "Determine y′ given y = …"), and its own quotients are never
+ * asked (`isWorksheetQuotient`). Tangents, horizontal tangents, x⁴/g(x) and the proof wait
+ * for their videos.
  */
 import { choiceShuffle, Fraction, gcd, generateUntil, intExcept, joinTerms, num, poly, polyEvalExact, substitute, term, type Term } from '../../../engine/fmt'
 import { difficultyOf, expressionAnswer, makeProblem, misconception, numericAnswer, type MisconceptionInfo } from '../../../engine/author'
@@ -214,7 +221,8 @@ const fgpLatex = (w: Work): string => `${br(w.f)}${br(w.gp)}`
 
 const hLatex = (w: Work): string => `\\dfrac{${P(w.f)}}{${P(w.g)}}`
 const substitutionTop = (w: Work): string => `${fpgLatex(w)} - ${fgpLatex(w)}`
-const substitutionLine = (w: Work): string => `h'(x) = \\frac{${substitutionTop(w)}}{${sq(w.g)}}`
+/** `prime` is the derivative's name: "h'(x)" (his example), or "y'" for "Determine y′ given y = …" (Day 6 #2). */
+const substitutionLine = (w: Work, prime = "h'(x)"): string => `${prime} = \\frac{${substitutionTop(w)}}{${sq(w.g)}}`
 const expandTop = (w: Work): string => `${P(w.A)} - ${br(w.B)}`
 const negativeTop = (w: Work): string => joinTerms([...termLatexes(w.A), ...termLatexes(pscale(w.B, -1))])
 const over = (top: string, w: Work): string => `\\frac{${top}}{${sq(w.g)}}`
@@ -263,7 +271,8 @@ function wrongRats(w: Work): Record<QuotientMistake, Rat | null> {
       sympy: `(${sym(w.N)})/${symSq(w.gp)}`,
     },
     'quotient-of-derivatives': { num: w.fp, den: w.gp, latex: fracLatex(w.fp, w.gp), sympy: `(${sym(w.fp)})/(${sym(w.gp)})` },
-    'negative-not-distributed': top(negNot),
+    // with one term in the bracket (a single power on top) there is nothing to miss
+    'negative-not-distributed': termCount(w.B) >= 2 ? top(negNot) : null,
     'constant-not-zero': kept ? top(kept) : null,
   }
 }
@@ -323,10 +332,10 @@ const primesStep = (w: Work): SolutionStep => ({
   math: `f'(x) = ${P(w.fp)} \\qquad g'(x) = ${P(w.gp)}`,
 })
 
-const plugInStep = (w: Work): SolutionStep => ({
+const plugInStep = (w: Work, prime = "h'(x)"): SolutionStep => ({
   text:
     "Plug them into the quotient rule $\\left(\\frac{f}{g}\\right)' = \\frac{f'g - fg'}{g^{2}}$: $f'(x)$ times $g(x)$, minus $f(x)$ times $g'(x)$, all divided by $g(x)$ squared (not $g'(x)$). Keep each product in brackets.",
-  math: substitutionLine(w),
+  math: substitutionLine(w, prime),
 })
 
 /** "this $2x^{2}$ and this $-4x^{2}$ give $-2x^{2}$" for every power that appears on both sides. */
@@ -347,9 +356,9 @@ function likeTermsText(w: Work): string {
 }
 
 /** Steps from "plug in" to the end (expand, apply the negative, collect, optional factor). */
-function simplifySteps(w: Work, from: 'plug-in' | 'expand' | 'negative' = 'plug-in'): SolutionStep[] {
+function simplifySteps(w: Work, from: 'plug-in' | 'expand' | 'negative' = 'plug-in', prime = "h'(x)"): SolutionStep[] {
   const steps: SolutionStep[] = []
-  if (from === 'plug-in') steps.push(plugInStep(w))
+  if (from === 'plug-in') steps.push(plugInStep(w, prime))
   if (from === 'plug-in' || from === 'expand') {
     steps.push({
       text: `Expand the top a little bit: $${fpgLatex(w)} = ${P(w.A)}$ and $${fgpLatex(w)} = ${P(w.B)}$. Keep the product we're subtracting in brackets for now.`,
@@ -374,7 +383,7 @@ function simplifySteps(w: Work, from: 'plug-in' | 'expand' | 'negative' = 'plug-
   return steps
 }
 
-const fullSteps = (w: Work): SolutionStep[] => [identifyStep(w), primesStep(w), ...simplifySteps(w)]
+const fullSteps = (w: Work, prime = "h'(x)"): SolutionStep[] => [identifyStep(w), primesStep(w), ...simplifySteps(w, 'plug-in', prime)]
 
 /** The class ends every solution with a "∴" line: the last line of a part, restated with its left side. */
 function concluded(steps: SolutionStep[], lhs = "h'(x)"): SolutionStep[] {
@@ -463,7 +472,12 @@ function quotientInfo(id: QuotientMistake, w: Work, constWhich: 'f' | 'g' | 'bot
 // Families of quotients (power-rule derivatives only)
 // ---------------------------------------------------------------------------
 
-type Family = 'lin-lin' | 'lin-quad' | 'lin-pquad' | 'lin-fullquad' | 'quad-lin' | 'quad-quad' | 'cubic-quad'
+/**
+ * The families follow the class's Day 6 handout and Unit 1 tests: (3x − 4)/(x² + 5) is
+ * 'lin-quad', (x² + 2x − 3)/(x³ + 1) is 'quad-cubic', (x² + 5x)/(3x − 2) is 'quad-lin' with no
+ * constant on top, and −x⁴/(2x² + 1) is 'mono-quad'. Each is solved with his steps.
+ */
+type Family = 'lin-lin' | 'lin-quad' | 'lin-pquad' | 'lin-fullquad' | 'quad-lin' | 'quad-quad' | 'cubic-quad' | 'quad-cubic' | 'mono-quad'
 
 /** Leading coefficient of a linear top: never ±1, so f' is a real number to carry (like his 2). */
 const linLead = (rng: Rng): number => rng.pick([2, 2, 3, 3, 4, 5, -2, -3])
@@ -479,11 +493,18 @@ function makeFamily(rng: Rng, fam: Family): { f: Poly; g: Poly } {
     case 'lin-fullquad':
       return { f: [linLead(rng), rng.nonZeroInt(-9, 9)], g: [1, rng.nonZeroInt(-6, 6), rng.nonZeroInt(-9, 9)] }
     case 'quad-lin':
-      return { f: [rng.pick([1, 1, 2, 3, -1, -2]), rng.int(-6, 6), rng.nonZeroInt(-9, 9)], g: [rng.pick([1, 2, 3]), rng.nonZeroInt(-9, 9)] }
+      // sometimes no constant on top, like the test's (x² + 5x)/(3x − 2)
+      return { f: [rng.pick([1, 1, 2, 3, -1, -2]), rng.int(-6, 6), rng.bool(0.3) ? 0 : rng.nonZeroInt(-9, 9)], g: [rng.pick([1, 2, 3]), rng.nonZeroInt(-9, 9)] }
     case 'quad-quad':
       return { f: [rng.pick([1, 2, 3, -1, -2]), rng.nonZeroInt(-6, 6), rng.int(-9, 9)], g: [1, 0, rng.nonZeroInt(-9, 9)] }
     case 'cubic-quad':
       return { f: [rng.pick([1, 2, -1]), 0, 0, rng.nonZeroInt(-9, 9)], g: [1, 0, rng.nonZeroInt(-6, 6)] }
+    case 'quad-cubic':
+      // Day 6 #2: a full quadratic over x³ + c
+      return { f: [rng.pick([1, 1, 2, -1]), rng.nonZeroInt(-5, 5), rng.nonZeroInt(-6, 6)], g: [1, 0, 0, rng.nonZeroInt(-8, 8)] }
+    case 'mono-quad':
+      // a single power of x over ax² + b, like −x⁴/(2x² + 1)
+      return { f: [rng.pick([1, -1]), ...new Array<number>(rng.pick([3, 4])).fill(0)], g: [rng.pick([1, 2, 3]), 0, rng.nonZeroInt(-9, 9)] }
   }
 }
 
@@ -491,17 +512,38 @@ function makeFamily(rng: Rng, fam: Family): { f: Poly; g: Poly } {
 const isVideoExample = (w: Work): boolean => pequal(w.f, [2, 1]) && pequal(w.g, [1, 0, -3])
 
 /**
- * Shared "nice numbers" filter: f, g coprime, at least two terms each, small coefficients,
- * and g with no repeated factor. A repeated factor (x^2 - 4x + 4 = (x - 2)^2) makes the top
- * share a factor with g^2, so the answer would not be in lowest terms. With g square-free and
- * coprime to f, N = f'g - fg' is nonzero at every root of g, so N/g^2 is in lowest terms.
+ * Quotients on the class's Day 6 handout and Unit 1 tests (and the quotients inside their
+ * chain-rule questions), never asked as they are.
  */
-function niceWork(w: Work, limit = 60): boolean {
-  if (termCount(w.f) < 2 || termCount(w.g) < 2) return false
+const WORKSHEET_QUOTIENTS: readonly { f: Poly; g: Poly }[] = [
+  { f: [3, -4], g: [1, 0, 5] }, // Day 6 #1
+  { f: [1, 2, -3], g: [1, 0, 0, 1] }, // Day 6 #2
+  { f: [1, 0, 2], g: [-2, 3] }, // Day 6 #4 (tangent)
+  { f: [1, 4, 3], g: [1, 4, 5] }, // Day 6 #5 (horizontal tangents)
+  { f: [3, 1], g: [2, -1] }, // test Q10b, inside the 4th power
+  { f: [1, 5, 0], g: [3, -2] }, // Set 3 test Q8b
+  { f: [-5, 1], g: [2, 0, 3] }, // Set 3 test Q11, inside the cube
+  { f: [-1, 0, 0, 0, 0], g: [2, 0, 1] }, // AP test Q14a
+  { f: [-1, 3], g: [5, 4] }, // AP test Q14c, inside the 10th power
+  { f: [1, 0, 0], g: [2, 1] }, // Set 1 test #3 Q1
+]
+/** True for a handout's quotient, also when the top and bottom are both negated. */
+export const isWorksheetQuotient = (f: Poly, g: Poly): boolean =>
+  WORKSHEET_QUOTIENTS.some((q) => (pequal(f, q.f) && pequal(g, q.g)) || (pequal(f, pscale(q.f, -1)) && pequal(g, pscale(q.g, -1))))
+
+/**
+ * Shared "nice numbers" filter: f, g coprime, at least two terms each (one on top only for
+ * the 'mono-quad' family), small coefficients, and g with no repeated factor. A repeated factor
+ * (x^2 - 4x + 4 = (x - 2)^2) makes the top share a factor with g^2, so the answer would not be
+ * in lowest terms. With g square-free and coprime to f, N = f'g - fg' is nonzero at every root
+ * of g, so N/g^2 is in lowest terms. Never his example or a handout's quotient.
+ */
+function niceWork(w: Work, limit = 60, monoTop = false): boolean {
+  if (termCount(w.f) < (monoTop ? 1 : 2) || termCount(w.g) < 2) return false
   // no "4x + 4" or "2x + 6": a common factor in the top or bottom would look like a different question
   if (content(w.f) !== 1 || content(w.g) !== 1) return false
   if (isZeroP(w.N) || !coprime(w.f, w.g) || !coprime(w.g, w.gp)) return false
-  if (isVideoExample(w)) return false
+  if (isVideoExample(w) || isWorksheetQuotient(w.f, w.g)) return false
   return maxAbs(w.A) <= limit && maxAbs(w.B) <= limit && maxAbs(w.N) <= limit
 }
 
@@ -513,6 +555,8 @@ const FALLBACK: Record<Family, { f: Poly; g: Poly }> = {
   'quad-lin': { f: [1, -3, 2], g: [2, 5] },
   'quad-quad': { f: [2, 3, -1], g: [1, 0, -4] },
   'cubic-quad': { f: [1, 0, 0, 4], g: [1, 0, 3] },
+  'quad-cubic': { f: [1, -3, 2], g: [1, 0, 0, -2] },
+  'mono-quad': { f: [1, 0, 0, 0], g: [2, 0, -3] },
 }
 
 const SAMPLE: [number, number] = [-3, 3]
@@ -677,7 +721,7 @@ function generateLoq(rng: Rng, opts: GenerateOptions): Problem {
   }
 
   return makeProblem(LOQ_ID, opts, {
-    stem: `Let $h(x) = ${hLatex(w)}$.`,
+    stem: `Differentiate $h(x) = ${hLatex(w)}$.`,
     parts: [partA, partB, partC],
     hint: QUOTIENT_HINT,
     video: videoFor(opts.targetMisconception, FROM_THE_START),
@@ -703,10 +747,15 @@ const linearOverQuadratic: Skill = {
 
 const DIFF_ID = 'mcv4u.quotient-rule.differentiate'
 
+/**
+ * Day 6 and the tests: a quadratic over a line (sometimes with no constant on top, like
+ * (x² + 5x)/(3x − 2)) at difficulty 2; a quadratic over x³ + c (Day 6 #2), a single power over
+ * ax² + b (like −x⁴/(2x² + 1)) and quadratic or cubic tops over x² + c at difficulty 3.
+ */
 function diffFamily(rng: Rng, d: Difficulty): Family {
   if (d === 1) return 'lin-lin'
   if (d === 2) return rng.pick(['quad-lin', 'quad-lin', 'lin-pquad'] as const)
-  return rng.pick(['quad-quad', 'quad-quad', 'cubic-quad', 'lin-fullquad'] as const)
+  return rng.pick(['quad-cubic', 'quad-cubic', 'mono-quad', 'quad-quad', 'cubic-quad'] as const)
 }
 
 /** Generate a quotient of the given family where every listed wrong answer is visible. */
@@ -719,7 +768,7 @@ function quotientInstance(rng: Rng, pick: () => Family, ids: readonly QuotientMi
       return work(q.f, q.g)
     },
     (c) => {
-      if (!niceWork(c, limit)) return false
+      if (!niceWork(c, limit, fam === 'mono-quad')) return false
       const wrong = wrongRats(c)
       const must = target && (ids as readonly string[]).includes(target) ? [wrong[target as QuotientMistake]] : []
       return distinctRats(
@@ -736,15 +785,18 @@ function generateDifferentiate(rng: Rng, opts: GenerateOptions): Problem {
   const d = difficultyOf(opts)
   const w = quotientInstance(rng, () => diffFamily(rng, d), QUOTIENT_MISTAKES, opts.targetMisconception)
   const correct = correctRat(w)
+  // the handout's two wordings: "Differentiate h(x) = …" (Day 6 #1) and "Determine y′ given y = …" (Day 6 #2)
+  const isY = rng.bool(0.5)
+  const prime = isY ? "y'" : "h'(x)"
   return makeProblem(DIFF_ID, opts, {
-    stem: `Use the quotient rule to differentiate $h(x) = ${hLatex(w)}$.`,
+    stem: isY ? `Determine $y'$ given $y = ${hLatex(w)}$.` : `Differentiate $h(x) = ${hLatex(w)}$.`,
     parts: [
       {
         id: 'a',
-        prompt: "Find $h'(x)$. Simplify the top; you can leave the bottom as $(g(x))^{2}$.",
-        answer: ratAnswer(correct),
-        misconceptions: quotientMisconceptions(w, QUOTIENT_MISTAKES),
-        steps: concluded(fullSteps(w)),
+        prompt: `Find $${prime}$. Simplify the top; you can leave the bottom as $(g(x))^{2}$.`,
+        answer: ratAnswer(correct, `${prime} =`),
+        misconceptions: quotientMisconceptions(w, QUOTIENT_MISTAKES, `${prime} =`),
+        steps: concluded(fullSteps(w, prime), prime),
       },
     ],
     hint: QUOTIENT_HINT,

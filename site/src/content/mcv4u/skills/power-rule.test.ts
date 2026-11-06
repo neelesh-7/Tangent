@@ -3,10 +3,11 @@
  * src/engine/skills.contract.test.ts):
  *  - problem.meta (SymPy syntax) is evaluated by a tiny parser here and must equal the
  *    part's answer numerically; converted to LaTeX it must be ACCEPTED by the engine checker;
- *  - meta.answer is the derivative of meta.f (central differences) and meta.rewritten is f;
- *  - multi-part problems are internally consistent: the correct rewrite choice equals f,
- *    every rewrite distractor differs from f, every "=" line in the worked solution equals
- *    the function / derivative it claims to (∴ lines included), f'(a) chains;
+ *  - the four worksheet-style skills ask three functions (meta f_a/answer_a, …): each part's
+ *    answer is the derivative of its function, the prompt shows that function, and every
+ *    "=" line in its worked solution equals the function / derivative it claims to (∴ lines
+ *    included); the stems use the handouts' wording; f'(a) chains;
+ *  - neither the video's board examples nor the handouts' functions are ever asked;
  *  - error analysis shows genuinely wrong work, notation choices match their meaning;
  *  - every final answer ends on a ∴ line with positive exponents (class convention);
  *  - the lesson's practice has the intended length, there is no lesson quiz, and
@@ -269,50 +270,66 @@ function stepsConsistent(p: Problem, part: ProblemPart, f: Fn, df: Fn, where: st
 // tests
 // ---------------------------------------------------------------------------
 
+/** The four worksheet-style skills: three parts, one function each (Day 3 #5 and #6, test Q5). */
+const WORKSHEET = [S.basicPolynomial, S.negativeExponents, S.roots, S.mixed]
+
+/** meta.f_<part> and meta.answer_<part> for every part of a worksheet-style problem. */
+function partMeta(p: Problem, part: ProblemPart, where: string): { f: Fn; df: Fn; answer: unknown } {
+  const meta = p.meta ?? {}
+  expect(String(meta.parts).split(','), `${where}: meta.parts`).toContain(part.id)
+  return { f: fnOf(meta[`f_${part.id}`]), df: fnOf(meta[`answer_${part.id}`]), answer: meta[`answer_${part.id}`] }
+}
+
 describe('power-rule skills: meta, checker and worked solutions agree', () => {
-  for (const id of [S.basicPolynomial, S.negativeExponents, S.roots, S.mixed]) {
-    it(`${id}: meta.answer = f'(x), accepted by the checker; rewrite = f`, () => {
+  for (const id of WORKSHEET) {
+    it(`${id}: three parts; each part's meta answer is f'(x) and is accepted by the checker`, () => {
       eachProblem(id, SEEDS, (p, where) => {
-        const meta = p.meta ?? {}
-        const f = fnOf(meta.f)
+        expect(p.parts.map((q) => q.id), where).toEqual(['a', 'b', 'c'])
         const pts = pointsFor(p)
-        sameFn(derivative(f), fnOf(meta.answer), pts, `${where}: meta.answer is the derivative of meta.f`, 1e-5)
-        if (meta.rewritten !== undefined) sameFn(f, fnOf(meta.rewritten), pts, `${where}: meta.rewritten = meta.f`)
-        metaAnswerMatches(p, where)
-        if (id !== S.basicPolynomial) {
-          // part (a): the correct rewrite equals f and every distractor does not
-          const a = partById(p, 'a')
-          expect(a.answer.kind, where).toBe('choice')
-          if (a.answer.kind !== 'choice') return
-          for (const c of a.answer.choices) {
-            const g = compiled(rhsOfLabel(c.label), `${where} choice ${c.id}`)
-            if (c.correct) sameFn(f, g, pts, `${where}: correct rewrite`, 1e-9)
-            else differentFn(f, g, pts, `${where}: distractor ${c.label}`)
-          }
+        for (const part of p.parts) {
+          const w = `${where} part ${part.id}`
+          const { f, df, answer } = partMeta(p, part, w)
+          sameFn(derivative(f), df, pts, `${w}: meta answer is the derivative of meta f`, 1e-5)
+          expect(part.answer.kind, w).toBe('expression')
+          const spec = part.answer as ExpressionAnswer
+          sameFn(df, compiled(spec.latex, w), pts, `${w}: meta answer vs part answer`)
+          const node = sym(answer)
+          expect(checkPart(part, { kind: 'expression', latex: symToLatex(node) }), `${w}: checker must accept ${symToLatex(node)}`).toEqual({ partId: part.id, correct: true })
+          // and the same machinery rejects a slightly different answer (the check is not vacuous)
+          expect(checkPart(part, { kind: 'expression', latex: `${symToLatex(node)} + \\frac{1}{2}` }).correct, `${w}: off-by-½ rejected`).toBe(false)
+          // the part asks about one function, written as the handout writes it: "f(x) = …"
+          expect(part.prompt, w).toMatch(/^\$([fgh]\(x\)|y) = .+\$$/)
+          sameFn(f, compiled(rhsOfLabel(part.prompt), w), pts, `${w}: prompt = meta f`)
         }
       })
     }, 120_000)
 
     it(`${id}: every line of the worked solution is equal to f or f'`, () => {
       eachProblem(id, STEP_SEEDS, (p, where) => {
-        const f = fnOf(p.meta?.f)
-        const df = fnOf(p.meta?.answer)
-        for (const part of p.parts) stepsConsistent(p, part, f, df, `${where} part ${part.id}`)
+        for (const part of p.parts) {
+          const { f, df } = partMeta(p, part, `${where} part ${part.id}`)
+          stepsConsistent(p, part, f, df, `${where} part ${part.id}`)
+        }
       })
     }, 120_000)
   }
 
-  it('radical-form answers (difficulty 3) have no negative exponents in the answer', () => {
-    for (const id of [S.roots, S.mixed]) {
+  it('the stems use the handouts’ wording, and answers asked with positive exponents have none', () => {
+    const stems: Record<string, RegExp> = {
+      [S.basicPolynomial]: /^Differentiate using the differentiation rules\.$/,
+      [S.negativeExponents]: /^Differentiate\. Write final answers with positive exponents\.$/,
+      [S.roots]: /^Differentiate\. Write final answers with positive exponents\.$/,
+      [S.mixed]: /^Differentiate, using the basic differentiation rules\. Simplify your answers\. Express final answers with positive exponents\.$/,
+    }
+    for (const id of WORKSHEET) {
       eachProblem(id, 60, (p, where) => {
-        const b = partById(p, 'b')
-        if (p.difficulty === 3) {
-          expect(b.answer.kind === 'expression' && !/\^\{-/.test(b.answer.latex), `${where}: radical answer`).toBe(true)
-          expect(b.prompt, where).toMatch(/radical form/)
+        expect(p.stem, where).toMatch(stems[id] as RegExp)
+        for (const part of p.parts) {
+          expect(part.answer.kind === 'expression' && !/\^\{-/.test(part.answer.latex), `${where} part ${part.id}: positive exponents in ${JSON.stringify(part.answer)}`).toBe(true)
         }
       })
     }
-  })
+  }, 120_000)
 
   it(`${S.derivativeAtPoint}: one part, the answer is f'(a), and no tangent line is asked for`, () => {
     eachProblem(S.derivativeAtPoint, SEEDS, (p, where) => {
@@ -409,7 +426,7 @@ describe('power-rule skills: meta, checker and worked solutions agree', () => {
   }, 120_000)
 })
 
-describe('power-rule skills: the video’s own board examples are never asked', () => {
+describe('power-rule skills: the video’s board examples and the handouts’ functions are never asked', () => {
   const key = (f: string) => f.split(' + ').map((t) => t.trim()).sort().join(' + ')
   const board = [
     '(1)*x**3 + (-1)*x**2 + (1)*x**1', // Example 1
@@ -418,18 +435,64 @@ describe('power-rule skills: the video’s own board examples are never asked', 
     '(3)*sqrt(x) + (2)/sqrt(x)', // Example 4
     '(9)*(x**4)**3 + (9)/root(x**2, 3) + (13)', // Example 5
   ].map(key)
+  /** Day 3 #1, #2, #5, #6, the Day 1 homework, unit test Q5 and the other years' Q5/Q4, as numbers at sample points. */
+  const handout: [string, Fn][] = [
+    ['3', () => 3],
+    ['-1', () => -1],
+    ['2/3', () => 2 / 3],
+    ['11', () => 11],
+    ['x^2', (x) => x ** 2],
+    ['x^3', (x) => x ** 3],
+    ['x^4', (x) => x ** 4],
+    ['x^24', (x) => x ** 24],
+    ['5x^2', (x) => 5 * x ** 2],
+    ['4x^3 - x + 9', (x) => 4 * x ** 3 - x + 9],
+    ['5x^3 - 3x^2 + 7x + 8', (x) => 5 * x ** 3 - 3 * x ** 2 + 7 * x + 8],
+    ['x^2 - 4', (x) => x ** 2 - 4],
+    ['x^2 + 3x - 1', (x) => x ** 2 + 3 * x - 1],
+    ['3x^2 - 2x + 1', (x) => 3 * x ** 2 - 2 * x + 1],
+    ['2x - x^2', (x) => 2 * x - x ** 2],
+    ['2x^-3 + 8x - 7', (x) => 2 * x ** -3 + 8 * x - 7],
+    ['8 4th-root(x)', (x) => 8 * x ** 0.25],
+    ['sqrt(x^3)', (x) => x ** 1.5],
+    ['1/x', (x) => 1 / x],
+    ['7x^2 - 4 sqrt(x)', (x) => 7 * x ** 2 - 4 * Math.sqrt(x)],
+    ['4/x^3', (x) => 4 / x ** 3],
+    ['-4/sqrt(x)', (x) => -4 / Math.sqrt(x)],
+    ['(3x^5)^4', (x) => 81 * x ** 20],
+    ['(3x + 2)^2', (x) => (3 * x + 2) ** 2],
+    ['16x^-5/4', (x) => 16 * x ** -1.25],
+    ['-4 sqrt(19)', () => -4 * Math.sqrt(19)],
+    ['cbrt(x^8) - 5/x^4', (x) => Math.cbrt(x ** 8) - 5 / x ** 4],
+    ['sqrt(2)', () => Math.SQRT2],
+    ['3/x', (x) => 3 / x],
+    ['x/5 - 6/cbrt(x)', (x) => x / 5 - 6 / Math.cbrt(x)],
+    ['6 cbrt(x^2) + 8/x^3 - 4', (x) => 6 * Math.cbrt(x ** 2) + 8 / x ** 3 - 4],
+  ]
+  const PTS = [0.55, 0.8, 1.1, 1.35, 1.7, 1.95]
+  const functionsOf = (p: Problem): string[] => {
+    const meta = p.meta ?? {}
+    return meta.parts ? String(meta.parts).split(',').map((id) => String(meta[`f_${id}`])) : [String(meta.f ?? '')]
+  }
 
   it('in any term order, at any difficulty', () => {
     expect(isBoardExample([])).toBe(false)
+    const handoutValues = handout.map(([name, h]) => [name, PTS.map(h)] as const)
     for (const skill of powerRuleSkills) {
       for (const difficulty of DIFFICULTIES) {
         for (let seed = 1; seed <= 400; seed++) {
-          const f = String(generateWith(skill.id, seed, { difficulty }).meta?.f ?? '')
-          expect(board, `${skill.id} d=${difficulty} seed=${seed}`).not.toContain(key(f))
+          const p = generateWith(skill.id, seed, { difficulty })
+          for (const f of functionsOf(p)) {
+            const where = `${skill.id} d=${difficulty} seed=${seed}: ${f}`
+            expect(board, where).not.toContain(key(f))
+            const g = fnOf(f)
+            const values = PTS.map(g)
+            for (const [name, hv] of handoutValues) expect(values.every((v, i) => close(v, hv[i] as number, 1e-9)), `${where} is the handout's ${name}`).toBe(false)
+          }
         }
       }
     }
-  })
+  }, 120_000)
 })
 
 describe('power-rule skills: fidelity guards (verifier findings)', () => {
@@ -498,7 +561,7 @@ describe('power-rule skills: fidelity guards (verifier findings)', () => {
     }, 200)
   }, 120_000)
 
-  it(`${S.mixed}: every (x^p)^q pair is used, p·q at most 12`, () => {
+  it(`${S.mixed}: difficulty 3 has a power of a power, many (x^p)^q pairs, p·q at most 12 and never p + q`, () => {
     const used = new Set<string>()
     for (let seed = 1; seed <= 200; seed++) {
       const p = generateWith(S.mixed, seed, { difficulty: 3 })
@@ -506,16 +569,21 @@ describe('power-rule skills: fidelity guards (verifier findings)', () => {
       expect(m, String(p.meta?.f)).not.toBeNull()
       const [pp, qq] = [Number(m?.[1]), Number(m?.[2])]
       expect(pp * qq).toBeLessThanOrEqual(12)
+      expect(pp * qq).not.toBe(pp + qq)
       used.add(`${pp},${qq}`)
     }
-    expect(used.size).toBe(6)
-  })
+    expect(used.size).toBeGreaterThanOrEqual(8)
+  }, 120_000)
 
-  it(`${S.roots}: difficulty 1 rarely repeats`, () => {
-    const stems = new Set<string>()
-    for (let seed = 1; seed <= 120; seed++) stems.add(generateWith(S.roots, seed, { difficulty: 1 }).stem)
-    expect(stems.size).toBeGreaterThanOrEqual(95)
-  })
+  it('every skill rarely repeats a question', () => {
+    for (const id of WORKSHEET) {
+      for (const difficulty of DIFFICULTIES) {
+        const asked = new Set<string>()
+        for (let seed = 1; seed <= 120; seed++) asked.add(generateWith(id, seed, { difficulty }).parts.map((q) => q.prompt).join(' | '))
+        expect(asked.size, `${id} d=${difficulty}`).toBeGreaterThanOrEqual(110)
+      }
+    }
+  }, 120_000)
 })
 
 describe('power-rule skills: problem metadata', () => {

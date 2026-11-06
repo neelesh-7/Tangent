@@ -19,6 +19,12 @@
  * formula f'(x) = lim_{h→0} [f(x+h) − f(x)]/h (the class gives a mark for it, and it is
  * on his board before each example), and every part ends with a "∴ …" line.
  *
+ * Worksheets (docs/curriculum/unit-1-derivatives.md): the polynomials look like the class's
+ * Day 1 homework (leading coefficient ±1 allowed, y = 2x − x² order), the stem uses the unit
+ * test's wording ("Determine the derivative of … from first principles"), and the handouts'
+ * own functions are never asked (`isWorksheetPoly`). The test's rational question, 1/(x − 5),
+ * waits for a video: this one only does polynomials and square roots.
+ *
  * Misconceptions follow the research catalogue (FP-01…FP-09, SR-01…SR-08 in
  * reports/MCV4U curriculum misconceptions mastery.md); every wrong answer is
  * computed by actually making that mistake on the instance.
@@ -375,8 +381,11 @@ function expandSteps(w: PolyWork): SolutionStep[] {
   const bracketCoefs = p.filter((t) => t.n >= 2 && t.c !== 1).map((t) => `$${t.c}$`)
   if (powers.length > 0 && bracketCoefs.length > 0) {
     steps.push({ text: `Expand: ${andList(moves)}.`, math: `= ${expandLine(p)}` })
+    const onlyMinus = p.every((t) => t.n < 2 || t.c === 1 || t.c === -1)
     steps.push({
-      text: `Now expand the ${andList(bracketCoefs)} into ${bracketCoefs.length > 1 ? 'their brackets' : 'the bracket'}.`,
+      text: onlyMinus
+        ? 'Now apply the negative to every term in the bracket.'
+        : `Now expand the ${andList(bracketCoefs)} into ${bracketCoefs.length > 1 ? 'their brackets' : 'the bracket'}.`,
       math: `= ${monosLatex(w.fxh)}`,
     })
   } else {
@@ -431,22 +440,67 @@ function limitSteps(w: PolyWork): SolutionStep[] {
  * The shapes the video works: a quadratic (3x² − 5x) and a root (√(2x − 1)). Difficulty 3
  * stays on those shapes with harder numbers (`quad3hard`): a cubic would need the (x + h)³
  * expansion, which the video never shows.
+ *
+ * The quadratics follow the class's Day 1 homework, done by first principles and redone with
+ * the power rule on the Day 3 handout (x² − 4, t² + 3t − 1, 3x² − 2x + 1, y = 2x − x²): the
+ * leading coefficient can be ±1, and a negative square can come last (bx − ax²).
  */
 type PolyKind = 'quad2' | 'quadc' | 'quad3' | 'quad3hard'
 
-const lead = (rng: Rng, lo: number, hi: number, pNeg: number): number => rng.int(lo, hi) * (rng.bool(pNeg) ? -1 : 1)
+/** Leading coefficient: ±1 with probability `pOne` (as in x² − 4 or 2x − x²), else lo..hi; negative with probability `pNeg`. */
+const lead = (rng: Rng, lo: number, hi: number, pNeg: number, pOne = 0): number => (rng.bool(pOne) ? 1 : rng.int(lo, hi)) * (rng.bool(pNeg) ? -1 : 1)
+
+/** The same polynomial in any term order (2x − x² is −x² + 2x). */
+const polyKey = (p: Poly): string =>
+  p
+    .map((t) => `${t.c}x^${t.n}`)
+    .sort()
+    .join('+')
 
 /** The video's own example 1, kept out of practice and quizzes (students have just watched it). */
-const isVideoExample = (p: Poly): boolean =>
-  p.length === 2 && p[0]?.c === 3 && p[0].n === 2 && p[1]?.c === -5 && p[1].n === 1
+const VIDEO_POLY = polyKey([
+  { c: 3, n: 2 },
+  { c: -5, n: 1 },
+])
+const isVideoExample = (p: Poly): boolean => polyKey(p) === VIDEO_POLY
+
+/**
+ * Functions on the class's handouts and tests, never asked as they are: the Day 1 homework
+ * (x² − 4, t² + 3t − 1 with x, 3x² − 2x + 1, 2x − x²) and Day 3's x² and 5x².
+ * (Test Q4, 1/(x − 5), is a rational function: the video doesn't do those.)
+ */
+const WORKSHEET_TERMS: readonly (readonly [number, number])[][] = [
+  [
+    [1, 2],
+    [-4, 0],
+  ],
+  [
+    [1, 2],
+    [3, 1],
+    [-1, 0],
+  ],
+  [
+    [3, 2],
+    [-2, 1],
+    [1, 0],
+  ],
+  [
+    [2, 1],
+    [-1, 2],
+  ],
+  [[1, 2]],
+  [[5, 2]],
+]
+const WORKSHEET_POLYS = new Set(WORKSHEET_TERMS.map((ts) => polyKey(ts.map(([c, n]) => ({ c, n })))))
+export const isWorksheetPoly = (p: Poly): boolean => WORKSHEET_POLYS.has(polyKey(p))
 
 /**
  * No duplicate-looking terms: every coefficient size differs (so no "the 2 and the 2"),
  * and for a quadratic the 2a in 2axh differs from b (so 6xh and 6x don't sit side by side).
- * Never the video's example.
+ * Never the video's example or a handout's function.
  */
 function looksDistinct(p: Poly): boolean {
-  if (isVideoExample(p)) return false
+  if (isVideoExample(p) || isWorksheetPoly(p)) return false
   const sizes = p.map((t) => Math.abs(t.c))
   if (new Set(sizes).size !== sizes.length) return false
   const sq = p.find((t) => t.n === 2)
@@ -457,24 +511,25 @@ function looksDistinct(p: Poly): boolean {
 function genPoly(rng: Rng, kind: PolyKind): Poly {
   let p = rawPoly(rng, kind)
   for (let i = 0; i < 200 && !looksDistinct(p); i++) p = rawPoly(rng, kind)
-  return isVideoExample(p) ? POLY_FALLBACK[kind] : p
+  return isVideoExample(p) || isWorksheetPoly(p) ? POLY_FALLBACK[kind] : p
 }
 
 function rawPoly(rng: Rng, kind: PolyKind): Poly {
   switch (kind) {
-    case 'quad2':
-      return [
-        { c: lead(rng, 2, 6, 0.2), n: 2 },
-        { c: rng.int(2, 9) * rng.sign(), n: 1 },
-      ]
+    case 'quad2': {
+      const sq = { c: lead(rng, 2, 6, 0.3, 0.3), n: 2 }
+      const lin = { c: rng.int(2, 9) * rng.sign(), n: 1 }
+      // like the homework's y = 2x − x²: a negative square can come last
+      return sq.c < 0 && rng.bool(0.5) ? [lin, sq] : [sq, lin]
+    }
     case 'quadc':
       return [
-        { c: lead(rng, 2, 6, 0.2), n: 2 },
+        { c: lead(rng, 2, 6, 0.2, 0.35), n: 2 },
         { c: rng.nonZeroInt(-9, 9), n: 0 },
       ]
     case 'quad3':
       return [
-        { c: lead(rng, 2, 6, 0.35), n: 2 },
+        { c: lead(rng, 2, 6, 0.35, 0.3), n: 2 },
         { c: rng.int(2, 9) * rng.sign(), n: 1 },
         { c: rng.nonZeroInt(-9, 9), n: 0 },
       ]
@@ -613,10 +668,15 @@ function polyInfo(w: PolyWork, id: PolyMisconception, derivative = true): Miscon
       const t = (p.find((u) => u.n >= 2 && u.c !== 1) ?? sq) as PTerm
       const inner = monosLatex(expandPower(1, t.n))
       const wrong = monosLatex(expandPower(1, t.n).map((m, k) => (k === 0 ? { ...m, c: t.c } : m)))
-      return {
-        label: 'Multiplied the coefficient into only the first term of the bracket',
-        explanation: `Expand the $${t.c}$ into **every** term in the bracket: $${t.c}(${inner}) = ${monosLatex(expandPower(t.c, t.n))}$, not $${wrong}$.`,
-      }
+      return t.c === -1
+        ? {
+            label: 'Applied the negative to only the first term of the bracket',
+            explanation: `The negative goes on **every** term in the bracket: $-(${inner}) = ${monosLatex(expandPower(-1, t.n))}$, not $${wrong}$.`,
+          }
+        : {
+            label: 'Multiplied the coefficient into only the first term of the bracket',
+            explanation: `Expand the $${t.c}$ into **every** term in the bracket: $${t.c}(${inner}) = ${monosLatex(expandPower(t.c, t.n))}$, not $${wrong}$.`,
+          }
     }
     case 'f-plus-h':
       return {
@@ -820,11 +880,14 @@ interface PolyParts {
   c: Wrong[]
 }
 
+/** A squared term with a number in front other than 1 (where "multiplied only the first term" can happen). */
+const hasCoefSquare = (p: Poly): boolean => p.some((t) => t.n >= 2 && t.c !== 1)
+
 /** Wrong f'(x)'s: each slip carried through to the end (shared with the slope skill). */
 function derivWrongs(w: PolyWork, m: PolyMistakes, withFPlusH = true): Wrong[] {
   return [
     monoWrong('binomial-square', m.binomial.deriv),
-    monoWrong('coef-one-term', m.coefOne.deriv),
+    ...(hasCoefSquare(w.p) ? [monoWrong('coef-one-term', m.coefOne.deriv)] : []),
     ...(m.noBracketsLinear ? [monoWrong('fxh-no-brackets-linear', m.noBracketsLinear.deriv)] : []),
     monoWrong('h-squared-to-one', m.hToOne),
     monoWrong('partial-division', m.partial.deriv),
@@ -840,7 +903,7 @@ function polyPartWrongs(w: PolyWork): PolyParts {
     a: fxhWrongs(w, m),
     b: [
       monoWrong('binomial-square', m.binomial.dq),
-      monoWrong('coef-one-term', m.coefOne.dq),
+      ...(hasCoefSquare(w.p) ? [monoWrong('coef-one-term', m.coefOne.dq)] : []),
       ...(m.noBracketsLinear ? [monoWrong('fxh-no-brackets-linear', m.noBracketsLinear.dq)] : []),
       { id: 'negative-not-distributed', latex: m.negDq.latex, fn: m.negDq.fn },
       monoWrong('h-squared-to-one', m.hToOne),
@@ -903,7 +966,7 @@ function generatePolyDerivative(rng: Rng, opts: GenerateOptions): Problem {
   ]
 
   return makeProblem(ID.poly, opts, {
-    stem: `Use first principles to find $f'(x)$ for $f(x) = ${polyLatex(p)}$.`,
+    stem: `Determine the derivative of $f(x) = ${polyLatex(p)}$ from first principles.`,
     parts,
     hint: 'Find $f(x+h)$ first. Then plug it and $f(x)$ into the formula, and remember: negative $f(x)$ means the negative goes on every term.',
     video: video(polyVideo(opts.targetMisconception)),
@@ -1251,7 +1314,7 @@ function generateRootDerivative(rng: Rng, opts: GenerateOptions): Problem {
   const fLatex = cRoot(r.c, B)
 
   return makeProblem(ID.root, opts, {
-    stem: `Use first principles to find $f'(x)$ for $f(x) = ${fLatex}$.`,
+    stem: `Determine the derivative of $f(x) = ${fLatex}$ from first principles.`,
     parts: [
       {
         id: 'a',

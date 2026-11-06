@@ -149,14 +149,24 @@ describe('quotient-rule skills: meta agrees with the answers', () => {
     })
   }, 120_000)
 
-  it('differentiate: answer is h′ and the checker accepts it', () => {
+  it('differentiate: answer is h′ (or y′) and the checker accepts it; the stem uses the handout wording', () => {
+    const wordings = new Set<string>()
     forEachProblem('differentiate', (p, where) => {
       const m = p.meta ?? {}
       checkerAccepts(part(p, 'a'), String(m.answer), where)
       derivativeMatches(fn(m.answer), fn(m.num), fn(m.den), where)
       derivativeMatches(fn(m.fprime), fn(m.num), () => 1, `${where} f'`)
       derivativeMatches(fn(m.gprime), fn(m.den), () => 1, `${where} g'`)
+      // Day 6: "Differentiate h(x) = …" or "Determine y′ given y = …", and the solution names the same derivative
+      const y = p.stem.startsWith("Determine $y'$ given $y = ")
+      expect(y || p.stem.startsWith('Differentiate $h(x) = '), `${where}: ${p.stem}`).toBe(true)
+      wordings.add(y ? 'y' : 'h')
+      const a = part(p, 'a')
+      const prime = y ? "y'" : "h'(x)"
+      expect(a.answer.kind === 'expression' && a.answer.prefixLatex, where).toBe(`${prime} =`)
+      expect(a.steps[a.steps.length - 1]?.math ?? '', where).toMatch(new RegExp(`^\\\\therefore ${prime.replace(/[()]/g, '\\$&')} = `))
     })
+    expect([...wordings].sort()).toEqual(['h', 'y'])
   }, 120_000)
 
   it('tangent-slope (now "evaluate the derivative at a point"): one part, h′(a), and no tangent line', () => {
@@ -279,15 +289,35 @@ describe('quotient-rule skills: meta agrees with the answers', () => {
 })
 
 describe('quotient-rule skills: nice instances', () => {
-  /** Coefficients [a, b, c] of a polynomial of degree <= 2, or null when the degree is higher. */
-  function quadCoeffs(g: Fn): [number, number, number] | null {
-    const c = g(0)
-    const b = (g(1) - g(-1)) / 2
-    const a = (g(1) + g(-1)) / 2 - c
-    return close(g(2), 4 * a + 2 * b + c, 1e-12) && close(g(-3), 9 * a - 3 * b + c, 1e-12) ? [a, b, c] : null
+  /** Coefficients [a, b, c, d] (a x³ + b x² + c x + d) of a polynomial of degree <= 3, or null when the degree is higher. */
+  function cubicCoeffs(g: Fn): [number, number, number, number] | null {
+    // exact for integer coefficients: values at 0, ±1, 2
+    const d = g(0)
+    const even = (g(1) + g(-1)) / 2 - d // b
+    const odd = (g(1) - g(-1)) / 2 // a + c
+    const a = (g(2) - d - 4 * even - 2 * odd) / 6
+    const c = odd - a
+    const coeffs: [number, number, number, number] = [a, even, c, d]
+    const value = (x: number) => ((a * x + even) * x + c) * x + d
+    return [3, -3, 4, -2].every((x) => close(g(x), value(x), 1e-12)) ? coeffs : null
   }
 
-  it('every bottom is square-free (no repeated factor), and his worked example is never asked', () => {
+  /** The class's own quotients (Day 6 handout and the Unit 1 tests, also inside their chain-rule questions). */
+  const HANDOUT: [string, Fn][] = [
+    ['(3x − 4)/(x² + 5)', (x) => (3 * x - 4) / (x ** 2 + 5)],
+    ['(x² + 2x − 3)/(x³ + 1)', (x) => (x ** 2 + 2 * x - 3) / (x ** 3 + 1)],
+    ['(x² + 2)/(3 − 2x)', (x) => (x ** 2 + 2) / (3 - 2 * x)],
+    ['(x² + 4x + 3)/(x² + 4x + 5)', (x) => (x ** 2 + 4 * x + 3) / (x ** 2 + 4 * x + 5)],
+    ['(3x + 1)/(2x − 1)', (x) => (3 * x + 1) / (2 * x - 1)],
+    ['(x² + 5x)/(3x − 2)', (x) => (x ** 2 + 5 * x) / (3 * x - 2)],
+    ['(1 − 5x)/(3 + 2x²)', (x) => (1 - 5 * x) / (3 + 2 * x ** 2)],
+    ['−x⁴/(2x² + 1)', (x) => -(x ** 4) / (2 * x ** 2 + 1)],
+    ['(3 − x)/(4 + 5x)', (x) => (3 - x) / (4 + 5 * x)],
+    ['x²/(1 + 2x)', (x) => x ** 2 / (1 + 2 * x)],
+  ]
+
+  it("every bottom is square-free (no repeated factor), and neither his worked example nor a handout's quotient is asked", () => {
+    const families = new Set<number>()
     for (const skill of quotientRuleSkills) {
       for (const d of DIFFICULTIES) {
         for (let seed = 1; seed <= SEEDS; seed++) {
@@ -295,13 +325,23 @@ describe('quotient-rule skills: nice instances', () => {
           const where = `${skill.id} seed=${seed} d=${d}`
           const m = p.meta ?? {}
           expect(m.num === '2*x + 1' && m.den === 'x**2 - 3', `${where}: his example`).toBe(false)
-          const q = quadCoeffs(fn(m.den))
-          expect(q, `${where}: bottom of degree <= 2`).not.toBeNull()
-          const [a, b, c] = q as [number, number, number]
-          if (a !== 0) expect(b * b - 4 * a * c, `${where}: ${m.den} is a perfect square`).not.toBe(0)
+          const h: Fn = (x) => fn(m.num)(x) / fn(m.den)(x)
+          for (const [name, original] of HANDOUT) {
+            const pts = usablePoints(h, original)
+            expect(pts.length > 0 && pts.every((x) => close(h(x), original(x))), `${where}: the handout's ${name}`).toBe(false)
+          }
+          const q = cubicCoeffs(fn(m.den))
+          expect(q, `${where}: bottom of degree <= 3`).not.toBeNull()
+          const [a, b, c, e] = q as [number, number, number, number]
+          families.add(a !== 0 ? 3 : b !== 0 ? 2 : 1)
+          // no repeated root: the discriminant is not 0
+          if (a !== 0) expect(18 * a * b * c * e - 4 * b ** 3 * e + b * b * c * c - 4 * a * c ** 3 - 27 * a * a * e * e, `${where}: ${m.den} has a repeated factor`).not.toBe(0)
+          else if (b !== 0) expect(c * c - 4 * b * e, `${where}: ${m.den} is a perfect square`).not.toBe(0)
         }
       }
     }
+    // linear, quadratic and (Day 6 #2) cubic bottoms all occur
+    expect([...families].sort()).toEqual([1, 2, 3])
   }, 120_000)
 
   it('tangent steps never show a negative denominator', () => {

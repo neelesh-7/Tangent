@@ -303,27 +303,27 @@ export const powerRule: Lesson = {
   // teaches it in "Equations of Tangents", not recorded yet). Re-add it here and below then.
   skills: [S.basicPolynomial, S.negativeExponents, S.roots, S.mixed, S.errorAnalysis, S.notation],
   heldBackSkills: [S.derivativeAtPoint],
-  // ≈ 20 min for an average student, easy → hard (scripts/measure-assessments.ts)
+  // ≈ 20 min for an average student, easy → hard (scripts/measure-assessments.ts). The four
+  // main skills ask three functions each, like the class's Day 3 handout (#5 and #6) and unit
+  // test Q5: "Differentiate. Write final answers with positive exponents."
   practice: {
     targetMinutes: 20,
     items: [
+      // shapes like Day 3 #5 (a constant, a power, a polynomial), then the homework's (2x − x²)
       { skillId: S.basicPolynomial, count: 1, difficulty: 1 },
       { skillId: S.basicPolynomial, count: 1, difficulty: 2 },
+      // shapes like Day 3 #6 (Examples 3 and 4): 1/x, 4/x³, 2x⁻³ + 8x − 7, 8∜x, √(x³), 7x² − 4√x, −4/√x
       { skillId: S.negativeExponents, count: 1, difficulty: 1 },
-      // difficulty 2, so it comes after the first rewriting items (its part (b) rewrites powers back)
-      { skillId: S.notation, count: 1, difficulty: 2 },
       { skillId: S.negativeExponents, count: 1, difficulty: 2 },
       { skillId: S.roots, count: 1, difficulty: 1 },
       { skillId: S.roots, count: 1, difficulty: 2 },
-      // Example 3's kind once more, with more terms
-      { skillId: S.negativeExponents, count: 1, difficulty: 3 },
-      // Example 5's kind twice (rewrite a power of a power and a cube root first), easier one first
+      // difficulty 2, so it comes after the first rewriting items (its part (b) rewrites powers back)
+      { skillId: S.notation, count: 1, difficulty: 2 },
+      // shapes like unit test Q5 (Example 5): 16x^(−5/4), −4√19, ∛(x⁸) − 5/x⁴, and a power of a power
       { skillId: S.mixed, count: 1, difficulty: 1 },
       { skillId: S.mixed, count: 1, difficulty: 2 },
       { skillId: S.errorAnalysis, count: 1, difficulty: 2 },
-      { skillId: S.errorAnalysis, count: 1, difficulty: 3 },
-      // last: g'(x) written back in radical form, the way he finishes Example 4
-      { skillId: S.roots, count: 1, difficulty: 3 },
+      { skillId: S.mixed, count: 1, difficulty: 3 },
     ],
   },
   goals: [

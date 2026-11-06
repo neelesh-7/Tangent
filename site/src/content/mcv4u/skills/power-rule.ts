@@ -16,6 +16,13 @@
  * back in Examples 3–5 and calls it optional; tests ask for it). Tangent lines are
  * a separate class lesson, so the Application skill stops at f'(a).
  *
+ * Worksheets (docs/curriculum/unit-1-derivatives.md, Day 3, and the Unit 1 tests): the four
+ * main skills ask three functions per question, one feature each, in the handouts' wording
+ * and shapes (see "Worksheet items" below), and never the handouts' own functions
+ * (`isWorksheetFunction`). Shapes the video doesn't teach stay out: (3x⁵)⁴ (a power of a
+ * product), (3x + 2)² (expand first), other variables such as h(t), and the proofs of the
+ * constant-multiple and sum rules.
+ *
  * Video times are FINAL-video seconds (media/edl/power-rule.render.json), checked
  * against frame grabs of site/media/videos/power-rule.mp4.
  */
@@ -23,10 +30,10 @@ import {
   choiceShuffle,
   combineLikeTerms,
   Fraction,
+  gcd,
   generateUntil,
   intExcept,
   joinTerms,
-  naturalPoly,
   naturalTerm,
   num,
   poly,
@@ -43,11 +50,8 @@ import {
 import { difficultyOf, expressionAnswer, makeProblem, misconception, numericAnswer, type MisconceptionInfo } from '../../../engine/author'
 import type {
   AchievementCategory,
-  ChoiceAnswer,
   Difficulty,
-  ExpressionAnswer,
   GenerateOptions,
-  Misconception,
   Problem,
   ProblemPart,
   Rng,
@@ -106,7 +110,9 @@ const MIX_RANGE: [number, number] = [0.5, 2]
 /** An original (as-written) term: coefficient times a shape in x. */
 type Shape =
   | { kind: 'const' }
+  | { kind: 'fracConst'; p: number; q: number } // the number p/q (a constant written as a fraction, like 2/3)
   | { kind: 'pow'; n: number } // x^n, n >= 1
+  | { kind: 'exp'; num: number; den: number } // x^(num/den) written as a power already, like 2x^{-3} or 16x^{-5/4}
   | { kind: 'over'; n: number } // 1/x^n
   | { kind: 'root'; m: number; k: number } // k-th root of x^m
   | { kind: 'overRoot'; m: number; k: number } // 1 / k-th root of x^m
@@ -118,7 +124,9 @@ interface OTerm {
 }
 
 const C = (coef: number): OTerm => ({ coef, shape: { kind: 'const' } })
+const FRAC = (sign: number, p: number, q: number): OTerm => ({ coef: sign, shape: { kind: 'fracConst', p, q } })
 const POW = (coef: number, n: number): OTerm => ({ coef, shape: { kind: 'pow', n } })
+const EXP = (coef: number, num: number, den = 1): OTerm => ({ coef, shape: { kind: 'exp', num, den } })
 const OVER = (coef: number, n: number): OTerm => ({ coef, shape: { kind: 'over', n } })
 const ROOT = (coef: number, m: number, k: number): OTerm => ({ coef, shape: { kind: 'root', m, k } })
 const OVERROOT = (coef: number, m: number, k: number): OTerm => ({ coef, shape: { kind: 'overRoot', m, k } })
@@ -138,7 +146,18 @@ const BOARD_EXAMPLES: readonly OTerm[][] = [
 ]
 const termKey = (t: OTerm): string => {
   const sh = t.shape
-  const params = sh.kind === 'pow' || sh.kind === 'over' ? [sh.n] : sh.kind === 'root' || sh.kind === 'overRoot' ? [sh.m, sh.k] : sh.kind === 'powPow' ? [sh.p, sh.q] : []
+  const params =
+    sh.kind === 'pow' || sh.kind === 'over'
+      ? [sh.n]
+      : sh.kind === 'root' || sh.kind === 'overRoot'
+        ? [sh.m, sh.k]
+        : sh.kind === 'powPow'
+          ? [sh.p, sh.q]
+          : sh.kind === 'exp'
+            ? [sh.num, sh.den]
+            : sh.kind === 'fracConst'
+              ? [sh.p, sh.q]
+              : []
   return `${sh.kind}:${params.join(',')}:${t.coef}`
 }
 const functionKey = (ts: readonly OTerm[]): string => ts.map(termKey).sort().join('|')
@@ -146,12 +165,63 @@ const BOARD_KEYS = new Set(BOARD_EXAMPLES.map(functionKey))
 /** True for one of the video's board examples (term order doesn't matter). */
 export const isBoardExample = (ts: readonly OTerm[]): boolean => BOARD_KEYS.has(functionKey(ts))
 
+/**
+ * Functions on the class's handouts and tests (docs/curriculum/unit-1-derivatives.md and the
+ * extra test sets): never asked as they are, in any term order. Day 3 #1, #2 and #5, the Day 1
+ * homework redone with short cuts, Day 3 #6 a–f and h, unit test Q5, and the other years'
+ * tests (Set 3 Q4, AP Q5). (3x⁵)⁴, (3x + 2)² and x/5 can't come up: no skill writes those shapes.
+ */
+const WORKSHEET_FUNCTIONS: readonly OTerm[][] = [
+  [C(3)],
+  [C(-1)],
+  [FRAC(1, 2, 3)],
+  [POW(1, 2)],
+  [POW(1, 3)],
+  [POW(1, 4)],
+  [C(11)],
+  [POW(1, 24)],
+  [POW(5, 2)],
+  [POW(4, 3), POW(-1, 1), C(9)],
+  [POW(5, 3), POW(-3, 2), POW(7, 1), C(8)],
+  [POW(1, 2), C(-4)],
+  [POW(1, 2), POW(3, 1), C(-1)],
+  [POW(3, 2), POW(-2, 1), C(1)],
+  [POW(2, 1), POW(-1, 2)],
+  [EXP(2, -3), POW(8, 1), C(-7)],
+  [ROOT(8, 1, 4)],
+  [ROOT(1, 3, 2)],
+  [OVER(1, 1)],
+  [POW(7, 2), ROOT(-4, 1, 2)],
+  [OVER(4, 3)],
+  [OVERROOT(-4, 1, 2)],
+  [EXP(16, -5, 4)],
+  [ROOT(1, 8, 3), OVER(-5, 4)],
+  [OVER(3, 1)],
+  [ROOT(6, 2, 3), OVER(8, 3), C(-4)],
+]
+/** The function itself, however it is written (8∜x and 8x^{1/4} are the same): its x^n terms, combined and sorted. */
+const valueKey = (ts: readonly OTerm[]): string =>
+  combineLikeTerms(rewrite(ts))
+    .map((t) => `${F(t.coef).toString()}x^${F(t.pow).toString()}`)
+    .sort()
+    .join('+')
+let worksheetValues: Set<string> | null = null
+let originalValues: Set<string> | null = null
+/** True for a function on the class's handouts or tests, in any term order or form. */
+export const isWorksheetFunction = (ts: readonly OTerm[]): boolean => (worksheetValues ??= new Set(WORKSHEET_FUNCTIONS.map(valueKey))).has(valueKey(ts))
+/** Never ask the video's examples or the handouts' functions, written in any form. */
+const isOriginal = (ts: readonly OTerm[]): boolean =>
+  isBoardExample(ts) || (originalValues ??= new Set([...BOARD_EXAMPLES, ...WORKSHEET_FUNCTIONS].map(valueKey))).has(valueKey(ts))
+
 function shapePow(s: Shape): Fraction {
   switch (s.kind) {
     case 'const':
+    case 'fracConst':
       return fr(0)
     case 'pow':
       return fr(s.n)
+    case 'exp':
+      return fr(s.num, s.den)
     case 'over':
       return fr(-s.n)
     case 'root':
@@ -163,8 +233,11 @@ function shapePow(s: Shape): Fraction {
   }
 }
 
+/** The number in front once the term is written as a number times x^n (2/3 for the constant 2/3). */
+const coefOf = (t: OTerm): Fraction => (t.shape.kind === 'fracConst' ? fr(t.coef * t.shape.p, t.shape.q) : fr(t.coef))
+
 /** The x^n form he writes before differentiating. */
-const rewrite = (ts: readonly OTerm[]): Term[] => ts.map((t) => ({ coef: fr(t.coef), pow: shapePow(t.shape) }))
+const rewrite = (ts: readonly OTerm[]): Term[] => ts.map((t) => ({ coef: coefOf(t), pow: shapePow(t.shape) }))
 
 function rootLatex(m: number, k: number): string {
   const inner = m === 1 ? 'x' : `x^{${m}}`
@@ -180,8 +253,12 @@ function natTerm(t: OTerm, showOne = false): string {
   switch (s.kind) {
     case 'const':
       return `${sign}${c}`
+    case 'fracConst':
+      return `${sign}\\frac{${s.p}}{${s.q}}`
     case 'pow':
       return `${sign}${lead}x${s.n === 1 ? (showOne ? '^{1}' : '') : `^{${s.n}}`}`
+    case 'exp':
+      return `${sign}${lead}x^{${fr(s.num, s.den).toLatex()}}`
     case 'over':
       return `${sign}\\frac{${c}}{x${s.n === 1 ? '' : `^{${s.n}}`}}`
     case 'root':
@@ -198,6 +275,23 @@ const natural = (ts: readonly OTerm[], showOne = false): string => joinTerms(ts.
 /** "9" / "" / "-" in front of an x-power. */
 const coefLead = (c: number): string => (c === 1 ? '' : c === -1 ? '-' : String(c))
 
+/**
+ * A derivative term written back with positive exponents, the way he finishes Examples 3–5:
+ * negative powers as fractions, and halves, thirds and quarters as roots ("the denominator of
+ * the power is the root, the numerator is the power inside"): -6x^{-5/3} → -6/∛(x⁵), 2x^{-3/4} → 2/∜(x³).
+ */
+function naturalTermPR(coef: Rational, power: Rational): string {
+  const c = F(coef)
+  const p = F(power)
+  if (c.isZero() || p.isZero() || p.isInteger() || p.den > 4) return naturalTerm(c, 'x', p)
+  const sign = c.sign() < 0 ? '-' : ''
+  const abs = c.abs()
+  const root = rootLatex(Math.abs(p.num), p.den)
+  if (p.sign() < 0) return `${sign}\\frac{${abs.num}}{${abs.den === 1 ? '' : abs.den}${root}}`
+  return abs.equals(1) ? `${sign}${root}` : `${sign}${abs.toLatex()}${root}`
+}
+const naturalPR = (ts: readonly Term[]): string => joinTerms(ts.map((t) => naturalTermPR(t.coef, t.pow)))
+
 // ---- SymPy-syntax strings for problem.meta (verified offline) --------------
 
 const symNum = (r: Rational): string => {
@@ -212,8 +306,12 @@ function symOTerm(t: OTerm): string {
   switch (s.kind) {
     case 'const':
       return c
+    case 'fracConst':
+      return `${c}*Rational(${s.p}, ${s.q})`
     case 'pow':
       return `${c}*x**${s.n}`
+    case 'exp':
+      return `${c}*x**(${symNum(fr(s.num, s.den))})`
     case 'over':
       return `${c}/x**${s.n}`
     case 'root':
@@ -251,11 +349,6 @@ function farApart(a: readonly Term[], b: readonly Term[], range: readonly [numbe
     if (Math.abs(u - v) > 1e-5 * Math.max(1, Math.abs(u), Math.abs(v))) far++
   }
   return valid >= 10 && far >= 0.9 * valid
-}
-
-/** Pairwise clearly different from each other and from `correct`. */
-function allDifferent(correct: readonly Term[], wrongs: readonly (readonly Term[])[], range: readonly [number, number]): boolean {
-  return wrongs.every((w, i) => farApart(w, correct, range) && wrongs.slice(0, i).every((o) => farApart(o, w, range)))
 }
 
 const hasNonIntegerOrNegative = (ts: readonly Term[]): boolean => ts.some((t) => !F(t.pow).isInteger() || F(t.pow).sign() < 0)
@@ -422,8 +515,11 @@ function derivativeSteps(o: DerivStepOptions): SolutionStep[] {
   const steps: SolutionStep[] = []
   const hasFactor = nonConst(terms).some((t) => !F(t.coef).abs().equals(1))
   const hasNeg = terms.some((t) => F(t.pow).sign() < 0)
-  let text = 'Apply the power rule to each term: bring the $n$ in front of the $x$ and subtract 1 from the power.'
-  if (hasFactor) text += ' Take each factor out and do the power rule inside the brackets.'
+  const one = terms.length === 1
+  let text = one
+    ? 'Apply the power rule: bring the $n$ in front of the $x$ and subtract 1 from the power.'
+    : 'Apply the power rule to each term: bring the $n$ in front of the $x$ and subtract 1 from the power.'
+  if (hasFactor) text += one ? ' Take the factor out and do the power rule inside the brackets.' : ' Take each factor out and do the power rule inside the brackets.'
   if (hasNeg) text += ' With a negative power, $n$ is the negative number itself.'
   text += constantsText(terms)
   steps.push({ text, math: `${prime} = ${bringDownLine(terms, 'raw')}` })
@@ -461,7 +557,7 @@ function derivativeSteps(o: DerivStepOptions): SolutionStep[] {
   } else {
     simplifyText = `Expand: do the subtraction in each power (${arithmetic})${products ? ` and multiply each factor into its bracket: ${products}` : ''}.`
   }
-  const back = naturalPoly(deriv)
+  const back = naturalPR(deriv)
   const final = o.final !== false
   // A final answer always ends with positive exponents (fractions and roots), the way he
   // finishes Examples 3–5 and the way the class's tests ask; the checker accepts both forms.
@@ -481,13 +577,18 @@ function derivativeSteps(o: DerivStepOptions): SolutionStep[] {
     // Example 3 (whole powers): "put it in the same form we had originally";
     // Example 4 (half powers): "put it back into ... roots and fractions"
     const roots = deriv.some((t) => !F(t.pow).isInteger())
+    const negative = deriv.some((t) => F(t.pow).sign() < 0)
     const how = roots
-      ? 'A negative power puts the term in the denominator (the number stays on top), the denominator of a fractional power is the root, and its numerator is the power inside.'
+      ? negative
+        ? 'A negative power puts the term in the denominator (the number stays on top), the denominator of a fractional power is the root, and its numerator is the power inside.'
+        : 'The denominator of a fractional power is the root, and its numerator is the power inside.'
       : 'A negative power puts the term in the denominator, and the number stays on top.'
     steps.push({
       text:
         o.radical === 'required'
-          ? `The question asks for radical form, so rewrite it back. ${how}`
+          ? negative
+            ? `The question asks for positive exponents, so rewrite it back. ${how}`
+            : `Write it back with roots, the way the teacher finishes his examples. ${how}`
           : roots
             ? `This is a full answer. If you want (tests usually ask for positive exponents), put it back into roots and fractions. ${how}`
             : `This is a full answer. If you want (tests usually ask for positive exponents), put it in the same form we had originally. ${how}`,
@@ -500,33 +601,6 @@ function derivativeSteps(o: DerivStepOptions): SolutionStep[] {
 // ---------------------------------------------------------------------------
 // Misconception plumbing
 // ---------------------------------------------------------------------------
-
-interface Mistake<Id extends string> {
-  id: Id
-  terms: Term[]
-}
-
-/** Only mistakes that actually change the answer are kept. */
-function applicable<Id extends string>(correct: readonly Term[], list: readonly Mistake<Id>[], range: readonly [number, number]): Mistake<Id>[] {
-  const eq = same(range)
-  return list.filter((m) => !eq(m.terms, correct))
-}
-
-function acceptMistakes<Id extends string>(
-  correct: readonly Term[],
-  list: readonly Mistake<Id>[],
-  range: readonly [number, number],
-  target: string | undefined,
-  required: readonly Id[] = [],
-): boolean {
-  const kept = applicable(correct, list, range)
-  if (!allDifferent(correct, kept.map((m) => m.terms), range)) return false
-  if (target && list.some((m) => m.id === target) && !kept.some((m) => m.id === target)) return false
-  return required.every((id) => kept.some((m) => m.id === id))
-}
-
-const exprMis = (id: string, info: MisconceptionInfo, ts: readonly Term[], spec: ExpressionAnswer): Misconception =>
-  misconception(id, info, { ...spec, latex: poly(ts) })
 
 function targetOf<Id extends string>(opts: GenerateOptions, ids: readonly Id[]): Id | undefined {
   return ids.find((id) => id === opts.targetMisconception)
@@ -548,176 +622,7 @@ const build = (id: string, opts: GenerateOptions, body: Body): Problem => makePr
 const fnPrime = (name: string): string => (name === 'y' ? "y'" : `${name[0]}'(x)`)
 
 // ===========================================================================
-// Skill 1: basic polynomial (Examples 1 and 2)
-// ===========================================================================
-
-const BASIC_ID = `${P}basic-polynomial`
-const BASIC_MIS = ['kept-exponent', 'not-brought-down', 'coefficient-not-multiplied', 'constant-not-zero', 'x-zero-power-is-zero'] as const
-type BasicMis = (typeof BASIC_MIS)[number]
-
-function basicTerms(rng: Rng, d: Difficulty, target: BasicMis | undefined): OTerm[] {
-  const s = () => (rng.bool(0.4) ? -1 : 1)
-  let ts: OTerm[]
-  if (d === 1) {
-    // Example 1: f(x) = x^3 - x^2 + x (no numbers in front)
-    const powers = sample(rng, [2, 3, 4, 5, 6], rng.bool(0.3) ? 3 : 2).sort((p, q) => q - p)
-    ts = [...powers.map((n, i) => POW(i === 0 ? 1 : s(), n)), POW(s(), 1)]
-    if (target === 'coefficient-not-multiplied') {
-      const i = rng.int(0, 1)
-      const t = ts[i] as OTerm
-      t.coef = t.coef * rng.int(2, 6)
-    }
-    if (target === 'constant-not-zero' || rng.bool(0.25)) ts.push(C(rng.nonZeroInt(-9, 9)))
-  } else if (d === 2) {
-    // Example 2: y = 3x^2 + 5x + 12
-    if (rng.bool(0.5)) {
-      ts = [POW(rng.int(2, 9), rng.int(2, 4)), POW(rng.int(2, 9) * s(), 1), C(rng.int(2, 15) * s())]
-    } else {
-      ts = [POW(rng.int(2, 6), 3), POW(rng.int(2, 9) * s(), 2), POW(rng.int(2, 9) * s(), 1), C(rng.int(2, 15) * s())]
-    }
-  } else {
-    const n1 = rng.int(5, 7)
-    const n2 = rng.int(3, n1 - 1)
-    const unit = rng.bool(0.4)
-    ts = [POW(rng.int(2, 6) * s(), n1), POW(rng.int(2, 9) * s(), n2)]
-    if (rng.bool(0.6)) ts.push(POW(unit ? s() : rng.int(2, 9) * s(), 2))
-    ts.push(POW(rng.int(2, 12) * s(), 1), C(rng.int(2, 20) * s()))
-  }
-  return ts
-}
-
-const BASIC_FALLBACK: Record<Difficulty, OTerm[]> = {
-  1: [POW(1, 4), POW(-1, 2), POW(1, 1)],
-  2: [POW(4, 2), POW(-7, 1), C(9)],
-  3: [POW(2, 5), POW(-4, 3), POW(7, 1), C(-9)],
-}
-// with a target that needs a feature the plain fallback lacks
-const BASIC_FALLBACK_FULL: OTerm[] = [POW(2, 3), POW(-1, 2), POW(1, 1), C(4)]
-
-function basicMistakes(ts: readonly Term[]): Mistake<BasicMis>[] {
-  return [
-    { id: 'kept-exponent', terms: D.kept(ts) },
-    { id: 'not-brought-down', terms: D.notBrought(ts) },
-    { id: 'coefficient-not-multiplied', terms: D.coefNot(ts) },
-    { id: 'constant-not-zero', terms: D.constant(ts) },
-    { id: 'x-zero-power-is-zero', terms: D.xZero(ts) },
-  ]
-}
-
-function basicInfo(id: BasicMis, ts: readonly Term[], prime: string): MisconceptionInfo {
-  const lead = nonConst(ts).find((t) => F(t.pow).compare(1) > 0) ?? (nonConst(ts)[0] as Term)
-  const n = F(lead.pow)
-  const factor = nonConst(ts).find((t) => !F(t.coef).abs().equals(1))
-  const k = constsOf(ts)[0]
-  const xt = ts.find((t) => F(t.pow).equals(1))
-  switch (id) {
-    case 'kept-exponent':
-      return {
-        label: 'Kept the same power',
-        explanation: `You brought the ${n.toLatex()} down but kept the power. Subtract 1 from the power as well: $x^{${n.toLatex()}} \\to ${n.toLatex()}x^{${nMinusOne(n)}} = ${term(n, 'x', n.sub(1))}$.`,
-      }
-    case 'not-brought-down':
-      return {
-        label: 'Subtracted 1 but didn’t bring the power down',
-        explanation: `The power rule has two moves: bring the $n$ in front of the $x$ **and** subtract 1 from the power. So $x^{${n.toLatex()}}$ becomes $${term(n, 'x', n.sub(1))}$, not just $${term(1, 'x', n.sub(1))}$.`,
-      }
-    case 'coefficient-not-multiplied': {
-      const f = factor ?? lead
-      const c = F(f.coef)
-      const m = F(f.pow)
-      return {
-        label: 'Lost the factor in front',
-        explanation: `Take the factor out, do the power rule in the brackets, then multiply it back in: $${term(c, 'x', m)} \\to ${c.toLatex()}\\left(${m.toLatex()}x^{${m.sub(1).toLatex()}}\\right) = ${term(c.mul(m), 'x', m.sub(1))}$.`,
-      }
-    }
-    case 'constant-not-zero':
-      return {
-        label: 'Kept the constant',
-        explanation: `$${num(k?.coef ?? 0)}$ is a constant: it has no variable attached, so it goes straight to $0$. Leave it out of $${prime}$.`,
-      }
-    case 'x-zero-power-is-zero': {
-      const c = F(xt?.coef ?? 1)
-      const cx = term(c, 'x', 1)
-      return {
-        label: 'Made the $x$ term disappear',
-        explanation: `$${cx}$ has an invisible power of 1. Bring the 1 in front and subtract 1: $${c.abs().equals(1) ? `${c.sign() < 0 ? '-' : ''}1x^{0}` : `${c.toLatex()}\\left(1x^{0}\\right)`}$, and $x^{0} = 1$ (not 0), so it becomes $${num(c)}$.`,
-      }
-    }
-  }
-}
-
-function generateBasic(rng: Rng, opts: GenerateOptions): Problem {
-  const d = difficultyOf(opts)
-  const target = targetOf(opts, BASIC_MIS)
-  const needsFull = target === 'coefficient-not-multiplied' || target === 'constant-not-zero'
-  const orig = generateUntil(
-    () => basicTerms(rng, d, target),
-    (cand) => {
-      if (isBoardExample(cand)) return false
-      const ts = rewrite(cand)
-      return acceptMistakes(D.correct(ts), basicMistakes(ts), ALL, target)
-    },
-    { fallback: () => (needsFull && d === 1 ? BASIC_FALLBACK_FULL : BASIC_FALLBACK[d]) },
-  )
-  const name = d === 2 && rng.bool(0.5) ? 'y' : rng.pick(['f', 'g'])
-  const lhs = name === 'y' ? 'y' : `${name}(x)`
-  const prime = fnPrime(name)
-  const ts = rewrite(orig)
-  const deriv = D.correct(ts)
-  const spec = expressionAnswer(poly(deriv), { prefixLatex: `${prime} =`, sampleRange: ALL })
-  const mistakes = applicable(deriv, basicMistakes(ts), ALL)
-  const unitX = orig.some((t) => t.shape.kind === 'pow' && t.shape.n === 1 && Math.abs(t.coef) === 1)
-
-  const steps: SolutionStep[] = [
-    {
-      text: `There are ${ts.length} terms. We use the power rule $x^{n} \\to nx^{n-1}$ on each term, one time for each, keeping the signs between them.${
-        orig.some((t) => t.shape.kind === 'pow' && t.shape.n === 1) ? ' The $x$ term has an invisible power of 1: $x = x^{1}$.' : ''
-      }`,
-      math: `${lhs} = ${natural(orig, true)}`,
-    },
-    ...derivativeSteps({ prime, terms: ts, simplifiedLine: true, unitLine: unitX, radical: 'none' }),
-  ]
-
-  const video =
-    target === 'constant-not-zero'
-      ? V.ex2Constant
-      : target === 'x-zero-power-is-zero'
-        ? V.zeroPower
-        : target === 'coefficient-not-multiplied' || (d > 1 && target === undefined)
-          ? V.ex2Factor
-          : V.ex1BringDown
-
-  return build(BASIC_ID, opts, {
-    stem: `Let $${lhs} = ${natural(orig)}$.`,
-    parts: [
-      {
-        id: 'a',
-        prompt: `Find $${prime}$.`,
-        answer: spec,
-        misconceptions: mistakes.map((m) => exprMis(m.id, basicInfo(m.id, ts, prime), m.terms, spec)),
-        steps,
-      },
-    ],
-    hint: 'Bring the $n$ in front of the $x$ and subtract 1 from the power. A constant goes straight to $0$.',
-    video,
-    estSeconds: d === 1 ? 45 : d === 2 ? 60 : 75,
-    category: 'KU',
-    marks: 2,
-    meta: { var: 'x', f: symOriginal(orig), answer: symTerms(deriv), answerPart: 'a' },
-  })
-}
-
-const basicPolynomial: Skill = {
-  id: BASIC_ID,
-  title: 'Power rule on polynomials',
-  description: 'Differentiate sums of powers of x, with numbers in front and constants (Examples 1 and 2).',
-  lessonId: LESSON_ID,
-  misconceptionIds: [...BASIC_MIS],
-  generate: generateBasic,
-}
-
-// ===========================================================================
-// Shared: rewriting choices (negative exponents, roots, mixed)
+// Rewriting helpers (also used by the error-analysis skill)
 // ===========================================================================
 
 type Rewriter = (t: OTerm) => Term | Term[] | string
@@ -739,15 +644,606 @@ function rewriteWith(ts: readonly OTerm[], f: Rewriter): { terms: Term[]; latex:
   return { terms, latex: joinTerms(pieces) }
 }
 
-const asIs = (t: OTerm): Term => ({ coef: fr(t.coef), pow: shapePow(t.shape) })
+const asIs = (t: OTerm): Term => ({ coef: coefOf(t), pow: shapePow(t.shape) })
 
-/** True when every choice label differs (so the rewrite choices are unambiguous). */
-function choiceLabels(items: readonly { latex: string }[]): boolean {
-  return new Set(items.map((i) => i.latex)).size === items.length
+/** k/xⁿ moved up without making the power negative: kxⁿ. */
+const negPositive: Rewriter = (t) => (t.shape.kind === 'over' ? { coef: fr(t.coef), pow: fr(t.shape.n) } : asIs(t))
+/** k/xⁿ written as −kxⁿ: the negative put on the number. */
+const negNegated: Rewriter = (t) => (t.shape.kind === 'over' ? { coef: fr(-t.coef), pow: fr(t.shape.n) } : asIs(t))
+/** k/xⁿ written as k⁻¹x⁻ⁿ: the number moved up too. */
+const negMovedTerms: Rewriter = (t) => (t.shape.kind === 'over' ? { coef: fr(1, t.coef), pow: fr(-t.shape.n) } : asIs(t))
+/** (xᵖ)^q written as x^(p+q). */
+const mixAdded: Rewriter = (t) => (t.shape.kind === 'powPow' ? { coef: fr(t.coef), pow: fr(t.shape.p + t.shape.q) } : asIs(t))
+/** A root of x written with its index as the power: √x → x², 1/∛x → x⁻³. */
+const rootAsIndex: Rewriter = (t) =>
+  t.shape.kind === 'root' && t.shape.m === 1
+    ? { coef: fr(t.coef), pow: fr(t.shape.k) }
+    : t.shape.kind === 'overRoot' && t.shape.m === 1
+      ? { coef: fr(t.coef), pow: fr(-t.shape.k) }
+      : asIs(t)
+/** Powers and roots in the denominator moved up without making the power negative. */
+const upPositive: Rewriter = (t) =>
+  t.shape.kind === 'over'
+    ? { coef: fr(t.coef), pow: fr(t.shape.n) }
+    : t.shape.kind === 'overRoot'
+      ? { coef: fr(t.coef), pow: fr(t.shape.m, t.shape.k) }
+      : asIs(t)
+/** The root of a power with the fraction flipped: ∛(x²) → x^(3/2). */
+const rootsFlipped: Rewriter = (t) =>
+  t.shape.kind === 'root' && t.shape.m !== 1
+    ? { coef: fr(t.coef), pow: fr(t.shape.k, t.shape.m) }
+    : t.shape.kind === 'overRoot' && t.shape.m !== 1
+      ? { coef: fr(t.coef), pow: fr(-t.shape.k, t.shape.m) }
+      : asIs(t)
+
+// ===========================================================================
+// Worksheet items: one function per part
+// ===========================================================================
+
+/**
+ * The class's handouts list single functions to differentiate, a) to i), each with one feature:
+ * Day 3 #5 ("Differentiate using the differentiation rules": 11, x²⁴, 5x², 4x³ − x + 9, …),
+ * Day 3 #6 ("Write final answers with positive exponents": 2x⁻³ + 8x − 7, 8∜x, √(x³), 1/x,
+ * 7x² − 4√x, 4/x³, −4/√x) and unit test Q5 (16x^{−5/4}, −4√19, ∛(x⁸) − 5/x⁴). So the four
+ * power-rule skills ask three such parts, each solved with his steps: rewrite as xⁿ, the power
+ * rule term by term, then back to positive exponents. Feedback is per part: every slip a part
+ * can show is computed on that part's function.
+ */
+type PrMis =
+  | 'kept-exponent'
+  | 'not-brought-down'
+  | 'coefficient-not-multiplied'
+  | 'constant-not-zero'
+  | 'x-zero-power-is-zero'
+  | 'rewrite-positive-power'
+  | 'rewrite-moved-coefficient'
+  | 'rewrite-negated-coefficient'
+  | 'neg-exponent-plus-one'
+  | 'dropped-negative-n'
+  | 'root-as-power-two'
+  | 'fraction-minus-one-numerator'
+  | 'dropped-negative-exponent'
+  | 'power-of-power-added'
+  | 'root-power-inverted'
+  | 'radical-constant'
+
+const isRootShape = (t: OTerm): boolean => t.shape.kind === 'root' || t.shape.kind === 'overRoot'
+const rootInside = (t: OTerm): number => (t.shape.kind === 'root' || t.shape.kind === 'overRoot' ? t.shape.m : 0)
+
+/** The derivative a student gets by making slip `id` (and nothing else) on f; null when f has nothing for it to touch. */
+function wrongOf(id: PrMis, orig: readonly OTerm[]): Term[] | null {
+  const ts = rewrite(orig)
+  const nc = nonConst(ts)
+  const tidy = (w: readonly Term[]): Term[] => combineLikeTerms(w)
+  switch (id) {
+    case 'kept-exponent':
+      return nc.length ? tidy(D.kept(ts)) : null
+    case 'not-brought-down':
+      return nc.length ? tidy(D.notBrought(ts)) : null
+    case 'coefficient-not-multiplied':
+      return nc.some((t) => !F(t.coef).abs().equals(1)) ? tidy(D.coefNot(ts)) : null
+    case 'constant-not-zero':
+      return constsOf(ts).length ? D.constant(ts) : null
+    case 'x-zero-power-is-zero':
+      return ts.some((t) => F(t.pow).equals(1)) ? D.xZero(ts) : null
+    case 'rewrite-positive-power':
+      return orig.some((t) => t.shape.kind === 'over' || t.shape.kind === 'overRoot') ? tidy(D.correct(rewriteWith(orig, upPositive).terms)) : null
+    case 'rewrite-moved-coefficient':
+      return orig.some((t) => t.shape.kind === 'over' && Math.abs(t.coef) !== 1) ? tidy(D.correct(rewriteWith(orig, negMovedTerms).terms)) : null
+    case 'rewrite-negated-coefficient':
+      return orig.some((t) => t.shape.kind === 'over') ? tidy(D.correct(rewriteWith(orig, negNegated).terms)) : null
+    case 'neg-exponent-plus-one':
+      return ts.some((t) => F(t.pow).sign() < 0) ? tidy(D.plusOne(ts)) : null
+    case 'dropped-negative-n':
+      return ts.some((t) => F(t.pow).sign() < 0) ? tidy(D.dropNegN(ts)) : null
+    case 'root-as-power-two':
+      return orig.some((t) => isRootShape(t) && rootInside(t) === 1) ? tidy(D.correct(rewriteWith(orig, rootAsIndex).terms)) : null
+    case 'fraction-minus-one-numerator':
+      return ts.some((t) => !F(t.pow).isInteger()) ? tidy(D.numeratorOnly(ts)) : null
+    case 'dropped-negative-exponent':
+      return nc.some((t) => F(t.pow).sub(1).sign() < 0) ? tidy(D.dropNegExp(ts)) : null
+    case 'power-of-power-added':
+      return orig.some((t) => t.shape.kind === 'powPow') ? tidy(D.correct(rewriteWith(orig, mixAdded).terms)) : null
+    case 'root-power-inverted':
+      return orig.some((t) => isRootShape(t) && rootInside(t) !== 1) ? tidy(D.correct(rewriteWith(orig, rootsFlipped).terms)) : null
+    case 'radical-constant':
+      return null // only for a number times a root (see Radical)
+  }
+}
+
+interface Kept {
+  id: PrMis
+  terms: Term[]
+}
+
+/**
+ * The slips this function shows, each with its own wrong answer: a slip that doesn't change the
+ * answer is left out, and when two give the same wrong answer only the first is kept (the
+ * target first, so review always shows it). Null when two answers are too close for the
+ * checker to tell apart (the function is redrawn).
+ */
+function mistakesFor(orig: readonly OTerm[], ids: readonly PrMis[], range: readonly [number, number], target?: PrMis): Kept[] | null {
+  const correct = D.correct(rewrite(orig))
+  const eq = same(range)
+  const order = target && ids.includes(target) ? [target, ...ids.filter((i) => i !== target)] : [...ids]
+  const kept: Kept[] = []
+  for (const id of order) {
+    const w = wrongOf(id, orig)
+    if (!w || eq(w, correct)) continue
+    if (!farApart(w, correct, range)) return null
+    if (kept.some((k) => eq(k.terms, w))) continue
+    if (kept.some((k) => !farApart(k.terms, w, range))) return null
+    kept.push({ id, terms: w })
+  }
+  return ids.flatMap((id) => kept.filter((k) => k.id === id))
+}
+
+type FnName = 'f' | 'g' | 'h' | 'y'
+const NAMES: readonly FnName[] = ['f', 'g', 'h', 'y']
+const lhsOf = (name: FnName): string => (name === 'y' ? 'y' : `${name}(x)`)
+
+interface Kind {
+  /** one function, terms in the order written */
+  draw: (rng: Rng) => OTerm[]
+  /** hand-checked; used when no draw is accepted */
+  fallback: OTerm[]
+}
+
+/** A number times a root, like −4√19 on the unit test: a constant, so its derivative is 0. */
+interface Radical {
+  coef: number
+  under: number
+}
+type Slot = Kind | 'radical'
+
+interface PartPlan<Id extends PrMis> {
+  ids: readonly Id[]
+  range: [number, number]
+  /** the three parts at each difficulty, easy → hard */
+  slots: Record<Difficulty, readonly Slot[]>
+  /** for review aimed at a slip: the part that shows it, and what to ask there */
+  forTarget: (id: Id, d: Difficulty) => { slot: number; kind: Slot }
+}
+
+type Built = { name: FnName; orig: OTerm[]; kept: Kept[] } | { name: FnName; radical: Radical }
+
+const radicalLatex = (r: Radical): string => `${coefLead(r.coef)}\\sqrt{${r.under}}`
+const RADICAL_ORIGINALS = ['-4|19', '1|2']
+
+function drawRadical(rng: Rng): Radical {
+  for (let i = 0; i < 40; i++) {
+    const r = { coef: (rng.bool(0.25) ? 1 : rng.int(2, 9)) * (rng.bool(0.5) ? -1 : 1), under: rng.int(2, 30) }
+    if (Number.isInteger(Math.sqrt(r.under)) || RADICAL_ORIGINALS.includes(`${r.coef}|${r.under}`)) continue
+    // no square factor under the root either (√12 = 2√3): the number is left as it is
+    if ([4, 9, 16, 25].some((s) => r.under % s === 0)) continue
+    return r
+  }
+  return { coef: -3, under: 11 }
+}
+
+/** The parts of one problem; with a target, the part that shows it is asked so that it does. */
+function buildParts<Id extends PrMis>(rng: Rng, plan: PartPlan<Id>, d: Difficulty, target: Id | undefined): Built[] {
+  const slots = [...plan.slots[d]]
+  let carrier = -1
+  if (target) {
+    const t = plan.forTarget(target, d)
+    slots[t.slot] = t.kind
+    carrier = t.slot
+  }
+  const names = rng.shuffle(NAMES)
+  const out: Built[] = []
+  slots.forEach((slot, i) => {
+    const name = names[i] as FnName
+    if (slot === 'radical') {
+      out.push({ name, radical: drawRadical(rng) })
+      return
+    }
+    const want = i === carrier ? target : undefined
+    const seen = new Set(out.flatMap((b) => ('orig' in b ? [functionKey(b.orig)] : [])))
+    const orig = generateUntil(
+      () => slot.draw(rng),
+      (cand) => {
+        if (isOriginal(cand) || seen.has(functionKey(cand))) return false
+        const kept = mistakesFor(cand, plan.ids, plan.range, want)
+        return kept !== null && kept.length > 0 && (!want || kept.some((k) => k.id === want))
+      },
+      { attempts: 150, fallback: () => slot.fallback },
+    )
+    out.push({ name, orig, kept: mistakesFor(orig, plan.ids, plan.range, want) ?? [] })
+  })
+  return out
+}
+
+// ---- explanations, written for the term each slip is about -----------------
+
+const ROOT_NAME: Record<number, string> = { 2: 'square', 3: 'cube', 4: 'fourth' }
+const rootPowerText = (k: number): string => `a ${ROOT_NAME[k] ?? `${k}th`} root is the power $\\frac{1}{${k}}$`
+
+function prInfo(id: PrMis, orig: readonly OTerm[], prime: string): MisconceptionInfo {
+  const pairs = orig.map((o) => ({ o, t: asIs(o) }))
+  const nc = pairs.filter((p) => !F(p.t.pow).isZero())
+  const first = (nc.find((p) => F(p.t.pow).compare(1) > 0) ?? nc[0])?.t ?? { coef: fr(1), pow: fr(2) }
+  const n = F(first.pow)
+  switch (id) {
+    case 'kept-exponent':
+      return {
+        label: 'Kept the same power',
+        explanation: `You brought the $${n.toLatex()}$ down but kept the power. Subtract 1 from the power as well: $x^{${n.toLatex()}} \\to ${n.toLatex()}x^{${nMinusOne(n)}} = ${term(n, 'x', n.sub(1))}$.`,
+      }
+    case 'not-brought-down':
+      return {
+        label: 'Subtracted 1 but didn’t bring the power down',
+        explanation: `The power rule has two moves: bring the $n$ in front of the $x$ **and** subtract 1 from the power. So $x^{${n.toLatex()}}$ becomes $${term(n, 'x', n.sub(1))}$, not just $${term(1, 'x', n.sub(1))}$.`,
+      }
+    case 'coefficient-not-multiplied': {
+      const f = (nc.find((p) => !F(p.t.coef).abs().equals(1)) ?? nc[0])?.t ?? first
+      const c = F(f.coef)
+      const m = F(f.pow)
+      return {
+        label: 'Lost the factor in front',
+        explanation: `Take the factor out, do the power rule in the brackets, then multiply it back in: $${term(c, 'x', m)} \\to ${c.toLatex()}\\left(${m.toLatex()}x^{${nMinusOne(m)}}\\right) = ${term(c.mul(m), 'x', m.sub(1))}$.`,
+      }
+    }
+    case 'constant-not-zero': {
+      const k = pairs.find((p) => F(p.t.pow).isZero())
+      return {
+        label: 'Kept the constant',
+        explanation: `$${k ? natTerm(k.o) : '0'}$ is a constant: it has no variable attached, so it goes straight to $0$. Leave it out of $${prime}$.`,
+      }
+    }
+    case 'x-zero-power-is-zero': {
+      const c = F(pairs.find((p) => F(p.t.pow).equals(1))?.t.coef ?? 1)
+      return {
+        label: 'Made the $x$ term disappear',
+        explanation: `$${term(c, 'x', 1)}$ has an invisible power of 1. Bring the 1 in front and subtract 1: $${c.abs().equals(1) ? `${c.sign() < 0 ? '-' : ''}1x^{0}` : `${c.toLatex()}\\left(1x^{0}\\right)`}$, and $x^{0} = 1$ (not 0), so it becomes $${num(c)}$.`,
+      }
+    }
+    case 'rewrite-positive-power': {
+      const o = orig.find((t) => t.shape.kind === 'over' || t.shape.kind === 'overRoot') ?? (orig[0] as OTerm)
+      const abs = { coef: Math.abs(o.coef), shape: o.shape }
+      const p = shapePow(o.shape)
+      return {
+        label: 'Moved the power up without making it negative',
+        explanation: `A power in the bottom becomes negative when it moves to the top: $\\frac{1}{x^{n}} = x^{-n}$. So $${natTerm(abs)} = ${term(abs.coef, 'x', p)}$, not $${term(abs.coef, 'x', p.neg())}$.`,
+      }
+    }
+    case 'rewrite-moved-coefficient': {
+      const o = orig.find((t) => t.shape.kind === 'over' && Math.abs(t.coef) !== 1) ?? (orig[0] as OTerm)
+      const k = Math.abs(o.coef)
+      const p = shapePow(o.shape)
+      return {
+        label: 'Moved the number up too',
+        explanation: `Only the $x$ part moves. The ${k} is already on top, so it stays as it is: $${natTerm({ coef: k, shape: o.shape })} = ${term(k, 'x', p)}$, not $${k}^{-1}x^{${p.toLatex()}}$.`,
+      }
+    }
+    case 'rewrite-negated-coefficient': {
+      const o = orig.find((t) => t.shape.kind === 'over') ?? (orig[0] as OTerm)
+      return {
+        label: 'Put the negative on the number instead of the power',
+        explanation: `The negative goes on the power, not on the number in front: $${natTerm(o)} = ${term(o.coef, 'x', shapePow(o.shape))}$. The term keeps its sign.`,
+      }
+    }
+    case 'neg-exponent-plus-one': {
+      const t = pairs.find((p) => F(p.t.pow).sign() < 0)?.t ?? first
+      const m = F(t.pow)
+      const sum = m.isInteger() ? `$${m.toLatex()} - 1 = ${m.sub(1).toLatex()}$` : `write 1 as $\\frac{${m.den}}{${m.den}}$, so $${m.toLatex()} - \\frac{${m.den}}{${m.den}} = ${m.sub(1).toLatex()}$`
+      return {
+        label: `Worked out $${m.toLatex()} - 1$ as $${m.add(1).toLatex()}$`,
+        explanation: `With a negative power, $n$ is the negative number itself, and subtracting 1 makes it more negative: ${sum}.`,
+      }
+    }
+    case 'dropped-negative-n': {
+      const t = pairs.find((p) => F(p.t.pow).sign() < 0)?.t ?? first
+      const m = F(t.pow)
+      const c = F(t.coef)
+      return {
+        label: 'Brought the power down without its negative sign',
+        explanation: `Here $n = ${m.toLatex()}$, so bring down $${m.toLatex()}$ with its sign: $${c.toLatex()}\\left(${m.toLatex()}x^{${nMinusOne(m)}}\\right) = ${term(m.mul(c), 'x', m.sub(1))}$.`,
+      }
+    }
+    case 'root-as-power-two': {
+      const o = orig.find((t) => isRootShape(t) && rootInside(t) === 1) as OTerm
+      const k = o.shape.kind === 'root' || o.shape.kind === 'overRoot' ? o.shape.k : 2
+      const r = rootLatex(1, k)
+      return {
+        label: `Wrote $${r}$ as $x^{${k}}$`,
+        explanation: `The root is not the power ${k}: ${rootPowerText(k)}, so $${r} = x^{\\frac{1}{${k}}}$ and $\\frac{1}{${r}} = x^{-\\frac{1}{${k}}}$.`,
+      }
+    }
+    case 'fraction-minus-one-numerator': {
+      const m = F(pairs.find((p) => !F(p.t.pow).isInteger())?.t.pow ?? fr(1, 2))
+      return {
+        label: 'Subtracted 1 from the top of the fraction only',
+        explanation: `Write 1 as $\\frac{${m.den}}{${m.den}}$ before subtracting: $${m.toLatex()} - \\frac{${m.den}}{${m.den}} = ${m.sub(1).toLatex()}$.`,
+      }
+    }
+    case 'dropped-negative-exponent': {
+      const m = F(nc.find((p) => F(p.t.pow).sub(1).sign() < 0)?.t.pow ?? fr(1, 2))
+      const e = m.sub(1)
+      return {
+        label: `Wrote $${m.toLatex()} - 1$ as $${e.neg().toLatex()}$`,
+        explanation: `$${m.toLatex()} - 1 = ${e.toLatex()}$: keep the negative. The teacher catches this same slip on the board in Example 5.`,
+      }
+    }
+    case 'power-of-power-added': {
+      const o = orig.find((t) => t.shape.kind === 'powPow') as OTerm
+      const { p, q } = o.shape as { p: number; q: number }
+      return {
+        label: 'Added the powers in $(x^{a})^{b}$',
+        explanation: `A power of a power multiplies the powers: $(x^{a})^{b} = x^{a \\cdot b}$, so $\\left(x^{${p}}\\right)^{${q}} = x^{${p * q}}$, not $x^{${p + q}}$.`,
+      }
+    }
+    case 'root-power-inverted': {
+      const o = orig.find((t) => isRootShape(t) && rootInside(t) !== 1) as OTerm
+      const { m, k } = o.shape as { m: number; k: number }
+      return {
+        label: 'Flipped the fraction when rewriting the root',
+        explanation: `The power inside the root is the numerator and the root is the denominator: $${rootLatex(m, k)} = x^{\\frac{${m}}{${k}}}$, not $x^{\\frac{${k}}{${m}}}$.`,
+      }
+    }
+    case 'radical-constant':
+      return radicalInfo(id, { coef: 1, under: 2 })
+  }
+}
+
+function radicalInfo(id: 'constant-not-zero' | 'radical-constant', r: Radical): MisconceptionInfo {
+  const x = radicalLatex(r)
+  return id === 'constant-not-zero'
+    ? { label: 'Kept the constant', explanation: `$${x}$ has no variable attached: it is just a number, so it is a constant, and a constant goes straight to $0$.` }
+    : {
+        label: 'Used the power rule on a number',
+        explanation: `The power rule is for powers of $x$. $${x}$ has no $x$ in it, so it is a constant and its derivative is $0$; don't bring a power down on the ${r.under}.`,
+      }
+}
+
+const MIS_VIDEO: Record<PrMis, VideoRef> = {
+  'kept-exponent': V.ex1BringDown,
+  'not-brought-down': V.ex1BringDown,
+  'coefficient-not-multiplied': V.ex2Factor,
+  'constant-not-zero': V.ex2Constant,
+  'x-zero-power-is-zero': V.zeroPower,
+  'rewrite-positive-power': V.ex3Identity,
+  'rewrite-moved-coefficient': V.ex3Identity,
+  'rewrite-negated-coefficient': V.ex3Identity,
+  'neg-exponent-plus-one': V.ex3NegN,
+  'dropped-negative-n': V.ex3NegN,
+  'root-as-power-two': V.ex4Rewrite,
+  'fraction-minus-one-numerator': V.ex4PowerRule,
+  'dropped-negative-exponent': V.ex5KeepNegative,
+  'power-of-power-added': V.ex5PowPow,
+  'root-power-inverted': V.ex5Root,
+  'radical-constant': V.ex2Constant,
+}
+
+// ---- one part, worked his way ---------------------------------------------
+
+const NEEDS_REWRITE = new Set<Shape['kind']>(['over', 'root', 'overRoot', 'powPow'])
+
+/** Why each rewritten term looks the way it does, in his words (Examples 3–5). */
+function rewriteStep(orig: readonly OTerm[], lhs: string): SolutionStep {
+  const why: string[] = []
+  const items: string[] = []
+  const add = (s: string) => {
+    if (!why.includes(s)) why.push(s)
+  }
+  for (const t of orig) {
+    const s = t.shape
+    if (!NEEDS_REWRITE.has(s.kind)) continue
+    if (s.kind === 'over') add('A power in the bottom moves to the top and becomes negative, $\\frac{1}{x^{n}} = x^{-n}$, and the number stays on top.')
+    if (s.kind === 'root' || s.kind === 'overRoot') add(s.m === 1 ? `${rootPowerText(s.k).replace(/^a/, 'A')}.` : 'The power inside the root is the numerator of the power and the root is its denominator.')
+    if (s.kind === 'overRoot') add('A root in the bottom becomes a negative power on top.')
+    if (s.kind === 'powPow') add('A power of a power multiplies the powers: $(x^{a})^{b} = x^{a \\cdot b}$.')
+    const abs = { coef: Math.abs(t.coef), shape: s }
+    items.push(`$${natTerm(abs)} = ${term(abs.coef, 'x', shapePow(s))}$`)
+  }
+  return {
+    text: `Before taking the derivative, change how $${lhs}$ looks so every term has the form $x^{n}$. ${why.join(' ')} So ${listText(items)}.`,
+    math: `${lhs} = ${poly(rewrite(orig))}`,
+  }
+}
+
+interface PartStyle {
+  /** poly: the answer as he simplifies it; positive: written back with fractions and roots */
+  answer: 'poly' | 'positive'
+  /** Example 5's "+ (−6x^{…})" line when a later term is negative */
+  bracket?: boolean
+}
+
+function termPartSteps(name: FnName, orig: readonly OTerm[], style: PartStyle): SolutionStep[] {
+  const lhs = lhsOf(name)
+  const prime = fnPrime(name)
+  const ts = rewrite(orig)
+  if (nonConst(ts).length === 0) {
+    return [{ text: `$${natural(orig)}$ is a constant: a number with no variable attached to it, so it goes straight to $0$.`, math: `\\therefore ${prime} = 0` }]
+  }
+  const steps: SolutionStep[] = []
+  const rewriting = orig.some((t) => NEEDS_REWRITE.has(t.shape.kind))
+  const polynomial = ts.every((t) => F(t.pow).isInteger() && F(t.pow).sign() >= 0)
+  if (rewriting) steps.push(rewriteStep(orig, lhs))
+  else if (orig.length > 1) {
+    steps.push({
+      text: `There are ${orig.length} terms. We use the power rule $x^{n} \\to nx^{n-1}$ on each term, one time for each, keeping the signs between them.${
+        orig.some((t) => t.shape.kind === 'pow' && t.shape.n === 1) ? ' The $x$ term has an invisible power of 1: $x = x^{1}$.' : ''
+      }`,
+      math: `${lhs} = ${natural(orig, true)}`,
+    })
+  }
+  const unitX = orig.some((t) => t.shape.kind === 'pow' && t.shape.n === 1 && Math.abs(t.coef) === 1)
+  steps.push(
+    ...derivativeSteps({
+      prime,
+      terms: ts,
+      simplifiedLine: polynomial && orig.length > 1,
+      unitLine: polynomial && unitX && orig.length > 1,
+      bracket: style.bracket,
+      radical: style.answer === 'positive' ? 'required' : 'none',
+    }),
+  )
+  return steps
+}
+
+function buildPart(b: Built, id: string, ids: readonly PrMis[], range: [number, number], style: PartStyle): ProblemPart {
+  const prime = fnPrime(b.name)
+  const prompt = `$${lhsOf(b.name)} = ${'radical' in b ? radicalLatex(b.radical) : natural(b.orig)}$`
+  const opts = { prefixLatex: `${prime} =`, sampleRange: range }
+  if ('radical' in b) {
+    const spec = expressionAnswer('0', opts)
+    const r = b.radical
+    const wrongs: { id: 'constant-not-zero' | 'radical-constant'; latex: string }[] = [
+      { id: 'constant-not-zero', latex: radicalLatex(r) },
+      { id: 'radical-constant', latex: `${r.coef < 0 ? '-' : ''}\\frac{${Math.abs(r.coef)}}{2\\sqrt{${r.under}}}` },
+    ]
+    return {
+      id,
+      prompt,
+      answer: spec,
+      misconceptions: wrongs.filter((w) => ids.includes(w.id)).map((w) => misconception(w.id, radicalInfo(w.id, r), { ...spec, latex: w.latex })),
+      steps: [
+        {
+          text: `$${radicalLatex(r)}$ has no $x$ in it: it is just a number, so it is a constant (a number with no variable attached), and a constant goes straight to $0$.`,
+          math: `\\therefore ${prime} = 0`,
+        },
+      ],
+    }
+  }
+  const deriv = D.correct(rewrite(b.orig))
+  const spec = expressionAnswer(style.answer === 'positive' ? naturalPR(deriv) : poly(deriv), opts)
+  return {
+    id,
+    prompt,
+    answer: spec,
+    misconceptions: b.kept.map((k) => misconception(k.id, prInfo(k.id, b.orig, prime), { ...spec, latex: poly(k.terms) })),
+    steps: termPartSteps(b.name, b.orig, style),
+  }
+}
+
+const symRadical = (r: Radical): string => `(${r.coef})*sqrt(${r.under})`
+
+interface WorksheetSkill<Id extends PrMis> {
+  id: string
+  plan: PartPlan<Id>
+  stem: string
+  hint: string
+  style: PartStyle
+  /** seconds for an average student, by difficulty */
+  seconds: Record<Difficulty, number>
+  /** the rewatch link when no slip is targeted */
+  video: (d: Difficulty) => VideoRef
+}
+
+function generateWorksheet<Id extends PrMis>(s: WorksheetSkill<Id>, rng: Rng, opts: GenerateOptions): Problem {
+  const d = difficultyOf(opts)
+  const target = targetOf(opts, s.plan.ids)
+  const built = buildParts(rng, s.plan, d, target)
+  const ids = ['a', 'b', 'c', 'd'].slice(0, built.length)
+  const parts = built.map((b, i) => buildPart(b, ids[i] as string, s.plan.ids, s.plan.range, s.style))
+  const meta: Record<string, string | number | boolean> = { var: 'x', positive: s.plan.range[0] > 0, parts: ids.join(',') }
+  built.forEach((b, i) => {
+    const pid = ids[i] as string
+    meta[`f_${pid}`] = 'radical' in b ? symRadical(b.radical) : symOriginal(b.orig)
+    meta[`answer_${pid}`] = 'radical' in b ? '0' : symTerms(D.correct(rewrite(b.orig)))
+  })
+  // the functions together, so one session doesn't ask the same set twice (RefFactory reads meta.f)
+  meta.f = ids.map((pid) => String(meta[`f_${pid}`])).join(' ; ')
+  return build(s.id, opts, {
+    stem: s.stem,
+    parts,
+    hint: s.hint,
+    video: target ? MIS_VIDEO[target] : s.video(d),
+    estSeconds: s.seconds[d],
+    category: 'KU',
+    marks: parts.length,
+    meta,
+  })
+}
+
+const sign = (rng: Rng, pNeg = 0.4): number => (rng.bool(pNeg) ? -1 : 1)
+const kind = (draw: (rng: Rng) => OTerm[], fallback: OTerm[]): Kind => ({ draw, fallback })
+
+// ===========================================================================
+// Skill 1: "Differentiate using the differentiation rules" (Day 3 #5; Examples 1 and 2)
+// ===========================================================================
+
+const BASIC_ID = `${P}basic-polynomial`
+const BASIC_MIS = ['kept-exponent', 'not-brought-down', 'coefficient-not-multiplied', 'constant-not-zero', 'x-zero-power-is-zero'] as const
+type BasicMis = (typeof BASIC_MIS)[number]
+
+const B = {
+  /** f(x) = 11, y = −1, g(x) = 2/3 */
+  constant: kind((rng) => {
+    if (!rng.bool(0.3)) return [C(rng.int(2, 30) * sign(rng))]
+    const q = rng.pick([3, 4, 5, 7, 9])
+    const ps = [1, 2, 3, 4, 5, 6, 7, 8].filter((p) => gcd(p, q) === 1)
+    return [FRAC(sign(rng, 0.3), rng.pick(ps), q)]
+  }, [C(14)]),
+  /** f(x) = x²⁴ */
+  power: kind((rng) => [POW(1, rng.int(6, 30))], [POW(1, 17)]),
+  /** f(x) = 5x² */
+  coefPower: kind((rng) => [POW(rng.int(2, 9) * sign(rng, 0.3), rng.int(2, 8))], [POW(6, 4)]),
+  /** a bigger one for difficulty 3: 12x¹⁵ */
+  bigPower: kind((rng) => [POW(rng.int(4, 15) * sign(rng, 0.3), rng.int(9, 20))], [POW(-7, 12)]),
+  /** y = 4x³ − x + 9 */
+  cubic: kind((rng) => [POW(rng.int(2, 9), rng.pick([3, 4])), POW(sign(rng), 1), C(rng.int(2, 15) * sign(rng))], [POW(3, 4), POW(-1, 1), C(6)]),
+  /** y = 5x³ − 3x² + 7x + 8 */
+  four: kind(
+    (rng) => [POW(rng.int(2, 9), 3), POW(rng.int(2, 9) * sign(rng), 2), POW(rng.int(2, 9) * sign(rng), 1), C(rng.int(2, 15) * sign(rng))],
+    [POW(4, 3), POW(-5, 2), POW(3, 1), C(-7)],
+  ),
+  /** y = 2x − x² (the homework writes the x term first) */
+  reversed: kind((rng) => [POW(rng.int(2, 12), 1), POW(-rng.pick([1, 1, 2, 3, 4]), rng.pick([2, 2, 3]))], [POW(5, 1), POW(-1, 2)]),
+  /** difficulty 3: a constant first, then x, then a negative power: 7 + 4x − 3x² */
+  reversed3: kind(
+    (rng) => [C(rng.int(2, 15) * sign(rng)), POW(rng.int(2, 12) * sign(rng, 0.3), 1), POW(-rng.int(2, 6), rng.pick([2, 3, 4]))],
+    [C(9), POW(4, 1), POW(-3, 2)],
+  ),
+  /** difficulty 3: five terms, high powers */
+  long: kind(
+    (rng) => {
+      const n1 = rng.int(5, 7)
+      const n2 = rng.int(3, n1 - 1)
+      return [POW(rng.int(2, 6) * sign(rng), n1), POW(rng.int(2, 9) * sign(rng), n2), POW(rng.int(2, 9) * sign(rng), 2), POW(rng.int(2, 12) * sign(rng), 1), C(rng.int(2, 20) * sign(rng))]
+    },
+    [POW(2, 6), POW(-5, 4), POW(3, 2), POW(-8, 1), C(11)],
+  ),
+}
+
+const BASIC_PLAN: PartPlan<BasicMis> = {
+  ids: BASIC_MIS,
+  range: ALL,
+  slots: {
+    1: [B.constant, B.power, B.cubic],
+    2: [B.coefPower, B.four, B.reversed],
+    3: [B.bigPower, B.long, B.reversed3],
+  },
+  forTarget: (id, d) => {
+    if (id === 'constant-not-zero') return d === 1 ? { slot: 0, kind: B.constant } : { slot: 1, kind: d === 2 ? B.four : B.long }
+    if (id === 'coefficient-not-multiplied') return { slot: 1, kind: d === 1 ? B.coefPower : d === 2 ? B.four : B.long }
+    if (id === 'x-zero-power-is-zero') return { slot: 2, kind: d === 1 ? B.cubic : d === 2 ? B.reversed : B.reversed3 }
+    return { slot: 1, kind: d === 1 ? B.power : d === 2 ? B.four : B.long }
+  },
+}
+
+const basicSkill: WorksheetSkill<BasicMis> = {
+  id: BASIC_ID,
+  plan: BASIC_PLAN,
+  stem: 'Differentiate using the differentiation rules.',
+  hint: 'Bring the $n$ in front of the $x$ and subtract 1 from the power. A number in front stays as a factor, and a constant goes straight to $0$.',
+  style: { answer: 'poly' },
+  seconds: { 1: 75, 2: 100, 3: 120 },
+  video: (d) => (d === 1 ? V.ex1BringDown : V.ex2Factor),
+}
+
+const basicPolynomial: Skill = {
+  id: BASIC_ID,
+  title: 'Power rule on polynomials',
+  description: 'Differentiate constants, powers of x and polynomials, one function per part (Examples 1 and 2).',
+  lessonId: LESSON_ID,
+  misconceptionIds: [...BASIC_MIS],
+  generate: (rng, opts) => generateWorksheet(basicSkill, rng, opts),
 }
 
 // ===========================================================================
-// Skill 2: negative exponents (Example 3)
+// Skill 2: negative exponents (Day 3 #6 a, d, f; Example 3)
 // ===========================================================================
 
 const NEG_ID = `${P}negative-exponents`
@@ -759,435 +1255,188 @@ const NEG_MIS = [
   'dropped-negative-n',
   'kept-exponent',
   'coefficient-not-multiplied',
+  'constant-not-zero',
 ] as const
 type NegMis = (typeof NEG_MIS)[number]
-const NEG_REWRITE_MIS = ['rewrite-positive-power', 'rewrite-moved-coefficient', 'rewrite-negated-coefficient'] as const
 
-function negTerms(rng: Rng, d: Difficulty): OTerm[] {
-  const s = () => (rng.bool(0.35) ? -1 : 1)
-  if (d === 1) {
-    const power = POW(rng.int(2, 6) * s(), rng.int(2, 4))
-    const over = OVER(rng.int(2, 9) * s(), rng.int(1, 3))
-    return rng.bool(0.6) ? [power, over] : [over, power]
-  }
-  if (d === 2) {
-    // Example 3: h(x) = 6/x^2 - 4/x^3
-    const [n1, n2] = sample(rng, [1, 2, 3, 4], 2).sort((a, b) => a - b) as [number, number]
-    return [OVER(rng.int(2, 9) * (rng.bool(0.2) ? -1 : 1), n1), OVER(rng.int(2, 9) * s(), n2)]
-  }
-  const [n1, n2] = sample(rng, [1, 2, 3, 4, 5], 2).sort((a, b) => a - b) as [number, number]
-  const ts: OTerm[] = [POW(rng.int(2, 6) * s(), rng.int(2, 3)), OVER(rng.int(2, 12) * s(), n1), OVER(rng.int(2, 12) * s(), n2)]
-  if (rng.bool(0.5)) ts.push(C(rng.int(2, 15) * s()))
-  return ts
-}
-
-const NEG_FALLBACK: Record<Difficulty, OTerm[]> = {
-  1: [POW(4, 3), OVER(5, 2)],
-  2: [OVER(8, 2), OVER(-5, 3)],
-  3: [POW(2, 3), OVER(6, 2), OVER(-4, 3), C(7)],
-}
-
-const negPositive: Rewriter = (t) => (t.shape.kind === 'over' ? { coef: fr(t.coef), pow: fr(t.shape.n) } : asIs(t))
-const negNegated: Rewriter = (t) => (t.shape.kind === 'over' ? { coef: fr(-t.coef), pow: fr(t.shape.n) } : asIs(t))
-const negMovedTerms: Rewriter = (t) => (t.shape.kind === 'over' ? { coef: fr(1, t.coef), pow: fr(-t.shape.n) } : asIs(t))
-const negMovedLatex: Rewriter = (t) =>
-  t.shape.kind === 'over' ? `${t.coef < 0 ? '-' : ''}${Math.abs(t.coef)}^{-1}x^{-${t.shape.n}}` : term(t.coef, 'x', shapePow(t.shape))
-
-function negRewrites(orig: readonly OTerm[]) {
-  const moved = rewriteWith(orig, negMovedTerms)
-  return {
-    correct: rewriteWith(orig, asIs),
-    'rewrite-positive-power': rewriteWith(orig, negPositive),
-    'rewrite-moved-coefficient': { terms: moved.terms, latex: rewriteWith(orig, negMovedLatex).latex },
-    'rewrite-negated-coefficient': rewriteWith(orig, negNegated),
-  }
-}
-
-function negMistakes(orig: readonly OTerm[]): Mistake<NegMis>[] {
-  const rw = negRewrites(orig)
-  const ts = rw.correct.terms
-  return [
-    { id: 'rewrite-positive-power', terms: D.correct(rw['rewrite-positive-power'].terms) },
-    { id: 'rewrite-moved-coefficient', terms: D.correct(rw['rewrite-moved-coefficient'].terms) },
-    { id: 'rewrite-negated-coefficient', terms: D.correct(rw['rewrite-negated-coefficient'].terms) },
-    { id: 'neg-exponent-plus-one', terms: D.plusOne(ts) },
-    { id: 'dropped-negative-n', terms: D.dropNegN(ts) },
-    { id: 'kept-exponent', terms: D.kept(ts) },
-    { id: 'coefficient-not-multiplied', terms: D.coefNot(ts) },
-  ]
-}
-
-function negInfo(id: NegMis, orig: readonly OTerm[]): MisconceptionInfo {
-  const over = orig.find((t) => t.shape.kind === 'over') as OTerm
-  const n = (over.shape as { n: number }).n
-  const c = over.coef
-  const nat = natTerm({ coef: Math.abs(c), shape: over.shape })
-  const good = term(Math.abs(c), 'x', -n)
-  const nn = fr(-n)
-  switch (id) {
-    case 'rewrite-positive-power':
-      return {
-        label: 'Moved the power up without making it negative',
-        explanation: `Moving $x${n === 1 ? '' : `^{${n}}`}$ from the bottom to the top changes the sign of its power: $\\frac{1}{x^{n}} = x^{-n}$. So $${nat} = ${good}$, not $${term(Math.abs(c), 'x', n)}$.`,
-      }
-    case 'rewrite-moved-coefficient':
-      return {
-        label: 'Moved the number up too',
-        explanation: `Only the $x$ part moves. The ${Math.abs(c)} is already on top, so it stays as it is: $${nat} = ${good}$, not $${Math.abs(c)}^{-1}x^{-${n}}$.`,
-      }
-    case 'rewrite-negated-coefficient':
-      return {
-        label: 'Put the negative on the number instead of the power',
-        explanation: `The negative goes on the power, not on the number in front: $${nat} = ${good}$. The term keeps its sign.`,
-      }
-    case 'neg-exponent-plus-one':
-      return {
-        label: `Worked out $${nn.toLatex()} - 1$ as $${nn.add(1).toLatex()}$`,
-        explanation: `With a negative power, $n$ is the negative number itself, and subtracting 1 makes it more negative: $${nn.toLatex()} - 1 = ${nn.sub(1).toLatex()}$.`,
-      }
-    case 'dropped-negative-n':
-      return {
-        label: 'Brought the power down without its negative sign',
-        explanation: `Here $n = ${nn.toLatex()}$, so bring down $${nn.toLatex()}$ with its sign: $${c}\\left(${nn.toLatex()}x^{${nMinusOne(nn)}}\\right) = ${term(nn.mul(c), 'x', nn.sub(1))}$.`,
-      }
-    case 'kept-exponent':
-      return {
-        label: 'Kept the same power',
-        explanation: `You brought the $${nn.toLatex()}$ down but kept the power. Subtract 1 from it too: $${nn.toLatex()} - 1 = ${nn.sub(1).toLatex()}$, so $x^{${nn.toLatex()}} \\to ${term(nn, 'x', nn.sub(1))}$.`,
-      }
-    case 'coefficient-not-multiplied':
-      return {
-        label: 'Lost the factor in front',
-        explanation: `Take the $${c}$ out, do the power rule in the brackets, then multiply it back in: $${c}\\left(${nn.toLatex()}x^{${nn.sub(1).toLatex()}}\\right) = ${term(nn.mul(c), 'x', nn.sub(1))}$.`,
-      }
-  }
-}
-
-function generateNeg(rng: Rng, opts: GenerateOptions): Problem {
-  const d = difficultyOf(opts)
-  const target = targetOf(opts, NEG_MIS)
-  const orig = generateUntil(
-    () => negTerms(rng, d),
-    (cand) => {
-      if (isBoardExample(cand)) return false
-      const rw = negRewrites(cand)
-      if (!choiceLabels(Object.values(rw))) return false
-      const ts = rw.correct.terms
-      // every catalogued mistake must change the answer (so all are always shown)
-      return acceptMistakes(D.correct(ts), negMistakes(cand), POS, target, NEG_MIS)
+const N = {
+  /** y = 3/x */
+  overX: kind((rng) => [OVER(rng.int(2, 15) * sign(rng, 0.35), 1)], [OVER(7, 1)]),
+  /** y = 4/x³ */
+  overXn: kind((rng) => [OVER(rng.int(2, 12) * sign(rng, 0.35), rng.int(2, 6))], [OVER(-6, 4)]),
+  /** f(x) = 2x⁻³ + 8x − 7: already written with a negative exponent */
+  given: kind(
+    (rng) => [EXP(rng.int(2, 9) * sign(rng, 0.35), -rng.int(1, 5)), POW(rng.int(2, 12) * sign(rng), 1), C(rng.int(2, 15) * sign(rng))],
+    [EXP(3, -2), POW(-5, 1), C(4)],
+  ),
+  /** h(x) = 6/x² − 4/x³ (Example 3's shape) */
+  twoOver: kind(
+    (rng) => {
+      const [n1, n2] = sample(rng, [1, 2, 3, 4, 5], 2).sort((a, b) => a - b) as [number, number]
+      return [OVER(rng.int(2, 9) * sign(rng, 0.2), n1), OVER(rng.int(2, 9) * sign(rng, 0.5), n2)]
     },
-    { fallback: () => NEG_FALLBACK[d] },
-  )
-  const name = rng.pick(['h', 'f'])
-  const lhs = `${name}(x)`
-  const prime = fnPrime(name)
-  const rw = negRewrites(orig)
-  const ts = rw.correct.terms
-  const deriv = D.correct(ts)
-  const spec = expressionAnswer(poly(deriv), { prefixLatex: `${prime} =`, sampleRange: POS })
-  const overs = orig.filter((t) => t.shape.kind === 'over')
+    [OVER(8, 2), OVER(-5, 3)],
+  ),
+  /** g(x) = 4x³ + 5/x² */
+  mix: kind(
+    (rng) => {
+      const ts = [POW(rng.int(2, 6) * sign(rng, 0.35), rng.int(2, 4)), OVER(rng.int(2, 9) * sign(rng, 0.35), rng.int(1, 3))]
+      return rng.bool(0.6) ? ts : [ts[1] as OTerm, ts[0] as OTerm]
+    },
+    [POW(4, 3), OVER(5, 2)],
+  ),
+  /** difficulty 3: four terms */
+  long: kind(
+    (rng) => {
+      const [n1, n2] = sample(rng, [1, 2, 3, 4, 5], 2).sort((a, b) => a - b) as [number, number]
+      return [POW(rng.int(2, 6) * sign(rng, 0.35), rng.int(2, 3)), OVER(rng.int(2, 12) * sign(rng, 0.35), n1), OVER(rng.int(2, 12) * sign(rng, 0.35), n2), C(rng.int(2, 15) * sign(rng))]
+    },
+    [POW(2, 3), OVER(6, 2), OVER(-4, 3), C(7)],
+  ),
+}
 
-  const choiceAnswer: ChoiceAnswer = {
-    kind: 'choice',
-    choices: choiceShuffle(rng, [
-      { label: `$${lhs} = ${rw.correct.latex}$`, correct: true },
-      ...NEG_REWRITE_MIS.map((id) => ({ label: `$${lhs} = ${rw[id].latex}$`, misconceptionId: id })),
-    ]),
-  }
-  const partA: ProblemPart = {
-    id: 'a',
-    prompt: `Before using the power rule, rewrite $${lhs}$ so every term is a number times a power of $x$. Which is correct?`,
-    answer: choiceAnswer,
-    misconceptions: NEG_REWRITE_MIS.map((id) => misconception(id, negInfo(id, orig))),
-    steps: [
-      {
-        text: `Before we take $${prime}$, change how $${lhs}$ looks so each term has the form $x^{n}$. Since $\\frac{1}{x^{n}}$ is the same as $x^{-n}$, a power in the bottom moves to the top and becomes negative. The number in front stays on top.`,
-        math: '\\frac{1}{x^{n}} = x^{-n}',
-      },
-      {
-        text: `So ${listText(overs.map((t) => `$${natTerm({ coef: Math.abs(t.coef), shape: t.shape })} = ${term(Math.abs(t.coef), 'x', shapePow(t.shape))}$`))}.`,
-        math: `\\therefore ${lhs} = ${rw.correct.latex}`,
-      },
-    ],
-  }
-  const mistakes = applicable(deriv, negMistakes(orig), POS)
-  const partB: ProblemPart = {
-    id: 'b',
-    prompt: `Find $${prime}$.`,
-    answer: spec,
-    misconceptions: mistakes.map((m) => exprMis(m.id, negInfo(m.id, orig), m.terms, spec)),
-    steps: [
-      { text: 'Start from the rewritten form. Now every term looks like $x^{n}$, so the power rule applies.', math: `${lhs} = ${rw.correct.latex}` },
-      ...derivativeSteps({ prime, terms: ts, radical: 'optional' }),
-    ],
-  }
+const NEG_PLAN: PartPlan<NegMis> = {
+  ids: NEG_MIS,
+  range: POS,
+  slots: {
+    1: [N.overX, N.overXn, N.given],
+    2: [N.given, N.twoOver, N.mix],
+    3: [N.overXn, N.long, N.twoOver],
+  },
+  forTarget: (id, d) => {
+    if (id === 'constant-not-zero') return d === 3 ? { slot: 1, kind: N.long } : { slot: d === 1 ? 2 : 0, kind: N.given }
+    if (id === 'rewrite-moved-coefficient' || id === 'rewrite-negated-coefficient' || id === 'rewrite-positive-power') return { slot: 1, kind: d === 1 ? N.overXn : d === 2 ? N.twoOver : N.long }
+    return { slot: 1, kind: d === 1 ? N.overXn : d === 2 ? N.twoOver : N.long }
+  },
+}
 
-  const video =
-    target === 'neg-exponent-plus-one' || target === 'dropped-negative-n'
-      ? V.ex3NegN
-      : target === 'kept-exponent' || target === 'coefficient-not-multiplied'
-        ? V.ex3PowerRule
-        : V.ex3Identity
-
-  return build(NEG_ID, opts, {
-    stem: `Let $${lhs} = ${natural(orig)}$.`,
-    parts: [partA, partB],
-    hint: 'Rewrite first: $\\frac{1}{x^{n}} = x^{-n}$ and the number stays on top. Then bring the $n$ down and subtract 1: $-2 - 1 = -3$.',
-    video,
-    estSeconds: d === 1 ? 75 : d === 2 ? 90 : 110,
-    category: 'KU',
-    marks: 2,
-    meta: { var: 'x', positive: true, f: symOriginal(orig), rewritten: symTerms(ts), answer: symTerms(deriv), answerPart: 'b' },
-  })
+const negSkill: WorksheetSkill<NegMis> = {
+  id: NEG_ID,
+  plan: NEG_PLAN,
+  stem: 'Differentiate. Write final answers with positive exponents.',
+  hint: 'Rewrite first: $\\frac{1}{x^{n}} = x^{-n}$ and the number stays on top. Then bring the $n$ down and subtract 1: $-2 - 1 = -3$.',
+  style: { answer: 'positive' },
+  seconds: { 1: 100, 2: 130, 3: 145 },
+  video: () => V.ex3Identity,
 }
 
 const negativeExponents: Skill = {
   id: NEG_ID,
   title: 'Power rule with negative exponents',
-  description: 'Rewrite a/xⁿ as ax⁻ⁿ, then differentiate (Example 3).',
+  description: 'Rewrite a/xⁿ as ax⁻ⁿ, differentiate, and give the answer with positive exponents (Example 3).',
   lessonId: LESSON_ID,
   misconceptionIds: [...NEG_MIS],
-  generate: generateNeg,
+  generate: (rng, opts) => generateWorksheet(negSkill, rng, opts),
 }
 
 // ===========================================================================
-// Skill 3: square roots (Example 4)
+// Skill 3: roots (Day 3 #6 b, c, e, h; Example 4)
 // ===========================================================================
 
 const ROOT_ID = `${P}roots`
 const ROOT_MIS = [
   'root-as-power-two',
   'rewrite-positive-power',
-  'coefficient-inside-root',
   'not-brought-down',
   'kept-exponent',
   'fraction-minus-one-numerator',
   'neg-exponent-plus-one',
   'dropped-negative-exponent',
   'coefficient-not-multiplied',
+  'root-power-inverted',
 ] as const
 type RootMis = (typeof ROOT_MIS)[number]
-const ROOT_REWRITE_MIS = ['root-as-power-two', 'rewrite-positive-power', 'coefficient-inside-root'] as const
-const ROOT_DERIV_MIS = [
-  'root-as-power-two',
-  'rewrite-positive-power',
-  'not-brought-down',
-  'kept-exponent',
-  'fraction-minus-one-numerator',
-  'neg-exponent-plus-one',
-  'dropped-negative-exponent',
-  'coefficient-not-multiplied',
-] as const
 
-function rootTerms(rng: Rng, d: Difficulty): OTerm[] {
-  // Example 4: g(x) = 3√x + 2/√x. Coefficients up to 12 (and, at difficulty 1, either
-  // order) so practice and review rarely repeat a question.
-  const a = rng.int(2, 12)
-  const b = rng.int(2, 12) * (rng.bool(0.35) ? -1 : 1)
-  const ts: OTerm[] = [ROOT(a, 1, 2), OVERROOT(b, 1, 2)]
-  if (d === 1) return rng.bool(0.3) ? [ts[1] as OTerm, ts[0] as OTerm] : ts
-  const s = () => (rng.bool(0.4) ? -1 : 1)
-  if (d === 2) {
-    ts.push(rng.bool(0.5) ? POW(rng.int(2, 9) * s(), 1) : C(rng.int(2, 15) * s()))
-    return ts
-  }
-  ts.push(rng.bool(0.5) ? POW(rng.int(2, 5) * s(), 3) : POW(rng.int(2, 9) * s(), 1))
-  if (rng.bool(0.5)) ts.push(C(rng.int(2, 15) * s()))
-  return ts
-}
-
-const ROOT_FALLBACK: Record<Difficulty, OTerm[]> = {
-  1: [ROOT(5, 1, 2), OVERROOT(4, 1, 2)],
-  2: [ROOT(3, 1, 2), OVERROOT(2, 1, 2), POW(-5, 1)],
-  3: [ROOT(4, 1, 2), OVERROOT(-6, 1, 2), POW(2, 3), C(7)],
-}
-
-const rootTwo: Rewriter = (t) =>
-  t.shape.kind === 'root' ? { coef: fr(t.coef), pow: fr(2) } : t.shape.kind === 'overRoot' ? { coef: fr(t.coef), pow: fr(-2) } : asIs(t)
-const rootPositive: Rewriter = (t) => (t.shape.kind === 'overRoot' ? { coef: fr(t.coef), pow: fr(1, 2) } : asIs(t))
-const rootInsideLatex: Rewriter = (t) =>
-  t.shape.kind === 'root' ? `${t.coef < 0 ? '-' : ''}\\left(${Math.abs(t.coef)}x\\right)^{\\frac{1}{2}}` : term(t.coef, 'x', shapePow(t.shape))
-
-function rootRewrites(orig: readonly OTerm[]) {
-  return {
-    correct: rewriteWith(orig, asIs),
-    'root-as-power-two': rewriteWith(orig, rootTwo),
-    'rewrite-positive-power': rewriteWith(orig, rootPositive),
-    'coefficient-inside-root': rewriteWith(orig, rootInsideLatex),
-  }
-}
-
-function rootMistakes(orig: readonly OTerm[]): Mistake<RootMis>[] {
-  const rw = rootRewrites(orig)
-  const ts = rw.correct.terms
-  return [
-    { id: 'root-as-power-two', terms: D.correct(rw['root-as-power-two'].terms) },
-    { id: 'rewrite-positive-power', terms: combineLikeTerms(D.correct(rw['rewrite-positive-power'].terms)) },
-    { id: 'not-brought-down', terms: D.notBrought(ts) },
-    { id: 'kept-exponent', terms: D.kept(ts) },
-    { id: 'fraction-minus-one-numerator', terms: combineLikeTerms(D.numeratorOnly(ts)) },
-    { id: 'neg-exponent-plus-one', terms: combineLikeTerms(D.plusOne(ts)) },
-    { id: 'dropped-negative-exponent', terms: combineLikeTerms(D.dropNegExp(ts)) },
-    { id: 'coefficient-not-multiplied', terms: combineLikeTerms(D.coefNot(ts)) },
-  ]
-}
-
-function rootInfo(id: RootMis, orig: readonly OTerm[]): MisconceptionInfo {
-  const a = (orig.find((t) => t.shape.kind === 'root') as OTerm).coef
-  const b = (orig.find((t) => t.shape.kind === 'overRoot') as OTerm).coef
-  const ab = Math.abs(b)
-  const half = fr(1, 2)
-  switch (id) {
-    case 'root-as-power-two':
-      return {
-        label: 'Wrote $\\sqrt{x}$ as $x^{2}$',
-        explanation:
-          'A square root is the power $\\frac{1}{2}$, not 2: taking something to the $\\frac{1}{2}$ power is the same as taking its square root, so $\\sqrt{x} = x^{\\frac{1}{2}}$ and $\\frac{1}{\\sqrt{x}} = x^{-\\frac{1}{2}}$.',
-      }
-    case 'rewrite-positive-power':
-      return {
-        label: 'Moved $\\sqrt{x}$ up without making the power negative',
-        explanation: `$\\frac{${ab}}{\\sqrt{x}} = \\frac{${ab}}{x^{\\frac{1}{2}}}$, and a power in the bottom becomes negative when it moves to the top: $${ab}x^{-\\frac{1}{2}}$, not $${ab}x^{\\frac{1}{2}}$.`,
-      }
-    case 'coefficient-inside-root':
-      return {
-        label: 'Put the number inside the root',
-        explanation: `In $${a}\\sqrt{x}$ only the $x$ is under the root, so the ${a} stays in front: $${a}x^{\\frac{1}{2}}$. $\\left(${a}x\\right)^{\\frac{1}{2}}$ would mean $\\sqrt{${a}x}$.`,
-      }
-    case 'not-brought-down':
-      return {
-        label: 'Subtracted 1 but didn’t bring the power down',
-        explanation: `The $\\frac{1}{2}$ gets shifted down in front as well: $${a}\\left(\\frac{1}{2}x^{\\frac{1}{2}-1}\\right) = ${term(half.mul(a), 'x', fr(-1, 2))}$. Without it you get $\\frac{${a}}{\\sqrt{x}}$, which is twice too big.`,
-      }
-    case 'kept-exponent':
-      return {
-        label: 'Kept the same power',
-        explanation: 'The power gets shifted down **and** we subtract 1 from it: $\\frac{1}{2} - 1 = -\\frac{1}{2}$ and $-\\frac{1}{2} - 1 = -\\frac{3}{2}$.',
-      }
-    case 'fraction-minus-one-numerator':
-      return {
-        label: 'Subtracted 1 from the top of the fraction only',
-        explanation: 'Write 1 as $\\frac{2}{2}$ before subtracting: $\\frac{1}{2} - \\frac{2}{2} = -\\frac{1}{2}$ and $-\\frac{1}{2} - \\frac{2}{2} = -\\frac{3}{2}$.',
-      }
-    case 'neg-exponent-plus-one':
-      return {
-        label: 'Worked out $-\\frac{1}{2} - 1$ as $\\frac{1}{2}$',
-        explanation: 'Subtracting 1 from a negative power makes it more negative: $-\\frac{1}{2} - 1 = -\\frac{3}{2}$.',
-      }
-    case 'dropped-negative-exponent':
-      return {
-        label: 'Lost the negative in the new power',
-        explanation:
-          'Both new powers are negative: $\\frac{1}{2} - 1 = -\\frac{1}{2}$ and $-\\frac{1}{2} - 1 = -\\frac{3}{2}$. Keep the negative sign (the teacher fixes this same slip on the board in Example 5).',
-      }
-    case 'coefficient-not-multiplied':
-      return {
-        label: 'Lost the factor in front',
-        explanation: `Take the ${a} out, do the power rule in the brackets, then multiply it back in: $${a}\\left(\\frac{1}{2}x^{-\\frac{1}{2}}\\right) = ${term(half.mul(a), 'x', fr(-1, 2))}$, and $${b}\\left(-\\frac{1}{2}x^{-\\frac{3}{2}}\\right) = ${term(half.mul(-b), 'x', fr(-3, 2))}$.`,
-      }
-  }
-}
-
-/** His intermediate line: g(x) = 3x^{1/2} + \frac{2}{x^{1/2}}. */
-function rootHalfLine(orig: readonly OTerm[]): string {
-  return joinTerms(
-    orig.map((t) => {
-      if (t.shape.kind === 'root') return term(t.coef, 'x', fr(1, 2))
-      if (t.shape.kind === 'overRoot') return `${t.coef < 0 ? '-' : ''}\\frac{${Math.abs(t.coef)}}{x^{\\frac{1}{2}}}`
-      return natTerm(t)
-    }),
-  )
-}
-
-function generateRoots(rng: Rng, opts: GenerateOptions): Problem {
-  const d = difficultyOf(opts)
-  const target = targetOf(opts, ROOT_MIS)
-  const orig = generateUntil(
-    () => rootTerms(rng, d),
-    (cand) => {
-      if (isBoardExample(cand)) return false
-      const rw = rootRewrites(cand)
-      if (!choiceLabels(Object.values(rw))) return false
-      const a = (cand[0] as OTerm).coef
-      const b = (cand[1] as OTerm).coef
-      if (a + b === 0) return false
-      const ts = rw.correct.terms
-      return acceptMistakes(D.correct(ts), rootMistakes(cand), POS, target, ROOT_DERIV_MIS)
+/** k times a root of x, k a multiple of the index at difficulty 1 so the answer's number is whole: 8∜x → 2x^{−3/4}. */
+const coefRoot = (whole: boolean): Kind =>
+  kind(
+    (rng) => {
+      const k = rng.pick([2, 3, 4])
+      return [ROOT((whole ? k * rng.int(1, 4) : rng.int(2, 12)) * sign(rng, 0.25), 1, k)]
     },
-    { fallback: () => ROOT_FALLBACK[d] },
+    [ROOT(6, 1, 3)],
   )
-  const lhs = 'g(x)'
-  const prime = "g'(x)"
-  const rw = rootRewrites(orig)
-  const ts = rw.correct.terms
-  const deriv = D.correct(ts)
-  const radical = d === 3
-  const spec = expressionAnswer(radical ? naturalPoly(deriv) : poly(deriv), { prefixLatex: `${prime} =`, sampleRange: POS })
 
-  const partA: ProblemPart = {
-    id: 'a',
-    prompt: `Before using the power rule, rewrite $${lhs}$ so every term is a number times a power of $x$. Which is correct?`,
-    answer: {
-      kind: 'choice',
-      choices: choiceShuffle(rng, [
-        { label: `$${lhs} = ${rw.correct.latex}$`, correct: true },
-        ...ROOT_REWRITE_MIS.map((id) => ({ label: `$${lhs} = ${rw[id].latex}$`, misconceptionId: id })),
-      ]),
+const R = {
+  coefRoot1: coefRoot(true),
+  coefRoot3: coefRoot(false),
+  /** h(x) = √(x³), or a cube root of a power */
+  rootPow: kind((rng) => (rng.bool(0.6) ? [ROOT(1, rng.pick([3, 5, 7, 9]), 2)] : [ROOT(1, rng.pick([2, 4, 5, 7]), 3)]), [ROOT(1, 5, 2)]),
+  /** with a number in front: 4√(x⁵), 3∛(x⁴) */
+  rootPow2: kind(
+    (rng) => (rng.bool(0.5) ? [ROOT(rng.pick([2, 4, 6, 8]) * sign(rng, 0.3), rng.pick([3, 5, 7]), 2)] : [ROOT(rng.pick([3, 6, 9]) * sign(rng, 0.3), rng.pick([2, 4, 5, 7]), 3)]),
+    [ROOT(3, 4, 3)],
+  ),
+  /** y = −4/√x */
+  overRoot: kind((rng) => [OVERROOT(rng.int(2, 12) * sign(rng, 0.5), 1, 2)], [OVERROOT(-6, 1, 2)]),
+  /** difficulty 3: a cube or fourth root, or √(x³), in the bottom */
+  overRoot3: kind(
+    (rng) => {
+      const [m, k] = rng.pick([
+        [1, 3],
+        [1, 4],
+        [3, 2],
+        [2, 3],
+      ] as const)
+      return [OVERROOT(rng.int(2, 12) * sign(rng, 0.5), m, k)]
     },
-    misconceptions: ROOT_REWRITE_MIS.map((id) => misconception(id, rootInfo(id, orig))),
-    steps: [
-      {
-        text: 'Before we apply the power rule, put the $x$’s in a form that matches $x^{n}$. Taking something to the $\\frac{1}{2}$ power is the same as taking its square root, so $\\sqrt{x} = x^{\\frac{1}{2}}$. The number in front stays in front.',
-        math: `${lhs} = ${rootHalfLine(orig)}`,
-      },
-      {
-        text: 'Just like the last example, a power in the bottom can be made negative and put back on top.',
-        math: `\\therefore ${lhs} = ${rw.correct.latex}`,
-      },
-    ],
-  }
-  const mistakes = applicable(deriv, rootMistakes(orig), POS)
-  const partB: ProblemPart = {
-    id: 'b',
-    prompt: radical
-      ? `Find $${prime}$ and write it back in radical form, with roots and no negative exponents, the way a test would ask. (Any equivalent form is marked correct here, but practise the radical form.)`
-      : `Find $${prime}$.`,
-    answer: spec,
-    misconceptions: mistakes.map((m) => exprMis(m.id, rootInfo(m.id, orig), m.terms, spec)),
-    steps: [
-      { text: 'Start from the rewritten form, which matches $x^{n}$.', math: `${lhs} = ${rw.correct.latex}` },
-      ...derivativeSteps({ prime, terms: ts, radical: radical ? 'required' : 'optional' }),
-    ],
-  }
+    [OVERROOT(8, 2, 3)],
+  ),
+  /** g(x) = 7x² − 4√x */
+  polyRoot: kind((rng) => [POW(rng.int(2, 9), rng.int(2, 4)), ROOT(rng.int(2, 12) * sign(rng, 0.6), 1, 2)], [POW(5, 3), ROOT(-6, 1, 2)]),
+  /** g(x) = 3√x + 2/√x (Example 4's shape), sometimes with a third term */
+  ex4: kind(
+    (rng) => {
+      const ts: OTerm[] = [ROOT(rng.int(2, 12), 1, 2), OVERROOT(rng.int(2, 12) * sign(rng, 0.35), 1, 2)]
+      if (rng.bool(0.5)) ts.push(rng.bool(0.5) ? POW(rng.int(2, 9) * sign(rng), 1) : C(rng.int(2, 15) * sign(rng)))
+      return ts
+    },
+    [ROOT(5, 1, 2), OVERROOT(4, 1, 2)],
+  ),
+  /** difficulty 3: Example 4 with a power of x as well */
+  ex4long: kind(
+    (rng) => [POW(rng.int(2, 5) * sign(rng), 3), ROOT(rng.int(2, 12), 1, 2), OVERROOT(rng.int(2, 12) * sign(rng, 0.5), 1, 2), C(rng.int(2, 15) * sign(rng))],
+    [POW(2, 3), ROOT(4, 1, 2), OVERROOT(-6, 1, 2), C(7)],
+  ),
+}
 
-  const derivTarget = target !== undefined && !(ROOT_REWRITE_MIS as readonly string[]).includes(target)
-  // the dropped-negative explanation points at his Example 5 fix, so link there
-  const video =
-    target === 'dropped-negative-exponent' ? V.ex5KeepNegative : radical && !target ? V.ex4Back : derivTarget ? V.ex4PowerRule : V.ex4Rewrite
+const ROOT_PLAN: PartPlan<RootMis> = {
+  ids: ROOT_MIS,
+  range: POS,
+  slots: {
+    1: [R.coefRoot1, R.rootPow, R.overRoot],
+    2: [R.polyRoot, R.rootPow2, R.ex4],
+    3: [R.coefRoot3, R.overRoot3, R.ex4long],
+  },
+  forTarget: (id, d) => {
+    if (id === 'root-power-inverted') return { slot: 1, kind: d === 1 ? R.rootPow : d === 2 ? R.rootPow2 : R.overRoot3 }
+    if (id === 'rewrite-positive-power' || id === 'neg-exponent-plus-one') return { slot: 2, kind: d === 1 ? R.overRoot : d === 2 ? R.ex4 : R.ex4long }
+    if (id === 'coefficient-not-multiplied') return { slot: 0, kind: d === 2 ? R.polyRoot : d === 1 ? R.coefRoot1 : R.coefRoot3 }
+    return { slot: 0, kind: d === 1 ? R.coefRoot1 : d === 2 ? R.polyRoot : R.coefRoot3 }
+  },
+}
 
-  return build(ROOT_ID, opts, {
-    stem: `Let $${lhs} = ${natural(orig)}$.`,
-    parts: [partA, partB],
-    hint: 'Rewrite first: $\\sqrt{x} = x^{\\frac{1}{2}}$ and $\\frac{1}{\\sqrt{x}} = x^{-\\frac{1}{2}}$. Then $\\frac{1}{2} - 1 = -\\frac{1}{2}$.',
-    video,
-    estSeconds: d === 1 ? 90 : d === 2 ? 110 : 130,
-    category: 'KU',
-    marks: radical ? 3 : 2,
-    meta: { var: 'x', positive: true, f: symOriginal(orig), rewritten: symTerms(ts), answer: symTerms(deriv), answerPart: 'b', radical },
-  })
+const rootSkill: WorksheetSkill<RootMis> = {
+  id: ROOT_ID,
+  plan: ROOT_PLAN,
+  stem: 'Differentiate. Write final answers with positive exponents.',
+  hint: 'Rewrite first: $\\sqrt{x} = x^{\\frac{1}{2}}$, $\\sqrt[4]{x} = x^{\\frac{1}{4}}$ and $\\frac{1}{\\sqrt{x}} = x^{-\\frac{1}{2}}$. Then $\\frac{1}{2} - 1 = -\\frac{1}{2}$.',
+  style: { answer: 'positive' },
+  seconds: { 1: 105, 2: 135, 3: 150 },
+  video: (d) => (d === 3 ? V.ex4Back : V.ex4Rewrite),
 }
 
 const roots: Skill = {
   id: ROOT_ID,
-  title: 'Power rule with square roots',
-  description: 'Rewrite √x and 1/√x as powers of x, differentiate, and rewrite back (Example 4).',
+  title: 'Power rule with roots',
+  description: 'Rewrite roots as fractional powers of x, differentiate, and write the answer back with roots (Example 4).',
   lessonId: LESSON_ID,
   misconceptionIds: [...ROOT_MIS],
-  generate: generateRoots,
+  generate: (rng, opts) => generateWorksheet(rootSkill, rng, opts),
 }
 
 // ===========================================================================
-// Skill 4: mixed rewriting (Example 5)
+// Skill 4: the unit test's mix (test Q5; Example 5)
 // ===========================================================================
 
 const MIX_ID = `${P}mixed`
@@ -1199,240 +1448,122 @@ const MIX_MIS = [
   'neg-exponent-plus-one',
   'constant-not-zero',
   'coefficient-not-multiplied',
+  'fraction-minus-one-numerator',
+  'radical-constant',
 ] as const
 type MixMis = (typeof MIX_MIS)[number]
-const MIX_REWRITE_MIS = ['power-of-power-added', 'root-power-inverted', 'rewrite-positive-power'] as const
 
 /**
  * (p, q) for (x^p)^q: Example 5 is (4, 3). p·q stays at most 12, as in his example, and never
- * equals p + q. (Powers of 15 or 16 swamp the root term on the sample range, so the checker
- * could not tell the root-term mistakes apart; those pairs were never accepted.)
+ * equals p + q. (Powers of 15 or 16 swamp the other terms on the sample range, so the checker
+ * could not tell the slips apart.)
  */
-const POWPOW_PAIRS: Record<Difficulty, [number, number][]> = {
-  1: [
-    [2, 3],
-    [3, 2],
-  ],
-  2: [
-    [2, 3],
-    [3, 2],
-    [2, 4],
-    [4, 2],
-    [3, 3],
-    [4, 3],
-    [3, 4],
-    [5, 2],
-    [2, 5],
-  ],
-  3: [
-    [4, 3],
-    [3, 4],
-    [6, 2],
-    [2, 6],
-    [5, 2],
-    [2, 5],
-  ],
-}
+const POWPOW_PAIRS: [number, number][] = [
+  [2, 3],
+  [3, 2],
+  [2, 4],
+  [4, 2],
+  [3, 3],
+  [4, 3],
+  [3, 4],
+  [5, 2],
+  [2, 5],
+  [6, 2],
+  [2, 6],
+]
 
-function mixTerms(rng: Rng, d: Difficulty): OTerm[] {
-  const s = () => (rng.bool(0.3) ? -1 : 1)
-  const [p, q] = rng.pick(POWPOW_PAIRS[d])
-  const m = d === 1 ? rng.pick([1, 2]) : d === 2 ? rng.pick([1, 2, 4, 5]) : rng.pick([2, 4, 5, 7])
-  const ts: OTerm[] = [POWPOW(rng.int(2, d === 1 ? 5 : 9), p, q), OVERROOT(3 * rng.int(1, 4) * s(), m, 3)]
-  if (d === 3 && rng.bool(0.5)) ts.push(POW(rng.int(2, 9) * s(), 1))
-  ts.push(C(rng.int(2, 20) * s()))
-  return ts
-}
-
-const MIX_FALLBACK: Record<Difficulty, OTerm[]> = {
-  1: [POWPOW(2, 2, 3), OVERROOT(6, 1, 3), C(5)],
-  2: [POWPOW(6, 3, 4), OVERROOT(12, 2, 3), C(11)],
-  3: [POWPOW(9, 4, 3), OVERROOT(-6, 4, 3), POW(5, 1), C(13)],
-}
-
-const mixAdded: Rewriter = (t) => (t.shape.kind === 'powPow' ? { coef: fr(t.coef), pow: fr(t.shape.p + t.shape.q) } : asIs(t))
-const mixInverted: Rewriter = (t) => (t.shape.kind === 'overRoot' ? { coef: fr(t.coef), pow: fr(-t.shape.k, t.shape.m) } : asIs(t))
-const mixPositive: Rewriter = (t) => (t.shape.kind === 'overRoot' ? { coef: fr(t.coef), pow: fr(t.shape.m, t.shape.k) } : asIs(t))
-
-function mixRewrites(orig: readonly OTerm[]) {
-  return {
-    correct: rewriteWith(orig, asIs),
-    'power-of-power-added': rewriteWith(orig, mixAdded),
-    'root-power-inverted': rewriteWith(orig, mixInverted),
-    'rewrite-positive-power': rewriteWith(orig, mixPositive),
-  }
-}
-
-function mixMistakes(orig: readonly OTerm[]): Mistake<MixMis>[] {
-  const rw = mixRewrites(orig)
-  const ts = rw.correct.terms
-  return [
-    { id: 'power-of-power-added', terms: D.correct(rw['power-of-power-added'].terms) },
-    { id: 'root-power-inverted', terms: D.correct(rw['root-power-inverted'].terms) },
-    { id: 'rewrite-positive-power', terms: D.correct(rw['rewrite-positive-power'].terms) },
-    { id: 'dropped-negative-exponent', terms: D.dropNegExp(ts) },
-    { id: 'neg-exponent-plus-one', terms: D.plusOne(ts) },
-    { id: 'constant-not-zero', terms: D.constant(ts) },
-    { id: 'coefficient-not-multiplied', terms: D.coefNot(ts) },
-  ]
-}
-
-function mixInfo(id: MixMis, orig: readonly OTerm[]): MisconceptionInfo {
-  const pp = orig.find((t) => t.shape.kind === 'powPow') as OTerm
-  const { p, q } = pp.shape as { p: number; q: number }
-  const rt = orig.find((t) => t.shape.kind === 'overRoot') as OTerm
-  const { m } = rt.shape as { m: number }
-  const b = rt.coef
-  const n = fr(-m, 3)
-  const k = orig.find((t) => t.shape.kind === 'const') as OTerm
-  const rootNat = natTerm({ coef: Math.abs(b), shape: rt.shape })
-  const rootGood = term(Math.abs(b), 'x', n)
-  switch (id) {
-    case 'power-of-power-added':
-      return {
-        label: 'Added the powers in $(x^{a})^{b}$',
-        explanation: `A power of a power multiplies the powers: $(x^{a})^{b} = x^{a \\cdot b}$, so $\\left(x^{${p}}\\right)^{${q}} = x^{${p * q}}$, not $x^{${p + q}}$.`,
-      }
-    case 'root-power-inverted':
-      return {
-        label: 'Flipped the fraction when rewriting the root',
-        explanation: `The power inside the root is the numerator and the 3 from the cube root is the denominator: $${rootLatex(m, 3)} = x^{\\frac{${m}}{3}}$. So $${rootNat} = ${rootGood}$.`,
-      }
-    case 'rewrite-positive-power':
-      return {
-        label: 'Forgot the negative for the root in the denominator',
-        explanation: `The $x$ is in the denominator, so it has to be a negative power: $${rootNat} = ${rootGood}$.`,
-      }
-    case 'dropped-negative-exponent':
-      return {
-        label: `Wrote $${n.toLatex()} - 1$ as $${n.sub(1).neg().toLatex()}$`,
-        explanation: `$${n.toLatex()} - 1 = ${n.sub(1).toLatex()}$: keep the negative. This is the slip the teacher catches on the board in Example 5 ("there should have been negative here").`,
-      }
-    case 'neg-exponent-plus-one':
-      return {
-        label: `Worked out $${n.toLatex()} - 1$ as $${n.add(1).toLatex()}$`,
-        explanation: `Subtracting 1 makes a negative power more negative. Write 1 as $\\frac{3}{3}$: $${n.toLatex()} - \\frac{3}{3} = ${n.sub(1).toLatex()}$.`,
-      }
-    case 'constant-not-zero':
-      return {
-        label: 'Kept the constant',
-        explanation: `$${k.coef}$ is a constant, and constants always go to $0$ when we take their derivative.`,
-      }
-    case 'coefficient-not-multiplied': {
-      const ppc = pp.coef
-      return {
-        label: 'Didn’t multiply the factors back in',
-        explanation: `Expand each bracket: $${ppc}\\left(${p * q}x^{${p * q - 1}}\\right) = ${term(ppc * p * q, 'x', p * q - 1)}$ and $${b}\\left(${n.toLatex()}x^{${n.sub(1).toLatex()}}\\right) = ${term(n.mul(b), 'x', n.sub(1))}$.`,
-      }
-    }
-  }
-}
-
-function generateMixed(rng: Rng, opts: GenerateOptions): Problem {
-  const d = difficultyOf(opts)
-  const target = targetOf(opts, MIX_MIS)
-  const orig = generateUntil(
-    () => mixTerms(rng, d),
-    (cand) => {
-      if (isBoardExample(cand)) return false
-      const rw = mixRewrites(cand)
-      if (!choiceLabels(Object.values(rw))) return false
-      return acceptMistakes(D.correct(rw.correct.terms), mixMistakes(cand), MIX_RANGE, target, MIX_MIS)
+/** k·x^(num/den) for one of the numerators, k a multiple of the denominator (not the test's 16 over 4). */
+const givenPower = (nums: readonly number[]): Kind =>
+  kind(
+    (rng) => {
+      const den = rng.pick([2, 3, 4])
+      const n = rng.pick(nums.filter((v) => gcd(Math.abs(v), den) === 1))
+      const ks = [1, 2, 3, 4, 5].map((j) => den * j).filter((k) => !(den === 4 && k === 16))
+      return [EXP(rng.pick(ks) * sign(rng, 0.3), n, den)]
     },
-    { fallback: () => MIX_FALLBACK[d] },
+    [EXP(12, -3, 4)],
   )
-  const lhs = 'f(x)'
-  const prime = "f'(x)"
-  const rw = mixRewrites(orig)
-  const ts = rw.correct.terms
-  const deriv = D.correct(ts)
-  const radical = d === 3
-  const spec = expressionAnswer(radical ? naturalPoly(deriv) : poly(deriv), { prefixLatex: `${prime} =`, sampleRange: MIX_RANGE })
-  const pp = orig.find((t) => t.shape.kind === 'powPow') as OTerm
-  const { p, q } = pp.shape as { p: number; q: number }
-  const rt = orig.find((t) => t.shape.kind === 'overRoot') as OTerm
-  const { m } = rt.shape as { m: number }
 
-  const partA: ProblemPart = {
-    id: 'a',
-    prompt: `Before using the power rule, rewrite $${lhs}$ so every term is in the form of a number times $x^{n}$. Which is correct?`,
-    answer: {
-      kind: 'choice',
-      choices: choiceShuffle(rng, [
-        { label: `$${lhs} = ${rw.correct.latex}$`, correct: true },
-        ...MIX_REWRITE_MIS.map((id) => ({ label: `$${lhs} = ${rw[id].latex}$`, misconceptionId: id })),
-      ]),
+const M = {
+  /** f(x) = 16x^{−5/4}: a negative fractional power written as a power, the number a multiple of its denominator */
+  given: givenPower([-7, -5, -3, -1]),
+  /** difficulty 3: the power can be positive too (12x^{5/3}) */
+  given3: givenPower([-7, -5, -4, -2, -1, 1, 2, 4, 5, 7]),
+  /** y = ∛(x⁸) − 5/x⁴ (never with the test's ∛(x⁸)) */
+  rootMinusOver: kind(
+    (rng) => [ROOT(1, rng.pick([4, 5, 7, 10, 11]), 3), OVER(-rng.int(2, 9), rng.int(2, 5))],
+    [ROOT(1, 5, 3), OVER(-6, 2)],
+  ),
+  /** y = 6∛(x²) + 8/x³ − 4 (another school's test; never with its 6∛(x²)) */
+  rootOverConst: kind(
+    (rng) => {
+      const [k, m] = rng.pick([
+        [3, 1],
+        [6, 1],
+        [9, 1],
+        [3, 2],
+        [9, 2],
+        [12, 2],
+        [3, 4],
+        [6, 4],
+        [9, 4],
+      ] as const)
+      return [ROOT(k, m, 3), OVER(rng.int(2, 9) * sign(rng, 0.3), rng.int(2, 4)), C(rng.int(2, 15) * sign(rng))]
     },
-    misconceptions: MIX_REWRITE_MIS.map((id) => misconception(id, mixInfo(id, orig))),
-    steps: [
-      {
-        text: 'We have to put each term into the form $x^{n}$ before we start applying the power rule. First term: a power of a power, $(x^{a})^{b} = x^{a \\cdot b}$, so multiply the powers and keep the number in front.',
-        math: `${natTerm(pp)} = ${coefLead(pp.coef)}x^{${p} \\cdot ${q}} = ${term(pp.coef, 'x', p * q)}`,
-      },
-      {
-        text: `Second term: take the ${Math.abs(rt.coef)} in front out. The $x$ is in the denominator, so it has to be a negative power. ${
-          m === 2
-            ? 'The square is the numerator of the power'
-            : m === 1
-              ? 'The $x$ inside has a power of 1, so the numerator of the power is 1'
-              : `The power inside, ${m}, is the numerator of the power`
-        }, and the 3 from the cube root is the denominator.`,
-        math: `${natTerm({ coef: Math.abs(rt.coef), shape: rt.shape })} = ${term(Math.abs(rt.coef), 'x', fr(-m, 3))}`,
-      },
-      {
-        text: 'Keep the constant as it is, and put it all together.',
-        math: `\\therefore ${lhs} = ${rw.correct.latex}`,
-      },
-    ],
-  }
-  const mistakes = applicable(deriv, mixMistakes(orig), MIX_RANGE)
-  const partB: ProblemPart = {
-    id: 'b',
-    prompt: radical
-      ? `Find $${prime}$ and write it back in radical form, with roots and no negative exponents. (Any equivalent form is marked correct here, but practise the radical form.)`
-      : `Find $${prime}$.`,
-    answer: spec,
-    misconceptions: mistakes.map((mm) => exprMis(mm.id, mixInfo(mm.id, orig), mm.terms, spec)),
-    steps: [
-      { text: 'Start from the rewritten form.', math: `${lhs} = ${rw.correct.latex}` },
-      ...derivativeSteps({ prime, terms: ts, simplifiedLine: true, bracket: true, radical: radical ? 'required' : 'optional' }),
-    ],
-  }
+    [ROOT(9, 2, 3), OVER(5, 2), C(-7)],
+  ),
+  /** f(x) = 9(x⁴)³ + 9/∛(x²) + 13 (Example 5's shape) */
+  ex5: kind(
+    (rng) => {
+      const [p, q] = rng.pick(POWPOW_PAIRS.slice(0, 9))
+      return [POWPOW(rng.int(2, 9), p, q), OVERROOT(3 * rng.int(1, 4) * sign(rng, 0.3), rng.pick([1, 2, 4, 5]), 3), C(rng.int(2, 20) * sign(rng))]
+    },
+    [POWPOW(6, 3, 4), OVERROOT(12, 2, 3), C(11)],
+  ),
+  /** difficulty 3: Example 5 with an x term too */
+  ex5long: kind(
+    (rng) => {
+      const [p, q] = rng.pick(POWPOW_PAIRS)
+      return [POWPOW(rng.int(2, 9), p, q), OVERROOT(3 * rng.int(1, 4) * sign(rng, 0.3), rng.pick([2, 4, 5, 7]), 3), POW(rng.int(2, 9) * sign(rng), 1), C(rng.int(2, 20) * sign(rng))]
+    },
+    [POWPOW(9, 4, 3), OVERROOT(-6, 4, 3), POW(5, 1), C(13)],
+  ),
+}
 
-  const video =
-    target === 'power-of-power-added'
-      ? V.ex5PowPow
-      : target === 'root-power-inverted' || target === 'rewrite-positive-power'
-        ? V.ex5Root
-        : target === 'dropped-negative-exponent' || target === 'neg-exponent-plus-one'
-          ? V.ex5KeepNegative
-          : target === 'constant-not-zero'
-            ? V.ex5Constant
-            : target === 'coefficient-not-multiplied'
-              ? V.ex5Expand
-              : radical
-                ? V.ex5Back
-                : V.ex5Start
+const MIX_PLAN: PartPlan<MixMis> = {
+  ids: MIX_MIS,
+  range: MIX_RANGE,
+  slots: {
+    1: [M.given, 'radical', M.rootMinusOver],
+    2: ['radical', M.rootOverConst, M.ex5],
+    3: [M.given3, M.ex5long, M.rootMinusOver],
+  },
+  forTarget: (id, d) => {
+    if (id === 'radical-constant') return { slot: d === 2 ? 0 : 1, kind: 'radical' }
+    if (id === 'power-of-power-added') return { slot: 2, kind: d === 3 ? M.ex5long : M.ex5 }
+    if (id === 'constant-not-zero') return d === 1 ? { slot: 1, kind: 'radical' } : { slot: 1, kind: d === 2 ? M.rootOverConst : M.ex5long }
+    if (id === 'coefficient-not-multiplied' || id === 'dropped-negative-exponent' || id === 'fraction-minus-one-numerator') return { slot: 0, kind: M.given }
+    return { slot: 2, kind: d === 2 ? M.ex5 : M.rootMinusOver }
+  },
+}
 
-  return build(MIX_ID, opts, {
-    stem: `Let $${lhs} = ${natural(orig)}$.`,
-    parts: [partA, partB],
-    hint: 'Rewrite each term first: $(x^{a})^{b} = x^{ab}$ and $\\frac{1}{\\sqrt[3]{x^{2}}} = x^{-\\frac{2}{3}}$. Keep the negative when you subtract 1.',
-    video,
-    estSeconds: d === 1 ? 110 : d === 2 ? 130 : 150,
-    category: 'KU',
-    marks: 3,
-    meta: { var: 'x', positive: true, f: symOriginal(orig), rewritten: symTerms(ts), answer: symTerms(deriv), answerPart: 'b', radical },
-  })
+const mixSkill: WorksheetSkill<MixMis> = {
+  id: MIX_ID,
+  plan: MIX_PLAN,
+  stem: 'Differentiate, using the basic differentiation rules. Simplify your answers. Express final answers with positive exponents.',
+  hint: 'Rewrite each term first: $(x^{a})^{b} = x^{ab}$ and $\\frac{1}{\\sqrt[3]{x^{2}}} = x^{-\\frac{2}{3}}$. A number with no $x$, even with a root, is a constant. Keep the negative when you subtract 1.',
+  style: { answer: 'positive', bracket: true },
+  seconds: { 1: 110, 2: 140, 3: 165 },
+  video: (d) => (d === 3 ? V.ex5Back : V.ex5Start),
 }
 
 const mixed: Skill = {
   id: MIX_ID,
   title: 'Rewrite, then differentiate',
-  description: 'Powers of powers, cube roots in the denominator and constants together (Example 5).',
+  description: 'Fractional powers, constants with roots, cube roots and powers of powers, as on the unit test (Example 5).',
   lessonId: LESSON_ID,
   misconceptionIds: [...MIX_MIS],
-  generate: generateMixed,
+  generate: (rng, opts) => generateWorksheet(mixSkill, rng, opts),
 }
 
 // ===========================================================================
@@ -1515,7 +1646,7 @@ function atValues(s: AtSetup): AtValues | null {
 }
 
 function atOk(s: AtSetup): boolean {
-  if (s.orig.length < 2) return false
+  if (s.orig.length < 2 || isOriginal(s.orig)) return false
   const v = atValues(s)
   if (!v) return false
   // whole numbers of at most two digits, so the arithmetic stays about the power rule
@@ -1885,7 +2016,7 @@ function generateError(rng: Rng, opts: GenerateOptions): Problem {
   const prime = "f'(x)"
   const orig = generateUntil(
     () => errFunction(rng, d, type),
-    (cand) => !isBoardExample(cand) && errWorkUnambiguous(cand, type, studentWork(cand, type, prime, lhs).wrong),
+    (cand) => !isOriginal(cand) && errWorkUnambiguous(cand, type, studentWork(cand, type, prime, lhs).wrong),
     { attempts: 120, fallback: () => ERR_FALLBACK[type] },
   )
   const ts = rewrite(orig)
@@ -2029,8 +2160,8 @@ function noteFunction(rng: Rng, d: Difficulty): NoteFunction {
   if (d < 3) {
     // Example 2 style: y = 3x^2 + 5x + 12 (never that one itself)
     let orig = [POW(rng.int(2, 9), rng.int(2, 4)), POW(rng.int(2, 9) * s(), 1), C(rng.int(2, 15) * s())]
-    for (let i = 0; i < 20 && isBoardExample(orig); i++) orig = [POW(rng.int(2, 9), rng.int(2, 4)), POW(rng.int(2, 9) * s(), 1), C(rng.int(2, 15) * s())]
-    if (isBoardExample(orig)) orig = [POW(4, 2), POW(-7, 1), C(9)]
+    for (let i = 0; i < 20 && isOriginal(orig); i++) orig = [POW(rng.int(2, 9), rng.int(2, 4)), POW(rng.int(2, 9) * s(), 1), C(rng.int(2, 15) * s())]
+    if (isOriginal(orig)) orig = [POW(4, 2), POW(-7, 1), C(9)]
     return { name: 'y', lhs: 'y', prime: fnPrime('y'), orig }
   }
   // Example 1: f(x) = x^3 - x^2 + x, with numbers in front
