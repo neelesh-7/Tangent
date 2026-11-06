@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react'
+import { courseIdFromKey } from '../content'
 import { useParams } from 'react-router-dom'
 import { getCourse } from '../content/index'
 import type { Course } from '../content/types'
@@ -21,7 +22,8 @@ import { BookIcon, ClockIcon } from '../components/ui/Icon'
  * covers (and is shorter when there isn't enough to fill 90 minutes).
  */
 export default function ExamPage() {
-  const { courseId = '' } = useParams()
+  const { courseId: courseParam = '' } = useParams()
+  const courseId = courseIdFromKey(courseParam)
   const course = getCourse(courseId)
   useDocumentTitle(course ? `${course.code || course.title} exam` : 'Course exam')
 

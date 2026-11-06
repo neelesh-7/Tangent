@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { courseIdFromKey } from '../content'
 import { useParams } from 'react-router-dom'
 import { getCourse, getSkill } from '../content/index'
 import type { Course } from '../content/types'
@@ -29,7 +30,8 @@ import { BookIcon, ClockIcon, LockIcon } from '../components/ui/Icon'
  * down. Unlocks at 3 skills Familiar and 1 Proficient; one per 12 hours.
  */
 export default function ChallengePage() {
-  const { courseId = '' } = useParams()
+  const { courseId: courseParam = '' } = useParams()
+  const courseId = courseIdFromKey(courseParam)
   const course = getCourse(courseId)
   useDocumentTitle('Mastery challenge')
 

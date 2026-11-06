@@ -25,15 +25,15 @@ describe('set numbers', () => {
 describe('print links', () => {
   it('worksheet and its solutions share the lesson’s set', () => {
     const set = defaultSetNumber('mcv4u.u2.power-rule')
-    expect(worksheetHref('mcv4u.u2.power-rule')).toBe(`/worksheet/mcv4u.u2.power-rule?seed=${set}`)
-    expect(worksheetHref('mcv4u.u2.power-rule', { solutions: true })).toBe(`/worksheet/mcv4u.u2.power-rule?seed=${set}&v=solutions`)
-    expect(worksheetHref('mcv4u.u2.power-rule', { seed: 7, solutions: true })).toBe('/worksheet/mcv4u.u2.power-rule?seed=7&v=solutions')
+    expect(worksheetHref('mcv4u.u2.power-rule')).toBe(`/worksheet/power-rule?seed=${set}`)
+    expect(worksheetHref('mcv4u.u2.power-rule', { solutions: true })).toBe(`/worksheet/power-rule?seed=${set}&v=solutions`)
+    expect(worksheetHref('mcv4u.u2.power-rule', { seed: 7, solutions: true })).toBe('/worksheet/power-rule?seed=7&v=solutions')
   })
 
   it('notes and unit packages', () => {
-    expect(notesPrintHref('mcv4u.u1.first-principles', 'blank')).toBe('/print/notes/mcv4u.u1.first-principles?v=blank')
-    expect(unitPrintHref('mcv4u.u1', 'workbook')).toBe('/print/unit/mcv4u.u1?kind=workbook')
-    expect(unitPrintHref('mcv4u.u1', 'workbook-solutions', 123)).toBe('/print/unit/mcv4u.u1?kind=workbook-solutions&seed=123')
+    expect(notesPrintHref('mcv4u.u1.first-principles', 'blank')).toBe('/print/notes/derivative-from-first-principles?v=blank')
+    expect(unitPrintHref('mcv4u.u1', 'workbook')).toBe('/print/unit/derivatives?kind=workbook')
+    expect(unitPrintHref('mcv4u.u1', 'workbook-solutions', 123)).toBe('/print/unit/derivatives?kind=workbook-solutions&seed=123')
     expect(parseUnitPrintKind('notes-filled')).toBe('notes-filled')
     expect(parseUnitPrintKind('nonsense')).toBe('notes')
     expect(parseUnitPrintKind(null)).toBe('notes')

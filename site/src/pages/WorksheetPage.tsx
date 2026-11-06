@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { lessonIdFromKey } from '../content'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { getLesson, lessonPath, type LessonLocation } from '../content/index'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
@@ -21,7 +22,8 @@ import '../components/print/print.css'
  * always match. `?key=1` (older links) opens the solutions.
  */
 export default function WorksheetPage() {
-  const { lessonId = '' } = useParams()
+  const { lessonId: lessonParam = '' } = useParams()
+  const lessonId = lessonIdFromKey(lessonParam)
   const [params] = useSearchParams()
   const loc = getLesson(lessonId)
   const solutions = params.get('v') === 'solutions' || params.get('key') === '1'

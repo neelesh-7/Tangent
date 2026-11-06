@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { lessonIdFromKey, skillIdFromKey } from '../content'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { buildPracticeSet, type ProblemRef } from '../engine/api'
 import { buildSkillPractice } from '../engine/assessments'
@@ -17,10 +18,12 @@ import { ArrowLeftIcon, CheckIcon, ClockIcon, InfoIcon, ListIcon, PrinterIcon, S
  * /practice/:lessonId?skill=<skillId> — 4-question skill practice, starts straight away.
  */
 export default function PracticePage() {
-  const { lessonId = '' } = useParams()
+  const { lessonId: lessonParam = '' } = useParams()
   const [params] = useSearchParams()
+  const lessonId = lessonIdFromKey(lessonParam)
   const loc = getLesson(lessonId)
-  const skillParam = params.get('skill')
+  const skillKeyParam = params.get('skill')
+  const skillParam = skillKeyParam ? skillIdFromKey(lessonId, skillKeyParam) : null
   // skill practice only for a skill that belongs to this (ready) lesson
   const skillId = skillParam && loc?.lesson.skills.includes(skillParam) && getSkill(skillParam) ? skillParam : null
   const skillTitle = skillId ? getSkill(skillId)?.title : undefined

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { lessonIdFromKey } from '../content'
 import { Link, useSearchParams } from 'react-router-dom'
 import { buildReviewSet, type ReviewReason, type ReviewRef } from '../engine/api'
 import { getLesson, getSkill, lessonPath, type LessonLocation } from '../content/index'
@@ -19,7 +20,8 @@ import { ArrowLeftIcon, RotateIcon, SparkleIcon, TargetIcon } from '../component
  */
 export default function ReviewPage() {
   const [params] = useSearchParams()
-  const lessonId = params.get('lessonId') || undefined
+  const lessonParam = params.get('lessonId')
+  const lessonId = lessonParam ? lessonIdFromKey(lessonParam) : undefined
   const focus = params.get('focus') === 'due' ? 'due' : undefined
   const loc = lessonId ? getLesson(lessonId) : undefined
   useDocumentTitle(loc ? `Review: ${loc.lesson.title}` : 'Review your mistakes')

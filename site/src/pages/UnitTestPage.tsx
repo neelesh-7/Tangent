@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { unitIdFromKey } from '../content'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { courses } from '../content/index'
 import type { Course, Unit } from '../content/types'
@@ -35,7 +36,8 @@ function findUnit(unitId: string): { course: Course; unit: Unit } | undefined {
  * feedback, no effect on skill levels.
  */
 export default function UnitTestPage() {
-  const { unitId = '' } = useParams()
+  const { unitId: unitParam = '' } = useParams()
+  const unitId = unitIdFromKey(unitParam)
   const [params] = useSearchParams()
   const found = findUnit(unitId)
   const untimed = params.get('mode') === 'untimed'

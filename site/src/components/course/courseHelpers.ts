@@ -1,3 +1,4 @@
+import { courseKey, lessonKey, skillKey, unitKey } from '../../content'
 import type { Course, Lesson, Unit } from '../../content/types'
 import { lessonStatus, skillLevel, type LessonStatus } from '../../lib/progress/selectors'
 import type { MasteryLevel, ProgressState } from '../../lib/progress/types'
@@ -102,15 +103,18 @@ export const paths = {
   course: (course: Course) => `/course/${course.slug}`,
   unit: (course: Course, unit: Unit) => `/course/${course.slug}/${unit.slug}`,
   lesson: (course: Course, unit: Unit, lesson: Lesson) => `/course/${course.slug}/${unit.slug}/${lesson.slug}`,
-  practice: (lessonId: string) => `/practice/${encodeURIComponent(lessonId)}`,
-  review: (lessonId?: string) => (lessonId ? `/review?lessonId=${encodeURIComponent(lessonId)}` : '/review'),
-  worksheet: (lessonId: string) => `/worksheet/${encodeURIComponent(lessonId)}`,
-  unitTest: (unitId: string, untimed = false) => `/test/${encodeURIComponent(unitId)}${untimed ? '?mode=untimed' : ''}`,
-  exam: (courseId: string) => `/exam/${encodeURIComponent(courseId)}`,
-  challenge: (courseId: string) => `/challenge/${encodeURIComponent(courseId)}`,
-  skillPractice: (lessonId: string, skillId: string) => `/practice/${encodeURIComponent(lessonId)}?skill=${encodeURIComponent(skillId)}`,
-  notesPrint: (lessonId: string, v: 'blank' | 'filled' = 'filled') => `/print/notes/${encodeURIComponent(lessonId)}?v=${v}`,
-  unitPrint: (unitId: string, kind: 'notes' | 'notes-filled' | 'workbook' | 'workbook-solutions') => `/print/unit/${encodeURIComponent(unitId)}?kind=${kind}`,
+  // the rest take ids but put slugs in the address, so no internal id shows in the address bar
+  practice: (lessonId: string) => `/practice/${encodeURIComponent(lessonKey(lessonId))}`,
+  review: (lessonId?: string) => (lessonId ? `/review?lessonId=${encodeURIComponent(lessonKey(lessonId))}` : '/review'),
+  worksheet: (lessonId: string) => `/worksheet/${encodeURIComponent(lessonKey(lessonId))}`,
+  unitTest: (unitId: string, untimed = false) => `/test/${encodeURIComponent(unitKey(unitId))}${untimed ? '?mode=untimed' : ''}`,
+  exam: (courseId: string) => `/exam/${encodeURIComponent(courseKey(courseId))}`,
+  challenge: (courseId: string) => `/challenge/${encodeURIComponent(courseKey(courseId))}`,
+  skillPractice: (lessonId: string, skillId: string) =>
+    `/practice/${encodeURIComponent(lessonKey(lessonId))}?skill=${encodeURIComponent(skillKey(skillId))}`,
+  notesPrint: (lessonId: string, v: 'blank' | 'filled' = 'filled') => `/print/notes/${encodeURIComponent(lessonKey(lessonId))}?v=${v}`,
+  unitPrint: (unitId: string, kind: 'notes' | 'notes-filled' | 'workbook' | 'workbook-solutions') =>
+    `/print/unit/${encodeURIComponent(unitKey(unitId))}?kind=${kind}`,
   search: (q?: string) => (q ? `/search?q=${encodeURIComponent(q)}` : '/search'),
   settings: () => '/settings',
 }

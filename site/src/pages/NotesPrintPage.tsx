@@ -1,4 +1,5 @@
 import { useParams, useSearchParams } from 'react-router-dom'
+import { lessonIdFromKey } from '../content'
 import { SITE_NAME } from '../config'
 import { getLesson, lessonPath } from '../content/index'
 import { lessonNumber } from '../components/course/courseHelpers'
@@ -19,7 +20,8 @@ import '../components/print/print.css'
  * (no app chrome): blank to fill in while watching, or filled in.
  */
 export default function NotesPrintPage() {
-  const { lessonId = '' } = useParams()
+  const { lessonId: lessonParam = '' } = useParams()
+  const lessonId = lessonIdFromKey(lessonParam)
   const [params] = useSearchParams()
   const variant: NotesVariant = params.get('v') === 'blank' ? 'blank' : 'filled'
   const loc = getLesson(lessonId)

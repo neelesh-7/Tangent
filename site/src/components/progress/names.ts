@@ -1,6 +1,7 @@
 /** Human names for content ids, with readable fallbacks when content has moved on. */
 import { courses, getCourse, getLesson, getSkill, lessonPath } from '../../content'
 import type { Unit } from '../../content/types'
+import { paths } from '../course/courseHelpers'
 import { humanizeId, type ActivityNames, type ActivityRow } from '../../lib/progress/selectors'
 import type { SessionRecord } from '../../lib/progress/types'
 
@@ -26,7 +27,7 @@ export function skillLessonId(skillId: string, lessonId: string | null = null): 
 
 /** "/review?lessonId=…" — personalised review narrowed to one lesson (or everything). */
 export function reviewHref(lessonId?: string | null): string {
-  return lessonId ? `/review?lessonId=${encodeURIComponent(lessonId)}` : '/review'
+  return paths.review(lessonId ?? undefined)
 }
 
 /** A spaced review of the skills that are due (not the mistakes list). */
@@ -63,19 +64,18 @@ export function numberedLessonTitle(lessonId: string | null): string {
 
 /** Where to go again for a session (retake, practise again). */
 export function sessionHref(s: Pick<SessionRecord, 'mode' | 'lessonId' | 'scope'>): string | undefined {
-  const enc = encodeURIComponent
   switch (s.mode) {
     case 'practice':
       if (!s.lessonId) return undefined
-      return s.scope?.kind === 'skill' ? `/practice/${enc(s.lessonId)}?skill=${enc(s.scope.id)}` : `/practice/${enc(s.lessonId)}`
+      return s.scope?.kind === 'skill' ? paths.skillPractice(s.lessonId, s.scope.id) : paths.practice(s.lessonId)
     case 'review':
       return reviewHref(s.lessonId)
     case 'unit-test':
-      return s.scope?.kind === 'unit' ? `/test/${enc(s.scope.id)}` : undefined
+      return s.scope?.kind === 'unit' ? paths.unitTest(s.scope.id) : undefined
     case 'exam':
-      return s.scope?.kind === 'course' ? `/exam/${enc(s.scope.id)}` : undefined
+      return s.scope?.kind === 'course' ? paths.exam(s.scope.id) : undefined
     case 'challenge':
-      return s.scope?.kind === 'course' ? `/challenge/${enc(s.scope.id)}` : courses[0] ? `/challenge/${enc(courses[0].id)}` : undefined
+      return s.scope?.kind === 'course' ? paths.challenge(s.scope.id) : courses[0] ? paths.challenge(courses[0].id) : undefined
     case 'quiz':
       return s.lessonId && getLesson(s.lessonId) ? lessonPath(s.lessonId) : undefined
     default:

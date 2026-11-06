@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react'
+import { lessonIdFromKey, lessonKey } from './content'
 import { createBrowserRouter, Navigate, RouterProvider, useParams } from 'react-router-dom'
 import { AppLayout } from './components/layout/AppLayout'
 import { RouteError } from './components/layout/RouteError'
@@ -26,7 +27,7 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 /** Lesson quizzes were removed; old links go to the lesson's practice. */
 function LegacyQuizRedirect() {
   const { lessonId = '' } = useParams()
-  return <Navigate to={`/practice/${encodeURIComponent(lessonId)}`} replace />
+  return <Navigate to={`/practice/${encodeURIComponent(lessonKey(lessonIdFromKey(lessonId)))}`} replace />
 }
 
 const page = (el: React.ReactNode) => <Suspense fallback={<div className="page-loading" aria-busy="true" />}>{el}</Suspense>

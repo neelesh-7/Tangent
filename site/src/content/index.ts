@@ -90,6 +90,62 @@ export function lessonPath(lessonId: string): string {
   return `/course/${loc.course.slug}/${loc.unit.slug}/${loc.lesson.slug}`
 }
 
+// ---- Keys in web addresses ------------------------------------------------------------------
+// Addresses use slugs ("/practice/power-rule", "/test/derivatives", "/exam/calculus-and-vectors"),
+// so no internal id (which carries the course code) shows in the address bar. Old links that
+// still carry an id resolve to the same page.
+
+/** A lesson's key in addresses: its slug (unknown ids are passed through). */
+export function lessonKey(lessonId: string): string {
+  return lessonIndex.get(lessonId)?.lesson.slug ?? lessonId
+}
+
+/** The lesson id for an address key: a slug, or an id from an old link. */
+export function lessonIdFromKey(key: string): string {
+  if (lessonIndex.has(key)) return key
+  for (const { lesson } of lessonIndex.values()) if (lesson.slug === key) return lesson.id
+  return key
+}
+
+/** A unit's key in addresses: its slug. */
+export function unitKey(unitId: string): string {
+  for (const course of courses) {
+    const unit = course.units.find((u) => u.id === unitId)
+    if (unit) return unit.slug
+  }
+  return unitId
+}
+
+/** The unit id for an address key: a slug, or an id from an old link. */
+export function unitIdFromKey(key: string): string {
+  for (const course of courses) {
+    const unit = course.units.find((u) => u.id === key || u.slug === key)
+    if (unit) return unit.id
+  }
+  return key
+}
+
+/** A course's key in addresses: its slug. */
+export function courseKey(courseId: string): string {
+  return getCourse(courseId)?.slug ?? courseId
+}
+
+/** The course id for an address key: a slug, or an id from an old link. */
+export function courseIdFromKey(key: string): string {
+  return getCourse(key)?.id ?? key
+}
+
+/** A skill's key in addresses: the last part of its id ("basic-polynomial"); unique within its lesson. */
+export function skillKey(skillId: string): string {
+  return skillId.slice(skillId.lastIndexOf('.') + 1)
+}
+
+/** The skill id for an address key within a lesson: a short key, or a full id from an old link. */
+export function skillIdFromKey(lessonId: string, key: string): string {
+  const skillIds = lessonIndex.get(lessonId)?.lesson.skills ?? []
+  return skillIds.find((id) => id === key) ?? skillIds.find((id) => skillKey(id) === key) ?? key
+}
+
 export function getSkill(skillId: string): Skill | undefined {
   return Object.hasOwn(skills, skillId) ? skills[skillId] : undefined
 }

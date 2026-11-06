@@ -1,4 +1,5 @@
 import { Fragment, useMemo } from 'react'
+import { unitIdFromKey } from '../content'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { SITE_NAME } from '../config'
 import { courses, getLesson, type LessonLocation } from '../content/index'
@@ -48,7 +49,8 @@ function findUnit(unitId: string): { course: Course; unit: Unit } | undefined {
  * (shown on the cover) so a class can print identical copies.
  */
 export default function UnitPrintPage() {
-  const { unitId = '' } = useParams()
+  const { unitId: unitParam = '' } = useParams()
+  const unitId = unitIdFromKey(unitParam)
   const [params] = useSearchParams()
   const kind = parseUnitPrintKind(params.get('kind'))
   const found = findUnit(unitId)

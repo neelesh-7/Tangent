@@ -83,7 +83,7 @@ describe('site search ranking', () => {
   it('finds skills and links them to 4-question skill practice', () => {
     const skills = groupHits(searchSite('negative exponents')).skills
     expect(skills[0].doc.title).toBe('Power rule with negative exponents')
-    expect(skills[0].doc.href).toBe('/practice/mcv4u.u2.power-rule?skill=mcv4u.power-rule.negative-exponents')
+    expect(skills[0].doc.href).toBe('/practice/power-rule?skill=negative-exponents')
   })
 
   it('matches notes text and shows the matching snippet', () => {
