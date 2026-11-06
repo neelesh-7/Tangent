@@ -27,7 +27,9 @@ def run(cmd: list[str]) -> str:
 
 def clip_id(path: Path) -> str:
     stem = re.sub(r"[^A-Za-z0-9]+", "_", path.stem).strip("_")
-    return f"{stem}_{path.stat().st_size // 1_000_000}MB"
+    mb = path.stat().st_size // 1_000_000
+    # ingest.py already names clips "<name>_<MB>MB.mov"
+    return stem if stem.endswith(f"_{mb}MB") else f"{stem}_{mb}MB"
 
 
 def probe(path: Path) -> dict:

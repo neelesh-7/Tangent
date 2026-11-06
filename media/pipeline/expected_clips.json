@@ -1,0 +1,36 @@
+{
+  "note": "New raw clips on Drive (listed 2026-11-05), matched by exact byte size because Drive renames same-named files inside zips. ingest.py files them under 'highschool calc videos/<dir>/'.",
+  "folders": {
+    "unit-1-update": "1hQlSg1Iega1f0DlzTP71UVTF82UqeiPW",
+    "unit-2": "1lK6Vv1kzf00f9082v9OMVIjTWSmj9oc6",
+    "unit-3": "1ww3QQmu8ZrWUAbUq4q6MDHvOHw14BvLI"
+  },
+  "clips": [
+    { "dir": "unit-1-update", "name": "newbatch1.MOV", "size": 976721727, "id": "15Fu2JMwUTNapiqOF3IJ_20qXu0-xnt_i" },
+    { "dir": "unit-1-update", "name": "newbatch2.MOV", "size": 495915246, "id": "1Q1DZDZmmNOO6JbGpGxBmTUmVr0jNGwOG" },
+    { "dir": "unit-1-update", "name": "newbatch3.MOV", "size": 274292739, "id": "1iBRpyUOSeJzoYxc4k04LMWJ-ZEYySp6r" },
+    { "dir": "unit-1-update", "name": "newbatch4.MOV", "size": 151325969, "id": "1qCi5l4orCAV9KHePGV8FgL67GwmMAGbB" },
+
+    { "dir": "unit-2", "name": "IMG_7708.mov", "size": 12138868, "id": "19GGsd58iKroFAh2XnvHRBuYOlLVKxZFJ" },
+    { "dir": "unit-2", "name": "IMG_7708.mov", "size": 358313065, "id": "1BD6tyIx3RTdYbdb_dCbF-zkXJKrOl7Bg" },
+    { "dir": "unit-2", "name": "IMG_7709.mov", "size": 508703843, "id": "1L1KPRAwnPhobKwpujyzvFFl3c3CF8PsN" },
+    { "dir": "unit-2", "name": "IMG_7710.mov", "size": 16779488, "id": "1nSnD3EWLdpRgRQQW3dxB_rAGLmPdLznZ" },
+    { "dir": "unit-2", "name": "IMG_7713.mov", "size": 1159769425, "id": "1DkjHH-_48D-BmWKdr-S_KRAbykeC8s62" },
+    { "dir": "unit-2", "name": "IMG_7716.mov", "size": 1431471070, "id": "1lgfZ7RIvX8MQ5tQvLTfdfh-6WzomoRiS" },
+    { "dir": "unit-2", "name": "IMG_7721.mov", "size": 8201354, "id": "1aoxKi4apvhgvBRpmI85vQaozetC1DpsX" },
+    { "dir": "unit-2", "name": "IMG_7721.MOV", "size": 107566092, "id": "1PCdk0zZhSiyZIlW5-_ZMrjWrK-kL6bKx" },
+    { "dir": "unit-2", "name": "IMG_7721.MOV", "size": 153097958, "id": "1UXF2s5mChKXLcVK-jkGXzcV0et48AhEc" },
+    { "dir": "unit-2", "name": "IMG_7721.mov", "size": 234884712, "id": "1CDeETJTa8qUyxUQt-Maq_rf6vgVvZzUB" },
+    { "dir": "unit-2", "name": "IMG_7721.MOV", "size": 826605678, "id": "18SQzPG1YsH0l1yEWn8qxav9DvsBAW0V7" },
+    { "dir": "unit-2", "name": "IMG_7722.mov", "size": 15009945, "id": "1WYSuBugmcLUcerwJlc9HOKobp7gipAse" },
+    { "dir": "unit-2", "name": "IMG_7723.MOV", "size": 209276974, "id": "12UXipAbzgb1PaLoM9U2qeUIyo25hLsAk" },
+    { "dir": "unit-2", "name": "IMG_7723.MOV", "size": 734102376, "id": "1_n59lBQUltYOE-4OjqX-IYXf8KVJ4AYs" },
+
+    { "dir": "unit-3", "name": "IMG_7725.mov", "size": 15303853, "id": "1Fy4KtWiBBCQOtMO9AHidRLfKQtGKXcA5" },
+    { "dir": "unit-3", "name": "IMG_7725.MOV", "size": 443188012, "id": "1AfXHXrp59DJaqIbmk8DCwA8gmzF9fOyC" },
+    { "dir": "unit-3", "name": "IMG_7726.MOV", "size": 230368389, "id": "1aO7zjwW21dXpbHNGgy0XyalZVb9nrJq3" },
+    { "dir": "unit-3", "name": "IMG_7726.MOV", "size": 323305813, "id": "1Mst2rN9vpQDTkCKNqhmy0-1COL5_GdR0" },
+    { "dir": "unit-3", "name": "IMG_7727.MOV", "size": 15185707, "id": "1PddPly2a9DRUoVsoTw55G4oJNaWxdJqp" },
+    { "dir": "unit-3", "name": "IMG_7727.MOV", "size": 762603438, "id": "1RNZVu04lpgcVv6X2sF_bLLZFhoseaYrE" }
+  ]
+}
