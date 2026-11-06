@@ -139,11 +139,12 @@ const units: Unit[] = [
 export const mcv4u: Course = {
   id: 'mcv4u',
   slug: 'calculus-and-vectors',
-  code: 'MCV4U',
+  // no course code anywhere on the site (owner request); the UI falls back to the title
+  code: '',
   title: 'Calculus & Vectors',
   level: 'Grade 12',
   category: 'high-school',
-  summary: 'Grade 12 university-prep calculus and vectors, taught the way Peel and GTA schools teach it.',
+  summary: 'Grade 12 university-prep calculus and vectors, in the order your class teaches it.',
   status: 'ready',
   accent: 'indigo',
   units,

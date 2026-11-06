@@ -22,7 +22,7 @@ export interface LessonRowProps {
 }
 
 /** Shown on lessons beyond the 2007 Ontario expectations that the class still teaches and tests. */
-export const EXTENSION_HINT = 'Beyond the Ontario MCV4U expectations, but taught and tested in class'
+export const EXTENSION_HINT = 'Beyond the Ontario curriculum expectations, but taught and tested in class'
 
 export function ExtensionBadge() {
   return (

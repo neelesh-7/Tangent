@@ -10,7 +10,7 @@ export const TAGLINE = 'Calculus & Vectors, the Ontario way'
 /** Used as the full document title on the home page. */
 export const DEFAULT_TITLE = `${SITE_NAME} — ${TAGLINE}`
 
-export const REGION_LINE = 'Built for Ontario students — Peel, Mississauga, Brampton & the GTA'
+export const REGION_LINE = 'Built for Ontario high-school students'
 
 export const ABOUT_LINE =
   `${SITE_NAME} is a free study site for Ontario high-school math: short video lessons, practice with instant feedback, timed unit tests, a practice exam and review built from your own mistakes.`

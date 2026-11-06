@@ -31,7 +31,7 @@ export function SiteFooter() {
             {flagship ? (
               <li>
                 <Link className={linkClass} to={paths.course(flagship)}>
-                  {flagship.title} ({flagship.code})
+                  {flagship.title}
                 </Link>
               </li>
             ) : null}

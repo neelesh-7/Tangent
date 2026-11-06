@@ -127,7 +127,7 @@ export function WorksheetSheet({
       {footer ? (
         <footer className="mt-12 border-t border-line pt-3 text-xs text-muted">
           <p>
-            {solutions ? `Solutions for worksheet set ${seed}` : `Worksheet set ${seed}`} · {SITE_NAME} — free MCV4U practice · Reprint this exact
+            {solutions ? `Solutions for worksheet set ${seed}` : `Worksheet set ${seed}`} · {SITE_NAME} — free calculus practice · Reprint this exact
             {solutions ? ' page' : ' sheet'}: <span className="break-all">{reprintUrl(lesson.id, seed, solutions)}</span>
           </p>
         </footer>

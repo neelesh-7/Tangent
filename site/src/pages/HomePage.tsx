@@ -57,7 +57,6 @@ function Hero({ course, progress, returning, step }: { course: Course; progress:
       <Container size="wide" className="relative grid grid-cols-[minmax(0,1fr)] items-center gap-10 pb-14 pt-10 sm:pt-14 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14 lg:pb-20 lg:pt-20">
         <div className="animate-rise">
           <p className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/80 py-1 pl-1.5 pr-3 text-xs font-semibold text-muted shadow-card backdrop-blur">
-            <span className="rounded-full bg-brand-600 px-2 py-0.5 font-mono text-[0.7rem] text-on-brand">MCV4U</span>
             Ontario Grade 12 · University prep
           </p>
           <h1 className="mt-5 text-[2.6rem] font-extrabold leading-[1.02] tracking-[-0.035em] text-ink sm:text-6xl xl:text-[4.25rem]">
@@ -65,8 +64,8 @@ function Hero({ course, progress, returning, step }: { course: Course; progress:
           </h1>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted sm:text-xl">
             <strong className="font-semibold text-ink">Free, no sign-up.</strong> Short video lessons, practice that tells you{' '}
-            <em className="text-ink">why</em> an answer is wrong, then timed unit tests and a practice exam — in the order Peel and GTA
-            schools teach it.
+            <em className="text-ink">why</em> an answer is wrong, then timed unit tests and a practice exam — in the order your school
+            teaches it.
           </p>
 
           {/* progress widgets: spaced-review reminder (only when something is due) and the quiet weekly
@@ -193,10 +192,10 @@ function CurriculumNote({ course }: { course: Course }) {
         <div>
           <p className="text-sm font-bold uppercase tracking-[0.12em] text-accent-ink">Ontario curriculum</p>
           <h2 id="curriculum-heading" className="mt-2 text-3xl font-extrabold leading-tight text-ink sm:text-4xl">
-            Built for MCV4U, in the order your school teaches it.
+            Built for the Ontario curriculum, in the order your school teaches it.
           </h2>
           <p className="mt-4 text-base leading-relaxed text-muted">
-            Lessons cover the Ontario Grade 12 Calculus and Vectors (MCV4U) expectations and follow the class’s own unit order,
+            Lessons cover the Ontario Grade 12 Calculus and Vectors expectations and follow the class’s own unit order,
             so what you watch tonight matches what you saw in class today.
           </p>
           <ul className="mt-6 space-y-2.5">
@@ -216,7 +215,7 @@ function CurriculumNote({ course }: { course: Course }) {
         <div className="rounded-[22px] border border-line bg-surface p-2 shadow-card sm:p-3">
           <div className="flex items-center justify-between px-3 pb-2 pt-2 sm:px-4">
             <h3 className="font-sans text-sm font-bold tracking-normal text-ink">
-              {course.code} course outline
+              Course outline
             </h3>
             <span className="text-xs font-medium text-muted">
               {course.units.length} units · {counts.total} lessons

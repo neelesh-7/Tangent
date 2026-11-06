@@ -202,7 +202,7 @@ function UnitPackage({ course, unit, kind, seedParam }: { course: Course; unit: 
               <footer className="mt-12 border-t border-line pt-3 text-xs text-muted">
                 <p>
                   Unit {unit.number}: {unit.title} · {KIND_TITLE[kind]}
-                  {notes ? '' : ` · set ${seed}`} · {SITE_NAME} — free MCV4U · <span className="break-all">{reprint}</span>
+                  {notes ? '' : ` · set ${seed}`} · {SITE_NAME} — free calculus practice · <span className="break-all">{reprint}</span>
                 </p>
               </footer>
             ) : null}
