@@ -1,39 +1,110 @@
-# What to record next — notes for the teacher
+# What to record next: notes for the teacher
 
-From editing the Nov 3 footage into the first three lessons (First Principles 14:23, Power Rule 11:32, Quotient Rule 3:09). Everything below is optional except section 1. The site already covers the small slips with on-screen correction pop-ups, so nothing here blocks launch.
+Updated Nov 6 after editing the Nov 3–5 footage into 12 lessons:
+- **Unit 1:** first principles, power, product, quotient and chain rule.
+- **Unit 2:** higher-order derivatives, implicit differentiation, and three related-rates lessons.
+- **Unit 3:** aˣ and logₐ x.
 
-## 1. Missing footage (needed for these lessons to go live)
+The site covers small slips with on-screen correction pop-ups. Only section 1 holds anything back.
 
-| Lesson | What's missing | Notes |
-|---|---|---|
-| **Product Rule** | The whole lesson: the rule, plus 2–4 worked examples | The quotient video refers back to it ("just like how we did it for product rule"), and the IMG_7684 intro board says "Product & Quotient Rule". Once it's recorded, the full intro ("product **and** quotient rule") can go back in. |
-| **Chain Rule** | Worked examples, 2–4 of them, power case first | Only the two intro takes were recorded. The better one is IMG_7686(1) and is ready to use. |
+## 1. Missing footage (these lessons can't go live without it)
 
-Lessons with no footage at all (whole course outline): rationalizing with the conjugate, slope of a tangent / rates of change, limits, 0/0 limits, continuity, combining the rules, and Units 3–7 (applications, curve sketching, exponential & trig, vectors, lines & planes).
+| Lesson | What's missing |
+|---|---|
+| **The Number e / The Natural Logarithm** (Unit 3) | The first half of the eˣ and ln video:<br>• the greeting<br>• (eˣ)′ = eˣ and e^g(x) by the chain rule, with examples<br>• (ln x)′ = 1/x and (ln g)′ = g′/g<br>• narration of ln Examples 1–2, which are already on the board<br><br>IMG_7725 (443 MB) starts at "On to our third example". **The phone's numbering skips IMG_7724**, between 12:43 and 14:31 on Nov 5, so check whether it's still on the phone. Examples 3–4 can be reused as they are. |
+| **The Chain Rule, Part II: Leibniz notation** | Not recorded. The class says tests expect the Leibniz layout. |
+| **Velocity and Acceleration** (Unit 2) | Not recorded. |
+| **Related Rates, Part II** (cylinders, prisms, two changing dimensions) and the **recap** | Not recorded. |
+| **Equations of Tangents** (Unit 1) | Not recorded. Evaluating f′(a) and tangent lines in Unit 1 wait for it. |
+| Units 4, 5 and 5.5, and Vectors | Not recorded. |
 
-## 2. Quick fixes worth re-recording (each 10–30 s)
+## 2. Fixes worth re-recording (each 10–30 s)
 
-**First Principles**
-- The board title says "First **Principals**" (0:00–0:09). Re-record the 9-second greeting, or leave it: the site covers it with a title pop-up.
-- Example 2 starts abruptly after Example 1 (we cut "I ran out of space"). A one-line opener would help, e.g. "Example 2: f(x) = √(2x − 1)".
-- The conjugate step: we cut the "check my conjugate video on the channel" plugs, so (√A − √B)(√A + √B) = A − B now gets one line of justification. A 20-second insert explaining it would help.
-- Small verbal slips (the board is correct): ~10:07, the wording for (√a)² = a is confusing; ~10:52, "2 times 2x minus 1" is said where 2√(2x − 1) is meant.
+**Product Rule**
+- **Must fix: Example 1's expand-and-collect step (about 25 s).** (x² + 1)(9x² − 1) is expanded as 9x⁴ − x², which drops the +9x² − 1. The answer should be **15x⁴ + 6x² − 1**, not 15x⁴ − 3x². The site shows corrections at 2:09 and 2:22.
+- Record a short intro on the same board. The greeting comes from Nov 3, so the outfit changes at 0:03.
+- Write (f·g)′ = f′g + fg′ bigger.
+- Wanted examples: three factors, an unknown function, a tangent line.
 
-**Power Rule**
-- Nowhere does a take explain the rule itself (n comes down, the power drops by 1, and it works for negative and fractional n). A 15–30 second explanation after the intro would help.
-- Example 5: the exponent is written as 5/3 without its minus from ~10:23 until it's fixed at ~10:49. Re-recording that step would be cleaner (the site shows a correction pop-up).
-- Example 3: the identity 1/xⁿ = x⁻ⁿ is on the board for only ~6 s. Example 5: (xᵃ)ᵇ = xᵃᵇ gets erased. Keep identities in a corner of the board next time.
-- Example 4's answer is read aloud as "3 over 2 square root of x", which sounds like (3/2)√x. Say "3 over 2 root x" or point at it.
+**Chain Rule**
+- Use one clean take of the opener. Take 2 restarts three times.
+- Read Example 2 with its power: "1 over (5x − 2) to the 4".
+- Say "f prime of g of x", and "negative 20 … to the power of negative 5".
+- Start each derivative line with h′(x) = or f′(x) =.
+- Put brackets around (3x² + 4).
 
-**Quotient Rule**
-- ~2:21: it's said as "2x minus 6 minus 4x squared minus 2" when it should be 2x² − 6 − 4x² − 2x. The board's first term is also missing its square until ~2:31.
-- A 15–20 second standalone statement of (f/g)′ = (f′g − fg′)/g² would help; today it's only recapped against the product rule.
-- More examples would be great: this lesson has one, the others have 2–5.
+**Higher-Order Derivatives**
+- Verbal slips:
+  - "subscript" for the 2s in d²y/dx²
+  - "x double prime of x" (means f″)
+  - the quotient rule read as "f of g prime… f prime of g"
+  - "2x minus 1" for x² − 1
+  - "g double prime" for y″
+- Say "simplify each line first" before the third derivative.
+- Stand beside the writing in Examples 2–3.
+- Wanted examples: a multi-term polynomial, and final answers with positive exponents.
 
-## 3. Filming tips (from the edit)
+**Implicit Differentiation**
+- Verbal slips:
+  - "equals" said for "plus" (Ex 1)
+  - "2y squared" for 2y⁻²
+  - "the other side" when the bracket stays on the left
+- Read Example 1's answer aloud.
+- Write a final "dy/dx = …" line in Example 3.
+- Say "standard form" in Example 2.
+- Wanted: an implicit second derivative, and an example with an x-term on the right.
+- Almost every line is blocked, and Example 3 runs off the right edge of the board.
 
-- **Legibility on phones:** the board writing is small at full width. Write bigger, or film closer for the working lines. The site adds typeset pop-ups of key lines, but bigger writing helps most.
-- **Framing:** in First Principles (~0:25–1:20) you stand at the left edge and block the formula you're talking about. Stand beside the line you're pointing at, not in front of it.
-- **One take per intro:** the Power Rule intro took 12 attempts (take 12 is used). It's fine to just keep rolling: we cut the bad takes.
-- **Leave 1–2 seconds** of stillness at the start and end of each clip, looking at the camera. Several clips end the instant the last word is said.
-- **Don't reference other videos** ("check out my video on the channel") unless that video will be on the site. We cut those mentions.
+**Related Rates**
+- **Balloon:**
+  - Say why r = 5 and not −5.
+  - Write 62.83, not 62.831. Tests are no-calculator, so 20π can be the answer.
+- **Cars:**
+  - ~6:53 "derivative of the distance is time".
+  - ~10:07 "kilometres per hour squared" should be km²/h.
+  - No ladder example yet, and the diagrams are blocked for long stretches.
+- **Cone:**
+  - "metres squared per minute" (said 4 times, written twice) should be **m³/min**.
+  - "three metres deep" is the 3 m radius.
+  - "1 over 2 π r² h" should be 1/3.
+  - "divide by four metres squared" should be "divide both sides by 4π".
+  - Add a similar-triangles statement; the tests ask for one.
+- **All three:** record each example as its own video with a one-line opener, instead of "on to our next question".
+
+**Derivatives of aˣ**
+- Write y′ = aˣ ln a, 5ˣ and x²·2ˣ correctly before rolling.
+- Say "ln 2", not "log of 2" (2:18).
+- Re-read Example 4's last lines (4:12–4:30).
+
+**Derivatives of logₐ x**
+- Read Example 1's function aloud.
+- Put brackets around 10x − 2.
+- Say "product rule" (2:11) and "the derivative of x is 1" (2:46).
+- In change of base, use c, not x, as the new base.
+
+**First Principles** (Nov 3)
+- The board title says "First Principals". The site covers it with a title pop-up.
+- Example 2 starts abruptly. A one-line opener would help.
+- One line of justification for (√A − √B)(√A + √B) = A − B would help.
+- Verbal slips: ~10:07 (√a)² = a, and ~10:52 "2 times 2x minus 1" for 2√(2x − 1).
+
+**Power Rule** (Nov 3)
+- A 15–30 s explanation of the rule itself is missing: n comes down, the power drops by 1, and it works for negative and fractional n.
+- Example 5's exponent is missing its minus from ~10:23 to ~10:49.
+- Keep identities like 1/xⁿ = x⁻ⁿ and (xᵃ)ᵇ = xᵃᵇ in a corner of the board.
+- Say "3 over 2 root x".
+
+**Quotient Rule** (Nov 3)
+- ~2:21 "2x minus 6 minus 4x squared minus 2" should be 2x² − 6 − 4x² − 2x.
+- A standalone statement of (f/g)′ = (f′g − fg′)/g² would help.
+- More examples would help; this lesson has one.
+
+## 3. Filming tips (from the edits)
+
+- **Legibility:** the board writing is small on a phone. Write bigger, or film closer for the working lines.
+- **Framing:** stand beside the line you're pointing at, and step aside after each line.
+- **Start and end:** hold still for 1–2 s at both ends of each clip, and read every final answer aloud.
+- **Retakes are fine:** keep rolling and we'll cut the bad takes.
+- **One example per video,** each with a one-line opener. Long multi-example recordings get split anyway.
+- **Don't mention videos that aren't on the site,** like the "what is the chain rule" or "e explanation" videos. We cut those mentions.
+- **Use Leibniz layout** wherever the class's tests expect it.
