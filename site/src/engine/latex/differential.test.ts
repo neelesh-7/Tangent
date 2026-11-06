@@ -175,6 +175,11 @@ const IMPROVEMENTS: Improvement[] = [
     applies: (s) => /\^\s*\{\s*\}/.test(s),
   },
   {
+    id: 'bare-log',
+    why: 'log typed as plain letters (2^{x} log 2, log_(4) x), as a physical keyboard gives it, is read as the log function; the engine rejected it as unreadable.',
+    applies: (s) => /(?<![\\a-zA-Z])log(?![a-zA-Z])/.test(s),
+  },
+  {
     id: 'extra-notation',
     why: '\\arccot, \\arcsec, \\arccsc, \\sin\\sin x and the decimal comma 2{,}5 are read; the engine rejected them (or read 2{,}5 as 25).',
     applies: (s) => /\\arc(?:cot|sec|csc)|\{,\}/.test(s) || new RegExp(`${FN_CMD}\\s*${FN_CMD}`).test(s),
@@ -465,7 +470,10 @@ describe('differential: new parser vs Compute Engine', () => {
           const r = responseFor(part.answer)
           if (!r) continue
           expect(fresh.checkPart(part, r).correct, `${skill.id} ${seed} ${part.id}: ${responseText(r)}`).toBe(true)
-          expect(reference.checkPart(part, r).correct, `engine: ${skill.id} ${seed} ${part.id}: ${responseText(r)}`).toBe(true)
+          // the engine misreads the documented cases (e.g. \ln 5\cdot(2x - 6) as ln(5(2x - 6))): skip it there
+          if (!improvementFor(responseText(r), varsOf(part))) {
+            expect(reference.checkPart(part, r).correct, `engine: ${skill.id} ${seed} ${part.id}: ${responseText(r)}`).toBe(true)
+          }
         }
       }
     }
