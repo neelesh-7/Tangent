@@ -53,10 +53,9 @@ const contextKey = (c: ReportContext) => [c.kind, c.lessonId, c.skillId, c.seed,
  * "Report a mistake" link (or button) that opens a short dialog: what's wrong (chips), an optional
  * message, and a note of what is sent with it. No account, no name, no email. The page's context
  * (lesson, question seed, path) is attached automatically. Offline reports are kept on the device
- * and sent when the connection returns.
+ * and sent when the connection returns. Renders nothing on the static site, which has no server to send to.
  */
 export function ReportButton(props: { context: ReportContext; variant?: 'link' | 'button'; className?: string }) {
-  // the static site (GitHub Pages) has no server to receive reports
   return FEATURES.reports ? <ReportButtonWithDialog {...props} /> : null
 }
 

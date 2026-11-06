@@ -146,6 +146,8 @@
 @layer base {
   :root {
     color-scheme: light;
+    /* height of the mobile bottom tab bar (0 when hidden); use it to offset sticky footers */
+    --app-tabbar-h: 0px;
     /* height of the sticky site header */
     --app-header-h: 3.5rem;
     --marker-color: color-mix(in oklab, var(--color-accent-400) 62%, transparent);
@@ -233,6 +235,8 @@
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
     scroll-padding-top: calc(var(--app-header-h) + 1rem);
+    /* keyboard focus and in-page jumps stop above the tab bar and a pinned Up-next bar */
+    scroll-padding-bottom: calc(var(--app-tabbar-h) + var(--app-pinned-h, 0px) + 1rem);
   }
 
   body {
@@ -412,6 +416,13 @@
 :root[data-theme='dark'] [data-accent='lime'] {
   --accent-soft: #1a2610;
   --accent-ink: #a5d862;
+}
+
+/* Bottom tab bar is visible below md — expose its height for sticky footers. */
+@media (max-width: 767.98px) {
+  :root[data-tabbar='on'] {
+    --app-tabbar-h: calc(4rem + env(safe-area-inset-bottom));
+  }
 }
 
 /* --------------------------------------------------------------------------

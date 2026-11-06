@@ -1,24 +1,24 @@
 // /settings — on-device settings; every control works without an account (owned by WP4).
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { FEATURES, STATIC_SITE } from '../config'
+import { Link } from 'react-router-dom'
+import { FEATURES } from '../config'
 import { ChangePasswordForm } from '../components/account/ChangePasswordForm'
 import { SIGNED_OUT_MESSAGE } from '../components/account/copy'
 import { SyncStatusBadge } from '../components/account/SyncStatusBadge'
 import { Toaster } from '../components/account/Toaster'
 import { showToast } from '../components/account/toast'
-import { Breadcrumb } from '../components/layout/Breadcrumb'
 import { Container } from '../components/layout/Container'
-import { PROGRESS_CRUMB } from '../components/layout/crumbs'
 import { useThemePreference, type ThemePreference } from '../components/layout/theme'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { DataControls } from '../components/progress/DataControls'
-import { LogOutIcon } from '../components/progress/icons'
+import { ArrowRightIcon, CloudIcon, LogOutIcon } from '../components/progress/icons'
 import { ChoiceGroup, SwitchRow, type Choice } from '../components/progress/SettingControls'
 import { buttonClass, cardClass, cx, sectionTitleClass } from '../components/progress/styles'
+import { STREAK_RULE } from '../components/progress/streak'
 import { PLAYBACK_RATES, loadCaptions, loadQuality, loadRate, saveCaptions, saveQuality, saveRate, type PlaybackRate } from '../components/video/prefs'
 import type { QualityPref } from '../components/video/quality'
 import { useAccount } from '../lib/progress/account'
-import { setMotionPreference, useMotionPreference, type MotionPreference } from '../lib/progress/preferences'
+import { setMotionPreference, setStreakHidden, useMotionPreference, useStreakHidden, type MotionPreference } from '../lib/progress/preferences'
 
 const PAGE_TITLE_ID = 'settings-title'
 
@@ -44,33 +44,38 @@ const rateLabel = (r: number) => (r === 1 ? 'Normal (1×)' : `${r}×`)
 export default function SettingsPage() {
   useDocumentTitle('Settings')
   return (
-    <Container size="narrow" className="pt-4 sm:pt-6">
-      <Breadcrumb items={[PROGRESS_CRUMB, { label: 'Settings' }]} />
-      <h1 id={PAGE_TITLE_ID} tabIndex={-1} className="mt-3 text-4xl leading-[1.05] font-extrabold text-ink outline-none sm:text-5xl">
-        Settings
-      </h1>
+    <Container size="narrow" className="pt-8 pb-16 sm:pt-12">
+      <header className="motion-safe:animate-rise">
+        <h1 id={PAGE_TITLE_ID} tabIndex={-1} className="text-4xl leading-[1.05] font-extrabold text-ink outline-none sm:text-5xl">
+          Settings
+        </h1>
+        <p className="mt-3 text-lg leading-relaxed text-muted">Settings are saved on this device. You don’t need an account for any of them.</p>
+      </header>
 
       <DisplaySettings />
       <VideoSettings />
+      <ProgressSettings />
 
-      <Section title="Your data">
+      <Section title="Your data" description="Progress is saved in this browser automatically.">
         <DataControls afterReset={() => document.getElementById(PAGE_TITLE_ID)} />
       </Section>
 
       {FEATURES.accounts ? <AccountSettings /> : null}
 
+      <p className="mt-10 text-sm text-muted">Settings are saved on this device.</p>
       <Toaster />
     </Container>
   )
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {
   const id = useId()
   return (
     <section aria-labelledby={id} className="mt-10">
       <h2 id={id} className={sectionTitleClass}>
         {title}
       </h2>
+      {description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}
       <div className="mt-4">{children}</div>
     </section>
   )
@@ -82,8 +87,14 @@ function DisplaySettings() {
   return (
     <Section title="Display">
       <div className={cx(cardClass, 'space-y-6 p-5 sm:p-6')}>
-        <ChoiceGroup legend="Theme" value={theme} choices={THEME_CHOICES} onChange={setTheme} />
-        <ChoiceGroup legend="Reduce motion" value={motion} choices={MOTION_CHOICES} onChange={setMotionPreference} />
+        <ChoiceGroup legend="Theme" description="System follows your device’s light or dark setting." value={theme} choices={THEME_CHOICES} onChange={setTheme} />
+        <ChoiceGroup
+          legend="Reduce motion"
+          description="Turns off animations and smooth scrolling. “Match my device” follows your device’s accessibility setting."
+          value={motion}
+          choices={MOTION_CHOICES}
+          onChange={setMotionPreference}
+        />
       </div>
     </Section>
   )
@@ -95,28 +106,27 @@ function VideoSettings() {
   const [quality, setQuality] = useState<QualityPref>(loadQuality)
   const [rate, setRate] = useState<PlaybackRate>(loadRate)
   return (
-    <Section title="Video">
+    <Section title="Video" description="Defaults for every lesson video. You can still change them in the player.">
       <div className={cx(cardClass, 'space-y-6 p-5 sm:p-6')}>
         <SwitchRow
           label="Captions on by default"
+          description="Show the teacher’s captions as soon as a video starts."
           checked={captions}
           onChange={(on) => {
             setCaptions(on)
             saveCaptions(on)
           }}
         />
-        {/* the static site publishes only the 720p files, so there is nothing to choose there */}
-        {STATIC_SITE ? null : (
-          <ChoiceGroup
-            legend="Video quality"
-            value={quality}
-            choices={QUALITY_CHOICES}
-            onChange={(q) => {
-              setQuality(q)
-              saveQuality(q)
-            }}
-          />
-        )}
+        <ChoiceGroup
+          legend="Video quality"
+          description="Auto picks 720p on phones and slow connections, 1080p otherwise. Data saver always uses 720p."
+          value={quality}
+          choices={QUALITY_CHOICES}
+          onChange={(q) => {
+            setQuality(q)
+            saveQuality(q)
+          }}
+        />
         <div>
           <label htmlFor={rateId} className="text-sm font-semibold text-ink">
             Default speed
@@ -143,8 +153,24 @@ function VideoSettings() {
   )
 }
 
+function ProgressSettings() {
+  const hidden = useStreakHidden()
+  return (
+    <Section title="Progress">
+      <div className={cx(cardClass, 'p-5 sm:p-6')}>
+        <SwitchRow
+          label="Show my weekly streak"
+          description={`${STREAK_RULE} It only appears once you’ve earned one, and never sends reminders.`}
+          checked={!hidden}
+          onChange={(on) => setStreakHidden(!on)}
+        />
+      </div>
+    </Section>
+  )
+}
+
 function AccountSettings() {
-  const { account, status, signOut } = useAccount()
+  const { account, status, ready, signOut } = useAccount()
   const [changing, setChanging] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   // closing the form (done or cancelled) removes the button that was pressed: return focus to "Change password"
@@ -161,8 +187,29 @@ function AccountSettings() {
     setChanging(false)
   }
 
-  // signed out: nothing here — "Sign in" is in the header on every page
-  if (!account) return null
+  if (!account) {
+    return (
+      <Section title="Account">
+        <div className={cx(cardClass, 'flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:p-6')}>
+          <CloudIcon size={22} className="hidden text-muted sm:block" />
+          <p className="min-w-0 flex-1 text-sm text-ink">
+            {ready ? (
+              <>
+                <span className="font-semibold">Save your progress across devices:</span>{' '}
+                <span className="text-muted">create a username and password. No email needed.</span>
+              </>
+            ) : (
+              <span className="text-muted">Checking your account…</span>
+            )}
+          </p>
+          <Link to="/account" className={buttonClass('secondary', 'md', 'shrink-0')}>
+            Create an account or sign in
+            <ArrowRightIcon size={18} />
+          </Link>
+        </div>
+      </Section>
+    )
+  }
 
   async function onSignOut() {
     setSigningOut(true)

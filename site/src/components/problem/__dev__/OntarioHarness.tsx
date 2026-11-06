@@ -11,7 +11,7 @@ import { ReviewScreen } from '../../../pages/ReviewPage'
 import { Worksheet } from '../../../pages/WorksheetPage'
 import { Tex } from '../../math/MathText'
 import { Button } from '../../ui/Button'
-import { FIXTURE_LESSON_ID, ontarioFixtureLocation, ontarioFixtureSkills, ontarioFixtureUnit } from '../__fixtures__/ontarioQuiz'
+import { FIXTURE_LESSON_ID, ontarioFixtureCourse, ontarioFixtureLocation, ontarioFixtureSkills, ontarioFixtureUnit } from '../__fixtures__/ontarioQuiz'
 import { itemMarks, sectionOf } from '../ontario'
 import { PracticeRunner } from '../PracticeRunner'
 import { generateEntries } from '../problemSet'
@@ -77,6 +77,8 @@ function TestView() {
         noun="test"
         label={`Unit ${ontarioFixtureUnit.number} test`}
         title={ontarioFixtureUnit.title}
+        course={ontarioFixtureCourse}
+        back={{ to: '/', label: 'Back' }}
         renderIntro={({ draft, minutes, marks, onStart, startError, notice }) => (
           <AssessmentIntro
             eyebrow={`Unit ${ontarioFixtureUnit.number} test (fixture)`}

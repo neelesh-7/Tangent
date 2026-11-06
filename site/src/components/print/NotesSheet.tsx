@@ -9,7 +9,7 @@
 import { useMemo } from 'react'
 import type { LessonLocation } from '../../content'
 import { SITE_NAME } from '../../config'
-import { lessonNo, lessonNumber } from '../course/courseHelpers'
+import { lessonNumber } from '../course/courseHelpers'
 import { NotesMarkdown } from '../lesson/NotesMarkdown'
 import { printBlocks, type NotesVariant, type PrintBlock } from '../lesson/notesText'
 import { MathText, Tex } from '../math/MathText'
@@ -21,8 +21,7 @@ export function NotesSheet({ loc, variant, level = 1, className }: { loc: Lesson
   const blocks = useMemo(() => printBlocks(lesson.notesDoc ?? [], lesson.video?.chapters, variant), [lesson, variant])
   const Title = level === 1 ? 'h1' : 'h2'
   const goals = lesson.goals ?? []
-  // the number the site shows (1, 2, 3 …); the outline number only for a lesson outside the published list (dev fixtures)
-  const num = lessonNo(lesson) ?? lessonNumber(unit, lesson)
+  const num = lessonNumber(unit, lesson)
   return (
     <article aria-labelledby={`notes-title-${lesson.id}`} className={className}>
       <header className="flex items-start justify-between gap-4 rounded-sm border-2 border-dashed border-ink px-4 py-3 break-inside-avoid">
@@ -58,7 +57,7 @@ export function NotesSheet({ loc, variant, level = 1, className }: { loc: Lesson
       ) : null}
 
       {blocks.length === 0 ? (
-        <p className="mt-6 text-base text-muted">This lesson has no written notes.</p>
+        <p className="mt-6 text-base text-muted">The written notes for this lesson are coming soon.</p>
       ) : (
         <div className="mt-5 space-y-4">
           {blocks.map((b) => (

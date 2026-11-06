@@ -14,10 +14,6 @@ export interface MistakeCardProps {
   /** show the lesson name in the header (off when the list is already filtered to one lesson) */
   showLesson?: boolean
   defaultOpen?: boolean
-  /** "Try similar questions" as an outlined button, when the page already has its one filled button */
-  quietAction?: boolean
-  /** heading level of the card's title (default 3) */
-  headingLevel?: 3 | 4
 }
 
 /** Choice answers are stored as their (markdown) label; everything else as LaTeX. */
@@ -27,8 +23,7 @@ function Answer({ part, value }: { part: AttemptPart; value: string }) {
 }
 
 /** Expandable entry in the mistakes log: the question, your answer vs the correct one, why, and how. */
-export function MistakeCard({ attempt, showLesson = true, defaultOpen = false, quietAction = false, headingLevel = 3 }: MistakeCardProps) {
-  const Heading = headingLevel === 4 ? 'h4' : 'h3'
+export function MistakeCard({ attempt, showLesson = true, defaultOpen = false }: MistakeCardProps) {
   const [open, setOpen] = useState(defaultOpen)
   const panelId = useId()
   // Regenerating can be costly and may fail; only do it once the card is opened.
@@ -38,7 +33,7 @@ export function MistakeCard({ attempt, showLesson = true, defaultOpen = false, q
 
   return (
     <article className={cx(cardClass, 'overflow-hidden')}>
-      <Heading className="text-base">
+      <h3 className="text-base">
         <button
           type="button"
           aria-expanded={open}
@@ -59,7 +54,7 @@ export function MistakeCard({ attempt, showLesson = true, defaultOpen = false, q
           </span>
           <ChevronDownIcon className={cx('mt-1 text-muted transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
         </button>
-      </Heading>
+      </h3>
 
       {open ? (
         <div id={panelId} className="space-y-5 border-t border-line px-4 pt-4 pb-5">
@@ -103,7 +98,7 @@ export function MistakeCard({ attempt, showLesson = true, defaultOpen = false, q
           {trusted && problem ? <SolutionSection attempt={attempt} problem={problem} /> : null}
 
           <div className="flex flex-wrap gap-2 pt-1">
-            <Link to={reviewHref(attempt.lessonId)} className={buttonClass(quietAction ? 'secondary' : 'primary', 'sm')}>
+            <Link to={reviewHref(attempt.lessonId)} className={buttonClass('primary', 'sm')}>
               Try similar questions
               <ArrowRightIcon size={16} />
             </Link>

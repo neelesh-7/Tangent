@@ -7,9 +7,7 @@ import { ACCOUNT_PITCH, SIGNED_OUT_MESSAGE, successMessage } from '../components
 import { SyncStatusBadge } from '../components/account/SyncStatusBadge'
 import { Toaster } from '../components/account/Toaster'
 import { showToast } from '../components/account/toast'
-import { Breadcrumb } from '../components/layout/Breadcrumb'
 import { Container } from '../components/layout/Container'
-import { PROGRESS_CRUMB } from '../components/layout/crumbs'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { formatFullDate, formatRelative } from '../components/progress/format'
 import { ArrowRightIcon, LogOutIcon, RefreshIcon } from '../components/progress/icons'
@@ -20,21 +18,15 @@ export default function AccountPage() {
   return FEATURES.accounts ? <AccountPageWithServer /> : <AccountsUnavailable />
 }
 
-const TRAIL = [PROGRESS_CRUMB, { label: 'Account' }]
-
-/** Static preview (GitHub Pages): there is no server, so there are no accounts. */
+/** The static site (GitHub Pages) has no server, so there are no accounts: progress stays in this browser. */
 function AccountsUnavailable() {
-  useDocumentTitle('Account')
+  useDocumentTitle('Your progress')
   return (
-    <Container size="narrow" className="pt-4 sm:pt-6">
-      <Breadcrumb items={TRAIL} />
-      <h1 tabIndex={-1} className="mt-3 text-4xl leading-[1.05] font-extrabold text-ink outline-none sm:text-5xl">
-        Your progress is saved in this browser
-      </h1>
+    <Container size="narrow" className="pt-8 pb-16 sm:pt-12">
+      <h1 className="text-3xl font-extrabold leading-tight text-ink sm:text-4xl">Your progress is saved in this browser</h1>
       <p className="mt-3 text-lg leading-relaxed text-muted">There are no accounts on this version of {SITE_NAME}.</p>
       <Link to="/progress" className={buttonClass('primary', 'md', 'mt-6')}>
         See my progress
-        <ArrowRightIcon size={16} />
       </Link>
     </Container>
   )
@@ -42,7 +34,7 @@ function AccountsUnavailable() {
 
 function AccountPageWithServer() {
   const acct = useAccount()
-  useDocumentTitle(acct.account ? 'Account' : 'Sign in')
+  useDocumentTitle(acct.account ? 'Account' : 'Save your progress')
   // Signing up, in or out swaps the whole page and the button that was pressed disappears:
   // move focus to the new page's heading instead of losing it.
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -57,8 +49,7 @@ function AccountPageWithServer() {
   }, [signedIn])
 
   return (
-    <Container size="narrow" className="pt-4 sm:pt-6">
-      <Breadcrumb items={TRAIL} />
+    <Container size="narrow" className="pt-8 pb-16 sm:pt-12">
       {acct.account ? <SignedIn acct={acct} headingRef={headingRef} /> : <SignedOut headingRef={headingRef} />}
       <Toaster />
     </Container>
@@ -67,14 +58,22 @@ function AccountPageWithServer() {
 
 function SignedOut({ headingRef }: { headingRef: RefObject<HTMLHeadingElement | null> }) {
   return (
-    <div className="max-w-md">
-      <h1 ref={headingRef} tabIndex={-1} className="mt-3 text-4xl leading-[1.05] font-extrabold text-ink outline-none sm:text-5xl">
-        Save your progress
-      </h1>
-      <p className="mt-3 text-lg leading-relaxed text-muted">{ACCOUNT_PITCH}</p>
+    <div className="mx-auto max-w-md">
+      <header className="motion-safe:animate-rise">
+        <h1 ref={headingRef} tabIndex={-1} className="text-4xl leading-[1.05] font-extrabold text-ink outline-none sm:text-5xl">
+          Save your progress
+        </h1>
+        <p className="mt-3 text-lg leading-relaxed text-muted">{ACCOUNT_PITCH}</p>
+      </header>
       <div className={cx(cardClass, 'mt-8 p-5 sm:p-6')}>
         <AccountForm onSuccess={(mode, username) => showToast(successMessage(mode, username))} />
       </div>
+      <p className="mt-6 text-sm text-muted">
+        You don’t need an account to use Tangent. Without one, progress is saved in this browser only.{' '}
+        <Link to="/progress" className="font-semibold text-brand-ink underline-offset-2 hover:underline">
+          See your progress
+        </Link>
+      </p>
     </div>
   )
 }
@@ -108,9 +107,12 @@ function SignedIn({ acct, headingRef }: { acct: AccountApi; headingRef: RefObjec
 
   return (
     <>
-      <h1 ref={headingRef} tabIndex={-1} className="mt-3 text-4xl leading-[1.05] font-extrabold text-ink outline-none sm:text-5xl">
-        Account
-      </h1>
+      <header className="motion-safe:animate-rise">
+        <h1 ref={headingRef} tabIndex={-1} className="text-4xl leading-[1.05] font-extrabold text-ink outline-none sm:text-5xl">
+          Account
+        </h1>
+        <p className="mt-3 text-lg leading-relaxed text-muted">Your progress is saved to your account and kept in sync on every device you sign in on.</p>
+      </header>
 
       <section aria-label="Account details" className={cx(cardClass, 'mt-8 p-5 sm:p-6')}>
         <div className="flex items-center gap-4">
@@ -156,6 +158,14 @@ function SignedIn({ acct, headingRef }: { acct: AccountApi; headingRef: RefObjec
         </div>
         <p className="mt-3 text-xs text-muted">Signing out keeps your progress on this device.</p>
       </section>
+
+      <Link
+        to="/progress"
+        className={cx(cardClass, 'mt-4 flex min-h-16 items-center justify-between gap-3 px-5 py-4 font-semibold text-ink transition-colors hover:border-brand-400 hover:bg-brand-50')}
+      >
+        See my progress
+        <ArrowRightIcon className="text-brand-ink" />
+      </Link>
     </>
   )
 }

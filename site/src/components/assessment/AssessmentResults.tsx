@@ -1,19 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import type { Course } from '../../content/types'
+import { nextStep } from '../../lib/nextStep'
+import { useProgress } from '../../lib/progress/store'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { cx } from '../ui/cx'
-import { AlertIcon, ArrowLeftIcon, CheckIcon, ChevronDownIcon, XIcon } from '../ui/Icon'
+import { AlertIcon, ArrowLeftIcon, CheckIcon, ChevronDownIcon, RotateIcon, TargetIcon, XIcon } from '../ui/Icon'
 import { MinusIcon } from '../problem/icons'
 import { formatClock } from '../problem/format'
-import { CategoryName, LevelBadge, MarksTag } from '../problem/Marks'
+import { CategoryMarksTable, CategoryName, LevelBadge, MarksTag } from '../problem/Marks'
 import { awardedMarks, itemMarks, marksPercent, ontarioLevel } from '../problem/ontario'
 import type { ProblemEntry } from '../problem/problemSet'
 import { ProblemCard } from '../problem/ProblemCard'
 import { isProblemStarted } from '../problem/responses'
 import { ScoreHeader } from '../problem/ScoreHeader'
+import { SkillBreakdown } from '../problem/SkillBreakdown'
 import { assessmentMarks, type AssessmentLayout, type AssessmentSection } from './layout'
-import { missedSkills, reviewHref } from './results'
+import { missedSkills, reviewHref, skillRowsWithChanges } from './results'
+import { GoOverThese, UpNextButton } from './resultsParts'
 import type { AssessmentRef, AssessmentResultsState } from './storage'
 
 export interface AssessmentResultsProps {
@@ -24,30 +28,40 @@ export interface AssessmentResultsProps {
   noun: 'test' | 'exam'
   /** "Unit 1 test results" */
   eyebrow: string
+  course: Course | undefined
+  /** where nextStep should look from */
+  nextFrom?: { unitId?: string; lessonId?: string }
+  onRetake: () => void
+  back: { to: string; label: string }
 }
 
 type Filter = 'all' | 'wrong'
 
-const textLink = 'inline-flex min-h-11 items-center justify-center rounded-lg font-semibold text-brand-ink underline-offset-4 hover:underline'
-
 /**
- * Results for a unit test or the practice exam: the marks, then ONE button back to the lessons
- * (and "Practise my mistakes" when something was wrong), the parts of a multi-unit exam, and a
- * question-by-question review with full worked solutions (each section shows its marks).
+ * Ontario-style results for a unit test or the exam: overall marks and level,
+ * marks by category (and by part on the exam), each skill's level before →
+ * after, "Go over these" for every missed skill, the Up next step, and a
+ * question-by-question review with full worked solutions.
  */
-export function AssessmentResults({ state, entries, layout, noun, eyebrow }: AssessmentResultsProps) {
+export function AssessmentResults({ state, entries, layout, noun, eyebrow, course, nextFrom, onRetake, back }: AssessmentResultsProps) {
+  const progress = useProgress()
   const [filter, setFilter] = useState<Filter>('all')
   const topRef = useRef<HTMLDivElement>(null)
 
   const problems = useMemo(() => entries.map((e) => e.problem), [entries])
   const partIds = useMemo(() => entries.map((e) => (e.ref as AssessmentRef).partId), [entries])
   const marks = useMemo(() => assessmentMarks(problems, state.results, partIds), [problems, state.results, partIds])
+  const pct = marksPercent(marks.earned, marks.possible)
+  const level = ontarioLevel(pct)
+
   const correct = state.results.filter((r) => r.correct).length
   const total = state.results.length
   const anyWrong = correct < total
   const usedSec = Math.min(state.timeLimitSec, Math.max(0, (state.submittedAt - state.startedAt) / 1000))
-  const checked = entries.map((e, i) => ({ problem: e.problem, correct: Boolean(state.results[i]?.correct) }))
+  const checked = entries.map((e, i) => ({ skillId: e.problem.skillId, problem: e.problem, correct: Boolean(state.results[i]?.correct) }))
+  const rows = skillRowsWithChanges(progress, state.sessionId, checked)
   const missed = missedSkills(checked)
+  const step = course ? nextStep(progress, course, nextFrom) : null
 
   const partRows = layout.parts.map((p) => {
     const m = marks.byPart?.[p.id] ?? { earned: 0, possible: p.marks }
@@ -61,7 +75,7 @@ export function AssessmentResults({ state, entries, layout, noun, eyebrow }: Ass
   }, [])
 
   const visible = (i: number) => filter === 'all' || !state.results[i]?.correct
-  const Noun = noun === 'exam' ? 'practice exam' : 'test'
+  const Noun = noun === 'exam' ? 'exam' : 'test'
 
   const sectionBlock = (sec: AssessmentSection) => {
     const shown = sec.indices.filter(visible)
@@ -102,23 +116,38 @@ export function AssessmentResults({ state, entries, layout, noun, eyebrow }: Ass
             correct={correct}
             total={total}
             marks={marks}
+            badge={<LevelBadge level={level} size="lg" />}
             timeSec={usedSec}
             timeNote={<span className="text-faint">of {formatClock(state.timeLimitSec)}</span>}
-          />
+          >
+            <p className="text-[0.98rem] font-medium text-ink">{level.explanation}</p>
+            <p className="text-[0.98rem] text-muted">
+              {anyWrong ? 'Go over the skills you missed below — each question shows why and how to do it.' : 'Full marks. Your skill levels are below.'}
+            </p>
+          </ScoreHeader>
         </div>
-        <div className="mt-7 flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6">
-          <Button to="/" size="lg" leading={<ArrowLeftIcon size={18} />} className="justify-center">
-            Back to lessons
-          </Button>
+        <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+          <UpNextButton step={step} />
           {anyWrong ? (
-            <Link to={reviewHref(missed.map((m) => m.lessonId))} className={textLink}>
-              Practise my mistakes
-            </Link>
+            <Button
+              to={reviewHref(missed.map((m) => m.lessonId))}
+              size="lg"
+              variant={step ? 'secondary' : 'primary'}
+              leading={<TargetIcon size={18} />}
+            >
+              Practise my mistakes ({total - correct})
+            </Button>
           ) : null}
+          <Button size="lg" variant="secondary" onClick={onRetake} leading={<RotateIcon size={18} />}>
+            Retake with new questions
+          </Button>
+          <Button to={back.to} size="lg" variant="ghost" leading={<ArrowLeftIcon size={18} />}>
+            {back.label}
+          </Button>
         </div>
       </Card>
 
-      {partRows.length > 1 ? (
+      {partRows.length > 0 ? (
         <Card padding="md">
           <h2 className="text-lg font-bold text-ink">By part</h2>
           <p className="mt-0.5 text-sm text-muted">One part per unit.</p>
@@ -139,9 +168,29 @@ export function AssessmentResults({ state, entries, layout, noun, eyebrow }: Ass
           </ul>
           {weakest && weakest.pct < 100 ? (
             <p className="mt-3 text-[0.98rem] text-ink">
-              Your weakest part: <strong className="font-semibold">Part {weakest.number} · {weakest.title}</strong>.
+              Your weakest part: <strong className="font-semibold">Part {weakest.number} · {weakest.title}</strong>. The skills to go over are listed below.
             </p>
           ) : null}
+        </Card>
+      ) : null}
+
+      <Card padding="md">
+        <h2 className="text-lg font-bold text-ink">By category</h2>
+        <p className="mt-0.5 text-sm text-muted">Marks in each part of the Ontario achievement chart, and the level they show.</p>
+        <CategoryMarksTable marks={marks} className="mt-2" />
+      </Card>
+
+      <Card padding="md">
+        <h2 className="text-lg font-bold text-ink">Skills</h2>
+        <p className="mt-0.5 text-sm text-muted">Questions fully correct on each skill, and your level before → after this {Noun}.</p>
+        <SkillBreakdown rows={rows} className="mt-2" />
+      </Card>
+
+      {missed.length > 0 ? (
+        <Card padding="md">
+          <h2 className="text-lg font-bold text-ink">Go over these</h2>
+          <p className="mt-0.5 text-sm text-muted">Rewatch the moment in the video, then practise the skill with 4 new questions.</p>
+          <GoOverThese skills={missed} className="mt-1" />
         </Card>
       ) : null}
 
@@ -158,7 +207,7 @@ export function AssessmentResults({ state, entries, layout, noun, eyebrow }: Ass
                   type="button"
                   aria-pressed={filter === f}
                   onClick={() => setFilter(f)}
-                  className={cx('min-h-11 rounded-lg px-3 text-sm font-semibold transition-colors', filter === f ? 'bg-brand-50 text-brand-ink' : 'text-muted hover:text-ink')}
+                  className={cx('min-h-11 rounded-lg px-3 text-sm font-semibold transition-colors', filter === f ? 'bg-brand-600 text-on-brand' : 'text-muted hover:text-ink')}
                 >
                   {f === 'all' ? `All (${total})` : `Missed (${total - correct})`}
                 </button>
@@ -177,13 +226,6 @@ export function AssessmentResults({ state, entries, layout, noun, eyebrow }: Ass
             ))
           : layout.sections.map(sectionBlock)}
       </section>
-
-      <p className="flex justify-center border-t border-line pt-4">
-        <Link to="/" className={textLink}>
-          <ArrowLeftIcon size={16} className="mr-1.5" />
-          Back to lessons
-        </Link>
-      </p>
     </div>
   )
 }

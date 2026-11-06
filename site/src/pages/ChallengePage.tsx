@@ -13,9 +13,8 @@ import {
 } from '../engine/assessments'
 import { getProgress, useProgress } from '../lib/progress/store'
 import { challengeStatus, levelChanges, summarizeLevelChanges } from '../lib/progress/selectors'
-import { Breadcrumb } from '../components/layout/Breadcrumb'
-import { LESSONS_CRUMB } from '../components/layout/crumbs'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
+import { paths } from '../components/course/courseHelpers'
 import { AssessmentIntro } from '../components/assessment/AssessmentIntro'
 import { PracticeRunner } from '../components/problem/PracticeRunner'
 import { warmUp } from '../components/problem/warmUp'
@@ -35,8 +34,7 @@ export default function ChallengePage() {
   useDocumentTitle('Mastery challenge')
 
   return (
-    <div className="mx-auto w-full max-w-[760px] px-4 pb-10 pt-4 sm:px-6 sm:pt-6">
-      <Breadcrumb items={[LESSONS_CRUMB, { label: 'Mastery challenge' }]} className="mb-4" />
+    <div className="mx-auto w-full max-w-[760px] px-4 pb-10 pt-5 sm:px-6 sm:pt-8">
       {course ? (
         <ChallengeScreen key={course.id} course={course} />
       ) : (
@@ -44,8 +42,8 @@ export default function ChallengePage() {
           icon={<BookIcon size={22} />}
           title="We couldn’t find that course"
           actions={
-            <Button to="/" variant="primary">
-              Back to lessons
+            <Button to="/courses" variant="primary">
+              Browse courses
             </Button>
           }
         >
@@ -83,8 +81,8 @@ function ChallengeScreen({ course }: { course: Course }) {
 
   const av = challengeAvailability(progress, course, now)
   const back = (
-    <Button to="/" variant="primary">
-      Back to lessons
+    <Button to={paths.course(course)} variant="secondary">
+      {course.code || course.title} lessons
     </Button>
   )
 
@@ -94,9 +92,11 @@ function ChallengeScreen({ course }: { course: Course }) {
         icon={<LockIcon size={22} />}
         title="Mastery challenge is locked"
         actions={
-          <Button to="/" variant="primary">
-            Keep practising
-          </Button>
+          <>
+            <Button to={paths.course(course)} variant="primary">
+              Keep practising
+            </Button>
+          </>
         }
       >
         Unlocks when {CHALLENGE_MIN_FAMILIAR} skills are Familiar and {CHALLENGE_MIN_PROFICIENT} is Proficient. You have {plural(av.familiarOrHigher, 'skill')} Familiar
@@ -130,6 +130,7 @@ function ChallengeScreen({ course }: { course: Course }) {
 
   return (
     <AssessmentIntro
+      back={{ to: paths.course(course), label: course.title }}
       eyebrow={`${course.code ? `${course.code} · ` : ''}Mastery challenge`}
       title="Mastery challenge"
       lead="6 questions on 3 skills you’ve already practised. Get both right on a skill to move it up a level."

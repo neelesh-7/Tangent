@@ -1,86 +1,60 @@
 import { Link, useLocation } from 'react-router-dom'
 import { FEATURES, SITE_NAME } from '../../config'
-import { useAccount } from '../../lib/progress/account'
+import { AccountMenu } from '../account/AccountMenu'
 import { cx } from '../ui/cx'
 import { Logo } from '../ui/Logo'
 import { Container } from './Container'
+import { HeaderSearch } from './HeaderSearch'
+import { HEADER_NAV } from './navItems'
+import { ThemeToggle } from './ThemeToggle'
 
-/** The lesson list (home) and everything you reach from it: lessons, practice, tests and the exam. */
-const LESSON_ROUTES = ['/course/', '/practice/', '/test/', '/exam/', '/challenge/', '/quiz/']
-/** My progress and the pages it leads to. */
-const PROGRESS_ROUTES = ['/progress', '/review', '/settings']
-
-const inLessons = (p: string) => p === '/' || LESSON_ROUTES.some((prefix) => p.startsWith(prefix))
-const inProgress = (p: string) => PROGRESS_ROUTES.some((route) => p === route || p.startsWith(`${route}/`))
-
-/**
- * Sticky top bar: the logo (home) and exactly two links, Lessons and My progress. With the
- * server (accounts on) a small "Sign in" link sits at the right; the static site has none.
- */
+/** Sticky top bar: logo, primary nav (md+), search, theme toggle and account menu. */
 export function SiteHeader() {
   const { pathname } = useLocation()
   return (
-    <header data-print-hide className="sticky top-0 z-40 border-b border-line bg-canvas/85 backdrop-blur-lg">
+    <header data-print-hide className="sticky top-0 z-40 border-b border-line bg-canvas/80 backdrop-blur-lg">
       <Container size="wide" className="flex h-(--app-header-h) items-center gap-2 sm:gap-4">
         <Link
           to="/"
           aria-label={`${SITE_NAME} home`}
           className="-ml-1 flex min-h-11 shrink-0 items-center rounded-xl px-1 transition-opacity hover:opacity-85"
         >
-          <Logo
-            size={28}
-            className="max-[359px]:gap-1.5"
-            // with the extra "Sign in" link, the wordmark makes room on the narrowest phones
-            wordmarkClassName={cx('max-[359px]:text-[1.15rem]', FEATURES.accounts && 'max-[399px]:sr-only')}
-          />
+          <Logo size={30} />
         </Link>
 
-        <nav aria-label="Main" className="ml-auto flex items-center">
-          <NavLink to="/" active={inLessons(pathname)} current={pathname === '/'}>
-            Lessons
-          </NavLink>
-          <NavLink to="/progress" active={inProgress(pathname)} current={pathname === '/progress'}>
-            My progress
-          </NavLink>
+        <nav aria-label="Main" className="ml-4 hidden h-full items-center gap-1 md:flex">
+          {HEADER_NAV.map((item) => {
+            const active = item.match(pathname)
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                aria-current={active ? 'page' : undefined}
+                className={cx(
+                  'relative inline-flex h-11 items-center rounded-xl px-3.5 text-[0.95rem] font-semibold transition-colors',
+                  active ? 'text-ink' : 'text-muted hover:bg-surface-2 hover:text-ink',
+                )}
+              >
+                {item.label}
+                <span
+                  aria-hidden="true"
+                  className={cx(
+                    'absolute inset-x-3.5 -bottom-[7px] h-[3px] rounded-full bg-brand-600 transition-opacity',
+                    active ? 'opacity-100' : 'opacity-0',
+                  )}
+                />
+              </Link>
+            )
+          })}
         </nav>
-        {FEATURES.accounts ? <AccountLink current={pathname === '/account'} /> : null}
+
+        {/* min-w-0: on a narrow phone the signed-in chip truncates the username instead of pushing the page wider */}
+        <div className="ml-auto flex min-w-0 items-center gap-0.5 whitespace-nowrap sm:gap-2">
+          <HeaderSearch />
+          <ThemeToggle />
+          {FEATURES.accounts ? <AccountMenu /> : null}
+        </div>
       </Container>
     </header>
-  )
-}
-
-function NavLink({ to, active, current, children }: { to: string; active: boolean; current: boolean; children: string }) {
-  return (
-    <Link
-      to={to}
-      aria-current={current ? 'page' : undefined}
-      className={cx(
-        'relative inline-flex h-11 items-center rounded-xl px-2 text-[0.95rem] font-semibold whitespace-nowrap transition-colors max-[359px]:px-1.5 max-[359px]:text-[0.875rem] sm:px-3.5',
-        active ? 'text-ink' : 'text-muted hover:bg-surface-2 hover:text-ink',
-      )}
-    >
-      {children}
-      <span
-        aria-hidden="true"
-        className={cx(
-          'absolute inset-x-2 -bottom-[7px] h-[3px] rounded-full bg-brand-600 transition-opacity max-[359px]:inset-x-1.5 sm:inset-x-3.5',
-          active ? 'opacity-100' : 'opacity-0',
-        )}
-      />
-    </Link>
-  )
-}
-
-/** "Sign in" (or "Account" once signed in). Mounting it also keeps a signed-in learner's progress syncing on every page. */
-function AccountLink({ current }: { current: boolean }) {
-  const { account } = useAccount()
-  return (
-    <Link
-      to="/account"
-      aria-current={current ? 'page' : undefined}
-      className="inline-flex h-11 shrink-0 items-center rounded-xl px-2 text-sm font-medium whitespace-nowrap text-muted transition-colors hover:bg-surface-2 hover:text-ink max-[359px]:px-1.5"
-    >
-      {account ? 'Account' : 'Sign in'}
-    </Link>
   )
 }

@@ -51,7 +51,7 @@ export function Toaster() {
       role="status"
       aria-live="polite"
       className="pointer-events-none fixed inset-x-0 z-50 flex flex-col items-center gap-2 px-4"
-      style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
+      style={{ bottom: 'calc(var(--app-tabbar-h, 0px) + 1rem + env(safe-area-inset-bottom))' }}
     >
       {toasts.map((t) => (
         <div

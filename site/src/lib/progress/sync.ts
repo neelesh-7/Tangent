@@ -18,8 +18,8 @@
  * - network failures set status 'offline' and retry with exponential backoff
  *   (also immediately on the 'online' event); a 401 ends the session locally.
  */
-import { ApiError, api, parseAccount } from '../api'
 import { FEATURES } from '../../config'
+import { ApiError, api, parseAccount } from '../api'
 import { AccountError, checkPassword, checkUsername, toAccountError } from './accountErrors'
 import { progressFingerprint } from './fingerprint'
 import { mergeProgress } from './merge'

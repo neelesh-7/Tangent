@@ -1,7 +1,7 @@
 import { useParams, useSearchParams } from 'react-router-dom'
 import { SITE_NAME } from '../config'
 import { getLesson, lessonPath } from '../content/index'
-import { numberedTitle } from '../components/course/courseHelpers'
+import { lessonNumber } from '../components/course/courseHelpers'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import type { NotesVariant } from '../components/lesson/notesText'
 import { NotesSheet } from '../components/print/NotesSheet'
@@ -10,7 +10,7 @@ import { PrintToolbar } from '../components/print/PrintToolbar'
 import { useLightPaper } from '../components/print/useLightPaper'
 import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
-import { BookIcon } from '../components/ui/Icon'
+import { ClockIcon } from '../components/ui/Icon'
 import '../components/problem/worksheet.css'
 import '../components/print/print.css'
 
@@ -44,7 +44,7 @@ export default function NotesPrintPage() {
             <NotesSheet loc={loc} variant={variant} />
             <footer className="mt-12 border-t border-line pt-3 text-xs text-muted">
               <p>
-                Lesson {numberedTitle(loc.lesson)} · {variant === 'blank' ? 'Notes (blank)' : 'Notes (filled in)'} · {SITE_NAME} — free Grade 12 Calculus
+                L{lessonNumber(loc.unit, loc.lesson)} {loc.lesson.title} · {variant === 'blank' ? 'Notes (blank)' : 'Notes (filled in)'} · {SITE_NAME} — free MCV4U
                 notes, written from the lesson video ·{' '}
                 <span className="break-all">{typeof window !== 'undefined' ? `${window.location.origin}${lessonPath(loc.lesson.id)}` : lessonPath(loc.lesson.id)}</span>
               </p>
@@ -54,21 +54,25 @@ export default function NotesPrintPage() {
       ) : (
         <main className="mx-auto max-w-2xl px-4 py-16">
           <EmptyState level={1}
-            icon={<BookIcon size={22} />}
-            title={loc ? `“${loc.lesson.title}” has no printable notes` : 'We couldn’t find that lesson'}
+            icon={<ClockIcon size={22} />}
+            title={loc ? `Notes for “${loc.lesson.title}” are coming soon` : 'We couldn’t find that lesson'}
             actions={
               loc ? (
                 <Button to={lessonPath(loc.lesson.id)} variant="primary">
                   Go to the lesson
                 </Button>
               ) : (
-                <Button to="/" variant="primary">
-                  Back to lessons
+                <Button to="/courses" variant="primary">
+                  Browse courses
                 </Button>
               )
             }
           >
-            {!loc ? 'The link may be old or mistyped. Pick a lesson from the list instead.' : 'This lesson has no written notes to print. Its video and practice are on the lesson page.'}
+            {!loc
+              ? 'The link may be old or mistyped. Pick a lesson from the course page instead.'
+              : loc.lesson.status !== 'ready'
+                ? 'Video coming soon. The written notes for a lesson are made from its video, so they appear once it is recorded.'
+                : 'The written notes for this lesson are on their way. Its video and practice are ready now.'}
           </EmptyState>
         </main>
       )}
