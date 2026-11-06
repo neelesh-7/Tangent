@@ -12,11 +12,11 @@ export interface NavItem {
 
 const home: NavItem = { to: '/', label: 'Home', short: 'Home', icon: HomeIcon, match: (p) => p === '/' }
 const unitsItem: NavItem = {
-  to: '/#units',
+  to: '/units',
   label: 'Units',
   short: 'Units',
   icon: GridIcon,
-  match: (p) => p.startsWith('/course/'),
+  match: (p) => p === '/units' || p.startsWith('/course/'),
 }
 const progress: NavItem = {
   to: '/progress',

@@ -20,6 +20,7 @@ const ChallengePage = lazy(() => import('./pages/ChallengePage'))
 const NotesPrintPage = lazy(() => import('./pages/NotesPrintPage'))
 const UnitPrintPage = lazy(() => import('./pages/UnitPrintPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
+const UnitsPage = lazy(() => import('./pages/UnitsPage'))
 
 /** Lesson quizzes were removed; old links go to the lesson's practice. */
 function LegacyQuizRedirect() {
@@ -40,9 +41,10 @@ const router = createBrowserRouter([
         errorElement: <RouteError />,
         children: [
           { path: '/', element: page(<HomePage />) },
-          // the course and courses pages were removed (owner): old links land on the units
-          { path: '/courses', element: <Navigate to="/#units" replace /> },
-          { path: '/course/:courseSlug', element: <Navigate to="/#units" replace /> },
+          { path: '/units', element: page(<UnitsPage />) },
+          // the course and courses pages were removed (owner): old links land on the Units page
+          { path: '/courses', element: <Navigate to="/units" replace /> },
+          { path: '/course/:courseSlug', element: <Navigate to="/units" replace /> },
           { path: '/course/:courseSlug/:unitSlug', element: page(<UnitPage />) },
           { path: '/course/:courseSlug/:unitSlug/:lessonSlug', element: page(<LessonPage />) },
           { path: '/practice/:lessonId', element: page(<PracticePage />) },

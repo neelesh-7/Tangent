@@ -100,9 +100,9 @@ export function unitOf(course: Course, lessonId: string): Unit | undefined {
 
 /** Path helpers (the route table lives in App.tsx). */
 export const paths = {
-  // the course page was removed (owner): its links go to the units on the home page
-  course: (_course: Course) => '/#units',
-  units: () => '/#units',
+  // the course page was removed (owner): its links go to the Units page
+  course: (_course: Course) => '/units',
+  units: () => '/units',
   unit: (course: Course, unit: Unit) => `/course/${course.slug}/${unit.slug}`,
   lesson: (course: Course, unit: Unit, lesson: Lesson) => `/course/${course.slug}/${unit.slug}/${lesson.slug}`,
   // the rest take ids but put slugs in the address, so no internal id shows in the address bar
