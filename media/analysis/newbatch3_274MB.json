@@ -1,0 +1,65 @@
+{
+ "clip_id": "newbatch3_274MB",
+ "lesson": "product-rule",
+ "summary": "Product Rule, Example 1 (145.9 s, recorded Nov 4, white hoodie). Opens 'Let's dive right into it' (no greeting of its own). States the rule in words: the derivative of the first function times the second plus the derivative of the second times the first (board: (f·g)' = f'g + fg'). Identifies f(x) = x^2 + 1 and g(x) = 3x^3 - x 'by the brackets' and labels them with braces. Plans to take f' and g' first and then plug in, 'just like how in first principles I found my f(x + h) and then I plug it in'. f'(x) = 2x (power rule; the constant 1 goes to 0). g'(x) = 3(3x^2) - 1 = 9x^2 - 1. Plugs in: P'(x) = 2x(3x^3 - x) + (x^2 + 1)(9x^2 - 1). Expands to 6x^4 - 2x^2 + 9x^4 - x^2 and collects to 15x^4 - 3x^2. BOARD ERROR (not fixed): the expansion of (x^2 + 1)(9x^2 - 1) only multiplies the x^2 (9x^4 - x^2) and drops + 9x^2 - 1 (the +1 times the bracket). The correct expansion is 9x^4 - x^2 + 9x^2 - 1 = 9x^4 + 8x^2 - 1, so P'(x) = 15x^4 + 6x^2 - 1 (SymPy: diff((x^2+1)(3x^3-x)) = 15x^4 + 6x^2 - 1). Whisper garbles the like-terms line as 'we have 2x to the 4 and 2x to the 2': he says 'we have two x-to-the-4 [terms] and two x-to-the-2 [terms]'. One restart ('and then the power and then the constant rule') is cut. He never walks out of frame. The clip ends 1.1 s after the last word, no sign-off (newbatch2 continues on the same board).",
+ "board_at_start": "Pre-written. Upper left: (f·g)' = f'g + fg'. Centre: P(x) = (x^2+1)(3x^3-x). Right: y = (sqrt x + 2)(x^3 - x) (Example 2, done in newbatch2_495MB). The rest is blank.",
+ "board_at_end": "f(x) and g(x) braces over the two brackets of P(x). f'(x) = 2x; g'(x) = 3(3x^2) - 1 = 9x^2 - 1. P'(x) = 2x(3x^3 - x) + (x^2+1)(9x^2-1) = 6x^4 - 2x^2 + 9x^4 - x^2 = 15x^4 - 3x^2 (last two lines wrong: + 9x^2 - 1 missing). Example 2's function untouched at the right.",
+ "teaching_segments": [
+  {"start": 0.85, "end": 15.6, "label": "'Let's dive right into it.' The product rule in words: (first)' times the second plus (second)' times the first"},
+  {"start": 16.2, "end": 35.6, "label": "First step: identify f and g; easy for the product and quotient rule 'because you can tell by the brackets'; labels f(x) = x^2 + 1, g(x) = 3x^3 - x"},
+  {"start": 35.6, "end": 52.0, "label": "Plan: find f' and g' first, then plug in, like f(x + h) in first principles"},
+  {"start": 52.0, "end": 66.6, "label": "f'(x) = 2x with the power rule; the constant goes to 0"},
+  {"start": 67.2, "end": 88.9, "label": "g'(x): power rule on both terms, 3(3x^2) - 1 = 9x^2 - 1"},
+  {"start": 90.0, "end": 121.4, "label": "Plug in: P'(x) = f' times g plus g' times f = 2x(3x^3 - x) + (x^2 + 1)(9x^2 - 1)"},
+  {"start": 122.2, "end": 144.7, "label": "Expand (6x^4 - 2x^2 + 9x^4 - x^2, missing + 9x^2 - 1) and collect like terms (15x^4 - 3x^2; correct answer 15x^4 + 6x^2 - 1)"}
+ ],
+ "cuts": [
+  {"start": 0.0, "end": 0.85, "reason": "pre-roll", "confidence": "high", "detail": "Breath/movement 0.12-0.75, silence 0.78-0.98, 'Let's' at 1.00."},
+  {"start": 59.16, "end": 60.45, "reason": "restart", "confidence": "high", "detail": "'and then the power and then the constant rule' -> 'and then the | constant rule'. Both edges in dips (59.15-59.22, 60.41-60.50). Re-transcribed clean."},
+  {"start": 145.0, "end": 145.86, "reason": "post-roll", "confidence": "high", "detail": "Silence to the end of the file (144.77-145.85)."}
+ ],
+ "speedups": [],
+ "examples": [
+  {
+   "title": "Product rule: P(x) = (x^2 + 1)(3x^3 - x)",
+   "start": 16.2,
+   "end": 144.74,
+   "problem_latex": "P(x)=(x^2+1)(3x^3-x)",
+   "final_answer_latex": "P'(x)=15x^4+6x^2-1",
+   "board_answer_latex": "P'(x)=15x^4-3x^2",
+   "method_steps": [
+    {"t": 2.34, "action": "States the rule in words: the derivative of the first times the second, plus the derivative of the second times the first. Board: (f·g)' = f'g + fg'.", "latex": "(f\\cdot g)'=f'g+fg'"},
+    {"t": 16.2, "action": "Identifies f and g by the brackets and labels them with braces.", "latex": "f(x)=x^2+1,\\quad g(x)=3x^3-x"},
+    {"t": 35.64, "action": "Plan: f' and g' first, then plug in (like f(x+h) in first principles).", "latex": ""},
+    {"t": 52.98, "action": "f'(x) = 2x (power rule); the constant 1 goes to 0 (constant rule).", "latex": "f'(x)=2x"},
+    {"t": 67.22, "action": "g'(x): power rule on both terms; takes the 3 out, x^3 -> 3x^2, x -> 1.", "latex": "g'(x)=3(3x^2)-1=9x^2-1"},
+    {"t": 98.46, "action": "Plugs in: f' times g plus f times g' ('G prime times F').", "latex": "P'(x)=2x(3x^3-x)+(x^2+1)(9x^2-1)"},
+    {"t": 122.18, "action": "Expands: 2x(3x^3 - x) = 6x^4 - 2x^2 (correct); 'this expansion will be 9x^4 - x^2' (WRONG: + 9x^2 - 1 missing).", "latex": "=6x^4-2x^2+9x^4-x^2\\ \\text{(board)};\\ \\text{correct: }6x^4-2x^2+9x^4-x^2+9x^2-1"},
+    {"t": 133.92, "action": "Collects like terms: the two x^4 terms and the two x^2 terms.", "latex": "=15x^4-3x^2\\ \\text{(board)};\\ \\text{correct: }15x^4+6x^2-1"}
+   ],
+   "board_errors": "UNFIXED: the product (x^2 + 1)(9x^2 - 1) is expanded as 9x^4 - x^2. The +1 times (9x^2 - 1) = 9x^2 - 1 is missing, so the collected line 15x^4 - 3x^2 is wrong; correct P'(x) = 15x^4 + 6x^2 - 1 (checked with SymPy and by expanding P(x) = 3x^5 + 2x^3 - x first). Everything up to the plugged-in line is right. Verbal: 'we have 2x to the 4 and 2x to the 2' in the transcript is 'two x-to-the-4 terms and two x-to-the-2 terms' (caption fix).",
+   "verified_against_board": true
+  }
+ ],
+ "concepts": [
+  {"t": 2.34, "idea": "Product rule: (f·g)' = f'g + fg'. In words: derivative of the first times the second plus derivative of the second times the first."},
+  {"t": 16.2, "idea": "Start by identifying f and g; for products you can tell them apart by the brackets."},
+  {"t": 35.64, "idea": "Find f' and g' first, then plug in (same idea as finding f(x+h) first in first principles)."},
+  {"t": 61.0, "idea": "Constant rule: the derivative of a constant is 0."},
+  {"t": 133.92, "idea": "Collect like terms after expanding (same powers of x)."}
+ ],
+ "references_to_missing_content": [],
+ "reshoot_notes": [
+  "MUST FIX: Example 1's expansion drops + 9x^2 - 1 from (x^2 + 1)(9x^2 - 1), so the board answer 15x^4 - 3x^2 is wrong (correct 15x^4 + 6x^2 - 1). Re-record the expand-and-collect step (about 25 s) or the whole example. The site shows correction pop-ups until then.",
+  "No greeting of its own; the edit borrows the Nov 3 greeting from IMG_7684 (different outfit and board).",
+  "Writing is small; the f(x)/g(x) braces and the g'(x) line are hard to read at phone size."
+ ],
+ "chapter_marks": [
+  {"t": 2.3, "title": "The product rule"},
+  {"t": 16.2, "title": "Example 1: identify f and g"},
+  {"t": 35.6, "title": "Take the two primes first"},
+  {"t": 90.0, "title": "Plug into f'g + fg'"},
+  {"t": 122.2, "title": "Expand and collect like terms"}
+ ],
+ "best_poster_t": 141.0
+}

@@ -1,0 +1,66 @@
+{
+ "clip_id": "newbatch2_495MB",
+ "lesson": "product-rule",
+ "summary": "Product Rule, Example 2 (262.8 s, Nov 4, same board as newbatch3_274MB). y = (sqrt x + 2)(x^3 - x). Because y has the form f times g, identify f and g ('separated by their own independent brackets'), find the primes first, then plug in. Because of the square root he first rewrites f(x) = x^(1/2) + 2, so f'(x) = (1/2)x^(-1/2) (bring the 1/2 forward, subtract 1; the 2 goes to 0 'because constants always go to 0'). g'(x) = 3x^2 - 1 straight away. Plugs in: y' = (1/2)x^(-1/2)(x^3 - x) + (x^(1/2) + 2)(3x^2 - 1), writing f as a power 'because it's much easier like that'. Expands: 'don't be worried if you see weird powers of x ... we multiply the coefficients and then we add the powers': (1/2)x^(5/2) - (1/2)x^(1/2) + 3x^(5/2) - x^(1/2) + 6x^2 - 2. Collects: (7/2)x^(5/2) - (3/2)x^(1/2) + 6x^2 - 2, then rewrites in descending powers (7/2)x^(5/2) + 6x^2 - (3/2)x^(1/2) - 2 ('some courses and textbooks like the x powers in order'). All correct (SymPy). Sign-off: 'thank you and see you in quotient rule'. Cuts: a 2.5 s writing pause, an aside ('all my hands, my fingers are all black now') with false starts, a filler and a self-correction.",
+ "board_at_start": "As newbatch3 ended: (f·g)' = f'g + fg'; Example 1 complete (with its wrong last two lines); y = (sqrt x + 2)(x^3 - x) at the right.",
+ "board_at_end": "Right side: braces f(x) and g(x) over the two brackets; f(x) = x^(1/2) + 2; f'(x) = (1/2)x^(-1/2); g'(x) = 3x^2 - 1. y' = (1/2)x^(-1/2)(x^3 - x) + (x^(1/2) + 2)(3x^2 - 1) = (1/2)x^(5/2) - (1/2)x^(1/2) + 3x^(5/2) - x^(1/2) + 6x^2 - 2 = (7/2)x^(5/2) - (3/2)x^(1/2) + 6x^2 - 2 = (7/2)x^(5/2) + 6x^2 - (3/2)x^(1/2) - 2. All correct.",
+ "teaching_segments": [
+  {"start": 0.4, "end": 29.6, "label": "Example 2: y = (sqrt x + 2)(x^3 - x); same form f times g; f and g by the brackets; find the primes first"},
+  {"start": 30.2, "end": 61.1, "label": "Rewrite sqrt x as x^(1/2); f'(x) = (1/2)x^(-1/2); the constant 2 goes to 0"},
+  {"start": 61.7, "end": 79.5, "label": "g'(x) = 3x^2 - 1 straight away (already in power form)"},
+  {"start": 79.9, "end": 117.8, "label": "Plug into the product rule, writing f as x^(1/2) + 2"},
+  {"start": 117.8, "end": 196.3, "label": "Expand: multiply the coefficients, add the powers (-1/2 + 3 = 5/2, -1/2 + 1 = 1/2, 1/2 + 2 = 5/2)"},
+  {"start": 207.6, "end": 230.8, "label": "Collect like terms: (7/2)x^(5/2), -(3/2)x^(1/2), + 6x^2 - 2"},
+  {"start": 232.6, "end": 262.1, "label": "Optional: write the powers in order; sign-off 'see you in quotient rule'"}
+ ],
+ "cuts": [
+  {"start": 0.0, "end": 0.25, "reason": "pre-roll", "confidence": "high", "detail": "Silence; 'For' at 0.40."},
+  {"start": 95.85, "end": 98.93, "reason": "dead-air", "confidence": "medium", "detail": "'this [2.5 s writing pause] is' -> 'x cubed minus x | plus f of x'. Edges in dips 95.80-95.88 and 98.93-98.95. Re-transcribed clean. The '+' appears during the cut."},
+  {"start": 196.6, "end": 207.5, "reason": "aside", "confidence": "high", "detail": "'continuing we will get, add these, we can add these two, all my hands, my fingers are all black now' (false starts + aside). Edges in the silences 196.35-197.09 and 207.09-207.58."},
+  {"start": 236.45, "end": 237.22, "reason": "filler", "confidence": "high", "detail": "'what's it called' -> 'in some | textbooks'."},
+  {"start": 242.52, "end": 245.45, "reason": "self-correction", "confidence": "high", "detail": "'x over, sorry, not x,' -> 'write it as | 7 over 2 x to the 5 over 2'."},
+  {"start": 262.6, "end": 262.79, "reason": "post-roll", "confidence": "high", "detail": "Tail silence."}
+ ],
+ "speedups": [],
+ "examples": [
+  {
+   "title": "Product rule with a root: y = (sqrt x + 2)(x^3 - x)",
+   "start": 0.4,
+   "end": 259.2,
+   "problem_latex": "y=(\\sqrt{x}+2)(x^3-x)",
+   "final_answer_latex": "y'=\\tfrac{7}{2}x^{5/2}+6x^2-\\tfrac{3}{2}x^{1/2}-2",
+   "method_steps": [
+    {"t": 6.41, "action": "Same form f times g: identify f and g by their brackets.", "latex": "f(x)=\\sqrt{x}+2,\\quad g(x)=x^3-x"},
+    {"t": 30.17, "action": "Rewrite the root as a power first.", "latex": "f(x)=x^{1/2}+2"},
+    {"t": 43.27, "action": "Power rule: bring the 1/2 forward, subtract 1; the constant 2 goes to 0.", "latex": "f'(x)=\\tfrac12x^{-1/2}"},
+    {"t": 61.73, "action": "g' straight away: x^3 -> 3x^2, x -> 1.", "latex": "g'(x)=3x^2-1"},
+    {"t": 85.76, "action": "Plug in f'g + fg', writing f as a power.", "latex": "y'=\\tfrac12x^{-1/2}(x^3-x)+(x^{1/2}+2)(3x^2-1)"},
+    {"t": 124.18, "action": "Expand: multiply the coefficients, add the powers.", "latex": "=\\tfrac12x^{5/2}-\\tfrac12x^{1/2}+3x^{5/2}-x^{1/2}+6x^2-2"},
+    {"t": 207.58, "action": "Collect like terms.", "latex": "=\\tfrac72x^{5/2}-\\tfrac32x^{1/2}+6x^2-2"},
+    {"t": 232.62, "action": "Optional: powers in order.", "latex": "=\\tfrac72x^{5/2}+6x^2-\\tfrac32x^{1/2}-2"}
+   ],
+   "board_errors": "None. Every line checked with SymPy. Minor notation: the first product on the plugged-in line has a doubled opening bracket.",
+   "verified_against_board": true
+  }
+ ],
+ "concepts": [
+  {"t": 30.17, "idea": "Rewrite roots as powers (sqrt x = x^(1/2)) before differentiating."},
+  {"t": 55.29, "idea": "Constants always go to 0."},
+  {"t": 106.0, "idea": "Write f as a power in the plugged-in line too: it makes the expansion easier."},
+  {"t": 124.18, "idea": "Multiplying powers of x: multiply the coefficients and add the exponents (an invisible coefficient is 1)."},
+  {"t": 232.62, "idea": "Optional: write the answer with the powers in descending order."}
+ ],
+ "references_to_missing_content": [],
+ "reshoot_notes": [
+  "Cut the aside 'my fingers are all black now' (fine as is).",
+  "While writing the expansion he stands in front of the line for long stretches (about 3:20-3:50)."
+ ],
+ "chapter_marks": [
+  {"t": 0.4, "title": "Example 2: y = (sqrt x + 2)(x^3 - x)"},
+  {"t": 30.2, "title": "Rewrite sqrt x as x^(1/2); f' and g'"},
+  {"t": 79.9, "title": "Plug into the product rule"},
+  {"t": 117.8, "title": "Expand: multiply coefficients, add powers"},
+  {"t": 207.6, "title": "Collect like terms; powers in order"}
+ ],
+ "best_poster_t": 256.0
+}

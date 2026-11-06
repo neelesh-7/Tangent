@@ -64,9 +64,9 @@ describe('site search ranking', () => {
     expect(hits.slice(1).some((h) => h.doc.kind === 'skill')).toBe(true)
   })
 
-  it('indexes only published lessons: nothing that is still coming soon (e.g. the chain rule)', () => {
+  it('indexes only published lessons: nothing that is still coming soon (e.g. limit laws)', () => {
     expect(siteSearchIndex().every((d) => !d.comingSoon)).toBe(true)
-    expect(searchSite('chain rule', { limit: 50 }).some((h) => /Chain Rule/.test(h.doc.title))).toBe(false)
+    expect(searchSite('limit laws', { limit: 50 }).some((h) => /Limit Laws/.test(h.doc.title))).toBe(false)
   })
 
   it('"example 3" → video moments with times', () => {

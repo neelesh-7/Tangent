@@ -1,0 +1,49 @@
+{
+ "clip_id": "newbatch4_151MB",
+ "lesson": "chain-rule",
+ "summary": "Chain Rule, last example (81.8 s, Nov 3, same board as newbatch1_976MB). Opening line twice: take 1 (0.5-7.7) stumbles ('solve the, we're going to take the derivative'), take 2 (10.0-16.0) is clean. f(x) = sqrt(x^3 + 4x) with the power case: first, as always, change the square root into a power, (x^3 + 4x)^(1/2). Then no f and g: take the power rule with respect to what's inside, (1/2)(x^3 + 4x)^(-1/2), times the derivative of the inside, 3x^2 + 4. Final form (3x^2 + 4)/(2 sqrt(x^3 + 4x)), 'if you want to instead put it in the fraction and square root form'. Correct (SymPy). Stumble 'this will become one over, oh sorry, not one' (cut). Board notation: the derivative line is written '= (1/2)(x^3 + 4x)^(-1/2) · 3x^2 + 4' (no brackets around 3x^2 + 4) and continues the 'f(x) = ...' chain although it is f'(x). Sign-off 'and that is the examples of the chain rule and power case'.",
+ "board_at_start": "As newbatch1 ended, plus f(x) = sqrt(x^3 + 4x) with PC at the top right.",
+ "board_at_end": "f(x) = sqrt(x^3 + 4x) with PC = (x^3 + 4x)^(1/2) = (1/2)(x^3 + 4x)^(-1/2) · 3x^2 + 4 = (3x^2 + 4)/(2 sqrt(x^3 + 4x)).",
+ "teaching_segments": [
+  {"start": 9.99, "end": 26.95, "label": "Example 3: f(x) = sqrt(x^3 + 4x) with the power case; change the root into a power (x^3 + 4x)^(1/2)"},
+  {"start": 28.41, "end": 52.37, "label": "Power case: 1/2 forward, inside kept, 1/2 - 1 = -1/2, times the inside's derivative 3x^2 + 4"},
+  {"start": 52.53, "end": 76.14, "label": "Fraction and square-root form (3x^2 + 4)/(2 sqrt(x^3 + 4x))"},
+  {"start": 77.1, "end": 81.34, "label": "Sign-off"}
+ ],
+ "cuts": [
+  {"start": 0.0, "end": 9.85, "reason": "retake", "confidence": "high", "detail": "Take 1 of the opener ('we're going to solve the, we're going to take the derivative with the power case') and the 2.6 s pause; take 2 is kept from 9.85 (onset 9.99)."},
+  {"start": 55.1, "end": 61.3, "reason": "self-correction", "confidence": "high", "detail": "'one over, oh sorry, not one' and two silences -> 'this will become | 3x squared plus 4 over 2 times the square root...'. Edges in the silences 55.11-57.17 and 59.86-61.39."},
+  {"start": 81.7, "end": 81.8, "reason": "post-roll", "confidence": "high", "detail": "End of file."}
+ ],
+ "speedups": [],
+ "examples": [
+  {
+   "title": "Chain rule, power case: f(x) = sqrt(x^3 + 4x)",
+   "start": 9.99, "end": 76.14,
+   "problem_latex": "f(x)=\\sqrt{x^3+4x}",
+   "final_answer_latex": "f'(x)=\\frac{3x^2+4}{2\\sqrt{x^3+4x}}",
+   "method_steps": [
+    {"t": 16.09, "action": "Change the square root into a power.", "latex": "f(x)=(x^3+4x)^{1/2}"},
+    {"t": 28.41, "action": "Power rule with respect to the inside: 1/2 forward, 1/2 - 1 = -1/2; times the inside's derivative.", "latex": "f'(x)=\\tfrac12(x^3+4x)^{-1/2}\\cdot(3x^2+4)"},
+    {"t": 52.53, "action": "Fraction and square-root form.", "latex": "=\\frac{3x^2+4}{2\\sqrt{x^3+4x}}"}
+   ],
+   "board_errors": "Answer correct. Notation: '· 3x^2 + 4' needs brackets, (3x^2 + 4), and the derivative lines continue 'f(x) = ... =' instead of starting f'(x) =. Callout.",
+   "verified_against_board": true
+  }
+ ],
+ "concepts": [
+  {"t": 16.09, "idea": "As always, change a square root into a power first."},
+  {"t": 28.41, "idea": "Power case: no need for f and g; power rule with respect to the inside, times the derivative of the inside."},
+  {"t": 70.9, "idea": "Optional: write the answer back as a fraction with a square root."}
+ ],
+ "references_to_missing_content": [],
+ "reshoot_notes": [
+  "Opener took two takes (take 2 used).",
+  "~1:01 'one over, oh sorry, not one' (cut).",
+  "Put brackets around the inside's derivative, ·(3x^2 + 4), and start the derivative line with f'(x) =."
+ ],
+ "chapter_marks": [
+  {"t": 9.85, "title": "Example 3: f(x) = sqrt(x^3 + 4x) with the power case"}
+ ],
+ "best_poster_t": 78.0
+}

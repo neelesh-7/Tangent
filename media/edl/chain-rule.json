@@ -1,0 +1,220 @@
+{
+ "id": "chain-rule",
+ "title": "Derivatives Using the Chain Rule",
+ "segments": [
+  {
+   "clip": "IMG_7686_1_48MB",
+   "in": 0.5,
+   "out": 24.62,
+   "note": "Intro take judged better (media/analysis/IMG_7686_1_48MB.json): greeting, the formal definition and the power case, 'the only case you'll be using the chain rule', 'Let's get right into it.' IN 0.50 after the click (speech 0.70). OUT 24.62 in the silence after 'it.' (24.29-24.73), before the click and the hands-up gesture. IMG_7686_39MB (the weaker take) is not used."
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "in": 0.25,
+   "out": 5.46,
+   "note": "Same day and outfit, board rewritten with the examples. Take 1 of the opening line, complete: 'We have some examples here that we're going to go through, but first, I kind of want to explain what both of those are quickly.' (speech 0.40-5.42). Take 2 (7.0-17.8) restarts three times ('We have exam- ... we have ... examples'), so it is cut."
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "in": 35.4,
+   "out": 118.99,
+   "note": "Cuts take 2, the plug 'If you have not yet seen my what is the chain rule video, I would highly recommend it. It explains the intuition ... how this was derived.' (video not on the site), and 'Either way, though, just to quickly give a small recap and highlight before we start,'. IN 35.40 in the silence 34.91-35.50 before 'what this is saying right here'. Outside/inside explanation, why the power case, Example 1 set-up. OUT 118.99 at the end of 'equation' (no pause before 'if')."
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "in": 121.4,
+   "out": 147.62,
+   "note": "Cuts the second plug 'if you do not know, again go check out my video' -> '...extract both of them from this equation, | but here we can tell that our f of x function will be x to the power of 5'. IN 121.40 in the silence 121.02-121.42. OUT 147.62 in the silence after 'that shell' (147.62-148.02)."
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "in": 149.2,
+   "out": 152.3,
+   "note": "Cuts the stutter 'the, the' -> 'that shell, | the outside function like we have here in our'. IN 149.20 in the dip 149.04-149.21. OUT 152.30 in the silence before 'chain' (152.24-152.50)."
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "in": 155.22,
+   "out": 220.95,
+   "note": "Cuts 'chain rule, um,' -> 'in our | chain rule formula. Okay.' IN 155.22 at the end of the silence 154.28-155.23. f'(x) = 5x^4, f'(g(x)) = 5(2x^2 - 3x)^4 (he says '2x cubed' and the board exponent looks like a 3 until he fixes it), g'(x) = 4x - 3, through 'Oh, sorry, it's not cubed here. It is a squared.' OUT 220.95 in the silence 220.70-221.33."
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "in": 223.85,
+   "out": 239.62,
+   "note": "Cuts the aside 'My own writing confused me.' IN 223.85 in the silence 223.77-223.95 before '2x squared will be 4x'. OUT 239.62 in the dip after 'for our first derivation.' (239.60-239.64)."
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "in": 242.03,
+   "out": 255.1,
+   "note": "Cuts the false start 'So f,' and 1.6 s of silence -> 'so just y prime, because that's our full function, is equal to 5(2x^2 - 3x)^4 times (4x - 3).' IN 242.03 at the end of the silence 240.43-242.04. OUT 255.10 in the 3.9 s silence after '4x minus 3.' (254.59-258.50)."
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "in": 258.15,
+   "out": 303.37,
+   "note": "Trims the dead air before 'On to our next question.' (onset ~258.5). Example 2 h(x) = 1/(5x - 2)^4 (he reads it without 'to the 4'), the aside that Example 1 already fits the power case, then 'we're just going to be doing the'. OUT 303.37 in the dip before 'power rule' (303.36-303.42)."
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "in": 306.3,
+   "out": 311.95,
+   "note": "Cuts 'power rule and I'll show you how it's, sorry, not the power rule, the' -> 'doing the | power case and I'll show you how it's much, much simpler.' IN 306.30 in the dip 306.27-306.35 before 'power case'. OUT 311.95 in the dip after 'we don't like' (311.91-312.06)."
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "in": 315.75,
+   "out": 330.64,
+   "note": "Cuts 'this, um, this, um, this, our, our' -> 'we don't like | our equation being in the denominator'. IN 315.75 in the silence 315.63-315.88 before the last 'our'. OUT 330.64 in the dip after 'let's identify our' (330.61-330.68)."
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "in": 331.75,
+   "out": 516.95,
+   "note": "Cuts 'x and our g, our' -> 'let's identify our | f of x and our g of x'. IN 331.75 in the dip 331.74-331.76 before 'f'. Example 2 the long way (f(x) = x^-4, g(x) = 5x - 2), then again with the power case, through '...just having a power to that g of x function.' (ends 516.61)."
+  },
+  {
+   "clip": "newbatch4_151MB",
+   "in": 9.85,
+   "out": 55.1,
+   "note": "Clean retake of the opener 'For our last example here, we're going to solve the derivative using the power case of the chain rule.' (onset 9.99); drops take 1 (0.5-7.7, 'solve the, we're going to take the derivative'). Rewrite as (x^3 + 4x)^(1/2), power case. OUT 55.10 in the silence after 'this will become' (55.11-57.17)."
+  },
+  {
+   "clip": "newbatch4_151MB",
+   "in": 61.3,
+   "out": 81.7,
+   "note": "Cuts 'one over, oh sorry, not one' -> 'this will become | 3x squared plus 4 over 2 times the square root of x cubed plus 4x'. IN 61.30 in the silence 59.86-61.39. Sign-off 'and that is the examples of the chain rule and power case' (ends 81.34); OUT 81.70 before the end of the file (81.80)."
+  }
+ ],
+ "marks": [
+  {
+   "clip": "IMG_7686_1_48MB",
+   "t": 0.5,
+   "label": "Intro: the chain rule and the power case",
+   "kind": "chapter"
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "t": 35.4,
+   "label": "What the chain rule says: outside, then times the inside",
+   "kind": "chapter"
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "t": 65.0,
+   "label": "Why the power case",
+   "kind": "chapter"
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "t": 105.5,
+   "label": "Example 1: y = (2x^2 - 3x)^5; name f and g",
+   "kind": "chapter"
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "t": 105.5,
+   "label": "Example 1: y = (2x^2 - 3x)^5",
+   "kind": "example"
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "t": 156.6,
+   "label": "f'(x), then f'(g(x)): put g(x) in for x",
+   "kind": "chapter"
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "t": 200.86,
+   "label": "Says '2x cubed minus 3x' and writes 5(2x^3 - 3x)^4 until he fixes it (~219 s)",
+   "kind": "note"
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "t": 207.0,
+   "label": "g'(x), then multiply",
+   "kind": "chapter"
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "t": 258.15,
+   "label": "Example 2: h(x) = 1/(5x - 2)^4",
+   "kind": "chapter"
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "t": 258.15,
+   "label": "Example 2: h(x) = 1/(5x - 2)^4",
+   "kind": "example"
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "t": 260.8,
+   "label": "Reads the question as '1 over 5x minus 2' (board has (5x - 2)^4)",
+   "kind": "note"
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "t": 268.6,
+   "label": "Example 1 already fits the power case",
+   "kind": "chapter"
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "t": 308.4,
+   "label": "Example 2 with f and g: rewrite as (5x - 2)^-4",
+   "kind": "chapter"
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "t": 359.35,
+   "label": "Says 'x prime of g of x' for f'(g(x))",
+   "kind": "note"
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "t": 399.8,
+   "label": "Says 'negative 4 times 5 which is 20 ... to the power of 5' (board: -20(5x - 2)^-5)",
+   "kind": "note"
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "t": 431.9,
+   "label": "Example 2 again with the power case",
+   "kind": "chapter"
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "t": 431.9,
+   "label": "Example 2 with the power case",
+   "kind": "example"
+  },
+  {
+   "clip": "newbatch1_976MB",
+   "t": 447.0,
+   "label": "Power-case lines are written 'h(x) = ... = -4(5x - 2)^-5 . 5' (they are h'(x))",
+   "kind": "note"
+  },
+  {
+   "clip": "newbatch4_151MB",
+   "t": 9.85,
+   "label": "Example 3: f(x) = sqrt(x^3 + 4x) with the power case",
+   "kind": "chapter"
+  },
+  {
+   "clip": "newbatch4_151MB",
+   "t": 9.85,
+   "label": "Example 3: f(x) = sqrt(x^3 + 4x)",
+   "kind": "example"
+  },
+  {
+   "clip": "newbatch4_151MB",
+   "t": 44.0,
+   "label": "Board writes '. 3x^2 + 4' without brackets and joins f(x) = ... = derivative",
+   "kind": "note"
+  }
+ ],
+ "poster_t": 21.6,
+ "est_duration": 553.7
+}

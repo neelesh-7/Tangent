@@ -12,9 +12,17 @@ import type { Lesson, NotesBlock } from '../../types'
 import { firstPrinciples } from './first-principles'
 import { powerRule } from './power-rule'
 import { quotientRule } from './quotient-rule'
+import { productRule } from './product-rule'
+import { chainRule } from './chain-rule'
 
-const LESSONS: Lesson[] = [firstPrinciples, powerRule, quotientRule]
-const EXAMPLES: Record<string, number> = { [firstPrinciples.id]: 2, [powerRule.id]: 5, [quotientRule.id]: 1 }
+const LESSONS: Lesson[] = [firstPrinciples, powerRule, quotientRule, productRule, chainRule]
+const EXAMPLES: Record<string, number> = {
+  [firstPrinciples.id]: 2,
+  [powerRule.id]: 5,
+  [quotientRule.id]: 1,
+  [productRule.id]: 2,
+  [chainRule.id]: 4,
+}
 
 function renders(latex: string, where: string): void {
   expect(() => katex.renderToString(latex, { throwOnError: true, strict: 'ignore' }), `${where}: ${latex}`).not.toThrow()

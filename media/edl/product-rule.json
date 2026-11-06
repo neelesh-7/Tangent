@@ -1,0 +1,154 @@
+{
+ "id": "product-rule",
+ "title": "Derivatives Using the Product Rule",
+ "segments": [
+  {
+   "clip": "IMG_7684_20MB",
+   "in": 3.3,
+   "out": 6.81,
+   "note": "Greeting only: 'Bismillahirrahmanirrahim. Welcome back calculus students.' (speech onset 3.50). OUT 6.81 in the 40 ms closure (6.79-6.83, -57 dB) before 'Today', so the line that promises the 'product and quotient rule' is not used: this video teaches the product rule only. Recorded Nov 3 (grey sweater); the board title reads 'Product & Quotient Rule' (title callout). The quotient-rule video uses 3.3-9.12 of the same clip."
+  },
+  {
+   "clip": "newbatch3_274MB",
+   "in": 0.85,
+   "out": 59.16,
+   "note": "Nov 4 take (white hoodie). IN 0.85 in the silence 0.78-0.98 before 'Let's dive right into it.' (onset 1.00; 0.12-0.75 is a breath). Rule in words, identify f and g by the brackets, the plan (primes first, like first principles), f'(x) = 2x. OUT 59.16 in the dip (59.15-59.22) after 'and then the'."
+  },
+  {
+   "clip": "newbatch3_274MB",
+   "in": 60.45,
+   "out": 145.0,
+   "note": "Cuts the restart 'power and then the' -> '...using the power rule here. And then the | constant rule for derivative...'. IN 60.45 in the dip 60.41-60.50 before 'constant'. g'(x) = 9x^2 - 1, plug in, expand, collect: board answer 15x^4 - 3x^2 is WRONG (the expansion of (x^2+1)(9x^2-1) drops + 9x^2 - 1; correct 15x^4 + 6x^2 - 1): correction callouts. OUT 145.0 in the silence after 'squared.' (144.77-145.85)."
+  },
+  {
+   "clip": "newbatch2_495MB",
+   "in": 0.25,
+   "out": 95.85,
+   "note": "Example 2 'For our next example, we have y equals...' (onset 0.40; 0.00-0.40 silent). Rewrite sqrt x as x^(1/2), f'(x) = (1/2)x^(-1/2), g'(x) = 3x^2 - 1, start of the plugged-in line. OUT 95.85 in the dip after 'minus x' (95.80-95.88)."
+  },
+  {
+   "clip": "newbatch2_495MB",
+   "in": 98.93,
+   "out": 196.6,
+   "note": "Cuts 'this [2.5 s writing pause] is' -> '...times g of x which is x cubed minus x | plus f of x which is...'. IN 98.93 in the dip 98.93-98.95 before 'plus'. Expansion: multiply the coefficients, add the powers. OUT 196.6 in the silence after '6x squared minus 2' (196.35-197.09)."
+  },
+  {
+   "clip": "newbatch2_495MB",
+   "in": 207.5,
+   "out": 236.45,
+   "note": "Cuts 'continuing we will get, add these, we can add these two, all my hands, my fingers are all black now' (aside + false starts, 10.9 s). IN 207.5 in the silence 207.09-207.58 before 'we can add the x to the 5 over 2 ... terms'. OUT 236.45 in the silence after 'and in some' (236.31-236.78)."
+  },
+  {
+   "clip": "newbatch2_495MB",
+   "in": 237.22,
+   "out": 242.52,
+   "note": "Cuts the filler 'what's it called' -> '...and in some | textbooks they usually like to do the x powers in order'. IN 237.22 in the dip 237.14-237.24. OUT 242.52 in the dip after 'write it as' (242.48-242.58)."
+  },
+  {
+   "clip": "newbatch2_495MB",
+   "in": 245.45,
+   "out": 262.6,
+   "note": "Cuts 'x over, sorry, not x,' -> 'we could instead write it as | 7 over 2 x to the 5 over 2 plus 6x squared...'. IN 245.45 in the dip 245.38-245.48. Keeps the sign-off 'thank you and see you in quotient rule' (the next lesson on the site). OUT 262.6 in the tail silence (262.17-262.79)."
+  }
+ ],
+ "marks": [
+  {
+   "clip": "IMG_7684_20MB",
+   "t": 3.3,
+   "label": "Intro",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7684_20MB",
+   "t": 3.3,
+   "label": "Board title reads 'Product & Quotient Rule' (shows both rules); this video is the product rule only",
+   "kind": "note"
+  },
+  {
+   "clip": "newbatch3_274MB",
+   "t": 2.3,
+   "label": "The product rule: derivative of the first times the second plus the derivative of the second times the first",
+   "kind": "chapter"
+  },
+  {
+   "clip": "newbatch3_274MB",
+   "t": 16.2,
+   "label": "Example 1: P(x) = (x^2 + 1)(3x^3 - x); identify f and g by the brackets",
+   "kind": "chapter"
+  },
+  {
+   "clip": "newbatch3_274MB",
+   "t": 16.2,
+   "label": "Example 1: P(x) = (x^2 + 1)(3x^3 - x)",
+   "kind": "example"
+  },
+  {
+   "clip": "newbatch3_274MB",
+   "t": 35.6,
+   "label": "Take the two primes first: f'(x) = 2x, g'(x) = 9x^2 - 1",
+   "kind": "chapter"
+  },
+  {
+   "clip": "newbatch3_274MB",
+   "t": 90.0,
+   "label": "Plug into f'g + fg'",
+   "kind": "chapter"
+  },
+  {
+   "clip": "newbatch3_274MB",
+   "t": 122.2,
+   "label": "Expand and collect like terms",
+   "kind": "chapter"
+  },
+  {
+   "clip": "newbatch3_274MB",
+   "t": 128.0,
+   "label": "BOARD ERROR: (x^2+1)(9x^2-1) expanded as 9x^4 - x^2 (missing + 9x^2 - 1)",
+   "kind": "note"
+  },
+  {
+   "clip": "newbatch3_274MB",
+   "t": 141.2,
+   "label": "BOARD ERROR: answer 15x^4 - 3x^2 should be 15x^4 + 6x^2 - 1",
+   "kind": "note"
+  },
+  {
+   "clip": "newbatch2_495MB",
+   "t": 0.25,
+   "label": "Example 2: y = (sqrt x + 2)(x^3 - x)",
+   "kind": "chapter"
+  },
+  {
+   "clip": "newbatch2_495MB",
+   "t": 0.25,
+   "label": "Example 2: y = (sqrt x + 2)(x^3 - x)",
+   "kind": "example"
+  },
+  {
+   "clip": "newbatch2_495MB",
+   "t": 30.1,
+   "label": "Rewrite sqrt x as x^(1/2), then f'(x) and g'(x)",
+   "kind": "chapter"
+  },
+  {
+   "clip": "newbatch2_495MB",
+   "t": 79.9,
+   "label": "Plug into the product rule",
+   "kind": "chapter"
+  },
+  {
+   "clip": "newbatch2_495MB",
+   "t": 117.8,
+   "label": "Expand: multiply the coefficients, add the powers",
+   "kind": "chapter"
+  },
+  {
+   "clip": "newbatch2_495MB",
+   "t": 207.5,
+   "label": "Collect like terms, then order by power",
+   "kind": "chapter"
+  }
+ ],
+ "poster_t": 390.5,
+ "est_duration": 391.3
+}

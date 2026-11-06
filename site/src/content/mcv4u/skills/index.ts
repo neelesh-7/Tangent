@@ -2,6 +2,8 @@ import type { Skill } from '../../../engine/types'
 import { firstPrinciplesSkills } from './first-principles'
 import { powerRuleSkills } from './power-rule'
 import { quotientRuleSkills } from './quotient-rule'
+import { productRuleSkills } from './product-rule'
+import { chainRuleSkills } from './chain-rule'
 
 /**
  * All MCV4U skills (problem generators), one file per recorded lesson.
@@ -10,4 +12,4 @@ import { quotientRuleSkills } from './quotient-rule'
  * app (no lesson teaches them, so review, search and the mistakes log must
  * never serve them, even to a browser that still has old answers on them).
  */
-export const mcv4uSkills: Skill[] = [...firstPrinciplesSkills, ...powerRuleSkills, ...quotientRuleSkills]
+export const mcv4uSkills: Skill[] = [...firstPrinciplesSkills, ...powerRuleSkills, ...productRuleSkills, ...quotientRuleSkills, ...chainRuleSkills]

@@ -1,0 +1,108 @@
+{
+ "clip_id": "newbatch1_976MB",
+ "lesson": "chain-rule",
+ "summary": "Chain Rule examples (517.5 s, Nov 3, grey sweater as in the IMG_7686 intro; he refers back to 'the introduction'). Opening line said twice: take 1 (0.4-5.4) is complete, take 2 (7.0-17.8) restarts three times. Plug for a 'what is the chain rule' intuition video (not on the site) at 18.6-30.8 plus 'Either way, though, just to quickly give a small recap'. Explains f(g(x))' = f'(g(x))·g'(x): for a composite function (a function inside another function) take the derivative of the outside shell with whatever is inside, multiplied by the derivative of the inside. Power case n(g(x))^(n-1)·g'(x): every chain-rule question in this unit (and on the MCV4U exam, homework and unit tests, he says) is the power case. Example 1: y = (2x^2 - 3x)^5. Names f(x) = x^5 (the outside shell) and g(x) = 2x^2 - 3x (inside, 'encapsulated by our power of five'). f'(x) = 5x^4; f'(g(x)): take the x out and put g(x) in, like f(x + h) in first principles, 5(2x^2 - 3x)^4 (he says '2x cubed' and writes the inner exponent like a 3, then corrects 'it's not cubed here, it is a squared'); g'(x) = 4x - 3; y' = 5(2x^2 - 3x)^4(4x - 3). Second plug 'go check out my video' at 119-121. Shows Example 1 already matches the power case (n = 5, n - 1 = 4, times the inside's prime). Example 2: h(x) = 1/(5x - 2)^4 (read aloud as '1 over 5x minus 2'). Rewrites (5x - 2)^-4 (bring it up to the numerator, switch the sign of the power); f(x) = x^-4, g(x) = 5x - 2; f'(x) = -4x^-5; f'(g(x)) = -4(5x - 2)^-5 (said 'x prime of g of x'); g'(x) = 5; h'(x) = -20(5x - 2)^-5 = -20/(5x - 2)^5 (said 'negative 4 times 5 which is 20 ... to the power of 5'). Then the same function with the power case: (5x - 2)^-4, bring the -4 forward, subtract 1, times g'(x) = 5: -4(5x - 2)^-5·5 = -20(5x - 2)^-5 = -20/(5x - 2)^5, 'the exact same answer in much fewer steps'. All final answers correct (SymPy). The power-case column joins the derivative lines to 'h(x) = ...' with '=' (they are h'(x)).",
+ "board_at_start": "Pre-written: f(g(x))' = f'(g(x))·g'(x); PC: ([g(x)]^n)' = n(g(x))^(n-1)·g'(x); y = (2x^2 - 3x)^5; f(x) = sqrt(x^3 + 4x) with PC (done in newbatch4_151MB); h(x) = 1/(5x - 2)^4; h(x) = 1/(5x - 2)^4 w/ PC.",
+ "board_at_end": "Ex 1: f(x) = x^5, g(x) = 2x^2 - 3x, f'(x) = 5x^4, f'(g(x)) = 5(2x^2 - 3x)^4, g'(x) = 4x - 3, y' = 5(2x^2 - 3x)^4(4x - 3). Ex 2: h(x) = (5x - 2)^-4, f(x) = x^-4, f'(x) = -4x^-5, g(x) = 5x - 2, g'(x) = 5, f'(g(x)) = -4(5x - 2)^-5, h'(x) = -20(5x - 2)^-5 = -20/(5x - 2)^5. PC column: h(x) = 1/(5x - 2)^4 = (5x - 2)^-4 = -4(5x - 2)^-5·5 = -20(5x - 2)^-5 = -20/(5x - 2)^5.",
+ "teaching_segments": [
+  {"start": 0.4, "end": 5.42, "label": "Opening (take 1): examples to go through, but first what the two formulas say"},
+  {"start": 35.5, "end": 64.2, "label": "Composite function = a function inside another; derivative of the outside shell (with the inside left in) times the derivative of the inside"},
+  {"start": 65.0, "end": 104.95, "label": "Why the power case: every chain-rule question in this unit is the power case"},
+  {"start": 105.5, "end": 156.6, "label": "Example 1 y = (2x^2 - 3x)^5: f(x) = x^5 (outside shell), g(x) = 2x^2 - 3x (inside)"},
+  {"start": 156.6, "end": 206.96, "label": "f'(x) = 5x^4; f'(g(x)): take the x out, put g(x) in (like f(x + h)) -> 5(2x^2 - 3x)^4"},
+  {"start": 206.96, "end": 254.6, "label": "g'(x) = 4x - 3; multiply: y' = 5(2x^2 - 3x)^4(4x - 3)"},
+  {"start": 258.3, "end": 298.4, "label": "Example 2 h(x) = 1/(5x - 2)^4 introduced; Example 1 already fits the power case (n = 5 -> 4, times the inside's prime)"},
+  {"start": 298.4, "end": 430.7, "label": "Example 2 with f and g: rewrite (5x - 2)^-4; f = x^-4, g = 5x - 2; f' = -4x^-5; f'(g(x)) = -4(5x - 2)^-5; g' = 5; h' = -20(5x - 2)^-5 = -20/(5x - 2)^5"},
+  {"start": 431.9, "end": 516.6, "label": "Example 2 with the power case: no f and g needed; -4(5x - 2)^-5·5 = -20(5x - 2)^-5; same answer, fewer steps"}
+ ],
+ "cuts": [
+  {"start": 0.0, "end": 0.25, "reason": "pre-roll", "confidence": "high", "detail": "Speech at 0.40."},
+  {"start": 5.46, "end": 35.4, "reason": "retake + plug", "confidence": "high", "detail": "Take 2 of the opening (restarts 'We have exam- / we have / examples'), the plug for the 'what is the chain rule' video (not on the site) and 'Either way, though, just to quickly give a small recap and highlight before we start,'. IN 35.40 in the silence 34.91-35.50 before 'what this is saying right here'."},
+  {"start": 118.99, "end": 121.4, "reason": "plug", "confidence": "medium", "detail": "'if you do not know, again go check out my video' -> '...from this equation, | but here we can tell...'. No pause after 'equation' (OUT at its end); IN in the silence 121.02-121.42. Re-transcribed clean."},
+  {"start": 147.62, "end": 149.2, "reason": "stutter", "confidence": "high", "detail": "'the, the' -> 'that shell, | the outside function'."},
+  {"start": 152.3, "end": 155.22, "reason": "stutter", "confidence": "high", "detail": "'chain rule, um,' -> 'in our | chain rule formula'."},
+  {"start": 220.95, "end": 223.85, "reason": "aside", "confidence": "high", "detail": "'My own writing confused me.' His correction 'Oh, sorry, it's not cubed here. It is a squared.' is kept."},
+  {"start": 239.62, "end": 242.03, "reason": "false start", "confidence": "high", "detail": "'So f,' + 1.6 s silence -> 'so just y prime...'."},
+  {"start": 255.1, "end": 258.15, "reason": "dead-air", "confidence": "high", "detail": "3.9 s silence between Example 1 and 'On to our next question'."},
+  {"start": 303.37, "end": 306.3, "reason": "self-correction", "confidence": "high", "detail": "'power rule and I'll show you how it's, sorry, not the power rule, the' -> 'doing the | power case and I'll show you how it's much, much simpler'."},
+  {"start": 311.95, "end": 315.75, "reason": "stutter", "confidence": "high", "detail": "'this, um, this, um, this, our, our' -> 'we don't like | our equation being in the denominator'."},
+  {"start": 330.64, "end": 331.75, "reason": "self-correction", "confidence": "medium", "detail": "'x and our g, our' -> 'let's identify our | f of x and our g of x'. 20 ms dip before 'f'; re-transcribed clean."},
+  {"start": 516.95, "end": 517.47, "reason": "post-roll", "confidence": "high", "detail": "After 'function.' (ends 516.61); newbatch4_151MB follows."}
+ ],
+ "speedups": [],
+ "examples": [
+  {
+   "title": "Chain rule, f and g named: y = (2x^2 - 3x)^5",
+   "start": 105.5, "end": 254.6,
+   "problem_latex": "y=(2x^2-3x)^5",
+   "final_answer_latex": "y'=5(2x^2-3x)^4(4x-3)",
+   "method_steps": [
+    {"t": 122.86, "action": "Name the outside and the inside.", "latex": "f(x)=x^5,\\quad g(x)=2x^2-3x"},
+    {"t": 156.63, "action": "Power rule on f.", "latex": "f'(x)=5x^4"},
+    {"t": 167.89, "action": "Take the x out of f'(x) and put g(x) in.", "latex": "f'(g(x))=5(2x^2-3x)^4"},
+    {"t": 206.96, "action": "Power rule on the inside.", "latex": "g'(x)=4x-3"},
+    {"t": 228.56, "action": "Multiply.", "latex": "y'=5(2x^2-3x)^4(4x-3)"}
+   ],
+   "board_errors": "Board slip FIXED: f'(g(x)) first written 5(2x^3 - 3x)^4 (and said '2x cubed minus 3x', 200.9-202.1); he corrects the exponent to 2 at 218.9-220.6 ('Oh, sorry, it's not cubed here. It is a squared.'). Final answer correct.",
+   "verified_against_board": true
+  },
+  {
+   "title": "Chain rule, f and g named: h(x) = 1/(5x - 2)^4",
+   "start": 258.3, "end": 430.7,
+   "problem_latex": "h(x)=\\frac{1}{(5x-2)^4}",
+   "final_answer_latex": "h'(x)=-20(5x-2)^{-5}=\\frac{-20}{(5x-2)^5}",
+   "method_steps": [
+    {"t": 308.41, "action": "Bring the bracket up to the numerator: the power changes sign.", "latex": "h(x)=(5x-2)^{-4}"},
+    {"t": 334.07, "action": "Name the outside and the inside.", "latex": "f(x)=x^{-4},\\quad g(x)=5x-2"},
+    {"t": 350.79, "action": "Bring the -4 forward and subtract 1.", "latex": "f'(x)=-4x^{-5}"},
+    {"t": 358.49, "action": "Put g(x) in for x.", "latex": "f'(g(x))=-4(5x-2)^{-5}"},
+    {"t": 372.64, "action": "Power rule; the -2 goes to 0.", "latex": "g'(x)=5"},
+    {"t": 386.97, "action": "Multiply: -4 times 5 = -20; optional fraction form.", "latex": "h'(x)=-20(5x-2)^{-5}=\\frac{-20}{(5x-2)^5}"}
+   ],
+   "board_errors": "Board correct. Verbal slips: reads the question as '1 over 5x minus 2' without 'to the 4' (260.8-266.8); 'x prime of g of x' for f'(g(x)) (359.35); 'negative 4 times 5 which is 20 ... to the power of 5' (399.8-411.3) for -20(5x - 2)^-5 (the fraction form right after is said correctly).",
+   "verified_against_board": true
+  },
+  {
+   "title": "Chain rule, power case: h(x) = 1/(5x - 2)^4",
+   "start": 431.9, "end": 516.6,
+   "problem_latex": "h(x)=\\frac{1}{(5x-2)^4}",
+   "final_answer_latex": "h'(x)=-4(5x-2)^{-5}\\cdot5=-20(5x-2)^{-5}=\\frac{-20}{(5x-2)^5}",
+   "method_steps": [
+    {"t": 439.14, "action": "Same first step: bring it up to the numerator.", "latex": "h(x)=(5x-2)^{-4}"},
+    {"t": 464.85, "action": "Bring the -4 forward, keep the inside, subtract 1 from the power, times g'(x) = 5.", "latex": "-4(5x-2)^{-5}\\cdot5"},
+    {"t": 480.0, "action": "Multiply; optional fraction form.", "latex": "=-20(5x-2)^{-5}=\\frac{-20}{(5x-2)^5}"}
+   ],
+   "board_errors": "Notation: the column reads 'h(x) = 1/(5x - 2)^4 = (5x - 2)^-4 = -4(5x - 2)^-5·5 = ...' so the derivative lines are joined to h(x) with '=' (they are h'(x)); callout. Verbal: 'negative 25 x minus 2' in the transcript is 'negative 20, (5x minus 2)'.",
+   "verified_against_board": true
+  }
+ ],
+ "concepts": [
+  {"t": 39.8, "idea": "A composite function is a function inside another function."},
+  {"t": 47.5, "idea": "Chain rule: derivative of the outside (with the inside left in it) times the derivative of the inside: f'(g(x))·g'(x)."},
+  {"t": 73.0, "idea": "In this unit every chain-rule question is the power case n(g(x))^(n-1)·g'(x)."},
+  {"t": 140.2, "idea": "g(x) is the inside ('encapsulated' by the power); f(x) = x^n is the outside shell."},
+  {"t": 174.1, "idea": "f'(g(x)): take the x out of f'(x) and put g(x) in, like f(x + h) in first principles."},
+  {"t": 320.97, "idea": "A power in the denominator moves up to the numerator with its sign switched: 1/(5x - 2)^4 = (5x - 2)^-4."},
+  {"t": 453.09, "idea": "Power case: no f and g needed; bring the power forward, keep the inside, subtract 1, multiply by the inside's derivative."}
+ ],
+ "references_to_missing_content": [
+  "18.6-30.8 'If you have not yet seen my what is the chain rule video, I would highly recommend it...' (cut).",
+  "119.0-121.0 'if you do not know, again go check out my video' (cut).",
+  "65.0-68.5 'the reason I mentioned the power rule case in the introduction' refers to IMG_7686_1_48MB, which opens the video (kept)."
+ ],
+ "reshoot_notes": [
+  "The opening line took two takes; take 2 restarts three times. One clean take is plenty.",
+  "Two plugs for a 'what is the chain rule' video that isn't on the site (cut). If that video exists, it could be recorded for the site.",
+  "~3:20: says '2x cubed minus 3x' and writes the inner exponent like a 3 (fixed ~3:39).",
+  "Example 2: read the question with its power ('1 over (5x - 2) to the 4'); 'x prime of g of x' should be 'f prime of g of x'; 'negative 4 times 5 is 20 ... to the power of 5' should be 'negative 20 ... to the power of negative 5'.",
+  "Power-case column: write h'(x) = before the derivative line instead of continuing 'h(x) = ... ='."
+ ],
+ "chapter_marks": [
+  {"t": 35.4, "title": "What the chain rule says"},
+  {"t": 65.0, "title": "Why the power case"},
+  {"t": 105.5, "title": "Example 1: y = (2x^2 - 3x)^5"},
+  {"t": 258.15, "title": "Example 2: h(x) = 1/(5x - 2)^4 with f and g"},
+  {"t": 431.9, "title": "Example 2 with the power case"}
+ ],
+ "best_poster_t": 500.0
+}

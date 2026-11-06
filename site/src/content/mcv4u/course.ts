@@ -2,6 +2,8 @@ import type { Course, Lesson, Unit } from '../types'
 import { firstPrinciples } from './lessons/first-principles'
 import { powerRule } from './lessons/power-rule'
 import { quotientRule } from './lessons/quotient-rule'
+import { productRule } from './lessons/product-rule'
+import { chainRule } from './lessons/chain-rule'
 
 /**
  * Ontario MCV4U — Calculus and Vectors (Grade 12, university prep).
@@ -43,12 +45,11 @@ const units: Unit[] = [
       soon('1', 'limit-laws', 'Limit Laws', 'Evaluate a limit using one limit law per line, and recognise when a law can’t be used.', { extension: true }),
       powerRule,
       soon('1', 'equations-of-tangents', 'Equations of Tangents', 'Find a tangent line in standard form Ax + By + C = 0, and find the points where the slope has a given value.'),
-      soon('1', 'product-rule', 'The Product Rule', 'Differentiate products (including three factors and abstract functions), prove the rule, and use it for tangents.'),
+      productRule,
       quotientRule,
       soon('1', 'composite-functions', 'Composite Functions', 'Write a function as f(g(x)) by choosing an easy outer and inner function.'),
-      soon('1', 'chain-rule-function-notation', 'The Chain Rule (Part I: Function Notation)', 'Apply h′(x) = f′[g(x)]·g′(x) using the “let f, let g” layout.'),
+      chainRule,
       soon('1', 'chain-rule-leibniz', 'The Chain Rule Part II: Leibniz Notation', 'Write the chain rule as d(outer)/d(inner) · d(inner)/dx — the layout expected on tests.'),
-      soon('1', 'chain-rule-with-power-rule', 'Chain Rule with Power Rule', 'Use the n[f(x)]ⁿ⁻¹·f′(x) shortcut, including products of powers.'),
       soon('1', 'combining-the-rules', 'The Chain Rule Part III: Combining the Rules', 'Combine the product, quotient and chain rules, then factor out the lowest powers.'),
     ],
   },

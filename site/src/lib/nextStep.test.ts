@@ -265,7 +265,7 @@ describe('nextStep', () => {
     const step = nextStep(s, mcv4u)
     expect(step).toMatchObject({ kind: 'video', lessonId: power.id, unitId: 'mcv4u.u1', href: '/course/calculus-and-vectors/derivatives/power-rule' })
     const after = nextStep(state({ sessions: [practised(power.id)] }), mcv4u)
-    // first principles (1.1) was skipped: the walk goes forward to 1.7 first, then wraps back
-    expect(after).toMatchObject({ kind: 'lesson', label: 'Lesson 1.7 · The Quotient Rule' })
+    // first principles (1.1) was skipped: the walk goes forward to the next recorded lesson first, then wraps back
+    expect(after).toMatchObject({ kind: 'lesson', label: 'Lesson 1.6 · The Product Rule' })
   })
 })
