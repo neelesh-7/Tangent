@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Build the static preview of the site and publish it to GitHub Pages
- * (https://<github-user>.github.io).
+ * Build the static site and publish it to GitHub Pages (https://<github-user>.github.io),
+ * served at the custom domain in CUSTOM_DOMAIN below (PAGES_DOMAIN= to turn it off).
  *
  *   node scripts/deploy-pages.mjs          build and stage into ../deploy/site
  *   node scripts/deploy-pages.mjs --push   …then commit and push it to <user>/<user>.github.io
@@ -70,6 +70,10 @@ for (const [sub, ext] of [['posters', '.jpg'], ['captions', '.vtt']]) {
 
 // 4. GitHub Pages: serve files as-is, send unknown paths to the app, keep the preview out of search.
 writeFileSync(join(OUT, '.nojekyll'), '')
+// The custom domain (DNS in Cloudflare points at GitHub Pages). Written on every deploy because
+// each deploy replaces the whole repo, and GitHub reads the domain from this file.
+const CUSTOM_DOMAIN = process.env.PAGES_DOMAIN ?? 'stayonthetangent.ca'
+if (CUSTOM_DOMAIN) writeFileSync(join(OUT, 'CNAME'), `${CUSTOM_DOMAIN}\n`)
 const noindex = '<meta name="robots" content="noindex, nofollow" />'
 const index = readFileSync(join(OUT, 'index.html'), 'utf8').replace('<head>', `<head>\n    ${noindex}`)
 writeFileSync(join(OUT, 'index.html'), index)
