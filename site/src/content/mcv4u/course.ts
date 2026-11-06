@@ -9,6 +9,8 @@ import { implicitDifferentiation } from './lessons/implicit-differentiation'
 import { relatedRatesSpheres } from './lessons/related-rates-circles-spheres-squares'
 import { relatedRatesCartesian } from './lessons/related-rates-cartesian'
 import { relatedRatesCones } from './lessons/related-rates-similar-triangles'
+import { derivativeOfBToTheX } from './lessons/derivative-of-b-to-the-x'
+import { derivativeOfLogB } from './lessons/derivative-of-log-b'
 
 /**
  * Ontario MCV4U — Calculus and Vectors (Grade 12, university prep).
@@ -82,12 +84,12 @@ const units: Unit[] = [
     test: { targetMinutes: 30 },
     number: 3,
     title: 'Derivatives of Exponential & Logarithmic Functions',
-    summary: 'The number e, the natural logarithm, and derivatives of bˣ and logᵦ x.',
+    summary: 'Derivatives of aˣ and logₐ x, with the chain rule in Leibniz notation, the product rule and change of base.',
     lessons: [
       soon('3', 'the-number-e', 'The Number e', 'See why eˣ is its own derivative and differentiate e^{g(x)} with the chain rule.'),
       soon('3', 'natural-logarithm', 'The Natural Logarithm and Its Derivative', 'Define ln x as the inverse of eˣ, show d/dx ln x = 1/x, and simplify with log laws first.', { extension: true }),
-      soon('3', 'derivative-of-b-to-the-x', 'Derivative of the Exponential Function bˣ', 'Derive d/dx bˣ = bˣ ln b and apply it to b^{g(x)} and to products.'),
-      soon('3', 'derivative-of-log-b', 'Derivative of the Logarithmic Function logᵦ x', 'Derive 1/(x ln b), differentiate logᵦ(g(x)), and find tangents in standard form.', { extension: true }),
+      derivativeOfBToTheX,
+      derivativeOfLogB,
       soon('3', 'exponential-logarithmic-recap', 'Exponential & Logarithmic Derivatives: Recap', 'Compare routes with and without log laws and practise the test’s application questions.', { extension: true }),
     ],
   },

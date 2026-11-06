@@ -1,0 +1,29 @@
+{
+ "clip_id": "IMG_7725_443MB",
+ "lesson": "natural-logarithm (NOT PUBLISHED: footage incomplete)",
+ "summary": "234.7 s: the second half of the natural-log lesson only. It opens 'On to our third example' and covers Examples 3-4: h(x) = ln(2x^3)/x^2 with the quotient rule (f = ln 2x^3, f' = 1/(2x^3) . 6x^2 = 3/x; g = x^2, g' = 2x; h' = (3x - 2x ln 2x^3)/x^4 = (3 - 2 ln 2x^3)/x^3) and y = ln(x e^(2x)), a chain rule with a product rule inside ((e^(2x) + 2x e^(2x))/(x e^(2x)) = (1 + 2x)/x). Both answers verified with SymPy. Wrap-up: 'the only thing really new here is just the fact that we know this identity now, the ln x equals 1 over x'. The board already shows 'y = ln x, y' = 1/x' and two worked examples that are never narrated: Example 1 'y = ln 8x: y = d(ln 8x)/d(8x) . d(8x)/dx = 1/(8x) . 8 = 1/x' (the left side is written y, not y') and Example 2 'f(x) = ln(5x^3 + 3x + 1): f'(x) = 1/(5x^3 + 3x + 1) . (15x^2 + 3) = (15x^2 + 3)/(5x^3 + 3x + 1)'. No e^x rule appears anywhere on the board. Missing from the Drive: the greeting, the e^x lesson, the explanation of d/dx e^x = e^x and d/dx ln x = 1/x (and ln(g) = g'/g), and the narration of Examples 1-2. The camera roll skips IMG_7724 (between IMG_7723 at 12:43 and IMG_7725 at 14:31), which probably holds that first half. IMG_7725_15MB (same creation time) is the a^x lesson's greeting, not this lesson's. Verbal slips: 'minus ln, not ln, ln, ln of 2x cubed' (64.6-69.8), 'That does not look like a 2x' (174.1-176.5).",
+ "board_at_start": "Left: 'y = ln x', 'y' = 1/x'. Top centre: Example 1 'y = ln 8x', 'y = d(ln 8x)/d(8x) . d(8x)/dx', '= 1/(8x) . 8 = 1/x'. Middle: Example 2 'f(x) = ln(5x^3 + 3x + 1)', 'f'(x) = 1/(5x^3 + 3x + 1) . (15x^2 + 3)', '= (15x^2 + 3)/(5x^3 + 3x + 1)'. Right: 'h(x) = ln(2x^3)/x^2' and 'y = ln(x e^(2x))'.",
+ "board_at_end": "Examples 3-4 worked on the right; the rest unchanged.",
+ "teaching_segments": [
+  { "start": 0.6, "end": 117.0, "label": "Example 3: ln(2x^3)/x^2 with the quotient rule" },
+  { "start": 117.0, "end": 199.0, "label": "Example 4: ln(x e^(2x)), chain rule with a product rule inside" },
+  { "start": 199.0, "end": 234.3, "label": "Wrap-up: 'the only thing really new here is ... ln x equals 1 over x'" }
+ ],
+ "cuts": [],
+ "speedups": [],
+ "examples": [
+  { "title": "Example 3: h(x) = ln(2x^3)/x^2", "start": 0.6, "end": 117.0, "problem_latex": "h(x) = \\frac{\\ln(2x^{3})}{x^{2}}", "final_answer_latex": "h'(x) = \\frac{3 - 2\\ln 2x^{3}}{x^{3}}", "method_steps": [], "board_errors": "None found.", "verified_against_board": true },
+  { "title": "Example 4: y = ln(x e^(2x))", "start": 117.0, "end": 199.0, "problem_latex": "y = \\ln(xe^{2x})", "final_answer_latex": "y' = \\frac{1 + 2x}{x}", "method_steps": [], "board_errors": "None found.", "verified_against_board": true }
+ ],
+ "concepts": [ { "t": 209.0, "idea": "d/dx ln x = 1/x, used as part of the chain rule." } ],
+ "references_to_missing_content": [
+  "0.6 s 'On to our third example': Examples 1-2 and the rule explanation are not in the Drive.",
+  "The e^x lesson the a^x and log videos refer to ('similar to what e was', 'pretty similar to our exponent e to the x case', 'just like how when we had e to the x')."
+ ],
+ "reshoot_notes": [
+  "Ask the teacher whether IMG_7724 (recorded between 12:43 and 14:31 on Nov 5) is still on his phone: it is probably the first half of this lesson.",
+  "Otherwise record: (1) the e^x lesson: greeting, why (e^x)' = e^x, and e^(g(x)) by the chain rule with 2 examples; (2) the ln lesson's first half: greeting, (ln x)' = 1/x and ln(g(x)) = g'/g, and Examples 1-2 (y = ln 8x and f(x) = ln(5x^3 + 3x + 1), already on the board). Examples 3-4 in this clip can then be appended as they are."
+ ],
+ "chapter_marks": [],
+ "best_poster_t": 230.0
+}

@@ -1,0 +1,60 @@
+{
+ "clip_id": "IMG_7727_762MB",
+ "lesson": "derivative-of-log-a",
+ "summary": "403.6 s, the whole log lesson after the greeting. Pre-written rule: 'y = log_a b', 'y' = 1/(b ln a) . b''. He says 'y prime equals 1 over b ln a times b prime, the exact same as when we were taking the derivatives of ln, but now the only difference is we're multiplying by this ln of a factor, just like how when we had e to the x, the derivative was e to the x, but when we had, let's say, a to the x, it was a to the x times ln a'. (turbo wrote 'log a', 'log' and 'log of a factor'; a large-v3 pass hears 'ln' each time: he pronounces it 'lawn'.) Example 1: y = log_4 5x -> 1/(5x ln 4) . 5, 'these 5s will cancel out' -> 1/(x ln 4) (he never reads the function; it is on the board). Example 2, Leibniz: log_3(5x^2-2x) -> d(log_3(5x^2-2x))/d(5x^2-2x) . d(5x^2-2x)/dx = 1/((5x^2-2x) ln 3) . 10x-2 (board: no brackets round 10x - 2) -> 'if you want to put it on top' (10x-2)/((5x^2-2x) ln 3). Example 3: y = x^3 log_5 x 'because it follows the form of two functions' (he says 'power rule'; he means the product rule): 3x^2 log_5 x + x^3 (1/(x ln 5)) ('multiplied by the x to the power of 1, which is just x': the inner derivative is 1), cancel one x -> 3x^2 log_5 x + x^2/ln 5; then 'change of base on our log': log_a b = log_x b / log_x a (he uses x as the new base), 'all ln is, is just log base e', log_5 x = ln x/ln 5 -> (3x^2 ln x + x^2)/ln 5 ('You can also factor the x squared out, but that is not required'). Example 4: y = log_7 e^(x^5), three Leibniz fractions ('this was three functions'): 1/(e^(x^5) ln 7) . e^(x^5) . 5x^4 ('the derivative of e to the x to the 5 ... is always just going to be e to the x to the 5'), the e's cancel -> 5x^4/ln 7. All four answers verified with SymPy. Wrap-up: 'This is actually all of the algebra for unit three ... I will see you guys in the next episode.' Asides cut: 'That's a pretty bad 5' (75.96-76.92, touching up a 5), 'My lons are getting messy. They're looking like h's.' (257.6-259.8, touching up the ln's), and the first of two 'For our last example here' openings (264.82-270.74, while he draws a border round Example 4). Pauses are writing time and stay.",
+ "board_at_start": "Left: 'y = log_a b', 'y' = 1/(b ln a) . b''. Top centre: 'y = log_4 5x'. Top right: 'y = x^3 log_5 x'. Middle: 'y = log_3(5x^2-2x)'. Right: 'y = log_7 e^(x^5)'.",
+ "board_at_end": "Example 1: 'y' = 1/(5x ln4) . 5' (5s struck) '= 1/(x ln4)'. Example 2: Leibniz line, '= 1/((5x^2-2x) ln3) . 10x-2', '= (10x-2)/((5x^2-2x) ln3)'. Example 3: 'y' = 3x^2 . log_5 x + x^2 (1/(x ln5))' (x^3 changed to x^2, the x below struck), '= 3x^2 log_5 x + x^2/ln5 = 3x^2 ln x/ln5 + x^2/ln5 = (3x^2 ln x + x^2)/ln5'. Example 4 inside a drawn border: Leibniz line with three fractions, '= 1/(e^(x^5) ln7) . e^(x^5) . 5x^4' (e's struck), '= 5x^4/ln7' (boxed). The change-of-base notes (log_a b = log_x b/log_x a; log_5 x = ln x/ln 5) are erased at ~230 s.",
+ "teaching_segments": [
+  { "start": 0.22, "end": 31.38, "label": "The rule y = log_a b -> y' = 1/(b ln a) . b'; same as ln, times the ln a factor; compare e^x and a^x" },
+  { "start": 31.66, "end": 49.54, "label": "Example 1: log_4 5x -> 1/(x ln 4)" },
+  { "start": 50.42, "end": 122.03, "label": "Example 2: log_3(5x^2-2x) in Leibniz notation" },
+  { "start": 122.59, "end": 187.93, "label": "Example 3: x^3 log_5 x with the product rule" },
+  { "start": 189.0, "end": 264.72, "label": "Change of base: natural logs only, one fraction" },
+  { "start": 271.5, "end": 372.36, "label": "Example 4: log_7 e^(x^5), three functions" },
+  { "start": 376.58, "end": 402.72, "label": "Wrap-up and sign-off" }
+ ],
+ "cuts": [
+  { "start": 0.0, "end": 0.15, "reason": "pre-roll", "confidence": "high", "detail": "Before 'Okay' (0.22); his arms are coming down from the greeting gesture." },
+  { "start": 75.0, "end": 78.6, "reason": "aside", "confidence": "high", "detail": "'That's a pretty bad 5' (75.96-76.92) while he touches up the 5 in log_3(5x^2-2x), plus the silences round it (74.46-75.94, 76.94-78.86). turbo stretched 'it's' and 'this' over the silences (false verify_cuts flags)." },
+  { "start": 257.35, "end": 261.8, "reason": "aside", "confidence": "high", "detail": "'My lons are getting messy. They're looking like h's.' (257.64-259.76) and the silence while he touches up the ln's (to 262.04)." },
+  { "start": 264.8, "end": 271.25, "reason": "false start", "confidence": "high", "detail": "'For our last example here, it is getting a little bit messy, so I will clarify the boundaries for our question.' (264.82-270.74), then he restarts 'For our last example here, we have y equals log base 7 ...' (271.50). The border he draws during the cut appears at the join. Edges: 'required.' ends 264.72 (large-v3 probe); silence 270.74-271.48." },
+  { "start": 403.0, "end": 403.55, "reason": "post-roll", "confidence": "high", "detail": "After 'episode.' (ends ~402.72)." }
+ ],
+ "speedups": [],
+ "examples": [
+  { "title": "Example 1: y = log_4 5x", "start": 31.66, "end": 49.54, "problem_latex": "y = \\log_{4} 5x", "final_answer_latex": "y' = \\frac{1}{x\\ln 4}", "method_steps": [ { "t": 34.92, "action": "'1 over 5x ln of 4 multiplied by the derivative of 5x, which is 5'", "latex": "y' = \\frac{1}{5x\\ln 4}\\cdot 5" }, { "t": 44.2, "action": "'These 5s will cancel out'", "latex": "= \\frac{1}{x\\ln 4}" } ], "board_errors": "None. He never reads the function aloud (callout).", "verified_against_board": true },
+  { "title": "Example 2: y = log_3(5x^2 - 2x)", "start": 50.42, "end": 122.03, "problem_latex": "y = \\log_{3}(5x^{2}-2x)", "final_answer_latex": "\\frac{dy}{dx} = \\frac{10x-2}{(5x^{2}-2x)\\ln 3}", "method_steps": [ { "t": 53.08, "action": "Leibniz set-up", "latex": "\\frac{dy}{dx} = \\frac{d(\\log_{3}(5x^{2}-2x))}{d(5x^{2}-2x)}\\cdot\\frac{d(5x^{2}-2x)}{dx}" }, { "t": 78.9, "action": "'1 over 5x squared minus 2x ... we need to multiply by the factor which is ln of 3 because our base is 3', then the power rule: 10x - 2", "latex": "= \\frac{1}{(5x^{2}-2x)\\ln 3}\\cdot(10x-2)" }, { "t": 106.3, "action": "'If you want to put it on top'", "latex": "= \\frac{10x-2}{(5x^{2}-2x)\\ln 3}" } ], "board_errors": "Substitution line has no brackets round 10x - 2 ('. 10x-2'); correction callout. Not factored (tests ask for 2(5x - 1)).", "verified_against_board": true },
+  { "title": "Example 3: y = x^3 log_5 x", "start": 122.59, "end": 264.72, "problem_latex": "y = x^{3}\\log_{5} x", "final_answer_latex": "y' = \\frac{3x^{2}\\ln x + x^{2}}{\\ln 5}", "method_steps": [ { "t": 135.39, "action": "Product rule: 3x^2 log_5 x + x^3 times the derivative of log_5 x", "latex": "y' = 3x^{2}\\log_{5} x + x^{3}\\left(\\frac{1}{x\\ln 5}\\right)" }, { "t": 168.5, "action": "Cancel one x: x^3 -> x^2", "latex": "= 3x^{2}\\log_{5} x + \\frac{x^{2}}{\\ln 5}" }, { "t": 189.0, "action": "Change of base log_5 x = ln x / ln 5, add over the same denominator", "latex": "= \\frac{3x^{2}\\ln x + x^{2}}{\\ln 5}" } ], "board_errors": "None. Verbal: 'power rule' for the product rule (129.7 s); 'the x to the power of 1, which is just x' (164.7-167.1 s) where the inner derivative is 1; 'an x cubed and x squared at the bottom' (169.6-171.8 s) where the bottom has an x; the change-of-base note uses x as the new base, the letter of the variable.", "verified_against_board": true },
+  { "title": "Example 4: y = log_7 e^(x^5)", "start": 271.5, "end": 372.36, "problem_latex": "y = \\log_{7} e^{x^{5}}", "final_answer_latex": "\\frac{dy}{dx} = \\frac{5x^{4}}{\\ln 7}", "method_steps": [ { "t": 285.28, "action": "Three Leibniz fractions", "latex": "\\frac{dy}{dx} = \\frac{d(\\log_{7} e^{x^{5}})}{d(e^{x^{5}})}\\cdot\\frac{d(e^{x^{5}})}{d(x^{5})}\\cdot\\frac{d(x^{5})}{dx}" }, { "t": 331.96, "action": "1/(e^(x^5) ln 7), then e^(x^5), then 5x^4", "latex": "= \\frac{1}{e^{x^{5}}\\ln 7}\\cdot e^{x^{5}}\\cdot 5x^{4}" }, { "t": 361.38, "action": "'these two will cancel out'", "latex": "= \\frac{5x^{4}}{\\ln 7}" } ], "board_errors": "None. Verbal: calls the middle fraction 'the first part of the chain rule' (304.5 s).", "verified_against_board": true }
+ ],
+ "concepts": [
+  { "t": 5.14, "idea": "y = log_a b -> y' = 1/(b ln a) . b': one over the inside times ln of the base, times the inside's derivative." },
+  { "t": 13.22, "idea": "Same as the ln rule, plus the factor ln a (the ln lesson is not on the site yet)." },
+  { "t": 44.2, "idea": "log_a(kx): the k's cancel, leaving 1/(x ln a)." },
+  { "t": 106.3, "idea": "Put the inside's derivative on top: g'/(g ln a)." },
+  { "t": 193.16, "idea": "Change of base: log_a b = log_c b / log_c a; ln is log base e, so log_5 x = ln x / ln 5." },
+  { "t": 240.9, "idea": "Same denominator, so add the tops; factoring out x^2 is not required." },
+  { "t": 345.78, "idea": "d(e^u)/du = e^u, used as known ('always just going to be e to the x to the 5')." }
+ ],
+ "references_to_missing_content": [
+  "13.22-17.28 s 'the exact same as when we were taking the derivatives of ln' (the ln lesson is not on the site).",
+  "22.66-26.70 s 'just like how when we had e to the x, the derivative was e to the x' (the e^x lesson is not on the site).",
+  "345.78-353.26 s the derivative of e^(x^5) is 'always just going to be' e^(x^5) (assumed from the e^x lesson).",
+  "376.58-388.26 s 'because we did already the ln ... we already did this once in a previous video' (the ln lesson; the a^x lesson is on the site)."
+ ],
+ "reshoot_notes": [
+  "Read Example 1's function aloud ('y equals log base 4 of 5x'); right now it is only on the board.",
+  "Example 3: say 'product rule' (129.7 s says 'power rule'), and 'the derivative of x is 1' (164.7 s says 'which is just x').",
+  "Example 2: put brackets round 10x - 2 on the substitution line.",
+  "Change of base: use a letter other than x for the new base (log_c b / log_c a)."
+ ],
+ "chapter_marks": [
+  { "t": 0.15, "title": "The rule: y = log_a b -> y' = b'/(b ln a)" },
+  { "t": 31.66, "title": "Example 1: y = log_4 5x" },
+  { "t": 50.42, "title": "Example 2: y = log_3(5x^2 - 2x)" },
+  { "t": 122.59, "title": "Example 3: y = x^3 log_5 x" },
+  { "t": 189.0, "title": "Change of base: natural logs only" },
+  { "t": 271.25, "title": "Example 4: y = log_7 e^(x^5)" }
+ ],
+ "best_poster_t": 372.0
+}

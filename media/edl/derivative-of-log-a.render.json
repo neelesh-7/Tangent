@@ -1,0 +1,168 @@
+{
+ "id": "derivative-of-log-a",
+ "duration": 396.0,
+ "output": "C:\\Users\\neele\\Downloads\\HighschoolVids\\site\\media\\videos\\derivative-of-log-a.mp4",
+ "segments": [
+  {
+   "clip": "IMG_7727_15MB",
+   "in": 0.0,
+   "out": 7.55,
+   "note": "Greeting: 'Bismillah wa alhamdulillah wa salatu wa salam ala rasulullah. Hello calculus students. Today we're going to be taking derivatives of logarithmic functions. Let's get right into it.' Board: 'Derivatives of Logarithmic functions, y = log_a b -> y' = ???'. Speech starts at the first frame. 'it.' ends 7.46; OUT 7.55 in silence, as his hands go up (the gesture's sound starts at 7.88).",
+   "final_start": 0.0,
+   "final_end": 7.55
+  },
+  {
+   "clip": "IMG_7727_762MB",
+   "in": 0.15,
+   "out": 75.0,
+   "note": "'Okay, let's get into our logarithmic examples.' The rule (pre-written: y = log_a b, y' = 1/(b ln a) . b'), Example 1 log_4 5x and Example 2's Leibniz set-up through 'd of x' (ends 74.44). large-v3 hears 'ln a', 'ln', 'ln of a factor' at 6-21 s where turbo wrote 'log'. IN 0.15 in silence before 'Okay' (0.22). OUT 75.00 in the silence 74.46-75.94.",
+   "final_start": 7.55,
+   "final_end": 82.4
+  },
+  {
+   "clip": "IMG_7727_762MB",
+   "in": 78.6,
+   "out": 257.35,
+   "note": "Cuts the aside 'That's a pretty bad 5' (75.96-76.92, he touches up the 5 in log_3(5x^2-2x)) and ~3 s of silence around it. IN 78.60 in silence before 'This will give us' (onset 78.90). Keeps the stutter 'when are you, when we're doing log' (86.7-88.0; no clean edges). Through Example 3's natural-logs answer 'as our final answer.' (ends 257.08). OUT 257.35 in silence.",
+   "final_start": 82.4,
+   "final_end": 261.15
+  },
+  {
+   "clip": "IMG_7727_762MB",
+   "in": 261.8,
+   "out": 264.8,
+   "note": "Cuts the aside 'My lons are getting messy. They're looking like h's.' (257.64-259.76) and the silence after it while he touches up the ln's (to 262.04). Keeps 'You can also factor the x squared out, but that is not required.' ('required.' ends 264.72). OUT 264.80 in the short gap before 'For'.",
+   "final_start": 261.15,
+   "final_end": 264.15
+  },
+  {
+   "clip": "IMG_7727_762MB",
+   "in": 271.25,
+   "out": 403.0,
+   "note": "Cuts the first 'For our last example here, it is getting a little bit messy, so I will clarify the boundaries for our question.' (264.82-270.74; he draws a border round Example 4, which appears at the join). Keeps his restart 'For our last example here, we have y equals log base 7 e to the power of x to the power of 5' (onset 271.50). Example 4 and the wrap-up 'This is actually all of the algebra for unit three ... I will see you guys in the next episode.' ('episode.' ends ~402.72). OUT 403.00 in silence.",
+   "final_start": 264.15,
+   "final_end": 395.9
+  }
+ ],
+ "marks": [
+  {
+   "clip": "IMG_7727_15MB",
+   "t": 0.0,
+   "label": "Intro",
+   "kind": "chapter",
+   "final_t": 0.0
+  },
+  {
+   "clip": "IMG_7727_762MB",
+   "t": 0.15,
+   "label": "The rule: y = log_a b -> y' = b'/(b ln a)",
+   "kind": "chapter",
+   "final_t": 7.5
+  },
+  {
+   "clip": "IMG_7727_762MB",
+   "t": 31.66,
+   "label": "Example 1: y = log_4 5x",
+   "kind": "chapter",
+   "final_t": 39.1
+  },
+  {
+   "clip": "IMG_7727_762MB",
+   "t": 31.66,
+   "label": "Example 1: y = log_4 5x",
+   "kind": "example",
+   "final_t": 39.1
+  },
+  {
+   "clip": "IMG_7727_762MB",
+   "t": 50.42,
+   "label": "Example 2: y = log_3(5x^2 - 2x)",
+   "kind": "chapter",
+   "final_t": 57.8
+  },
+  {
+   "clip": "IMG_7727_762MB",
+   "t": 50.42,
+   "label": "Example 2: y = log_3(5x^2 - 2x)",
+   "kind": "example",
+   "final_t": 57.8
+  },
+  {
+   "clip": "IMG_7727_762MB",
+   "t": 104.1,
+   "label": "Board writes '. 10x - 2' without brackets",
+   "kind": "note",
+   "final_t": 107.9
+  },
+  {
+   "clip": "IMG_7727_762MB",
+   "t": 122.59,
+   "label": "Example 3: y = x^3 log_5 x",
+   "kind": "chapter",
+   "final_t": 126.4
+  },
+  {
+   "clip": "IMG_7727_762MB",
+   "t": 122.59,
+   "label": "Example 3: y = x^3 log_5 x",
+   "kind": "example",
+   "final_t": 126.4
+  },
+  {
+   "clip": "IMG_7727_762MB",
+   "t": 129.6,
+   "label": "Says 'power rule' (Whisper: 'power roll'); means the product rule",
+   "kind": "note",
+   "final_t": 133.4
+  },
+  {
+   "clip": "IMG_7727_762MB",
+   "t": 162.1,
+   "label": "'multiplied by the x to the power of 1, which is just x': the inner derivative is 1",
+   "kind": "note",
+   "final_t": 165.9
+  },
+  {
+   "clip": "IMG_7727_762MB",
+   "t": 189.0,
+   "label": "Change of base: natural logs only",
+   "kind": "chapter",
+   "final_t": 192.8
+  },
+  {
+   "clip": "IMG_7727_762MB",
+   "t": 203.8,
+   "label": "Board change of base uses x as the new base: log_a b = log_x b / log_x a",
+   "kind": "note",
+   "final_t": 207.6
+  },
+  {
+   "clip": "IMG_7727_762MB",
+   "t": 271.25,
+   "label": "Example 4: y = log_7 e^(x^5)",
+   "kind": "chapter",
+   "final_t": 264.1
+  },
+  {
+   "clip": "IMG_7727_762MB",
+   "t": 271.25,
+   "label": "Example 4: y = log_7 e^(x^5)",
+   "kind": "example",
+   "final_t": 264.1
+  },
+  {
+   "clip": "IMG_7727_762MB",
+   "t": 346.0,
+   "label": "'the derivative of e to the x to the 5 ... is always just going to be e to the x to the 5' (e^x lesson not on the site)",
+   "kind": "note",
+   "final_t": 338.9
+  },
+  {
+   "clip": "IMG_7727_762MB",
+   "t": 376.58,
+   "label": "'because we did already ln ... we already did this once in a previous video' (ln lesson not on the site; the a^x lesson is)",
+   "kind": "note",
+   "final_t": 369.5
+  }
+ ]
+}

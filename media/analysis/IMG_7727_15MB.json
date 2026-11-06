@@ -1,0 +1,16 @@
+{
+ "clip_id": "IMG_7727_15MB",
+ "lesson": "derivative-of-log-a",
+ "summary": "8.2 s greeting take: 'Bismillah wa alhamdulillah wa salatu wa salam ala rasulullah. Hello calculus students [Whisper: 'Calculi']. Today we're going to be taking derivatives of logarithmic functions. Let's get right into it.' Board: 'Derivatives of Logarithmic functions', 'y = log_a b -> y' = ???'. One take. Speech starts at the first frame (phone trim). From 7.2 s he puts his hands on his head (his 'mind blown' gesture); the sound effect starts at 7.88.",
+ "board_at_start": "'Derivatives of Logarithmic functions', 'y = log_a b -> y' = ???'.",
+ "board_at_end": "Unchanged.",
+ "teaching_segments": [ { "start": 0.0, "end": 7.46, "label": "Greeting and topic" } ],
+ "cuts": [ { "start": 7.55, "end": 8.16, "reason": "post-roll", "confidence": "high", "detail": "Gesture sound from 7.88. OUT 7.55 in silence after 'it.' (7.46)." } ],
+ "speedups": [],
+ "examples": [],
+ "concepts": [ { "t": 3.4, "idea": "This lesson: derivatives of logarithmic functions, y = log_a b." } ],
+ "references_to_missing_content": [],
+ "reshoot_notes": [],
+ "chapter_marks": [ { "t": 0.0, "title": "Intro" } ],
+ "best_poster_t": 3.0
+}

@@ -1,0 +1,71 @@
+{
+ "clip_id": "IMG_7726_230MB",
+ "lesson": "derivative-of-a-to-the-x",
+ "summary": "122.7 s, part 1 of the a^x lesson: the rule and Examples 1-2. The board is pre-written: 'y = a^x', 'y = a^x ln a' (the prime is missing until he adds it at ~8.5 s while saying 'y prime equals'), and the four functions 'y = 5x' (meant 5^x; fixed on camera at 43-46 s, 'there should be 5 to the x'), 'y = x^2 . 2x' (meant 2^x; fixed off camera before IMG_7726_323MB), 'y = 3^(2x^2-7)' and 'y = 8^(ln 2x^3)'. Rule: y = a^x gives y' = a^x . ln a, 'the derivative is going to be a to the x, multiplied by a factor. This factor is ln a, or ln whatever number you have'. turbo wrote 'times log a' at 10.9 s, but a large-v3 pass hears 'ln a' (he pronounces ln 'lawn'), and the board has ln a. Example 1: y = 5^x -> y' = 5^x ln 5 (he reads it '5x times ln of 5'). Example 2 in Leibniz notation: dy/dx = d(3^(2x^2-7))/d(2x^2-7) . d(2x^2-7)/dx ('our chain rule, which we were using when we were taking the derivatives of e to the x as well, and even when we were taking the derivatives of ln') = 3^(2x^2-7) . ln 3 . 4x ('the negative 7 is a constant, so it goes to 0'), then 'you could keep it like that, or you could write it just with brackets ... keep the ln 3 in front': ln 3 (3^(2x^2-7))(4x). Both answers verified with SymPy. One plug and one false start are cut (14.5-29.3 s): 'and actually if you watched my e explanation video, you would understand why this is the case' (no such video on the site or in the Drive) and 'But for calculation purposes, the only difference is now instead of having it when we had y equals e to the x, it's going to become y equals e to the x, because the derivative, sorry,'. During the false start he writes 'y = e^x, y' = e^x' beside the rule (23-27 s) and erases it at 30.5-32.5 s, so the note shows for ~2 s after the join. No dead air worth cutting (pauses <= 2 s are writing time). He never leaves the frame. PIPELINE NOTE: as with Unit 1, the pre-made frames/sheets are offset by about +2.5 s; every visual time here is from accurate ffmpeg seeks.",
+ "board_at_start": "Top left: 'y = a^x' and 'y = a^x ln a' (no prime). Top centre: 'y = 5x' (meant 5^x). Top right: 'y = x^2 . 2x' (meant 2^x). Middle: 'y = 3^(2x^2-7)' and 'y = 8^(ln 2x^3)'.",
+ "board_at_end": "'y = a^x', 'y' = a^x ln a'; 'y = 5^x', 'y' = 5^x ln 5'; 'y = 3^(2x^2-7)', 'dy/dx = d(3^(2x^2-7))/d(2x^2-7) . d(2x^2-7)/dx', '= 3^(2x^2-7) . ln3 . 4x', '= ln3 (3^(2x^2-7))(4x)'. 'y = x^2 . 2x' and 'y = 8^(ln 2x^3)' untouched.",
+ "teaching_segments": [
+  { "start": 0.84, "end": 14.38, "label": "'Let's get right into our examples.' The rule: y = a^x -> y' = a^x ln a; 'very close, similar to what e was'" },
+  { "start": 29.44, "end": 39.72, "label": "'now the only difference is when we have y equals a to the x, the derivative is going to be a to the x, multiplied by a factor. This factor is ln a, or ln whatever number you have.'" },
+  { "start": 40.08, "end": 52.05, "label": "Example 1: y = 5^x (fixes the board's 5x) -> y' = 5^x ln 5" },
+  { "start": 53.35, "end": 121.38, "label": "Example 2: y = 3^(2x^2-7) in Leibniz notation -> 3^(2x^2-7) . ln 3 . 4x = ln 3 (3^(2x^2-7))(4x)" }
+ ],
+ "cuts": [
+  { "start": 0.0, "end": 0.74, "reason": "pre-roll", "confidence": "high", "detail": "Arm-up gesture and its sound (0.10-0.70; large-v3 transcribes it as 'Sigh.'). IN 0.74 in the dip before 'Let's' (onset 0.84)." },
+  { "start": 14.5, "end": 29.3, "reason": "plug + false start", "confidence": "high", "detail": "Plug 'and actually if you watched my e explanation video, you would understand why this is the case' (14.42-18.50) and the abandoned sentence 'But for calculation purposes, the only difference is now instead of having it when we had y equals e to the x, it's going to become y equals e to the x, because the derivative, sorry,' (18.66-28.46), which he restarts at 29.48 ('now the only difference is ...'). Edges: the dip after 'was,' (14.40-14.56) and the silence 28.60-29.44. Result: '...similar to what e was, | now the only difference is when we have y equals a to the x...'. Visual: the e^x note he wrote during the cut is on the board until he erases it at 30.5-32.5 s (key-step callout)." }
+ ],
+ "speedups": [],
+ "examples": [
+  {
+   "title": "Example 1: y = 5^x",
+   "start": 40.08,
+   "end": 52.05,
+   "problem_latex": "y = 5^{x}",
+   "final_answer_latex": "y' = 5^{x}\\ln 5",
+   "method_steps": [
+    { "t": 40.08, "action": "'So here, if we have y equals 5 to the x, there should be 5 to the x': he erases the board's x and rewrites it as a power (43-46 s).", "latex": "y = 5^{x}" },
+    { "t": 46.73, "action": "'then we have y prime equals 5x [5 to the x] times ln of 5', writing y' = 5^x ln 5.", "latex": "y' = 5^{x}\\ln 5" }
+   ],
+   "board_errors": "Board slip fixed on camera: 'y = 5x' until 43-46 s. Verbal: he reads 5^x as '5x' at 48.4 s.",
+   "verified_against_board": true
+  },
+  {
+   "title": "Example 2: y = 3^(2x^2 - 7)",
+   "start": 53.35,
+   "end": 121.38,
+   "problem_latex": "y = 3^{2x^{2}-7}",
+   "final_answer_latex": "\\frac{dy}{dx} = \\ln 3\\left(3^{2x^{2}-7}\\right)(4x)",
+   "method_steps": [
+    { "t": 53.35, "action": "'let's do this with Leibniz notation'.", "latex": "" },
+    { "t": 63.91, "action": "dy/dx = d of 3^(2x^2-7) all over d of 2x^2-7 ...", "latex": "\\frac{dy}{dx} = \\frac{d(3^{2x^{2}-7})}{d(2x^{2}-7)}" },
+    { "t": 79.09, "action": "'multiplied by d of 2x squared minus 7 over dx, our chain rule' (and the aside about e^x and ln).", "latex": "\\cdot\\frac{d(2x^{2}-7)}{dx}" },
+    { "t": 93.98, "action": "'Here we will get 3 to the 2x squared minus 7 multiplied by ln of 3 multiplied by 4x'; 'the negative 7 is a constant, so it goes to 0'.", "latex": "= 3^{2x^{2}-7}\\cdot\\ln 3\\cdot 4x" },
+    { "t": 107.95, "action": "'you could keep it like that, or you could write it just with brackets ... keep the ln 3 in front'.", "latex": "= \\ln 3\\left(3^{2x^{2}-7}\\right)(4x)" }
+   ],
+   "board_errors": "None. Verbal: he reads 3^(2x^2-7) as '3, 2x squared minus 7' and '3 of 2x squared minus 7' (caption brackets add '[to the]').",
+   "verified_against_board": true
+  }
+ ],
+ "concepts": [
+  { "t": 7.9, "idea": "y = a^x -> y' = a^x . ln a: keep a^x and multiply by the factor ln a ('ln whatever number you have')." },
+  { "t": 11.6, "idea": "It is 'very close, similar to what e was' (e^x is its own derivative; not taught on the site yet)." },
+  { "t": 79.1, "idea": "A power that is a function of x: Leibniz chain rule, d(a^g)/d(g) . d(g)/dx." },
+  { "t": 103.7, "idea": "Constants in the power go to 0 in its derivative." },
+  { "t": 107.95, "idea": "Final form: ln a in front, the power in brackets, then the inside's derivative." }
+ ],
+ "references_to_missing_content": [
+  "11.6-14.4 s 'So it's very close, similar to what e was' (kept; the e^x lesson is not on the site).",
+  "14.42-18.50 s 'if you watched my e explanation video' (cut: no such video in the Drive).",
+  "87.13-93.62 s 'our chain rule, which we were using when we were taking the derivatives of e to the x as well, and even when we were taking the derivatives of ln' (kept: a teaching remark; those lessons are not on the site yet)."
+ ],
+ "reshoot_notes": [
+  "Write the prime on 'y' = a^x ln a' before rolling (it is missing for the first 8 s).",
+  "Write the example functions with clear powers: 'y = 5x' and 'y = x^2 . 2x' are on the board for over a minute before the x's are raised to exponents."
+ ],
+ "chapter_marks": [
+  { "t": 0.74, "title": "The rule: y = a^x -> y' = a^x ln a" },
+  { "t": 40.08, "title": "Example 1: y = 5^x" },
+  { "t": 53.35, "title": "Example 2: y = 3^(2x^2 - 7)" }
+ ],
+ "best_poster_t": 122.6
+}

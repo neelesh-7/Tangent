@@ -1,0 +1,130 @@
+{
+ "id": "derivative-of-a-to-the-x",
+ "title": "Derivatives of Exponential Functions (a to the x)",
+ "segments": [
+  {
+   "clip": "IMG_7725_15MB",
+   "in": 0.0,
+   "out": 7.95,
+   "note": "Greeting take for THIS lesson (not the e/ln lesson): the board reads 'Derivatives of exponential functions, y = a^x -> y' = ???'. 'Bismillah, alhamdulillah ... hello calculus students, today I'll be showing you how to take derivatives of exponential functions. Let's get into it.' Speech starts at the first frame (the phone trim), 'it.' ends 7.62. OUT 7.95 in silence, before the arms-up gesture and sound at 8.5-8.7."
+  },
+  {
+   "clip": "IMG_7726_230MB",
+   "in": 0.74,
+   "out": 14.5,
+   "note": "'Let's get right into our examples. If you guys do not know the property for when y equals a to the x, y prime equals a to the x times ln a. So it's very close, similar to what e was,'. IN 0.74 in the dip (0.70-0.82) before 'Let's' (onset 0.84): drops the arm-up gesture and its sound (0.10-0.70). large-v3 hears 'ln a' at 10.8 (turbo wrote 'log a'). OUT 14.50 in the dip after 'was,' (ends 14.38) and before 'and actually'."
+  },
+  {
+   "clip": "IMG_7726_230MB",
+   "in": 29.3,
+   "out": 122.7,
+   "note": "Cuts 14.50-29.30: the plug 'and actually if you watched my e explanation video, you would understand why this is the case' (no such video on the site) and the false start 'But for calculation purposes, the only difference is now instead of having it when we had y equals e to the x, it's going to become y equals e to the x, because the derivative, sorry,'. He wrote 'y = e^x, y' = e^x' beside the rule during the false start (23-27 s) and erases it at 30.5-32.5 s, so that note is on the board for the first ~2 s after the join (a key-step callout explains it). IN 29.30 in silence (28.60-29.44) before 'Now the only difference'. Through Example 2's last line 'ln 3 (3^(2x^2-7))(4x)'; OUT 122.70 = end of file ('4x.' ends 121.24-121.38)."
+  },
+  {
+   "clip": "IMG_7726_323MB",
+   "in": 0.2,
+   "out": 171.68,
+   "note": "Example 3 'On to our third example' (onset ~0.6; silence before) through Example 4 and the sign-off 'I will see you in the next one.' The board's 'x^2 . 2x' was corrected to 2^x between the clips. Keeps 'Lastly here, we have, this is all obviously y prime, I should have included that' (43.1-47.4): he writes the missing y' on both lines while saying it, and there is no clean pause to cut the 'Lastly here, we have' false start. OUT = end of file (the phone trim ends right after 'one.')."
+  }
+ ],
+ "marks": [
+  {
+   "clip": "IMG_7725_15MB",
+   "t": 0.0,
+   "label": "Intro",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7726_230MB",
+   "t": 0.74,
+   "label": "The rule: y = a^x -> y' = a^x ln a",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7726_230MB",
+   "t": 1.0,
+   "label": "Board shows 'y = a^x ln a' without the prime until he adds it at ~8.5 s",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7726_230MB",
+   "t": 29.3,
+   "label": "e^x note (y = e^x, y' = e^x) visible until he erases it at ~32.5 s",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7726_230MB",
+   "t": 40.08,
+   "label": "Example 1: y = 5^x",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7726_230MB",
+   "t": 40.08,
+   "label": "Example 1: y = 5^x",
+   "kind": "example"
+  },
+  {
+   "clip": "IMG_7726_230MB",
+   "t": 43.9,
+   "label": "Board 'y = 5x' fixed to 5^x ('there should be 5 to the x', 43-46 s)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7726_230MB",
+   "t": 53.35,
+   "label": "Example 2: y = 3^(2x^2 - 7)",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7726_230MB",
+   "t": 53.35,
+   "label": "Example 2: y = 3^(2x^2 - 7)",
+   "kind": "example"
+  },
+  {
+   "clip": "IMG_7726_230MB",
+   "t": 87.13,
+   "label": "'our chain rule, which we were using when we were taking the derivatives of e to the x as well, and even ... of ln' (lessons not on the site)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7726_323MB",
+   "t": 0.2,
+   "label": "Example 3: y = x^2 . 2^x",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7726_323MB",
+   "t": 0.6,
+   "label": "Example 3: y = x^2 . 2^x",
+   "kind": "example"
+  },
+  {
+   "clip": "IMG_7726_323MB",
+   "t": 23.8,
+   "label": "Says '2 to the x, log of 2'; the board has 2^x ln 2",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7726_323MB",
+   "t": 48.02,
+   "label": "Example 4: y = 8^(ln 2x^3)",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7726_323MB",
+   "t": 48.02,
+   "label": "Example 4: y = 8^(ln 2x^3)",
+   "kind": "example"
+  },
+  {
+   "clip": "IMG_7726_323MB",
+   "t": 159.46,
+   "label": "'pretty similar to our exponent e to the x case' (e^x lesson not on the site)",
+   "kind": "note"
+  }
+ ],
+ "poster_t": 272.4,
+ "est_duration": 286.6
+}

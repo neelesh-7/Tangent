@@ -1,0 +1,20 @@
+{
+ "clip_id": "IMG_7725_15MB",
+ "lesson": "derivative-of-a-to-the-x",
+ "summary": "8.8 s greeting take. The board reads 'Derivatives of exponential functions' and 'y = a^x -> y' = ???', in the same style as the log lesson's greeting board (IMG_7727_15MB: 'Derivatives of Logarithmic functions, y = log_a b -> y' = ???'). So this is the greeting for the a^x lesson, not for the e^x / ln x lesson, even though it shares IMG_7725's creation time with IMG_7725_443MB (both are trims of one long recording: the ln examples first, then this intro after the board was cleaned). Words: 'Bismillah wa alhamdulillah wa salatu wa salam ala rasulullah [Whisper garbles the Arabic], hello calculus students, today I'll be showing you how to take derivatives of exponential functions. Let's get into it.' One take, no slips. Speech starts at the first frame (phone trim). 'it.' ends 7.62; from about 8.5 s he flings his arms up with a sound effect (cut).",
+ "board_at_start": "Title 'Derivatives of exponential functions'; below it 'y = a^x -> y' = ???'. Nothing else.",
+ "board_at_end": "Unchanged.",
+ "teaching_segments": [
+  { "start": 0.0, "end": 7.62, "label": "Greeting and topic: derivatives of exponential functions, y = a^x -> y' = ???" }
+ ],
+ "cuts": [
+  { "start": 7.95, "end": 8.84, "reason": "post-roll", "confidence": "high", "detail": "Arms-up gesture and its sound (8.5-8.7 s) after 'Let's get into it.' OUT 7.95 is in silence (7.62-8.66)." }
+ ],
+ "speedups": [],
+ "examples": [],
+ "concepts": [ { "t": 4.0, "idea": "This lesson: the derivative of an exponential function y = a^x (the board's '???')." } ],
+ "references_to_missing_content": [],
+ "reshoot_notes": [],
+ "chapter_marks": [ { "t": 0.0, "title": "Intro" } ],
+ "best_poster_t": 5.0
+}

@@ -1,0 +1,65 @@
+{
+ "clip_id": "IMG_7726_323MB",
+ "lesson": "derivative-of-a-to-the-x",
+ "summary": "171.7 s, part 2 of the a^x lesson: Examples 3-4 and the sign-off. Example 3: y = x^2 . 2^x with 'our product rule ... when we have two functions multiplied together, their derivative is the same as the first function's derivative, which is 2x, multiplied by the second function, which is 2 to the x, plus the first function, which is x squared, multiplied by the second function's derivative, which is 2 to the x, log of 2' (he says 'log of 2' here; both Whisper models hear 'log'; the board has 2^x ln 2). y' = 2x . 2^x + x^2 . 2^x ln 2, then 'if we want to factor out x 2 to the power of x': y' = x . 2^x (2 + x ln 2). He then adds the missing y' to both lines ('this is all obviously y prime, I should have included that'). Example 4: y = 8^(ln 2x^3) ('there's a lot of powers here, and I want to use Leibniz notation to break it down'): dy/dx = d(8^(ln 2x^3))/d(ln 2x^3) . d(ln 2x^3)/d(2x^3) . d(2x^3)/dx ('We have a triple chain rule') = (8^(ln 2x^3) . ln 8)(1/(2x^3))(6x^2) ('1 over 2x cubed because that's what happened when we take the derivative of ln'; '2 times the power rule on x cubed which is 6x squared'), reduced (2 with 6 gives 3; x^2 with x^3 leaves x) to 3 ln 8 (8^(ln 2x^3))/x. Both answers verified with SymPy. Sign-off: 'See, it's not that difficult. It's pretty similar to our exponent e to the x case. All that we have to do now is add that factor of ln of whatever number we are taking the derivative of. I will see you in the next one.' The board's 'x^2 . 2x' was fixed to 2^x between the clips. The clip ends right after 'one.' (phone trim).",
+ "board_at_start": "Left: the rule and Examples 1-2 (finished). Top right: 'y = x^2 . 2^x'. Right: 'y = 8^(ln 2x^3)'.",
+ "board_at_end": "Top right: 'y = x^2 . 2^x', 'y' = 2x . 2^x + x^2 . 2^x ln2', 'y' = x . 2^x (2 + x ln2)'. Right: 'y = 8^(ln 2x^3)', 'dy/dx = d(8^(ln2x^3))/d(ln2x^3) . d(ln2x^3)/d(2x^3) . d(2x^3)/dx', '= (8^(ln2x^3) . ln8)(1/(2x^3))(6x^2)' with the 2/6 and x^2/x^3 struck, '= 3ln8 (8^(ln2x^3)) / x'. Fully visible from about 157 s when he steps to the right edge.",
+ "teaching_segments": [
+  { "start": 0.6, "end": 42.23, "label": "Example 3: x^2 . 2^x with the product rule; factor out x . 2^x" },
+  { "start": 43.14, "end": 47.36, "label": "'this is all obviously y prime, I should have included that' (writes y' on both lines)" },
+  { "start": 48.02, "end": 157.19, "label": "Example 4: 8^(ln 2x^3), a triple chain rule in Leibniz notation; reduce to 3 ln 8 (8^(ln 2x^3))/x" },
+  { "start": 157.94, "end": 171.66, "label": "Wrap-up and sign-off" }
+ ],
+ "cuts": [
+  { "start": 0.0, "end": 0.2, "reason": "pre-roll", "confidence": "high", "detail": "Silence before 'On to our third example' (onset ~0.6)." }
+ ],
+ "speedups": [],
+ "examples": [
+  {
+   "title": "Example 3: y = x^2 . 2^x",
+   "start": 0.6,
+   "end": 47.36,
+   "problem_latex": "y = x^{2}\\cdot 2^{x}",
+   "final_answer_latex": "y' = x\\cdot 2^{x}\\left(2 + x\\ln 2\\right)",
+   "method_steps": [
+    { "t": 4.74, "action": "Product rule, stated in words: first's derivative times the second, plus the first times the second's derivative.", "latex": "y' = 2x\\cdot 2^{x} + x^{2}\\cdot 2^{x}\\ln 2" },
+    { "t": 26.4, "action": "'if we want to factor out x 2 to the power of x ... we will be left with 2 plus x ln of 2'.", "latex": "y' = x\\cdot 2^{x}\\left(2 + x\\ln 2\\right)" }
+   ],
+   "board_errors": "Both lines start without y' until he adds it at 44-47 s. Verbal: '2 to the x, log of 2' at 23.8 s (board: ln 2).",
+   "verified_against_board": true
+  },
+  {
+   "title": "Example 4: y = 8^(ln 2x^3)",
+   "start": 48.02,
+   "end": 157.19,
+   "problem_latex": "y = 8^{\\ln 2x^{3}}",
+   "final_answer_latex": "\\frac{dy}{dx} = \\frac{3\\ln 8\\left(8^{\\ln 2x^{3}}\\right)}{x}",
+   "method_steps": [
+    { "t": 58.5, "action": "Three Leibniz fractions; he first says 'all over ln of 2x cubed' and adds 'This is d, of course.'", "latex": "\\frac{dy}{dx} = \\frac{d(8^{\\ln 2x^{3}})}{d(\\ln 2x^{3})}\\cdot\\frac{d(\\ln 2x^{3})}{d(2x^{3})}\\cdot\\frac{d(2x^{3})}{dx}" },
+    { "t": 100.25, "action": "First: keep 8^(ln 2x^3) times ln 8; second: 1/(2x^3), 'what happened when we take the derivative of ln'; third: 6x^2.", "latex": "= \\left(8^{\\ln 2x^{3}}\\cdot\\ln 8\\right)\\left(\\frac{1}{2x^{3}}\\right)\\left(6x^{2}\\right)" },
+    { "t": 129.5, "action": "Reduce: the 2 with the 6 gives 3; x^2 with x^3 leaves x on the bottom.", "latex": "= \\frac{3\\ln 8\\left(8^{\\ln 2x^{3}}\\right)}{x}" }
+   ],
+   "board_errors": "None. Verbal: 'this 3 which with this x squared' (137.2 s) means x^3 with x^2; the final answer is read '8 ln 2x to the x cubed' (148.8-152.7 s). Captions bracket the fixes.",
+   "verified_against_board": true
+  }
+ ],
+ "concepts": [
+  { "t": 7.14, "idea": "Product rule: (first)' . second + first . (second)'." },
+  { "t": 26.4, "idea": "Factoring out the common x . 2^x is optional ('if we want')." },
+  { "t": 53.89, "idea": "Many layers: Leibniz notation with one fraction per layer (a triple chain rule)." },
+  { "t": 109.97, "idea": "d(ln u)/du = 1/u, used as known from the earlier ln lesson ('that's what happened when we take the derivative of ln')." },
+  { "t": 159.46, "idea": "a^x works like e^x, plus 'that factor of ln of whatever number'." }
+ ],
+ "references_to_missing_content": [
+  "109.97-121.64 s '1 over 2x cubed because that's what happened when we take the derivative of ln' (the ln lesson is not on the site).",
+  "159.46-163.00 s 'It's pretty similar to our exponent e to the x case' (the e^x lesson is not on the site)."
+ ],
+ "reshoot_notes": [
+  "Say 'ln 2' (not 'log of 2') for the second derivative in Example 3 (23.8 s); the site shows a correction pop-up."
+ ],
+ "chapter_marks": [
+  { "t": 0.2, "title": "Example 3: y = x^2 . 2^x" },
+  { "t": 48.02, "title": "Example 4: y = 8^(ln 2x^3)" }
+ ],
+ "best_poster_t": 157.5
+}

@@ -9,6 +9,8 @@ import { implicitSkills } from './implicit-differentiation'
 import { relatedRatesSpheresSkills } from './related-rates-circles-spheres-squares'
 import { relatedRatesCartesianSkills } from './related-rates-cartesian'
 import { relatedRatesConesSkills } from './related-rates-similar-triangles'
+import { bToTheXSkills } from './derivative-of-b-to-the-x'
+import { logBSkills } from './derivative-of-log-b'
 
 /**
  * All MCV4U skills (problem generators), one file per recorded lesson.
@@ -17,4 +19,4 @@ import { relatedRatesConesSkills } from './related-rates-similar-triangles'
  * app (no lesson teaches them, so review, search and the mistakes log must
  * never serve them, even to a browser that still has old answers on them).
  */
-export const mcv4uSkills: Skill[] = [...firstPrinciplesSkills, ...powerRuleSkills, ...productRuleSkills, ...quotientRuleSkills, ...chainRuleSkills, ...higherOrderSkills, ...implicitSkills, ...relatedRatesSpheresSkills, ...relatedRatesCartesianSkills, ...relatedRatesConesSkills]
+export const mcv4uSkills: Skill[] = [...firstPrinciplesSkills, ...powerRuleSkills, ...productRuleSkills, ...quotientRuleSkills, ...chainRuleSkills, ...higherOrderSkills, ...implicitSkills, ...relatedRatesSpheresSkills, ...relatedRatesCartesianSkills, ...relatedRatesConesSkills, ...bToTheXSkills, ...logBSkills]
