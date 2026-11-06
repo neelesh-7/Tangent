@@ -15,12 +15,7 @@ import {
   ArrowRightIcon,
   CheckIcon,
   ChevronRightIcon,
-  GraduationIcon,
-  PencilIcon,
-  PlayIcon,
-  StarIcon,
   UserIcon,
-  type IconComponent,
 } from '../components/ui/Icon'
 import { TangentPlot } from '../components/ui/TangentPlot'
 import { DEFAULT_COURSE_SLUG, FEATURES, REGION_LINE } from '../config'
@@ -42,7 +37,6 @@ export default function HomePage() {
     <>
       <Hero course={flagship} progress={progress} returning={returning} step={step} />
       {returning ? <KeepGoing course={flagship} progress={progress} step={step} /> : null}
-      <HowItWorks />
       <CourseShelf progress={progress} />
       <CurriculumNote course={flagship} />
       {FEATURES.accounts ? <AccountStrip /> : null}
@@ -103,9 +97,6 @@ function Hero({ course, progress, returning, step }: { course: Course; progress:
                 <Button to={paths.course(course)} size="lg" trailing={<ArrowRightIcon size={18} />}>
                   Start learning
                 </Button>
-                <Button href="#how-it-works" size="lg" variant="secondary">
-                  How it works
-                </Button>
               </>
             )}
           </div>
@@ -151,75 +142,6 @@ function KeepGoing({ course, progress, step }: { course: Course; progress: Progr
       <Container size="wide" className="grid gap-4 lg:grid-cols-2 lg:items-start">
         {showChallenge ? <ChallengeCard course={course} progress={progress} /> : null}
         {showExam ? <ExamCard course={course} progress={progress} headingLevel={2} /> : null}
-      </Container>
-    </section>
-  )
-}
-
-// ---------------------------------------------------------------------------
-
-const STEPS: { icon: IconComponent; title: string; time: string; body: string }[] = [
-  {
-    icon: PlayIcon,
-    title: 'Watch',
-    time: 'Short lessons',
-    body: 'Clear videos split into chapters, so you can jump straight to the example you need. Speed it up, turn on captions, pick up where you left off.',
-  },
-  {
-    icon: PencilIcon,
-    title: 'Practise',
-    time: '~20 min a lesson',
-    body: 'Instant feedback that explains why an answer is wrong, then the full worked solution using the same method as the video. Review sets come from your own mistakes.',
-  },
-  {
-    icon: StarIcon,
-    title: 'Unit test',
-    time: '~30 min, timed',
-    body: 'Every kind of question from the unit, at least once. No hints and a clock in the corner. Your marks and every solution appear when you hand it in.',
-  },
-  {
-    icon: GraduationIcon,
-    title: 'Course exam',
-    time: '~1 h 30 min, timed',
-    body: 'One sitting that covers every recorded lesson, so the real final exam holds no surprises.',
-  },
-]
-
-function HowItWorks() {
-  return (
-    <section id="how-it-works" aria-labelledby="how-heading" className="scroll-mt-20 py-16 sm:py-20">
-      <Container size="wide">
-        <div className="max-w-2xl">
-          <p className="text-sm font-bold uppercase tracking-[0.12em] text-accent-ink">How it works</p>
-          <h2 id="how-heading" className="mt-2 text-3xl font-extrabold leading-tight text-ink sm:text-4xl">
-            Watch, practise, then test yourself.
-          </h2>
-        </div>
-        <ol className="relative mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map((step, i) => {
-            const Icon = step.icon
-            const last = i === STEPS.length - 1
-            return (
-              <li
-                key={step.title}
-                className={`relative rounded-card border p-5 ${last ? 'border-accent-400/60 bg-accent-soft' : 'border-line bg-surface'} shadow-card`}
-              >
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`relative grid size-11 place-items-center rounded-xl ${last ? 'bg-accent-400 text-ink dark:text-canvas' : 'bg-brand-600 text-on-brand'}`}
-                  >
-                    <Icon size={20} />
-                  </span>
-                  <span className="font-mono text-xs font-semibold text-muted">
-                    0{i + 1} · {step.time}
-                  </span>
-                </div>
-                <h3 className="mt-4 text-xl font-bold text-ink">{step.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted">{step.body}</p>
-              </li>
-            )
-          })}
-        </ol>
       </Container>
     </section>
   )
