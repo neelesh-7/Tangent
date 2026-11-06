@@ -11,12 +11,12 @@ export interface NavItem {
 }
 
 const home: NavItem = { to: '/', label: 'Home', short: 'Home', icon: HomeIcon, match: (p) => p === '/' }
-const coursesItem: NavItem = {
-  to: '/courses',
-  label: 'Courses',
-  short: 'Courses',
+const unitsItem: NavItem = {
+  to: '/#units',
+  label: 'Units',
+  short: 'Units',
   icon: GridIcon,
-  match: (p) => p === '/courses' || p.startsWith('/course/'),
+  match: (p) => p.startsWith('/course/'),
 }
 const progress: NavItem = {
   to: '/progress',
@@ -28,7 +28,7 @@ const progress: NavItem = {
 const review: NavItem = { to: '/review', label: 'Review', short: 'Review', icon: TargetIcon, match: (p) => p.startsWith('/review') }
 
 /** Header nav (desktop): the logo covers Home. */
-export const HEADER_NAV: NavItem[] = [coursesItem, progress, review]
+export const HEADER_NAV: NavItem[] = [unitsItem, progress, review]
 
-/** Bottom tab bar (mobile): Home, Courses, Review, Progress. */
-export const TAB_NAV: NavItem[] = [home, coursesItem, review, progress]
+/** Bottom tab bar (mobile): Home, Units, Review, Progress. */
+export const TAB_NAV: NavItem[] = [home, unitsItem, review, progress]

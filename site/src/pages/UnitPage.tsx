@@ -1,27 +1,26 @@
 import { useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { UnitTestCard } from '../components/course/AssessmentCards'
-import { hasSkillActivity, skillStats } from '../components/course/assessmentInfo'
+import { hasSkillActivity } from '../components/course/assessmentInfo'
 import { formatClock, lessonNumber, lessonState, paths, questionCount, safeLessonStatus, unitHeading, unitLabel } from '../components/course/courseHelpers'
 import { ExtensionBadge } from '../components/course/LessonRow'
 import { LessonStatusIcon } from '../components/course/LessonStatusIcon'
 import { SkillGrid } from '../components/course/SkillGrid'
 import { SkillMastery } from '../components/course/SkillMastery'
 import { UpNextCard } from '../components/course/UpNextCard'
+import { LessonResourceLinks } from '../components/lesson/LessonResources'
 import { Container } from '../components/layout/Container'
 import { NotFoundView } from '../components/layout/NotFoundView'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
-import { LEVEL_LABEL, LEVEL_SWATCH } from '../components/progress/masteryLevels'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { cx } from '../components/ui/cx'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ArrowLeftIcon, ArrowRightIcon, ChevronRightIcon, ClockIcon, PencilIcon, PlayIcon, PrinterIcon } from '../components/ui/Icon'
 import { VisuallyHidden } from '../components/ui/VisuallyHidden'
-import { getCourse, getSkill } from '../content'
+import { getCourse } from '../content'
 import type { Course, Lesson, Unit } from '../content/types'
 import { nextStep, type NextStep } from '../lib/nextStep'
-import { skillLevel } from '../lib/progress/selectors'
 import type { ProgressState } from '../lib/progress/types'
 import { useProgress } from '../lib/progress/store'
 
@@ -52,9 +51,8 @@ function UnitView({ course, unit }: { course: Course; unit: Unit }) {
       <nav aria-label="Breadcrumb" className="text-sm">
         <ol className="flex flex-wrap items-center gap-1 text-muted">
           <li>
-            <Link to={paths.course(course)} className="inline-flex min-h-11 items-center rounded-md font-medium hover:text-ink">
-              {course.code ? `${course.code} · ` : ''}
-              {course.title}
+            <Link to={paths.units()} className="inline-flex min-h-11 items-center rounded-md font-medium hover:text-ink">
+              Units
             </Link>
           </li>
           <li aria-hidden="true">
@@ -106,8 +104,6 @@ function UnitView({ course, unit }: { course: Course; unit: Unit }) {
               ))}
             </ol>
           </section>
-
-          {ready.length > 0 ? <SkillChips unit={unit} progress={progress} /> : null}
 
           <section aria-labelledby="test-heading" className="mt-10">
             <h2 id="test-heading" className="text-2xl font-extrabold text-ink">
@@ -198,6 +194,7 @@ function LessonCard({ course, unit, lesson, progress, step }: { course: Course; 
       </div>
 
       {ready ? (
+        <>
         <div className="grid gap-px border-t border-line bg-line sm:grid-cols-2">
           <div className="bg-surface p-4 sm:px-5">
             <p className="text-xs font-bold uppercase tracking-[0.1em] text-muted">Learn</p>
@@ -240,53 +237,10 @@ function LessonCard({ course, unit, lesson, progress, step }: { course: Course; 
             )}
           </div>
         </div>
+        <LessonResourceLinks lesson={lesson} />
+        </>
       ) : null}
     </li>
-  )
-}
-
-/** "Practise a skill": 4-question practice for any one skill of the unit's recorded lessons, grouped by lesson. */
-function SkillChips({ unit, progress }: { unit: Unit; progress: ProgressState }) {
-  const stats = skillStats(progress, unit)
-  const lessons = unit.lessons.filter((l) => l.status === 'ready' && l.skills.length > 0)
-  return (
-    <section aria-labelledby="skills-chips-heading" className="mt-10">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id="skills-chips-heading" className="text-2xl font-extrabold text-ink">
-          Practise a skill
-        </h2>
-        <p className="text-sm text-muted">
-          4 questions each{hasSkillActivity(progress, unit) ? ` · ${stats.count} of ${stats.total} Proficient or higher` : ''}
-        </p>
-      </div>
-      <div className="mt-4 space-y-5">
-        {lessons.map((lesson) => (
-          <div key={lesson.id}>
-            <h3 className="font-sans text-sm font-semibold tracking-normal text-muted">
-              <span className="font-mono text-xs">{lessonNumber(unit, lesson)}</span> {lesson.title}
-            </h3>
-            <ul className="mt-2 flex flex-wrap gap-2">
-              {lesson.skills.map((id) => {
-                const level = skillLevel(progress, id)
-                const title = getSkill(id)?.title ?? id
-                return (
-                  <li key={id} className="max-w-full">
-                    <Link
-                      to={paths.skillPractice(lesson.id, id)}
-                      className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border border-line bg-surface py-1.5 pl-3 pr-4 text-sm font-semibold text-ink transition-colors hover:border-brand-400 hover:bg-brand-50 hover:text-brand-ink"
-                    >
-                      <span aria-hidden="true" className={cx('inline-block size-3.5 shrink-0 rounded-[3px]', LEVEL_SWATCH[level])} />
-                      <span className="truncate">{title}</span>
-                      <VisuallyHidden>({LEVEL_LABEL[level]})</VisuallyHidden>
-                    </Link>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-        ))}
-      </div>
-    </section>
   )
 }
 

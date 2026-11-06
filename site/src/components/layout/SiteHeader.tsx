@@ -4,11 +4,9 @@ import { AccountMenu } from '../account/AccountMenu'
 import { cx } from '../ui/cx'
 import { Logo } from '../ui/Logo'
 import { Container } from './Container'
-import { HeaderSearch } from './HeaderSearch'
 import { HEADER_NAV } from './navItems'
-import { ThemeToggle } from './ThemeToggle'
 
-/** Sticky top bar: logo, primary nav (md+), search, theme toggle and account menu. */
+/** Sticky top bar: logo, primary nav (md+) and the account menu. */
 export function SiteHeader() {
   const { pathname } = useLocation()
   return (
@@ -50,8 +48,6 @@ export function SiteHeader() {
 
         {/* min-w-0: on a narrow phone the signed-in chip truncates the username instead of pushing the page wider */}
         <div className="ml-auto flex min-w-0 items-center gap-0.5 whitespace-nowrap sm:gap-2">
-          <HeaderSearch />
-          <ThemeToggle />
           {FEATURES.accounts ? <AccountMenu /> : null}
         </div>
       </Container>

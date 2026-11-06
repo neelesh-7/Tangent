@@ -28,18 +28,13 @@ export function SiteFooter() {
         <nav aria-label="Learn">
           <h2 className={headingClass}>Learn</h2>
           <ul className="mt-3">
-            {flagship ? (
-              <li>
-                <Link className={linkClass} to={paths.course(flagship)}>
-                  {flagship.title}
+            {(flagship?.units ?? []).map((unit) => (
+              <li key={unit.id}>
+                <Link className={linkClass} to={paths.unit(flagship!, unit)}>
+                  Unit {unit.number}: {unit.title}
                 </Link>
               </li>
-            ) : null}
-            <li>
-              <Link className={linkClass} to="/courses">
-                All courses
-              </Link>
-            </li>
+            ))}
             <li>
               <Link className={linkClass} to="/review">
                 Review my mistakes
@@ -48,11 +43,6 @@ export function SiteFooter() {
             <li>
               <Link className={linkClass} to="/progress">
                 My progress
-              </Link>
-            </li>
-            <li>
-              <Link className={linkClass} to={paths.search()}>
-                Search
               </Link>
             </li>
           </ul>

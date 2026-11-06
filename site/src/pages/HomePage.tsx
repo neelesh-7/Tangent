@@ -1,8 +1,7 @@
-import { useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { ChallengeCard, ExamCard } from '../components/course/AssessmentCards'
 import { challengeInfo, examInfo } from '../components/course/assessmentInfo'
-import { CourseCard } from '../components/course/CourseCard'
 import { lessonCounts, paths, unitLabel } from '../components/course/courseHelpers'
 import { UpNextCard } from '../components/course/UpNextCard'
 import { Container } from '../components/layout/Container'
@@ -13,7 +12,6 @@ import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import {
   ArrowRightIcon,
-  CheckIcon,
   ChevronRightIcon,
   UserIcon,
 } from '../components/ui/Icon'
@@ -27,6 +25,10 @@ import { useProgress } from '../lib/progress/store'
 
 export default function HomePage() {
   useDocumentTitle(null)
+  const { hash, key } = useLocation()
+  useEffect(() => {
+    if (hash === '#units') document.getElementById('units')?.scrollIntoView({ block: 'start' })
+  }, [hash, key])
   const progress = useProgress()
   const flagship = getCourse(DEFAULT_COURSE_SLUG) ?? courses[0]
   const returning = hasCourseActivity(progress, flagship)
@@ -37,7 +39,6 @@ export default function HomePage() {
     <>
       <Hero course={flagship} progress={progress} returning={returning} step={step} />
       {returning ? <KeepGoing course={flagship} progress={progress} step={step} /> : null}
-      <CourseShelf progress={progress} />
       <CurriculumNote course={flagship} />
       {FEATURES.accounts ? <AccountStrip /> : null}
     </>
@@ -56,10 +57,7 @@ function Hero({ course, progress, returning, step }: { course: Course; progress:
       />
       <Container size="wide" className="relative grid grid-cols-[minmax(0,1fr)] items-center gap-10 pb-14 pt-10 sm:pt-14 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14 lg:pb-20 lg:pt-20">
         <div className="animate-rise">
-          <p className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/80 py-1 pl-1.5 pr-3 text-xs font-semibold text-muted shadow-card backdrop-blur">
-            Ontario Grade 12 · University prep
-          </p>
-          <h1 className="mt-5 text-[2.6rem] font-extrabold leading-[1.02] tracking-[-0.035em] text-ink sm:text-6xl xl:text-[4.25rem]">
+          <h1 className="text-[2.6rem] font-extrabold leading-[1.02] tracking-[-0.035em] text-ink sm:text-6xl xl:text-[4.25rem]">
             Grade 12 Calculus &amp; Vectors, <span className="marker">explained like your teacher would.</span>
           </h1>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted sm:text-xl">
@@ -79,13 +77,13 @@ function Hero({ course, progress, returning, step }: { course: Course; progress:
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             {step ? (
-              <Button to={paths.course(course)} size="lg" variant="secondary">
-                Course overview
+              <Button to={paths.units()} size="lg" variant="secondary">
+                All units
               </Button>
             ) : returning ? (
               <>
-                <Button to={paths.course(course)} size="lg" trailing={<ArrowRightIcon size={18} />}>
-                  Course overview
+                <Button to={paths.units()} size="lg" trailing={<ArrowRightIcon size={18} />}>
+                  All units
                 </Button>
                 <Button to="/progress" size="lg" variant="secondary">
                   My progress
@@ -93,28 +91,13 @@ function Hero({ course, progress, returning, step }: { course: Course; progress:
               </>
             ) : (
               <>
-                <Button to={paths.course(course)} size="lg" trailing={<ArrowRightIcon size={18} />}>
+                <Button to={course.units[0] ? paths.unit(course, course.units[0]) : paths.units()} size="lg" trailing={<ArrowRightIcon size={18} />}>
                   Start learning
                 </Button>
               </>
             )}
           </div>
 
-          <ul className="mt-8 grid gap-2.5 text-sm text-muted sm:grid-cols-2">
-            {[
-              'Progress saves in your browser automatically',
-              'Worked solutions for every question',
-              'Review built from your own mistakes',
-              'Works great on your phone',
-            ].map((item) => (
-              <li key={item} className="flex items-center gap-2">
-                <span className="grid size-5 shrink-0 place-items-center rounded-full bg-success-soft text-success">
-                  <CheckIcon size={13} strokeWidth={2.8} />
-                </span>
-                {item}
-              </li>
-            ))}
-          </ul>
         </div>
 
         <div className="relative animate-rise [animation-delay:120ms]">
@@ -148,36 +131,6 @@ function KeepGoing({ course, progress, step }: { course: Course; progress: Progr
 
 // ---------------------------------------------------------------------------
 
-function CourseShelf({ progress }: { progress: ProgressState }) {
-  const highSchool = courses.filter((c) => c.category === 'high-school')
-  const ready = highSchool.filter((c) => c.status === 'ready')
-  const soon = highSchool.filter((c) => c.status !== 'ready')
-  return (
-    <section aria-labelledby="courses-heading" className="border-y border-line bg-surface-2/60 py-16 sm:py-20">
-      <Container size="wide">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-sm font-bold uppercase tracking-[0.12em] text-accent-ink">Courses</p>
-            <h2 id="courses-heading" className="mt-2 text-3xl font-extrabold leading-tight text-ink sm:text-4xl">
-              Start with Calculus &amp; Vectors
-            </h2>
-          </div>
-        </div>
-        <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {ready.map((c) => (
-            <CourseCard key={c.id} course={c} progress={progress} variant="feature" className="md:col-span-2 lg:row-span-2 lg:col-span-1" />
-          ))}
-          {soon.map((c) => (
-            <CourseCard key={c.id} course={c} progress={progress} />
-          ))}
-        </div>
-      </Container>
-    </section>
-  )
-}
-
-// ---------------------------------------------------------------------------
-
 const STRANDS = [
   { letter: 'A', title: 'Rate of Change', units: 'Unit 1' },
   { letter: 'B', title: 'Derivatives and Their Applications', units: 'Units 2–5.5' },
@@ -187,7 +140,7 @@ const STRANDS = [
 function CurriculumNote({ course }: { course: Course }) {
   const counts = lessonCounts(course)
   return (
-    <section aria-labelledby="curriculum-heading" className="py-16 sm:py-20">
+    <section id="units" aria-labelledby="curriculum-heading" className="scroll-mt-20 py-16 sm:py-20">
       <Container size="wide" className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-16">
         <div>
           <p className="text-sm font-bold uppercase tracking-[0.12em] text-accent-ink">Ontario curriculum</p>
@@ -215,7 +168,7 @@ function CurriculumNote({ course }: { course: Course }) {
         <div className="rounded-[22px] border border-line bg-surface p-2 shadow-card sm:p-3">
           <div className="flex items-center justify-between px-3 pb-2 pt-2 sm:px-4">
             <h3 className="font-sans text-sm font-bold tracking-normal text-ink">
-              Course outline
+              Units
             </h3>
             <span className="text-xs font-medium text-muted">
               {course.units.length} units · {counts.total} lessons

@@ -136,6 +136,27 @@ function practiceMeta(lesson: Lesson): string {
   return [q > 0 ? `${q} questions` : null, min ? `~${min} min` : null].filter(Boolean).join(' · ') || 'Practice set'
 }
 
+/**
+ * The Up next bar under a lesson's video: always that lesson's practice (owner, Nov 6), not the
+ * course-wide next step. "Try again" with the best score once a set is finished.
+ */
+export function practiceStepFor(s: ProgressState, unit: Unit, lesson: Lesson): NextStep | null {
+  if (!lesson.practice) return null
+  const sets = finishedPracticeSets(s, lesson)
+  const top = practiceBest(sets)
+  const retry = sets.length > 0
+  return {
+    lessonId: lesson.id,
+    unitId: unit.id,
+    kind: 'practice',
+    label: `Practice · ${lesson.title}`,
+    short: 'Practice',
+    meta: retry && top !== null ? `Best ${top}% · aim for ${PRACTICE_PASS_PCT}% on a new set` : practiceMeta(lesson),
+    href: paths.practice(lesson.id),
+    action: retry ? 'Try again' : 'Start',
+  }
+}
+
 /** The pending step inside one lesson, or null when it's done. */
 function lessonStep(s: ProgressState, course: Course, unit: Unit, lesson: Lesson, isStart: boolean): NextStep | null {
   if (isLessonDone(s, lesson)) return null

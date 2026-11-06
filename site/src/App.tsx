@@ -6,8 +6,6 @@ import { RouteError } from './components/layout/RouteError'
 
 // Route → page file. Each page file is owned by one builder (see docs/ARCHITECTURE.md).
 const HomePage = lazy(() => import('./pages/HomePage'))
-const CoursesPage = lazy(() => import('./pages/CoursesPage'))
-const CoursePage = lazy(() => import('./pages/CoursePage'))
 const LessonPage = lazy(() => import('./pages/LessonPage'))
 const PracticePage = lazy(() => import('./pages/PracticePage'))
 const ReviewPage = lazy(() => import('./pages/ReviewPage'))
@@ -21,7 +19,6 @@ const ExamPage = lazy(() => import('./pages/ExamPage'))
 const ChallengePage = lazy(() => import('./pages/ChallengePage'))
 const NotesPrintPage = lazy(() => import('./pages/NotesPrintPage'))
 const UnitPrintPage = lazy(() => import('./pages/UnitPrintPage'))
-const SearchPage = lazy(() => import('./pages/SearchPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 
 /** Lesson quizzes were removed; old links go to the lesson's practice. */
@@ -43,8 +40,9 @@ const router = createBrowserRouter([
         errorElement: <RouteError />,
         children: [
           { path: '/', element: page(<HomePage />) },
-          { path: '/courses', element: page(<CoursesPage />) },
-          { path: '/course/:courseSlug', element: page(<CoursePage />) },
+          // the course and courses pages were removed (owner): old links land on the units
+          { path: '/courses', element: <Navigate to="/#units" replace /> },
+          { path: '/course/:courseSlug', element: <Navigate to="/#units" replace /> },
           { path: '/course/:courseSlug/:unitSlug', element: page(<UnitPage />) },
           { path: '/course/:courseSlug/:unitSlug/:lessonSlug', element: page(<LessonPage />) },
           { path: '/practice/:lessonId', element: page(<PracticePage />) },
@@ -52,7 +50,7 @@ const router = createBrowserRouter([
           { path: '/test/:unitId', element: page(<UnitTestPage />) },
           { path: '/exam/:courseId', element: page(<ExamPage />) },
           { path: '/challenge/:courseId', element: page(<ChallengePage />) },
-          { path: '/search', element: page(<SearchPage />) },
+          { path: '/search', element: <Navigate to="/" replace /> },
           { path: '/settings', element: page(<SettingsPage />) },
           { path: '/review', element: page(<ReviewPage />) },
           { path: '/progress', element: page(<ProgressPage />) },
