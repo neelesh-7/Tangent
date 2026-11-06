@@ -48,21 +48,23 @@ cpSync(BUILD, OUT, { recursive: true })
 // 3. Lesson media: 720p videos (from deploy/web-videos), posters and captions. No demo files.
 const media = (sub) => join(OUT, 'media', sub)
 for (const sub of ['videos', 'posters', 'captions']) mkdirSync(media(sub), { recursive: true })
-const videos = readdirSync(WEB_VIDEOS).filter((f) => f.endsWith('-720p.mp4'))
-if (videos.length === 0) throw new Error(`no web videos in ${WEB_VIDEOS}`)
-for (const f of videos) cpSync(join(WEB_VIDEOS, f), join(media('videos'), f))
+// Only the 720p files that this build's lessons point at: deploy/web-videos may also hold
+// renders of lessons that aren't committed (published) yet, and those must not go public.
+const lessonDir = join(SITE, 'src', 'content', 'mcv4u', 'lessons')
+const lessonFiles = readdirSync(lessonDir).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
+const videos = new Map() // file name -> the lesson file that needs it
+for (const file of lessonFiles) {
+  const src = readFileSync(join(lessonDir, file), 'utf8')
+  for (const m of src.matchAll(/srcSd:\s*'\/media\/videos\/([^']+)'/g)) videos.set(m[1], file)
+}
+if (videos.size === 0) throw new Error('no lesson points at a 720p video')
+for (const [name, file] of videos) {
+  if (!existsSync(join(WEB_VIDEOS, name))) throw new Error(`missing ${name} (needed by ${file}) — put it in ${WEB_VIDEOS}`)
+  cpSync(join(WEB_VIDEOS, name), join(media('videos'), name))
+}
 for (const [sub, ext] of [['posters', '.jpg'], ['captions', '.vtt']]) {
   for (const f of readdirSync(join(SITE, 'media', sub))) {
     if (f.endsWith(ext) && !f.startsWith('demo')) cpSync(join(SITE, 'media', sub, f), join(media(sub), f))
-  }
-}
-
-// Every lesson video the content points at must be there.
-const lessonFiles = readdirSync(join(SITE, 'src', 'content', 'mcv4u', 'lessons')).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
-for (const file of lessonFiles) {
-  const src = readFileSync(join(SITE, 'src', 'content', 'mcv4u', 'lessons', file), 'utf8')
-  for (const m of src.matchAll(/srcSd:\s*'\/media\/videos\/([^']+)'/g)) {
-    if (!existsSync(join(media('videos'), m[1]))) throw new Error(`missing ${m[1]} (needed by ${file}) — put it in ${WEB_VIDEOS}`)
   }
 }
 
@@ -106,6 +108,7 @@ if (push) {
     const message = `Deploy ${new Date().toISOString()}`
     run('git', ['-c', `user.name=${user}`, '-c', `user.email=${id}+${user}@users.noreply.github.com`, 'commit', '-q', '-m', message], { cwd: OUT })
   }
-  git('push', '-f', remote, 'main')
+  // a batch of new lesson videos is a few hundred MB: a bigger HTTP buffer avoids RPC/408 failures
+  git('-c', 'http.postBuffer=524288000', 'push', '-f', remote, 'main')
   console.log(`\nPushed to ${remote}\nSite: https://${repo}/`)
 }
