@@ -1,0 +1,73 @@
+{
+ "clip_id": "IMG_7721_826MB",
+ "lesson": "related-rates-cones",
+ "summary": "First of five IMG_7721 parts (7:17), all with the same creation time (2026-11-05 11:45:29), so the order comes from content: 826MB (setup and scenario 1 to dr/dt = (1/3) dh/dt) → 107MB (scenario 1 continues) → 8MB (pickup: 'dh/dt will equal 1 over pi') → 234MB (scenario 2) → 153MB (wrap-up). Problem (pre-written): 'A Conical Tank is 9m Deep with a radius of 3m at the top. Water enters at 4 m²/min. How fast is the depth when the water is 6m deep?' The board (and his speech, four times in this lesson) says m²/min: it is a volume rate, m³/min (callouts each time). The question also lacks 'changing' (callout). He underlines the givens (conical, 9 m, radius 3 m, 4 'm²'/min, and 6 m as the depth to substitute) and the unknown (the whole question). Relationship V = (1/3)πr²h (1); two ways to solve it: the regular way first (differentiate, as in the last two questions), then the way many classes and textbooks teach (substitute first). Way 1: dV/dt = (1/3)π(d(r²)/dt · h + r² dh/dt) = (1/3)π(2rh dr/dt + r² dh/dt) (2), product rule, constant factor. Knowns in (2): dV/dt = 4 and h = 6 (not 9); unknowns r and dr/dt. Draws the cone: 3 m radius at 9 m deep, so r = h/3; because the cone is straight (not jagged) the ratio holds at every depth; substitutes r = h/3 into (2); then argues the rates have the same ratio: dr/dt = (1/3) dh/dt. Verbal slips: 'four meters squared per minute' (7.48, 47.91, 226.16; callouts), 'the velocity, volume of the cone' (self-corrected, kept), 'three meters deep' for the 3 m radius (callout), 'we have changed dr to h' (means r → h/3; callout), Whisper's 'code' for cone and a hallucinated 'you.' at 52.87 (captions fixed). False start 'so continue on what we' cut. Opener 'Now on to our third and final example.' trimmed so the lesson stands alone.",
+ "board_at_start": "Problem statement only.",
+ "board_at_end": "① V = (1/3)πr²h; dV/dt = (1/3)π(d(r²)/dt · h + r² dh/dt); ② dV/dt = (1/3)π(2rh dr/dt + r² dh/dt) (r, h, dr/dt underlined red; dh/dt circled blue); = (1/3)π(2(h/3)(h) dr/dt + (h/3)² dh/dt); cone sketch with 3m, 9m, 6 and 'r = (1/3)h'; 'dr/dt = (1/3) dh/dt' at the top.",
+ "teaching_segments": [
+  {"start": 3.10, "end": 22.8, "label": "Reads the problem; 'let's do our same process'"},
+  {"start": 23.26, "end": 81.0, "label": "Givens and the unknown; 6 m is the depth to substitute"},
+  {"start": 82.07, "end": 112.5, "label": "The relationship V = (1/3)πr²h; two variables"},
+  {"start": 112.87, "end": 143.0, "label": "Two ways to solve it; the regular way first"},
+  {"start": 145.36, "end": 210.0, "label": "Way 1: product rule; constant factor; equation (2)"},
+  {"start": 210.56, "end": 297.0, "label": "What we have (dV/dt, h = 6) and need (r, dr/dt)"},
+  {"start": 298.28, "end": 401.0, "label": "Draw it: r = h/3 because the cone is straight; substitute"},
+  {"start": 401.51, "end": 435.96, "label": "The rates keep the ratio: dr/dt = (1/3) dh/dt"}
+ ],
+ "cuts": [
+  {"start": 0.0, "end": 3.04, "reason": "transition", "confidence": "high", "detail": "'Now on to our third and final example.' (1.64-3.01) trimmed so the lesson stands alone; IN in the silence 3.02-3.09 (10 ms levels below -56 dB)."},
+  {"start": 143.5, "end": 145.25, "reason": "flub", "confidence": "high", "detail": "False start 'so continue on what we' (143.72-145.04) -> '...that second approach. | To continue on this formula...'. Edges in the silence 143.0-143.72 and the quiet 145.06-145.36. He shifts position slightly."},
+  {"start": 436.3, "end": 437.28, "reason": "post-roll", "confidence": "high", "detail": "After 'dh over dt.' (ends ~435.96); the next part (107MB) continues."}
+ ],
+ "speedups": [],
+ "examples": [
+  {
+   "title": "Conical tank: dh/dt when the water is 6 m deep (way 1 starts here)",
+   "start": 3.10,
+   "end": 435.96,
+   "problem_latex": "H = 9,\\ R = 3,\\ \\frac{dV}{dt} = 4\\text{ m}^{3}/\\text{min},\\ h = 6;\\ \\text{find } \\frac{dh}{dt}",
+   "final_answer_latex": "\\frac{dh}{dt} = \\frac{1}{\\pi}\\text{ m/min}",
+   "method_steps": [
+    {"t": 23.26, "action": "Underline the givens and the unknown.", "latex": ""},
+    {"t": 82.07, "action": "Cone volume.", "latex": "V = \\frac{1}{3}\\pi r^{2}h \\quad (1)"},
+    {"t": 145.36, "action": "Differentiate with respect to time; product rule on r²h.", "latex": "\\frac{dV}{dt} = \\frac{1}{3}\\pi\\left(2rh\\frac{dr}{dt} + r^{2}\\frac{dh}{dt}\\right) \\quad (2)"},
+    {"t": 210.56, "action": "Known: dV/dt = 4, h = 6. Unknown: r, dr/dt.", "latex": ""},
+    {"t": 344.82, "action": "From the drawing: r = h/3 at every depth (straight cone).", "latex": "r = \\frac{1}{3}h"},
+    {"t": 360.06, "action": "Substitute r = h/3 into (2).", "latex": "\\frac{1}{3}\\pi\\left(2\\left(\\frac{h}{3}\\right)h\\frac{dr}{dt} + \\left(\\frac{h}{3}\\right)^{2}\\frac{dh}{dt}\\right)"},
+    {"t": 401.51, "action": "The rates keep the same ratio.", "latex": "\\frac{dr}{dt} = \\frac{1}{3}\\frac{dh}{dt}"}
+   ],
+   "board_errors": "Board says '4 m²/min' (should be m³/min; correction callouts every time it is said or shown). The question on the board lacks 'changing'. All maths correct (SymPy: V = (π/27)h³, dV/dt = (π/9)h² dh/dt, dh/dt = 1/π at h = 6, dV/dt = 4).",
+   "verified_against_board": true
+  }
+ ],
+ "concepts": [
+  {"t": 67.51, "idea": "The whole question is the unknown, including the condition (6 m deep); the 6 is a given to substitute."},
+  {"t": 112.87, "idea": "Two ways: differentiate first (regular, as before) or substitute the relationship first (as many classes and textbooks teach)."},
+  {"t": 170.43, "idea": "Two changing variables in a product need the product rule; constant factors stay in front."},
+  {"t": 239.0, "idea": "Plug in 6, not 9: we care about the water at 6 m, not the full tank."},
+  {"t": 344.82, "idea": "r = h/3 from the full cone (3 m radius at 9 m deep)."},
+  {"t": 349.55, "idea": "A straight (not jagged) cone keeps r/h the same at every depth."},
+  {"t": 401.51, "idea": "The rates keep the same ratio: dr/dt = (1/3) dh/dt."}
+ ],
+ "references_to_missing_content": [
+  "'just like our last two questions' / 'the last two questions': parts 1 and 2 (on the site); kept."
+ ],
+ "reshoot_notes": [
+  "'4 meters squared per minute' (said four times, and on the board twice) should be cubic metres per minute; the site shows a correction each time. Fixing the board and two pickup lines would remove six pop-ups.",
+  "The question should read 'How fast is the depth changing when the water is 6 m deep?'.",
+  "~4:19: 'which is three meters deep' should be 'a radius of three metres' (callout).",
+  "~6:30: 'we have changed dr to h' means r was replaced by h/3 (callout).",
+  "The class proves r = h/3 with similar triangles (an AA~ statement); a 20-second version would connect the video to the test layout.",
+  "He stands in front of equation (2) for long stretches (5:20-7:15); stand to the side of the line being discussed."
+ ],
+ "chapter_marks": [
+  {"t": 3.04, "title": "Example: water filling a conical tank"},
+  {"t": 23.26, "title": "Underline the givens and the unknown"},
+  {"t": 82.07, "title": "The relationship: V = ⅓πr²h"},
+  {"t": 145.25, "title": "Way 1: differentiate first (product rule)"},
+  {"t": 210.56, "title": "What we have and what we need"},
+  {"t": 298.28, "title": "Draw it: r = h/3"},
+  {"t": 401.51, "title": "dr/dt = (1/3) dh/dt"}
+ ],
+ "best_poster_t": null
+}

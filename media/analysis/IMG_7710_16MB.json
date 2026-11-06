@@ -1,0 +1,23 @@
+{
+ "clip_id": "IMG_7710_16MB",
+ "lesson": "related-rates-spheres",
+ "summary": "One clean 9.8 s take of the related-rates intro, recorded before IMG_7713 (creation time 16:12 vs 16:56 the same day). Board: 'Related Rates in Calculus'. He says 'Bismillah, alhamdulillah, wassalatu wassalamu ala rasulullah. Hello calculus students. Today we're going to be solving related rates with calculus. Let's get right into our examples.' Speech 0.34-8.86 s; a loud stop-recording noise at 9.50 s. Used only at the start of part 1 (the balloon), as the brief asks. No slips. Whisper times 'Bismillah' from 0.00 (stretched); the audio starts at 0.34.",
+ "board_at_start": "Title only: 'Related Rates in Calculus'.",
+ "board_at_end": "Unchanged.",
+ "teaching_segments": [
+  {"start": 0.34, "end": 8.86, "label": "Greeting and 'Today we're going to be solving related rates with calculus. Let's get right into our examples.'"}
+ ],
+ "cuts": [
+  {"start": 0.0, "end": 0.15, "reason": "pre-roll", "confidence": "high", "detail": "Silence before 'Bismillah' (audio onset 0.34)."},
+  {"start": 9.15, "end": 9.83, "reason": "post-roll", "confidence": "high", "detail": "After 'examples.' (ends 8.86); the loud stop-recording noise starts at 9.50."}
+ ],
+ "speedups": [],
+ "examples": [],
+ "concepts": [],
+ "references_to_missing_content": [
+  "'Let's get right into our examples' (plural): the three examples are now three lessons; harmless."
+ ],
+ "reshoot_notes": [],
+ "chapter_marks": [{"t": 0.15, "title": "Intro"}],
+ "best_poster_t": null
+}

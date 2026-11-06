@@ -1,0 +1,82 @@
+{
+ "clip_id": "IMG_7716_1431MB",
+ "lesson": "related-rates-cartesian",
+ "summary": "One continuous 12:37 take of the second related-rates example. Problem (pre-written): 'Car A Leaves an intersection heading South at 20 km/h. 1 hour Later, Car B Leaves The Same intersection heading east at 30 km/h. How fast is The distance between Them Changing 2 hours After Car A Leaves?'. He calls it 'the same systematic process': knowns and unknowns, an equation that models the relationship, then plug the knowns into that equation and its derivative. Givens underlined (south 20 km/h; east 30 km/h; 'one hour later', which relates A and B); the unknown is the whole question including '2 hours after car A leaves'. The equation is hidden, so he draws it: velocity arrows from the same point; joining them would work if they left together, but B leaves an hour later, so he compares distances: a = 20 km/h × 2 h = 40 km, b = 30 km/h × 1 h = 30 km; a second diagram with 40, 30 and c; a² + b² = c² (1); differentiate every term with respect to time (Leibniz, chain rule): 2a da/dt + 2b db/dt = 2c dc/dt (2); know a, b and both rates; need c and dc/dt; c = √(40² + 30²) = √(1600 + 900) = √2500 = 50 km; plug in: 2(40 km)(20 km/h) + 2(30 km)(30 km/h) = 2(50 km) dc/dt; dc/dt = (1600 km²/h + 1800 km²/h)/100 km = 34 km/h (SymPy: correct). Recap, then the tip that these problems end up as a triangle with the Pythagorean theorem. He uses positive distances and speeds (no signed Cartesian positions). Slips: 'the derivative of the distance is time' (callout); 'd of a squared over t over dt' (caption); 'plus or equals, sorry, equals, not plus' with the board's '+' struck to '=' (cut); 'C will then equal 160 plus 1,600 plus 900' (the '160 plus' cut; first IN at 528.95 kept '...ty plus', caught by the rendered transcript, moved to 531.15); 'that'll be 15, which would be 50' (mumbled; key-step callout and bracketed caption); 'kilometers per hour squared' for km²/h (callout); '40 kilometers per, just kilometers, sorry, not kilometers per hour' (kept: it teaches the unit). Opens with 'On to our next example now' and ends 'thank you and on to our third and final question'; both trimmed so the lesson stands alone.",
+ "board_at_start": "Problem statement only.",
+ "board_at_end": "Left: diagram 1 (A down 20 km/h, B right 30 km/h, hypotenuse); a = 20 km/h · 2h = 40 km; b = 30 km/h · 1h = 30 km; diagram 2 (40 = a, 30 = b, c). Right: a² + b² = c² → c = √(a² + b²) = √(40² + 30²) = √(1600 + 900) = √2500 = 50 km; d(a²)/dt + d(b²)/dt [struck +] = d(c²)/dt; 2a da/dt + 2b db/dt = 2c dc/dt; 2(40km)(20 km/h) + 2(30km)(30 km/h) = 2(50km) dc/dt; dc/dt = (1600 km²/h + 1800 km²/h)/100 km → dc/dt = 34 km/h. Fully visible at 665 s (he stands at the right edge).",
+ "teaching_segments": [
+  {"start": 3.12, "end": 20.2, "label": "Reads the problem"},
+  {"start": 20.72, "end": 47.0, "label": "The same systematic process (three steps)"},
+  {"start": 47.54, "end": 167.3, "label": "Givens and the unknown, sentence by sentence; 'one hour later' relates A and B"},
+  {"start": 168.8, "end": 286.0, "label": "The equation is hidden: draw it; joining the arrows only works if they leave together"},
+  {"start": 286.37, "end": 373.5, "label": "Distances from rate × time: a = 40 km, b = 30 km"},
+  {"start": 373.92, "end": 405.0, "label": "Pythagoras a² + b² = c²"},
+  {"start": 405.45, "end": 472.0, "label": "Differentiate with respect to time: 2a da/dt + 2b db/dt = 2c dc/dt"},
+  {"start": 472.38, "end": 542.0, "label": "What we know and need; c = 50 km"},
+  {"start": 542.61, "end": 670.0, "label": "Plug in and solve: dc/dt = 34 km/h, units"},
+  {"start": 670.8, "end": 753.3, "label": "Recap; 'always a triangle'; 'thank you'"}
+ ],
+ "cuts": [
+  {"start": 0.0, "end": 3.0, "reason": "transition", "confidence": "high", "detail": "'On to our next example now.' (1.26-2.88) refers to the previous example; trimmed so the lesson stands alone. IN in the quiet 2.88-3.12."},
+  {"start": 438.9, "end": 443.1, "reason": "flub", "confidence": "high", "detail": "'plus or equals, sorry, equals, not plus,' (439.5-442.2); edges in silences 438.38-439.46 and 442.2-443.26. He is writing at d(b²)/dt on both sides; the struck '+' appears already corrected."},
+  {"start": 524.85, "end": 531.15, "reason": "flub", "confidence": "high", "detail": "'160 plus' (526.56-527.36 'one...', 528.9-530.22 '...ty plus'; each group re-transcribed on its own) -> 'So C will then equal | 1,600 plus 900.' IN in the silence 530.3-531.3. The first IN (528.95) kept '...ty plus'; verify_cuts --rendered caught it."},
+  {"start": 753.33, "end": 756.66, "reason": "transition", "confidence": "high", "detail": "'and on to our third and final question' (753.34-754.94) trimmed so the lesson stands alone. OUT in the 10 ms dip between 'you' and 'and' (753.32-753.33, -52 dB)."}
+ ],
+ "speedups": [],
+ "examples": [
+  {
+   "title": "Two cars leaving an intersection an hour apart",
+   "start": 3.12,
+   "end": 667.2,
+   "problem_latex": "\\frac{da}{dt} = 20,\\ \\frac{db}{dt} = 30\\text{ km/h},\\ \\text{B leaves 1 h later};\\ \\frac{dc}{dt} \\text{ at } t = 2\\text{ h}",
+   "final_answer_latex": "\\frac{dc}{dt} = 34\\text{ km/h}",
+   "method_steps": [
+    {"t": 47.54, "action": "Underline givens (directions and speeds, 'one hour later') and the unknown (the whole question).", "latex": ""},
+    {"t": 168.8, "action": "Draw it; joining the arrows only works if they leave together.", "latex": ""},
+    {"t": 286.37, "action": "Distances from rate × time.", "latex": "a = 20 \\times 2 = 40\\text{ km},\\ b = 30 \\times 1 = 30\\text{ km}"},
+    {"t": 373.92, "action": "Pythagoras.", "latex": "a^{2} + b^{2} = c^{2}"},
+    {"t": 405.45, "action": "Differentiate with respect to time (Leibniz, chain rule).", "latex": "2a\\frac{da}{dt} + 2b\\frac{db}{dt} = 2c\\frac{dc}{dt}"},
+    {"t": 498.21, "action": "Find c from Pythagoras.", "latex": "c = \\sqrt{40^{2} + 30^{2}} = 50"},
+    {"t": 553.42, "action": "Plug in.", "latex": "2(40)(20) + 2(30)(30) = 2(50)\\frac{dc}{dt}"},
+    {"t": 588.99, "action": "Solve with units.", "latex": "\\frac{dc}{dt} = \\frac{1600 + 1800}{100} = 34\\text{ km/h}"}
+   ],
+   "board_errors": "All correct (SymPy: c(t) = √((20t)² + (30(t−1))²), c′(2) = 34). Board slip fixed on the board: '+' struck and rewritten '=' in d(a²)/dt + d(b²)/dt = d(c²)/dt. Verbal: 'derivative of the distance is time' (should be: with respect to time, the rate); 'over t over dt'; '160 plus'; '15' for √2500; 'kilometers per hour squared' for km²/h.",
+   "verified_against_board": true
+  }
+ ],
+ "concepts": [
+  {"t": 20.72, "idea": "Same systematic process: knowns/unknowns, an equation that models them, plug into the equation and its derivative."},
+  {"t": 115.0, "idea": "A number that links the objects ('one hour later') is a given."},
+  {"t": 168.8, "idea": "When the equation is hidden, draw the components."},
+  {"t": 256.68, "idea": "If they left together, joining the speed arrows would give the rate of c; with a later start it doesn't."},
+  {"t": 297.73, "idea": "Distance = rate × time, each with its own time."},
+  {"t": 405.45, "idea": "Differentiate every term of a² + b² = c² with respect to time."},
+  {"t": 498.21, "idea": "Find the missing distance c from Pythagoras before plugging in."},
+  {"t": 609.69, "idea": "Units: km × km/h = km²/h; divide by km for km/h."},
+  {"t": 735.05, "idea": "These usually end up as a triangle and the Pythagorean theorem."}
+ ],
+ "references_to_missing_content": [
+  "20.72 'a little bit longer than our last question': refers to the balloon (part 1, on the site); kept.",
+  "449.74 'just like we did for our last one ... surface area equals 4 pi r squared': part 1; kept."
+ ],
+ "reshoot_notes": [
+  "~6:53: 'the derivative of the distance is time' should be 'the derivative of the distance with respect to time is how fast it changes' (callout covers it).",
+  "~8:42-9:00: 'C will then equal 160 plus 1,600 plus 900 ... that'll be 15, which would be 50' is garbled (cut and covered by a typeset callout); a clean 'root of 1600 plus 900, root 2500, which is 50' would help.",
+  "~10:07: 'kilometers per hour squared' should be 'kilometers squared per hour' (callout).",
+  "He stands in front of the left diagram and the a, b lines for long stretches (5:15-6:10, 7:00-9:30); stand beside the working.",
+  "The class's tests ask for 'let' statements and a labelled diagram on two-object problems, and use signed positions (south negative); a 20-second note on that would connect the video to the test layout.",
+  "No ladder example was recorded; the handout's Day 5 has one (practice includes ladders)."
+ ],
+ "chapter_marks": [
+  {"t": 3.0, "title": "Example: two cars leave an intersection"},
+  {"t": 20.72, "title": "The same systematic process"},
+  {"t": 47.54, "title": "Underline the givens and the unknown"},
+  {"t": 168.8, "title": "Find the relationship: draw it"},
+  {"t": 286.37, "title": "Distances: rate × time"},
+  {"t": 373.92, "title": "Pythagoras, then differentiate"},
+  {"t": 472.38, "title": "Find c first"},
+  {"t": 542.61, "title": "Plug in and solve for dc/dt"},
+  {"t": 670.8, "title": "Recap"}
+ ],
+ "best_poster_t": 665.0
+}

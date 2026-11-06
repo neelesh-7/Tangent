@@ -1,0 +1,25 @@
+{
+ "clip_id": "IMG_7721_107MB",
+ "lesson": "related-rates-cones",
+ "summary": "Part 2 of IMG_7721 (57.7 s): scenario 1 continues. 'Using this, we can plug the same thing into our equation down here': with dr/dt = (1/3) dh/dt, dV/dt = (1/3)π(2(h²/3)((1/3) dh/dt) + (h²/9) dh/dt) (board; correct). He says '2 times h over 3 squared times 1 over 3' but the board has 2(h²/3)(1/3 dh/dt) (correction callout). Then he skips the algebra: 'because I want to leave some space for the second scenario you guys can figure out how to move this all on your own and then I'm pretty sure dh over dt will be equal to' (key-step callout shows (1/3)π(2h²/9 + h²/9) dh/dt = (π/9)h² dh/dt and 4 = 4π dh/dt). His first ending 'will be equal to' (55.16-56.82) is replaced by the 8MB pickup. Writing pauses 21.2-23.7 and 30.0-32.1 kept.",
+ "board_at_start": "As at the end of 826MB.",
+ "board_at_end": "Adds: dV/dt = (1/3)π(2(h²/3)((1/3) dh/dt) + (h²/9) dh/dt); he starts writing 'dh/dt' by the cone.",
+ "teaching_segments": [
+  {"start": 0.40, "end": 30.0, "label": "Substitute dr/dt = (1/3) dh/dt into the line"},
+  {"start": 31.64, "end": 55.16, "label": "'this all equals dV/dt'; leaves the algebra to the viewer"}
+ ],
+ "cuts": [
+  {"start": 0.0, "end": 0.25, "reason": "pre-roll", "confidence": "high", "detail": "Speech starts 0.40."},
+  {"start": 55.1, "end": 57.7, "reason": "retake", "confidence": "high", "detail": "'will be equal to' (55.16-56.82) is redone in the 8MB pickup ('will equal 1 over pi, and that is our final answer'). OUT in the quiet 55.04-55.16 after 'dh over dt'."}
+ ],
+ "speedups": [],
+ "examples": [],
+ "concepts": [{"t": 0.4, "idea": "Substitute both r = h/3 and dr/dt = (1/3) dh/dt, then collect the h² terms."}],
+ "references_to_missing_content": [],
+ "reshoot_notes": [
+  "He skips the algebra from the substituted line to dh/dt = 1/π ('you guys can figure out how to move this all on your own'); a 20-second insert showing (1/3)π(2h²/9 + h²/9) = (π/9)h², then 4 = 4π dh/dt, would replace the typeset pop-up.",
+  "'h over 3 squared' is said for h²/3 (the board is right)."
+ ],
+ "chapter_marks": [{"t": 0.25, "title": "Substitute and solve: dh/dt = 1/π"}],
+ "best_poster_t": null
+}

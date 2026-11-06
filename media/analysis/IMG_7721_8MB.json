@@ -1,0 +1,19 @@
+{
+ "clip_id": "IMG_7721_8MB",
+ "lesson": "related-rates-cones",
+ "summary": "Part 3 of IMG_7721 (4.5 s): a pickup of the end of scenario 1. It starts mid-word ('...ver dt'), then 'will equal 1 over pi, and that is our final answer.' while he writes dh/dt = 1/π by the cone (units m/min added later, in 234MB). Joined after 107MB's '...I'm pretty sure dh over dt' (IN in the silence 0.32-0.42). The answer 1/π m/min is correct (SymPy). Whisper misreads the first words as '1 over dt' (caption fixed to 'dh over dt will equal').",
+ "board_at_start": "As at the end of 107MB, with 'dh/dt =' started by the cone.",
+ "board_at_end": "dh/dt = 1/π.",
+ "teaching_segments": [{"start": 0.43, "end": 4.32, "label": "'will equal 1 over pi, and that is our final answer'"}],
+ "cuts": [
+  {"start": 0.0, "end": 0.36, "reason": "clipped-start", "confidence": "high", "detail": "The clip starts mid-word ('...ver dt'); 107MB already says 'dh over dt'."},
+  {"start": 4.4, "end": 4.47, "reason": "post-roll", "confidence": "high", "detail": "After 'answer.'"}
+ ],
+ "speedups": [],
+ "examples": [],
+ "concepts": [],
+ "references_to_missing_content": [],
+ "reshoot_notes": [],
+ "chapter_marks": [],
+ "best_poster_t": null
+}

@@ -1,0 +1,81 @@
+{
+ "clip_id": "IMG_7713_1159MB",
+ "lesson": "related-rates-spheres",
+ "summary": "One continuous 10:14 take of the first related-rates example and his general method. Problem (pre-written, top of the board): 'A balloon's radius (Spherical) grows at 0.5 cm/s. Find The Rate of change of the Surface Area when SA = 100π cm²'. He opens with an anecdote (related rates was not his favourite unit because word problems looked scary; once understood they have fewer steps, and the only big step is working out what to use, from the givens and unknowns; kept, 32 s). Method: underline givens in black (spherical, 0.5 cm/s, SA = 100π cm²) and the unknown in blue (the rate of change of the surface area); the shape gives the equation, SA = 4πr² (1), and the units (cm²) hint that r is squared; memorise the formulas; differentiate with respect to time: d(SA)/dt = 4π d(r²)/dt (4π is a constant), chain rule in Leibniz form 4π d(r²)/dr · dr/dt = 4π(2r) dr/dt = 8πr dr/dt (2); circle what we have and need; r is the only variable left, so solve r in (1): 100π = 4πr², r² = 100π/4π = 25, r = √25 (he never writes 5; adds 'cm' at the end); plug into (2): 8π(√25)(0.5) = 20π, written as 62.831 cm²/s (calculator); units cm × cm/s = cm²/s. Final answer 20π cm²/s is correct (SymPy). Slips: 62.831 truncates 20π = 62.8318 (62.832 to 3 dp; callout); verbal false starts 'and now because we have to do something' (cut), 'Here, the 4 pi is not,' (cut), '4 equals, oh sorry, SA equals,' with '4 =' written and erased (cut); 'dot or times' (kept). He refers to 'the very first intuition video' (not on the site; cut). He never mentions the negative root. No dead air longer than ~4.5 s (writing pauses, kept).",
+ "board_at_start": "Problem statement only, written across the top.",
+ "board_at_end": "Left: '→ (SA) = 4πr² ①' (SA circled, r underlined red); d(SA)/dt = 4π d(r²)/dt; d(SA)/dt = 4π d(r²)/dr · dr/dt; (d(SA)/dt circled blue) = 4π(2r)·dr/dt = 8πr (dr/dt circled) ②. Middle: 'Solve r in ①': SA = 4πr², 100π = 4πr², r² = 100π/4π, r² = 25, r = √25 cm. Right: 'Solve dSA/dt in ②': dSA/dt = 8πr^(cm) dr/dt^(cm/s) = 8π(√25)(0.5) = 20π = 62.831 cm²/s, with a side line cm · cm/s = cm²/s. The givens are underlined black, the unknown blue. Fully visible at 596 s (he stands at the right edge).",
+ "teaching_segments": [
+  {"start": 1.42, "end": 13.84, "label": "Reads the problem"},
+  {"start": 15.88, "end": 47.7, "label": "Anecdote: word problems looked scary; fewer steps once understood; the one big step is what to use"},
+  {"start": 48.22, "end": 139.18, "label": "Givens and unknowns, sentence by sentence; underline black (givens) and blue (unknown)"},
+  {"start": 142.46, "end": 193.4, "label": "The relationship: sphere surface area SA = 4πr²; memorise formulas; units hint (cm² → r squared)"},
+  {"start": 193.74, "end": 246.0, "label": "Differentiate with respect to time: d(SA)/dt = 4π d(r²)/dt; 4π is a constant"},
+  {"start": 249.46, "end": 345.0, "label": "Chain rule in Leibniz form and the power rule: 8πr dr/dt (2)"},
+  {"start": 346.17, "end": 428.65, "label": "What we have / what we need; r is left in both equations; label equations 1 and 2"},
+  {"start": 429.51, "end": 475.0, "label": "Solve r in equation 1: r = √25"},
+  {"start": 476.26, "end": 556.5, "label": "Plug r and dr/dt into equation 2 (calculator): 20π"},
+  {"start": 557.6, "end": 612.9, "label": "Decimal 62.831 and the units cm²/s; sign-off 'Thank you, and see you in the next example.'"}
+ ],
+ "cuts": [
+  {"start": 0.0, "end": 1.2, "reason": "pre-roll", "confidence": "high", "detail": "Speech starts 1.42 (audio); Whisper says 1.04."},
+  {"start": 139.6, "end": 142.36, "reason": "flub", "confidence": "high", "detail": "False start 'and now because we have to do something' (140.52-142.24). Edges in the silence 139.2-140.5 and the quiet 142.26-142.44. He is standing; small jump."},
+  {"start": 212.45, "end": 227.0, "reason": "reference-to-missing-content", "confidence": "high", "detail": "'And I highlighted this on the very first intuition video we made when we were talking about our first unit, at the derivative, we mentioned about how we view the derivative as tiny steps in time.' (213.63-226.38). No such video on the site. Edges in silences 212.1-213.5 and 226.4-227.2. Board unchanged across the cut (SA = 4πr² only)."},
+  {"start": 246.95, "end": 249.3, "reason": "flub", "confidence": "high", "detail": "'Here, the 4 pi is not,' (247.06-248.92) -> '...over dt. | We don't have to worry about putting a dt under the 4 pi...'. OUT late in the silence 245.4-247.04 so the d(r²)/dt line is finished."},
+  {"start": 442.1, "end": 446.18, "reason": "flub", "confidence": "high", "detail": "'4 equals, oh sorry, SA equals,' (442.22-446.14). He wrote '4 =' and erased it inside the cut, so the board matches on both sides (checked with frames at 441.5, 443.5, 445.5, 446.3)."},
+  {"start": 613.2, "end": 613.63, "reason": "post-roll", "confidence": "high", "detail": "After 'example.' (ends ~612.9)."}
+ ],
+ "speedups": [],
+ "examples": [
+  {
+   "title": "Balloon: rate of change of the surface area",
+   "start": 1.42,
+   "end": 612.9,
+   "problem_latex": "\\frac{dr}{dt} = 0.5\\text{ cm/s},\\ SA = 100\\pi\\text{ cm}^{2};\\ \\text{find } \\frac{d(SA)}{dt}",
+   "final_answer_latex": "\\frac{d(SA)}{dt} = 20\\pi \\approx 62.83\\text{ cm}^{2}/\\text{s}",
+   "method_steps": [
+    {"t": 48.22, "action": "Identify the givens (black) and the unknown (blue): spherical, 0.5 cm/s, SA = 100π cm² | the rate of change of the surface area.", "latex": "\\text{Given: } \\frac{dr}{dt} = 0.5,\\ SA = 100\\pi \\quad \\text{Find: } \\frac{d(SA)}{dt}"},
+    {"t": 142.46, "action": "The sphere's surface-area equation; units hint that r is squared.", "latex": "SA = 4\\pi r^{2} \\quad (1)"},
+    {"t": 193.74, "action": "Differentiate with respect to time; 4π is a constant factor.", "latex": "\\frac{d(SA)}{dt} = 4\\pi\\frac{d(r^{2})}{dt}"},
+    {"t": 263.14, "action": "Chain rule in Leibniz notation, then the power rule.", "latex": "\\frac{d(SA)}{dt} = 4\\pi\\frac{d(r^{2})}{dr}\\cdot\\frac{dr}{dt} = 4\\pi(2r)\\frac{dr}{dt} = 8\\pi r\\frac{dr}{dt} \\quad (2)"},
+    {"t": 346.17, "action": "Circle what we have and need; r is the only variable left in both equations.", "latex": ""},
+    {"t": 429.51, "action": "Solve for r in equation (1).", "latex": "100\\pi = 4\\pi r^{2} \\Rightarrow r^{2} = 25 \\Rightarrow r = \\sqrt{25}"},
+    {"t": 476.26, "action": "Plug r and dr/dt into equation (2).", "latex": "\\frac{d(SA)}{dt} = 8\\pi(\\sqrt{25})(0.5) = 20\\pi"},
+    {"t": 557.6, "action": "Decimal and units: cm × cm/s = cm²/s.", "latex": "= 62.831\\text{ cm}^{2}/\\text{s}"}
+   ],
+   "board_errors": "Final answer 20π correct (SymPy: r = 5, 8π(5)(0.5) = 20π). The decimal 62.831 is truncated, not rounded (20π = 62.83185…; 62.832 to 3 dp): correction callout at 552-564 s. He never simplifies √25 to 5 on the board (fine). No other board slips.",
+   "verified_against_board": true
+  }
+ ],
+ "concepts": [
+  {"t": 32.5, "idea": "Related-rates problems have fewer steps than they look; the one big step is working out what to use, from the givens and unknowns."},
+  {"t": 83.0, "idea": "The shape (spherical) is a given: it tells you which shape's equations to use."},
+  {"t": 125.0, "idea": "Underline the whole unknown: the rate of change of what? Of the surface area."},
+  {"t": 155.72, "idea": "Memorise the surface-area and volume formulas for the test."},
+  {"t": 163.84, "idea": "Units hint at powers: an area in cm² with r in cm means r is squared."},
+  {"t": 193.74, "idea": "The rate-of-change equation is the derivative with respect to time."},
+  {"t": 249.46, "idea": "A constant factor (4π) stays in front; no dt under it."},
+  {"t": 263.14, "idea": "Chain rule in Leibniz form: d(r²)/dt = d(r²)/dr · dr/dt (the dr's 'cancel' back)."},
+  {"t": 382.59, "idea": "Find the variable left in both equations (r) from the equation without rates, then use it in the one with rates."},
+  {"t": 583.01, "idea": "Units of the rate: cm × cm/s = cm²/s."}
+ ],
+ "references_to_missing_content": [
+  "213.63-226.38 'the very first intuition video ... tiny steps in time': no such video on the site; cut."
+ ],
+ "reshoot_notes": [
+  "The board writing is small for phone viewers (the site typesets key lines as pop-ups). Writing bigger, or filming closer for the working, would help most.",
+  "62.831 should be 62.83 (or 62.832): 20π = 62.8318…; a 5-second pickup or a written fix would remove the pop-up.",
+  "He never says why r = +5 and not −5; one sentence ('a radius can't be negative, so we take the positive root') would match the class's 'inadmissible' convention.",
+  "The calculator step (8π(√25)(0.5) = 20π) could be done in the head on camera; the class's tests are no-calculator, exact answers.",
+  "Optional: a 10-second line on why the anecdote's point matters ('identify what you have and what you need') is already there; the anecdote itself can stay."
+ ],
+ "chapter_marks": [
+  {"t": 1.2, "title": "Example: a balloon's surface area"},
+  {"t": 48.22, "title": "Identify the givens and the unknown"},
+  {"t": 142.36, "title": "The relationship: SA = 4πr²"},
+  {"t": 193.74, "title": "Differentiate with respect to time"},
+  {"t": 346.17, "title": "What we have and what we need"},
+  {"t": 429.51, "title": "Solve for r in equation 1"},
+  {"t": 476.26, "title": "Plug into equation 2"}
+ ],
+ "best_poster_t": 596.0
+}

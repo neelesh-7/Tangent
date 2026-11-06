@@ -6,6 +6,9 @@ import { productRule } from './lessons/product-rule'
 import { chainRule } from './lessons/chain-rule'
 import { higherOrderDerivatives } from './lessons/higher-order-derivatives'
 import { implicitDifferentiation } from './lessons/implicit-differentiation'
+import { relatedRatesSpheres } from './lessons/related-rates-circles-spheres-squares'
+import { relatedRatesCartesian } from './lessons/related-rates-cartesian'
+import { relatedRatesCones } from './lessons/related-rates-similar-triangles'
 
 /**
  * Ontario MCV4U — Calculus and Vectors (Grade 12, university prep).
@@ -66,10 +69,10 @@ const units: Unit[] = [
       higherOrderDerivatives,
       soon('2', 'velocity-and-acceleration', 'Velocity and Acceleration', 'Use v = s′ and a = v′ = s″: maximum height, velocity at a given height, and when an object moves forward.'),
       implicitDifferentiation,
-      soon('2', 'related-rates-circles-spheres-squares', 'Related Rates – Part I: Circles, Spheres, Squares', 'Relate rates through time with the chain rule using the Find/Given template.', { extension: true }),
+      relatedRatesSpheres,
       soon('2', 'related-rates-spheres-cylinders-prisms', 'Related Rates – Part II: Spheres, Cylinders, Prisms', 'Find instant values from volume or elapsed time, and use the product rule when two dimensions change.', { extension: true }),
-      soon('2', 'related-rates-cartesian', 'Related Rates – Part III: Cartesian Problems', 'Ladders and moving objects with signed positions and rates.', { extension: true }),
-      soon('2', 'related-rates-similar-triangles', 'Related Rates – Part IV: Similar Triangles and Cones', 'Eliminate a variable with similar triangles before differentiating.', { extension: true }),
+      relatedRatesCartesian,
+      relatedRatesCones,
       soon('2', 'related-rates-strategy', 'Related Rates – Recap: the 6-Step Strategy', 'Choose the formula and constants yourself, and never substitute a changing value before differentiating.', { extension: true }),
     ],
   },

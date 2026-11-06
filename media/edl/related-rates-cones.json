@@ -1,0 +1,208 @@
+{
+ "id": "related-rates-cones",
+ "title": "Related Rates: Filling a Conical Tank",
+ "segments": [
+  {
+   "clip": "IMG_7721_826MB",
+   "in": 3.04,
+   "out": 143.5,
+   "note": "Drops the opener 'Now on to our third and final example.' (1.64-3.01) so the lesson stands alone; IN in the silence 3.02-3.09 before 'We have a conical tank is nine meters deep...'. Through the givens (cone, 9 m, 3 m, 4 'm^2'/min [m^3]) and the unknown, V = (1/3) pi r^2 h, and 'two ways of solving this question ... teaching you that second approach'. OUT in the silence 143.0-143.72."
+  },
+  {
+   "clip": "IMG_7721_826MB",
+   "in": 145.25,
+   "out": 436.3,
+   "note": "Cuts the false start 'so continue on what we' (143.72-145.04) -> '...that second approach. | To continue on this formula we would take the derivative with respect to time'. IN in the quiet 145.06-145.36. Scenario 1: dV/dt = (1/3) pi (d(r^2)/dt h + r^2 dh/dt) = (1/3) pi (2rh dr/dt + r^2 dh/dt), what is known and unknown, the cone drawing, r = h/3, substitution, dr/dt = (1/3) dh/dt. OUT after 'dh over dt.' (ends ~435.96)."
+  },
+  {
+   "clip": "IMG_7721_107MB",
+   "in": 0.25,
+   "out": 55.1,
+   "note": "Scenario 1 continues: dV/dt = (1/3) pi (2(h^2/3)((1/3) dh/dt) + (h^2/9) dh/dt), then he skips the algebra ('you guys can figure out how to move this all on your own'). OUT in the quiet 55.04-55.16 after 'I'm pretty sure dh over dt'; his first ending ('will be equal to', 55.16-56.82) is replaced by the pickup clip."
+  },
+  {
+   "clip": "IMG_7721_8MB",
+   "in": 0.36,
+   "out": 4.4,
+   "note": "Pickup clip, which starts mid-word ('...ver dt'); IN in the silence 0.32-0.42 -> '[dh over dt] | will equal 1 over pi, and that is our final answer.' The board shows dh/dt = 1/pi."
+  },
+  {
+   "clip": "IMG_7721_234MB",
+   "in": 0.55,
+   "out": 107.5,
+   "note": "Scenario 2: substitute r = h/3 first, V = (1/27) pi h^3, dV/dt = (1/9) pi h^2 dh/dt, plug in 4 and h = 6 -> '6 squared pi over 9 ... this is all equal to dh over dt.' OUT in the silence 107.12-108.9."
+  },
+  {
+   "clip": "IMG_7721_234MB",
+   "in": 115.3,
+   "out": 124.75,
+   "note": "Cuts the garbled 'Bring this over to the other side and, or sorry, dividing this by four meters squared per minute,' (108.92-114.98; you divide by 4 pi, and the unit is m^3) -> 'You will get the same answer of dh over dt equals one over pi meters per minute.' A key-step callout shows 4 = 4 pi dh/dt. IN in the silence 114.98-115.42."
+  },
+  {
+   "clip": "IMG_7721_153MB",
+   "in": 0.12,
+   "out": 80.2,
+   "note": "Wrap-up: why both scenarios, and why r = h/3 and dr/dt = (1/3) dh/dt hold for a straight cone (the jagged-edges / funnel drawing). Ends 'Thank you, and I'll see you in the next episode.' (ends ~79.98)."
+  }
+ ],
+ "marks": [
+  {
+   "clip": "IMG_7721_826MB",
+   "t": 3.04,
+   "label": "Example: water filling a conical tank",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7721_826MB",
+   "t": 3.04,
+   "label": "Cone 9 m deep, top radius 3 m, water in at 4 m^3/min; find dh/dt at h = 6 m",
+   "kind": "example"
+  },
+  {
+   "clip": "IMG_7721_826MB",
+   "t": 7.48,
+   "label": "Says (and the board says) 4 meters squared per minute; should be m^3/min",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7721_826MB",
+   "t": 23.26,
+   "label": "Underline the givens and the unknown",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7721_826MB",
+   "t": 47.91,
+   "label": "Says '4 meters squared per minute' (m^3/min)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7721_826MB",
+   "t": 52.87,
+   "label": "Caption: Whisper hallucinated 'you.' here (silence)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7721_826MB",
+   "t": 82.07,
+   "label": "The relationship: V = (1/3) pi r^2 h",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7721_826MB",
+   "t": 112.87,
+   "label": "Two ways to solve it (inside 'The relationship' chapter)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7721_826MB",
+   "t": 145.25,
+   "label": "Way 1: differentiate first (product rule)",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7721_826MB",
+   "t": 192.18,
+   "label": "KEY: dV/dt = (1/3) pi (2rh dr/dt + r^2 dh/dt)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7721_826MB",
+   "t": 210.56,
+   "label": "What we have and what we need",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7721_826MB",
+   "t": 226.16,
+   "label": "Says 'waters enter at four meters squared per minute' (m^3/min)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7721_826MB",
+   "t": 259.45,
+   "label": "Says 'three meters deep' for the 3 m radius at the top",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7721_826MB",
+   "t": 298.28,
+   "label": "Draw it: r = h/3",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7721_826MB",
+   "t": 337.0,
+   "label": "KEY: r/h = 3/9, so r = h/3",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7721_826MB",
+   "t": 360.06,
+   "label": "KEY: substitute r = h/3 into equation 2",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7721_826MB",
+   "t": 390.27,
+   "label": "Says 'changed dr to h' (means r -> h/3)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7721_826MB",
+   "t": 401.51,
+   "label": "dr/dt = (1/3) dh/dt",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7721_107MB",
+   "t": 0.25,
+   "label": "Substitute and solve: dh/dt = 1/π",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7721_107MB",
+   "t": 0.25,
+   "label": "Says '2 times h over 3 squared times 1 over 3'; board: 2(h^2/3)(1/3 dh/dt)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7721_107MB",
+   "t": 44.2,
+   "label": "KEY: skipped algebra -> (pi/9) h^2 dh/dt; 4 = 4 pi dh/dt",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7721_234MB",
+   "t": 0.55,
+   "label": "Way 2: substitute r = h/3 first",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7721_234MB",
+   "t": 12.94,
+   "label": "Says 'V equals 1 over 2 pi r squared h' (1/3)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7721_234MB",
+   "t": 91.3,
+   "label": "Says (and the board says) 4 m^2/min (m^3/min)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7721_234MB",
+   "t": 103.0,
+   "label": "KEY: 4 = (36 pi/9) dh/dt = 4 pi dh/dt -> dh/dt = 1/pi",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7721_153MB",
+   "t": 0.12,
+   "label": "Why both ways work: a straight cone",
+   "kind": "chapter"
+  }
+ ],
+ "poster_t": 603.0,
+ "est_duration": 686.9
+}

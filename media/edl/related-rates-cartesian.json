@@ -1,0 +1,148 @@
+{
+ "id": "related-rates-cartesian",
+ "title": "Related Rates: Two Cars Leaving an Intersection",
+ "segments": [
+  {
+   "clip": "IMG_7716_1431MB",
+   "in": 3.0,
+   "out": 438.9,
+   "note": "Drops the opener 'On to our next example now.' (1.26-2.88) so the lesson stands alone; IN in the quiet 2.88-3.12 before 'Here we have car A leaves the intersection...'. Keeps 'a little bit longer than our last question, but it still follows the same systematic process' (his method). Through the givens/unknown, the diagram, a = 20 km/h x 2 h = 40 km, b = 30 km/h x 1 h = 30 km, a^2 + b^2 = c^2 and 'd of a squared over dt plus d of b squared over dt'. OUT in the silence 438.38-439.46."
+  },
+  {
+   "clip": "IMG_7716_1431MB",
+   "in": 443.1,
+   "out": 524.85,
+   "note": "Cuts 'plus or equals, sorry, equals, not plus,' (439.5-442.2) -> '...d of b squared over dt | equals d of c squared over dt.' The board's '+' was struck and rewritten as '=' during the cut. IN in the silence 442.2-443.26. Through 2a da/dt + 2b db/dt = 2c dc/dt, what we know (a, b, both rates) and need (c, dc/dt), c = sqrt(a^2 + b^2) = sqrt(40^2 + 30^2), 'So C will then equal'. OUT in the silence 524.78-526.54."
+  },
+  {
+   "clip": "IMG_7716_1431MB",
+   "in": 531.15,
+   "out": 753.33,
+   "note": "Cuts the slip '160 plus' (526.56-530.22: 'one...' then '...ty plus'; each group re-transcribed on its own) -> 'So C will then equal | 1,600 plus 900.' IN in the silence 530.3-531.3. The first try (IN 528.95) kept '...ty plus'; the rendered transcript caught it. He is writing sqrt(1600 + 900) on both sides of the cut. Keeps the mumbled 'that'll be 15, which would be 50' (board: sqrt(2500) = 50 km; callout). Through the plug-in line, 1600 km^2/h + 1800 km^2/h over 100 km = 34 km/h, the recap and the 'always a triangle' tip, ending on 'thank you'. OUT 753.33 in the dip between 'you' and 'and': drops 'and on to our third and final question' so the lesson stands alone."
+  }
+ ],
+ "marks": [
+  {
+   "clip": "IMG_7716_1431MB",
+   "t": 3.0,
+   "label": "Example: two cars leave an intersection",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7716_1431MB",
+   "t": 3.0,
+   "label": "Car A south at 20 km/h; car B east at 30 km/h one hour later; find dc/dt 2 h after A leaves",
+   "kind": "example"
+  },
+  {
+   "clip": "IMG_7716_1431MB",
+   "t": 20.72,
+   "label": "The same systematic process",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7716_1431MB",
+   "t": 47.54,
+   "label": "Underline the givens and the unknown",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7716_1431MB",
+   "t": 168.8,
+   "label": "Find the relationship: draw it",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7716_1431MB",
+   "t": 199.88,
+   "label": "Caption: 'related race' -> related rates",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7716_1431MB",
+   "t": 286.37,
+   "label": "Distances: rate x time",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7716_1431MB",
+   "t": 345.0,
+   "label": "KEY: a = 20 km/h x 2 h = 40 km, b = 30 km/h x 1 h = 30 km",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7716_1431MB",
+   "t": 373.92,
+   "label": "Pythagoras, then differentiate",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7716_1431MB",
+   "t": 405.45,
+   "label": "Differentiate with respect to time (inside 'Pythagoras, then differentiate')",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7716_1431MB",
+   "t": 410.51,
+   "label": "Says 'the derivative of the distance is time' (means: d/dt of a distance is its rate, km/h)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7716_1431MB",
+   "t": 429.09,
+   "label": "Says 'd of a squared over t over dt' (caption: [over dt])",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7716_1431MB",
+   "t": 451.94,
+   "label": "KEY: 2a da/dt + 2b db/dt = 2c dc/dt",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7716_1431MB",
+   "t": 472.38,
+   "label": "Find c first",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7716_1431MB",
+   "t": 533.87,
+   "label": "KEY: c = sqrt(40^2 + 30^2) = sqrt(2500) = 50 km (narration garbled)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7716_1431MB",
+   "t": 542.61,
+   "label": "Plug in and solve for dc/dt",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7716_1431MB",
+   "t": 570.0,
+   "label": "KEY: 2(40)(20) + 2(30)(30) = 2(50) dc/dt",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7716_1431MB",
+   "t": 609.69,
+   "label": "Says 'kilometers per hour squared' for km^2/h",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7716_1431MB",
+   "t": 638.78,
+   "label": "KEY: dc/dt = (1600 + 1800)/100 = 34 km/h",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7716_1431MB",
+   "t": 670.8,
+   "label": "Recap",
+   "kind": "chapter"
+  }
+ ],
+ "poster_t": 655.0,
+ "est_duration": 739.8
+}
