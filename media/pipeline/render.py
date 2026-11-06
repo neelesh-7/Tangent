@@ -74,6 +74,16 @@ def fmt_vtt(t: float) -> str:
     return f"{int(h):02d}:{int(m):02d}:{s:06.3f}"
 
 
+# Whisper's spellings that the captions must not keep (the teacher spells his name "the teacher").
+WORD_FIXES = {"the teacher": "the teacher"}
+
+
+def fix_word(word: str) -> str:
+    for wrong, right in WORD_FIXES.items():
+        word = word.replace(wrong, right)
+    return word
+
+
 def captions(edl: dict) -> str:
     """Re-time Whisper word timestamps onto the final timeline and group into cues."""
     words = []
@@ -84,7 +94,7 @@ def captions(edl: dict) -> str:
             for w in s["words"]:
                 if w["start"] >= seg["in"] - 0.05 and w["end"] <= seg["out"] + 0.05:
                     sp = float(seg.get("speed", 1))
-                    words.append((offset + (w["start"] - seg["in"]) / sp, offset + (w["end"] - seg["in"]) / sp, w["word"].strip()))
+                    words.append((offset + (w["start"] - seg["in"]) / sp, offset + (w["end"] - seg["in"]) / sp, fix_word(w["word"].strip())))
         offset += (seg["out"] - seg["in"]) / float(seg.get("speed", 1))
     cues, cur = [], []
     for w in words:

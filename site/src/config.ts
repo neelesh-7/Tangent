@@ -10,12 +10,9 @@ export const TAGLINE = 'Grade 12 Calculus, explained step by step'
 /** Used as the full document title on the home page. */
 export const DEFAULT_TITLE = `${SITE_NAME} — ${TAGLINE}`
 
-/**
- * Contact details for the footer. No address is set yet, so no "Contact us" link is shown.
- * Set a real address the owner reads to show it.
- */
+/** Contact details for the footer ("Contact us" opens an email to this address; null hides the link). */
 export const CONTACT: { email: string | null; label: string } = {
-  email: null,
+  email: '[removed]',
   label: 'Contact us',
 }
 
