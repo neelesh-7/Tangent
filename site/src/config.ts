@@ -21,7 +21,9 @@ export const CONTACT: { email: string | null; label: string } = {
  * server there, so the optional account/sync and "Report a mistake" are switched off, and
  * only the 720p video files are published (every lesson video plays its 720p file).
  */
-export const STATIC_SITE = import.meta.env.VITE_STATIC_SITE === '1'
+export const STATIC_SITE =
+  // import.meta.env only exists under Vite; Node scripts (npx tsx scripts/…) see the normal build
+  typeof import.meta.env !== 'undefined' && import.meta.env.VITE_STATIC_SITE === '1'
 
 export const FEATURES = {
   /** optional username + password account for syncing progress (needs the server) */
