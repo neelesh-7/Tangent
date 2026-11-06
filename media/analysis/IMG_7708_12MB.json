@@ -1,0 +1,25 @@
+{
+ "clip_id": "IMG_7708_12MB",
+ "lesson": "higher-order-derivatives",
+ "summary": "Single intro take (7.42 s) for the Higher-Order Derivatives lesson. Greeting ('Bismillah, alhamdulillah, salatu wassalamu ala rasulullah'), then 'Hello calculus students. Today we will be taking higher order derivatives. Let's get into it.' The board shows the title 'Higher Order Derivatives:' followed by the three notations y'', d2y/dx2 and f(3)(x). He stands at the left of the board facing the camera and does not write. No slips. Speech runs 0.70-7.30 by audio; the file ends 0.12 s after 'it.'.",
+ "board_at_start": "Title 'Higher Order Derivatives:' with y'', d^2y/dx^2, f^(3)(x) written after the colon. Nothing else.",
+ "board_at_end": "Unchanged.",
+ "teaching_segments": [
+  {"start": 0.70, "end": 2.86, "label": "Greeting"},
+  {"start": 2.94, "end": 7.38, "label": "'Hello calculus students. Today we will be taking higher order derivatives. Let's get into it.'"}
+ ],
+ "cuts": [
+  {"start": 0.0, "end": 0.45, "reason": "pre-roll", "confidence": "high", "detail": "Before the first word; -60 dB room noise, speech onset 0.70."}
+ ],
+ "speedups": [],
+ "examples": [],
+ "concepts": [
+  {"t": 2.94, "idea": "Higher-order derivatives have three notations on the board: y'' (prime), d^2y/dx^2 (Leibniz) and f^(3)(x) (a bracketed number for the order)."}
+ ],
+ "references_to_missing_content": [],
+ "reshoot_notes": [
+  "Fine as it is. The title is the only place the bracketed f^(n) notation is introduced before Example 2; a sentence saying 'f with a 3 in brackets means the third derivative, not f cubed' would help."
+ ],
+ "chapter_marks": [{"t": 0.45, "title": "Intro"}],
+ "best_poster_t": 4.0
+}

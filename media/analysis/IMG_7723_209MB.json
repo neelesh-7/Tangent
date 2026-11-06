@@ -1,0 +1,62 @@
+{
+ "clip_id": "IMG_7723_209MB",
+ "lesson": "implicit-differentiation",
+ "summary": "One take (112.0 s) of Example 1: x^3 + y^3 = 9, find dy/dx. All three questions are pre-written across the top ('x^3 + y^3 = 9, find dy/dx'; '3 sqrt x + 2/y = 4, find Tangent at (1, 2)'; 'x^2 y + x y^2 = 5, find dy/dx'). 'When we're implicit differentiating, we have to use our Leibniz notation.' He writes d/dx of every term: d(x^3)/dx + d(y^3)/dx = d(9)/dx. First term: 'the exact same as if we applied the power rule, because we're deriving x^3 with respect to the same variable', 3x^2. He leaves the y-term for a moment and does the constant: 'If we derive the constant with respect to any variable, it's always going to be 0.' Middle term: 'because we're not deriving y with y, we're deriving y with a different variable, we have to first do d(y^3)/dy times dy/dx' ('using our chain rule'): 3x^2 + d(y^3)/dy . dy/dx = 0, then 3x^2 + 3y^2 dy/dx = 0. He moves the dy/dx term across ('bring this over the 0 and multiply it by negative 1'): 3x^2 = -3y^2 dy/dx; divides both sides by -3y^2: -3x^2/(3y^2) = dy/dx; then dy/dx = -x^2/y^2. Correct (SymPy). Verbal slips: says '3x squared equals 3y squared dy over dx equals 0' (66.9-72.7; the board has +), and '3x squared minus equals negative y squared dy over dx' (77.2-84.2; the board has 3x^2 = -3y^2 dy/dx); both re-transcribed the same way, so they are in the audio. Whisper garbles the rearranging lines, so the board is the authority. No board slips. He stays at the left of the board; nothing blocked for long.",
+ "board_at_start": "Pre-written top row: 'x^3 + y^3 = 9, find dy/dx' (left), '3 sqrt x + 2/y = 4, find Tangent at (1, 2)' (centre), 'x^2 y + x y^2 = 5, find dy/dx' (right).",
+ "board_at_end": "Left column: d(x^3)/dx + d(y^3)/dx = d(9)/dx; 3x^2 + d(y^3)/dy . dy/dx = 0; 3x^2 + 3y^2 dy/dx = 0; 3x^2 = -3y^2 dy/dx; -3x^2/(3y^2) = dy/dx; dy/dx = -x^2/y^2.",
+ "teaching_segments": [
+  {"start": 1.25, "end": 11.07, "label": "Example 1: x^3 + y^3 = 9, find dy/dx; implicit differentiation uses Leibniz notation"},
+  {"start": 11.53, "end": 27.35, "label": "d/dx of every term: d(x^3)/dx + d(y^3)/dx = d(9)/dx"},
+  {"start": 28.91, "end": 49.51, "label": "x^3 -> 3x^2 (power rule, same variable); the constant 9 -> 0"},
+  {"start": 50.26, "end": 72.66, "label": "The y-term: d(y^3)/dy . dy/dx (chain rule) -> 3y^2 dy/dx"},
+  {"start": 72.94, "end": 108.74, "label": "Move the dy/dx term across, divide by -3y^2: dy/dx = -x^2/y^2"}
+ ],
+ "cuts": [
+  {"start": 0.0, "end": 1.0, "reason": "pre-roll", "confidence": "high", "detail": "A breath or lip sound at 0.30-0.95, then silence until the speech onset at 1.25 (transcript.json says 0.91, too early)."},
+  {"start": 109.3, "end": 111.983, "reason": "post-roll", "confidence": "high", "detail": "Silence 108.72-112.00 after 'squared.'; he is finishing the last line. The next clip opens on the same board."}
+ ],
+ "speedups": [],
+ "examples": [
+  {
+   "title": "Example 1: x^3 + y^3 = 9, find dy/dx",
+   "start": 1.25,
+   "end": 108.74,
+   "problem_latex": "x^{3}+y^{3}=9,\\ \\text{find}\\ \\frac{dy}{dx}",
+   "final_answer_latex": "\\frac{dy}{dx}=-\\frac{x^{2}}{y^{2}}",
+   "method_steps": [
+    {"t": 11.53, "action": "Apply d/dx to every term, on both sides (Leibniz notation).", "latex": "\\frac{d(x^{3})}{dx}+\\frac{d(y^{3})}{dx}=\\frac{d(9)}{dx}"},
+    {"t": 28.91, "action": "x^3 with respect to x is just the power rule; the constant 9 goes to 0 'with respect to any variable'.", "latex": "3x^{2}+\\ldots=0"},
+    {"t": 50.26, "action": "y^3 with respect to x: first d(y^3)/dy, times dy/dx (the chain rule).", "latex": "3x^{2}+\\frac{d(y^{3})}{dy}\\cdot\\frac{dy}{dx}=0"},
+    {"t": 64.1, "action": "Evaluate d(y^3)/dy with the power rule.", "latex": "3x^{2}+3y^{2}\\frac{dy}{dx}=0"},
+    {"t": 72.94, "action": "Move the dy/dx term to the other side (multiply by -1).", "latex": "3x^{2}=-3y^{2}\\frac{dy}{dx}"},
+    {"t": 84.76, "action": "Divide both sides by -3y^2.", "latex": "-\\frac{3x^{2}}{3y^{2}}=\\frac{dy}{dx}"},
+    {"t": 99.93, "action": "Simplify and write dy/dx first.", "latex": "\\frac{dy}{dx}=-\\frac{x^{2}}{y^{2}}"}
+   ],
+   "board_errors": "None (SymPy: -x^2/y^2). Verbal: 'equals' for 'plus' in 3x^2 + 3y^2 dy/dx = 0 (66.9-72.7), and '3x squared minus equals negative y squared dy over dx' for 3x^2 = -3y^2 dy/dx (77.2-84.2).",
+   "verified_against_board": true
+  }
+ ],
+ "concepts": [
+  {"t": 7.07, "idea": "Implicit differentiation is done in Leibniz notation."},
+  {"t": 11.53, "idea": "Write d/dx in front of every term, on both sides of the equation."},
+  {"t": 28.91, "idea": "An x-term differentiated with respect to x is just the power rule."},
+  {"t": 42.97, "idea": "The derivative of a constant is 0, with respect to any variable."},
+  {"t": 50.26, "idea": "A y-term differentiated with respect to x: first differentiate with respect to y, then multiply by dy/dx (the chain rule): d(y^3)/dx = d(y^3)/dy . dy/dx."},
+  {"t": 72.94, "idea": "Keep the dy/dx term on one side, move the rest, then divide to get dy/dx."},
+  {"t": 99.93, "idea": "The answer is in terms of x and y."}
+ ],
+ "references_to_missing_content": [
+  "64.1 s: 'Using our chain rule' - the chain-rule lessons are not on the site yet (planned in Unit 1)."
+ ],
+ "reshoot_notes": [
+  "66.9-72.7 s: says '3x squared equals 3y squared dy over dx equals 0'; it is 'plus' (the board is right).",
+  "77.2-84.2 s: says '3x squared minus equals negative y squared dy over dx'; it is 3x^2 = -3y^2 dy/dx.",
+  "Say why the y-term needs the extra dy/dx in one plain sentence (y depends on x), and say that the class keeps this d(y^3)/dy . dy/dx line on tests.",
+  "No 'that's our answer' line at the end; a closing sentence with dy/dx = -x^2/y^2 read out would help."
+ ],
+ "chapter_marks": [
+  {"t": 1.0, "title": "Example 1: x^3 + y^3 = 9, d/dx of every term"},
+  {"t": 50.26, "title": "The y-term: d(y^3)/dy . dy/dx"}
+ ],
+ "best_poster_t": 105.0
+}

@@ -1,0 +1,93 @@
+{
+ "clip_id": "IMG_7708_358MB",
+ "lesson": "higher-order-derivatives",
+ "summary": "One take (190.4 s) with Examples 1 and 2. The three questions are pre-written across the top of the board: 'y = 6x^7, find d^2y/dx^2', 'f(x) = 3 sqrt x, find f^(3)(x)' and 'y = (x^2+1)/x, find y''(1)'. EXAMPLE 1 (Leibniz notation): dy/dx = 6(7x^6) = 42x^6 ('take the 6 out as a factor and then apply the power rule'), then 'take the derivative one more time': he explains that in d^2y/dx^2 'the 2 is before the y in the numerator and after the x in the denominator', and writes d^2y/dx^2 = 42(6x^5) = 252x^5. EXAMPLE 2: rewrite as f(x) = 3x^(1/2) ('first as always let's rewrite this ... as a power'); f'(x) = 3((1/2)x^(-1/2)) = (3/2)x^(-1/2) ('when we subtract that 1 from the half, we're going to get left with negative half'); f''(x) = (3/2)(-(1/2)x^(-3/2)) ('add another negative 1 to our power'), and 'we could write this instead as a 2 here ... they mean the exact same thing. I just like having the dashes'; he starts the third derivative, stops ('oh wait, sorry, we should probably expand this one first') and simplifies f''(x) = -(3/4)x^(-3/2); f'''(x) = -(3/4)(-(3/2)x^(-5/2)) = (9/8)x^(-5/2) = 9/(8 sqrt(x^5)) ('if you do not want to write this x as a fraction and negative power'). Every board answer is correct (SymPy). Slips: '6, 7. Sorry. Anyways,' after reading the function (13.3-16.5); 'subscript' for the 2s in d^2y/dx^2 (45.2, they are superscripts); the aside 'Let me just double check. Mmm, yes, okay.' (68.7-72.5); 'the third power, the third derivative, sorry' (75.8-78.2); 'x double prime of x' for f''(x) (110.5-113.1); the false start 'For our third derivative, it's going to be, oh, wait. Sorry,' (136.2-141.4); the file ends on the cut-off 'That is our second...' (188.8-189.8). No board slips. He walks off the left edge at about 16-18 s and blocks the Example 2 work while writing (about 150-188 s). transcript.json word starts are often 0.3-0.6 s early in this clip; every edge below was placed by audio energy and checked by re-transcribing the splice.",
+ "board_at_start": "Pre-written top row: 'y = 6x^7, find d^2y/dx^2' (left), 'f(x) = 3 sqrt x, find f^(3)(x)' (centre), 'y = (x^2+1)/x, find y''(1)' (right). The rest is blank.",
+ "board_at_end": "Left: dy/dx = 6(7x^6) = 42x^6; d^2y/dx^2 = 42(6x^5) = 252x^5. Centre: f(x) = 3x^(1/2); f'(x) = 3((1/2)x^(-1/2)) = (3/2)x^(-1/2); f''(x) = (3/2)(-(1/2)x^(-3/2)) = -(3/4)x^(-3/2); f'''(x) = -(3/4)(-(3/2)x^(-5/2)) = (9/8)x^(-5/2) = 9/(8 sqrt(x^5)). Right column untouched. Nothing erased.",
+ "teaching_segments": [
+  {"start": 2.15, "end": 12.75, "label": "Example 1 set-up: second derivative of y = 6x^7 in Leibniz notation"},
+  {"start": 17.0, "end": 36.9, "label": "dy/dx = 6(7x^6) = 42x^6 with the power rule (6 taken out as a factor)"},
+  {"start": 37.93, "end": 52.4, "label": "Differentiate one more time; d^2y/dx^2: the 2 before the y on top, after the x on the bottom"},
+  {"start": 53.07, "end": 67.7, "label": "d^2y/dx^2 = 42(6x^5) = 252x^5"},
+  {"start": 73.05, "end": 88.37, "label": "Example 2: third derivative of 3 sqrt x; rewrite as 3x^(1/2)"},
+  {"start": 88.97, "end": 107.51, "label": "f'(x) = 3((1/2)x^(-1/2)) = (3/2)x^(-1/2)"},
+  {"start": 107.51, "end": 135.05, "label": "f''(x) = (3/2)(-(1/2)x^(-3/2)); f'' can also be written f^(2)"},
+  {"start": 141.46, "end": 152.53, "label": "Simplify f'' first: -(3/4)x^(-3/2)"},
+  {"start": 153.31, "end": 186.68, "label": "f'''(x) = -(3/4)(-(3/2)x^(-5/2)) = (9/8)x^(-5/2) = 9/(8 sqrt(x^5))"}
+ ],
+ "cuts": [
+  {"start": 0.0, "end": 2.0, "reason": "pre-roll", "confidence": "high", "detail": "An untranscribed sound and an arms-over-head gesture at 0.95-1.45, then silence 1.56-2.16. Speech onset 2.15."},
+  {"start": 12.85, "end": 16.9, "reason": "flub", "confidence": "high", "detail": "'6, 7. Sorry. Anyways,' (13.30-16.45 by audio). Both edges in silence (12.78-13.29, 16.49-16.99). Splice re-transcribed '...6x to the power 7. So for our first derivative'. He walks off the left edge during it, so the cut lands with him out of frame for about a second."},
+  {"start": 67.85, "end": 72.95, "reason": "aside", "confidence": "high", "detail": "'Let me just double check. Mmm, yes, okay.' Both edges in silence (67.72-68.69, 72.50-73.06). He is writing 252x^5 at 67.8 and facing the camera at 72.95."},
+  {"start": 75.62, "end": 76.72, "reason": "flub", "confidence": "medium", "detail": "'the third power,' (75.81-76.60). Edges in the gaps 75.56-75.81 and 76.60-76.83. He walks from the centre to the left of the board across the cut."},
+  {"start": 77.93, "end": 78.55, "reason": "flub", "confidence": "medium", "detail": "'sorry,' (77.99-78.23). Edges in the dip 77.87-77.99 and the silence 78.23-78.88. The three cuts above re-transcribed as '...252x to the power of 5. Now, for our next example, we're tasked with getting the third derivative of 3 square root x.'"},
+  {"start": 135.6, "end": 141.46, "reason": "false start", "confidence": "high", "detail": "'For our third derivative, it's going to be, oh, wait. Sorry,'. He writes the label f'''(x) = on the next line during this span. IN at 141.38 or 141.42 still re-transcribed 'Sorry, we should...'; 141.46 gives 'We should probably expand this one first.'"},
+  {"start": 188.2, "end": 190.397, "reason": "post-roll", "confidence": "high", "detail": "The sentence 'That is our second...' (188.8-189.8) is cut off by the end of the file. OUT in the silence 186.69-188.80; the next clip opens on the finished board."}
+ ],
+ "speedups": [],
+ "examples": [
+  {
+   "title": "Example 1: y = 6x^7, find d^2y/dx^2",
+   "start": 2.15,
+   "end": 67.7,
+   "problem_latex": "y=6x^{7},\\ \\text{find}\\ \\frac{d^{2}y}{dx^{2}}",
+   "final_answer_latex": "\\frac{d^{2}y}{dx^{2}}=252x^{5}",
+   "method_steps": [
+    {"t": 17.0, "action": "First derivative in Leibniz notation: take the 6 out as a factor and apply the power rule to x^7.", "latex": "\\frac{dy}{dx}=6(7x^{6})"},
+    {"t": 34.24, "action": "Multiply the 6 and the 7.", "latex": "=42x^{6}"},
+    {"t": 37.93, "action": "Take the derivative one more time. The notation changes: the 2 goes before the y on top and after the x on the bottom.", "latex": "\\frac{d^{2}y}{dx^{2}}"},
+    {"t": 53.07, "action": "Keep the 42 out and apply the power rule to x^6.", "latex": "\\frac{d^{2}y}{dx^{2}}=42(6x^{5})"},
+    {"t": 61.16, "action": "Multiply.", "latex": "=252x^{5}"}
+   ],
+   "board_errors": "None. Verbal: '6, 7. Sorry.' after reading the function (cut); 'the subscript' for the 2s in d^2y/dx^2 (they are written as superscripts; the board is right).",
+   "verified_against_board": true
+  },
+  {
+   "title": "Example 2: f(x) = 3 sqrt x, find f^(3)(x)",
+   "start": 73.05,
+   "end": 186.68,
+   "problem_latex": "f(x)=3\\sqrt{x},\\ \\text{find}\\ f^{(3)}(x)",
+   "final_answer_latex": "f^{(3)}(x)=\\frac{9}{8}x^{-\\frac{5}{2}}=\\frac{9}{8\\sqrt{x^{5}}}",
+   "method_steps": [
+    {"t": 81.79, "action": "As always, rewrite the square root as a power.", "latex": "f(x)=3x^{\\frac{1}{2}}"},
+    {"t": 88.97, "action": "First derivative: 3 times the power rule on x^(1/2); subtracting 1 from the half leaves negative a half.", "latex": "f'(x)=3\\left(\\tfrac{1}{2}x^{-\\frac{1}{2}}\\right)"},
+    {"t": 100.55, "action": "Multiply in.", "latex": "=\\frac{3}{2}x^{-\\frac{1}{2}}"},
+    {"t": 107.51, "action": "Second derivative: keep 3/2 out, bring the -1/2 down, and add another -1 to the power. f'' could also be written f^(2); he prefers the dashes.", "latex": "f''(x)=\\frac{3}{2}\\left(-\\tfrac{1}{2}x^{-\\frac{3}{2}}\\right)"},
+    {"t": 141.46, "action": "Simplify (multiply out) before differentiating again.", "latex": "=-\\frac{3}{4}x^{-\\frac{3}{2}}"},
+    {"t": 153.31, "action": "Third derivative: keep -3/4 out and apply the power rule.", "latex": "f'''(x)=-\\frac{3}{4}\\left(-\\tfrac{3}{2}x^{-\\frac{5}{2}}\\right)"},
+    {"t": 165.94, "action": "Multiply the two.", "latex": "=\\frac{9}{8}x^{-\\frac{5}{2}}"},
+    {"t": 173.4, "action": "Optional: back to a root with a positive power.", "latex": "=\\frac{9}{8\\sqrt{x^{5}}}"}
+   ],
+   "board_errors": "None. Verbal: 'the third power' for 'the third derivative' (cut); 'x double prime of x' for f''(x) (callout); the false start into the third derivative before simplifying (cut).",
+   "verified_against_board": true
+  }
+ ],
+ "concepts": [
+  {"t": 2.15, "idea": "The second derivative can be found and written in Leibniz notation, d^2y/dx^2."},
+  {"t": 37.93, "idea": "A higher derivative is the derivative taken one more time: differentiate the first derivative again."},
+  {"t": 44.85, "idea": "In d^2y/dx^2 the 2 goes before the y on top and after the x on the bottom."},
+  {"t": 81.79, "idea": "Rewrite a square root as a power (3 sqrt x = 3x^(1/2)) before using the power rule."},
+  {"t": 96.55, "idea": "With a negative or fractional power, subtract 1 each time: 1/2 -> -1/2 -> -3/2 -> -5/2."},
+  {"t": 126.69, "idea": "f''(x) can also be written f^(2)(x); 'they mean the exact same thing'."},
+  {"t": 141.46, "idea": "Simplify (multiply out the constants) before taking the next derivative."},
+  {"t": 173.4, "idea": "A negative fractional power can be written back as a root: (9/8)x^(-5/2) = 9/(8 sqrt(x^5)); optional."}
+ ],
+ "references_to_missing_content": [],
+ "reshoot_notes": [
+  "13-16 s: '6, 7. Sorry. Anyways,' right after reading y = 6x^7 (cut, he walks out of frame).",
+  "45 s: says 'the subscript' for the 2s in d^2y/dx^2; they are superscripts (written up high).",
+  "75-78 s: 'the third power, the third derivative, sorry' (cut with two jump cuts while he walks).",
+  "110-113 s: says 'x double prime of x'; the board has f''(x) (on-screen correction).",
+  "136-141 s: starts the third derivative, then 'oh wait, sorry, we should probably expand this one first' (cut). Simplifying each derivative before the next one is worth saying up front as a rule.",
+  "The file ends mid-sentence on 'That is our second...'. Let the camera roll 2 s after the last sentence.",
+  "150-188 s: his body hides the Example 2 work while he writes; stand to the side after each line."
+ ],
+ "chapter_marks": [
+  {"t": 2.0, "title": "Example 1: y = 6x^7"},
+  {"t": 37.93, "title": "The second derivative d^2y/dx^2"},
+  {"t": 72.95, "title": "Example 2: f(x) = 3 sqrt x"},
+  {"t": 107.51, "title": "The second derivative f''(x)"},
+  {"t": 141.46, "title": "Simplify, then the third derivative"}
+ ],
+ "best_poster_t": 186.0
+}

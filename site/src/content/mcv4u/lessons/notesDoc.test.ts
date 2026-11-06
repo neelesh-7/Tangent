@@ -14,14 +14,18 @@ import { powerRule } from './power-rule'
 import { quotientRule } from './quotient-rule'
 import { productRule } from './product-rule'
 import { chainRule } from './chain-rule'
+import { higherOrderDerivatives } from './higher-order-derivatives'
+import { implicitDifferentiation } from './implicit-differentiation'
 
-const LESSONS: Lesson[] = [firstPrinciples, powerRule, quotientRule, productRule, chainRule]
+const LESSONS: Lesson[] = [firstPrinciples, powerRule, quotientRule, productRule, chainRule, higherOrderDerivatives, implicitDifferentiation]
 const EXAMPLES: Record<string, number> = {
   [firstPrinciples.id]: 2,
   [powerRule.id]: 5,
   [quotientRule.id]: 1,
   [productRule.id]: 2,
   [chainRule.id]: 4,
+  [higherOrderDerivatives.id]: 3,
+  [implicitDifferentiation.id]: 3,
 }
 
 function renders(latex: string, where: string): void {

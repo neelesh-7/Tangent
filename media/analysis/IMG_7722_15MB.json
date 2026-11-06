@@ -1,0 +1,26 @@
+{
+ "clip_id": "IMG_7722_15MB",
+ "lesson": "implicit-differentiation",
+ "summary": "Single intro take (8.24 s) for Implicit Differentiation. Greeting ('Bismillah wa alhamdulillah wa sallallahu alaihi wa sallam wa ala rasulullah'), then 'Hello calculus students, today we're going to be taking derivatives using implicit differentiation. Let's get into it.' The board title reads 'Derivative Using Implicit differentiation' (singular 'Derivative'), with a large dy/dx underneath. He stands at the right of the board facing the camera. No slips. Speech 0.5-8.15 by audio; the file ends just after 'it.'.",
+ "board_at_start": "'Derivative Using Implicit differentiation' and a large dy/dx.",
+ "board_at_end": "Unchanged.",
+ "teaching_segments": [
+  {"start": 0.5, "end": 2.94, "label": "Greeting"},
+  {"start": 3.08, "end": 8.2, "label": "'Today we're going to be taking derivatives using implicit differentiation. Let's get into it.'"}
+ ],
+ "cuts": [
+  {"start": 0.0, "end": 0.25, "reason": "pre-roll", "confidence": "high", "detail": "Room noise (-60 dB) before the first word."}
+ ],
+ "speedups": [],
+ "examples": [],
+ "concepts": [
+  {"t": 3.08, "idea": "Implicit differentiation finds dy/dx (the board's large dy/dx)."}
+ ],
+ "references_to_missing_content": [],
+ "reshoot_notes": [
+  "Board title says 'Derivative Using' (singular); he says 'derivatives using'. Minor; the site title reads 'Implicit Differentiation'.",
+  "The intro never says what an implicit equation is (y not written as 'y = ...' in x only) or why Leibniz notation is used; one sentence here would set up Example 1."
+ ],
+ "chapter_marks": [{"t": 0.25, "title": "Intro"}],
+ "best_poster_t": 5.0
+}

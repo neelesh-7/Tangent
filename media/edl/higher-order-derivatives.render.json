@@ -1,0 +1,192 @@
+{
+ "id": "higher-order-derivatives",
+ "duration": 446.5,
+ "output": "C:\\Users\\neele\\Downloads\\HighschoolVids\\site\\media\\videos\\higher-order-derivatives.mp4",
+ "segments": [
+  {
+   "clip": "IMG_7708_12MB",
+   "in": 0.45,
+   "out": 7.42,
+   "note": "Whole intro take: greeting, 'Hello calculus students. Today we will be taking higher order derivatives. Let's get into it.' Board: 'Higher Order Derivatives: y'', d2y/dx2, f(3)(x)'. Speech onset 0.70 (-88 dB before it); 'it.' ends 7.30 by audio, the file ends 7.42.",
+   "final_start": 0.0,
+   "final_end": 6.97
+  },
+  {
+   "clip": "IMG_7708_358MB",
+   "in": 2.0,
+   "out": 12.85,
+   "note": "'For our first example, we're tasked with finding the second derivative using Leibniz notation. And our function is y equals 6x to the power of 7.' IN 2.00 in the silence 1.56-2.16 (speech onset 2.15 by audio; transcript.json puts 'For' at 1.78, too early). Drops an untranscribed sound and his arms-over-head gesture at 0.95-1.45. OUT in the silence 12.78-13.29 after '7.'.",
+   "final_start": 6.97,
+   "final_end": 17.82
+  },
+  {
+   "clip": "IMG_7708_358MB",
+   "in": 16.9,
+   "out": 67.85,
+   "note": "Cuts '6, 7. Sorry. Anyways,' (13.30-16.45 by audio; he walks off the left edge and back). Splice re-transcribed '...6x to the power 7. So for our first derivative, it's going to be dy over dx'. IN in the silence 16.49-16.99 before 'so' (onset 17.00). Example 1: dy/dx = 6(7x^6) = 42x^6, 'the 2 is before the y ... after the x', d2y/dx2 = 42(6x^5) = 252x^5. OUT in the silence 67.72-68.69 after 'power of 5'.",
+   "final_start": 17.82,
+   "final_end": 68.77
+  },
+  {
+   "clip": "IMG_7708_358MB",
+   "in": 72.95,
+   "out": 75.62,
+   "note": "Cuts the aside 'Let me just double check. Mmm, yes, okay.' (68.65-72.50). IN in the silence 72.50-73.06 before 'Now' (73.05). 'Now for our next example, we're tasked with getting' - OUT in the gap 75.56-75.81 before 'the third power'.",
+   "final_start": 68.77,
+   "final_end": 71.44
+  },
+  {
+   "clip": "IMG_7708_358MB",
+   "in": 76.72,
+   "out": 77.93,
+   "note": "Cuts the slip 'the third power,' (75.81-76.60). Keeps 'the third derivative,'. IN in the gap 76.60-76.83; OUT in the dip 77.87-77.99 before 'sorry'. He walks from the centre to the left of the board across this cut (small jump).",
+   "final_start": 71.44,
+   "final_end": 72.65
+  },
+  {
+   "clip": "IMG_7708_358MB",
+   "in": 78.55,
+   "out": 135.6,
+   "note": "Cuts 'sorry,' (77.99-78.23). Splice (with the two cuts above) re-transcribed '...252x to the power of 5. Now, for our next example, we're tasked with getting the third derivative of 3 square root x.' IN in the silence 78.23-78.88 before 'of'. Example 2 through f'(x) = (3/2)x^(-1/2), f''(x) = (3/2)(-(1/2)x^(-3/2)) and 'we could write this instead as a 2 here ... I'm going to put double dash for this one.' He says 'x double prime of x' (110.5-113.1) for f''(x): callout. OUT in the silence 135.11-136.26.",
+   "final_start": 72.65,
+   "final_end": 129.7
+  },
+  {
+   "clip": "IMG_7708_358MB",
+   "in": 141.46,
+   "out": 188.2,
+   "note": "Cuts the false start 'For our third derivative, it's going to be, oh, wait. Sorry,' (136.2-141.4; he writes f'''(x) = on the next line during it, so that label is already on the board after the cut). Splice re-transcribed '...double dash for this one. We should probably expand this one first. Once we multiply...' (IN 141.38/141.42 kept a 'Sorry'; 141.46 is clean). f''(x) = -(3/4)x^(-3/2), f'''(x) = -(3/4)(-(3/2)x^(-5/2)) = (9/8)x^(-5/2) = 9/(8 sqrt(x^5)). OUT in the silence 186.69-188.80, before the cut-off 'That is our second...' (188.8-189.8) at the end of the file.",
+   "final_start": 129.7,
+   "final_end": 176.44
+  },
+  {
+   "clip": "IMG_7709_508MB",
+   "in": 0.4,
+   "out": 270.25,
+   "note": "Example 3 in one take: y = (x^2+1)/x, find y''(1). Quotient rule with f = x^2+1, g = x: y' = (2x^2 - x^2 - 1)/x^2 = (x^2-1)/x^2; again with f = x^2-1, g = x^2: y'' = (2x^3 - 2x(x^2-1))/x^4 = (2x^3 - 2x^3 + 2x)/x^4 = 2x/x^4 = 2/x^3; y''(1) = 2/1^3 = 2. Verbal slips kept (callouts): 'f of g prime ... f prime of g' (49-55), '2x minus 1 as our f' (146.5-148.1, board x^2-1), 'g double prime' (176.1-177.6, board y''). Ends 'Those are the examples for the higher order derivatives. See you in the next one.' ('one' ends 270.07; file ends 270.26). IN 0.40 in the silence 0-0.85 (speech onset ~0.87).",
+   "final_start": 176.44,
+   "final_end": 446.29
+  }
+ ],
+ "marks": [
+  {
+   "clip": "IMG_7708_12MB",
+   "t": 0.45,
+   "label": "Intro",
+   "kind": "chapter",
+   "final_t": 0.0
+  },
+  {
+   "clip": "IMG_7708_358MB",
+   "t": 2.0,
+   "label": "Example 1: y = 6x^7, find d2y/dx2 (Leibniz notation)",
+   "kind": "chapter",
+   "final_t": 7.0
+  },
+  {
+   "clip": "IMG_7708_358MB",
+   "t": 2.0,
+   "label": "Example 1: y = 6x^7, find d2y/dx2",
+   "kind": "example",
+   "final_t": 7.0
+  },
+  {
+   "clip": "IMG_7708_358MB",
+   "t": 37.93,
+   "label": "The second derivative d2y/dx2 and where the 2s go",
+   "kind": "chapter",
+   "final_t": 38.9
+  },
+  {
+   "clip": "IMG_7708_358MB",
+   "t": 44.85,
+   "label": "Says 'subscript' for the 2s in d2y/dx2 (they are written up high, as exponents); caption note",
+   "kind": "note",
+   "final_t": 45.8
+  },
+  {
+   "clip": "IMG_7708_358MB",
+   "t": 72.95,
+   "label": "Example 2: f(x) = 3 sqrt x, find f(3)(x)",
+   "kind": "chapter",
+   "final_t": 68.8
+  },
+  {
+   "clip": "IMG_7708_358MB",
+   "t": 72.95,
+   "label": "Example 2: f(x) = 3 sqrt x, find f(3)(x)",
+   "kind": "example",
+   "final_t": 68.8
+  },
+  {
+   "clip": "IMG_7708_358MB",
+   "t": 107.51,
+   "label": "The second derivative f''(x)",
+   "kind": "chapter",
+   "final_t": 101.6
+  },
+  {
+   "clip": "IMG_7708_358MB",
+   "t": 110.53,
+   "label": "Says 'x double prime of x'; the board has f''(x)",
+   "kind": "note",
+   "final_t": 104.6
+  },
+  {
+   "clip": "IMG_7708_358MB",
+   "t": 141.46,
+   "label": "Simplify first, then the third derivative",
+   "kind": "chapter",
+   "final_t": 129.7
+  },
+  {
+   "clip": "IMG_7709_508MB",
+   "t": 0.4,
+   "label": "Example 3: y = (x^2 + 1)/x, find y''(1)",
+   "kind": "chapter",
+   "final_t": 176.4
+  },
+  {
+   "clip": "IMG_7709_508MB",
+   "t": 0.4,
+   "label": "Example 3: y = (x^2 + 1)/x, find y''(1)",
+   "kind": "example",
+   "final_t": 176.4
+  },
+  {
+   "clip": "IMG_7709_508MB",
+   "t": 49.44,
+   "label": "Reads the rule as 'f of g prime ... f prime of g'; board: (f/g)' = (f'g - fg')/g^2",
+   "kind": "note",
+   "final_t": 225.5
+  },
+  {
+   "clip": "IMG_7709_508MB",
+   "t": 140.26,
+   "label": "y'': the quotient rule again",
+   "kind": "chapter",
+   "final_t": 316.3
+  },
+  {
+   "clip": "IMG_7709_508MB",
+   "t": 146.54,
+   "label": "Says '2x minus 1 as our f'; the board has x^2 - 1",
+   "kind": "note",
+   "final_t": 322.6
+  },
+  {
+   "clip": "IMG_7709_508MB",
+   "t": 176.1,
+   "label": "Says 'g double prime'; the board has y''",
+   "kind": "note",
+   "final_t": 352.1
+  },
+  {
+   "clip": "IMG_7709_508MB",
+   "t": 247.68,
+   "label": "Evaluate y''(1)",
+   "kind": "chapter",
+   "final_t": 423.7
+  }
+ ]
+}

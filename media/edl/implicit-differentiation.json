@@ -1,0 +1,50 @@
+{
+ "id": "implicit-differentiation",
+ "title": "Derivatives Using Implicit Differentiation",
+ "segments": [
+  {
+   "clip": "IMG_7722_15MB",
+   "in": 0.25,
+   "out": 8.24,
+   "note": "Whole intro take: greeting, 'Hello calculus students, today we're going to be taking derivatives using implicit differentiation. Let's get into it.' Board: 'Derivative Using Implicit differentiation' with a large dy/dx. Speech onset ~0.5 (-60 dB room noise before it); 'it.' ends 8.15 by audio, the file ends 8.24."
+  },
+  {
+   "clip": "IMG_7723_209MB",
+   "in": 1.0,
+   "out": 109.3,
+   "note": "Example 1 in one take: 'On to our first example here, we have x cubed plus y cubed equals 9, and we have to find dy over dx.' IN 1.00 in the silence 0.95-1.20 (speech onset 1.25 by audio; drops a breath/lip sound at 0.30-0.95). d(x^3)/dx + d(y^3)/dx = d(9)/dx; 3x^2 + d(y^3)/dy . dy/dx = 0; 3x^2 + 3y^2 dy/dx = 0; 3x^2 = -3y^2 dy/dx; -3x^2/(3y^2) = dy/dx; dy/dx = -x^2/y^2. Verbal slips kept (callouts): '3x squared equals 3y squared dy over dx equals 0' (66.9-72.7, board has +), '3x squared minus equals negative y squared dy over dx' (77.2-84.2, board 3x^2 = -3y^2 dy/dx). OUT in the silence 108.72-112.00 after 'squared.'; the next clip opens on the same board."
+  },
+  {
+   "clip": "IMG_7723_734MB",
+   "in": 0.0,
+   "out": 183.78,
+   "note": "Example 2 and the start of Example 3. The file starts on 'Now on to our next example' (onset 0.05). 3 sqrt x + 2/y = 4, tangent at (1, 2): 3 d(x^(1/2))/dx + 2 d(y^(-1))/dy . dy/dx = d(4)/dx; 3((1/2)x^(-1/2)) + 2(-y^(-2) dy/dx) = 0; (3/2)x^(-1/2) = 2y^(-2) dy/dx; 3x^(-1/2)/(4y^(-2)) = dy/dx -> dy/dx = 3y^2/(4 sqrt x); at (1, 2) dy/dx = 3(2)^2/(4(1)) = 3; m = (y2 - y1)/(x2 - x1): 3 = (y - 2)/(x - 1), 3x - 3 = y - 2, 3x - y - 1 = 0. Whisper slips fixed in the captions: 'liveness' (16.4) = Leibniz, 'at 0.12' (179.9) = at (1, 2). Verbal slip kept (callout): 'Divide this by 2y squared' (89.7-94.2) for 2y^(-2). Then 'On to our last example, we have' - OUT 183.78 in the dip after 'have', before the false start 'x squared plus y, no,'."
+  },
+  {
+   "clip": "IMG_7723_734MB",
+   "in": 186.89,
+   "out": 388.45,
+   "note": "Cuts the false start 'x squared plus y, no,' (183.85-186.85). Splice re-transcribed 'On to our last example, we have x squared times y plus x times y squared equals 5.' IN 186.89 in the dip (-54 dB) before 'x'. He walks from the middle of the board to the right across the cut. Example 3: d(x^2 y)/dx + d(x y^2)/dx = d(5)/dx; (d(x^2)/dx . y + x^2 d(y)/dx) + (d(x)/dx . y^2 + x . d(y^2)/dx) = 0; 2xy + x^2 dy/dx + y^2 + x . 2y dy/dx = 0; 2xy + y^2 + (2xy + x^2) dy/dx = 0; 2xy + y^2 = (-2xy - x^2) dy/dx; (2xy + y^2)/(-2xy - x^2) = dy/dx. Kept: 'negative 2xy plus x, or minus x squared' (337.3-341.6; he overwrites + with - on the board; a cut at 337.4/340.48 still re-transcribed '2x or minus'). Wrap-up and 'before we go to our next topic in the unit, which is related rates. I will see you guys in the next one.' ('one.' ends 388.15; the file ends 388.455)."
+  }
+ ],
+ "marks": [
+  {"clip": "IMG_7722_15MB", "t": 0.25, "label": "Intro", "kind": "chapter"},
+  {"clip": "IMG_7723_209MB", "t": 1.0, "label": "Example 1: x^3 + y^3 = 9, d/dx of every term", "kind": "chapter"},
+  {"clip": "IMG_7723_209MB", "t": 1.0, "label": "Example 1: x^3 + y^3 = 9, find dy/dx", "kind": "example"},
+  {"clip": "IMG_7723_209MB", "t": 50.26, "label": "The y term: d(y^3)/dy . dy/dx, then solve for dy/dx", "kind": "chapter"},
+  {"clip": "IMG_7723_209MB", "t": 66.94, "label": "Says '3x squared equals 3y squared dy over dx equals 0'; board 3x^2 + 3y^2 dy/dx = 0", "kind": "note"},
+  {"clip": "IMG_7723_209MB", "t": 77.2, "label": "Says '3x squared minus equals negative y squared dy over dx'; board 3x^2 = -3y^2 dy/dx", "kind": "note"},
+  {"clip": "IMG_7723_734MB", "t": 0.0, "label": "Example 2: 3 sqrt x + 2/y = 4, find dy/dx", "kind": "chapter"},
+  {"clip": "IMG_7723_734MB", "t": 0.0, "label": "Example 2: 3 sqrt x + 2/y = 4, tangent at (1, 2)", "kind": "example"},
+  {"clip": "IMG_7723_734MB", "t": 89.74, "label": "Says 'divide this by 2y squared' for 2y^(-2)", "kind": "note"},
+  {"clip": "IMG_7723_734MB", "t": 119.06, "label": "The slope at (1, 2)", "kind": "chapter"},
+  {"clip": "IMG_7723_734MB", "t": 145.24, "label": "The tangent line: 3x - y - 1 = 0", "kind": "chapter"},
+  {"clip": "IMG_7723_734MB", "t": 181.85, "label": "Example 3: x^2 y + x y^2 = 5, the product rule", "kind": "chapter"},
+  {"clip": "IMG_7723_734MB", "t": 181.85, "label": "Example 3: x^2 y + x y^2 = 5, find dy/dx", "kind": "example"},
+  {"clip": "IMG_7723_734MB", "t": 306.68, "label": "Collect, factor out dy/dx and solve", "kind": "chapter"},
+  {"clip": "IMG_7723_734MB", "t": 315.52, "label": "'Then on the other side' - both groups stay on the left: 2xy + y^2 + (2xy + x^2) dy/dx = 0", "kind": "note"},
+  {"clip": "IMG_7723_734MB", "t": 337.26, "label": "'plus x, or minus x squared': board (-2xy - x^2), + overwritten with -", "kind": "note"}
+ ],
+ "poster_t": 116.6,
+ "est_duration": 501.6
+}

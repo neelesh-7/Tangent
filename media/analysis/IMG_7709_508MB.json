@@ -1,0 +1,72 @@
+{
+ "clip_id": "IMG_7709_508MB",
+ "lesson": "higher-order-derivatives",
+ "summary": "One take (270.3 s) of Example 3: y = (x^2 + 1)/x, find y''(1). He says the quotient rule or the product rule (moving the x up with a negative power) would both work, and picks the quotient rule because the bottom has so few terms. He writes (f/g)' = (f'g - fg')/g^2, labels f = x^2 + 1 (top) and g = x (bottom) with braces, and takes the two primes first: f'(x) = 2x ('the 1 will go to 0 because of the constant rule'), g'(x) = 1. He substitutes straight into an expanded top: y' = (2x^2 - x^2 - 1)/x^2 = (x^2 - 1)/x^2 ('the first derivative'). Then 'the quotient rule again' with f = x^2 - 1 and g = x^2 (braces again): f'(x) = 2x, g'(x) = 2x; y'' = (2x^3 - 2x(x^2 - 1))/x^4 = (2x^3 - 2x^3 + 2x)/x^4 = 2x/x^4 = 2/x^3 (the 2x^3 terms cancel, 'reduce it by 1x'); y''(1) = 2/1^3 = 2. Sign-off 'And those are the examples for the higher order derivatives. See you in the next one.' Every line is correct (SymPy). Verbal slips: reads the rule as 'f of g prime or the derivative of f of g will be equal to f prime of g minus f g prime all over g squared' (49.4-60.4; means (f/g)' = f'g - fg' over g^2); 'f of x prime' / 'g of x prime' for f'(x), g'(x) (75.6-79.4); 'with 2x minus 1 as our f' (146.5-148.1; the board and the next sentence use x^2 - 1); 'g double prime equals' (176.1-177.6; the board has y''). No board slips. He stands at the right edge and partly hides the right column at times (about 200-265 s); the full column is clear at about 258 s.",
+ "board_at_start": "Examples 1 and 2 finished (see IMG_7708_358MB). Right column: only 'y = (x^2+1)/x, find y''(1)'.",
+ "board_at_end": "Right column: y = (x^2+1)/x with braces '}f' and '}g'; (f/g)' = (f'g - fg')/g^2; f'(x) = 2x, g'(x) = 1; y' = (2x^2 - x^2 - 1)/x^2 = (x^2 - 1)/x^2 with braces '}f', '}g'; f'(x) = 2x, g'(x) = 2x; y'' = (2x^3 - 2x(x^2 - 1))/x^4 = (2x^3 - 2x^3 + 2x)/x^4 (2x^3 terms struck through) = 2x/x^4 = 2/x^3; y''(1) = 2/1^3 = 2, with a curved underline.",
+ "teaching_segments": [
+  {"start": 0.87, "end": 13.78, "label": "Example 3 set-up: y = (x^2+1)/x, find y'' and its value at x = 1"},
+  {"start": 14.88, "end": 40.94, "label": "Quotient rule or product rule (x up with a negative power); quotient rule chosen"},
+  {"start": 42.46, "end": 83.24, "label": "(f/g)' = (f'g - fg')/g^2; f = x^2 + 1 (top), g = x (bottom); find the primes first"},
+  {"start": 84.69, "end": 98.11, "label": "f'(x) = 2x (the 1 goes to 0), g'(x) = 1"},
+  {"start": 98.43, "end": 140.22, "label": "y' = (2x^2 - x^2 - 1)/x^2 = (x^2 - 1)/x^2"},
+  {"start": 140.26, "end": 170.49, "label": "The quotient rule again: f = x^2 - 1, g = x^2; f'(x) = 2x, g'(x) = 2x"},
+  {"start": 171.46, "end": 208.06, "label": "y'' = (2x^3 - 2x(x^2 - 1))/x^4 (g squared = x^4)"},
+  {"start": 210.09, "end": 241.3, "label": "Expand and simplify: the 2x^3 cancel, 2x/x^4 = 2/x^3"},
+  {"start": 243.62, "end": 265.34, "label": "y''(1): substitute 1 wherever there is an x: 2/1^3 = 2"},
+  {"start": 265.92, "end": 270.07, "label": "Sign-off"}
+ ],
+ "cuts": [
+  {"start": 0.0, "end": 0.4, "reason": "pre-roll", "confidence": "high", "detail": "Silence (-70 dB) until about 0.85."}
+ ],
+ "speedups": [],
+ "examples": [
+  {
+   "title": "Example 3: y = (x^2 + 1)/x, find y''(1)",
+   "start": 0.87,
+   "end": 265.34,
+   "problem_latex": "y=\\frac{x^{2}+1}{x},\\ \\text{find}\\ y''(1)",
+   "final_answer_latex": "y''=\\frac{2}{x^{3}},\\qquad y''(1)=2",
+   "method_steps": [
+    {"t": 14.88, "action": "A fraction with x on top and bottom: the quotient rule (or the product rule with x^(-1)); he uses the quotient rule.", "latex": "\\left(\\frac{f}{g}\\right)'=\\frac{f'g-fg'}{g^{2}}"},
+    {"t": 61.48, "action": "f is the top, g is the bottom.", "latex": "f=x^{2}+1,\\quad g=x"},
+    {"t": 84.69, "action": "The primes first: power rule, and the constant 1 goes to 0.", "latex": "f'(x)=2x,\\quad g'(x)=1"},
+    {"t": 98.43, "action": "Plug in: f'g = 2x times x = 2x^2; minus f g' = (x^2+1)(1), so -x^2 - 1; over g^2 = x^2.", "latex": "y'=\\frac{2x^{2}-x^{2}-1}{x^{2}}"},
+    {"t": 131.4, "action": "Subtract the like terms: the first derivative.", "latex": "=\\frac{x^{2}-1}{x^{2}}"},
+    {"t": 140.26, "action": "The quotient rule again on y' with f = x^2 - 1 and g = x^2.", "latex": "f=x^{2}-1,\\quad g=x^{2}"},
+    {"t": 151.0, "action": "Both primes are 2x (the -1 goes to 0).", "latex": "f'(x)=2x,\\quad g'(x)=2x"},
+    {"t": 171.46, "action": "f'g = 2x times x^2 = 2x^3; minus 2x(x^2 - 1); g^2 = x^4.", "latex": "y''=\\frac{2x^{3}-2x(x^{2}-1)}{x^{4}}"},
+    {"t": 210.09, "action": "Expand and simplify: the 2x^3 terms cancel.", "latex": "=\\frac{2x^{3}-2x^{3}+2x}{x^{4}}=\\frac{2x}{x^{4}}"},
+    {"t": 236.02, "action": "Reduce by one x.", "latex": "=\\frac{2}{x^{3}}"},
+    {"t": 247.68, "action": "Substitute x = 1 wherever there is an x.", "latex": "y''(1)=\\frac{2}{1^{3}}=2"}
+   ],
+   "board_errors": "None; all lines verified with SymPy. Verbal only: 'f of g prime ... f prime of g' when reading the rule; 'f of x prime' for f'(x); '2x minus 1 as our f' (should be x^2 - 1); 'g double prime' (should be y'').",
+   "verified_against_board": true
+  }
+ ],
+ "concepts": [
+  {"t": 14.88, "idea": "A fraction with x on top and bottom can be done with the quotient rule, or with the product rule after moving x up with a negative power."},
+  {"t": 35.6, "idea": "With few terms in the bottom, the quotient rule is easy."},
+  {"t": 61.48, "idea": "f = the top, g = the bottom; find f' and g' first, then plug in."},
+  {"t": 140.26, "idea": "For y'', apply the rule again to y' (here the quotient rule a second time, with the new top and bottom)."},
+  {"t": 203.2, "idea": "The new bottom is g squared: (x^2)^2 = x^4."},
+  {"t": 229.44, "idea": "Simplify fully (cancel the 2x^3, reduce by x) before evaluating."},
+  {"t": 247.68, "idea": "To evaluate y''(1), find y'' first, then substitute x = 1 wherever there is an x."}
+ ],
+ "references_to_missing_content": [
+  "27-41 s: mentions using the product rule with a negative power instead; there is no product-rule video on the site yet. It is only an aside, so it is kept."
+ ],
+ "reshoot_notes": [
+  "49-60 s: reads the rule as 'f of g prime ... f prime of g minus f g prime'; say 'f over g, prime, equals f prime g minus f g prime, all over g squared'.",
+  "146-148 s: says '2x minus 1 as our f'; it is x^2 - 1 (the board is right).",
+  "176-178 s: says 'g double prime equals'; it is y'' (the board is right).",
+  "He skips the substituted line (2x)(x) - (x^2+1)(1) and writes the expanded top straight away; writing that line would match the quotient-rule lesson.",
+  "200-265 s: he stands at the right edge in front of the y'' lines; step left after each line."
+ ],
+ "chapter_marks": [
+  {"t": 0.4, "title": "Example 3: y = (x^2 + 1)/x"},
+  {"t": 140.26, "title": "y'': the quotient rule again"},
+  {"t": 247.68, "title": "Evaluate y''(1)"}
+ ],
+ "best_poster_t": 0.8
+}

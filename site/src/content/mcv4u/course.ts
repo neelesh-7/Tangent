@@ -4,6 +4,8 @@ import { powerRule } from './lessons/power-rule'
 import { quotientRule } from './lessons/quotient-rule'
 import { productRule } from './lessons/product-rule'
 import { chainRule } from './lessons/chain-rule'
+import { higherOrderDerivatives } from './lessons/higher-order-derivatives'
+import { implicitDifferentiation } from './lessons/implicit-differentiation'
 
 /**
  * Ontario MCV4U — Calculus and Vectors (Grade 12, university prep).
@@ -61,9 +63,9 @@ const units: Unit[] = [
     title: 'Derivative Applications',
     summary: 'Higher derivatives, velocity and acceleration, implicit differentiation and related rates.',
     lessons: [
-      soon('2', 'higher-order-derivatives', 'Second & Higher-Order Derivatives', 'Use the notation for f″, y⁽³⁾ and so on, and differentiate repeatedly.'),
+      higherOrderDerivatives,
       soon('2', 'velocity-and-acceleration', 'Velocity and Acceleration', 'Use v = s′ and a = v′ = s″: maximum height, velocity at a given height, and when an object moves forward.'),
-      soon('2', 'implicit-differentiation', 'Implicit Differentiation', 'Differentiate implicitly in Leibniz layout, then find slopes, tangents and second derivatives.', { extension: true }),
+      implicitDifferentiation,
       soon('2', 'related-rates-circles-spheres-squares', 'Related Rates – Part I: Circles, Spheres, Squares', 'Relate rates through time with the chain rule using the Find/Given template.', { extension: true }),
       soon('2', 'related-rates-spheres-cylinders-prisms', 'Related Rates – Part II: Spheres, Cylinders, Prisms', 'Find instant values from volume or elapsed time, and use the product rule when two dimensions change.', { extension: true }),
       soon('2', 'related-rates-cartesian', 'Related Rates – Part III: Cartesian Problems', 'Ladders and moving objects with signed positions and rates.', { extension: true }),

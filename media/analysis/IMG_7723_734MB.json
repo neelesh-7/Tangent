@@ -1,0 +1,99 @@
+{
+ "clip_id": "IMG_7723_734MB",
+ "lesson": "implicit-differentiation",
+ "summary": "One take (388.5 s) with Examples 2 and 3 and the sign-off. EXAMPLE 2: 3 sqrt x + 2/y = 4, find the tangent at (1, 2). 'To find the tangent, we have to first find the slope. And to find the slope, we have to find dy/dx.' d/dx on each term, taking the 3 and the 2 out and rewriting as powers: 3 d(x^(1/2))/dx + 2 d(y^(-1))/dy . dy/dx = d(4)/dx; 3((1/2)x^(-1/2)) + 2(-y^(-2) dy/dx) = 0 (4 is a constant). He moves the dy/dx term across ('that negative will become a positive'): (3/2)x^(-1/2) = 2y^(-2) dy/dx; divides: 3x^(-1/2)/(4y^(-2)) = dy/dx, then 'because these are both negative, we can just switch their spots': dy/dx = 3y^2/(4 sqrt x). At (1, 2): dy/dx = 3(2)^2/(4(1)) = 12/4 = 3. Tangent with the slope formula m = (y2 - y1)/(x2 - x1): 3 = (y - 2)/(x - 1), 3x - 3 = y - 2, 3x - y - 1 = 0 (standard form). EXAMPLE 3: x^2 y + x y^2 = 5, find dy/dx. d(x^2 y)/dx + d(x y^2)/dx = d(5)/dx; each term is a product of x and y, so the product rule in Leibniz pieces: (d(x^2)/dx . y + x^2 d(y)/dx) + (d(x)/dx . y^2 + x . d(y^2)/dx) = 0; then 2xy + x^2 dy/dx + y^2 + x . 2y dy/dx = 0 (d(y)/dx = dy/dy . dy/dx = dy/dx; d(x)/dx = 1; d(y^2)/dx = d(y^2)/dy . dy/dx = 2y dy/dx); group: 2xy + y^2 + (2xy + x^2) dy/dx = 0; move: 2xy + y^2 = (-2xy - x^2) dy/dx; divide: (2xy + y^2)/(-2xy - x^2) = dy/dx. All correct (SymPy: -y(2x + y)/(x(x + 2y))). Wrap-up: 'it's just like a very small pattern that we have to do whenever we interact with a y term, because we're not deriving with respect to y, we're deriving with respect to x', and 'before we go to our next topic in the unit, which is related rates'. Verbal slips: 'liveness' is Whisper for Leibniz (16.4); 'Divide this by 2y squared' for 2y^(-2) (89.7-94.2); 'at 0.12' is Whisper for 'at (1, 2)' (179.9-181.3); 'x squared plus y, no, x squared times y' (183.9-186.9, cut); 'then on the other side' for the dy/dx group that stays on the left (315.5-316.4); 'negative 2xy plus x, or minus x squared' (337.3-341.6; he writes + and overwrites it with -, the only board slip, fixed on the board). Board slip: none left uncorrected. He blocks the right column while writing Example 3 (about 230-358 s); it is fully readable only in pieces (340-364 s).",
+ "board_at_start": "Example 1 finished in the left column (see IMG_7723_209MB). Centre and right: only the two pre-written questions.",
+ "board_at_end": "Centre: 3 d(x^(1/2))/dx + 2 d(y^(-1))/dy . dy/dx = d(4)/dx; 3((1/2)x^(-1/2)) + 2(-y^(-2) dy/dx) = 0; (3/2)x^(-1/2) = 2y^(-2) dy/dx; 3x^(-1/2)/(4y^(-2)) = dy/dx -> dy/dx = 3y^2/(4 sqrt x); dy/dx = 3(2)^2/(4(1)) = 3; m = (y2 - y1)/(x2 - x1); 3 = (y - 2)/(x - 1); 3x - 3 = y - 2; 3x - y - 1 = 0. Right: d(x^2 y)/dx + d(x y^2)/dx = d(5)/dx; (d(x^2)/dx . y + x^2 d(y)/dx) + (d(x)/dx . y^2 + x . d(y^2)/dx) = 0; 2xy + x^2 dy/dx + y^2 + x . 2y dy/dx = 0; 2xy + y^2 + (2xy + x^2) dy/dx = 0; 2xy + y^2 = (-2xy - x^2) dy/dx (the - on x^2 written over a +); (2xy + y^2)/(-2xy - x^2) = dy/dx.",
+ "teaching_segments": [
+  {"start": 0.05, "end": 17.3, "label": "Example 2: 3 sqrt x + 2/y = 4, tangent at (1, 2); tangent needs the slope, the slope needs dy/dx"},
+  {"start": 18.06, "end": 49.83, "label": "d/dx on each term; constants out; sqrt x and 2/y as powers; d(y^(-1))/dy . dy/dx"},
+  {"start": 50.9, "end": 73.22, "label": "Power rule on each term; d(4)/dx = 0"},
+  {"start": 73.88, "end": 118.24, "label": "Move the dy/dx term, divide, switch the negative powers: dy/dx = 3y^2/(4 sqrt x)"},
+  {"start": 119.06, "end": 144.0, "label": "Plug in (1, 2): dy/dx = 3"},
+  {"start": 145.24, "end": 181.33, "label": "Slope formula: 3 = (y - 2)/(x - 1) -> 3x - y - 1 = 0"},
+  {"start": 181.85, "end": 210.52, "label": "Example 3: x^2 y + x y^2 = 5, d/dx on each term"},
+  {"start": 211.18, "end": 265.5, "label": "Each term is a product of x and y: the product rule in Leibniz pieces"},
+  {"start": 266.39, "end": 305.63, "label": "Evaluate: 2xy + x^2 dy/dx + y^2 + x . 2y dy/dx = 0"},
+  {"start": 306.68, "end": 358.93, "label": "Group, factor out dy/dx, move and divide: (2xy + y^2)/(-2xy - x^2) = dy/dx"},
+  {"start": 360.53, "end": 388.15, "label": "Wrap-up: the pattern for every y term; next topic related rates; sign-off"}
+ ],
+ "cuts": [
+  {"start": 183.78, "end": 186.89, "reason": "false start", "confidence": "high", "detail": "'x squared plus y, no,' (183.85-186.85). OUT in the dip after 'have'; IN in the -54 dB dip before 'x'. Splice re-transcribed 'On to our last example, we have x squared times y plus x times y squared equals 5.' He walks from the middle of the board to the right across the cut."},
+  {"start": 337.26, "end": 340.48, "reason": "flub (NOT cut)", "confidence": "low", "detail": "'plus x, or' in 'negative 2xy plus x, or minus x squared'. A cut at 337.40/340.46-340.48 still re-transcribed as 'negative 2x or minus x squared' (the soft y joins into 'minus'), and the board shows him writing + then overwriting it. KEPT, with a typeset callout."}
+ ],
+ "speedups": [],
+ "examples": [
+  {
+   "title": "Example 2: 3 sqrt x + 2/y = 4, tangent at (1, 2)",
+   "start": 0.05,
+   "end": 181.33,
+   "problem_latex": "3\\sqrt{x}+\\frac{2}{y}=4,\\ \\text{find the tangent at}\\ (1,2)",
+   "final_answer_latex": "\\frac{dy}{dx}=\\frac{3y^{2}}{4\\sqrt{x}},\\quad m=3,\\quad 3x-y-1=0",
+   "method_steps": [
+    {"t": 18.06, "action": "Apply d/dx to each term; take the 3 and the 2 out; rewrite sqrt x as x^(1/2) and 2/y as 2y^(-1); the y-term gets d(.)/dy . dy/dx.", "latex": "3\\frac{d(x^{\\frac{1}{2}})}{dx}+2\\frac{d(y^{-1})}{dy}\\cdot\\frac{dy}{dx}=\\frac{d(4)}{dx}"},
+    {"t": 50.9, "action": "Power rule on each; 4 is a constant, so 0.", "latex": "3\\left(\\tfrac{1}{2}x^{-\\frac{1}{2}}\\right)+2\\left(-y^{-2}\\frac{dy}{dx}\\right)=0"},
+    {"t": 73.88, "action": "Move the dy/dx term to the other side: the negative becomes a positive.", "latex": "\\frac{3}{2}x^{-\\frac{1}{2}}=2y^{-2}\\frac{dy}{dx}"},
+    {"t": 89.68, "action": "Divide both sides by 2y^(-2).", "latex": "\\frac{3x^{-\\frac{1}{2}}}{4y^{-2}}=\\frac{dy}{dx}"},
+    {"t": 104.76, "action": "Both powers are negative, so switch their spots; the half turns into a root.", "latex": "\\frac{dy}{dx}=\\frac{3y^{2}}{4\\sqrt{x}}"},
+    {"t": 119.06, "action": "Plug in the point (1, 2).", "latex": "\\frac{dy}{dx}=\\frac{3(2)^{2}}{4(1)}=3"},
+    {"t": 145.24, "action": "Slope formula with m = 3, (x1, y1) = (1, 2) and the point (x, y) on the line.", "latex": "3=\\frac{y-2}{x-1}"},
+    {"t": 164.45, "action": "Cross-multiply.", "latex": "3x-3=y-2"},
+    {"t": 170.35, "action": "Move everything to one side: standard form.", "latex": "3x-y-1=0"}
+   ],
+   "board_errors": "None (SymPy: dy/dx = 3y^2/(4 sqrt x), m = 3, (1, 2) is on the curve). Verbal: 'divide this by 2y squared' for 2y^(-2); Whisper's 'liveness' and 'at 0.12' are caption errors only.",
+   "verified_against_board": true
+  },
+  {
+   "title": "Example 3: x^2 y + x y^2 = 5, find dy/dx",
+   "start": 181.85,
+   "end": 358.93,
+   "problem_latex": "x^{2}y+xy^{2}=5,\\ \\text{find}\\ \\frac{dy}{dx}",
+   "final_answer_latex": "\\frac{2xy+y^{2}}{-2xy-x^{2}}=\\frac{dy}{dx}",
+   "method_steps": [
+    {"t": 193.63, "action": "Apply d/dx to every term.", "latex": "\\frac{d(x^{2}y)}{dx}+\\frac{d(xy^{2})}{dx}=\\frac{d(5)}{dx}"},
+    {"t": 224.24, "action": "Each term is a product of x and y: product rule, each factor's derivative in Leibniz form, one bracket per term.", "latex": "\\left(\\frac{d(x^{2})}{dx}\\cdot y+x^{2}\\frac{d(y)}{dx}\\right)+\\left(\\frac{d(x)}{dx}\\cdot y^{2}+x\\cdot\\frac{d(y^{2})}{dx}\\right)=0"},
+    {"t": 266.39, "action": "Evaluate: d(x^2)/dx = 2x; d(y)/dx = dy/dy . dy/dx = dy/dx; d(x)/dx = 1; d(y^2)/dx = d(y^2)/dy . dy/dx = 2y dy/dx.", "latex": "2xy+x^{2}\\frac{dy}{dx}+y^{2}+x\\cdot 2y\\frac{dy}{dx}=0"},
+    {"t": 306.68, "action": "Terms with no dy/dx together; factor dy/dx out of the others.", "latex": "2xy+y^{2}+(2xy+x^{2})\\frac{dy}{dx}=0"},
+    {"t": 329.0, "action": "Move the dy/dx group to the other side.", "latex": "2xy+y^{2}=(-2xy-x^{2})\\frac{dy}{dx}"},
+    {"t": 344.6, "action": "Divide (bring the bracket under).", "latex": "\\frac{2xy+y^{2}}{-2xy-x^{2}}=\\frac{dy}{dx}"}
+   ],
+   "board_errors": "One board slip, fixed on the board: in (-2xy - x^2) he first wrote + x^2 and overwrote it with - (337-341 s, 'plus x, or minus x squared'). Final line correct (SymPy). Verbal: 'x squared plus y, no,' (cut); 'then on the other side' for the dy/dx group that stays on the left.",
+   "verified_against_board": true
+  }
+ ],
+ "concepts": [
+  {"t": 4.6, "idea": "To find a tangent you need the slope, and the slope comes from dy/dx."},
+  {"t": 25.27, "idea": "Take constant factors out and rewrite roots and reciprocals as powers (3 sqrt x = 3x^(1/2), 2/y = 2y^(-1)) before differentiating."},
+  {"t": 36.57, "idea": "The y-term again: d(y^(-1))/dy . dy/dx."},
+  {"t": 79.26, "idea": "Moving a term to the other side changes its sign."},
+  {"t": 104.76, "idea": "Negative powers in a fraction can switch places (top <-> bottom) and become positive."},
+  {"t": 119.06, "idea": "Find dy/dx in general first, then plug in the point."},
+  {"t": 145.24, "idea": "Tangent line from the slope formula m = (y2 - y1)/(x2 - x1) with the given point; cross-multiply and write it as Ax + By + C = 0."},
+  {"t": 224.24, "idea": "A term like x^2 y is a product of x and y, so it needs the product rule; each piece's derivative is written in Leibniz form."},
+  {"t": 274.11, "idea": "d(y)/dx = dy/dy . dy/dx = dy/dx; d(x)/dx = 1."},
+  {"t": 306.68, "idea": "Collect the terms without dy/dx, factor dy/dx out of the rest, move it to the other side and divide."},
+  {"t": 360.53, "idea": "The pattern: every y-term gets the extra dy/dx because we differentiate with respect to x."}
+ ],
+ "references_to_missing_content": [
+  "224-230 s: uses the product rule; the product-rule lesson is not on the site yet (planned in Unit 1).",
+  "381-386 s: 'before we go to our next topic in the unit, which is related rates' - the related-rates lessons are being added in the same unit."
+ ],
+ "reshoot_notes": [
+  "16.4 s: Whisper hears 'liveness'; enunciate 'Leibniz'.",
+  "89.7-94.2 s: says 'divide this by 2y squared'; it is 2y to the negative 2 (the board is right).",
+  "183.9-186.9 s: 'x squared plus y, no, x squared times y' (cut).",
+  "315.5 s: 'then on the other side' - the dy/dx group stays on the left until the next line; say 'and then the dy/dx terms'.",
+  "337-341 s: 'negative 2xy plus x, or minus x squared'; writes + then overwrites with -.",
+  "Example 2 never says 'standard form' or why the slope formula is used with (x, y); one sentence would match the class template (Ax + By + C = 0 with a positive A).",
+  "230-358 s: he stands in front of the Example 3 work while writing; step aside after each line. The right column runs into the board edge, so start Example 3 a little further left.",
+  "Example 3 ends on (2xy + y^2)/(-2xy - x^2) = dy/dx without writing 'dy/dx = ...' or simplifying the signs; a last line dy/dx = -(2xy + y^2)/(x^2 + 2xy) would match the class answer key."
+ ],
+ "chapter_marks": [
+  {"t": 0.0, "title": "Example 2: 3 sqrt x + 2/y = 4"},
+  {"t": 119.06, "title": "The slope at (1, 2)"},
+  {"t": 145.24, "title": "The tangent line"},
+  {"t": 181.85, "title": "Example 3: x^2 y + x y^2 = 5"},
+  {"t": 306.68, "title": "Factor out dy/dx and solve"}
+ ],
+ "best_poster_t": 0.4
+}
