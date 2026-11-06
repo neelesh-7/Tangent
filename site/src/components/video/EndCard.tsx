@@ -28,7 +28,7 @@ export function EndCard({ practice, unitTest, next, onReplay }: EndCardProps) {
   return (
     <div className="flex w-full max-w-2xl flex-col items-center text-center">
       <p className="font-display text-base font-bold leading-tight text-white @md:text-xl @3xl:text-3xl @6xl:text-4xl">
-        {practice ? 'Nice work — now practise it' : 'Nice work'}
+        {practice ? 'Nice work. Now practise it' : 'Nice work'}
       </p>
       {practice ? (
         <p className="mt-1 hidden text-sm text-white/70 @lg:block @3xl:text-base">Same steps as the video, with instant feedback.</p>

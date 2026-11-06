@@ -85,7 +85,7 @@ export function ReviewScreen({ lessonId, loc, focus }: { lessonId: string | unde
       >
         {cleared
           ? 'You fixed every mistake on your list and nothing is due for review. Keep it that way with a practice set or a unit test.'
-          : 'Your review set is built from your own mistakes — every learner gets a different one. Do some practice or a unit test, and the questions you miss will show up here with fresh numbers. Skills you’ve learned come back here too when they’re due for a quick review.'}
+          : 'Your review set is built from your own mistakes, so every learner gets a different one. Do some practice or a unit test, and the questions you miss will show up here with fresh numbers. Skills you’ve learned come back here too when they’re due for a quick review.'}
       </EmptyState>
     )
   }
@@ -119,7 +119,7 @@ export function ReviewScreen({ lessonId, loc, focus }: { lessonId: string | unde
       </p>
       <h1 className="mt-2 text-[1.75rem] leading-[1.15] font-extrabold text-ink sm:text-4xl">{title}</h1>
       <p className="mt-4 max-w-prose text-[1.05rem] leading-relaxed text-muted">
-        This set of {n} question{n === 1 ? '' : 's'} was built from <em>your</em> answers — same skills, fresh numbers.
+        This set of {n} question{n === 1 ? '' : 's'} was built from <em>your</em> answers: the same skills with new numbers.
         {mistake.count ? ' The first ones aim at the exact mistakes you made: get one right and that mistake comes off your list.' : ''}
         {due.count ? ` ${mistake.count || weak.count ? 'Then' : 'It’s'} a quick check on skills you got right a while ago, so they stick.` : ''}
       </p>

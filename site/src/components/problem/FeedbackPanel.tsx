@@ -217,7 +217,7 @@ export function FeedbackPanel({
         ? 'Not answered'
         : 'Here’s how to do it'
       : multi && correctParts > 0
-        ? `Not quite — ${correctParts} of ${problem.parts.length} parts right`
+        ? `Not quite: ${correctParts} of ${problem.parts.length} parts correct`
         : 'Not quite'
 
   return (

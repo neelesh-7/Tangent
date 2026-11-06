@@ -36,7 +36,7 @@ export default function UnitPage() {
 
 function UnitView({ course, unit }: { course: Course; unit: Unit }) {
   const progress = useProgress()
-  useDocumentTitle(`${unitHeading(unit)} — ${course.title}`)
+  useDocumentTitle(`${unitHeading(unit)} · ${course.title}`)
   const ready = unit.lessons.filter((l) => l.status === 'ready')
   const step = useMemo(() => (ready.length > 0 ? nextStep(progress, course, { unitId: unit.id }) : null), [progress, course, unit.id, ready.length])
   const index = course.units.indexOf(unit)

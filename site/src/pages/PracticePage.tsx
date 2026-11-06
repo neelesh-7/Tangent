@@ -138,8 +138,8 @@ export function PracticeScreen({ loc, unknownSkill = false }: { loc: LessonLocat
         </ul>
 
         <p className="mt-6 max-w-prose text-[1.05rem] leading-relaxed text-muted">
-          Questions start easy and build up. Miss one and you’ll see what probably went wrong, then you get one more try. After that — or any time you
-          choose “Show me how” — you get the full worked solution, done the same way as in the video.
+          Questions start easy and get harder. If you miss one, you’ll see what most likely went wrong and get one more try. After that, or whenever
+          you choose “Show me how”, you’ll see the full worked solution, solved the same way as in the video.
         </p>
 
         {skills.length ? (

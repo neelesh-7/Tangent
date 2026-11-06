@@ -27,7 +27,7 @@ export function NotesSheet({ loc, variant, level = 1, className }: { loc: Lesson
       <header className="flex items-start justify-between gap-4 rounded-sm border-2 border-dashed border-ink px-4 py-3 break-inside-avoid">
         <div className="min-w-0">
           <Title id={`notes-title-${lesson.id}`} className="text-xl font-extrabold leading-tight text-ink sm:text-2xl">
-            L{num} — {lesson.title}
+            Lesson {num}: {lesson.title}
           </Title>
           <p className="mt-1 text-sm text-muted">
             {[course.code, course.title].filter(Boolean).join(' · ')} · {variant === 'blank' ? 'Notes (blank)' : 'Notes (filled in)'}

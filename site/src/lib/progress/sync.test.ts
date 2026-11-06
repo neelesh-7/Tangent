@@ -179,7 +179,7 @@ describe('signUp', () => {
   it('maps server errors to friendly messages', async () => {
     const { sync } = await load()
     server.accounts.set('sam', { username: 'sam', password: 'x', createdAt: 1 })
-    await expect(sync.signUp('sam', 'secret1')).rejects.toMatchObject({ message: 'That username is taken — try another.' })
+    await expect(sync.signUp('sam', 'secret1')).rejects.toMatchObject({ message: 'That username is taken. Try another.' })
     server.online = false
     await expect(sync.signUp('newbie', 'secret1')).rejects.toMatchObject({ code: 'network' })
     expect(sync.getAccountSnapshot().account).toBeNull()

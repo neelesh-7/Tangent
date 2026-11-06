@@ -66,7 +66,7 @@ export function WorksheetSheet({
     <article aria-labelledby={`${idBase}-title`}>
       <header className="border-b-2 border-ink pb-4">
         <p className="text-sm font-semibold uppercase tracking-[0.08em] text-muted">
-          {[course.code, course.title].filter(Boolean).join(' · ')} — Unit {unit.number}: {unit.title}
+          {[course.code, course.title].filter(Boolean).join(' · ')} · Unit {unit.number}: {unit.title}
         </p>
         <Title id={`${idBase}-title`} className="mt-1 text-2xl font-extrabold text-ink sm:text-3xl">
           L{lessonNumber(unit, lesson)} {lesson.title}
@@ -127,7 +127,7 @@ export function WorksheetSheet({
       {footer ? (
         <footer className="mt-12 border-t border-line pt-3 text-xs text-muted">
           <p>
-            {solutions ? `Solutions for worksheet set ${seed}` : `Worksheet set ${seed}`} · {SITE_NAME} — free calculus practice · Reprint this exact
+            {solutions ? `Solutions for worksheet set ${seed}` : `Worksheet set ${seed}`} · {SITE_NAME} · Free calculus practice · Reprint this exact
             {solutions ? ' page' : ' sheet'}: <span className="break-all">{reprintUrl(lesson.id, seed, solutions)}</span>
           </p>
         </footer>

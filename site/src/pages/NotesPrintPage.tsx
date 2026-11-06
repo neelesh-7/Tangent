@@ -46,7 +46,7 @@ export default function NotesPrintPage() {
             <NotesSheet loc={loc} variant={variant} />
             <footer className="mt-12 border-t border-line pt-3 text-xs text-muted">
               <p>
-                L{lessonNumber(loc.unit, loc.lesson)} {loc.lesson.title} · {variant === 'blank' ? 'Notes (blank)' : 'Notes (filled in)'} · {SITE_NAME} — free
+                L{lessonNumber(loc.unit, loc.lesson)} {loc.lesson.title} · {variant === 'blank' ? 'Notes (blank)' : 'Notes (filled in)'} · {SITE_NAME} · Free
                 notes, written from the lesson video ·{' '}
                 <span className="break-all">{typeof window !== 'undefined' ? `${window.location.origin}${lessonPath(loc.lesson.id)}` : lessonPath(loc.lesson.id)}</span>
               </p>

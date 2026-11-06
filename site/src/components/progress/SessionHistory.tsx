@@ -14,7 +14,7 @@ const INITIAL_ROWS = 10
 
 function ScorePill({ session }: { session: SessionRecord }) {
   const pct = sessionScorePct(session)
-  if (pct === null) return <span className="text-muted">—</span>
+  if (pct === null) return <span className="text-muted">–</span>
   const tone = pct >= 80 ? 'bg-success-soft text-success' : pct >= 50 ? 'bg-warning-soft text-warning' : 'bg-danger-soft text-danger'
   return (
     <span className="inline-flex items-center gap-2 whitespace-nowrap">

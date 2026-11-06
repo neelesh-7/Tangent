@@ -479,7 +479,7 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
             </p>
           ) : null}
           <p role="status" aria-live="polite" className={nudge ? 'mt-4 text-sm font-medium text-warning' : 'sr-only'}>
-            {nudge ? 'Enter an answer first — or choose “Show me how” to see the solution.' : ''}
+            {nudge ? 'Enter an answer first, or choose “Show me how” to see the solution.' : ''}
           </p>
         </Card>
       </div>
@@ -491,10 +491,10 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
               {finalCorrect ? <CheckIcon size={16} className="text-success" /> : null}
               {isBonus
                 ? result?.correct
-                  ? 'Bonus earned — that counts as a perfect set.'
-                  : 'Not this time — your score stays as it was.'
+                  ? 'Bonus earned. This counts as a perfect set.'
+                  : 'Not this time. Your score stays the same.'
                 : leadsToBonus
-                  ? 'Just one missed — you’ve earned a bonus question.'
+                  ? 'Only one missed, so you’ve earned a bonus question.'
                   : isLast
                     ? 'That was the last question.'
                     : 'Press Enter to continue.'}

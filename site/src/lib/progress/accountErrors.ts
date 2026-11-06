@@ -6,7 +6,7 @@ export const USERNAME_PATTERN = /^[a-zA-Z0-9_.-]{3,24}$/
 export const MIN_PASSWORD_LENGTH = 6
 
 const MESSAGES: Record<string, string> = {
-  username_taken: 'That username is taken — try another.',
+  username_taken: 'That username is taken. Try another.',
   bad_credentials: 'Username or password doesn’t match.',
   rate_limited: 'Too many tries. Wait a few minutes.',
   weak_password: 'Use at least 6 characters.',

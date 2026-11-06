@@ -152,7 +152,7 @@ function Overview({ state, openMistakes }: { state: ProgressState; openMistakes:
     <>
       <dl className={cx('grid grid-cols-2 gap-3 sm:grid-cols-3', streak ? 'lg:grid-cols-5' : 'lg:grid-cols-4')}>
         <StatCard label="Questions answered" value={t.questions.toLocaleString('en-CA')} />
-        <StatCard label="Accuracy" value={accuracy === null ? '—' : accuracy} unit={accuracy === null ? undefined : '%'} />
+        <StatCard label="Accuracy" value={accuracy === null ? '–' : accuracy} unit={accuracy === null ? undefined : '%'} />
         <StatCard label="Minutes watched" value={t.minutesWatched.toLocaleString('en-CA')} unit="min" />
         <StatCard label="Minutes practising" value={t.minutesPracticed.toLocaleString('en-CA')} unit="min" />
         <StreakStat state={state} className="col-span-2 sm:col-span-1" />

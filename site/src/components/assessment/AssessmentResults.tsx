@@ -105,7 +105,7 @@ export function AssessmentResults({ state, entries, layout, noun, eyebrow, cours
       {state.timedOut ? (
         <div role="status" className="flex items-center gap-3 rounded-card border border-warning/40 bg-warning-soft px-4 py-3 text-[0.98rem] text-ink">
           <AlertIcon size={20} className="shrink-0 text-warning" />
-          Time’s up — your {Noun} was handed in automatically. Anything left blank got no marks.
+          Time’s up. Your {Noun} was handed in automatically, and anything left blank received no marks.
         </div>
       ) : null}
 
@@ -122,7 +122,7 @@ export function AssessmentResults({ state, entries, layout, noun, eyebrow, cours
           >
             <p className="text-[0.98rem] font-medium text-ink">{level.explanation}</p>
             <p className="text-[0.98rem] text-muted">
-              {anyWrong ? 'Go over the skills you missed below — each question shows why and how to do it.' : 'Full marks. Your skill levels are below.'}
+              {anyWrong ? 'Review the skills you missed below. Each question shows what went wrong and how to solve it.' : 'Full marks. Your skill levels are below.'}
             </p>
           </ScoreHeader>
         </div>

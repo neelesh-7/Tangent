@@ -142,7 +142,7 @@ function UnitPackage({ course, unit, kind, seedParam }: { course: Course; unit: 
 
           {notes ? null : (
             <p className="mt-5 rounded-md border border-ink px-3.5 py-2.5 text-sm leading-relaxed text-ink">
-              <strong className="font-bold">Set {seed}</strong> — reprint the same questions with this link: <span className="break-all">{reprint}</span>
+              <strong className="font-bold">Set {seed}.</strong> To reprint the same questions, use this link: <span className="break-all">{reprint}</span>
             </p>
           )}
 
@@ -204,7 +204,7 @@ function UnitPackage({ course, unit, kind, seedParam }: { course: Course; unit: 
               <footer className="mt-12 border-t border-line pt-3 text-xs text-muted">
                 <p>
                   Unit {unit.number}: {unit.title} · {KIND_TITLE[kind]}
-                  {notes ? '' : ` · set ${seed}`} · {SITE_NAME} — free calculus practice · <span className="break-all">{reprint}</span>
+                  {notes ? '' : ` · set ${seed}`} · {SITE_NAME} · Free calculus practice · <span className="break-all">{reprint}</span>
                 </p>
               </footer>
             ) : null}

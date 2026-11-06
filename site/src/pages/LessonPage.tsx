@@ -69,7 +69,7 @@ function ReadyLesson({ loc }: { loc: LessonLocation }) {
   const mistakeCount = mistakes(progress, { lessonId: lesson.id }).length
   const { prev, next, nextAny } = adjacentReadyLessons(course, lesson.id)
   const unitTest = unitTestInfo(unit)
-  useDocumentTitle(`${lesson.title}${course.code ? ` — ${course.code}` : ''}`)
+  useDocumentTitle(`${lesson.title}${course.code ? ` · ${course.code}` : ''}`)
 
   // The video, shared with the notes and the transcript.
   const playerRef = useRef<{ seek(t: number): void }>(null)
@@ -188,7 +188,7 @@ function ReadyLesson({ loc }: { loc: LessonLocation }) {
 
 function ComingSoonLesson({ loc }: { loc: LessonLocation }) {
   const { course, unit, lesson } = loc
-  useDocumentTitle(`${lesson.title} — coming soon`)
+  useDocumentTitle(`${lesson.title} (coming soon)`)
   return (
     <Container size="narrow" className="pb-4 pt-4 sm:pt-6">
       <ComingSoonLessonView course={course} unit={unit} lesson={lesson} />

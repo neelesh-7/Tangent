@@ -85,7 +85,7 @@ export function SessionSummary({ mode, sessionId, entries, results, times, lesso
               <p className="flex items-start gap-2 text-[0.98rem] font-medium text-ink">
                 <BoltIcon size={18} className="mt-0.5 shrink-0 text-accent-ink" />
                 {redeemed
-                  ? `You missed question ${bonus.missedIndex + 1}, then got the bonus question right — so this counts as a perfect set.`
+                  ? `You missed question ${bonus.missedIndex + 1}, then answered the bonus question correctly, so this counts as a perfect set.`
                   : 'The bonus question didn’t go your way this time, so your score stays as it was.'}
               </p>
             ) : null}
@@ -97,7 +97,7 @@ export function SessionSummary({ mode, sessionId, entries, results, times, lesso
                   : anyWrong
                     ? mode === 'review'
                       ? 'Anything you missed goes back into your review list, so it will come up again.'
-                      : 'Every mistake is saved — practise them with fresh numbers whenever you like.'
+                      : 'Every mistake is saved, so you can practise them again with new numbers whenever you like.'
                     : redeemed
                       ? 'Your skill levels below have been updated.'
                       : 'Every question right. Your skill levels below have been updated.'}

@@ -56,7 +56,7 @@ const units: Unit[] = [
       quotientRule,
       soon('1', 'composite-functions', 'Composite Functions', 'Write a function as f(g(x)) by choosing an easy outer and inner function.'),
       chainRule,
-      soon('1', 'chain-rule-leibniz', 'The Chain Rule Part II: Leibniz Notation', 'Write the chain rule as d(outer)/d(inner) · d(inner)/dx — the layout expected on tests.'),
+      soon('1', 'chain-rule-leibniz', 'The Chain Rule Part II: Leibniz Notation', 'Write the chain rule as d(outer)/d(inner) · d(inner)/dx, the layout expected on tests.'),
       soon('1', 'combining-the-rules', 'The Chain Rule Part III: Combining the Rules', 'Combine the product, quotient and chain rules, then factor out the lowest powers.'),
     ],
   },
@@ -114,7 +114,7 @@ const units: Unit[] = [
     test: { targetMinutes: 30 },
     number: 5,
     title: 'Curve Sketching',
-    summary: 'Use the first and second derivatives to find where a function rises, falls, peaks and bends — then sketch it.',
+    summary: 'Use the first and second derivatives to find where a function rises, falls, peaks and bends, then sketch it.',
     lessons: [
       soon('5', 'increasing-decreasing', 'Increasing & Decreasing Functions', 'Link the sign of f′ to intervals where a function rises and falls.'),
       soon('5', 'first-derivative-test', 'First Derivative Test for Local Extrema', 'Find critical numbers, classify them on a sign line and state the intervals.'),

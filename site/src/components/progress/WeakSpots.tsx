@@ -12,7 +12,7 @@ export function WeakSpots({ state, weak }: { state: ProgressState; weak: WeakSki
   if (weak.length === 0) {
     return (
       <p className={cx(cardClass, 'p-5 text-sm text-muted')}>
-        No weak spots right now — your recent answers are mostly right. Keep it up.
+        No weak spots right now. Your recent answers are mostly correct.
       </p>
     )
   }

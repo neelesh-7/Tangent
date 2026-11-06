@@ -58,12 +58,12 @@ function Hero({ course, progress, returning, step }: { course: Course; progress:
       <Container size="wide" className="relative grid grid-cols-[minmax(0,1fr)] items-center gap-10 pb-14 pt-10 sm:pt-14 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14 lg:pb-20 lg:pt-20">
         <div className="animate-rise">
           <h1 className="text-[2.6rem] font-extrabold leading-[1.02] tracking-[-0.035em] text-ink sm:text-6xl xl:text-[4.25rem]">
-            Grade 12 Calculus &amp; Vectors, <span className="marker">explained like your teacher would.</span>
+            Learn calculus properly: <span className="marker">understand it, then apply it.</span>
           </h1>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted sm:text-xl">
-            <strong className="font-semibold text-ink">Free, no sign-up.</strong> Short video lessons, practice that tells you{' '}
-            <em className="text-ink">why</em> an answer is wrong, then timed unit tests and a practice exam — in the order your school
-            teaches it.
+            <strong className="font-semibold text-ink">Free, with no sign-up.</strong> Short video lessons, practice that shows you{' '}
+            <em className="text-ink">why</em> an answer is wrong, then timed unit tests and a practice exam, all in the order your school
+            teaches them.
           </p>
 
           {/* progress widgets: spaced-review reminder (only when something is due) and the quiet weekly
@@ -227,7 +227,7 @@ function AccountStrip() {
               Want your progress on your phone too?
             </h2>
             <p className="mt-1 text-sm leading-relaxed text-muted">
-              It already saves in this browser. Pick a username and password — no email, takes ten seconds — and it syncs
+              It already saves in this browser. Choose a username and password (no email needed) and it will sync
               everywhere you sign in.
             </p>
           </div>

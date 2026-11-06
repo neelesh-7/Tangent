@@ -4,8 +4,8 @@ export const SYNC_LABEL: Record<SyncStatus, string> = {
   'local-only': 'Saved on this device',
   syncing: 'Syncing…',
   synced: 'Synced',
-  offline: 'Offline — will sync when you’re back',
-  error: 'Couldn’t sync — retrying',
+  offline: 'Offline. Changes will sync when you reconnect',
+  error: 'Couldn’t sync. Trying again',
 }
 
 export const SYNC_DOT: Record<SyncStatus, string> = {

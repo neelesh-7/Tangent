@@ -8,7 +8,7 @@ export const SITE_NAME = 'Tangent'
 export const TAGLINE = 'Calculus & Vectors, the Ontario way'
 
 /** Used as the full document title on the home page. */
-export const DEFAULT_TITLE = `${SITE_NAME} — ${TAGLINE}`
+export const DEFAULT_TITLE = `${SITE_NAME} · ${TAGLINE}`
 
 export const REGION_LINE = 'Built for Ontario high-school students'
 

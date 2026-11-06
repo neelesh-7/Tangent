@@ -140,7 +140,7 @@ function SignedIn({ acct, headingRef }: { acct: AccountApi; headingRef: RefObjec
 
         {status === 'offline' ? (
           <p className="mt-4 rounded-xl bg-warning-soft px-3 py-2.5 text-sm text-ink">
-            You’re offline. Keep going — everything is saved on this device and syncs when you’re back online.
+            You’re offline. Keep going: everything is saved on this device and will sync when you reconnect.
           </p>
         ) : status === 'error' ? (
           <p className="mt-4 rounded-xl bg-danger-soft px-3 py-2.5 text-sm text-ink">We couldn’t reach your account just now. Your progress is safe on this device and we’ll keep trying.</p>

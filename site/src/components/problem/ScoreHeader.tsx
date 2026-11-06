@@ -7,9 +7,9 @@ import { formatDuration, percent } from './format'
 function scoreHeadline(pct: number): string {
   if (pct >= 90) return 'Excellent work'
   // non-breaking spaces keep the dash from starting a line
-  if (pct >= 70) return 'Nice — solid work'
-  if (pct >= 40) return 'Good effort — keep going'
-  return 'A tough set — let’s fix it'
+  if (pct >= 70) return 'Solid work'
+  if (pct >= 40) return 'Good effort, keep going'
+  return 'A tough set. Let’s review it'
 }
 
 export interface ScoreHeaderProps {
