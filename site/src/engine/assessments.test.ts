@@ -106,14 +106,15 @@ describe('unit test', () => {
     expect(bp.lessonIds.every((id) => unit1.lessons.find((l) => l.id === id)?.status === 'ready')).toBe(true)
   })
 
-  it('fits Unit 1 into about 30 minutes with every skill exactly once (limit 25–35 min)', () => {
+  it('gives Unit 1 every skill exactly once, even past the 30-minute target (coverage beats the clock)', () => {
     const bp = unitTestBlueprint(unit1)
-    // every skill of every recorded lesson, once: the clock is tight, coverage is not
+    // owner: "every kind of question taught shows up, so it may be more or less" than 30 min
     expect(bp.questions).toBe(bp.skills)
     const refs = buildUnitTest(unit1, { rng: createRng(5) })
     expect(new Set(refs.map((r) => r.skillId)).size).toBe(bp.skills)
     expect(bp.minutes).toBeGreaterThanOrEqual(25)
-    expect(bp.minutes).toBeLessThanOrEqual(35)
+    // never padded: one item per skill (shortest variant) is the whole test; a class period is the ceiling
+    expect(bp.minutes).toBeLessThanOrEqual(60)
     // held-back skills (generators ready, not taught on video yet) never appear
     const held = new Set(unit1.lessons.flatMap((l) => l.heldBackSkills ?? []))
     expect(held.size).toBeGreaterThan(0)
