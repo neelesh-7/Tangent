@@ -1,0 +1,129 @@
+# Building a lesson from the teacher's raw clips
+
+How a recorded lesson goes from raw iPhone clips to a published lesson on the site. Follow it for every new lesson. The three Unit 1 lessons (first principles, power rule, quotient rule) are the worked examples. Copy their patterns rather than inventing new ones.
+
+## 0. What is already done for you
+
+`media/pipeline/ingest.py` filed every new clip under `highschool calc videos/<unit-dir>/` and ran `prep.py` and `transcribe.py`. For each clip id (for example `newbatch3_274MB`, `IMG_7713_1159MB`), `media/work/<clip>/` holds:
+
+- `probe.json`: duration, fps, rotation, and the source file path.
+- `audio.wav`, `silence.json`.
+- `frames/t<sec>.jpg`: one frame every 5 s, 960 px wide.
+- `sheets/*.jpg`: contact sheets, 12 frames each with timestamps. Read them with the Read tool to see the board.
+- `transcript.json` and `transcript.txt`: Whisper large-v3-turbo, with word timestamps.
+
+Whisper mishears maths ("x squared" and "x to the 2" are fine, but it gets fractions, signs and "prime" wrong). The board is the authority. For anything unclear, look at the frames, or extract a sharper frame with `ffmpeg -ss <t> -i <source> -frames:v 1 out.jpg`.
+
+## 1. Analyse each clip → `media/analysis/<clip>.json`
+
+Use the same shape as `media/analysis/IMG_7685_369MB.json`:
+
+- `clip_id`, `lesson`.
+- `summary`: what he teaches, every example with its final answer, and every slip.
+- Per-event notes with source times: chapter starts, board lines, verbal slips, board slips and their fixes, false starts and retakes, dead air, asides to cut, and moments when he walks out of frame or blocks the board.
+
+Check every board answer yourself, with SymPy for anything non-trivial. A wrong answer on the board needs a `correction` callout.
+
+## 2. Edit → `media/edl/<lesson-media-id>.json`
+
+Use the same shape as `media/edl/quotient-rule.json`: `id`, `title`, `segments[] {clip, in, out, note}`, `marks[]` (chapters, examples, notes), `poster_t`, `est_duration`.
+
+**What to cut:**
+- false starts and retakes (keep the best take; Unit 1's intros took up to 12 attempts)
+- long silences and dead air
+- off-topic asides ("my fingers are all black now")
+- plugs for videos that aren't on the site
+
+**What to keep:**
+- every teaching sentence
+- his greetings and sign-offs
+
+**Rules:**
+- Never cut in the middle of a word.
+- Never leave a jump that makes the maths unreadable.
+
+Then:
+
+1. `python media/pipeline/verify_cuts.py <edl>` reports clipped words. `--snap` moves the boundaries into pauses.
+2. `python media/pipeline/render.py <edl> --preview` makes a fast low-quality render. Check the joins.
+3. `python media/pipeline/render.py <edl>` makes the final render. It writes:
+   - `site/media/videos/<id>.mp4` (1080p, NVENC)
+   - `site/media/posters/<id>.jpg`
+   - `site/media/captions/<id>.vtt`
+   - `media/edl/<id>.render.json` (source → final time map)
+4. `python media/pipeline/verify_cuts.py <edl> --rendered` re-transcribes the render and diffs it against the EDL's words.
+5. `python media/pipeline/web720.py <id>` makes the 720p copy (under 90 MB) for GitHub Pages: `deploy/web-videos/<id>-720p.mp4`, copied to `site/media/videos/`.
+
+**Caption rules:** fix Whisper's mistakes in the `.vtt`, and **bracket** every editorial change, for example `[denominator]`. The teacher's name is spelled **The teacher**. render.py already fixes "the teacher".
+
+All callout and chapter times are **final-video seconds**. Map them through `<id>.render.json` and check them against frame grabs of the render.
+
+## 3. The lesson → `site/src/content/mcv4u/lessons/<slug>.ts`
+
+Copy the structure of `lessons/quotient-rule.ts`:
+
+- `id`: `mcv4u.u<unit>.<slug>`. It is stable forever and used as the progress key.
+- `slug`, `title`, `summary` (1–2 sentences), `status: 'ready'`, `goals` (1–4 "I can …").
+- `video`:
+  - `src` `/media/videos/<id>.mp4`, `srcSd` `/media/videos/<id>-720p.mp4`
+  - `poster`, `captions`, `durationSec`
+  - `chapters` (each one starts on the first words of that step)
+  - `callouts`:
+    - `correction` for every verbal or board slip
+    - `key-step` for typeset key lines that are hard to read on the board
+    - `title` for a wrong board title
+- `notes`: the short key ideas.
+- `notesDoc`: the written lesson, following the video chapter by chapter. Use sections; rule boxes; `example` blocks whose steps carry `{math, why}` in **his** order with `t` (the video second); `check` quick checks where every choice has a `why`; and `ponder`. It is built **only from the video**. Tips that aren't in the video must be labelled as ours.
+- `skills`, `heldBackSkills` (only if a generator exists that the video doesn't teach yet), and `practice: { items, targetMinutes: 20 }`.
+- `extension: true` if the class teaches it beyond the 2007 Ontario expectations (course.ts already marks the planned lessons).
+
+No lesson quiz. Copy stays straight to the point: no taglines, badges or filler sentences. Teaching depth stays: every step and the "why" of each.
+
+## 4. Practice generators → `site/src/content/mcv4u/skills/<slug>.ts` (+ `<slug>.test.ts`)
+
+Copy the structure of `skills/quotient-rule.ts`: seeded `Skill.generate`, difficulty 1–3, `parts`, misconception-specific feedback, full step-by-step solutions, video links (`t`), KTCA category, marks and SymPy `meta`. Export a `<NAME>_SKILL_IDS` map and a `<name>Skills` array.
+
+**What to ask (worksheets):**
+- Practice problems must look like the class's worksheet and test problems: the same types, the same structure, similar function families and number sizes, and the same wording ("Differentiate…", "Determine dy/dx…", "Find the rate at which…").
+- Sources, all paraphrased:
+  - `docs/curriculum/unit-1-derivatives.md` (Day 5 product, Days 7–9 chain)
+  - `unit-2-related-rates.md`
+  - `unit-3-logarithmic.md`
+  - `extra-*.md` (other tests)
+  - `TEST_FORMAT.md`, `METHODS_AND_NOTATION.md`
+  - page images under `docs/curriculum/raw/**`
+- **Never copy** a worksheet or test question or function exactly. Reject them in the generator, along with the video's own board examples (see `isWorksheetQuotient` and the video-example filters).
+
+**How to solve them (the video):**
+- Every solution, hint and feedback line follows **The teacher's method from the video**: his steps, his order, his notation (for example, f and g found first and then plugged in, Leibniz layout where he uses it).
+- If a handout uses another method, keep the problem *type* but solve it his way.
+
+**What to leave out:**
+- Practise only what this lesson's video teaches. Anything else stays out, and gets listed in your report.
+
+**Correctness:**
+- Every answer must be mathematically right.
+- Sample many seeds per skill and difficulty, and check them with SymPy (Python with sympy is installed).
+- The engine checks answers by numeric equivalence, so equivalent forms pass.
+
+**Registering:**
+- Import the array in `skills/index.ts` and add it to `mcv4uSkills`.
+- In `course.ts`, replace the matching `soon(...)` entry with your imported lesson, or insert it in class order.
+- Use the **Edit** tool on just your lines, never Write the whole file. Other agents are editing other units of these two files at the same time. If an edit fails because the file changed, re-read it and retry.
+
+**Length:** `npx tsx scripts/measure-assessments.ts` prints each lesson's average practice minutes (aim for about 20) and the unit test and exam blueprints. The unit test and exam are built automatically (every skill of every ready lesson at least once). Don't change `src/engine/assessments.ts`. Report the numbers.
+
+## 5. Checks (in `site/`)
+
+- `npx tsc -b`
+- `npx oxlint`
+- `npx vitest run <your test files>` while working
+- `npx vitest run src/engine/skills.contract.test.ts src/content` before you finish
+
+The machine is heavily loaded. Run anything that might take more than about 4 minutes (full vitest, renders, x264 encodes, big SymPy sweeps) with `run_in_background` and read its output file. An agent with no output for 10 minutes is stopped. Use `--testTimeout=120000` if tests time out. Failures in files you didn't touch belong to another agent: note them and move on.
+
+## 6. Never
+
+- Commit, push or deploy. The orchestrator reviews and publishes.
+- Touch `deploy/` (except what `web720.py` writes), other lessons' files, the site's components or pages, or `src/engine/assessments.ts`.
+- Copy worksheet or test questions verbatim, or publish anything from `docs/curriculum/raw`.
