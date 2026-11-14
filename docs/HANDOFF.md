@@ -17,7 +17,7 @@ The owner asked for it so a new session can carry on without asking him anything
 | What | State |
 |---|---|
 | Live site | https://stayonthetangent.ca. Last deploy commit `e6b8bda` (Nov 6 02:52 EST), built from source commit `994aae6` (the Units page). The handoff session's publish dry run (Nov 14) rebuilt it byte for byte, so nothing needs republishing. |
-| Repo | `C:\Users\neele\Downloads\HighschoolVids`. Branch `master`, tracking `origin/main` on the **public** GitHub repo `neelesh-7/Tangent` (pushed Nov 14; the owner chose public, see 11.1 #4). Push with `git push origin master:main`. `a89301f` is the Nov 14 commit that adds this file; since the last publish (`994aae6`) only docs and scripts changed (`2ca250b` added the publish and check scripts, `cc2cfcb` merged GitHub's one-line README commit so the histories could join). Working tree clean, one worktree. |
+| Repo | `C:\Users\neele\Downloads\HighschoolVids`. Branch `master`, tracking `origin/main` on the **private** GitHub repo `neelesh-7/Tangent` (pushed Nov 14; see 11.1 #4). Push with `git push origin master:main`. `a89301f` is the Nov 14 commit that adds this file; since the last publish (`994aae6`) only docs and scripts changed (`2ca250b` added the publish and check scripts, `cc2cfcb` merged GitHub's one-line README commit so the histories could join). Working tree clean, one worktree. |
 | Tests | **The full suite has not run on the current code.** The last full pass (53 files, 1,219 tests) was on `2e9d09a`. `04dceb5` was checked with 11 files (100 tests) and `994aae6` with 25 files (394 tests), and both went live. Start `bash site/scripts/check-committed.sh` in the background before building anything new. |
 | Published | 3 units, 12 lessons, 58 skills, about 105.7 min of video, one timed test per unit and one timed practice exam. |
 | Last owner request | The `/units` page (Nov 6 02:49 EST). It is done and live. Since then he has asked only for this handoff (Nov 13 22:06 and Nov 14 02:03 EST). |
@@ -839,7 +839,7 @@ The source is `docs/RESHOOT_LIST.md` (its IMG_7724 line was corrected on Nov 14)
 | 1 | **Test and exam lengths.** Unit 1 and Unit 2 tests are 45 min (target 30) and the exam 110 min (target 90) under the coverage rule. Adding e and ln is estimated to push the exam to about 130 min, past the 120-min check in `assessments.test.ts`. | Asked Nov 6, no answer. **Needed before publishing e and ln.**<br>**Options:**<br>(a) keep full coverage and raise the exam check, and maybe give Units 2 and 3 a unit-test check like Unit 1's;<br>(b) sample per lesson to stay near 30 and 90 min;<br>(c) split the exam into parts.<br>**Recommend (a):** his own words put coverage first ("time may vary ... more or less wtv"), and the 60 and 120 checks are development guards, not his rules. Propose (a) as the default you'll apply unless he says otherwise. |
 | 2 | **Search engine listing.** noindex and robots `Disallow` are still on. | Asked 3 times, no answer. If yes: remove both from `deploy-pages.mjs`, and consider per-route `index.html` copies so deep links return 200. Mind the bandwidth limit (7.4). |
 | 3 | **Video hosting before Unit 4** (Cloudflare R2, 7.5). | Proposed Nov 6, not started. Needs his go-ahead and his own sign-in. |
-| 4 | **Source code backup.** Settled Nov 14: pushed to the public GitHub repo `neelesh-7/Tangent` (`main`). | A **private** repo was recommended because the docs include paraphrased third-party class materials, and this file lists emails and account ids. He was told both and chose public, asked twice. Leave it unless he raises it. |
+| 4 | **Source code backup.** Settled Nov 14: pushed to the GitHub repo `neelesh-7/Tangent` (`main`). It was public for under 10 minutes after the push; the owner then made it **private**. | Private had been recommended because the docs include paraphrased third-party class materials, and this file lists emails and account ids. Keep it private unless he says otherwise. |
 | 5 | Units section on both the home page and `/units`: keep both, or only `/units`? | Asked Nov 6, no answer. Currently on both. |
 | 6 | "Skills in this lesson" box (removed as a judgement call): bring it back? | Asked Nov 6, no answer. |
 | 7 | The practice intro still has skill chips ("Tap a skill for 4 quick questions") linking `?skill=`. He asked to delete the "Practise a skill" sections, and that was applied to the unit page. | Low priority. Confirm whether he meant these too. |
@@ -904,7 +904,7 @@ Nothing new is on Drive: no file created after 2026-11-06T02:36:25Z in the three
 5. **Small fixes batch** (11.2 items 4-9, plus #10 in 11.1 if he agrees). Commit as one change and publish with the next batch, telling him what changed.
 6. **Draft the message for the teacher,** for the owner to send: the Product Rule fix, the priority recording list, the class-test add-ons and the filming tips.
 7. **R2 video hosting** when he agrees, before any Unit 4 lesson.
-8. **Source backup:** done Nov 14 (public GitHub repo, see 11.1 #4). Nothing to do.
+8. **Source backup:** done Nov 14 (private GitHub repo, see 11.1 #4). Nothing to do.
 9. **Cleanup** of zips and caches when he agrees.
 
 ---
