@@ -11,12 +11,13 @@ The site covers small slips with on-screen correction pop-ups. Only section 1 ho
 
 | Lesson | What's missing |
 |---|---|
-| **The Number e / The Natural Logarithm** (Unit 3) | The first half of the eˣ and ln video:<br>• the greeting<br>• (eˣ)′ = eˣ and e^g(x) by the chain rule, with examples<br>• (ln x)′ = 1/x and (ln g)′ = g′/g<br>• narration of ln Examples 1–2, which are already on the board<br><br>IMG_7725 (443 MB) starts at "On to our third example". **The phone's numbering skips IMG_7724**, between 12:43 and 14:31 on Nov 5, so check whether it's still on the phone. Examples 3–4 can be reused as they are. |
 | **The Chain Rule, Part II: Leibniz notation** | Not recorded. The class says tests expect the Leibniz layout. |
 | **Velocity and Acceleration** (Unit 2) | Not recorded. |
 | **Related Rates, Part II** (cylinders, prisms, two changing dimensions) and the **recap** | Not recorded. |
 | **Equations of Tangents** (Unit 1) | Not recorded. Evaluating f′(a) and tangent lines in Unit 1 wait for it. |
 | Units 4, 5 and 5.5, and Vectors | Not recorded. |
+
+**Update Nov 14:** The Number e and The Natural Logarithm need no re-record. IMG_7724 (three parts: greeting, the e rule with examples 1-3, examples 4-5) and two more IMG_7725 parts (the ln greeting, and the ln rule with examples 1-2) were uploaded to the Unit 3 folder on Nov 5 and are in the two "highschool unit 3" zips in Downloads. They were missed when the clips were filed and still need to be ingested (docs/HANDOFF.md section 6.4).
 
 ## 2. Fixes worth re-recording (each 10–30 s)
 

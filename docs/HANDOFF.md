@@ -1,0 +1,1033 @@
+# Tangent: project handoff
+
+I wrote this on Nov 14 2026, early morning EST. It draws on four sources:
+- the full Nov 4 to 6 build conversation;
+- read-only checks of the repo, the live site, GitHub Pages and DNS;
+- the Drive folders (re-checked Nov 14: nothing new since Nov 6);
+- the zips in Downloads.
+
+The owner asked for it so a new session can carry on without asking him anything. It belongs at `docs/HANDOFF.md` in the repo.
+
+**If this file and an older doc or memory note disagree, this file wins.** Section 14 lists the stale docs. The auto-loaded memory notes were rewritten on Nov 14 to match this file (including the safe publish command).
+
+---
+
+## 0. The state in one screen
+
+| What | State |
+|---|---|
+| Live site | https://stayonthetangent.ca. Last deploy commit `e6b8bda` (Nov 6 02:52 EST), built from source commit `994aae6` (the Units page). The handoff session's publish dry run (Nov 14) rebuilt it byte for byte, so nothing needs republishing. |
+| Repo | `C:\Users\neele\Downloads\HighschoolVids`. Branch `master` only. **No git remote**, so the source exists only on this laptop. HEAD is the Nov 14 commit that adds this file; since the last publish (`994aae6`) only docs and scripts changed (`2ca250b` added the publish and check scripts). Working tree clean, one worktree. |
+| Tests | **The full suite has not run on the current code.** The last full pass (53 files, 1,219 tests) was on `2e9d09a`. `04dceb5` was checked with 11 files (100 tests) and `994aae6` with 25 files (394 tests), and both went live. Start `bash site/scripts/check-committed.sh` in the background before building anything new. |
+| Published | 3 units, 12 lessons, 58 skills, about 105.7 min of video, one timed test per unit and one timed practice exam. |
+| Last owner request | The `/units` page (Nov 6 02:49 EST). It is done and live. Since then he has asked only for this handoff (Nov 13 22:06 and Nov 14 02:03 EST). |
+| Biggest new finding | **IMG_7724 is NOT missing.** It (3 parts) and 2 more IMG_7725 parts are in the teacher's Unit 3 Drive folder and in two zips in `C:\Users\neele\Downloads`. They were never ingested because `media/pipeline/expected_clips.json` lists only 6 Unit 3 clips. With them, "The Number e" and "The Natural Logarithm" can be built now (section 6.4). On Nov 6 the owner was told to ask the teacher about IMG_7724. Tell him the teacher does not need to re-record anything for e or ln. |
+| Constraints | GitHub Pages: 801 MiB used of its 1 GB limit, room for about 2 more lessons. Exam: 110 min against a 90-min target and the tests' own 120-min ceiling; adding e and ln is estimated to push it past 120 (decision 11.1 #1). Disk: C: is 99% full, 19 GB free on Nov 14 and still falling. |
+
+---
+
+## 1. What Tangent is and who is involved
+
+Tangent is a free learning site for Ontario Grade 12 Calculus & Vectors, modelled on Khan Academy. The calculus half comes first and vectors later. The owner's founding brief (Nov 4) asked for three things: work like khanacademy.org, be as straight to the point as jensenmath.ca, and need no sign-up.
+
+- Every lesson has:
+  - an edited whiteboard video by the teacher;
+  - about 20 minutes of practice with instant feedback that explains why an answer is wrong, solved the teacher's way;
+  - lesson notes and printables.
+- Each unit has a timed unit test, and the course has one timed practice exam.
+- Progress saves in the browser.
+- Review is personalised from each learner's mistakes, and skills earn Khan-style mastery levels.
+
+All of it was built between Nov 4 and Nov 6 2026. "Tangent" began as a placeholder name and stuck; the domain is stayonthetangent.ca.
+
+### People
+
+| Who | Role | Notes |
+|---|---|---|
+| Owner: Neelesh Sirdana (GitHub `neelesh-7`) | Product owner, university engineering student | Sends short messages, often numbered annotated screenshots, and decides everything. He passes requests on to the teacher. He wants university engineering courses eventually, but nothing about them may appear on the site now. |
+| The teacher (always **The teacher**, never "the teacher") | Teaches in the videos; the owner calls him "my friend" | **Job:** the owner never stated it. An early brief (Nov 4) called him "a university student". The site never mentions his job; keep it that way. **Filming:** whiteboard videos on an iPhone 16 in a classroom. Each opens with an Islamic greeting ("Bismillah, alhamdulillah ...") and then "Hello calculus students". **Habits:** says "lawn" for ln; frequent verbal slips (for example "power rule" for the product rule, "metres squared" for m³); often blocks the board. **His method is the authority for every solution.** Drive account `[removed]`. |
+| "My friend" who got the first preview | Unclear | The owner said "deploy it so my friend can see it" (Nov 5). He also calls the teacher "my friend" in the founding brief, so this is probably the teacher, but it was never confirmed. That person has the old `neelesh-7.github.io` link, which now 301-redirects to the domain. The founding brief also mentions a friend in electrical engineering. |
+| Other Drive owners | Own class materials shared with the owner | The course Drive unit folders belong to `guhaniyer05@gmail.com`. The tests folder (titled "CALC" in Drive) belongs to `nathanhuang314159314159314159@gmail.com`. These are students' filled-in handouts and marked tests, not teacher keys. |
+
+### Accounts and services
+
+Never type passwords and never sign in for the owner.
+
+| Service | Account / handle | Notes |
+|---|---|---|
+| GitHub CLI `gh` | `neelesh-7` (keyring; scopes gist, read:org, repo, workflow) | Used for deploy pushes and the Pages API. Deploy commits are authored `neelesh-7 <77465288+neelesh-7@users.noreply.github.com>`. |
+| GitHub Pages repo | `github.com/neelesh-7/neelesh-7.github.io` (public, branch `main`) | Holds only the built site and media, never source. About 797 MiB on GitHub (`size` 815,908 KB). Its description still reads "Tangent: free Grade 12 Calculus & Vectors (MCV4U) video lessons and practice (preview build)" (optional cleanup, 11.2). |
+| Domain and DNS | Cloudflare account "Neeleshsirdana28@gmail.com's Account" (id `27b4faa244f1590d70b8e7b4dabdc644`), zone `stayonthetangent.ca` | **Nameservers:** `leonidas.ns.cloudflare.com` and `teresa.ns.cloudflare.com`. **Don't touch** the unrelated domain on the same account, `mynutribox.ca`. **DNS page:** `https://dash.cloudflare.com/27b4faa244f1590d70b8e7b4dabdc644/stayonthetangent.ca/dns/records`. |
+| Google Drive | Owner's Google account `neeleshsirdana28@gmail.com` | The teacher's and the classmates' folders are shared with it. Drive is reached through the Google Drive connector (`mcp__8ef9a84f-b5f5-4d8b-909d-2ad6665032f8__*`): `search_files` with `parentId = '<id>'`, plus `get_file_metadata`. Downloads are capped at 10 MB, so **the owner downloads video zips himself.** |
+| Git identity for commits | Author name `Tangent` (a session convention, not an owner rule) | **Command:** `git -c user.name="Tangent" commit ...`. **Email so far:** taken from the harness's reported user email, which changed during the conversation. The first 10 commits used `avyuktmohan15@gmail.com` (don't use it again), the next 25 `neeleshsirdana1@gmail.com`, and HEAD `2ca250b` used the global `~/.gitconfig` address `neeleshsirdana28@gmail.com` (the repo has no local user setting). Either of the last two is fine; the simplest is to let the global email apply. |
+| Footer contact | `[removed]` ("Contact us" mailto) | The owner gave it on Nov 5. Set in `site/src/config.ts` `CONTACT`. |
+| Railway CLI | Installed, login expired | Not used. |
+| Khan Academy | The owner's logged-in account | Explored once, read-only, on Nov 4 for feature parity. Never answer, start or change anything there. |
+| Chrome extension | The owner's real Chrome | **Its connection comes and goes:**<br>• Nov 4 12:47 EST: wouldn't connect.<br>• Nov 4 16:49 EST: connected, used for the Khan, 3Blue1Brown and Jensen exploration.<br>• Nov 5: not connected.<br>• Nov 6 00:21 EST: no browser found.<br>• Nov 6 00:23 EST: reconnected for Cloudflare DNS.<br>Check `list_connected_browsers` every time and never assume it is there. |
+| Built-in browser pane | Not signed into Google | Use it for checking live pages. Never sign in. |
+
+---
+
+## 2. The owner's rules and preferences (current versions)
+
+### 2.1 Content and teaching
+
+1. **The teacher's video is the authority.** Practice steps, worked solutions, hints, feedback and notes follow his steps, order, notation and layout (Leibniz where he uses it; related rates in his four steps). If a handout or the research suggests another method, the video wins.
+   - History: founding brief ("the way he solves it is how you should solve it"), restated Nov 4 ("make sure that it follows the way the video is teaching it").
+   - Example: Ontario Ministry material prefers the product rule over the quotient rule; we keep the teacher's quotient rule.
+2. **Worksheet-similar, never copied.**
+   - Practice matches the class handouts and tests: same problem types, part structure, function families, number sizes, answer forms and wording ("Differentiate ...", "Determine dy/dx ...").
+   - Generators reject the handouts' own functions and the teacher's board examples (the `isWorksheet*` and `isListed*` filters).
+   - History: Nov 5 20:28 EST, "UPDATE ALL THE VIDEOS, ANALYZE THE WORKSHEETS AND MAKE THE PROBLEMS SIMILAR". This is also his standing instruction to turn every new video into a lesson.
+3. **Only practise what the video teaches.** Generators for types the video doesn't teach stay in `heldBackSkills` (or unwritten) until a video covers them.
+4. **Wait for the video.** No practice, notes or tests for a lesson until its video exists. Unrecorded lessons stay `soon(...)` in `course.ts` and are not shown. History: Nov 4, "no wait till the video's avalible".
+5. **Use the footage we have.** Edit for a professional, straight-to-the-point result.
+   - Cut walking, dead air, fumbles, retakes and plugs for videos not on the site.
+   - Cover board and verbal slips with on-screen correction pop-ups ("callouts") instead of dropping teaching.
+   - The teacher may re-record later.
+6. **Answer keys are computed and SymPy-checked, never taken from the scans.** The class materials contain about 30 slips, and teachers accepted some wrong finals.
+7. **Class materials stay private.** They are paraphrased, never copied verbatim, and never published. `docs/curriculum/raw/` and `docs/research/img/` are gitignored.
+8. **Course order follows the class's own course Drive** (Units 1, 2, 3, 4, 5, 5.5, then vectors 6 to 9), not a textbook. The owner's focus is Units 1 to 5.
+
+### 2.2 Assessments
+
+1. **Lesson practice is about 20 minutes** with instant feedback: what is wrong, why, and the full correct solution in the teacher's method.
+2. **No lesson quizzes anywhere.** The founding brief wanted a timed quiz per lesson. On Nov 4 19:56 EST he said "remove the lesson quizzes". `/quiz/...` now redirects to practice.
+3. **One unit test per unit, target about 30 min; one course exam, target about 1 h 30 min, one sitting, no pause.**
+   - Owner, Nov 4 19:50 EST: "20mins for each lesson, 30min test for each unit, and a 1hr 30mins exam for each course (time may vary because just make sure that every kind of question taught shows up, so it may be more or less wtv)".
+   - Minutes earlier he rejected a 3-hour pausable exam ("3 hours??? i told you 20mins").
+4. **Coverage beats the clock.** Every skill (kind of question) taught appears at least once, so tests can run long.
+   - **Current lengths:** Unit 1 and Unit 2 tests 45 min each, Unit 3 test 30 min, exam 110 min.
+   - **Test-suite ceilings (development guards, not owner rules):** `assessments.test.ts` caps only the **Unit 1** test at 60 min (line 117) and the **exam** at 120 min (line 275). Nothing caps the Unit 2 or Unit 3 tests. The exam check's comment says the 120-min ceiling "flags the point where the owner should decide".
+   - **Told, never confirmed:** on Nov 6 the owner was told about the 45-min tests and the 110-min exam. He never confirmed them (decision 11.1 #1).
+5. **Tests look like Ontario tests.** They have K/U, APP, TH and COM sections, [marks] per item and Level R/1-4 results. There is no feedback until the test is handed in.
+
+### 2.3 Sign-up, accounts and privacy
+
+1. **No sign-up wall.** Everything works without an account, and progress saves in the browser (localStorage).
+2. **The optional account is username + password only:** no email, no confirmation, no 2FA, no emails ever.
+   - It is built (Express + SQLite server) but **switched off on the live static site**, which has no server. "Report a mistake" is off there too.
+   - The owner accepted this when he chose GitHub Pages (Nov 5).
+3. **No teacher or class tools.** "Teach" in the founding brief was ambiguous; on Nov 4 he said of a teacher class view: "i dont think we need this".
+4. **Never put personal data in URLs, and never enter credentials.**
+
+### 2.4 Look, wording and layout
+
+1. **Keep the original rich design, and don't remove features or sections without asking.**
+   - **Background:** on Nov 5 (14:39 and 14:41 EST) the owner himself asked to make the homepage "much much simpler like" 3blue1brown.com. His words: "make the whole site more simplier, its wayyyyy to complicated and idk where im going and where im at".
+   - **What happened:** A stripped-down redesign was built (`6f648a0`). He rejected it on Nov 5 22:57 EST ("go back to the old design this is too too simple"), and it was reverted in `2ffd32e`.
+   - **The underlying need** is clear navigation (where am I, what's next), not less content.
+   - **Rule:** confirm the scope of any big layout change before building it.
+2. **"Simplify" means straight to the point, not less information** (Nov 5: "simplify as in like straight to the point not liek simplify the information, theres js too much useless info"). Keep teaching depth and trim only obvious filler copy. Ask before removing a section.
+3. **Only published content.** The only "coming soon" anywhere is one line: "Coming soon: Vectors". Never list upcoming units, lessons or other courses (no university or other high-school courses). History: Nov 5, "only include calculus, nothing that we havent done yet ... Just show the vectors coming soon".
+4. **No city names and no course codes anywhere a student can see.**
+   - This covers titles, meta tags, print footers, captions, word problems and **web addresses** (URLs use slugs, never ids containing "mcv4u").
+   - "Ontario" and "Grade 12" are fine. Internal ids and code comments may say mcv4u.
+   - History: Nov 6 00:02 EST, "exclude any mention of cities, and any course codes". `course.code` is `''`, and tests ban the words.
+5. **No em dashes anywhere a student reads.**
+   - Use the punctuation that fits each sentence. Title separators are " · "; empty score cells use an en dash.
+   - Code comments may keep em dashes.
+   - History: Nov 6 02:41 EST, with the headline request (commit `04dceb5`, 46 edits).
+6. **Plain, professional wording that doesn't sound AI-written.** The hero headline is "Learn calculus properly: understand it, then apply it." It comes from the owner's "Learn Proper Calculus: Understand and then Apply".
+7. **Spelling:** Canadian ("practise" as the verb, "practice" as the noun). No emojis.
+8. **Mobile-first:** no sideways scroll at 320 and 375 px, 44 px touch targets, correct dark mode, keyboard accessible.
+9. **The owner's Nov 6 annotated list stays** (commit `2e9d09a`, 15 screenshots):
+   - **Lesson pages:** no summary text, no side cards, no resources box, no Chapters or Corrections tabs; "Up next: Practice" always shows under the video.
+   - **Unit page:** the four printables sit on each lesson card; no "Practise a skill" sections.
+   - **Site-wide:** no course or courses page (Units instead); no header search and no theme toggle.
+   - **Home page:** no hero checklist and no "Ontario Grade 12 · University prep" pill.
+   - **Units page:** `/units` was added on Nov 6 02:49 EST ("create a page for this in units just like how it was before for courses").
+   - **Image 11 came through as a duplicate** of another screenshot. It was treated as the home page's Courses section, and his later Units-page request matches that reading, so it is settled.
+
+### 2.5 Process
+
+1. **How publishing works (established Nov 5-6).**
+   - **Practice so far:** Finished, committed work is published once its checks pass, then the owner is told. He asked for a publish explicitly only 3 times out of 14 deploys:
+     - "deploy it so my friend can see it" (`9af02a1`);
+     - "make this site live on this domain" (`4fe1baa`);
+     - "make it live on the custom domain" (`1a5f6ef`).
+   - The other 11 were published without asking, after the message "I'll publish the lessons in batches as each one passes its checks". That includes his last two requests, the headline (`6b3a017`) and the Units page (`e6b8bda`). He never objected.
+   - **Keep doing that** for work he asked for, and for small fixes that enforce his own stated rules.
+   - **Ask first** for:
+     - anything he didn't ask for that changes what students see in a noticeable way;
+     - anything waiting on an open decision (The Number e and The Natural Logarithm wait on the test-length decision);
+     - big layout changes;
+     - anything at account level (DNS, R2, repo settings, a new GitHub repo).
+2. **Publish only committed work, from a throwaway worktree of a commit,** never from the working tree. Use `bash site/scripts/publish-committed.sh`.
+3. **Keep temporary worktrees and copies out of Downloads.** He asked on Nov 6 why a "-check" folder was there. Use the session scratchpad or mktemp.
+4. **Split long recordings by example,** so each 720p copy stays sharp and under 100 MB. Example: related rates became 3 lessons. Making it one lesson instead was offered; he never replied.
+5. **Commit messages** are plain English. Requested changes get "(owner)" or "(owner request)" in the subject.
+6. **Pauses and interruptions happen.**
+   - He has turned the laptop off mid-job ("sorry i turned my laptop off cause I was walking, continue from where you left off").
+   - He has said "pause everything for one sec". The running workflow was stopped with TaskStop and checked for leftover processes. On "continue from where you left off" it resumed the workflow with `resumeFromRunId`, and finished agents replayed from cache.
+   - Design long jobs to be resumable. Treat "pause" as "stop all background jobs".
+
+### 2.6 Rule history (where a rule reversed)
+
+| Topic | Path to the current rule |
+|---|---|
+| Lesson quiz | Founding brief: timed 20-min quiz per lesson. Removed Nov 4 (`04825e1`). |
+| Test lengths | "3 hours??? i told you 20mins" was first read as "everything 20 min". The owner then gave a 30-min unit test and a 90-min exam, with coverage first. Unit 1 was trimmed to 30 min by holding back f′(a) skills (`2d5351f`). It grew to 45 min with product and chain rule (`ca64463`, which added the coverage rule and the Unit 1 60-min check). Exam 110 min (`469820a`, 120-min check). |
+| Design | Original rich design (Nov 4-5). Owner asked for a 3Blue1Brown-style simplification and it was built (`6f648a0`, Nov 5 15:46). He rejected it; restored in `2ffd32e` (Nov 5 23:11). Then: How it works removed (`51e6f73`), the owner's list (`2e9d09a`), new headline and no em dashes (`04dceb5`), Units page (`994aae6`). |
+| Units navigation | `2e9d09a` sent the Units link to the home page's `#units`. `994aae6` made it a page: the header, breadcrumbs, `/courses` and `/course/calculus-and-vectors` all go to `/units`. The memory note still says `#units`. |
+| Region | Founding brief: "Peel/GTA" flavour. The class Drive order is still followed, but no city may be named (Nov 6). The project memory note still says "Peel/GTA". |
+| Courses shown | Placeholder upcoming courses (MHF4U, MDM4U, MCR3U, university courses) were removed on Nov 5. Only "Coming soon: Vectors" remains. |
+| Accounts | Server-backed optional account built Nov 4. The static live site has none (Nov 5 hosting choice). |
+| Publishing | Owner-requested deploys at first, then publishing each checked batch and telling him (2.5 #1). |
+| Teacher name | Captions said "the teacher". Owner, Nov 5: "its the teacher". `render.py` now fixes it automatically. |
+
+---
+
+## 3. The live site, page by page (as of `994aae6`)
+
+**Header (desktop):** Tangent logo, Units, My progress, Review. "Save progress" (account menu) shows on the local server build only.
+
+**Mobile tab bar:** Home, Units, Review, Progress. It is hidden on practice, test, exam and challenge pages.
+
+**Footer:**
+- Logo, ABOUT_LINE and REGION_LINE ("Built for Ontario high-school students").
+- Learn: each unit, Review my mistakes, My progress.
+- You: Settings, Contact us (plus Save progress and Report a mistake on the server build only).
+- Coming soon: Vectors.
+- "© 2026 Tangent · Free for every student." plus a disclaimer.
+
+| Page | Route | What is on it |
+|---|---|---|
+| Home | `/` | **Hero:**<br>• Headline "Learn calculus properly: understand it, then apply it." with a marker highlight on the second half.<br>• Sub-copy: "Free, with no sign-up. Short video lessons, practice that shows you why an answer is wrong, then timed unit tests and a practice exam, all in the order your school teaches them."<br>• Review-due and weekly-streak chips.<br>• An interactive tangent-line plot.<br>**Hero buttons depend on the visitor** (`HomePage.tsx` 72-92):<br>• A brand-new visitor sees only "Start learning", which opens the Unit 1 page.<br>• A visitor with an Up next step sees the Up next card plus "All units" (secondary).<br>• A returning visitor with no step sees "All units" and "My progress".<br>**Below the hero:**<br>• KeepGoing cards for returning visitors: the mastery challenge card when unlocked, and "Practise the final exam".<br>• The Units section (`UnitsOverview`): the Ontario curriculum note with strands A/B/C, Units 1-3 with lesson counts, and "Coming soon: Vectors".<br>• The account strip ("Want your progress on your phone too?") shows only when accounts are on, so not on the live site. |
+| Units | `/units` | The same `UnitsOverview` with an h1 ("Built for the Ontario curriculum, in the order your school teaches it."). Title "Units · Tangent". `/courses` and `/course/calculus-and-vectors` redirect here. **Strand labels** (`UnitsOverview.tsx` 9-13): A "Unit 1", B "Units 2–5.5", C "Coming soon". B names unpublished units (decision 11.1 #10). |
+| Unit | `/course/calculus-and-vectors/<unit-slug>` | **Top:** breadcrumb "Units › Unit N"; h1 "Unit N: Title"; summary; skills card (mastery summary and skill grid); Up next card.<br>**One card per lesson,** each with:<br>• number, title, Extension badge and summary;<br>• a Learn cell (video length, % watched);<br>• a Practice cell (question count, ~20 min, best %, Practise button);<br>• a Resources row: Notes (blank), Notes (filled in), Worksheet and Solutions, each opening in a new tab.<br>**Bottom:** Unit test section; "Unit resources" (4 unit print packages); previous and next unit links. |
+| Lesson | `/course/calculus-and-vectors/<unit-slug>/<lesson-slug>` (`?t=<sec>` starts at a moment) | **Top:** breadcrumb "Units › Unit N: Title"; "Lesson N.M" eyebrow and Extension badge; h1; "What you'll learn" ("I can ..." goals); mastery squares after activity.<br>**Video player:** 720p on the live site; callouts over the video; captions, speed, PiP and keyboard shortcuts. Its end card offers Practice, the unit test or next lesson, and Replay.<br>**Below the video:**<br>• "Up next: Practice" bar (always this lesson's practice; pinned to the bottom on phones).<br>• A "review your mistakes" card if the lesson has mistakes. It was kept because the owner's list didn't mention it (unconfirmed, 11.1 #9).<br>• Tabs **Notes** (step reveals, quick checks, "Watch this part" links) and **Transcript** (clickable, follows the video).<br>• Previous / Next lesson. |
+| Practice | `/practice/<lesson-slug>` (`?skill=<key>` for 4 questions on one skill) | **Intro:** about N questions, about 20 min, instant feedback; skill chips ("Tap a skill for 4 quick questions"); buttons Start practice, Unit N test and Printable worksheet.<br>**Runner:** Show a hint, Show me how, Check. **Feedback has two tiers** (`FeedbackPanel.tsx` `tier`):<br>• **First miss:** "Not quite. <misconception>. Try again, or choose Show me how." It shows the misconception, a self-check and a Rewatch link to the moment in the video, but not the answer or the worked solution. The first answer is what counts for the score.<br>• **Second miss, or Show me how:** the full panel with YOUR ANSWER / CORRECT ANSWER, the misconception and HOW TO SOLVE IT.<br>**After the set:** a Khan-style bonus question. The end card offers the next lesson or unit test, Back to the lesson, and Practise my mistakes. |
+| Unit test | `/test/<unit-slug>` (`?mode=untimed` for an untimed practice version that doesn't change levels) | **Intro:** sections, marks, calculator rule (none for Units 1-3) and best attempt.<br>**During:** timed; an attempt resumes after a reload and is handed in automatically when time runs out.<br>**Results:** marks, the Ontario level per category and a per-question review. |
+| Exam | `/exam/calculus-and-vectors` | One part per unit, sectioned by category; 58 questions, 110 min, one sitting. |
+| Mastery challenge | `/challenge/calculus-and-vectors` | 6 questions on 3 skills. Unlocks at 3 skills Familiar or higher plus 1 Proficient or higher; once per 12 h. Linked from the home page cards only. It can raise a skill to Mastered (a judgement call, 11.1 #8). |
+| Review | `/review` (`?lessonId=<slug>`, `?focus=due`) | Personalised set: mistakes first, then skills due for spaced review, then the weakest skills. |
+| My progress | `/progress` | **Tabs:** Overview, Activity, Mistakes.<br>**Overview has:** stats, review due, a mistakes call to action, course mastery, weak spots, tests and exams, practice history, days active. |
+| Settings | `/settings` | **Sections:** Display (theme, reduce motion); Video (captions, quality, speed); Progress (weekly streak); Your data (download, import, reset).<br>Account settings show only when accounts are on. Video quality does nothing on the live site (11.2). |
+| Account | `/account` | On the live site it explains there are no accounts and progress saves in this browser. |
+| Print pages (no app chrome) | `/print/notes/<lesson>?v=blank\|filled`, `/worksheet/<lesson>?seed=N[&v=solutions]`, `/print/unit/<unit>?kind=notes\|notes-filled\|workbook\|workbook-solutions` | Jensen-style printables. The worksheet seed is fixed per lesson, so the worksheet and its solutions always match. "New questions" picks a random seed. |
+| Redirects | `/search` → `/`; `/quiz/<id>` → practice; old id-style links (for example `/practice/mcv4u.u2.power-rule`) still resolve. | |
+
+**Search engines are blocked** by a `noindex, nofollow` meta tag plus `robots.txt` `Disallow: /`. The owner hasn't decided whether to allow listing.
+
+### What was removed, and why
+
+| Removed | Why / when |
+|---|---|
+| Lesson quizzes | Owner, Nov 4 |
+| University and other courses, per-unit "coming soon", "Coming later" unit labels | Owner, Nov 5 (only published content plus Vectors) |
+| 3Blue1Brown-style stripped design | The owner asked for a simpler site; it was built Nov 5 15:46; he rejected it the same evening ("too too simple") |
+| Home "How it works" section and its hero button | Owner screenshot, Nov 5 23:13 |
+| City names, course codes, ids in URLs | Owner, Nov 6 00:02 |
+| Course page, Courses page, Search page, header search, theme toggle, hero checklist, University prep pill, lesson summary, lesson side cards, lesson resources box, Chapters and Corrections tabs, "Practise a skill" sections | Owner's 15 annotated screenshots, Nov 6 01:52 |
+| "Skills in this lesson" box on lesson pages | A judgement call in the same change ("Say the word if you want it back"). Not confirmed by the owner. |
+| Em dashes in student-facing text | Owner, Nov 6 02:41 |
+| Sign in, Save progress across devices, Report a mistake, 1080p choice (live site only) | The static GitHub Pages hosting has no server. The owner chose GitHub Pages knowing this (Nov 5). |
+| Teacher or class tools | Never built (owner, Nov 4) |
+
+---
+
+## 4. Course content
+
+### 4.1 Published lessons (12)
+
+- Unit slugs: `derivatives` (Unit 1: Derivatives), `derivative-applications` (Unit 2: Derivative Applications), `exponential-and-logarithmic-derivatives` (Unit 3: Derivatives of Exponential & Logarithmic Functions).
+- Course slug: `calculus-and-vectors`; course id `mcv4u`.
+- Internal lesson ids are permanent progress keys. Power rule and quotient rule keep their old `mcv4u.u2.*` ids even though they sit in Unit 1.
+
+| No. | Title | Slug (URL) | Internal id | Media id (video file) | Video | Practice (questions / avg min) | Skills | Ext |
+|---|---|---|---|---|---|---|---|---|
+| 1.1 | The Derivative from First Principles | `derivative-from-first-principles` | `mcv4u.u1.first-principles` | `first-principles` | 863.5 s (14:23) | 8 / 20.2 | 5 (+1 held back) | |
+| 1.2 | The Power Rule | `power-rule` | `mcv4u.u2.power-rule` | `power-rule` | 692.0 s (11:32) | 11 / 20.2 | 6 (+1 held back) | |
+| 1.3 | The Product Rule | `product-rule` | `mcv4u.u1.product-rule` | `product-rule` | 391.3 s (6:31) | 8 / 20.3 | 5 | |
+| 1.4 | The Quotient Rule | `quotient-rule` | `mcv4u.u2.quotient-rule` | `quotient-rule` | 188.9 s (3:09) | 8 / 19.2 | 5 (+1 held back) | |
+| 1.5 | The Chain Rule | `chain-rule` | `mcv4u.u1.chain-rule` | `chain-rule` | 553.7 s (9:14) | 11 / 19.8 | 5 | |
+| 2.1 | Second & Higher-Order Derivatives | `higher-order-derivatives` | `mcv4u.u2.higher-order-derivatives` | `higher-order-derivatives` | 446.5 s (7:26) | 9 / 19.8 | 6 | |
+| 2.2 | Implicit Differentiation | `implicit-differentiation` | `mcv4u.u2.implicit-differentiation` | `implicit-differentiation` | 501.7 s (8:22) | 8 / 19.8 | 7 | yes |
+| 2.3 | Related Rates: A Growing Balloon | `related-rates-circles-spheres-squares` | `mcv4u.u2.related-rates-circles-spheres-squares` | `related-rates-spheres` | 597.4 s (9:57) | 9 / 19.5 | 4 | yes |
+| 2.4 | Related Rates: Two Cars Moving Apart | `related-rates-cartesian` | `mcv4u.u2.related-rates-cartesian` | `related-rates-cartesian` | 739.9 s (12:20) | 7 / 20.7 | 3 | yes |
+| 2.5 | Related Rates: Filling a Conical Tank | `related-rates-similar-triangles` | `mcv4u.u2.related-rates-similar-triangles` | `related-rates-cones` | 687.1 s (11:27) | 7 / 20.2 | 2 | yes |
+| 3.1 | Derivative of the Exponential Function aˣ | `derivative-of-b-to-the-x` | `mcv4u.u3.derivative-of-b-to-the-x` | `derivative-of-a-to-the-x` | 286.7 s (4:47) | 9 / 20.1 | 5 | |
+| 3.2 | Derivative of the Logarithmic Function logₐ x | `derivative-of-log-b` | `mcv4u.u3.derivative-of-log-b` | `derivative-of-log-a` | 396.0 s (6:36) | 9 / 20.1 | 5 | yes |
+
+Practice numbers come from `npx tsx scripts/measure-assessments.ts`, run Nov 14 and averaged over 40 builds.
+
+**Held back** (generators exist but are never shown; they wait for an "Equations of Tangents" video): `mcv4u.first-principles.slope-at-point`, `mcv4u.power-rule.tangent-slope`, `mcv4u.quotient-rule.tangent-slope`.
+- They sit in `heldBackSkills` in `first-principles.ts:353`, `power-rule.ts:305` and `quotient-rule.ts:259`.
+- When that video exists, move them into `skills` and practice. Also update `assessments.test.ts` lines 119-120, which assert that Unit 1 still has held-back skills, and re-measure Unit 1 against its 60-min check.
+
+**Per-lesson facts worth knowing**
+- **First Principles.**
+  - The board title is misspelled "First Principals"; a title callout covers it from 0 to 8.6 s.
+  - Answers: 6x − 5 and 1/√(2x−1).
+  - 13 callouts. Two silent writing stretches play at 2× speed.
+- **Power Rule.**
+  - The intro is take 12 of 12 from IMG_7674.
+  - Example 5 is missing a minus until about 10:49, covered by a correction.
+  - 17 callouts.
+- **Product Rule.**
+  - **Board error:** Example 1's expansion drops terms, so the board says 15x⁴ − 3x² when the correct answer is 15x⁴ + 6x² − 1.
+  - Corrections appear at 2:09 and 2:22, the notes are correct, and the slip is also a practice misconception. The teacher should re-record about 25 s.
+  - The greeting is from IMG_7684 (Nov 3), so the outfit and board change at 0:03.
+- **Quotient Rule.**
+  - One example, h(x) = (2x+1)/(x²−3).
+  - The words "product and" are cut from the shared greeting.
+  - A stale code comment (line 204) still says the product rule has no lesson. The pop-up at about 23.4 s that recaps both rules is correct and stays.
+- **Chain Rule.**
+  - Power case only (the teacher says it is the only case in this unit). This one lesson replaced the planned "Function Notation" and "Chain Rule with Power Rule" lessons.
+  - 17 callouts.
+  - There is no Leibniz generator and nothing is held back here. Leibniz notation belongs to the planned `chain-rule-leibniz` lesson (`chain-rule.ts` line 13).
+- **Higher-Order Derivatives.** Answers 252x⁵, 9/(8√x⁵) and y″ = 2/x³; y″(1) is evaluated. Velocity is left out; it has its own planned lesson.
+- **Implicit Differentiation.** The tangent line is given in standard form (3x − y − 1 = 0). The teacher blocks most lines, so key lines are typeset as callouts.
+- **Related rates.**
+  - Answers: 20π ≈ 62.83 cm²/s, 34 km/h and 1/π m/min.
+  - In the cone video the teacher says "metres squared per minute"; four correction callouts give m³/min.
+  - The cone lesson shows both of his methods.
+  - The ladder skill in "Two Cars" is marked "From us (not in the video)".
+- **Unit 3.**
+  - Answer stems say "Type ln 7 as ln(7)" to dodge a checker quirk (5.6).
+  - Six student-facing notes lines say the e and ln lessons are "not on the site yet":
+    - `derivative-of-b-to-the-x.ts` lines 51, 203, 285;
+    - `derivative-of-log-b.ts` lines 53, 219, 298.
+  - Line 11 in each file is only a code comment. Fix these lines when e and ln ship, or sooner (11.2 #6).
+
+### 4.2 Assessments now
+
+The unit-test and exam figures come from `measure-assessments.ts`, Nov 14. The checks come from `assessments.test.ts`.
+
+| Assessment | Questions | Time limit | Marks | Target | Test-suite check |
+|---|---|---|---|---|---|
+| Unit 1 test | 26 | 45 min | 74 | 30 | at most 60 (line 117) |
+| Unit 2 test | 22 | 45 min | 76 | 30 | none |
+| Unit 3 test | 12 | 30 min | 37 | 30 | none |
+| Practice exam | 58 | 110 min | 180 (U1 74, U2 76, U3 30) | 90 | at most 120 (line 275) |
+
+**How a test is planned** (`planAssessment` in `src/engine/assessments.ts`):
+1. Take one item per skill of every ready lesson in scope.
+2. While the total is over target, swap the longest item for a shorter variant. No skill is ever dropped.
+3. Add second items (at most 2 per skill) only while the total still fits.
+4. Round the estimate up to 5 minutes for the time limit.
+5. The plan depends only on content, so the blueprint is exactly what each attempt gets (fresh seeds every attempt).
+
+**Adding The Number e and The Natural Logarithm (about 10 more skills) is estimated to push the exam to roughly 130 min,** past the 120 check, so the suite would fail. The Unit 3 test also grows, to roughly 50-60 min, but nothing checks it. Measure it once the lessons exist. The owner's test-length decision (11.1 #1) comes first.
+
+### 4.3 Planned, not yet recorded (`soon(...)` entries in `site/src/content/mcv4u/course.ts`)
+
+There are 27 entries, in class order within each unit.
+
+| Unit | Planned lessons |
+|---|---|
+| Unit 1 (6) | Differentiability; Limit Laws (ext); Equations of Tangents; Composite Functions; The Chain Rule Part II: Leibniz Notation (`chain-rule-leibniz`); The Chain Rule Part III: Combining the Rules (`combining-the-rules`) |
+| Unit 2 (3) | Velocity and Acceleration; Related Rates Part II: Spheres, Cylinders, Prisms (ext); Related Rates Recap: the 6-Step Strategy (ext) |
+| Unit 3 (3) | The Number e (`the-number-e`); The Natural Logarithm and Its Derivative (`natural-logarithm`, ext); Exponential & Logarithmic Recap (`exponential-logarithmic-recap`, ext) |
+| Unit 4 Optimization (5) | absolute-extrema, maximizing-area, volume-and-surface-area, exponential-optimization, cost-distance-time |
+| Unit 5 Curve Sketching (8) | increasing-decreasing, first-derivative-test, concavity-and-inflection, second-derivative-test, sketching-polynomials, holes-and-asymptotes (ext), sketching-rational-functions (ext), sketching-more-rational-functions (ext) |
+| Unit 5.5 Trig Derivatives (2) | derivative-of-sine, derivatives-of-cosine-and-tangent |
+| Units 6-9 (vectors) | Geometric Vectors, Algebraic Vectors, Lines in a Plane, Equations of Planes. No lessons yet; the site shows only "Coming soon: Vectors". |
+
+- **Unit 3 order** in `course.ts` (lines 88-94): the-number-e, natural-logarithm, derivativeOfBToTheX, derivativeOfLogB, recap. That matches the class order.
+- **Shipping e and ln renumbers the live Unit 3 lessons.** Lesson numbers are "position among published lessons", so aˣ becomes 3.3 and logₐ x becomes 3.4. Students who finished aˣ will see "Up next: The Number e". Progress keys are unaffected.
+- **Test targets:** every unit has `test: { targetMinutes: 30 }`, and the course has `exam: { targetMinutes: 90 }`.
+- **Calculator policy** (class rule, in `calculatorRule`): none for Units 1, 2, 3 and 5.5; allowed for Units 4 and 5.
+
+### 4.4 Curriculum sources (all in `docs/`)
+
+- **`docs/curriculum/`:**
+  - `COURSE_MAP.md`: a 40-lesson outline with proposed skills. Its totals are stale. It marks the ln lesson "[EXT: ln derivative]".
+  - `METHODS_AND_NOTATION.md`: the house style. Tangent lines in standard form Ax + By + C = 0, positive exponents, factored answers, a "∴" line at the end of every solution, lim on every line, no "u" in Leibniz on tests. §10 lists the known slips in the class materials.
+  - `TEST_FORMAT.md`: its top override note is the owner's rule; ignore its 75-min and lesson-quiz advice.
+  - `RECORDING_PLAN.md`: videos V01 to V48 with our own SymPy-checked board examples. Its statuses are stale.
+  - Per-unit digests: `unit-1-derivatives.md`, `unit-2-related-rates.md`, `unit-3-logarithmic.md` (its Day 2 notes say the ln proof "may be on the test"), `unit-4-optimization.md`, `unit-5-curve-sketching.md`, `unit-5.5-trig-derivatives.md`.
+  - Extra test digests: `extra-u1-notes-and-set-1.md`, `extra-set-2.md`, `extra-set-3-and-ap.md`.
+  - `raw/`: 573 files, gitignored, never publish.
+- **`docs/research/`:**
+  - **`PARITY_PLAN.md`:** its top "OWNER DECISIONS" block overrides its body, with one exception. **Item 3 ("Mastery challenges can raise a skill up to Mastered") was not the owner's call** (Nov 4 19:34 EST; he never answered it). It is listed as 11.1 #8.
+  - `khan-learner.md`, `khan-content.md`, `jensen.md`, `3b1b.md`.
+  - `img/`: gitignored.
+- **Build workflow output:** `docs/content_v2_result.json` and `docs/parity_v3_result.json` are machine output of the Nov 4 and Nov 5 build workflows. Historic, but parity_v3 holds the sync-size note (5.8).
+- **`reports/MCV4U curriculum misconceptions mastery.md`** (gitignored; the research notes are in `research_notes/`):
+  - Ontario context: first principles is mandatory, and from 2026-27 marks are 65% classwork, 25% final exam and 10% attendance.
+  - A misconception catalogue.
+  - Its outline and quiz recommendations are superseded.
+
+---
+
+## 5. Code map
+
+### 5.1 Stack
+
+- **Build and UI:** Node v25.9.0, TypeScript ~7.0.2, Vite 8.3.5, React 19.3.1, react-router-dom 7.18.5 (data router, lazy pages), Tailwind 4.3.4 (tokens in `src/index.css` `@theme`).
+- **Maths:** KaTeX 0.19.1 to render, MathLive 0.111.4 for input (fonts in `public/mathlive`).
+- **Server:** Express 5.3.0 + `node:sqlite` + cookie-parser.
+- **Tooling:** Vitest 4.1.12, oxlint 1.91.0, tsx, concurrently.
+- **Compute Engine:** `@cortex-js/compute-engine` 0.173.0 is installed but used only as a reference inside `src/engine/latex/differential.test.ts`. The site's answer checking is our own parser.
+- **Fonts:** Bricolage Grotesque, Figtree and JetBrains Mono (Google Fonts).
+- **Rules:** don't add npm dependencies; `site/.gitattributes` controls line endings.
+
+### 5.2 Folders
+
+| Path | What |
+|---|---|
+| `site/src/pages/` | Pages, including HomePage, UnitsPage, UnitPage, LessonPage, PracticePage, UnitTestPage, ExamPage, ChallengePage, ReviewPage, ProgressPage, SettingsPage, AccountPage, NotesPrintPage, WorksheetPage, UnitPrintPage, NotFoundPage |
+| `site/src/components/` | **`course/`:** courseHelpers.ts (`paths`, `lessonNumber`), UnitsOverview.tsx, LessonBreadcrumb.tsx<br>**`lesson/`:** LessonResources.tsx with LessonResourceLinks; the notes renderer<br>**`video/`:** player, callouts, prefs<br>**`problem/`:** PracticeRunner, FeedbackPanel<br>**Others:** `assessment/` (TimedAssessment), `progress/`, `print/`, `layout/` (SiteHeader, SiteFooter, navItems.ts, MobileTabBar), `feedback/` (ReportButton) |
+| `site/src/content/` | **`index.ts`:** published view and address keys<br>**`types.ts`**<br>**`mcv4u/course.ts`:** the full plan<br>**`mcv4u/lessons/*.ts`**<br>**`mcv4u/skills/*.ts`:** plus tests; `index.ts` is the registry; `u1-l1-demo.ts` and `demoLesson.ts` are test fixtures only |
+| `site/src/engine/` | Problem generation, checking, sessions and assessments (5.6) |
+| `site/src/lib/` | `nextStep.ts`, `progress/` (store, mastery, selectors, sync, transfer), `api.ts`, `search/` (still tested but no UI uses it) |
+| `site/src/config.ts` | Flags and text constants (5.4) |
+| `site/server/` | Express API (dev and self-host only; never deployed) |
+| `site/scripts/` | `deploy-pages.mjs`, `publish-committed.sh`, `check-committed.sh`, `measure-assessments.ts` |
+| `site/media/` | **`videos/`:** 1080p masters and 720p copies, 4.6 GB, gitignored except demo.mp4<br>**`posters/*.jpg` and `captions/*.vtt`:** tracked; the captions are hand-corrected |
+| `site/docs/ARCHITECTURE.md` | Architecture spec (site map and numbers are stale) |
+| `media/` | `pipeline/*.py`; `analysis/*.json` (tracked); `edl/*.json` and `*.render.json` (tracked); `work/`, `scratch/` and `previews/` (gitignored) |
+| `deploy/` (gitignored) | `site/` (the Pages repo with its own .git, 890 MB), `web-videos/` (published 720p files, 797 MB; keep), `build/`, `build-check/` (stale), `.passlog/` (172 MB of x264 logs) |
+| `launch.json` | Preview config named `tangent` |
+
+### 5.3 Commands
+
+Run these from `site/` unless noted.
+
+| Task | Command |
+|---|---|
+| Dev preview | `preview_start` with name `tangent` (runs `npm --prefix site run dev`). Vite runs on 5173 and the API (`tsx watch server/index.ts`) on 8787 (`API_PORT`). Vite proxies `/api` and `/media`. Dev ignores `PORT`. Don't stop the owner's preview; agents use their own ports and kill them afterwards. |
+| Type check | `npx tsc -b` |
+| Lint | `npx oxlint` (or `npx oxlint src`) |
+| Tests (targeted) | `npx vitest run <files>`, for example `npx vitest run src/engine/skills.contract.test.ts src/content` |
+| Tests (full) | `npx vitest run --testTimeout=180000 --hookTimeout=60000`. 53 files, about 1,219 tests, 4 to 20 min on this loaded machine, so **always run it in the background.** |
+| Check a commit | `bash site/scripts/check-committed.sh` from the repo root (`REF=<commit>`, `-- <paths>`). It runs tsc, oxlint and vitest in a throwaway worktree. Smoke-tested Nov 14 (1 file, 3 tests); it cleans up after itself. |
+| Lengths | `npx tsx scripts/measure-assessments.ts` (about 10-20 s) |
+| Build | `npm run build` (`tsc -b && vite build`); `npm start` serves production on 8787 |
+| Publish | `bash site/scripts/publish-committed.sh [--dry-run] [<commit>]` from the repo root (section 7). The Nov 14 dry run rebuilt the live site byte for byte. |
+
+### 5.4 Flags and config (`site/src/config.ts`)
+
+- **Static build switch:** `STATIC_SITE` is true when `VITE_STATIC_SITE=1`. It is guarded with `typeof import.meta.env !== 'undefined'` so Node scripts can import content.
+- **`FEATURES`:**
+  - `accounts: !STATIC_SITE` (account menu, sync, account strip, account settings);
+  - `reports: !STATIC_SITE` ("Report a mistake");
+  - `universityCourses: false` (unused);
+  - `focusModeRoutes` (hide the mobile tab bar).
+- **Static video:** `content/index.ts` swaps every `video.src` for its 720p `srcSd` on the static build.
+- **Text constants:** `SITE_NAME 'Tangent'`, `TAGLINE 'Calculus & Vectors, the Ontario way'`, `REGION_LINE 'Built for Ontario high-school students'`, `CONTACT` email, `DEFAULT_COURSE_SLUG 'calculus-and-vectors'`.
+- **localStorage keys:**
+  - `tangent.progress.v1` (all progress);
+  - `tangent.assessment.v1.<key>` (a test in progress);
+  - `tangent.notes.v1`;
+  - `tangent.video.*` (rate, captions, volume, quality);
+  - `tangent.theme`, `tangent.motion`, `tangent.streak.hidden`, `tangent.progress.tab`;
+  - `tangent.account*` and `tangent.report.queue` (server build).
+
+### 5.5 Content model and address scheme
+
+- **`content/index.ts` builds the published view.** `publishedCourse()` keeps only `ready` lessons and drops units with none. Every page, nextStep and the assessments use it.
+- **`course.ts` is the full plan,** including the `soon(unit, slug, title, summary, {extension})` entries.
+- **Lesson shape:** `id`, `slug`, `title`, `summary`, `status`, `video` (`src`, `srcSd`, `poster`, `captions`, `durationSec`, `chapters[{t,title}]`, `callouts[{t,until,kind:'correction'|'key-step'|'title',text}]`), `skills`, `heldBackSkills`, `practice {items, targetMinutes: 20}`, `extension`, `goals`, `notesDoc`.
+- **notesDoc block kinds:** section, text (`[[word]]` marks a blank on the blank printable), rule, remember, example (steps `{math, why}` and the final-video time `t`), check, ponder. Each block has a stable id.
+- **Addresses use slugs only:** `lessonKey`/`lessonIdFromKey`, `unitKey`, `courseKey`, `skillKey` (the last segment of the skill id). `paths` in `courseHelpers.ts` builds every link. `urlKeys.test.ts` checks that no href contains "mcv4u". Two hand-built links still slip past it (11.2 #4).
+- **Lesson numbers** shown on the site are "unit.position among published lessons" (`courseHelpers.lessonNumber`).
+
+### 5.6 Engine (`site/src/engine/`)
+
+- **Generation:**
+  - A skill is `{id, title, lessonId, misconceptionIds, generate(rng, opts)}`.
+  - A problem is regenerated deterministically from `{skillId, seed, difficulty 1|2|3, targetMisconception}`.
+  - A `Problem` has a stem, parts with answers, misconceptions (with `wrongAnswer`) and teacher-method steps, plus hint, video link, `estSeconds`, `category` (KU/APP/TH/COM), `marks`, and `meta` (SymPy facts).
+  - Code: `generate.ts`, `rng.ts` (splitmix32); helpers in `author.ts` and `fmt.ts`.
+- **Checking:**
+  - `check.ts`: numeric answers within 1e-6; expressions compared at 32 seeded sample points.
+  - It matches the misconception's `wrongAnswer` first, then generic mistakes: rounding, sign, factor, partial set, wrong order.
+  - The parser is our own (`parse.ts`, then `latex/parser.ts` and `evaluate.ts`).
+  - **Known quirks:**
+    - `\ln 3(...)` is read as ln(3·(...)). The stem workaround is "Type ln 7 as ln(7)"; the engine is not fixed.
+    - Answer-box labels can't contain nested brackets like "f′(g(x)) =", so the prompt names the expression instead.
+- **Sessions:**
+  - `session.ts` `buildPracticeSet` fits a set to 80-125% of `targetMinutes`, ordered by difficulty and round-robin across skills, with no repeats.
+  - `buildReviewSet` picks mistakes first, then skills due for review, then the weakest skills.
+- **Tests that guard the engine:**
+  - `skills.contract.test.ts` runs every registered skill × 3 difficulties × 150 seeds × each misconception. It checks determinism, that the correct answer is accepted, that each wrong answer is matched to its misconception, and KaTeX rendering.
+  - `latex/differential.test.ts` compares our parser to Compute Engine, with documented improvements (`bare-log` and others).
+- **`assessments.ts`:** see 4.2. Don't change it casually; `docs/LESSON_BUILD.md` forbids lesson agents from editing it.
+
+### 5.7 Progress, mastery and nextStep
+
+- **Store:** `lib/progress/store.ts` is local-first. Writes are coalesced at 200 ms. Videos count as complete at 90% watched. Up to 3,000 attempts are kept, with older history folded into a baseline.
+- **Mastery levels** (`mastery.ts`): Attempted, Familiar, Proficient, Mastered.
+  - **Practice:** at least 70% gives at least Familiar; 100% with at least 2 questions gives at least Proficient. Practice never lowers a level and never gives Mastered.
+  - **Timed test or exam:** all correct on a skill moves it up a level (up to Mastered); all wrong moves it down; a split changes nothing.
+  - **Challenge:** 2 of 2 up one level (**may reach Mastered**), 0 of 2 down, 1 of 2 no change. The PARITY_PLAN default had capped challenges at Proficient. They were uncapped; the owner never confirmed (11.1 #8).
+  - **Spaced review** at 1, 7 and 21 days.
+- **Ontario levels:** R below 50, Level 1 50-59, Level 2 60-69, Level 3 70-79, Level 4 80+.
+- **nextStep** (`lib/nextStep.ts`):
+  1. Video (if under 90% watched), then Practice. A lesson is done at 70% or more on a full set, or 2 finished sets, or all skills Proficient.
+  2. Then the unit test, until a timed attempt scores 70% or more or 2 are finished.
+  3. Then the next unit, then the exam, then a challenge.
+  4. It returns null for a brand-new visitor.
+- The lesson page uses `practiceStepFor` instead, so it always offers that lesson's practice.
+- **Sync** (`sync.ts`, server build only): a 3 s debounced push, merge on a 409 conflict, pull on focus.
+
+### 5.8 Server (`site/server/`, never deployed)
+
+- **Routes:** `/api/health`, `/api/auth/signup|login|logout|change-password`, `/api/me`, `GET`/`PUT /api/progress` (optimistic concurrency, 409), `POST /api/reports`, admin `GET /api/reports` (needs `ADMIN_TOKEN`), and `/media` with Range support.
+- **Sessions and passwords:** cookie `tg_session` (httpOnly, SameSite=Lax, 30 days sliding); scrypt N=16384.
+- **Rate limits:** login 10 failures per 10 min; sign-ups 300 per IP per hour; reports 20 per IP per hour.
+- **Hardening:** CSP in `csp.ts`.
+- **Database:** `site/data/tangent.db`.
+- **Known issue (only if accounts are ever turned on):** `PROGRESS_BODY_LIMIT = '2mb'` (`server/progress.ts:13`). A full 3,000-answer history measured about 2.6 MB (`docs/parity_v3_result.json`). Older answers are now stored smaller, but heavy users may still hit the limit.
+- **Going live** would need a Node host with a persistent disk.
+
+---
+
+## 6. Video pipeline and footage
+
+### 6.1 Scripts (`media/pipeline/`)
+
+| Script | What it does |
+|---|---|
+| `ingest.py` | **Reads** `expected_clips.json` and scans Downloads (2 levels deep) for zips or loose videos.<br>**Matches clips by exact byte size,** because Drive renames same-named files differently in each zip.<br>**Files** each clip as `highschool calc videos/<dir>/<stem>_<bytes//1,000,000>MB<ext>`, then runs prep and transcribe.<br>**Run it without `--once`:** a file is taken only once its size is the same on two polls, so a single `--once` pass extracts nothing. It polls every 15 s and exits with "ALL N CLIPS TRANSCRIBED".<br>**Clips not in the manifest are ignored silently.** Its "FOUND <zip>: N new clip(s)" line counts only manifest matches. |
+| `prep.py <video>` | Writes `media/work/<clip_id>/`: probe.json, audio.wav (16 kHz mono), silence.json, frames every 5 s, and contact sheets. The clip id is the sanitized stem plus `_<bytes//1e6>MB`. |
+| `transcribe.py <clip_id>\|all` | faster-whisper large-v3-turbo on the GPU (float16; CPU int8 fallback) with word timestamps. Skips clips that already have a transcript. |
+| `align.py` | Finds overlapping and repeated word runs (last run Nov 4, first batch only). |
+| `verify_cuts.py <edl> [--snap \| --rendered]` | Reports cuts that land inside a word, snaps cuts into pauses, or re-transcribes the render and compares it. |
+| `render.py <edl> [--preview]` | **Renders** 1080p30 with h264_nvenc, cleaned audio (highpass, denoise, loudnorm −16 LUFS) and 30 ms fades.<br>**Writes** `site/media/videos/<id>.mp4`, the poster, the `.vtt` captions (fixes the teacher → the teacher) and `media/edl/<id>.render.json` (source-to-final time map).<br>**Re-running it overwrites the hand-fixed captions and the poster;** restore the captions from git afterwards. |
+| `web720.py <id>` | Two-pass x264 1280x720, at most 1000 kbps video, sized to stay under 90 MiB, AAC 96k. Writes `deploy/web-videos/<id>-720p.mp4` (what gets published) and a copy in `site/media/videos/`. |
+| `run_all.sh` | Legacy (first batch only). |
+
+**Toolchain**
+- **Python:** `python` is Microsoft Store Python 3.11.9. faster-whisper 1.2.1, sympy 1.14.0 and pillow 12.1.1 live in its **user** site-packages, so **don't run pipeline or SymPy scripts with `python -I`**: isolated mode hides them (ModuleNotFoundError). Run them with plain `python` from a clean working directory. CUDA DLLs come from the nvidia-cublas, cudnn and nvrtc wheels. `py` is 3.13 without these packages.
+- **ffmpeg** 8.1.1 (gyan.dev build, with nvenc and libx264).
+- **GPU:** RTX 4060 Laptop (8 GB). Transcribing is fast: about 9 s for 4 minutes of audio.
+
+### 6.2 Building a new lesson end to end
+
+Follow **`docs/LESSON_BUILD.md`** exactly:
+1. **Ingest** the clips: add them to the manifest and run ingest.py. Afterwards, compare `unzip -l` of each new zip with the manifest, so no video is skipped silently.
+2. **Analyse:** write `media/analysis/<clip>.json`, shaped like `IMG_7685_369MB.json`. The board is the authority, not Whisper. Check every answer with SymPy.
+3. **Edit and render:** write the EDL `media/edl/<id>.json`, shaped like `quotient-rule.json`. Then run, in order:
+   - `verify_cuts.py`;
+   - `render.py --preview`;
+   - `render.py`;
+   - `verify_cuts.py --rendered`;
+   - `web720.py <id>`.
+4. **Fix the captions:** bracket every editorial change, and spell it the teacher.
+5. **Write the lesson** in `site/src/content/mcv4u/lessons/<slug>.ts`, copying `quotient-rule.ts`.
+   - Chapters and callouts use **final-video seconds**, mapped through `render.json`.
+   - notesDoc is built only from the video. Tips not in the video are labelled "From us (not in the video)".
+   - The lesson summary and the unit summary describe what the video actually teaches.
+6. **Write the skills** in `skills/<slug>.ts` plus a `.test.ts`.
+   - Worksheet-style, the teacher's method, rejecting copies, with misconceptions, `t` links, category, marks, and SymPy meta.
+   - Register them in `skills/index.ts` and replace the `soon(...)` entry in `course.ts`, editing only those lines.
+7. **Check:** `measure-assessments` (about 20 min of practice), `tsc -b`, `oxlint`, and the contract test plus `src/content`, then the full suite in the background.
+8. **Main session only:** commit, then publish (2.5 #1).
+
+### 6.3 Footage inventory
+
+Raw footage lives in `C:\Users\neele\Downloads\HighschoolVids\highschool calc videos\` (gitignored, about 13 GB). Everything is iPhone 16, 1920x1080, 30 fps.
+
+**Same-named files are not always one recording, so check each one's content:**
+- **Parts of one take:** IMG_7673, IMG_7681.
+- **Alternative takes:** IMG_7686 (two takes of the chain-rule intro).
+- **Trims of one long recording that span two lessons:** IMG_7725 (the ln rule and examples, then the aˣ greeting after the board was cleaned).
+
+| Clip id | Length | Recorded | Used in |
+|---|---|---|---|
+| IMG_7670_19MB | 11 s | Nov 3 | First Principles greeting |
+| IMG_7673_1_761MB | 403 s | Nov 3 | First Principles formula and Example 1 |
+| IMG_7673_1018MB | 539 s | Nov 3 | First Principles Example 2 and recap |
+| IMG_7674_243MB | 130 s | Nov 3 | Power Rule intro (take 12 of 12) |
+| IMG_7676_439MB | 234 s | Nov 3 | Power Rule Examples 1-2 |
+| IMG_7681_277MB | 147 s | Nov 3 | Power Rule Example 3 |
+| IMG_7681_1_646MB | 343 s | Nov 3 | Power Rule Examples 4-5 |
+| IMG_7684_20MB | 12 s | Nov 3 | Greeting for both Product Rule (3.30-6.81) and Quotient Rule |
+| IMG_7685_369MB | 196 s | Nov 3 | Quotient Rule example |
+| IMG_7686_1_48MB | 27 s | Nov 3 | Chain Rule intro |
+| **IMG_7686_39MB** | 23 s | Nov 3 | **Unused** (the weaker of two chain-intro takes) |
+| unit-1-update/newbatch1_976MB | 517 s | Nov 3 | Chain Rule Examples 1-2 |
+| unit-1-update/newbatch4_151MB | 82 s | Nov 3 | Chain Rule Example 3 |
+| unit-1-update/newbatch3_274MB | 146 s | Nov 4 | Product Rule Example 1 |
+| unit-1-update/newbatch2_495MB | 263 s | Nov 4 | Product Rule Example 2 |
+| unit-2/IMG_7708_12MB, IMG_7708_358MB, IMG_7709_508MB | 7 s, 190 s, 270 s | Nov 4 | Higher-Order Derivatives |
+| unit-2/IMG_7710_16MB, IMG_7713_1159MB | 10 s, 614 s | Nov 4 | Related Rates: Balloon |
+| unit-2/IMG_7716_1431MB | 757 s | Nov 4 | Related Rates: Two Cars |
+| unit-2/IMG_7721_826MB, 107MB, 8MB, 234MB, 153MB (in that order) | 437, 58, 4, 126, 81 s | Nov 5 | Related Rates: Conical Tank |
+| unit-2/IMG_7722_15MB, IMG_7723_209MB, IMG_7723_734MB | 8, 112, 388 s | Nov 5 | Implicit Differentiation |
+| unit-3/IMG_7725_15MB | 9 s | Nov 5 14:31 | aˣ greeting (board "Derivatives of exponential functions") |
+| unit-3/IMG_7726_230MB, IMG_7726_323MB | 123, 172 s | Nov 5 | aˣ lesson (the plug for his "e explanation video" is cut) |
+| unit-3/IMG_7727_15MB, IMG_7727_762MB | 8, 404 s | Nov 5 | logₐ x lesson |
+| **unit-3/IMG_7725_443MB** | 235 s | Nov 5 14:31 | **Not used yet:** ln Examples 3-4 (ln(2x³)/x² gives (3 − 2 ln 2x³)/x³; ln(x·e^(2x)) gives (1+2x)/x) and the wrap-up. It belongs to the ln lesson. |
+
+**Footage dropped inside used clips:**
+- Power Rule intro takes 1-11;
+- newbatch1's second opener take and two "what is the chain rule" video plugs;
+- newbatch4 take 1;
+- the abandoned Example 3 start at the end of IMG_7676;
+- the end of IMG_7681_277MB.
+
+`media/analysis/*.json` exists for all 35 ingested clips, and there is one EDL per published lesson.
+
+### 6.4 IMG_7724 is NOT missing (verified Nov 14)
+
+**What went wrong (all times Nov 6 UTC):**
+
+| When (UTC) | What happened |
+|---|---|
+| 00:18-00:54 | The teacher uploads the first 6 Unit 3 clips. |
+| 01:28 (Nov 5 20:28 EST) | The owner posts the Unit 3 folder link with "UPDATE ALL THE VIDEOS ...". |
+| 01:32 | The folder is listed: 6 clips. |
+| 01:37 | `expected_clips.json` is written from that listing. |
+| about 01:42 | The owner is told "Download all (6 clips, 1.8 GB)". |
+| 02:20-02:36 | **The teacher uploads 5 more clips,** 48-64 minutes after the listing. |
+| 03:30 | The owner exports the zips, so they include the 5. |
+
+- Ingest then reported "FOUND highschool unit 3-20261106T033059Z-1-002.zip: 3 new clip(s)" for a zip that holds 5 videos, and the owner was told "3 of the 6 Unit 3 clips are now filed" without anyone noticing.
+- From Nov 5 23:17 EST onward, the owner was told the e and ln explanation "isn't in the Drive".
+- On Nov 6 02:08 EST he was asked to "Ask the teacher whether IMG_7724 is still on his phone". He may have done so.
+
+**The 5 clips** (the Drive title of every one is lowercase `IMG_7724.mov` or `IMG_7725.mov`):
+
+| Name inside the zip | Zip | Bytes | Drive id | Drive created (UTC) | Length | Content (from frames and a scratch Whisper pass) | Clip id after ingest |
+|---|---|---|---|---|---|---|---|
+| `IMG_7724(1).mov` | `...-1-002.zip` | 15,348,585 | `1BdWfly8_DL3Tft1GAi1ASFcBV6vcMNQJ` | 02:24:32 | 8.6 s | Greeting, "taking derivatives with the number e". Board: "Derivative with the number 'e'". | `IMG_7724_15MB` |
+| `IMG_7724(2).mov` | `...-1-001.zip` | 289,010,804 | `1z3anN9tNNI6rRt5ZyLSSKw4xTRiftWeo` | 02:31:12 | 153 s | **Rule:** "As we all know ... the derivative is itself" (no derivation), and "almost every time you'll use the chain rule", shown in Leibniz notation.<br>**Ex1** e^(8x) gives 8e^(8x).<br>**Ex2** e^(x²) gives 2xe^(x²), but he **says** "2x e to the 2x" (about 1:51).<br>**Ex3** e^(3x²+7x) gives e^(3x²+7x)(6x+7).<br>**Board slips:** Ex2 and Ex3 Leibniz lines start "y =" with no prime, and Ex3's final line has no brackets ("= e^(3x²+7x) · 6x+7"). Both need correction callouts, like the chain rule's bracket fix. | `IMG_7724_289MB` |
+| `IMG_7724.mov` | `...-1-002.zip` | 464,482,637 | `1mxmdsWwPQ1wqkkJdn9r8qH7j2yYL-gwU` | 02:36:25 | 246 s | **Ex4** x²e^(−x) by the product rule gives xe^(−x)(2 − x); slips "minus, sorry" and "factor out 2x ... oops, scratch that". An "erase this step ... pause or rewind" aside.<br>**Ex5** y = xe^(2x), y″ = 4e^(2x)(1 + x); he calls the product rule the "power rule" twice.<br>The sign-off is cut off. | `IMG_7724_464MB` |
+| `IMG_7725(2).mov` | `...-1-001.zip` | 14,764,601 | `1P0v4I9gEelIzhpYGVVA0iscKW735LBaU` | 02:21:49 | 8.7 s | ln greeting. Board: "Derivatives Using 'ln'". Whisper hears "the one function". | `IMG_7725_14MB` |
+| `IMG_7725(1).mov` | `...-1-001.zip` | 221,804,728 | `163sigKhpkCNRBbHYvc5u6reDBM5mUB6J` | 02:20:05 | 118 s | **Rule:** (ln x)′ = 1/x, stated not proved, and chain rule in Leibniz notation.<br>**Cut:** a plug for his explanation video at about 11.6-18.6 s.<br>**Ex1** ln 8x gives 1/x.<br>**Ex2** ln(5x³+3x+1) gives (15x²+3)/(5x³+3x+1).<br>Whisper invents a "Thank you." after the end. | `IMG_7725_221MB` |
+
+- **Where they are:** both zips are named `highschool unit 3-20261106T033059Z-...` and sit in `C:\Users\neele\Downloads`. They were still there on Nov 14. The 5 clips total about 1.0 GB.
+- **The zips may be deleted.** On Nov 5 the owner was told he could delete the zips himself "once I confirm every clip is in", and that confirmation was never sent. **Ask him to keep the two Unit 3 zips.** If they are gone, he must download just these 5 files again from the Unit 3 folder (ids above).
+- **Scratch checks will vanish.** The frames and scratch Whisper transcripts used for the table above are only in the handoff session's scratchpad (`…\ecf8e81d631b5282\a70d69d2-5ffd-459c-bc85-5121bb44313c\scratchpad\u3extra\` and `u3frames\`), which may be cleaned. Ingest writes the real transcripts; analysis files come after that.
+
+**This completes both lessons:**
+- **The Number e:** IMG_7724_15MB, then IMG_7724_289MB, then IMG_7724_464MB.
+- **The Natural Logarithm:** IMG_7725_14MB, then IMG_7725_221MB, then the existing IMG_7725_443MB.
+
+The e lesson comes first, because ln Example 4 uses e^(2x). That matches `course.ts` and the class order.
+
+**To pick them up:**
+1. Add 5 entries to `media/pipeline/expected_clips.json` under `"dir": "unit-3"`, with names `IMG_7724.mov` / `IMG_7725.mov`, the exact sizes and the Drive ids above.
+2. Run `python media/pipeline/ingest.py` **without `--once`**, in the background.
+3. **Don't delete the Unit 3 zips before this.** Check free disk space first.
+
+**When building and publishing:**
+- **Rewrite three summaries in `course.ts` from the video:**
+  - the Unit 3 summary (line 87, currently about aˣ and logₐ x only);
+  - `the-number-e` (line 89, "See why eˣ is its own derivative ...": he doesn't show why);
+  - `natural-logarithm` (line 90, "Define ln x as the inverse of eˣ ... log laws first": not what he teaches).
+- **Extension badge:** decide whether ln keeps `extension: true` (11.1 #12).
+- **Fix the "not on the site yet" notes lines** (4.1, Unit 3) and the EDL note marks.
+- **Tell the owner** that aˣ and logₐ x become 3.3 and 3.4.
+- **Update** `media/analysis/IMG_7725_443MB.json` and the memory notes (`docs/RESHOOT_LIST.md` §1 was corrected on Nov 14).
+- **Publish only after the test-length decision** (11.1 #1).
+
+### 6.5 What the teacher still needs to record
+
+The source is `docs/RESHOOT_LIST.md` (its IMG_7724 line was corrected on Nov 14).
+
+- **Must fix:** Product Rule Example 1, the expand-and-collect step (about 25 s). The correct answer is 15x⁴ + 6x² − 1.
+- **Not recorded at all:**
+  1. **Equations of Tangents.** Unlocks the 3 held-back f′(a) and tangent skills.
+  2. Chain Rule Part II (Leibniz). The class says this layout is expected on tests.
+  3. Velocity and Acceleration.
+  4. Related Rates Part II (cylinders, prisms) and the Recap.
+  5. Composite Functions; Chain Rule Part III (combining the rules).
+  6. Differentiability; Limit Laws.
+  7. Unit 3 Recap.
+  8. Units 4, 5 and 5.5.
+  9. Vectors.
+- **Gaps between the class tests and his videos** (found in the Nov 4-5 course Drive digest; they explain why practice leaves these out):
+  - a 5-mark **proof of the quotient rule** via the product rule;
+  - **first principles on a rational function** like 1/(x − a), plus a domain item (his video does a polynomial and a square root);
+  - the **ln proof by implicit differentiation** (the class notes say it "may be on the test"; he only states the rule);
+  - tests want **positive exponents** and **tangent lines in Ax + By + C = 0**. His power-rule video calls negative exponents a full answer, so the lesson accepts both.
+- **Optional:**
+  - add-on videos from `RECORDING_PLAN.md` (V02, V06, V09, V11, V20, V31);
+  - the per-lesson verbal-slip fixes in RESHOOT_LIST §2.
+- **Filming tips:** write bigger, step aside after each line, hold 1-2 s at the start and end, one example per video, don't mention videos that aren't on the site, read final answers aloud.
+- **Hosting blocker:** Units 4 and later can't go live on GitHub Pages without moving the videos elsewhere (7.5).
+
+---
+
+## 7. Deployment
+
+### 7.1 Where it lives
+
+- **Hosting:** GitHub Pages, repo `neelesh-7/neelesh-7.github.io`, branch `main`, legacy build from `/`, custom 404 on.
+- **Domain and certificate:** custom domain `stayonthetangent.ca`, HTTPS enforced. The certificate covers the apex and www, expires 2027-02-03, and renews automatically.
+- **Last build:** id 1345727634, commit `e6b8bda`, finished 2026-11-06T07:54:12Z. There are 14 deploy commits in total (Nov 5 14:38 to Nov 6 02:52 EST).
+- **DNS:** at Cloudflare, **DNS only (grey cloud) so GitHub can issue the certificate.**
+  - 4 A records on `@`: 185.199.108.153, 185.199.109.153, 185.199.110.153, 185.199.111.153.
+  - 4 AAAA records on `@`: 2606:50c0:8000::153, 2606:50c0:8001::153, 2606:50c0:8002::153, 2606:50c0:8003::153.
+  - CNAME `www` → `neelesh-7.github.io`.
+- **Redirects:** `www`, `http://` and `https://neelesh-7.github.io/` all 301 to `https://stayonthetangent.ca/`.
+- **Deep links** like `/units` or a lesson URL return **HTTP 404 with the app page**: `404.html` is a copy of `index.html`, so browsers work. Crawlers and link previews see a 404, which matters if indexing is ever turned on.
+- **Media:** videos stream with Range requests (206). Posters and captions return 200.
+
+### 7.2 What `site/scripts/deploy-pages.mjs` does
+
+1. Runs `npx tsc -b`, then `vite build` with `VITE_STATIC_SITE=1` into `deploy/build`.
+2. Empties `deploy/site` except its `.git`, then copies the build in.
+3. Copies **only the 720p files that committed lesson files reference** from `deploy/web-videos/` (it greps `srcSd: '/media/videos/...'`), and fails if one is missing. Also copies posters and captions, skipping demo files.
+4. Writes:
+   - `.nojekyll`;
+   - `CNAME` = `stayonthetangent.ca` on every deploy (override with `PAGES_DOMAIN`; empty turns it off);
+   - the noindex meta tag into `index.html`;
+   - `404.html` as a copy of `index.html`;
+   - `robots.txt` with `Disallow: /`.
+5. Refuses any file over 95 MiB (GitHub's hard limit is 100 MB).
+6. With `--push`:
+   - commits as the gh user's noreply address (only if something changed);
+   - runs `git push -f https://github.com/neelesh-7/neelesh-7.github.io.git main`, using gh as the credential helper and `http.postBuffer=524288000`. The bigger buffer was added after a 700 MB push failed with HTTP 408.
+
+### 7.3 The safe publish procedure
+
+1. **Commit only finished files.** Agents or other work may have the tree half-edited.
+2. **Run `bash site/scripts/publish-committed.sh` from the repo root** (`--dry-run` builds and stages only; `<commit>` publishes an older commit). It:
+   1. creates a detached `git worktree` of the commit in a mktemp folder;
+   2. makes **directory junctions** (`cmd //c mklink /J`) from the worktree's `site/node_modules` and `deploy/` to the main repo's;
+   3. runs `node scripts/deploy-pages.mjs --push`;
+   4. on exit, removes the junctions **first** with `cmd //c rmdir`, then runs `git worktree remove --force` and `git worktree prune`.
+
+   **That order matters:** removing a worktree with junctions still inside can delete the real `node_modules` and `deploy` contents. Sanity check afterwards: `site/node_modules` should still have about 149 entries.
+3. **Verify:**
+   - `gh api repos/neelesh-7/neelesh-7.github.io/pages/builds/latest --jq '.status + " " + .commit[0:7]'` shows `built <sha>`;
+   - the live `index.html` `assets/index-*.js` name matches `deploy/site/index.html`;
+   - a video Range request returns 206;
+   - the page shows no course codes or city names.
+4. **Background:** these scripts replaced the old scratchpad `deploy-head.sh` and `check-head.sh`, which were lost when that scratchpad was cleaned. Both were tested on Nov 14. **Never publish with `cd site && node scripts/deploy-pages.mjs --push` directly** (the memory note still says to): that builds the working tree.
+
+### 7.4 Size and limits
+
+- **Published size:** 840,223,542 bytes (801.3 MiB) in 184 files. The 12 videos account for 835,143,975 bytes.
+  - Largest: related-rates-cartesian 92.5 MB, related-rates-cones 92.4 MB, power-rule 91.4 MB, first-principles 91.4 MB.
+- **GitHub Pages limits:**
+  - **Site size:** a published site may be at most 1 GB, and the source repo should stay under 1 GB. Headroom is about 160 MB (decimal), or about 2 lessons at roughly 50-90 MB each.
+  - **Bandwidth:** a soft limit of 100 GB per month. With 28-92 MB videos, that is roughly 1,000-2,000 full video views a month. This matters if search listing is turned on, and it is a second reason for 7.5.
+- **The Number e and The Natural Logarithm** (raw footage about 408 s and 362 s, so about 55 and 50 MB at 720p) would bring the site to about 945 MB. That fits, but leaves nothing for Unit 4.
+- **History grows:** the Pages repo keeps its history. The local `deploy/site/.git` is 890 MB and the repo on GitHub about 797 MiB, and both grow with every changed video.
+
+### 7.5 Plan: move videos off GitHub Pages before Unit 4 (proposed Nov 6, not started)
+
+1. Host the 720p files in Cloudflare R2 (free up to 10 GB, no egress fees) on a subdomain such as `media.stayonthetangent.ca`.
+2. Point `srcSd` at it through a config constant, and stop `deploy-pages.mjs` copying videos.
+3. Cross-origin captions need CORS on the bucket plus `crossorigin` on the video element. Captions and posters could also stay on Pages.
+4. Optionally reset the Pages repo history with an orphan commit afterwards.
+
+**This needs the owner's go-ahead.** Creating the bucket, binding the domain and creating an API token are account actions; he does any sign-in or token creation himself.
+
+---
+
+## 8. Machine and tooling gotchas
+
+**Shell and editing**
+- **Platform:** Windows 11 Home. The Bash tool is Git Bash (`/c/Users/...` paths); PowerShell is also available. Use absolute paths, because the working directory resets between calls.
+- **Heredocs:** heredocs containing apostrophes fail ("unexpected EOF while looking for matching `'`"). Write scripts to a file with the Write tool and run that file.
+- **Python strings:** strings containing `C:\Users` raise a unicodeescape error; use forward slashes or raw strings.
+- **Junctions:** `cmd //c mklink /J <link> <target>` works only **without** embedded quotes (our paths have no spaces). Remove a junction with `cmd //c rmdir <link>`.
+- **Line endings:** some files are CRLF (for example `skills/quotient-rule.test.ts` and the `.vtt` captions); `site/.gitattributes` governs the rest, and `core.autocrlf` is false.
+  - Prefer the Edit tool.
+  - Python edits must detect and keep the file's line ending (open with `newline=''`).
+  - Git's "CRLF will be replaced" warning on `.vtt` files is harmless.
+- **Workflow scripts:** a workflow script with CRLF line endings is rejected ("control characters"); strip the CRs.
+- **Unicode output:** set `PYTHONIOENCODING=utf-8` when Python prints Unicode, and avoid `→` in console prints.
+- **Missing tools:** no `bc` and no `strings` in Git Bash.
+- **Path conversion:** MSYS converts arguments that start with `/` into Windows paths (for example in `curl -w`); set `MSYS_NO_PATHCONV=1` if that matters.
+- **Python isolated mode:** don't run pipeline or SymPy scripts with `python -I` (6.1).
+
+**Waiting and background jobs**
+- **No foreground sleep.** `sleep` chained before commands is blocked. Use `run_in_background`, or Monitor with an until-loop. Monitor watchers expire after 30 min.
+- **Stopping jobs:** TaskStop kills the bash process but not its child node or vitest. Find them with `Get-CimInstance Win32_Process` (filter on the command line) and `Stop-Process -Force`.
+- **Machine load:** the laptop is heavily loaded by the owner's other work (qemu or Docker, his Formula project servers, other sessions, Chrome).
+  - The full vitest suite takes 4-20 min. Run it in the background with `--testTimeout=180000 --hookTimeout=60000`.
+  - **Not only timing tests time out.** On Nov 6, under load:
+    - `server/app.test.ts` "allows 20 reports per IP per hour ..." and 3 `power-rule.test.ts` tests failed at default timeouts;
+    - `skills.contract.test.ts` (219 s), `quotient-rule.test.ts` (232 s) and two `power-rule.test.ts` tests (208 s and 211 s) exceeded 120000.
+    - All passed on a rerun.
+  - **Rule:** rerun any timed-out or timing-sensitive file alone with `--testTimeout=180000` before calling it broken. The usual flakes are `src/engine/latex/perf.test.ts` "checks an answer in well under 5 ms" and `src/lib/search/search.test.ts` "stays fast and small".
+  - Never weaken a correctness test.
+- **Agent watchdog:** a subagent with no output for 600 s (10 min) is killed. Agents must run long jobs (full vitest, big SymPy sweeps, renders) in the background and keep foreground commands under about 4 min.
+
+**Ports and browsers**
+- **Ports:** the owner's preview uses 5173 (Vite) and 8787 (API) under the launch config `tangent`. Agents use other ports and kill their servers afterwards. `preview_stop` needs the serverId.
+- **Built-in browser pane:**
+  - It is not signed into Google, and never sign in for the owner.
+  - It is often hidden: screenshots come back blank or time out, and `javascript_tool` times out at 45 s. Prefer `read_page`, DOM checks and short scripts.
+  - Leftover test progress in its localStorage can look like the owner's mistakes, so clear `tangent.progress.v1` after testing on the live site.
+- **Chrome extension:**
+  - It drops often; check `list_connected_browsers`, and ask the owner to reconnect (the extension's side panel, same account) if it's missing.
+  - On the Cloudflare dashboard, screenshots can time out; wait a few seconds and re-check.
+  - The longer IPv6 value shifts the form when adding AAAA records, so zoom in and verify the proxy toggle before saving.
+
+**Drive, disk and the pipeline**
+- **Google Drive connector:** metadata and small files only (10 MB download cap), and no video transcripts. The teacher's files are not link-shared, so the owner downloads zips in his own browser ("Download all", then "Download anyway" on the virus-scan warning).
+- **Drive searches:**
+  - Compare **createdTime**, not modifiedTime. In Unit 1, newbatch1-4 were created up to 18:53:14Z but modified up to 18:57:41Z, and a `modifiedTime >` query on Nov 14 even returned files outside the range.
+  - List the whole folder and compare.
+  - The owner's own backup copy of the project in My Drive (`HighschoolVids`, id `1jmWqzidQEGOyy3ID0rT3Uvg6itqt6xX6`) duplicates the clips. Filter by owner `[removed]` or by the folder ids.
+- **The teacher keeps adding files after sharing a folder.** Re-list the folder right before the owner downloads, and compare `unzip -l` with the manifest after each download.
+- **Disk:** C: is the only drive, 99% full, with 19 GB free of 929 GB on Nov 14, and it keeps falling while the owner works. Re-check before ingesting or rendering. A 1080p render is 100-500 MB; extracting the 5 clips needs about 1 GB.
+- **Whisper mishearings:** the board decides. Watch for:
+  - "the teacher";
+  - "Calculi students" and "Calculate students";
+  - "log" for ln; "one function" for ln function;
+  - "code" for cone;
+  - "liveness" for Leibniz;
+  - "power roll";
+  - "2 of h" for "2 over h";
+  - "excellent negative" for "x to the negative";
+  - invented "Thank you" over silence.
+
+**Repo and harness**
+- **Branch name:** the harness may say the main branch is `main`. The source repo has only `master`; the Pages repo uses `main`.
+- **Warnings:** Node's DEP0190 warning about `shell:true` from `deploy-pages.mjs` is harmless.
+
+---
+
+## 9. How the work was done
+
+- **Parallel subagents by lesson or work package.** Each got a self-contained brief:
+  - read `docs/LESSON_BUILD.md` first;
+  - own a disjoint set of files;
+  - edit shared files (`course.ts`, `skills/index.ts`, `lessons/notesDoc.test.ts`, the search and nextStep tests) only on their own lines, with the Edit tool;
+  - no npm installs and no git state changes;
+  - use their own ports, and run long jobs in the background;
+  - report back: lengths, chapters, callouts, skills mapped to worksheet types, practice minutes, blueprints, held-back types, reshoot notes, files changed, and test results.
+- **Agents never commit, push or deploy.** The main session reviews the diff, runs `check-committed.sh` on the commit, commits and publishes.
+- **Staging only one batch from shared files.** When several agents touch the same shared files, the main session builds each file from HEAD plus only that batch's lines (asserting unique matches). It then stages it with `git hash-object -w --no-filters <file>` and `git update-index --cacheinfo 100644,<sha>,<path>`. The working tree keeps everyone else's edits. In single-threaded work, a plain `git add <paths>` is fine.
+- **Publish in batches,** each from a commit.
+- **Verification:**
+  - Every answer is SymPy-checked; sweeps of 4,000-11,000 problems per batch found 0 mismatches.
+  - Renders are re-transcribed to check the joins.
+  - Live pages are checked at 375 px and 320 px.
+  - A regex check on live pages confirms no course codes or cities appear.
+- **Commits:**
+  - Run `git -c user.name="Tangent" commit` (email: see section 1).
+  - The subject is plain English, with "(owner)" or "(owner request)" when he asked.
+- **Workflows used** (`…\C--Users-neele-Downloads-HighschoolVids\a70d69d2-5ffd-459c-bc85-5121bb44313c\subagents\workflows\`):
+  - wf_7f07920e: platform build;
+  - wf_400f8bb5: first video edit;
+  - wf_833f1371: content v2;
+  - wf_8e86496d: reference-site exploration;
+  - wf_a39e8bed: course Drive digest;
+  - wf_a8f40bb4: parity v3;
+  - wf_648e1aab: first run of this handoff (stopped), then a restart.
+
+  The full transcript of the old session is `…\C--Users-neele-Downloads-HighschoolVids\a70d69d2-5ffd-459c-bc85-5121bb44313c.jsonl`.
+- **Talking to the owner:**
+  - Short, plain messages. Say what changed and where it is live, and ask one or two questions at most.
+  - He often asks "how long is it gonna take?", so give concrete time estimates for long jobs.
+  - Before long jobs, ask him to keep the laptop plugged in and awake.
+
+---
+
+## 10. Done (don't redo)
+
+- 12 lessons built, verified and live; the Unit 1-3 tests and the exam are live.
+- Worksheet-matched practice for the first three lessons (`0fa4ae5`); the later lessons were built worksheet-matched from the start.
+- No cities or course codes, slug URLs, no em dashes, the new headline, the owner's Nov 6 page list, and the `/units` page.
+- Custom domain, HTTPS, redirects, and a CNAME on every deploy.
+- Contact email in the footer. The teacher's name is spelled the teacher in the captions and the pipeline.
+- Related rates split into 3 lessons (the owner never objected).
+- Safe publish and check scripts are in the repo (`2ca250b`) and were tested on Nov 14.
+- This handoff, rewritten memory notes and the corrected IMG_7724 line in `docs/RESHOOT_LIST.md` (Nov 14).
+
+---
+
+## 11. Open items
+
+### 11.1 Decisions waiting on the owner
+
+| # | Decision | Status / recommendation |
+|---|---|---|
+| 1 | **Test and exam lengths.** Unit 1 and Unit 2 tests are 45 min (target 30) and the exam 110 min (target 90) under the coverage rule. Adding e and ln is estimated to push the exam to about 130 min, past the 120-min check in `assessments.test.ts`. | Asked Nov 6, no answer. **Needed before publishing e and ln.**<br>**Options:**<br>(a) keep full coverage and raise the exam check, and maybe give Units 2 and 3 a unit-test check like Unit 1's;<br>(b) sample per lesson to stay near 30 and 90 min;<br>(c) split the exam into parts.<br>**Recommend (a):** his own words put coverage first ("time may vary ... more or less wtv"), and the 60 and 120 checks are development guards, not his rules. Propose (a) as the default you'll apply unless he says otherwise. |
+| 2 | **Search engine listing.** noindex and robots `Disallow` are still on. | Asked 3 times, no answer. If yes: remove both from `deploy-pages.mjs`, and consider per-route `index.html` copies so deep links return 200. Mind the bandwidth limit (7.4). |
+| 3 | **Video hosting before Unit 4** (Cloudflare R2, 7.5). | Proposed Nov 6, not started. Needs his go-ahead and his own sign-in. |
+| 4 | **Source code backup.** There is no git remote, so the project exists only on this laptop. | New. Recommend a **private** GitHub repo; the docs include paraphrased third-party class materials. Needs his OK. |
+| 5 | Units section on both the home page and `/units`: keep both, or only `/units`? | Asked Nov 6, no answer. Currently on both. |
+| 6 | "Skills in this lesson" box (removed as a judgement call): bring it back? | Asked Nov 6, no answer. |
+| 7 | The practice intro still has skill chips ("Tap a skill for 4 quick questions") linking `?skill=`. He asked to delete the "Practise a skill" sections, and that was applied to the unit page. | Low priority. Confirm whether he meant these too. |
+| 8 | **Mastery challenges can raise a skill to Mastered.** This was decided on Nov 4 ("Tell me if you'd prefer either of those the other way"). He answered only the 3-hour exam point. PARITY_PLAN wrongly lists it as an owner decision. | Low priority. Current behaviour stands until he says otherwise. |
+| 9 | The "review your mistakes" card under the lesson video stays (a judgement call; his list didn't mention it). | Low priority. Mentioned to him Nov 6, no reply. |
+| 10 | Strand B on the Units overview reads "Units 2–5.5", which names unpublished units. | Recommend changing it to "Units 2 and 3", to match his only-published rule. Raise it once; it can go in the small-fixes batch. |
+| 11 | Publish `docs/RESHOOT_LIST.md` as a shareable page for the teacher? | Offered 4 times (Nov 4 15:38, Nov 4 20:02, Nov 4 23:02, Nov 5 04:03 EST), never answered. |
+| 12 | The Natural Logarithm: keep the Extension badge? | `course.ts` and COURSE_MAP mark it extension ("[EXT: ln derivative]"). Recommend keeping it. Also tell him aˣ and logₐ x become 3.3 and 3.4 (class order). |
+| 13 | **Cleanup** (C: has 19 GB free). | **After the 5 Unit 3 clips are ingested,** and after checking every zip's `unzip -l` against the manifest: the 10 Drive zips in Downloads (15.13 GB).<br>**Also safe to remove:** `media/scratch` (537 MB), `media/previews` (406 MB), `deploy/.passlog` (172 MB), `deploy/build-check` (4 MB).<br>**Keep:** `deploy/web-videos` (it feeds every publish), `site/media/videos` (1080p masters and the server build's src), `media/work` and the raw footage.<br>Needs his OK. |
+| 14 | Minor parity decisions from Nov 5 (`docs/parity_v3_result.json`): weekly streak rule, whether 2 unit-test attempts is the right point to move on, calculator policy for Units 6-9. | Never asked. Low priority; current behaviour stands. |
+
+### 11.2 Engineering to-dos (no decision needed; tell the owner when done)
+
+1. **Run `bash site/scripts/check-committed.sh` on HEAD in the background** before building on top. No full run has covered `04dceb5` or `994aae6`.
+2. **Memory notes:** rewritten on Nov 14 to match this file (project, footage, UI, deployment, plus a new working-style note). Keep them in step when facts change.
+3. **Ingest the 5 Unit 3 clips and build The Number e and The Natural Logarithm** (6.4). His standing "UPDATE ALL THE VIDEOS" instruction covers it; tell him in the first message. Publish only after decision 1.
+4. **Course-code leak in two links.** Both still work but put "mcv4u" in the address bar, which breaks his rule. Use `worksheetHref` / `paths.practice`.
+   - `PracticePage.tsx:172` "Printable worksheet" builds `/worksheet/${encodeURIComponent(lesson.id)}`, for example `/worksheet/mcv4u.u2.power-rule`.
+   - `ReviewPage.tsx:76` empty-state "Practise this lesson" builds `/practice/${encodeURIComponent(loc.lesson.id)}`.
+5. **Leftover "Browse courses" buttons** (to `/courses`, which redirects) and "course page" wording, in: NotFoundView, LessonUnavailable, UnitTestPage, ExamPage, ChallengePage, NotesPrintPage, UnitPrintPage, ReviewPage, and the LessonPage and UnitPage not-found messages. Change them to Units.
+6. **"Not on the site yet" lines in the live Unit 3 notes** (4.1). They point students at unpublished lessons, which sits badly with his only-published rule. Fix them when e and ln ship; if e and ln stay blocked for long, reword them now (for example "He assumes you already know (eˣ)′ = eˣ").
+7. **Stale "no product lesson" notes:** the code comment at `site/src/content/mcv4u/lessons/quotient-rule.ts:204`, and the labels at `media/edl/quotient-rule.json` lines 52 and 70. Internal only. The recap callout at line 209 is correct.
+8. **Hide the Settings "Video quality" option when `STATIC_SITE` is on.** It does nothing on the static site (720p only).
+9. **Refresh stale docs:**
+   - `site/docs/ARCHITECTURE.md` (site map and numbers);
+   - `site/README.md` (the engine line still says Compute Engine);
+   - `site/server/README.md` (PORT note, old ids);
+   - `docs/curriculum/RECORDING_PLAN.md` statuses and `COURSE_MAP.md` totals;
+   - `docs/LESSON_BUILD.md` (timeout 120000 should be 180000; ingest files only manifest clips);
+   - the comment `Unit 1 today: 19 skills` in `assessments.ts` line 12.
+10. **Make `ingest.py` print every video in a zip that isn't in the manifest,** so a miss like IMG_7724 can't happen silently again.
+11. **Optional dead-code cleanup (ask first):** `components/lesson/VideoLists.tsx`, `lib/search/*` (tested, no UI), `paths.search`, `FEATURES.universityCourses`, `lessonNumberOf`.
+12. **Optional, with OK:** change the Pages repo description, which contains "(MCV4U)".
+13. **Engine quirk:** `\ln 3(...)` is parsed as ln(3·(...)). The stems work around it today. A real fix in `src/engine/latex/parser.ts` would help the e and ln lessons, but must keep the differential test green.
+14. **Server build only:** the sync payload can exceed the 2 MB body limit (5.8). Fix it before accounts are ever turned on.
+
+### 11.3 Waiting on the teacher (the owner relays)
+
+- **Product Rule Example 1 re-record.**
+- **The recordings in 6.5,** Equations of Tangents first, plus the class-test add-ons.
+- **No e or ln re-record is needed.** The owner may already have asked the teacher about IMG_7724 after Nov 6; tell him to call that off.
+
+Nothing new is on Drive: no file created after 2026-11-06T02:36:25Z in the three video folders or the course Drive (re-checked Nov 14), and no Unit 4 or later footage.
+
+---
+
+## 12. Where to start next (in order)
+
+1. **Verify** with the section 13 checklist. Start `check-committed.sh` on HEAD in the background.
+2. **Memory notes** were rewritten on Nov 14 and match this file; nothing to do unless something changed.
+3. **Send the owner one short message.** Don't ask him to re-explain anything in this file. Cover:
+   - that you're up to speed, and anything that changed since this handoff;
+   - the IMG_7724 news: the teacher needs to re-record nothing for e or ln, and **keep the two Unit 3 zips**;
+   - decisions 1-4 from 11.1, each with your recommendation (for #1, the default you'll apply);
+   - an FYI that aˣ and logₐ x will become 3.3 and 3.4;
+   - a time estimate for the e and ln work.
+4. **Without waiting for his reply** (standing instruction):
+   1. Check disk space, add the 5 clips to the manifest, and run `ingest.py` without `--once` in the background.
+   2. Build The Number e and The Natural Logarithm per `docs/LESSON_BUILD.md`. One or two agents can run in parallel; e comes before ln.
+   3. Run `measure-assessments` and apply his test-length decision.
+   4. Commit, run `check-committed.sh` in the background, publish once decision 1 is settled, and confirm the published size is still under 1 GB.
+5. **Small fixes batch** (11.2 items 4-9, plus #10 in 11.1 if he agrees). Commit as one change and publish with the next batch, telling him what changed.
+6. **Draft the message for the teacher,** for the owner to send: the Product Rule fix, the priority recording list, the class-test add-ons and the filming tips.
+7. **R2 video hosting** when he agrees, before any Unit 4 lesson.
+8. **Private source backup** when he agrees.
+9. **Cleanup** of zips and caches when he agrees.
+
+---
+
+## 13. Verify-first checklist
+
+Run these read-only checks in Git Bash before doing anything:
+
+```bash
+cd /c/Users/neele/Downloads/HighschoolVids
+git status --short; git log --oneline -5; git remote -v; git worktree list
+#   expect: clean, HEAD 2ca250b or a later commit adding docs/HANDOFF.md, no remote, one worktree
+gh auth status                                   # neelesh-7
+gh api repos/neelesh-7/neelesh-7.github.io/pages/builds/latest --jq '.status + " " + .commit[0:7]'
+#   expect: built e6b8bda (unless someone republished)
+curl -sI https://stayonthetangent.ca/ | head -3  # 200
+curl -s https://stayonthetangent.ca/robots.txt   # Disallow: / (until the owner decides)
+curl -s -o /dev/null -w '%{http_code}\n' -r 0-1023 https://stayonthetangent.ca/media/videos/power-rule-720p.mp4   # 206
+curl -s https://stayonthetangent.ca/ | md5sum; md5sum deploy/site/index.html   # same hash = live matches local build
+ls -la /c/Users/neele/Downloads/*.zip            # the two "highschool unit 3" zips must still be there before ingesting
+df -h /c                                         # free space (19 GB on Nov 14)
+python -c "import faster_whisper, sympy; print('pipeline ok')"   # plain python, not -I
+cd site && npx tsx scripts/measure-assessments.ts   # confirm 12 lessons and the 4.2 numbers
+```
+
+Then start the full check in the background: `bash site/scripts/check-committed.sh` from the repo root.
+
+**Drive:** use the Google Drive connector's `search_files` with `parentId = '<id>'` and compare **createdTime** on:
+- `1hQlSg1Iega1f0DlzTP71UVTF82UqeiPW` (Unit 1 videos): 15 files, newest createdTime 2026-11-04T18:53:14Z (modifiedTime up to 18:57:41Z).
+- `1lK6Vv1kzf00f9082v9OMVIjTWSmj9oc6` (Unit 2): 14 files, newest 2026-11-05T23:21:35Z.
+- `1ww3QQmu8ZrWUAbUq4q6MDHvOHw14BvLI` (Unit 3): 11 files, newest 2026-11-06T02:36:25Z.
+- The course Drive `1tkNxS2E3c7HQQFA1-HRJqlaWoM33g391` and its unit folders (15.2), for new PDFs.
+
+A file created later than these is new footage. Add it to `expected_clips.json` by exact size, ask the owner to download it, then ingest.
+
+Don't run the full vitest suite in the foreground. Don't start, stop or publish anything during verification.
+
+---
+
+## 14. Stale docs and notes (this file wins)
+
+| File | What's wrong |
+|---|---|
+| memory notes (`tangent-*.md`) | Rewritten Nov 14 to match this file. Earlier versions said Peel/GTA, timed quizzes, the rejected stripped design, `#units`, and the unsafe working-tree publish command; if you ever see those, they are stale. |
+| `media/analysis/IMG_7725_443MB.json` | Says IMG_7724 is missing and to ask the teacher. It isn't missing. (`docs/RESHOOT_LIST.md` was corrected on Nov 14.) |
+| `media/pipeline/expected_clips.json` | Missing the 5 Unit 3 clips. |
+| `docs/research/PARITY_PLAN.md` "OWNER DECISIONS" item 3 | Lists "challenges can raise a skill to Mastered" as the owner's decision. It was not his. |
+| `site/docs/ARCHITECTURE.md` | Its site map describes the rejected design. Its assessment numbers (19 q / 35 min; exam 38 q / 90 min) are old. Its builder ownership table is historic. |
+| `docs/curriculum/COURSE_MAP.md`, `RECORDING_PLAN.md`, `METHODS_AND_NOTATION.md` §9 | Totals and statuses assume 3 recorded lessons. The tangent-skill notes predate removing the tangent parts. |
+| `docs/curriculum/TEST_FORMAT.md` §3-4, `docs/research/PARITY_PLAN.md` body, `reports/...mastery.md` | Superseded by the owner overrides at the top of each (no quizzes, 30 and 90 min, no teacher tools, the Drive outline, no cities). |
+| `docs/LESSON_BUILD.md` | Its timeout advice (120000) is too low; `check-committed.sh` uses 180000. It says ingest "filed every new clip" (only clips in the manifest). |
+| `course.ts` summaries for Unit 3, `the-number-e`, `natural-logarithm` | Written from the class plan, not the teacher's video. Rewrite them when building e and ln. |
+| Lesson notes in `derivative-of-b-to-the-x.ts` and `derivative-of-log-b.ts` | Say the e and ln lessons aren't on the site. True until they ship (11.2 #6). |
+| Commit messages `a4940b1`, `4cb15f5`, `710f974` | Recording dates are slightly off (higher-order, balloon and cars were recorded Nov 4; the chain clips Nov 3). Cosmetic. |
+
+---
+
+## 15. Appendix
+
+### 15.1 Commit timeline (EST)
+
+| Commit | When | What |
+|---|---|---|
+| 39b9442 | Nov 4 14:58 | Scaffold |
+| 9b12186 | Nov 4 15:29 | Platform (server, engine, practice/quiz UI, progress, accounts) |
+| 778b1eb, 8710f26 | Nov 4 15:33-15:35 | Contracts, real lesson files |
+| 30bdf99 | Nov 4 19:10 | First Principles, Power Rule, Quotient Rule lessons; platform v2 |
+| 04825e1, 62161ba | Nov 4 20:00 | Outline from the course Drive, quizzes removed; curriculum digest |
+| 22f3a39, 2d5351f | Nov 5 03:49-04:00 | Unit tests, exam, challenges, notes and printables, progress v3; f′(a) held back |
+| e290944, ceda5cb | Nov 5 11:52-14:43 | Dev port fix; GitHub Pages deploy script |
+| 6f648a0, 0ae0bee | Nov 5 15:46-16:03 | Stripped redesign (later reverted) |
+| 3938898, d112ba9, 4bd8aa5 | Nov 5 20:33-22:32 | Contact email and the teacher spelling; ingest.py; Node import fix |
+| 2ffd32e, 51e6f73, 57f0e9a | Nov 5 23:11-23:17 | Original design back; How it works removed; LESSON_BUILD.md |
+| 0fa4ae5 | Nov 5 23:27 | Worksheet-matched practice for the first 3 lessons |
+| 7542125, 469a0c3, 8eac2eb, 8bd5971 | Nov 6 00:05-00:34 | No cities or codes; publish only referenced videos; slug URLs; CNAME |
+| 710f974, ca64463, a4940b1 | Nov 6 00:44-01:06 | Product and Chain Rule; coverage rule for tests; Higher-Order and Implicit |
+| 4cb15f5, abe6361, e1f211b, 469820a, bef0e0a | Nov 6 01:18-01:55 | Related Rates ×3; Unit 3 aˣ and logₐ; reshoot list; exam check at 120; differential test |
+| 2e9d09a, 04dceb5, 994aae6 | Nov 6 02:03-02:52 | Owner's page list; headline and no em dashes; Units page (last deploy `e6b8bda`) |
+| 2ca250b | Nov 14 02:04 | Publish and check scripts in the repo |
+
+**Deploy commits in the Pages repo (EST):**
+- `9af02a1` Nov 5 14:38
+- `a7a9893` 15:48
+- `fb9c603` 16:03
+- `cb91131` 20:33
+- `9b525b3` 23:12
+- `03810db` 23:14
+- `a675f74` 23:28
+- `2bf5792` Nov 6 00:15
+- `4fe1baa` 00:34
+- `98e1267` 01:05
+- `ab35b4a` 01:36
+- `1a5f6ef` 02:04
+- `6b3a017` 02:45
+- `e6b8bda` 02:52
+
+### 15.2 Drive ids
+
+**Video folders (owner `[removed]`):**
+- Unit 1 "highschool calc videos " (the name ends with a space): `1hQlSg1Iega1f0DlzTP71UVTF82UqeiPW`
+- Unit 2 "highschool calc unit 2": `1lK6Vv1kzf00f9082v9OMVIjTWSmj9oc6`
+- Unit 3 "highschool unit 3": `1ww3QQmu8ZrWUAbUq4q6MDHvOHw14BvLI`
+
+**Course Drive** (worksheets and tests; defines the outline): `1tkNxS2E3c7HQQFA1-HRJqlaWoM33g391`
+
+| Unit folder | Id |
+|---|---|
+| 1. Derivatives | `1IgbpiLuV5obPFJNokOj0F8TV2PwuRWU8` |
+| 2. Related Rates | `1SfNwTxdURKIeaWn1MXTeqLD2QhdRJDwe` |
+| 3. Derivatives of Logarithmic Functions | `1oe61JZkSmZvJDyuT5ZX11PcPhZ0rfggT` |
+| 4. Optimization | `10X5n7fM9V1obhm5YqPujIx8Mse8WEdra` |
+| 5. Curve Sketching | `1XKDVgB3r28K3_4GXjEDtYysqg1C6H_ea` |
+| 5.5 Trig | `1awJyAWaEE-Qjg9AR-ZVHlkJsG3MkZBeK` |
+
+**Tests folder** (the owner's "these are all the tests"; the memory notes call it "Extra Calc Tests"): `1-NYOQSLZXwG4nfkL2TEO-AMPDV8es_xT`. In Drive it is titled **"CALC"** (owner `nathanhuang314159314159314159@gmail.com`, subfolders such as "calc set 1"), so a title search for "Extra Calc Tests" won't find it. Already digested in `docs/curriculum/extra-*.md`.
+
+**Owner's private backup copy** (ignore in searches): My Drive `HighschoolVids` `1jmWqzidQEGOyy3ID0rT3Uvg6itqt6xX6`.
+
+### 15.3 Downloads zips (all still present on Nov 14, 15.13 GB)
+
+- `highschool calc videos -20261104T174857Z-1-001.zip` (first batch)
+- `highschool calc videos -20261106T033032Z-1-001...004.zip` (Unit 1 and the update)
+- `highschool calc unit 2-20261106T033044Z-1-001...003.zip`
+- `highschool unit 3-20261106T033059Z-1-001.zip` (1,626,924,773 bytes) and `-1-002.zip` (1,168,871,017 bytes). **They hold the 5 clips that haven't been ingested.**
+
+Downloads also holds unrelated zips of the owner's (Formula.zip, OneDrive, Photos and others). Leave them alone.
