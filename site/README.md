@@ -28,11 +28,18 @@ npm run lint       # oxlint
 Run the two halves separately with `npm run dev:web` / `npm run dev:api`. Set `API_PORT` to move
 the API; the Vite proxy follows it.
 
-## Preview on GitHub Pages
+## Publish (GitHub Pages, https://stayonthetangent.ca)
 
 ```sh
-node scripts/deploy-pages.mjs --push   # build the static preview and publish it to https://<you>.github.io
+bash scripts/publish-committed.sh             # publish the committed HEAD (safe: builds in a throwaway worktree)
+bash scripts/publish-committed.sh --dry-run   # build and stage only
+bash scripts/check-committed.sh               # tsc + oxlint + vitest on the committed HEAD (slow; run in the background)
+node scripts/deploy-pages.mjs --push          # what publish-committed.sh runs inside the worktree
 ```
+
+Commit first, then publish: `publish-committed.sh` builds from a clean worktree of the commit, so
+uncommitted work in the tree never reaches the live site. `deploy-pages.mjs` writes the `CNAME`
+file for the custom domain on every deploy.
 
 The static build (`VITE_STATIC_SITE=1`) has no server, so the optional accounts/sync and "Report a
 mistake" are switched off and every lesson plays its 720p file; progress still saves in the
