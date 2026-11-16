@@ -16,10 +16,10 @@ The owner asked for it so a new session can carry on without asking him anything
 
 | What | State |
 |---|---|
-| Live site | https://stayonthetangent.ca. Last deploy commit `02afc6e` (Nov 15 20:05 EST), built from source commit `89ea3ad` (the small-fixes batch; 801.3 MB staged). **The Number e and The Natural Logarithm are committed (`1af67db`) but not published:** the owner said not to publish them until the test length is settled (11.1 #1). |
+| Live site | https://stayonthetangent.ca. The Number e and The Natural Logarithm went live Nov 15 (deploy `6eb075e`, from `2d5b01d`), then the typing fix (deploy `0776bee`, from `0264782`), then the screen-reader, timestamp, play-button and Units-label fixes (the commit after this file's update; check `gh api repos/neelesh-7/neelesh-7.github.io/pages/builds/latest`). 938.7 MB published. |
 | Repo | `C:\Users\neele\Downloads\HighschoolVids`. Branch `master`, tracking `origin/main` on the **private** GitHub repo `neelesh-7/Tangent`. Push with `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin master:main`. Since the Nov 14 handoff: `3bbefa3` (the 5 missed Unit 3 clips in the manifest; ingest names unlisted videos), `89ea3ad` (small fixes, published), `1af67db` (e and ln lessons, not published), then this file's update. |
 | Tests | The full suite passed on `89ea3ad` (53 files, 1,220 tests) and on `1af67db` (55 files, 1,323 tests). Run `bash site/scripts/check-committed.sh` (with `REF=<commit>`) in the background. |
-| Published | 3 units, 12 lessons, 58 skills, about 105.7 min of video, one timed test per unit and one timed practice exam. Committed but not live yet: 14 lessons, 69 skills, about 117.5 min of video. |
+| Published | 3 units, 14 lessons, 69 skills, about 117.5 min of video, one timed test per unit (45 min each) and one timed practice exam (135 min). |
 | Last owner request | Nov 15: the pickup brief (run the checks, send one status message, then work through section 12 without waiting; don't publish e and ln before the test length is settled), then "how long is everything gonna take". |
 | Biggest new finding | **Done Nov 15:** the 5 missed Unit 3 clips (IMG_7724 x3, IMG_7725 14 MB and 221 MB) are ingested and edited into The Number e and The Natural Logarithm. The teacher re-records nothing for e or ln (6.4). |
 | Constraints | GitHub Pages: 801 MiB live. e and ln add about 98 MB of 720p video, so about 900 MiB of the 1 GB limit. Units 4 and later need the R2 move (7.5). Exam: 135 min against a 90-min target with e and ln (11.1 #1). Disk: C: had 54 GB free on Nov 15. |
@@ -852,7 +852,7 @@ The source is `docs/RESHOOT_LIST.md` (its IMG_7724 line was corrected on Nov 14)
 | 7 | The practice intro still has skill chips ("Tap a skill for 4 quick questions") linking `?skill=`. He asked to delete the "Practise a skill" sections, and that was applied to the unit page. | Low priority. Confirm whether he meant these too. |
 | 8 | **Mastery challenges can raise a skill to Mastered.** This was decided on Nov 4 ("Tell me if you'd prefer either of those the other way"). He answered only the 3-hour exam point. PARITY_PLAN wrongly lists it as an owner decision. | Low priority. Current behaviour stands until he says otherwise. |
 | 9 | The "review your mistakes" card under the lesson video stays (a judgement call; his list didn't mention it). | Low priority. Mentioned to him Nov 6, no reply. |
-| 10 | Strand B on the Units overview reads "Units 2–5.5", which names unpublished units. | Recommend changing it to "Units 2 and 3", to match his only-published rule. Raise it once; it can go in the small-fixes batch. |
+| 10 | Strand B on the Units overview read "Units 2–5.5", naming unpublished units. | **Done Nov 16** (owner: "fix these"): `strandUnits` in `courseHelpers.ts` names only published units, "Units 2 and 3" today, and updates itself. |
 | 11 | Publish `docs/RESHOOT_LIST.md` as a shareable page for the teacher? | Offered 4 times (Nov 4 15:38, Nov 4 20:02, Nov 4 23:02, Nov 5 04:03 EST), never answered. |
 | 12 | The Natural Logarithm: keep the Extension badge? | `course.ts` and COURSE_MAP mark it extension ("[EXT: ln derivative]"). Recommend keeping it; `1af67db` keeps it. He was told on Nov 15 that aˣ and logₐ x become 3.3 and 3.4. |
 | 13 | **Cleanup** (C: had 54 GB free on Nov 15). | The 5 clips are ingested and every zip's `unzip -l` matches the manifest (Nov 15), so the 10 Drive zips in Downloads (15.13 GB) can go once he says so.<br>**Also safe to remove:** `media/scratch` (537 MB), `media/previews` (406 MB), `deploy/.passlog` (172 MB), `deploy/build-check` (4 MB).<br>**Keep:** `deploy/web-videos` (it feeds every publish), `site/media/videos` (1080p masters and the server build's src), `media/work` and the raw footage.<br>Needs his OK. |
@@ -875,11 +875,11 @@ The source is `docs/RESHOOT_LIST.md` (its IMG_7724 line was corrected on Nov 14)
 4. **Optional, with OK:** change the Pages repo description, which contains "(MCV4U)".
 5. **Engine quirk:** `\ln 3(...)` is parsed as ln(3·(...)). The stems work around it today. A real fix in `src/engine/latex/parser.ts` would help the e and ln lessons, but must keep the differential test green.
 6. **Server build only:** the sync payload can exceed the 2 MB body limit (5.8). Fix it before accounts are ever turned on.
-7. **Small issues found by the Nov 15 live check (ask the owner first; none blocks anything):**
-   - screen readers say "times of (" before a bracket on every lesson (`components/math/speech.ts`, around line 126);
-   - the same video moment shows as two times a second apart, for example 0:32 on the lesson page and 0:33 in a practice rewatch link (rounding in `formatClock` versus the floored `?t=`);
-   - on a phone, a correction card covers half the big play button while the video is paused;
-   - `deploy-pages.mjs` checks each file's size but not the 1 GB total.
+7. **Small issues from the Nov 15 live check.** Fixed Nov 16 at the owner's request ("fix these"):
+   - screen readers said "times of (" before any bracket after a letter: `speech.ts` now says "of (" only after a function name (\ln, \sin, f, g, h, P, V, d, any letter with a prime, also after its own ^ or _);
+   - one video moment showed as two times a second apart: the practice "Rewatch" link now uses the video clock in `components/ui/format.ts` (rounds down), like the lesson page and the player; the test timers keep their own clock;
+   - on a phone a correction card covered the big play button while paused: the button now steps aside while a correction or key-step card is up (unless it has keyboard focus); the control bar, always up while paused, has its own play button.
+   Still open: `deploy-pages.mjs` checks each file's size but not the 1 GB total.
 
 ### 11.3 Waiting on the teacher (the owner relays)
 
@@ -897,7 +897,7 @@ Nothing new is on Drive: no file created after 2026-11-06T02:36:25Z in the three
 2. **Test length (11.1 #1).** The owner was asked again on Nov 15, with option (a) as the default, already applied in `1af67db`.
    - If he says yes or "keep full coverage": publish HEAD with `bash site/scripts/publish-committed.sh`, check the Pages build, play both new videos on the live site, and confirm the staged size (about 900 MB) is under 1 GB. Then tell him they are live.
    - If he picks (b) or (c): change `planAssessment` and the checks in `assessments.test.ts`, re-measure, commit, check, then publish.
-3. **Waiting on his OK:** search listing (11.1 #2), R2 video hosting (11.1 #3, before any Unit 4 lesson), cleanup of the zips and caches (11.1 #13), and the small issues in 11.2 #7.
+3. **Waiting on his OK:** search listing (11.1 #2), R2 video hosting (11.1 #3, before any Unit 4 lesson), cleanup of the zips and caches (11.1 #13).
 4. **The teacher's message** was drafted on Nov 15 from `docs/RESHOOT_LIST.md` (the Product Rule fix, the recording list in priority order, the class-test add-ons and the filming tips). The owner sends it.
 5. **New footage:** re-list the Drive folders (section 13). For any new clip: add it to `expected_clips.json`, ask the owner to download the folder zip, run `ingest.py` without `--once`, check `unzip -l` against the manifest, then build per `docs/LESSON_BUILD.md`.
 6. **Source backup** is the private GitHub repo (11.1 #4). Push after each commit.

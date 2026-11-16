@@ -158,6 +158,8 @@ function LowerThird({ callout, onDismiss }: { callout: PreparedCallout; onDismis
     <div
       role="note"
       aria-label={label}
+      // the big play button steps aside while a card is up (Html5Player)
+      data-lower-third=""
       className={cx(
         'pointer-events-auto flex w-fit max-w-[min(100%,24rem)] animate-pop-in self-start overflow-hidden rounded-xl bg-[#0c0f1d]/88 text-white shadow-pop ring-1 ring-white/10 backdrop-blur-md',
         '@2xl:max-w-[30rem] @5xl:max-w-[38rem] @7xl:max-w-[46rem]',

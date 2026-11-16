@@ -51,6 +51,18 @@ export function lessonCounts(course: Course | Unit): { total: number; ready: num
   return { total: lessons.length, ready: lessons.filter((l) => l.status === 'ready').length }
 }
 
+/**
+ * The units of a curriculum strand (class unit numbers from..to) that have lessons on the site:
+ * "Unit 1", "Units 2 and 3", "Units 2, 3 and 4", or "Coming soon" when none does yet. Only
+ * published units are named (owner rule).
+ */
+export function strandUnits(course: Course, from: number, to: number): string {
+  const numbers = course.units.filter((u) => u.number >= from && u.number <= to && lessonCounts(u).ready > 0).map((u) => String(u.number))
+  if (numbers.length === 0) return 'Coming soon'
+  if (numbers.length === 1) return `Unit ${numbers[0]}`
+  return `Units ${numbers.slice(0, -1).join(', ')} and ${numbers.at(-1)}`
+}
+
 /** "Unit 5.5" (the class numbers the trig unit 5.5). */
 export function unitLabel(unit: Unit): string {
   return `Unit ${unit.number}`

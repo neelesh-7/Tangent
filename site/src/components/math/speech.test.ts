@@ -18,6 +18,22 @@ describe('texToSpeech', () => {
   it("reads f'(x)", () => {
     expect(texToSpeech("f'(x) = 6x").trim()).toBe('f prime of (x) equals 6x')
   })
+  it('reads "of" only after a function name, never after an operator, a power or a variable', () => {
+    expect(texToSpeech('a\\cdot\\left(b + c\\right)').trim()).toBe('a times (b plus c)')
+    expect(texToSpeech('a + (b)').trim()).toBe('a plus (b)')
+    expect(texToSpeech('y = (x+1)^2').trim()).toBe('y equals (x plus 1) squared')
+    expect(texToSpeech('e^{3x}(6x+7)').trim()).toBe('e to the power 3x (6x plus 7)')
+    expect(texToSpeech('x\\left(e^{2x}\\cdot 2\\right)').trim()).toBe('x (e to the power 2x times 2)')
+    expect(texToSpeech('\\ln\\left(5x^{3}\\right)').trim()).toBe('natural log of (5x cubed)')
+    expect(texToSpeech('\\sin^2(x)').trim()).toBe('sine squared of (x)')
+    expect(texToSpeech('h(x) = g(x)').trim()).toBe('h of (x) equals g of (x)')
+    expect(texToSpeech("f''(x)").trim()).toBe('f prime prime of (x)')
+    expect(texToSpeech("3f'(x)").trim()).toBe('3f prime of (x)')
+    expect(texToSpeech("y''(1)").trim()).toBe('y prime prime of (1)')
+    expect(texToSpeech('\\frac{d(y^2)}{dx}').trim()).toBe('d of (y squared) over dx')
+    expect(texToSpeech('\\log_{3}(x)').trim()).toBe('log sub 3 of (x)')
+    expect(texToSpeech('2h(x+h)').trim()).toBe('2h (x plus h)')
+  })
 })
 
 describe('mathTextToSpeech', () => {

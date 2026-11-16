@@ -51,6 +51,15 @@ function group(s: string, i: number): [string, number] {
   return [s.slice(i + 1), s.length]
 }
 
+/** Function names: a bracket straight after one is read "of (": \ln(3), \sin(x). */
+const FUNCTION_WORDS = new Set(['\\ln', '\\log', '\\sin', '\\cos', '\\tan', '\\sec', '\\csc', '\\cot', '\\exp', '\\arcsin', '\\arccos', '\\arctan'])
+/**
+ * Letters the course uses as function names: f(x), g(x), h(x), P(x), V(t), and Leibniz's d(…). A
+ * bracket after any other letter (x(…), e^{3x}(…)) or after an operator (· (…), = (…)) is a product or
+ * a grouping, not "of". Any letter with a prime is a function too (y''(1)).
+ */
+const FUNCTION_LETTER = /^[dfghFGHPQRSV]$/
+
 function power(exp: string): string {
   const spoken = texToSpeech(exp).trim()
   if (spoken === '2') return ' squared '
@@ -61,9 +70,31 @@ function power(exp: string): string {
 export function texToSpeech(tex: string): string {
   let out = ''
   let i = 0
+  // the last thing read was a function name (primes keep it): a bracket next is read "of ("
+  let afterFunction = false
   const s = tex.replace(/\\left|\\right|\\displaystyle|\\(?:no)?limits/g, '').replace(/\\[,;:! ]/g, ' ')
   while (i < s.length) {
-    const ch = s[i]
+    const ch = s[i] as string
+    if (ch === ' ') {
+      out += ' '
+      i++
+      continue
+    }
+    if (ch === "'") {
+      // a letter on its own with a prime is a function: 3f'(x), y''(1)
+      if (/(^|[^a-zA-Z])[a-zA-Z]( prime )*\s*$/.test(out)) afterFunction = true
+      out += ' prime '
+      i++
+      continue
+    }
+    if (ch === '(' && afterFunction) {
+      out += ' of ('
+      afterFunction = false
+      i++
+      continue
+    }
+    const wasFunction = afterFunction
+    afterFunction = false
     if (s.startsWith('\\frac', i) || s.startsWith('\\dfrac', i) || s.startsWith('\\tfrac', i)) {
       i += s.startsWith('\\frac', i) ? 5 : 6
       const [num, a] = group(s, i)
@@ -100,6 +131,7 @@ export function texToSpeech(tex: string): string {
       const m = /^\\[a-zA-Z]+/.exec(s.slice(i))
       if (m) {
         out += WORDS[m[0]] ?? ` ${m[0].slice(1)} `
+        afterFunction = FUNCTION_WORDS.has(m[0])
         i += m[0].length
         continue
       }
@@ -109,23 +141,17 @@ export function texToSpeech(tex: string): string {
     if (ch === '^') {
       const [exp, a] = group(s, i + 1)
       out += power(exp)
+      // \sin^2(x) is still the sine of x
+      afterFunction = wasFunction
       i = a
       continue
     }
     if (ch === '_') {
       const [sub, a] = group(s, i + 1)
       out += ` sub ${texToSpeech(sub).trim()} `
+      // \log_{3}(x) is still the log of x
+      afterFunction = wasFunction
       i = a
-      continue
-    }
-    if (ch === "'") {
-      out += ' prime '
-      i++
-      continue
-    }
-    if (ch === '(' && /[a-zA-Z]\s*'*\s*$/.test(out.replace(/ prime $/, "'"))) {
-      out += ' of ('
-      i++
       continue
     }
     if (ch === '{' || ch === '}') {
@@ -137,10 +163,15 @@ export function texToSpeech(tex: string): string {
     else if (ch === '=') out += ' equals '
     else if (ch === '<') out += ' less than '
     else if (ch === '>') out += ' greater than '
-    else out += ch
+    else if (ch === '(') out += ' ('
+    else {
+      out += ch
+      // f(x) is "f of x", but only when the f is a name on its own, not the end of a word or number
+      afterFunction = FUNCTION_LETTER.test(ch) && !/[a-zA-Z0-9]$/.test(out.slice(0, -1))
+    }
     i++
   }
-  return out.replace(/\s+/g, ' ')
+  return out.replace(/\s+/g, ' ').replace(/ \)/g, ')')
 }
 
 function inlineToSpeech(nodes: InlineNode[]): string {

@@ -4,12 +4,13 @@ import type { Course } from '../../content/types'
 import { Badge } from '../ui/Badge'
 import { ChevronRightIcon } from '../ui/Icon'
 import { Container } from '../layout/Container'
-import { lessonCounts, paths, unitLabel } from './courseHelpers'
+import { lessonCounts, paths, strandUnits, unitLabel } from './courseHelpers'
 
+/** The course's three strands, by the class's unit numbers; each names only its published units. */
 const STRANDS = [
-  { letter: 'A', title: 'Rate of Change', units: 'Unit 1' },
-  { letter: 'B', title: 'Derivatives and Their Applications', units: 'Units 2–5.5' },
-  { letter: 'C', title: 'Geometry and Algebra of Vectors', units: 'Coming soon' },
+  { letter: 'A', title: 'Rate of Change', from: 1, to: 1 },
+  { letter: 'B', title: 'Derivatives and Their Applications', from: 2, to: 5.5 },
+  { letter: 'C', title: 'Geometry and Algebra of Vectors', from: 6, to: 9 },
 ]
 
 /**
@@ -39,7 +40,7 @@ export function UnitsOverview({ course, headingLevel = 2 }: { course: Course; he
                   {s.letter}
                 </span>
                 <span className="flex-1 text-sm font-semibold text-ink">{s.title}</span>
-                <span className="text-xs font-medium text-muted">{s.units}</span>
+                <span className="text-xs font-medium text-muted">{strandUnits(course, s.from, s.to)}</span>
               </li>
             ))}
           </ul>

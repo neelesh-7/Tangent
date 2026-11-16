@@ -8,7 +8,9 @@ import { MathText } from '../math/MathText'
 import { cx } from '../ui/cx'
 import { CheckIcon, ChevronDownIcon, InfoIcon, PlayIcon, SparkleIcon, XIcon } from '../ui/Icon'
 import { CorrectValue, ResponseValue } from './AnswerValue'
-import { formatClock, partLetter } from './format'
+// the video clock (rounds down, like the player and the lesson page), not the timer's
+import { formatClock } from '../ui/format'
+import { partLetter } from './format'
 import {
   correctLine,
   FALLBACK_MISTAKE_COPY,
