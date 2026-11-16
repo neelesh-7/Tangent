@@ -1,7 +1,7 @@
 // /settings — on-device settings; every control works without an account (owned by WP4).
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { FEATURES } from '../config'
+import { FEATURES, STATIC_SITE } from '../config'
 import { ChangePasswordForm } from '../components/account/ChangePasswordForm'
 import { SIGNED_OUT_MESSAGE } from '../components/account/copy'
 import { SyncStatusBadge } from '../components/account/SyncStatusBadge'
@@ -117,16 +117,19 @@ function VideoSettings() {
             saveCaptions(on)
           }}
         />
-        <ChoiceGroup
-          legend="Video quality"
-          description="Auto picks 720p on phones and slow connections, 1080p otherwise. Data saver always uses 720p."
-          value={quality}
-          choices={QUALITY_CHOICES}
-          onChange={(q) => {
-            setQuality(q)
-            saveQuality(q)
-          }}
-        />
+        {/* the static site only publishes the 720p files, so there is no quality to choose there */}
+        {STATIC_SITE ? null : (
+          <ChoiceGroup
+            legend="Video quality"
+            description="Auto picks 720p on phones and slow connections, 1080p otherwise. Data saver always uses 720p."
+            value={quality}
+            choices={QUALITY_CHOICES}
+            onChange={(q) => {
+              setQuality(q)
+              saveQuality(q)
+            }}
+          />
+        )}
         <div>
           <label htmlFor={rateId} className="text-sm font-semibold text-ink">
             Default speed

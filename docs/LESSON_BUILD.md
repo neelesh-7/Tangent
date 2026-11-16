@@ -4,7 +4,7 @@ How a recorded lesson goes from raw iPhone clips to a published lesson on the si
 
 ## 0. What is already done for you
 
-`media/pipeline/ingest.py` filed every new clip under `highschool calc videos/<unit-dir>/` and ran `prep.py` and `transcribe.py`. For each clip id (for example `newbatch3_274MB`, `IMG_7713_1159MB`), `media/work/<clip>/` holds:
+`media/pipeline/ingest.py` filed the clips listed in `media/pipeline/expected_clips.json` (matched by exact byte size) under `highschool calc videos/<unit-dir>/` and ran `prep.py` and `transcribe.py` on them. It files only manifest clips. Any other video in a footage zip that isn't filed yet gets a `NOT IN MANIFEST <zip>: <file> (<bytes>)` line in its output instead; read those lines, because a clip missing from the manifest is otherwise never prepared. After an ingest, compare `unzip -l` of each footage zip with the manifest to confirm that every video in it was either filed or deliberately left out. For each clip id (for example `newbatch3_274MB`, `IMG_7713_1159MB`), `media/work/<clip>/` holds:
 
 - `probe.json`: duration, fps, rotation, and the source file path.
 - `audio.wav`, `silence.json`.
@@ -120,7 +120,7 @@ Copy the structure of `skills/quotient-rule.ts`: seeded `Skill.generate`, diffic
 - `npx vitest run <your test files>` while working
 - `npx vitest run src/engine/skills.contract.test.ts src/content` before you finish
 
-The machine is heavily loaded. Run anything that might take more than about 4 minutes (full vitest, renders, x264 encodes, big SymPy sweeps) with `run_in_background` and read its output file. An agent with no output for 10 minutes is stopped. Use `--testTimeout=120000` if tests time out. Failures in files you didn't touch belong to another agent: note them and move on.
+The machine is heavily loaded. Run anything that might take more than about 4 minutes (full vitest, renders, x264 encodes, big SymPy sweeps) with `run_in_background` and read its output file. An agent with no output for 10 minutes is stopped. Use `--testTimeout=180000` if tests time out. Failures in files you didn't touch belong to another agent: note them and move on.
 
 ## 6. Never
 

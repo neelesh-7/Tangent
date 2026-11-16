@@ -67,12 +67,12 @@ export default function UnitPrintPage() {
             icon={<ClockIcon size={22} />}
             title="We couldn’t find that unit"
             actions={
-              <Button to="/courses" variant="primary">
-                Browse courses
+              <Button to={paths.units()} variant="primary">
+                All units
               </Button>
             }
           >
-            The link may be old or mistyped. Every unit is listed on the course page.
+            The link may be old or mistyped. Every unit is listed on the Units page.
           </EmptyState>
         </main>
       )}

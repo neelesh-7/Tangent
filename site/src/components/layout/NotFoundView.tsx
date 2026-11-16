@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { paths } from '../course/courseHelpers'
 import { Button } from '../ui/Button'
 import { ArrowRightIcon, HomeIcon } from '../ui/Icon'
 import { Container } from './Container'
@@ -30,8 +31,8 @@ export function NotFoundView({
             <Button to="/" size="lg" leading={<HomeIcon size={18} />}>
               Back to home
             </Button>
-            <Button to="/courses" size="lg" variant="secondary" trailing={<ArrowRightIcon size={18} />}>
-              Browse courses
+            <Button to={paths.units()} size="lg" variant="secondary" trailing={<ArrowRightIcon size={18} />}>
+              All units
             </Button>
           </div>
         </div>

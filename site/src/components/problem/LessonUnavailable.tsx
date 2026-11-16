@@ -1,4 +1,5 @@
 import { lessonPath, type LessonLocation } from '../../content/index'
+import { paths } from '../course/courseHelpers'
 import { Button } from '../ui/Button'
 import { EmptyState } from '../ui/EmptyState'
 import { BookIcon, ClockIcon } from '../ui/Icon'
@@ -11,12 +12,12 @@ export function LessonUnavailable({ loc, what }: { loc: LessonLocation | undefin
         icon={<BookIcon size={22} />}
         title="We couldn’t find that lesson"
         actions={
-          <Button to="/courses" variant="primary">
-            Browse courses
+          <Button to={paths.units()} variant="primary">
+            All units
           </Button>
         }
       >
-        The link may be old or mistyped. Pick a lesson from the course page instead.
+        The link may be old or mistyped. You can find every lesson through the Units page.
       </EmptyState>
     )
   }
@@ -30,7 +31,7 @@ export function LessonUnavailable({ loc, what }: { loc: LessonLocation | undefin
           <Button to={lessonPath(loc.lesson.id)} variant="primary">
             Go to the lesson
           </Button>
-          <Button to={`/course/${loc.course.slug}`} variant="secondary">
+          <Button to={paths.units()} variant="secondary">
             {loc.course.code || loc.course.title} lessons
           </Button>
         </>

@@ -141,7 +141,7 @@ export function ComingSoonLesson({ course, unit, lesson }: { course: Course; uni
         </ol>
         <div className="mt-5">
           <Button to={paths.course(course)} variant="secondary">
-            Back to the course
+            All units
           </Button>
         </div>
       </section>

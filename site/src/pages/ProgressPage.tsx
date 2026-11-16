@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { FEATURES } from '../config'
 import { AccountDialog } from '../components/account/AccountDialog'
 import { Toaster } from '../components/account/Toaster'
+import { paths } from '../components/course/courseHelpers'
 import { Container } from '../components/layout/Container'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { ActivityCalendar } from '../components/progress/ActivityCalendar'
@@ -299,8 +300,8 @@ function EmptyState({ state }: { state: ProgressState }) {
           </Link>
         ) : null}
         {course ? (
-          <Link to={`/course/${course.slug}`} className={buttonClass(next ? 'secondary' : 'primary')}>
-            Browse {course.title}
+          <Link to={paths.units()} className={buttonClass(next ? 'secondary' : 'primary')}>
+            All units
           </Link>
         ) : null}
       </div>

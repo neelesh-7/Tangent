@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { Link } from 'react-router-dom'
 import { lessonPath } from '../../content'
 import type { Course, Lesson, Unit } from '../../content/types'
+import { paths } from '../course/courseHelpers'
 import { courseMastery, lessonStatus, quizResult, skillLevel, unitMastery } from '../../lib/progress/selectors'
 import type { ProgressState } from '../../lib/progress/types'
 import { plural } from './format'
@@ -28,10 +29,10 @@ export function CourseMasteryCard({ course, state }: { course: Course; state: Pr
           </h3>
         </div>
         <Link
-          to={`/course/${course.slug}`}
+          to={paths.units()}
           className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-brand-ink hover:bg-brand-50"
         >
-          Go to course
+          All units
           <ArrowRightIcon size={16} />
         </Link>
       </div>

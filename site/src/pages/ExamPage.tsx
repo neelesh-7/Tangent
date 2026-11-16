@@ -34,12 +34,12 @@ export default function ExamPage() {
           icon={<BookIcon size={22} />}
           title="We couldn’t find that course exam"
           actions={
-            <Button to="/courses" variant="primary">
-              Browse courses
+            <Button to={paths.units()} variant="primary">
+              All units
             </Button>
           }
         >
-          The link may be old or mistyped. Open the course page instead.
+          The link may be old or mistyped. Start again from the Units page.
         </EmptyState>
       ) : courseReadyLessons(course).length === 0 ? (
         <EmptyState level={1}

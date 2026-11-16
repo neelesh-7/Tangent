@@ -22,7 +22,8 @@ npx vitest run server
 
 | Variable | Default | Notes |
 |---|---|---|
-| `API_PORT` / `PORT` | `8787` | `API_PORT` wins. Vite reads `API_PORT` for its proxy too. |
+| `API_PORT` | `8787` | The API's port. Vite reads it too, so its `/api` and `/media` proxy follows. |
+| `PORT` | none | Production only (`--prod` or `NODE_ENV=production`), and only when `API_PORT` is not set: hosting platforms set `PORT` for the public port. Dev ignores `PORT` (Vite owns the front end on 5173), so the dev API stays on `API_PORT`, default 8787. |
 | `HOST` | all interfaces | e.g. `127.0.0.1` when behind a local reverse proxy. |
 | `NODE_ENV=production` or `--prod` | dev | Production serves `dist/` and turns on Secure cookies. |
 | `DB_PATH` | `site/data/tangent.db` | The directory is created if needed. Relative paths resolve from `site/`. |
@@ -83,14 +84,15 @@ picked up automatically; inline scripts injected at runtime are blocked.
   "kind": "problem",
   "category": "wrong-answer",
   "message": "Step 3 should be -12x^{-3}.",
-  "context": { "lessonId": "mcv4u.u1.l3", "skillId": "power-rule", "seed": 48213, "difficulty": 2, "path": "/practice/mcv4u.u1.l3" }
+  "context": { "lessonId": "mcv4u.u2.power-rule", "skillId": "mcv4u.power-rule.negative-exponents", "seed": 48213, "difficulty": 2, "path": "/practice/power-rule" }
 }
 ```
 
 - `kind`: `problem` | `lesson` | `site`. `category`: `wrong-answer` | `unclear` | `typo` | `video` | `other`.
 - `message` is optional, at most 1,000 characters (trimmed; control, zero-width and bidi characters
   removed, so the admin output can't be made to show something other than what was sent).
-- `context` is optional. Only the five keys above are kept, and a malformed value is dropped rather than
+- `context` is optional. `lessonId` and `skillId` are internal ids (they never appear in a page address);
+  `path` is the page's address, which uses slugs. Only the five keys above are kept, and a malformed value is dropped rather than
   failing the report. `path` must be a same-site path (a `#fragment` is cut off) with no raw
   whitespace, control, zero-width or bidi characters (a browser sends addresses percent-encoded).
 - Anything else in the body (an `email`, a `name`, ...) is ignored and never stored. There is no

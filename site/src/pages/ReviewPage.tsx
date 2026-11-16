@@ -5,6 +5,7 @@ import { buildReviewSet, type ReviewReason, type ReviewRef } from '../engine/api
 import { getLesson, getSkill, lessonPath, type LessonLocation } from '../content/index'
 import { getProgress } from '../lib/progress/store'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
+import { paths } from '../components/course/courseHelpers'
 import { MathText } from '../components/math/MathText'
 import { PracticeRunner } from '../components/problem/PracticeRunner'
 import { generateEntries } from '../components/problem/problemSet'
@@ -73,13 +74,13 @@ export function ReviewScreen({ lessonId, loc, focus }: { lessonId: string | unde
         actions={
           loc ? (
             <>
-              <Button to={`/practice/${encodeURIComponent(loc.lesson.id)}`}>Practise this lesson</Button>
+              <Button to={paths.practice(loc.lesson.id)}>Practise this lesson</Button>
               <Button to={lessonPath(loc.lesson.id)} variant="secondary">
                 Back to lesson
               </Button>
             </>
           ) : (
-            <Button to="/courses">Browse courses</Button>
+            <Button to={paths.units()}>All units</Button>
           )
         }
       >

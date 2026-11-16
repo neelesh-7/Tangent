@@ -2,7 +2,7 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { lessonIdFromKey } from '../content'
 import { SITE_NAME } from '../config'
 import { getLesson, lessonPath } from '../content/index'
-import { lessonNumber } from '../components/course/courseHelpers'
+import { lessonNumber, paths } from '../components/course/courseHelpers'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import type { NotesVariant } from '../components/lesson/notesText'
 import { NotesSheet } from '../components/print/NotesSheet'
@@ -64,14 +64,14 @@ export default function NotesPrintPage() {
                   Go to the lesson
                 </Button>
               ) : (
-                <Button to="/courses" variant="primary">
-                  Browse courses
+                <Button to={paths.units()} variant="primary">
+                  All units
                 </Button>
               )
             }
           >
             {!loc
-              ? 'The link may be old or mistyped. Pick a lesson from the course page instead.'
+              ? 'The link may be old or mistyped. You can find every lesson through the Units page.'
               : loc.lesson.status !== 'ready'
                 ? 'Video coming soon. The written notes for a lesson are made from its video, so they appear once it is recorded.'
                 : 'The written notes for this lesson are on their way. Its video and practice are ready now.'}

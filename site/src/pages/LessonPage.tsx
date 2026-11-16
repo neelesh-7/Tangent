@@ -35,7 +35,7 @@ export default function LessonPage() {
     return (
       <NotFoundView
         title="We couldn’t find that lesson."
-        message="The link might be out of date. Every lesson is listed on the course page."
+        message="The link might be out of date. You can find every lesson through the Units page."
       />
     )
   }

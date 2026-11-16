@@ -2,8 +2,10 @@
 
 Free, Khan-style study site for Ontario high-school math, starting with Grade 12
 **MCV4U Calculus & Vectors**. Every recorded lesson is a video, written notes and ~20 min of
-practice with instant, misconception-aware feedback; each unit ends in a ~30 min timed unit test,
-and the course in one ~1 h 30 min timed exam (there are no lesson quizzes). Progress saves in
+practice with instant, misconception-aware feedback; each unit ends in a timed unit test (30 min
+target) and the course in one timed exam (90 min target). Every skill is covered first, so a limit
+can run past its target; `npx tsx scripts/measure-assessments.ts` prints the current numbers.
+There are no lesson quizzes. Progress saves in
 the browser with no sign-up; an optional username + password account syncs it across devices.
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the product spec, module contracts and
@@ -26,7 +28,7 @@ npm run lint       # oxlint
 ```
 
 Run the two halves separately with `npm run dev:web` / `npm run dev:api`. Set `API_PORT` to move
-the API; the Vite proxy follows it.
+the API; the Vite proxy follows it. Dev ignores `PORT` (see `server/README.md`).
 
 ## Publish (GitHub Pages, https://stayonthetangent.ca)
 
@@ -52,7 +54,7 @@ stages the site in `../deploy/site`.
 
 | Path | What |
 |---|---|
-| `src/engine/` | Seeded problem generation, answer checking (Compute Engine), session builders |
+| `src/engine/` | Seeded problem generation, answer checking with our own parser (`parse.ts`, `latex/parser.ts`, `latex/evaluate.ts`), session builders and assessments. `@cortex-js/compute-engine` is only a reference in `latex/differential.test.ts`; the site never loads it. |
 | `src/content/` | Course outline and skill generators (`mcv4u/skills/*`) |
 | `src/lib/progress/` | Local progress store, mastery rules, account sync |
 | `src/components/` | UI kit, layout, video player, problem UI, progress dashboard |

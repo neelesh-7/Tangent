@@ -55,4 +55,30 @@ describe('web addresses use slugs, never internal ids', () => {
     }
     expect(courses.length).toBeGreaterThan(0)
   })
+
+  // The check above only covers `paths`. A link hand-built in a page (`/worksheet/${lesson.id}`) skips it and put
+  // "mcv4u" in the address bar twice, so pages and components must build every route address through `paths`
+  // (or the print helpers on top of it). Vite's ?raw glob keeps this free of node:fs.
+  it('pages and components build route addresses only through paths', () => {
+    const sources = import.meta.glob<string>(
+      ['../App.tsx', '../pages/**/*.tsx', '../components/**/*.{ts,tsx}', '../lib/**/*.ts', '!../**/*.test.ts'],
+      { query: '?raw', import: 'default', eager: true },
+    )
+    const allowed = new Set([
+      '../components/course/courseHelpers.ts', // `paths` itself
+      '../App.tsx', // the old /quiz/ redirect, which goes through lessonKey
+    ])
+    const handBuilt = /[`'"]\/(?:practice|quiz|worksheet|test|exam|challenge|print\/notes|print\/unit|course)\/\$\{|\/review\?lessonId=\$\{/
+    expect(Object.keys(sources)).toContain('../pages/PracticePage.tsx')
+    const offenders = Object.entries(sources)
+      .filter(([file]) => !allowed.has(file))
+      .flatMap(([file, text]) =>
+        text
+          .split('\n')
+          .map((line, i) => ({ line, at: `${file}:${i + 1}` }))
+          .filter(({ line }) => handBuilt.test(line))
+          .map(({ line, at }) => `${at}  ${line.trim()}`),
+      )
+    expect(offenders).toEqual([])
+  })
 })

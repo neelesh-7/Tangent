@@ -29,7 +29,7 @@ export default function UnitPage() {
   const course = getCourse(courseSlug)
   const unit = course?.units.find((u) => u.slug === unitSlug)
   if (!course || !unit) {
-    return <NotFoundView title="We couldn’t find that unit." message="It may have moved, or the link is missing a piece. Every unit is listed on the course page." />
+    return <NotFoundView title="We couldn’t find that unit." message="It may have moved, or the link is missing a piece. Every unit is listed on the Units page." />
   }
   return <UnitView key={unit.id} course={course} unit={unit} />
 }
@@ -279,7 +279,7 @@ function ComingLater({ course }: { course: Course }) {
       title="Coming later"
       actions={
         <Button to={paths.course(course)} variant="secondary">
-          Back to the course
+          All units
         </Button>
       }
     >

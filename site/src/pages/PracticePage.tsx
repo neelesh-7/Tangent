@@ -6,6 +6,7 @@ import { buildSkillPractice } from '../engine/assessments'
 import { getLesson, getSkill, lessonPath, type LessonLocation } from '../content/index'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { paths } from '../components/course/courseHelpers'
+import { worksheetHref } from '../components/print/printPaths'
 import { LessonUnavailable } from '../components/problem/LessonUnavailable'
 import { PracticeRunner } from '../components/problem/PracticeRunner'
 import { warmUp } from '../components/problem/warmUp'
@@ -169,7 +170,7 @@ export function PracticeScreen({ loc, unknownSkill = false }: { loc: LessonLocat
             Unit {unit.number} test
           </Button>
           <Button
-            href={`/worksheet/${encodeURIComponent(lesson.id)}`}
+            href={worksheetHref(lesson.id)}
             target="_blank"
             rel="noopener"
             variant="ghost"

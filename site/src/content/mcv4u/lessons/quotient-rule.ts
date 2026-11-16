@@ -201,7 +201,7 @@ export const quotientRule: Lesson = {
       { t: 0.3, until: 7.7, kind: 'title', text: 'Derivatives Using the Quotient Rule' },
       // He says "f prime of g" (0:18–0:23) for f′ times g.
       { t: 18.2, until: 23.3, kind: 'correction', text: "“f prime of g” means $f'g$: $f'(x)$ times $g(x)$." },
-      // He refers back to the product rule, which has no lesson on the site yet.
+      // He refers back to the product rule (its own lesson, 1.3), so this recaps both rules side by side.
       {
         t: 23.4,
         until: 30.6,

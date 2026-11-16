@@ -44,8 +44,8 @@ export default function ChallengePage() {
           icon={<BookIcon size={22} />}
           title="We couldn’t find that course"
           actions={
-            <Button to="/courses" variant="primary">
-              Browse courses
+            <Button to={paths.units()} variant="primary">
+              All units
             </Button>
           }
         >

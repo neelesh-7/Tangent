@@ -1,9 +1,9 @@
 # Tangent — architecture & build spec
 
 Working name **Tangent** (placeholder; the name lives in `src/config.ts` → `SITE_NAME`).
-A free, Khan-Academy-style learning site for Ontario high-school math (starting with
-Grade 12 **MCV4U Calculus & Vectors**, taught the way Peel/GTA schools teach it), later
-expanding to university engineering courses.
+A free, Khan-Academy-style learning site for Ontario Grade 12 **Calculus & Vectors**
+(internal course id `mcv4u`), in the order the class's own course Drive teaches it. The site
+itself shows no course codes and no city names (see the site map below).
 
 ## Product principles
 
@@ -14,8 +14,9 @@ expanding to university engineering courses.
 3. **Khan-style depth where it matters:** courses → units → lessons; mastery levels per
    skill; My Progress dashboard; mistakes log; personalised review.
 4. **Every recorded lesson = video + written notes + practice (~20 min). No lesson quizzes**
-   (owner decision). The timed steps are the **unit test** (~30 min) and **one course exam**
-   (~1 h 30 min, one sitting, no pause). Unrecorded lessons stay "Video coming soon" with no
+   (owner decision). The timed steps are the **unit test** (target 30 min) and **one course exam**
+   (target 90 min, one sitting, no pause); coverage comes first, so a limit can run past its
+   target (see "Sessions & assessments"). Unrecorded lessons stay "Video coming soon" with no
    content and never appear in a test.
    - Practice: instant feedback per question — right/wrong, *why* it was wrong
      (misconception-specific when we can detect it), one "Try again", and the full worked
@@ -33,24 +34,54 @@ expanding to university engineering courses.
 
 `src/content/index.ts` is the **published view** of the outline: only units with at least one
 ready lesson, and only those lessons (the full plan stays in `src/content/mcv4u/course.ts`; import
-it from there when you need the plan). Every page, the search index, `nextStep` and the
-assessments read the published view, lessons are numbered 1, 2, 3 by their position in it
-(`lessonNo` / `numberedTitle` in `courseHelpers.ts`), and the only mention of anything
-unpublished is the course's `comingSoon` line ("Coming soon: Vectors") on the home page.
+it from there when you need the plan). Every page, `nextStep` and the assessments read the
+published view. Lessons are numbered "unit.position" among the published lessons (`lessonNumber`
+in `components/course/courseHelpers.ts`, for example 1.3). The only mention of anything unpublished
+is the course's `comingSoon` line ("Coming soon: Vectors") on the home page, the Units page and
+the footer (plus the strand labels in `UnitsOverview.tsx`, an open decision in `docs/HANDOFF.md`).
 
-Straight to the point: each screen is its content plus one next action, and every page under the
-home page starts with a one-line breadcrumb.
+Addresses use slugs only (`lessonKey`, `unitKey`, `courseKey`, `skillKey` in `src/content/index.ts`).
+`paths` in `courseHelpers.ts` (and `components/print/printPaths.ts` on top of it) builds every link;
+`src/content/urlKeys.test.ts` checks that no link contains an internal id and that pages don't
+hand-build route addresses. Old id-style links still resolve.
 
-- Header: logo, **Lessons** (`/`), **My progress** (`/progress`); "Sign in" only when accounts are on.
-  Footer: one line (name, Settings, "Report a mistake" when reports are on). No mobile tab bar.
-- `/` — the lesson list (3Blue1Brown-style): the current lesson as a large video card, one row per
-  lesson, "Test yourself" (unit tests, practice exam), "Coming soon: …".
-- Lesson — title, video, **Practise this lesson**, printables, the written notes, a folded
-  transcript, Previous / Next (after a unit's last lesson: that unit's test). Order lives in
-  `components/course/lessonOrder.ts`.
-- Practice, review, unit test, practice exam — straight into the runner (tests: one Start), and
-  results end in one button: next lesson / unit test, back to lessons, or back to My progress.
-- `/courses`, `/course/:c`, `/course/:c/:u` and `/search` redirect to `/`.
+The site keeps the original rich design. The owner asked for a simpler site on Nov 5, rejected the
+stripped-down redesign that followed ("too too simple"), and it was reverted. What he wants is clear
+navigation (where am I, what's next), not less content. Confirm the scope of any big layout change
+with him first. `docs/HANDOFF.md` section 3 is the authoritative page-by-page description; this is
+the summary.
+
+- **Header (desktop):** Tangent logo (home), **Units**, **My progress**, **Review**. The account
+  menu ("Save progress") shows on the server build only. No header search, no theme toggle.
+- **Mobile tab bar:** Home, Units, Review, Progress. Hidden on practice, test, exam and challenge
+  pages (`FEATURES.focusModeRoutes`).
+- **Footer:** logo, `ABOUT_LINE` and `REGION_LINE`; Learn (each unit, Review my mistakes, My
+  progress); You (Settings, Contact us, plus Save progress and Report a mistake on the server
+  build); "Coming soon: Vectors"; "© 2026 Tangent · Free for every student." and a disclaimer.
+
+| Page | Route | What is on it |
+|---|---|---|
+| Home | `/` | Hero: headline, sub-copy, review-due and weekly-streak chips, an interactive tangent-line plot. The buttons depend on the visitor: a brand-new visitor sees "Start learning" (opens the Unit 1 page); a visitor with an Up next step sees the Up next card plus "All units"; anyone else sees "All units" and "My progress". Below: KeepGoing cards for returning visitors (the mastery challenge once unlocked, "Practise the final exam"), the Units section (`UnitsOverview`), and the account strip (server build only). |
+| Units | `/units` | `UnitsOverview` with an h1: the Ontario curriculum note with strands A/B/C, each unit with its lesson count, "Coming soon: Vectors". |
+| Unit | `/course/<course-slug>/<unit-slug>` | Breadcrumb "Units › Unit N"; h1 "Unit N: Title"; summary; skills card; Up next card. One card per lesson: number, title, Extension badge, summary, a Learn cell (video length, % watched), a Practice cell (question count, about 20 min, best %, Practise button) and a Resources row (Notes (blank), Notes (filled in), Worksheet, Solutions; each opens in a new tab). Then the unit test section, "Unit resources" (4 print packages), previous and next unit. |
+| Lesson | `/course/<course-slug>/<unit-slug>/<lesson-slug>` (`?t=<sec>` starts the video there) | Breadcrumb; "Lesson N.M" eyebrow and Extension badge; h1; "What you'll learn" goals; mastery squares after activity. Video player (720p on the static site; callouts, captions, speed, PiP, keyboard shortcuts; an end card with Practice, the unit test or next lesson, Replay). Below it: the "Up next: Practice" bar, a review-your-mistakes card when the lesson has mistakes, tabs **Notes** and **Transcript**, previous / next lesson. |
+| Practice | `/practice/<lesson-slug>` (`?skill=<key>`: 4 questions on one skill) | Intro: about N questions, about 20 min, instant feedback, skill chips, Start practice, Unit N test, Printable worksheet. Runner: Show a hint, Show me how, Check. Two-tier feedback: a first miss shows the misconception, a self-check and a Rewatch link but not the answer; a second miss (or Show me how) shows the full worked solution. The first answer is what counts. Then a bonus question and an end card. |
+| Unit test | `/test/<unit-slug>` (`?mode=untimed` for an untimed version that changes no levels) | Intro: sections, marks, calculator rule, best attempt. Timed; an attempt resumes after a reload and is handed in when time runs out. Results: marks, Ontario level per category, a per-question review. |
+| Practice exam | `/exam/<course-slug>` | One part per unit, sectioned by category, one sitting. |
+| Mastery challenge | `/challenge/<course-slug>` | 6 questions on 3 skills; unlocks at 3 skills Familiar or higher plus 1 Proficient or higher; once per 12 h. Linked from the home page cards. |
+| Review | `/review` (`?lessonId=<lesson-slug>`, `?focus=due`) | A personalised set: mistakes first, then skills due for spaced review, then the weakest skills. |
+| My progress | `/progress` | Tabs Overview, Activity, Mistakes. |
+| Settings | `/settings` | Display (theme, reduce motion); Video (captions, speed, and video quality on the server build only); Progress (weekly streak); Your data (download, import, reset); Account (server build only). |
+| Account | `/account` | On the static site it explains that there are no accounts and progress saves in this browser. |
+| Print pages (no app chrome) | `/print/notes/<lesson-slug>?v=blank\|filled`, `/worksheet/<lesson-slug>?seed=N[&v=solutions]`, `/print/unit/<unit-slug>?kind=notes\|notes-filled\|workbook\|workbook-solutions` | Printables. The worksheet seed is fixed per lesson, so a worksheet and its solutions always match; "New questions" picks a random seed. |
+| Redirects | `/courses` and `/course/<course-slug>` → `/units`; `/search` → `/`; `/quiz/<id>` → practice; old id-style links (for example `/practice/mcv4u.u2.power-rule`) still resolve. | |
+
+Removed on purpose (ask the owner before bringing any back): the course and courses pages, the
+search page and header search, the header theme toggle, lesson quizzes, the home "How it works"
+section, the hero checklist and "University prep" pill, the lesson summary, side cards, resources
+box and Chapters / Corrections tabs, and the "Practise a skill" sections. `docs/HANDOFF.md`
+section 3 lists the reasons. Search engines are blocked (`noindex, nofollow` meta tag and
+`robots.txt`).
 
 ## Stack
 
@@ -73,7 +104,12 @@ say so in your final report instead of installing.
 - `npm run build` → typecheck + production bundle. `npm start` → serves everything on :8787.
 - `npm test` → vitest.
 
-## Directory ownership (builders work in parallel — stay in your lane)
+## Directory ownership (historic: the first build's split)
+
+**Historic, kept for the record.** This is how the first build (Nov 4) was split between parallel
+builders. The lanes no longer exist: today each task names the files an agent may touch, and
+`docs/HANDOFF.md` section 5 is the current code map. Some files in the table are gone
+(`CoursesPage.tsx` and `CoursePage.tsx` were removed with the course pages).
 
 | Area | Path(s) | Owner |
 |---|---|---|
@@ -140,10 +176,11 @@ Answer kinds: `numeric`, `expression` (numeric-equivalence check), `choice`, `tu
    sample points), `rounding` (within 1% but outside tolerance), `partial-set`,
    `wrong-order` (tuple values right, slots wrong).
 
-Feedback copy (B2 renders it): correct → short celebration + "See the solution" collapsed.
-Wrong → headline ("Not quite"), the misconception label + explanation if matched, else a
-generic hint for the generic mistake, then the full step-by-step solution expanded, plus
-"Rewatch this in the video (m:ss)" when `problem.video` is set.
+Feedback copy (`FeedbackPanel.tsx`, `tier`): correct → short celebration + "See the solution"
+collapsed. First miss → "Not quite", the misconception (or a generic hint), a self-check and
+"Rewatch this in the video (m:ss)" when `problem.video` is set, but no answer and no worked
+solution; the first answer is the one that counts. Second miss, or "Show me how" → the full
+panel: your answer, the correct answer, the misconception and the step-by-step solution.
 
 ## Sessions & assessments (engine)
 
@@ -154,8 +191,8 @@ generic hint for the generic mistake, then the full step-by-step solution expand
   - `buildUnitTest(unit)` / `unitTestBlueprint(unit)` and `buildExam(course)` /
     `examBlueprint(course)`: one item per skill of every **ready** lesson in scope, at
     difficulty 2; while the estimate is over the target the longest item drops to a shorter
-    variant, so a tight unit test runs on every skill's shortest variant (Unit 1 today: 19
-    questions, 35 min, 51 marks). Second items (authored `extraItems` first, then automatic
+    variant, so a tight unit test runs on every skill's shortest variant. Second items
+    (authored `extraItems` first, then automatic
     ones, at most 2 per skill) are added only while they fit, so they are the first thing the
     clock drops (they never take the estimate past the target: only coverage can); skills are
     never dropped. The plan depends only on the content, never on the learner's progress, so
@@ -163,8 +200,12 @@ generic hint for the generic mistake, then the full step-by-step solution expand
     `minutes` is the time limit the timer runs (`TimedAssessment` takes it as a prop; an
     item's time is its skill's average `estSeconds`, sampled widely when it varies by case).
     The limit is the estimated total rounded up to
-    5 minutes (the exam today: 38 questions, 90 min, 110 marks, one part per unit). Laid out
+    5 minutes (the exam has one part per unit). Laid out
     K/U → Application → Thinking → Communication, fresh seeds every attempt.
+    **Don't write current counts into docs; they change with every lesson.** For today's
+    questions, marks and limits of each unit test and the exam, run
+    `npx tsx scripts/measure-assessments.ts` from `site/` (about 10-20 s). The ceilings the suite
+    enforces are in `src/engine/assessments.test.ts`.
   - `buildSkillPractice(skillId)`: 4 questions at difficulties 1, 2, 2, 3.
   - `buildMasteryChallenge(progress, course)`: 6 questions on 3 skills (due for review, then
     open misconceptions, then Familiar → Mastered, least recently seen first); unlocks at

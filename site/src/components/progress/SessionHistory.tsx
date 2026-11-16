@@ -119,7 +119,7 @@ export function TestsHistory({ sessions, state }: { sessions: SessionRecord[]; s
   if (sessions.length === 0) {
     return (
       <p className={cx(cardClass, 'p-5 text-sm text-muted')}>
-        No tests yet. Each unit has a 30-minute unit test and the course has a final exam. Mastery challenges show up here too.
+        No tests yet. Each unit has a timed unit test and the course has a final exam. Mastery challenges show up here too.
       </p>
     )
   }

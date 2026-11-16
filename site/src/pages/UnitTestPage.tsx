@@ -50,12 +50,12 @@ export default function UnitTestPage() {
           icon={<BookIcon size={22} />}
           title="We couldn’t find that unit test"
           actions={
-            <Button to="/courses" variant="primary">
-              Browse courses
+            <Button to={paths.units()} variant="primary">
+              All units
             </Button>
           }
         >
-          The link may be old or mistyped. Open the unit from its course page instead.
+          The link may be old or mistyped. Open the unit from the Units page instead.
         </EmptyState>
       ) : readyLessonsOf(found.unit).length === 0 ? (
         <EmptyState level={1}

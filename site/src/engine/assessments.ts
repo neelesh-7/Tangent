@@ -9,7 +9,8 @@
  *  2. while the estimate is over the target, the longest item drops one
  *     difficulty (a shorter variant) — but no skill is ever dropped. A unit
  *     test that is still over its target therefore runs on every skill's
- *     shortest variant (Unit 1 today: 19 skills, all at their shortest);
+ *     shortest variant (`npx tsx scripts/measure-assessments.ts` prints each
+ *     test's current skill count and length);
  *  3. while there is room, second items are added (at most 2 per skill):
  *     authored extras first, then automatic ones spreading across parts and
  *     achievement categories. Second items (and the step-ups below) only go in
