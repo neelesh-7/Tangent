@@ -1,5 +1,5 @@
 /**
- * The same checks as ./notesDoc.test.ts, for the Unit 3 lessons (aˣ and logₐ x):
+ * The same checks as ./notesDoc.test.ts, for the Unit 3 lessons (eˣ, ln x, aˣ and logₐ x):
  *  - one 'section' per video chapter, in order, named like the chapter;
  *  - one 'example' per board example, inside its chapter, ending on a "∴" line;
  *  - 1–2 checks per section (3–4 choices, exactly one correct, short "why"s), at least one ponder;
@@ -11,9 +11,11 @@ import { describe, expect, it } from 'vitest'
 import type { Lesson, NotesBlock } from '../../types'
 import { derivativeOfBToTheX } from './derivative-of-b-to-the-x'
 import { derivativeOfLogB } from './derivative-of-log-b'
+import { naturalLogarithm } from './natural-logarithm'
+import { theNumberE } from './the-number-e'
 
-const LESSONS: Lesson[] = [derivativeOfBToTheX, derivativeOfLogB]
-const EXAMPLES: Record<string, number> = { [derivativeOfBToTheX.id]: 4, [derivativeOfLogB.id]: 4 }
+const LESSONS: Lesson[] = [theNumberE, naturalLogarithm, derivativeOfBToTheX, derivativeOfLogB]
+const EXAMPLES: Record<string, number> = { [theNumberE.id]: 5, [naturalLogarithm.id]: 4, [derivativeOfBToTheX.id]: 4, [derivativeOfLogB.id]: 4 }
 
 function renders(latex: string, where: string): void {
   expect(() => katex.renderToString(latex, { throwOnError: true, strict: 'ignore' }), `${where}: ${latex}`).not.toThrow()

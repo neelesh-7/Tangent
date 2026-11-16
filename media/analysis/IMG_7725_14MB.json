@@ -1,0 +1,25 @@
+{
+ "clip_id": "IMG_7725_14MB",
+ "lesson": "natural-logarithm",
+ "summary": "8.7 s greeting take for The Natural Logarithm (Drive IMG_7725(2).mov). Board: title 'Derivatives Using' with 'ln' in quotes underneath, nothing else. Words: 'Bismillah, alhamdulillah, wa salatu wa salamu ala rasulullah. Hello, calculus students. Today we're going to be doing derivatives using the [ln] function. Let's get into it.' Both turbo and large-v3 hear 'the one function': he says 'ln' (he pronounces it 'lawn'); the board title confirms it, so the caption needs '[ln]'. One take, no slips. Speech starts at the first frame (phone trim, 0.10 s). He points at the 'ln' on the board while saying it (about 4.8-6.2 s). 'it.' ends 7.92; silence 7.95-8.55; from about 8.1 s he raises both fists (his 'mind blown' gesture) and a sound starts at 8.60 (cut, as in the a^x and log greetings). Do NOT confuse with IMG_7725_15MB (same creation time), which is the a^x lesson's greeting ('Derivatives of exponential functions').",
+ "board_at_start": "Title 'Derivatives Using' and below it 'ln' in quotation marks. Nothing else.",
+ "board_at_end": "Unchanged.",
+ "teaching_segments": [
+  { "start": 0.0, "end": 7.92, "label": "Greeting and topic: derivatives using the ln function" }
+ ],
+ "cuts": [
+  { "start": 8.05, "end": 8.71, "reason": "post-roll", "confidence": "high", "detail": "Fists-up gesture from about 8.1 s and its sound from 8.60. OUT 8.05 is in silence (7.95-8.55) after 'it.' (ends 7.92)." }
+ ],
+ "speedups": [],
+ "examples": [],
+ "verbal_slips": [
+  { "start": 6.12, "end": 6.34, "said": "the one function (Whisper)", "fix": "Caption '[ln] function'. He says ln; the board title is 'Derivatives Using ln'. Not a slip by the teacher, a mishearing." }
+ ],
+ "board_slips": [],
+ "blocks_board": [],
+ "concepts": [ { "t": 4.68, "idea": "This lesson: derivatives using the ln function (the natural logarithm)." } ],
+ "references_to_missing_content": [],
+ "reshoot_notes": [],
+ "chapter_marks": [ { "t": 0.0, "title": "Intro" } ],
+ "best_poster_t": 7.0
+}

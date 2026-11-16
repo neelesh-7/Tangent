@@ -1,0 +1,274 @@
+{
+ "id": "the-number-e",
+ "title": "Derivatives with the Number e",
+ "segments": [
+  {
+   "clip": "IMG_7724_15MB",
+   "in": 0.4,
+   "out": 7.65,
+   "note": "Greeting: 'Bismillah wa alhamdulillah ... Hello calculus students. Today we're going to be taking derivatives with the number e. Let's get into it.' Board: \"Derivative with / The number 'e'\" (title only). IN 0.40 in silence (-77 dB; speech onset 0.70) so the video opens with a short lead-in instead of 0.7 s of silence. 'it.' ends 7.47; OUT 7.65 in silence, before his arms swing out (from about 7.8 s) and the arms-up gesture with its sound (8.35-8.64)."
+  },
+  {
+   "clip": "IMG_7724_289MB",
+   "in": 1.1,
+   "out": 153.3,
+   "note": "The rule and Examples 1-3, uncut. 'As we all know, when you have y equals e to the x, the derivative is itself' (stated, not derived), the chain-rule idea with the f(g(x)) side note (f(x) = e^x, g(x) = 8x), Example 1 e^(8x) in Leibniz notation, Example 2 e^(x^2) with f'(g(x)) . g'(x) (says '2x e to the 2x' at 114.8, board 2xe^(x^2): callout), Example 3 e^(3x^2+7x) in Leibniz notation, ending 'If you want, you can put this in front, but it's the same answer. It won't do anything.' ('anything.' ends 152.95). IN 1.10 in silence (-78 dB) after the hands-on-head gesture and its sound (0.25-0.95); 'As' at 1.23. OUT 153.30 in silence (-79 dB from 153.10, file ends 153.39) to leave a short breath before the next clip's first word. Board slips that stay to the end (callouts): Ex2 line 'y = e^(x^2) . 2x' and Ex3 Leibniz line 'y = d(...)' have no prime; the rule note 'f(g(x)) = f'(g(x)) . g'(x)' has no prime on the left; Ex3's last line '= e^(3x^2+7x) . 6x+7' has no brackets."
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "in": 0.0,
+   "out": 74.6,
+   "note": "Same board, next clip: 'On to our next example here, we have y equals x squared times e to the negative x' (onset 0.15). Example 4 by the product rule (says 'f prime times g of x times f times g prime of x' at 15.4-20.0: the second 'times' is 'plus', callout) with the Leibniz line written 14-42 s (his back blocks it; key-step callout), the 43.9-45.6 s pause is KEPT (he steps back and the finished Leibniz line is visible), then '= 2xe^(-x) + x^2(e^(-x) . -1)' and 'This gives us 2x e to the negative x.' OUT 74.60 in the dip 74.50-74.70 (-66 to -74 dB) after 'x' and before 'plus': a large-v3 pass on 71.5-74.55 ends on 'negative x.' (turbo's 'plus' at 74.41 is early, so verify_cuts flags this edge; ignore it)."
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "in": 78.6,
+   "out": 80.95,
+   "note": "Cuts the self-correction 'plus x squared, or I guess this is minus, sorry,' (74.75-78.00): he writes '+', then rubs its vertical stroke into '-' with his finger. Keeps 'minus x squared e to the negative x.' IN 78.60 in silence 78.25-78.60 (-76 to -80 dB) before 'minus' (onset 78.65; large-v3 on 78.6-80.95 starts 'minus'). At the join the line jumps from '= 2xe^(-x)' to '= 2xe^(-x) [finger on the sign] x^2'; the finished sign is a minus with a smudge. OUT 80.95 in silence (80.85-82.10) after 'x.' (ends about 80.80)."
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "in": 95.68,
+   "out": 106.15,
+   "note": "Cuts the false start 'We can factor out a 2x here, and we will 2x e to the negative x here, and we can, we'll be left with one, oh wait, oops, scratch that.' (82.15-95.19) and the silences round it; he wrote '= 2xe^(-x)(1' and rubs all but the '=' out (93.8-96.4), so the last of the wipe shows for about 0.7 s after the join. IN 95.68 in silence 95.25-95.70 (-70 to -78 dB) before 'We're' (audio onset 95.75; turbo's 95.51 is early, so verify_cuts flags this edge; large-v3 on 95.68-97.6 starts 'We're factoring'). Keeps 'We're factoring out x e to the negative x here, and x e to the negative x here, and that leaves us with 2 minus x. Now on to our final example.' OUT 106.15 in silence 106.10-106.35 after 'example.' (audio ends about 106.0)."
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "in": 116.0,
+   "out": 144.8,
+   "note": "Cuts the aside 'We might get cut off with some space. I'm going to erase this step, but you guys can just pause or rewind to get back to that stuff. Okay,' (106.40-115.65) and him erasing the Ex4 Leibniz line (109.5-114). The join sits at the Example 5 chapter change: at 106.15 he faces the camera at the left, at 116.0 he stands mid-board with his back turned and the Leibniz line is gone (the notes keep it). IN 116.00 in silence 115.70-116.00 before 'So' (onset 116.05; large-v3 on 116.0-118.2 starts 'So here'). Keeps 'So here we want to find the second derivative of y equals x times e to the 2x', the first derivative by the product rule (calls it 'power rule' at 124.6 and 128.6: callouts), 'f prime here is 1 ... e to the 2x and we are going to add f times g prime of x. f is x'. OUT 144.80 in the silence 144.50-145.10 (-71 to -80 dB) after 'x' and before 'times' (large-v3 on 143.0-144.8 ends 'F is X.'; turbo stretches 'times' over 144.37-145.59, so verify_cuts flags this edge; ignore it)."
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "in": 150.55,
+   "out": 204.1,
+   "note": "Cuts 'times g prime, g prime is 2 e to the, sorry,' (145.15-150.40). There is no clean pause after the first 'g prime' (the 50 ms dip at 146.15 is the p of 'prime'), so the cut starts in the silence before 'times'. Result: 'f is x. | g prime is e to the 2x times 2.' IN 150.55 in silence 150.45-150.68 (-72 to -81 dB) after 'sorry' (150.05-150.40) and before 'g' (onset 150.70; large-v3 on 150.42-152.7 gives 'G prime is e to the 2x times 2.'). Board jumps from 'y' = 1 . e^(2x) + x(' to '... + x(e^(2x)'. Keeps the rest of y', the second derivative term by term and the 2(xe^(2x)) trick ('x e to the 2x equals all of this together' at 189.2 means its derivative: callout), through 'which is e to the 2x plus 2x e to the 2x.' (ends 203.50). OUT 204.10 in silence (204.05-204.85)."
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "in": 206.05,
+   "out": 245.85,
+   "note": "Cuts the pause and an 'um' (204.10-206.05; 'um' 204.90-205.45). IN 206.05 in silence 205.70-206.10 before 'Expanding' (onset 206.15); the '=' of the next line appears across the join. Keeps 'Expanding that further, we get 2e^(2x) + 2e^(2x) + 4xe^(2x). This gives us 4e^(2x) + 4xe^(2x). If we want to factor this, this will be 4e^(2x)(1 + x).' and the sign-off 'And that is our e questions. As you can see, they're not that bad. I think, in my opinion, this unit is much easier than the last unit because of the word problems if you guys struggle with them. But yeah, we have a couple more concepts in Unit 3, but they shouldn't be that difficult.' During the sign-off he stands in front of Ex5's last lines (key-step callout). OUT 245.85 in the dip 245.82-245.89 (-75 dB) after 'difficult.' (large-v3 on 243.0-245.85 ends 'difficult.'): the file ends in the middle of 'and I'll see you' (245.90-246.38), so that clipped phrase is left out (turbo puts 'and' at 245.83, so verify_cuts flags this edge; ignore it)."
+  }
+ ],
+ "marks": [
+  {
+   "clip": "IMG_7724_15MB",
+   "t": 0.4,
+   "label": "Intro",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7724_289MB",
+   "t": 1.1,
+   "label": "The rule: y = e^x -> y' = e^x",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7724_289MB",
+   "t": 10.85,
+   "label": "e to a function needs the chain rule",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7724_289MB",
+   "t": 21.45,
+   "label": "Side note f(g(x)) -> f(x) = e^x, g(x) = 8x (written 27.9-38.3, erased 52.5-55)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7724_289MB",
+   "t": 24.39,
+   "label": "Says 'y equals e x to the 8' for e^(8x) (caption)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7724_289MB",
+   "t": 41.41,
+   "label": "'taking the power of e and then the power of what's inside' means the derivative of each part",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7724_289MB",
+   "t": 48.14,
+   "label": "Example 1: y = e^(8x) in Leibniz notation",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7724_289MB",
+   "t": 48.14,
+   "label": "Example 1: y = e^(8x)",
+   "kind": "example"
+  },
+  {
+   "clip": "IMG_7724_289MB",
+   "t": 56.2,
+   "label": "Leibniz line y' = d(e^(8x))/d(8x) . d(8x)/dx written small and behind him (56.2-69.6)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7724_289MB",
+   "t": 87.82,
+   "label": "Example 2: y = e^(x^2) with f'(g(x)) . g'(x)",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7724_289MB",
+   "t": 87.82,
+   "label": "Example 2: y = e^(x^2)",
+   "kind": "example"
+  },
+  {
+   "clip": "IMG_7724_289MB",
+   "t": 90.5,
+   "label": "Board: derivative line written 'y = e^(x^2) . 2x' with no prime (stays to the end)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7724_289MB",
+   "t": 96.0,
+   "label": "Board: rule note 'f(g(x)) = f'(g(x)) . g'(x)' has no prime on the left (stays to the end)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7724_289MB",
+   "t": 114.81,
+   "label": "Says '2x e to the 2x'; the board has 2xe^(x^2)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7724_289MB",
+   "t": 117.39,
+   "label": "Example 3: y = e^(3x^2 + 7x) in Leibniz notation",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7724_289MB",
+   "t": 117.39,
+   "label": "Example 3: y = e^(3x^2 + 7x)",
+   "kind": "example"
+  },
+  {
+   "clip": "IMG_7724_289MB",
+   "t": 122.5,
+   "label": "Board: Leibniz line starts 'y =' with no prime (stays to the end)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7724_289MB",
+   "t": 146.0,
+   "label": "Board: last line '= e^(3x^2+7x) . 6x+7' has no brackets",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "t": 0.0,
+   "label": "Example 4: y = x^2 e^(-x) with the product rule",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "t": 0.0,
+   "label": "Example 4: y = x^2 e^(-x)",
+   "kind": "example"
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "t": 14.0,
+   "label": "Board: Ex4 derivative lines start '=' under y = x^2 e^(-x), no y'",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "t": 17.64,
+   "label": "Says 'f prime times g of x times f times g prime of x'; the second 'times' should be 'plus'",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "t": 19.98,
+   "label": "Ex4 Leibniz line, blocked while he writes it (14-42), visible 43-74",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "t": 95.68,
+   "label": "Factors out xe^(-x): = xe^(-x)(2 - x)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "t": 103.56,
+   "label": "Example 5: y = xe^(2x), find y''",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "t": 103.56,
+   "label": "Example 5: y = xe^(2x), find y''",
+   "kind": "example"
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "t": 116.0,
+   "label": "Ex4 Leibniz line erased (across the cut)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "t": 124.57,
+   "label": "Says 'apply that power rule'; he means the product rule",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "t": 128.59,
+   "label": "Says 'The power rule tells us we need f prime times g of x plus f times g prime of x'; product rule",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "t": 153.35,
+   "label": "y' = e^(2x) + 2xe^(2x)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "t": 161.68,
+   "label": "The second derivative",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "t": 171.9,
+   "label": "Trick: 2xe^(2x) = 2(xe^(2x)); reuse the first derivative",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "t": 189.24,
+   "label": "'x e to the 2x equals all of this together' means its derivative equals the y' line",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "t": 206.15,
+   "label": "Expand, collect and factor: y'' = 4e^(2x)(1 + x)",
+   "kind": "note"
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "t": 228.99,
+   "label": "Wrap-up",
+   "kind": "chapter"
+  },
+  {
+   "clip": "IMG_7724_464MB",
+   "t": 229.0,
+   "label": "Stands in front of Ex5's last lines and final answer during the sign-off",
+   "kind": "note"
+  }
+ ],
+ "poster_t": 351.1,
+ "est_duration": 369.0
+}

@@ -1,0 +1,261 @@
+{
+ "id": "natural-logarithm",
+ "duration": 341.4,
+ "output": "C:\\Users\\neele\\Downloads\\HighschoolVids\\site\\media\\videos\\natural-logarithm.mp4",
+ "segments": [
+  {
+   "clip": "IMG_7725_14MB",
+   "in": 0.0,
+   "out": 8.05,
+   "note": "Greeting take for THIS lesson (Drive IMG_7725(2).mov; not IMG_7725_15MB, which is the a^x greeting). Board: 'Derivatives Using \"ln\"'. 'Bismillah, alhamdulillah ... Hello, calculus students. Today we're going to be doing derivatives using the [ln] function. Let's get into it.' (Whisper hears 'the one function'.) Speech starts at the first frame (phone trim); 'it.' ends 7.92. OUT 8.05 in silence (-75 to -79 dB, 7.95-8.55), before the fists-up gesture (from ~8.1 s) and its sound at 8.60.",
+   "final_start": 0.0,
+   "final_end": 8.05
+  },
+  {
+   "clip": "IMG_7725_221MB",
+   "in": 1.38,
+   "out": 11.69,
+   "note": "The rule, stated not proved: 'Let's get into our examples. But first, I want to make sure that we all know before we start that the derivative when y equals ln of x is 1 over x.' (turbo writes '1 of x'.) Board pre-written: 'y = ln x', 'y' = 1/x' at the left edge. IN 1.38 in the dip (1.30-1.45, -60 to -72 dB) before 'Let's' (audio onset 1.475; turbo's 1.23 start is early): drops the hands-on-head pose and the gesture sound (0.62-1.27). OUT 11.69 in the dip (11.65-11.72, -66/-71 dB) after 'x.' and before 'If' (onset 11.75). verify_cuts flags this IN as cutting into 'Let's' because of turbo's early time; a join transcription (scratchpad jointest.py) hears 'Let's get into our examples' intact.",
+   "final_start": 8.05,
+   "final_end": 18.36
+  },
+  {
+   "clip": "IMG_7725_221MB",
+   "in": 19.15,
+   "out": 118.14,
+   "note": "Cuts 11.69-19.15: the plug 'If you do not know why this is the case, go check out my explanation video for why the ln of x's derivative is 1 over x.' (no such video on the site) and most of the silence after it. Nothing is written during the cut (small jump cut: he stands at the left edge by the pre-written rule on both sides). IN 19.15 in silence (-60 to -78 dB, 18.65-19.50), 0.4 s before 'But' (onset 19.55). Then 'But just like our e to the x case, almost always when we're using ln, it's going to be in a chain rule format ...', Example 1 y = ln 8x in Leibniz notation (board slip: the line starts 'y =' instead of dy/dx), Example 2 f(x) = ln(5x^3 + 3x + 1) to (15x^2 + 3)/(5x^3 + 3x + 1). Keeps the stumble 'And then the derivative of 8x equals, times the derivative of 8x, which is just 8' (58-64 s, no clean pause) and the 4.3 s of writing '= 1/x' (68.75-73.0). OUT 118.14 = end of file ('answer.' ends 117.84; turbo's 'Mm-hmm' at 117.72 is its tail, dropped from the captions).",
+   "final_start": 18.36,
+   "final_end": 117.35
+  },
+  {
+   "clip": "IMG_7725_443MB",
+   "in": 0.62,
+   "out": 29.95,
+   "note": "Same board as the end of IMG_7725_221MB, so the clips join cleanly. Example 3 h(x) = ln(2x^3)/x^2: 'On to our third example here ...' (onset 0.95), quotient rule set-up (braces f and g, (f/g)' = (f'g - fg')/g^2), 'So we can get our f prime, our g prime, and then plug them in. Our f prime of x will be the prime of ln 2x cubed.' IN 0.62 in silence (0.60-0.90, -68 to -74 dB) after a click at 0.55. OUT 29.95 in silence (29.80-30.30) after 'cubed.' (ends ~29.75). verify_cuts flags the IN against turbo's early 'On' (0.59); the audio onset is 0.95.",
+   "final_start": 117.35,
+   "final_end": 146.68
+  },
+  {
+   "clip": "IMG_7725_443MB",
+   "in": 31.52,
+   "out": 71.12,
+   "note": "Cuts 29.95-31.52: the false start 'We know that will first equal,' (30.35-31.45). He writes the '1/2' of 1/(2x^3) during the cut, so it appears at the join; he stays at the board with his back to the camera. IN 31.52 in the dip (31.45-31.55, -58/-67 dB) before 'we' (onset 31.60; large-v3 31.66). 'we know we're going to have to use the chain rule, and that will be 1 over 2x cubed times the inside derivative, which will be 6x squared', the cancel to 3/x, g'(x) = 2x, and the substitution '3 over x times x squared minus'. OUT 71.12 in the dip (71.10-71.15, -72/-73 dB) after 'minus' (70.45-70.95). verify_cuts flags this OUT against turbo's 'ln,' (70.87-71.67); by the audio, 'ln,' is the 71.25-71.80 burst, which is cut.",
+   "final_start": 146.68,
+   "final_end": 186.28
+  },
+  {
+   "clip": "IMG_7725_443MB",
+   "in": 74.22,
+   "out": 171.1,
+   "note": "Cuts 71.12-74.22: the stumble 'ln, not ln, ln,' (71.25-73.50) while he writes the ln of the substitution line. Join: '3 over x times x squared minus | ln of 2x cubed times 2x all over g squared.' IN 74.22 in silence (73.55-74.25, -72 to -80 dB) before 'ln of 2x cubed' (onset 74.30). Then x^4, the arrow ('We're running out of space here, so I'm going to move [it] down here', kept: it explains the arrow), (3x - 2x ln(2x^3))/x^4, cancel one x, (3 - 2 ln(2x^3))/x^3 (board: no h'(x) on the left; closing bracket of ln(2x^3 missing), 'We're just combining some rules now', and Example 4 y = ln(xe^(2x)) up to 'Simplifying this a little further, we're going to get'. OUT 171.10 in silence (171.05-172.50) after 'get' (ends 171.05).",
+   "final_start": 186.28,
+   "final_end": 283.16
+  },
+  {
+   "clip": "IMG_7725_443MB",
+   "in": 176.62,
+   "out": 234.7,
+   "note": "Cuts 171.10-176.62: 1.5 s of silence, a first 'e to the 2x' (restated after the cut) and the aside 'That does not look like a 2x. 2x.' while he steps back and redraws the messy exponent of '1 . e^(2x)' on the line above. Join: 'we're going to get | e to the 2x plus 2x e to the 2x all over x e to the 2x.' IN 176.62 in the dip (176.55-176.68, -61 to -77 dB) before 'e to the 2x plus' (onset 176.70); a join transcription hears 'get e to the 2x plus 2x e to the 2x' intact. Then '= (e^(2x) + 2xe^(2x))/(xe^(2x))', 'divide [out] e to the 2x', '= (1 + 2x)/x', the recap ('the only thing really new here is ... [the derivative of] ln x equals 1 over x ... assess what's on the outside, what's on the inside, and go from there') and the sign-off 'I will see you in the next one.' OUT 234.70 = end of file. verify_cuts flags the IN against turbo's 'e' (176.58-176.80).",
+   "final_start": 283.16,
+   "final_end": 341.24
+  }
+ ],
+ "marks": [
+  {
+   "clip": "IMG_7725_14MB",
+   "t": 0.0,
+   "label": "Intro",
+   "kind": "chapter",
+   "final_t": 0.0
+  },
+  {
+   "clip": "IMG_7725_221MB",
+   "t": 1.45,
+   "label": "The rule: y = ln x -> y' = 1/x (stated, not proved)",
+   "kind": "chapter",
+   "final_t": 8.1
+  },
+  {
+   "clip": "IMG_7725_221MB",
+   "t": 19.55,
+   "label": "'just like our e to the x case' (The Number e, the lesson before this one)",
+   "kind": "note",
+   "final_t": 18.8
+  },
+  {
+   "clip": "IMG_7725_221MB",
+   "t": 33.25,
+   "label": "Example 1: y = ln 8x (Leibniz notation)",
+   "kind": "chapter",
+   "final_t": 32.5
+  },
+  {
+   "clip": "IMG_7725_221MB",
+   "t": 33.25,
+   "label": "Example 1: y = ln 8x",
+   "kind": "example",
+   "final_t": 32.5
+  },
+  {
+   "clip": "IMG_7725_221MB",
+   "t": 36.3,
+   "label": "Board slip: the Leibniz line starts 'y =' (should be dy/dx =); he reads it 'y equals'",
+   "kind": "note",
+   "final_t": 35.5
+  },
+  {
+   "clip": "IMG_7725_221MB",
+   "t": 50.72,
+   "label": "'Taking the ln of 8x will give us 1 over 8x' (means its derivative)",
+   "kind": "note",
+   "final_t": 49.9
+  },
+  {
+   "clip": "IMG_7725_221MB",
+   "t": 64.74,
+   "label": "'when these 8s cancel out': = 1/x",
+   "kind": "note",
+   "final_t": 63.9
+  },
+  {
+   "clip": "IMG_7725_221MB",
+   "t": 73.0,
+   "label": "Example 2: f(x) = ln(5x^3 + 3x + 1)",
+   "kind": "chapter",
+   "final_t": 72.2
+  },
+  {
+   "clip": "IMG_7725_221MB",
+   "t": 73.0,
+   "label": "Example 2: f(x) = ln(5x^3 + 3x + 1)",
+   "kind": "example",
+   "final_t": 72.2
+  },
+  {
+   "clip": "IMG_7725_221MB",
+   "t": 107.82,
+   "label": "Final answer (15x^2 + 3)/(5x^3 + 3x + 1)",
+   "kind": "note",
+   "final_t": 107.0
+  },
+  {
+   "clip": "IMG_7725_443MB",
+   "t": 0.95,
+   "label": "Example 3: h(x) = ln(2x^3)/x^2",
+   "kind": "chapter",
+   "final_t": 117.7
+  },
+  {
+   "clip": "IMG_7725_443MB",
+   "t": 0.95,
+   "label": "Example 3: h(x) = ln(2x^3)/x^2",
+   "kind": "example",
+   "final_t": 117.7
+  },
+  {
+   "clip": "IMG_7725_443MB",
+   "t": 31.6,
+   "label": "f'(x) by the chain rule: 1/(2x^3) . 6x^2",
+   "kind": "note",
+   "final_t": 146.8
+  },
+  {
+   "clip": "IMG_7725_443MB",
+   "t": 43.44,
+   "label": "Cancel: f'(x) = 3/x",
+   "kind": "note",
+   "final_t": 158.6
+  },
+  {
+   "clip": "IMG_7725_443MB",
+   "t": 54.58,
+   "label": "g'(x) = 2x",
+   "kind": "note",
+   "final_t": 169.7
+  },
+  {
+   "clip": "IMG_7725_443MB",
+   "t": 60.65,
+   "label": "Substitute: no h'(x) on the left of the board line",
+   "kind": "note",
+   "final_t": 175.8
+  },
+  {
+   "clip": "IMG_7725_443MB",
+   "t": 86.4,
+   "label": "(3x - 2x ln(2x^3))/x^4",
+   "kind": "note",
+   "final_t": 198.5
+  },
+  {
+   "clip": "IMG_7725_443MB",
+   "t": 103.95,
+   "label": "Answer (3 - 2 ln(2x^3))/x^3 (closing bracket missing on the board)",
+   "kind": "note",
+   "final_t": 216.0
+  },
+  {
+   "clip": "IMG_7725_443MB",
+   "t": 124.0,
+   "label": "Example 4: y = ln(xe^(2x))",
+   "kind": "chapter",
+   "final_t": 236.1
+  },
+  {
+   "clip": "IMG_7725_443MB",
+   "t": 124.0,
+   "label": "Example 4: y = ln(xe^(2x))",
+   "kind": "example",
+   "final_t": 236.1
+  },
+  {
+   "clip": "IMG_7725_443MB",
+   "t": 136.0,
+   "label": "Board: first derivative line has no y' on the left",
+   "kind": "note",
+   "final_t": 248.1
+  },
+  {
+   "clip": "IMG_7725_443MB",
+   "t": 148.86,
+   "label": "Verbal slip: product rule said with 'times' for 'plus'",
+   "kind": "note",
+   "final_t": 260.9
+  },
+  {
+   "clip": "IMG_7725_443MB",
+   "t": 159.06,
+   "label": "(e^(2x))' = e^(2x) . 2 (from The Number e)",
+   "kind": "note",
+   "final_t": 271.1
+  },
+  {
+   "clip": "IMG_7725_443MB",
+   "t": 184.0,
+   "label": "Divide out e^(2x): (1 + 2x)/x",
+   "kind": "note",
+   "final_t": 290.5
+  },
+  {
+   "clip": "IMG_7725_443MB",
+   "t": 194.15,
+   "label": "Recap",
+   "kind": "chapter",
+   "final_t": 300.7
+  },
+  {
+   "clip": "IMG_7725_443MB",
+   "t": 211.95,
+   "label": "Verbal slip: 'the ln x equals 1 over x' (means its derivative)",
+   "kind": "note",
+   "final_t": 318.5
+  },
+  {
+   "clip": "IMG_7725_443MB",
+   "t": 232.8,
+   "label": "Sign-off",
+   "kind": "note",
+   "final_t": 339.3
+  }
+ ]
+}

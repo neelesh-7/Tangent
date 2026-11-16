@@ -48,15 +48,15 @@
  ],
  "concepts": [
   { "t": 7.9, "idea": "y = a^x -> y' = a^x . ln a: keep a^x and multiply by the factor ln a ('ln whatever number you have')." },
-  { "t": 11.6, "idea": "It is 'very close, similar to what e was' (e^x is its own derivative; not taught on the site yet)." },
+  { "t": 11.6, "idea": "It is 'very close, similar to what e was' (e^x is its own derivative; taught in The Number e, earlier in Unit 3)." },
   { "t": 79.1, "idea": "A power that is a function of x: Leibniz chain rule, d(a^g)/d(g) . d(g)/dx." },
   { "t": 103.7, "idea": "Constants in the power go to 0 in its derivative." },
   { "t": 107.95, "idea": "Final form: ln a in front, the power in brackets, then the inside's derivative." }
  ],
  "references_to_missing_content": [
-  "11.6-14.4 s 'So it's very close, similar to what e was' (kept; the e^x lesson is not on the site).",
+  "11.6-14.4 s 'So it's very close, similar to what e was' (kept; The Number e, earlier in Unit 3).",
   "14.42-18.50 s 'if you watched my e explanation video' (cut: no such video in the Drive).",
-  "87.13-93.62 s 'our chain rule, which we were using when we were taking the derivatives of e to the x as well, and even when we were taking the derivatives of ln' (kept: a teaching remark; those lessons are not on the site yet)."
+  "87.13-93.62 s 'our chain rule, which we were using when we were taking the derivatives of e to the x as well, and even when we were taking the derivatives of ln' (kept: a teaching remark; The Number e and The Natural Logarithm, earlier in Unit 3)."
  ],
  "reshoot_notes": [
   "Write the prime on 'y' = a^x ln a' before rolling (it is missing for the first 8 s).",

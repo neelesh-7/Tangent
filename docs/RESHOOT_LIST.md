@@ -1,9 +1,9 @@
 # What to record next: notes for the teacher
 
-Updated Nov 6 after editing the Nov 3–5 footage into 12 lessons:
+Updated Nov 15 after editing the Nov 3–5 footage into 14 lessons (first written Nov 6):
 - **Unit 1:** first principles, power, product, quotient and chain rule.
 - **Unit 2:** higher-order derivatives, implicit differentiation, and three related-rates lessons.
-- **Unit 3:** aˣ and logₐ x.
+- **Unit 3:** the number e, the natural logarithm, aˣ and logₐ x.
 
 The site covers small slips with on-screen correction pop-ups. Only section 1 holds anything back.
 
@@ -17,7 +17,7 @@ The site covers small slips with on-screen correction pop-ups. Only section 1 ho
 | **Equations of Tangents** (Unit 1) | Not recorded. Evaluating f′(a) and tangent lines in Unit 1 wait for it. |
 | Units 4, 5 and 5.5, and Vectors | Not recorded. |
 
-**Update Nov 14:** The Number e and The Natural Logarithm need no re-record. IMG_7724 (three parts: greeting, the e rule with examples 1-3, examples 4-5) and two more IMG_7725 parts (the ln greeting, and the ln rule with examples 1-2) were uploaded to the Unit 3 folder on Nov 5 and are in the two "highschool unit 3" zips in Downloads. They were missed when the clips were filed and still need to be ingested (docs/HANDOFF.md section 6.4).
+**The Number e and The Natural Logarithm need no re-record.** IMG_7724 (three parts: greeting, the e rule with examples 1-3, examples 4-5) and two more IMG_7725 parts (the ln greeting, and the ln rule with examples 1-2) were uploaded to the Unit 3 folder on Nov 5 but missed when the clips were first filed. On Nov 15 they were filed and edited into both lessons. Their small slips are in section 2, like every other lesson's.
 
 ## 2. Fixes worth re-recording (each 10–30 s)
 
@@ -72,6 +72,34 @@ The site covers small slips with on-screen correction pop-ups. Only section 1 ho
   - Add a similar-triangles statement; the tests ask for one.
 - **All three:** record each example as its own video with a one-line opener, instead of "on to our next question".
 
+**The Number e**
+- Start every derivative line with y′ = (or dy/dx =). Examples 2 and 3 start with "y =" (1:51, 2:10), and Example 4's lines start with "=" (2:53).
+- Write the side rule as [f(g(x))]′ = f′(g(x))·g′(x). The board leaves out the prime on the left (1:43).
+- Put brackets round the inside's derivative in Example 3: e^(3x² + 7x)(6x + 7) (2:32).
+- Verbal slips:
+  - "e x to the 8" for e^(8x) (0:30)
+  - "the power of e and then the power of what's inside" for the derivative of each (0:48)
+  - "2x e to the 2x" for 2xe^(x²) (2:01)
+  - "f prime times g … times f times g prime" should be "plus" (2:55)
+  - "power rule" for the product rule, twice (4:15)
+  - "x e to the 2x equals all of this" for its derivative (5:14)
+- Don't erase a worked step to make room. Example 4's Leibniz line is erased before Example 5.
+- Step aside after each line. During the sign-off he stands in front of Example 5's y″ lines (5:52).
+- Hold 1-2 s at the end. The clip stops in the middle of "and I'll see you".
+- Optional: 20-30 s on why eˣ is its own derivative (the class notes use a table of slopes). The rule is only stated.
+
+**The Natural Logarithm**
+- Write the rule y = ln x, y′ = 1/x bigger and away from the board's edge. The prime looks like "!" (0:13).
+- Start every derivative line with dy/dx =, h′(x) = or y′ =. Example 1's Leibniz line starts with "y =" (0:36), and Examples 3 and 4 start with "=" (3:15, 4:08).
+- Close the bracket in Example 3's answer: (3 − 2 ln(2x³))/x³ (3:40).
+- Write the 2x powers clearly in Example 4. They read like "e^21" (4:51).
+- Verbal slips:
+  - "taking the ln of 8x will give us 1 over 8x" means its derivative (0:50); the same for "the ln x equals 1 over x" in the recap (5:18)
+  - "3x cubed" for the x³ in 2x³ (2:40)
+  - "g prime of x … is just going to be x squared" for g = x², g′ = 2x (2:51)
+  - "times" for "plus" in the product rule (4:21)
+- Optional: the proof of (ln x)′ = 1/x by implicit differentiation. The class notes say it may be on the test, and the video only states the rule.
+
 **Derivatives of aˣ**
 - Write y′ = aˣ ln a, 5ˣ and x²·2ˣ correctly before rolling.
 - Say "ln 2", not "log of 2" (2:18).
@@ -107,5 +135,5 @@ The site covers small slips with on-screen correction pop-ups. Only section 1 ho
 - **Start and end:** hold still for 1–2 s at both ends of each clip, and read every final answer aloud.
 - **Retakes are fine:** keep rolling and we'll cut the bad takes.
 - **One example per video,** each with a one-line opener. Long multi-example recordings get split anyway.
-- **Don't mention videos that aren't on the site,** like the "what is the chain rule" or "e explanation" videos. We cut those mentions.
+- **Don't mention videos that aren't on the site,** like the "what is the chain rule", "e explanation" or "why ln x gives 1 over x" videos. We cut those mentions.
 - **Use Leibniz layout** wherever the class's tests expect it.

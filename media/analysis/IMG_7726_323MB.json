@@ -51,8 +51,8 @@
   { "t": 159.46, "idea": "a^x works like e^x, plus 'that factor of ln of whatever number'." }
  ],
  "references_to_missing_content": [
-  "109.97-121.64 s '1 over 2x cubed because that's what happened when we take the derivative of ln' (the ln lesson is not on the site).",
-  "159.46-163.00 s 'It's pretty similar to our exponent e to the x case' (the e^x lesson is not on the site)."
+  "109.97-121.64 s '1 over 2x cubed because that's what happened when we take the derivative of ln' (The Natural Logarithm, earlier in Unit 3).",
+  "159.46-163.00 s 'It's pretty similar to our exponent e to the x case' (The Number e, earlier in Unit 3)."
  ],
  "reshoot_notes": [
   "Say 'ln 2' (not 'log of 2') for the second derivative in Example 3 (23.8 s); the site shows a correction pop-up."

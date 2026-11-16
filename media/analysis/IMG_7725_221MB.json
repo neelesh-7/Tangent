@@ -1,0 +1,94 @@
+{
+ "clip_id": "IMG_7725_221MB",
+ "lesson": "natural-logarithm",
+ "summary": "118.1 s (Drive IMG_7725(1).mov), the first half of the ln lesson after the greeting: the rule and Examples 1-2. The board is pre-written: 'y = ln x' and 'y' = 1/x' on the left, and the four example functions (y = ln 8x; f(x) = ln(5x^3 + 3x + 1); h(x) = ln(2x^3)/x^2; y = ln(xe^(2x))). RULE (1.5-11.6 s): 'Let's get into our examples. But first, I want to make sure that we all know before we start that the derivative when y equals ln of x is 1 over x' (turbo writes '1 of x' for 'ln of x'; large-v3 hears 'ln'). He states it and points at the board; there is NO proof and NO definition of ln as the inverse of e^x. PLUG to cut (11.66-19.30): 'If you do not know why this is the case, go check out my explanation video for why the ln of x's derivative is 1 over x.' (no such video on the site). Then 'But just like our e to the x case, almost always when we're using ln, it's going to be in a chain rule format because the ln itself is already a function. So we're going to put anything in this function. We're going to be using the chain rule.' EXAMPLE 1 (33.3-72.5 s), y = ln 8x in Leibniz notation, 'Here, let's use Leibniz notation to show you what I mean': board 'y = d(ln 8x)/d(8x) . d(8x)/dx' (BOARD SLIP: the left side is written 'y =', and he reads it 'y equals'; it should be dy/dx), then '= 1/(8x) . 8', the two 8s struck through ('when these 8s cancel out'), '= 1/x'. EXAMPLE 2 (73.0-117.8 s), f(x) = ln(5x^3 + 3x + 1), function notation, not Leibniz: 'we will again have to take the chain rule. So do the derivative of the outside multiplied by the derivative of what's on the inside'; board 'f'(x) = 1/(5x^3 + 3x + 1) . (15x^2 + 3)' ('that 1 goes to 0'), then '= (15x^2 + 3)/(5x^3 + 3x + 1)' 'as our final answer' (not factored). Every board line verified with SymPy (scratchpad build-ln/check_ln.py, ALL OK). Verbal imprecision, no wrong maths: 'Taking the ln of 8x will give us 1 over 8x, just like how taking the ln of x will give us 1 over x' (means taking the derivative); 'And then the derivative of 8x equals, times the derivative of 8x, which is just 8' (stumble, intelligible). The end of the file is 'answer.' (ends 117.84); turbo's trailing 'Mm-hmm.' (the earlier scratch pass heard 'Thank you.') is the tail of 'answer', not a separate word; there is nothing to cut after it. Pre-roll: hands-on-head pose and a gesture sound (0.62-1.27) before 'Let's' (onset 1.48). The board at the end of this clip is exactly the board at the start of IMG_7725_443MB, which opens 'On to our third example', so the two clips join cleanly. NOTE on times: turbo word times in this clip run up to about 0.4 s early; boundaries below were checked against the audio level (media/work/IMG_7725_221MB/audio.wav) and accurate ffmpeg seeks.",
+ "board_at_start": "Left column: 'y = ln x', below it 'y' = 1/x' (the prime looks like '!'). Top centre: 'y = ln 8x'. Middle: 'f(x) = ln(5x^3 + 3x + 1)'. Top right: 'h(x) = ln(2x^3)/x^2'. Middle right: 'y = ln(xe^(2x))'.",
+ "board_at_end": "Example 1 under 'y = ln 8x': 'y = d(ln 8x)/d(8x) . d(8x)/dx' (left side 'y', no prime), then '= 1/(8x) . 8 = 1/x' with the 8 in 8x and the multiplier 8 both struck through. Example 2 under f(x): 'f'(x) = 1/(5x^3 + 3x + 1) . (15x^2 + 3)', then '= (15x^2 + 3)/(5x^3 + 3x + 1)'. Right side (h(x), y = ln(xe^(2x))) not started. The full board is visible only from about 117.3 s (he steps left).",
+ "teaching_segments": [
+  { "start": 1.48, "end": 11.62, "label": "The rule: the derivative of y = ln x is 1/x (stated, not proved; board 'y = ln x', 'y' = 1/x')" },
+  { "start": 19.55, "end": 32.58, "label": "Just like e^x, ln almost always comes in a chain rule format, because ln is itself a function" },
+  { "start": 33.25, "end": 72.5, "label": "Example 1: y = ln 8x in Leibniz notation; the 8s cancel, giving 1/x" },
+  { "start": 73.0, "end": 117.84, "label": "Example 2: f(x) = ln(5x^3 + 3x + 1): derivative of the outside times derivative of the inside, (15x^2 + 3)/(5x^3 + 3x + 1)" }
+ ],
+ "cuts": [
+  { "start": 0.0, "end": 1.4, "reason": "pre-roll", "confidence": "high", "detail": "Hands on his head (0.0-0.5), then his arm swings down with a gesture sound (0.62-1.27, about -35 dB), as at the start of IMG_7726_230MB. IN 1.40 in the dip (1.30-1.45, -64 to -74 dB) before 'Let's' (onset 1.48)." },
+  { "start": 11.66, "end": 19.3, "reason": "plug for a video not on the site", "confidence": "high", "detail": "'If you do not know why this is the case, go check out my explanation video for why the ln of x's derivative is 1 over x.' (11.75-18.63) plus most of the silence after it (18.65-19.50). Edges: 'x.' ends about 11.62, dip 11.65-11.72 (-66/-71 dB); OUT 19.30 inside the silence, about 0.25 s before 'But' (onset 19.55). Result: '...the derivative when y equals ln of x is 1 over x. | But just like our e to the x case...'. Visual: at 11.66 he is at the left edge touching the pre-written 1/x with the marker; at 19.30 he stands at the left edge with his hands together. Nothing is written in between, so it is a small jump cut." }
+ ],
+ "optional_cuts": [
+  { "start": 58.45, "end": 62.05, "reason": "stumble", "confidence": "low", "detail": "'the derivative of 8x equals,' before 'times the derivative of 8x, which is just 8'. No clean pause at 58.45 (-45 dB dip only) and the remainder 'And then | times the derivative of 8x' is no better. RECOMMEND KEEP; caption it as said." }
+ ],
+ "speedups": [],
+ "examples": [
+  {
+   "title": "Example 1: y = ln 8x (Leibniz notation)",
+   "start": 33.25,
+   "end": 72.5,
+   "problem_latex": "y = \\ln 8x",
+   "final_answer_latex": "\\frac{dy}{dx} = \\frac{1}{x}",
+   "method_steps": [
+    { "t": 33.25, "action": "'Here, let's use Leibniz notation to show you what I mean.' The function y = ln 8x is pre-written; he never reads it on its own.", "latex": "y = \\ln 8x" },
+    { "t": 35.87, "action": "'If we have y equals d of ln of 8x, we're going to have to first take it over d of 8x and then multiply it by d of 8x over d of x.' He writes the Leibniz set-up (about 36-49 s) with the left side as 'y =' (should be dy/dx). Argument written without brackets: d(ln 8x), d(8x).", "latex": "\\frac{dy}{dx} = \\frac{d(\\ln 8x)}{d(8x)}\\cdot\\frac{d(8x)}{dx}" },
+    { "t": 50.72, "action": "Outer factor: 'Taking the ln of 8x will give us 1 over 8x, just like how taking the ln of x will give us 1 over x.' Writes '= 1/(8x)' on the next line (about 50-55 s).", "latex": "= \\frac{1}{8x}" },
+    { "t": 57.6, "action": "Inner factor: '...times the derivative of 8x, which is just 8.' Writes '. 8' (about 60-64 s).", "latex": "= \\frac{1}{8x}\\cdot 8" },
+    { "t": 64.74, "action": "'This will give us, when these 8s cancel out, still 1 over x.' Strikes the 8 in 8x and the multiplier 8 (66.7-67.5 s) and writes '= 1/x' (about 67.5-72.5 s). The point: ln of a constant times x has derivative 1/x, the constant cancels.", "latex": "= \\frac{1}{x}" }
+   ],
+   "board_errors": "Answer correct (SymPy). BOARD SLIP: the Leibniz line's left side is written 'y =' (no prime, no dy/dx) and he reads it 'y equals'; from about 36.3 s to the end of the clip. Needs a correction callout: 'This line should start dy/dx =, not y ='. No other slips. Both 8s are struck through on the board.",
+   "verified_against_board": true
+  },
+  {
+   "title": "Example 2: f(x) = ln(5x^3 + 3x + 1)",
+   "start": 73.0,
+   "end": 117.84,
+   "problem_latex": "f(x) = \\ln(5x^{3} + 3x + 1)",
+   "final_answer_latex": "f'(x) = \\frac{15x^{2} + 3}{5x^{3} + 3x + 1}",
+   "method_steps": [
+    { "t": 73.0, "action": "'In our next example here, we have f of x equals ln of 5x cubed plus 3x plus 1.' (pre-written)", "latex": "f(x) = \\ln(5x^{3}+3x+1)" },
+    { "t": 79.66, "action": "'If we take the derivative of this, we will again have to take the chain rule. So do the derivative of the outside multiplied by the derivative of what's on the inside.' Writes 'f'(x) =' (about 84-86 s). Function notation here, not Leibniz.", "latex": "f'(x) =" },
+    { "t": 88.32, "action": "'The derivative of the outside with respect to the g of x function, we get 1 over 5x cubed plus 3x plus 1.' (He calls the inside 'the g of x function' but never writes g(x).) Writes the fraction 1/(5x^3 + 3x + 1) (about 90-99 s).", "latex": "f'(x) = \\frac{1}{5x^{3}+3x+1}" },
+    { "t": 96.4, "action": "'And then we're going to multiply it by the derivative of the inside. The derivative of 5x cubed plus 3x plus 1 is 15x squared plus 3 because that 1 goes to 0.' Writes '. (15x^2 + 3)' with brackets (about 100-107 s).", "latex": "f'(x) = \\frac{1}{5x^{3}+3x+1}\\cdot(15x^{2}+3)" },
+    { "t": 107.82, "action": "'We then get 15x squared plus 3 over 5x cubed plus 3x plus 1 as our final answer.' Writes '= (15x^2 + 3)/(5x^3 + 3x + 1)' (about 108-117 s): the inside's derivative goes on top, the inside stays on the bottom. Not factored.", "latex": "= \\frac{15x^{2}+3}{5x^{3}+3x+1}" }
+   ],
+   "board_errors": "None. Answer correct (SymPy). Left in unfactored form (the class test convention would factor 3(5x^2 + 1); practice should accept both).",
+   "verified_against_board": true
+  }
+ ],
+ "verbal_slips": [
+  { "start": 8.21, "end": 9.55, "said": "'y equals 1 of x' (turbo)", "fix": "Mishearing: he says 'ln of x' (large-v3). Caption 'ln of x'." },
+  { "start": 35.87, "end": 37.1, "said": "'If we have y equals d of ln of 8x'", "fix": "He reads the board's 'y =' left side; it should be dy/dx. Covered by the board-slip correction callout." },
+  { "start": 50.72, "end": 57.52, "said": "'Taking the ln of 8x will give us 1 over 8x, just like how taking the ln of x will give us 1 over x.'", "fix": "Means taking the DERIVATIVE of ln 8x with respect to 8x (and of ln x). Caption brackets: 'Taking [the derivative of] the ln of 8x ... taking [the derivative of] the ln of x'." },
+  { "start": 57.52, "end": 64.48, "said": "'And then the derivative of 8x equals, times the derivative of 8x, which is just 8.'", "fix": "Stumble; the meaning (multiply by the derivative of 8x, which is 8) is clear. Turbo writes 'AX' for '8x': caption '8x'. Keep." },
+  { "start": 117.72, "end": 117.84, "said": "turbo 'Mm-hmm.'", "fix": "Not a word: the tail of 'answer.' Drop it from the captions." }
+ ],
+ "board_slips": [
+  { "start": 36.3, "end": 118.1, "line": "y = d(ln 8x)/d(8x) . d(8x)/dx", "fix": "Left side should be dy/dx (Leibniz) or y'. Correction callout while Example 1 is on screen (about 36-72 s)." }
+ ],
+ "blocks_board": [
+  "1.5-19 s: he stands at the far left edge, partly out of frame, beside 'y = ln x' / 'y' = 1/x'; the rule stays visible except briefly at about 26 s when his head is in front of 'y ='.",
+  "31-72 s: writing Example 1 with his back to the camera; his head and shoulders cover the left of 'f(x) = ln(5x^3...)' and, at times, the start of the Example 1 lines.",
+  "85-117 s: writing Example 2; his body covers the f'(x) line while he writes it. The finished Example 2 is fully visible only from about 117.3 s to the end (and again at the start of IMG_7725_443MB)."
+ ],
+ "concepts": [
+  { "t": 1.48, "idea": "Rule (stated, not proved): if y = ln x, then y' = 1/x. 'I want to make sure that we all know before we start.'" },
+  { "t": 19.55, "idea": "'Just like our e to the x case': ln is almost always used in a chain rule format, because ln itself is a function and anything can be put inside it." },
+  { "t": 33.25, "idea": "Leibniz layout for ln of an inside: d(ln u)/d(u) . du/dx, with u written out (here u = 8x)." },
+  { "t": 50.72, "idea": "The outer derivative of ln(inside) is 1 over the inside: d(ln 8x)/d(8x) = 1/(8x)." },
+  { "t": 64.74, "idea": "ln(kx) gives 1/x: the constant k cancels ('these 8s cancel out')." },
+  { "t": 79.66, "idea": "Derivative of the outside multiplied by the derivative of what's on the inside: (ln g)' = 1/g . g'." },
+  { "t": 99.24, "idea": "Power rule on the inside; a constant term goes to 0 ('that 1 goes to 0')." },
+  { "t": 107.82, "idea": "Final answer as one fraction: the inside's derivative on top, the inside on the bottom." }
+ ],
+ "references_to_missing_content": [
+  "11.75-18.63 s: 'go check out my explanation video for why the ln of x's derivative is 1 over x' (no such video; cut).",
+  "19.55 s: 'just like our e to the x case' refers to The Number e lesson (IMG_7724_*), which ships with this lesson, before it."
+ ],
+ "reshoot_notes": [
+  "Optional: the rule is stated, not proved. The class notes prove d/dx ln x = 1/x by implicit differentiation ('may be on the test'); a short proof video would close that gap.",
+  "Optional: write dy/dx (not y) on the left of the Leibniz line in Example 1."
+ ],
+ "chapter_marks": [
+  { "t": 1.48, "title": "The rule: the derivative of ln x" },
+  { "t": 33.25, "title": "Example 1: y = ln 8x" },
+  { "t": 73.0, "title": "Example 2: f(x) = ln(5x^3 + 3x + 1)" }
+ ],
+ "best_poster_t": 117.9
+}

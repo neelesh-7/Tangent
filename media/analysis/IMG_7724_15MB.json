@@ -1,0 +1,23 @@
+{
+ "clip_id": "IMG_7724_15MB",
+ "lesson": "the-number-e",
+ "summary": "8.6 s greeting take for The Number e (Drive 'IMG_7724(1).mov', ingested Nov 15). Words: 'Bismillah wa alhamdulillah wa salatu wa salam ala rasulullah [Whisper garbles the Arabic]. Hello calculus students. Today we're going to be taking derivatives with the number e. Let's get into it.' One take, no slips. The board reads 'Derivative with' / \"The number 'e'\" and nothing else: unlike the a^x and log_a x greetings (IMG_7725_15MB, IMG_7727_15MB) there is no 'y = ... -> y' = ???' line. Silence 0.00-0.68 (he is already in place, hands moving as he starts); speech 0.70-7.47; silence 7.47-8.35; from about 7.8 s he swings his arms out and at 8.2-8.6 throws them up with his sound effect (8.35-8.64), which is cut. PIPELINE NOTE: as with every earlier clip, the pre-made frames/sheets are offset by +2.5 s (sheet label T shows source T+2.5; checked by pixel difference against accurate seeks); every visual time here is from accurate ffmpeg seeks.",
+ "board_at_start": "Title only, centre: 'Derivative with' (top line; 'with' is partly behind his head at times) and \"The number 'e'\" (second line, the e in quotes).",
+ "board_at_end": "Unchanged.",
+ "teaching_segments": [
+  { "start": 0.70, "end": 7.47, "label": "Greeting and topic: 'Today we're going to be taking derivatives with the number e. Let's get into it.'" }
+ ],
+ "cuts": [
+  { "start": 0.0, "end": 0.6, "reason": "pre-roll", "confidence": "low", "detail": "Optional. Silence (-73 to -81 dB) before 'Bismillah' (audio onset 0.70; Whisper 0.75). He is already standing centre and his hands are moving into the opening gesture, so starting at 0.0 also looks fine. If trimmed, IN 0.60 is in silence." },
+  { "start": 7.65, "end": 8.64, "reason": "post-roll", "confidence": "high", "detail": "After 'it.' (ends 7.47; -71 dB from 7.45). Silence 7.47-8.35, then the arms-up gesture with its sound (8.35-8.64, end of file). His arms start swinging out from about 7.8 s, so OUT 7.65 (in silence, he is still standing still at the right) avoids the start of the gesture." }
+ ],
+ "speedups": [],
+ "examples": [],
+ "concepts": [
+  { "t": 4.05, "idea": "This lesson: taking derivatives with the number e (the board title \"Derivative with the number 'e'\")." }
+ ],
+ "references_to_missing_content": [],
+ "reshoot_notes": [],
+ "chapter_marks": [ { "t": 0.0, "title": "Intro" } ],
+ "best_poster_t": 5.0
+}

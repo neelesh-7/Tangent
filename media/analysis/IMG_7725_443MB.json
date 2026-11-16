@@ -1,29 +1,128 @@
 {
  "clip_id": "IMG_7725_443MB",
- "lesson": "natural-logarithm (NOT PUBLISHED: footage incomplete)",
- "summary": "234.7 s: the second half of the natural-log lesson only. It opens 'On to our third example' and covers Examples 3-4: h(x) = ln(2x^3)/x^2 with the quotient rule (f = ln 2x^3, f' = 1/(2x^3) . 6x^2 = 3/x; g = x^2, g' = 2x; h' = (3x - 2x ln 2x^3)/x^4 = (3 - 2 ln 2x^3)/x^3) and y = ln(x e^(2x)), a chain rule with a product rule inside ((e^(2x) + 2x e^(2x))/(x e^(2x)) = (1 + 2x)/x). Both answers verified with SymPy. Wrap-up: 'the only thing really new here is just the fact that we know this identity now, the ln x equals 1 over x'. The board already shows 'y = ln x, y' = 1/x' and two worked examples that are never narrated: Example 1 'y = ln 8x: y = d(ln 8x)/d(8x) . d(8x)/dx = 1/(8x) . 8 = 1/x' (the left side is written y, not y') and Example 2 'f(x) = ln(5x^3 + 3x + 1): f'(x) = 1/(5x^3 + 3x + 1) . (15x^2 + 3) = (15x^2 + 3)/(5x^3 + 3x + 1)'. No e^x rule appears anywhere on the board. Missing from the Drive: the greeting, the e^x lesson, the explanation of d/dx e^x = e^x and d/dx ln x = 1/x (and ln(g) = g'/g), and the narration of Examples 1-2. The camera roll skips IMG_7724 (between IMG_7723 at 12:43 and IMG_7725 at 14:31), which probably holds that first half. IMG_7725_15MB (same creation time) is the a^x lesson's greeting, not this lesson's. Verbal slips: 'minus ln, not ln, ln, ln of 2x cubed' (64.6-69.8), 'That does not look like a 2x' (174.1-176.5).",
- "board_at_start": "Left: 'y = ln x', 'y' = 1/x'. Top centre: Example 1 'y = ln 8x', 'y = d(ln 8x)/d(8x) . d(8x)/dx', '= 1/(8x) . 8 = 1/x'. Middle: Example 2 'f(x) = ln(5x^3 + 3x + 1)', 'f'(x) = 1/(5x^3 + 3x + 1) . (15x^2 + 3)', '= (15x^2 + 3)/(5x^3 + 3x + 1)'. Right: 'h(x) = ln(2x^3)/x^2' and 'y = ln(x e^(2x))'.",
- "board_at_end": "Examples 3-4 worked on the right; the rest unchanged.",
+ "lesson": "natural-logarithm",
+ "summary": "234.7 s (Drive IMG_7725.MOV), the SECOND HALF of The Natural Logarithm: Examples 3-4 and the wrap-up. It follows IMG_7725_14MB (greeting) and IMG_7725_221MB (the rule and Examples 1-2); the board at 0 s is exactly the board at the end of IMG_7725_221MB, so 'On to our third example' joins cleanly. (The previous version of this file said IMG_7724 was missing and the lesson unpublishable; that was wrong: the first half is IMG_7725_221MB, ingested Nov 15, and IMG_7724_* is The Number e.) EXAMPLE 3 (0.95-123.5 s), h(x) = ln(2x^3)/x^2 by the QUOTIENT RULE: labels the numerator f and the denominator g with braces, writes (f/g)' = (f'g - fg')/g^2, finds f' first with the chain rule, 'f'(x) = 1/(2x^3) . 6x^2', cancels on the board (x^2 against x^3, 6 over 2 = 3) '= 3/x', then 'g'(x) = 2x', substitutes '= (3/x . x^2 - ln(2x^3) . 2x)/x^4' (g squared written straight as x^4; NO h'(x) on the left, the line starts with '='), moves down with an arrow ('We're running out of space here'), '(3x - 2x ln(2x^3))/x^4', cancels one x from each term ('an x and an x and an x that can factor out', x^4 changed to x^3), '= (3 - 2 ln(2x^3)/x^3' (closing bracket of ln(2x^3 MISSING on the board), underlined. ln(2x^3) is never expanded with log laws. Then 'Again, it's pretty easy. We're just combining some rules now.' EXAMPLE 4 (124.0-193.4 s), y = ln(x e^(2x)), 'a ln on the outside ... a chain rule. And then inside, we have a product rule': '= 1/(xe^(2x)) . (1 . e^(2x) + x e^(2x) . 2)' (again no y' on the left), '= (e^(2x) + 2xe^(2x))/(xe^(2x))', 'divide [out] e to the 2x in each of these terms', '= (1 + 2x)/x', underlined. It uses (e^(2x))' = e^(2x) . 2 from The Number e. WRAP-UP (194.2-234.4 s): 'not that difficult, we just added one more step to our process of solving ... the only thing really new here is just the fact that we know this identity now, the [derivative of] ln x equals 1 over x ... if it's involved in a question we're just going to have that as a part of our chain rule, like we see here [Ex1], like we see here [Ex2], like we see here [Ex4], and then this one [Ex3] was a little bit different because again we still did have that chain rule but it was an intermediate step. So you always have to assess what's on the outside, what's on the inside, and go from there. I will see you in the next one.' Every board line and both answers verified with SymPy (scratchpad build-ln/check_ln.py, ALL OK). Verbal slips: 'minus ln, not ln, ln, ln of 2x cubed' (70.45-74.25, while writing ln; cut candidate), product rule said with 'times' for 'plus' (148.86-149.7), 'That does not look like a 2x. 2x.' (174.08-176.5, while he rewrites a messy exponent on the line above; cut candidate) and 'the ln x equals 1 over x' (211.95-213.3, means its derivative). Large-v3 (CPU snippets) agrees with turbo on every slip. NOTE on times: turbo word times here run up to about 0.4 s early (e.g. 'On' is 0.59 in turbo, onset 0.95 in the audio); cut edges below were checked against the audio level and accurate ffmpeg seeks.",
+ "board_at_start": "Same as the end of IMG_7725_221MB. Left: 'y = ln x', 'y' = 1/x'. Top centre: Example 1 'y = ln 8x', 'y = d(ln 8x)/d(8x) . d(8x)/dx', '= 1/(8x) . 8 = 1/x' (8s struck). Middle: Example 2 'f(x) = ln(5x^3 + 3x + 1)', 'f'(x) = 1/(5x^3 + 3x + 1) . (15x^2 + 3)', '= (15x^2 + 3)/(5x^3 + 3x + 1)'. Top right: 'h(x) = ln(2x^3)/x^2'. Middle right: 'y = ln(xe^(2x))'.",
+ "board_at_end": "Example 3 (top right): 'h(x) = ln(2x^3)/x^2' with '}f' beside the numerator and '}g' beside the denominator; '(f/g)' = (f'g - fg')/g^2'; 'f'(x) = 1/(2x^3) . 6x^2 = 3/x' (the 2 and x^2 struck, the exponent 3 changed to 1, the 6 changed to 3); 'g'(x) = 2x'; under h(x): '= (3/x . x^2 - ln(2x^3) . 2x)/x^4' with an arrow down-right to '(3x - 2x ln(2x^3))/x^4' (the x of 3x and of 2x struck, x^4 changed to x^3) and '= (3 - 2 ln(2x^3)/x^3' (closing bracket missing), underlined. Example 4 (middle right) under 'y = ln(xe^(2x))': '= 1/(xe^(2x)) . (1 . e^(2x) + xe^(2x) . 2)', '= (e^(2x) + 2xe^(2x))/(xe^(2x))', '= (1 + 2x)/x', underlined. Nothing erased. Example 3 is fully visible at about 115.5-118 s; Example 4 at about 186-210 s (he stands to its right).",
  "teaching_segments": [
-  { "start": 0.6, "end": 117.0, "label": "Example 3: ln(2x^3)/x^2 with the quotient rule" },
-  { "start": 117.0, "end": 199.0, "label": "Example 4: ln(x e^(2x)), chain rule with a product rule inside" },
-  { "start": 199.0, "end": 234.3, "label": "Wrap-up: 'the only thing really new here is ... ln x equals 1 over x'" }
+  { "start": 0.95, "end": 21.0, "label": "Example 3 set-up: h(x) = ln(2x^3)/x^2 is a fraction, so the quotient rule; label f (top) and g (bottom); write (f/g)' = (f'g - fg')/g^2" },
+  { "start": 21.25, "end": 53.73, "label": "Find f'(x) with the chain rule: 1/(2x^3) . 6x^2, cancel to 3/x" },
+  { "start": 54.58, "end": 60.97, "label": "g'(x) = 2x" },
+  { "start": 60.65, "end": 82.55, "label": "Substitute into the quotient rule: (3/x . x^2 - ln(2x^3) . 2x)/x^4 (g^2 = x^4)" },
+  { "start": 82.97, "end": 114.66, "label": "Simplify: (3x - 2x ln(2x^3))/x^4, cancel one x: (3 - 2 ln(2x^3))/x^3" },
+  { "start": 116.38, "end": 123.48, "label": "'We're just combining some rules now'" },
+  { "start": 124.0, "end": 141.52, "label": "Example 4: ln on the outside (chain rule), product rule inside; outer factor 1/(xe^(2x))" },
+  { "start": 141.79, "end": 168.0, "label": "Inside derivative by the product rule: 1 . e^(2x) + x . e^(2x) . 2" },
+  { "start": 169.47, "end": 193.4, "label": "One fraction, divide out e^(2x): (1 + 2x)/x" },
+  { "start": 194.2, "end": 234.36, "label": "Wrap-up: the only new thing is (ln x)' = 1/x as part of the chain rule; assess outside and inside" }
  ],
- "cuts": [],
+ "cuts": [
+  { "start": 0.0, "end": 0.8, "reason": "pre-roll", "confidence": "high", "detail": "Silence (-59 to -77 dB, one click at 0.55) before 'On' (onset 0.95). IN 0.80." },
+  { "start": 29.95, "end": 31.52, "reason": "false start", "confidence": "medium", "detail": "'We know that will first equal,' (30.35-31.45), then he restarts 'we know we're going to have to use the chain rule'. Edges: silence 29.85-30.30 after 'cubed.' (ends ~29.75); dip 31.45-31.55 (-58/-67 dB) before 'we' (31.60). Result: 'Our f prime of x will be the prime of ln 2x cubed. | We know we're going to have to use the chain rule, and that will be 1 over 2x cubed...'. Visual: he writes the '1/2' of 1/(2x^3) during the cut, so it appears at the join; he stays at the board, back to the camera." },
+  { "start": 71.12, "end": 74.22, "reason": "verbal stumble", "confidence": "medium", "detail": "'ln, not ln, ln,' (71.25-73.50) while he writes the ln in the substitution line. Edges: dip 71.10-71.15 (-72/-73 dB) after 'minus' (70.45-70.95); silence 73.55-74.25 before 'ln of 2x cubed' (onset 74.30). Result: '3 over x times x squared minus | ln of 2x cubed times 2x all over g squared.' Visual: '3/x . x^2 -' at 71.12, the 'ln' half-written at 74.22; he stays at the board. If the join looks rough, keep it and caption the words as said." },
+  { "start": 171.1, "end": 176.62, "reason": "aside + dead air", "confidence": "high", "detail": "Silence 171.0-172.56, the first 'e to the 2x' (171.7-173.6, restated after the cut) and the aside 'That does not look like a 2x. 2x.' (174.08-176.50) while he steps back to the line above and rewrites the messy exponent of '1 . e^(2x)'. Edges: 'get' ends 171.05 (silence from 171.0); dip 176.55-176.65 (-61 to -77 dB) before 'e to the 2x plus...' (onset 176.70). Result: 'Simplifying this a little further, we're going to get | e to the 2x plus 2x e to the 2x all over x e to the 2x.' Visual: at 171.10 the new line shows only '='; at 176.62 its 'e^(2x)' is written and the exponent above is redrawn. Small jump, maths readable." }
+ ],
+ "optional_cuts": [
+  { "start": 82.84, "end": 86.35, "reason": "board management", "confidence": "low", "detail": "'We're running out of space here, so I'm going to move him down here.' (82.97-85.85) while he draws the arrow. RECOMMEND KEEP: it explains the arrow on the board. Caption 'him' as '[it]'." }
+ ],
  "speedups": [],
  "examples": [
-  { "title": "Example 3: h(x) = ln(2x^3)/x^2", "start": 0.6, "end": 117.0, "problem_latex": "h(x) = \\frac{\\ln(2x^{3})}{x^{2}}", "final_answer_latex": "h'(x) = \\frac{3 - 2\\ln 2x^{3}}{x^{3}}", "method_steps": [], "board_errors": "None found.", "verified_against_board": true },
-  { "title": "Example 4: y = ln(x e^(2x))", "start": 117.0, "end": 199.0, "problem_latex": "y = \\ln(xe^{2x})", "final_answer_latex": "y' = \\frac{1 + 2x}{x}", "method_steps": [], "board_errors": "None found.", "verified_against_board": true }
+  {
+   "title": "Example 3: h(x) = ln(2x^3)/x^2 (quotient rule, chain rule for f')",
+   "start": 0.95,
+   "end": 123.48,
+   "problem_latex": "h(x) = \\frac{\\ln(2x^{3})}{x^{2}}",
+   "final_answer_latex": "h'(x) = \\frac{3 - 2\\ln(2x^{3})}{x^{3}}",
+   "method_steps": [
+    { "t": 0.95, "action": "'On to our third example here, we have h of x equals ln 2x cubed over x squared.' (pre-written)", "latex": "h(x) = \\frac{\\ln(2x^{3})}{x^{2}}" },
+    { "t": 6.17, "action": "'Here we have a fraction that follows our quotient rule, so we can have this as f and this represent g'. Draws a brace and 'f' beside the numerator and 'g' beside the denominator (about 9-13 s).", "latex": "f = \\ln(2x^{3}),\\quad g = x^{2}" },
+    { "t": 13.5, "action": "'and we know that f over g prime equals f prime g minus f g prime all over g squared.' Writes the rule to the right (about 14-21 s).", "latex": "\\left(\\frac{f}{g}\\right)' = \\frac{f'g - fg'}{g^{2}}" },
+    { "t": 21.25, "action": "'So we can get our f prime, our g prime, and then plug them in.' (plan: both derivatives first, then substitute)", "latex": "\\text{find } f'(x),\\ g'(x) \\text{ first}" },
+    { "t": 24.8, "action": "'Our f prime of x will be the prime of ln 2x cubed. [cut: We know that will first equal,] we know we're going to have to use the chain rule, and that will be 1 over 2x cubed times the inside derivative, which will be 6x squared.' Writes f'(x) = 1/(2x^3) . 6x^2 (about 26-43 s).", "latex": "f'(x) = \\frac{1}{2x^{3}}\\cdot 6x^{2}" },
+    { "t": 43.44, "action": "'Here we can simplify. There are [x] cubed here and x squared here. We can scratch this out and bring that to a 1, and then this 2 and 6 can become a 3. So we'll get 3 over x.' Strikes x^2, changes the 3 in x^3 to 1, strikes the 2 and turns 6 into 3; writes '= 3/x' (about 47-54 s).", "latex": "f'(x) = \\frac{3}{x}" },
+    { "t": 54.58, "action": "'For our g prime of x, that's just going to be x squared, and x squared['s derivative] is 2x. The derivative is 2x.' Writes g'(x) = 2x (about 56-60 s).", "latex": "g'(x) = 2x" },
+    { "t": 60.65, "action": "'Now we have f prime and g prime. We can plug them into our f over g prime. So here we would get 3 over x times x squared minus ln of 2x cubed times 2x all over g squared. g is x squared, so it's going to be x to the 4.' Writes the numerator, the bar and x^4 under h(x), then an '=' in front (about 66-83 s). Order: f'g first, minus f g'. Each product written as 'a . b'. No h'(x) on the left.", "latex": "h'(x) = \\frac{\\frac{3}{x}\\cdot x^{2} - \\ln(2x^{3})\\cdot 2x}{x^{4}}" },
+    { "t": 82.97, "action": "'We're running out of space here, so I'm going to move [it] down here.' Draws an arrow down to the right.", "latex": "\\searrow" },
+    { "t": 86.4, "action": "'We're going to multiply 3 over x times x squared. That gives us 3x. And then we're going to subtract that 2x ln of 2x cubed all over x to the power of 4.' (about 89-100 s; the constant-times-ln term is written 2x ln(2x^3), number and x first)", "latex": "= \\frac{3x - 2x\\ln(2x^{3})}{x^{4}}" },
+    { "t": 100.2, "action": "'Here we have an x and an x and an x that can factor out.' Strikes the x in 3x and in 2x and changes x^4 to x^3 (about 100-104 s).", "latex": "= \\frac{3 - 2\\ln(2x^{3})}{x^{3}}" },
+    { "t": 103.95, "action": "'So that will give us 3 minus 2 ln of 2x cubed all over x to the power of 3 as our answer.' Writes the last line (about 104-116 s; closing bracket of ln(2x^3 missing) and underlines it.", "latex": "h'(x) = \\frac{3 - 2\\ln(2x^{3})}{x^{3}}" },
+    { "t": 116.38, "action": "'Again, it's pretty easy. We're just combining some rules now. But because we know how to [use] all these tools, it's pretty easy to get our answers for the derivative.'", "latex": "" }
+   ],
+   "board_errors": "Answer correct (SymPy, every line). BOARD SLIPS: (1) the substitution line starts with '=' directly under 'h(x) = ln(2x^3)/x^2', with no h'(x) on the left, from about 82.5 s to the end: correction callout 'h'(x) =' (or a key-step callout with the typeset line); (2) the final line '3 - 2 ln(2x^3' has no closing bracket (from about 108 s): key-step callout with the typeset answer (3 - 2 ln(2x^3))/x^3. Board handwriting: g'(x) looks like 'y'(x)'; the f/g labels look like '3f', '3g' (they are braces).",
+   "verified_against_board": true
+  },
+  {
+   "title": "Example 4: y = ln(x e^(2x)) (chain rule with the product rule inside)",
+   "start": 124.0,
+   "end": 193.4,
+   "problem_latex": "y = \\ln(xe^{2x})",
+   "final_answer_latex": "y' = \\frac{1 + 2x}{x}",
+   "method_steps": [
+    { "t": 124.0, "action": "'The last one here, we have a ln on the outside. And then, so that's going to be a chain rule. And then inside, we have a product rule.' (pre-written) He first decides what is outside and what is inside.", "latex": "y = \\ln(xe^{2x})" },
+    { "t": 131.7, "action": "'So to begin, ... we're going to take the derivative of just the ln with respect to x times e to the 2x. So that's going to give us 1 over x e to the 2x.' Writes '= 1/(xe^(2x))' under y (about 135-142 s); no y' on the left.", "latex": "= \\frac{1}{xe^{2x}}" },
+    { "t": 141.79, "action": "'Then we're going to multiply the inside with a product rule.' Writes '. (' (about 143-144 s).", "latex": "= \\frac{1}{xe^{2x}}\\cdot\\left(\\ \\right)" },
+    { "t": 144.3, "action": "'Product rule tells us that we have to do the first prime multiplied by the second function [plus, he says 'times'] the first function multiplied by the second prime.' Points at x and e^(2x) in the original function (about 148 s).", "latex": "(fg)' = f'g + fg'" },
+    { "t": 152.38, "action": "'When we're taking x prime, x's derivative is 1, so that's 1 times e to the 2x.' Writes '1 . e^(2x)' (about 157-160 s).", "latex": "1\\cdot e^{2x}" },
+    { "t": 159.06, "action": "'And then we're adding x times the derivative of e to the 2x, which is e to the 2x times 2.' Writes '+ xe^(2x) . 2)' (about 160-168 s). Uses the e lesson's (e^(2x))' = e^(2x) . 2 without comment.", "latex": "= \\frac{1}{xe^{2x}}\\cdot\\left(1\\cdot e^{2x} + xe^{2x}\\cdot 2\\right)" },
+    { "t": 169.47, "action": "'Simplifying this a little further, we're going to get [cut: e to the 2x. That does not look like a 2x. 2x.] e to the 2x plus 2x e to the 2x all over x e to the 2x.' Multiplies the bracket over the denominator as one fraction, tidying 1 . e^(2x) to e^(2x) and xe^(2x) . 2 to 2xe^(2x) (about 172-184 s).", "latex": "= \\frac{e^{2x} + 2xe^{2x}}{xe^{2x}}" },
+    { "t": 184.0, "action": "'We can divide [out] e to the 2x in each of these terms. We will get 1 plus 2x over x as our final answer.' Writes '= (1 + 2x)/x' and underlines it (about 187-193 s); the e^(2x) are not struck on the board.", "latex": "= \\frac{1 + 2x}{x}" }
+   ],
+   "board_errors": "Answer correct (SymPy, every line). BOARD SLIP: the first derivative line starts with '=' under 'y = ln(xe^(2x))', with no y' (or dy/dx) on the left, from about 136 s: correction callout. The exponent in '1 . e^(2x)' was first written messily (about 158 s) and redrawn at 174.5-176.5 s ('That does not look like a 2x'), so the final board is fine.",
+   "verified_against_board": true
+  }
  ],
- "concepts": [ { "t": 209.0, "idea": "d/dx ln x = 1/x, used as part of the chain rule." } ],
+ "verbal_slips": [
+  { "start": 44.6, "end": 46.3, "said": "'There are 3x cubed here and x squared here'", "fix": "Both Whisper models hear '3x cubed'; the board term is 2x^3 and he means its x^3 (he cancels x^2 against x^3). Caption '[x] cubed'. The lesson adds a correction callout (final 159.8-166.8) because the cancellation is hard to read." },
+  { "start": 55.72, "end": 59.0, "said": "'that's just going to be x squared and x squared is 2x'", "fix": "Means g is x squared and its derivative is 2x; he says 'The derivative is 2x' straight after. Caption '[the derivative of] x squared is 2x', plus a correction callout 'He means g = x^2, so g'(x) = 2x' (final 171.1-176.3; the board shows g'(x) = 2x from about 173.5)." },
+  { "start": 70.45, "end": 74.25, "said": "'minus ln, not ln, ln, ln of 2x cubed'", "fix": "Stumble while writing ln; cut 71.12-74.22 (or caption as said)." },
+  { "start": 85.0, "end": 85.3, "said": "'move him down here'", "fix": "Caption '[it]'." },
+  { "start": 119.0, "end": 120.5, "said": "'because we know how to have all these tools'", "fix": "Caption '[use]' for 'have'; harmless." },
+  { "start": 148.86, "end": 149.7, "said": "'the first prime multiplied by the second function TIMES the first function multiplied by the second prime'", "fix": "Product rule is first' x second PLUS first x second'. Correction callout ('plus', not 'times'); the board correctly shows '+'." },
+  { "start": 174.08, "end": 176.5, "said": "'That does not look like a 2x. 2x.'", "fix": "Aside about his handwriting; cut 171.10-176.62." },
+  { "start": 184.2, "end": 184.7, "said": "'We can divide at e to the 2x'", "fix": "Caption 'divide [out] e to the 2x'." },
+  { "start": 211.95, "end": 213.3, "said": "'the ln x equals 1 over x'", "fix": "Means the DERIVATIVE of ln x is 1/x. Correction callout: 'The derivative of ln x is 1/x.' Caption 'the [derivative of] ln x'." },
+  { "start": 213.36, "end": 215.3, "said": "'so for and so it's if it's involved in a question'", "fix": "Stumble, harmless; caption 'so if it's involved in a question'." },
+  { "start": 225.0, "end": 225.7, "said": "'we still did have that chain rule' (turbo) / 'didn't' (large-v3)", "fix": "Context says 'did' (Example 3 used the chain rule for f'). Caption 'did'." }
+ ],
+ "board_slips": [
+  { "start": 82.5, "end": 234.7, "line": "Example 3 '= (3/x . x^2 - ln(2x^3) . 2x)/x^4' written under h(x) with no h'(x)", "fix": "Callout 'h'(x) =' while Example 3's substitution is on screen (about 82-115 s)." },
+  { "start": 108.0, "end": 234.7, "line": "Example 3 final '= (3 - 2 ln(2x^3)/x^3', closing bracket missing", "fix": "Key-step callout with the typeset answer (3 - 2 ln(2x^3))/x^3 at about 104-123 s." },
+  { "start": 136.0, "end": 234.7, "line": "Example 4 '= 1/(xe^(2x)) . (...)' written under y = ln(xe^(2x)) with no y'", "fix": "Callout 'y' =' (or dy/dx) while Example 4 is worked (about 136-193 s)." }
+ ],
+ "blocks_board": [
+  "0-8 s: he stands at the left edge in front of 'y = ln x' while introducing Example 3; Examples 1-2 visible.",
+  "9-114 s: writing Example 3 at the top right; his head and arm cover the line he is writing (e.g. the formula at 15-21 s, f'(x) at 33-53 s, the arrow and lower lines at 85-112 s). Example 3 is fully visible at about 115.5-118 s, and again from 186 s except when he stands at the right edge (196-212 s covers the lower right of '3 - 2 ln(2x^3').",
+  "124-185 s: writing Example 4; his body covers the line being written. Example 4 fully visible at about 186-212 s.",
+  "213-234.7 s: wrap-up: he stands centre-right and points (Ex4 at 217 s, Ex1 at 219.5 s, Ex2 at 221 s, Ex4 at 222.3 s, Ex3 at 223.6-226 s); at the sign-off (231-234.7 s) he stands in front of Example 4."
+ ],
+ "concepts": [
+  { "t": 6.17, "idea": "A fraction means the quotient rule: label the top f and the bottom g." },
+  { "t": 13.5, "idea": "(f/g)' = (f'g - fg')/g^2, written out before using it." },
+  { "t": 21.25, "idea": "Find f' and g' first, then plug them in." },
+  { "t": 31.6, "idea": "f = ln(2x^3) needs the chain rule: 1 over the inside times the inside's derivative, 1/(2x^3) . 6x^2." },
+  { "t": 43.44, "idea": "Simplify the chain-rule result before substituting: 6x^2/(2x^3) = 3/x (cancel the powers of x, divide the numbers)." },
+  { "t": 60.65, "idea": "Substitute in the order f'g - fg', over g squared; g^2 = (x^2)^2 = x^4." },
+  { "t": 86.4, "idea": "Multiply out the numerator (3/x . x^2 = 3x), keep ln(2x^3) whole, then cancel a common x from every term and the denominator." },
+  { "t": 124.0, "idea": "Assess the function: ln on the outside means the chain rule; a product inside means the product rule for the inside's derivative." },
+  { "t": 131.7, "idea": "Outer factor: 1 over the whole inside, 1/(xe^(2x))." },
+  { "t": 144.3, "idea": "Product rule: first' . second + first . second'. (x)' = 1 and (e^(2x))' = e^(2x) . 2." },
+  { "t": 169.47, "idea": "Write it as one fraction, then divide the common factor e^(2x) out of every term: (1 + 2x)/x." },
+  { "t": 208.0, "idea": "The only new fact in this lesson is (ln x)' = 1/x; when ln appears it becomes part of the chain rule." },
+  { "t": 223.4, "idea": "Sometimes the chain rule is an intermediate step (finding f' inside the quotient rule), not the last step." },
+  { "t": 229.4, "idea": "Always assess what's on the outside and what's on the inside, and go from there." }
+ ],
  "references_to_missing_content": [
-  "0.6 s 'On to our third example': Examples 1-2 and the rule explanation are not in the Drive.",
-  "The e^x lesson the a^x and log videos refer to ('similar to what e was', 'pretty similar to our exponent e to the x case', 'just like how when we had e to the x')."
+  "0.95 s 'On to our third example': Examples 1-2 are in IMG_7725_221MB (now ingested).",
+  "159.06 s: (e^(2x))' = e^(2x) . 2 comes from The Number e (IMG_7724_*), which ships with this lesson, before it."
  ],
  "reshoot_notes": [
-  "Ask the teacher whether IMG_7724 (recorded between 12:43 and 14:31 on Nov 5) is still on his phone: it is probably the first half of this lesson.",
-  "Otherwise record: (1) the e^x lesson: greeting, why (e^x)' = e^x, and e^(g(x)) by the chain rule with 2 examples; (2) the ln lesson's first half: greeting, (ln x)' = 1/x and ln(g(x)) = g'/g, and Examples 1-2 (y = ln 8x and f(x) = ln(5x^3 + 3x + 1), already on the board). Examples 3-4 in this clip can then be appended as they are."
+  "Optional: write h'(x) = and y' = on the left of the first derivative lines of Examples 3 and 4, and close the bracket in the final ln(2x^3).",
+  "Optional (class-test gaps, not in any video): the proof of d/dx ln x = 1/x by implicit differentiation, and simplifying with log laws before differentiating (e.g. ln((x+3)/x^3))."
  ],
- "chapter_marks": [],
- "best_poster_t": 230.0
+ "chapter_marks": [
+  { "t": 0.95, "title": "Example 3: h(x) = ln(2x^3)/x^2" },
+  { "t": 124.0, "title": "Example 4: y = ln(xe^(2x))" },
+  { "t": 194.2, "title": "Recap" }
+ ],
+ "best_poster_t": 200.0
 }

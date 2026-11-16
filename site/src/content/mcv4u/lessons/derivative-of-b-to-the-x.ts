@@ -8,8 +8,8 @@ import { B_TO_THE_X_SKILL_IDS as S } from '../skills/derivative-of-b-to-the-x'
  * There is no lesson quiz (owner decision): practice, then the unit test and the course exam.
  *
  * The id keeps the planned "b-to-the-x" slug (progress key); the video and the title use his letter, a.
- * He builds on an e^x lesson and an ln lesson that are not on the site (their footage is incomplete):
- * the notes quote what he assumes instead of teaching it.
+ * He builds on The Number e and The Natural Logarithm (the two lessons before it in Unit 3): the notes
+ * quote what he assumes instead of teaching it again.
  *
  * Callout times are FINAL-video seconds (source times mapped through
  * media/edl/derivative-of-a-to-the-x.render.json) and were checked against frame grabs of the render.
@@ -48,7 +48,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'ax-rule-remember',
     kind: 'remember',
-    md: "He builds on the $e^{x}$ lesson, which isn't on the site yet. His board shows it: $y = e^{x}$ gives $y' = e^{x}$. For $a^{x}$, add the factor $\\ln a$.",
+    md: "He builds on The Number e. His board shows it: $y = e^{x}$ gives $y' = e^{x}$. For $a^{x}$, add the factor $\\ln a$.",
   },
   {
     id: 'ax-rule-check',
@@ -200,7 +200,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'ax-ex4-remember',
     kind: 'remember',
-    md: 'The middle fraction uses the derivative of $\\ln$ from an earlier lesson (not on the site yet): $\\frac{d(\\ln 2x^{3})}{d(2x^{3})} = \\frac{1}{2x^{3}}$.',
+    md: 'The middle fraction uses the derivative of $\\ln$ from The Natural Logarithm: $\\frac{d(\\ln 2x^{3})}{d(2x^{3})} = \\frac{1}{2x^{3}}$.',
   },
   {
     id: 'ax-ex4-ponder',
@@ -282,7 +282,7 @@ export const derivativeOfBToTheX: Lesson = {
     '**A power that is a function of $x$:** Leibniz notation, our chain rule: $\\frac{dy}{dx} = \\frac{d(a^{g})}{d(g)}\\cdot\\frac{d(g)}{dx} = a^{g}\\cdot\\ln a\\cdot g\'$. A constant in the power goes to $0$. Then keep $\\ln a$ in front, with brackets: $\\ln 3\\left(3^{2x^{2}-7}\\right)(4x)$.',
     "**Products:** the product rule, first′ · second + first · second′, then (if you want) factor out what both terms share: $x\\cdot 2^{x}(2 + x\\ln 2)$.",
     '**Many layers:** one Leibniz fraction per layer (a triple chain rule), multiply them together, and reduce.',
-    "**What he assumes** (from the $e^{x}$ and $\\ln$ lessons, not on the site yet): for $e^{x}$ the derivative is $e^{x}$ (his board: $y = e^{x}$, $y' = e^{x}$; \"it's very close, similar to what e was\"), and in Example 4, $\\frac{d(\\ln 2x^{3})}{d(2x^{3})} = \\frac{1}{2x^{3}}$, \"because that's what happened when we take the derivative of ln\".",
+    "**What he assumes** (from The Number e and The Natural Logarithm): for $e^{x}$ the derivative is $e^{x}$ (his board: $y = e^{x}$, $y' = e^{x}$; \"it's very close, similar to what e was\"), and in Example 4, $\\frac{d(\\ln 2x^{3})}{d(2x^{3})} = \\frac{1}{2x^{3}}$, \"because that's what happened when we take the derivative of ln\".",
     '*From us (not in the video):* $\\ln a$ is the natural log (log base $e$); a plain $\\log$ on a test means base 10. Tests usually want the constant factor first, e.g. $(4\\ln 9)\\left(9^{4x+3}\\right)$. Any equivalent answer is marked correct here; type $\\ln 3$ as $\\ln(3)$.',
   ].join('\n\n'),
   skills: [S.rule, S.chain, S.product, S.tripleChain, S.errorAnalysis],

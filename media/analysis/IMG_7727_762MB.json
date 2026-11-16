@@ -29,7 +29,7 @@
  ],
  "concepts": [
   { "t": 5.14, "idea": "y = log_a b -> y' = 1/(b ln a) . b': one over the inside times ln of the base, times the inside's derivative." },
-  { "t": 13.22, "idea": "Same as the ln rule, plus the factor ln a (the ln lesson is not on the site yet)." },
+  { "t": 13.22, "idea": "Same as the ln rule, plus the factor ln a (the ln rule is taught in The Natural Logarithm, earlier in Unit 3)." },
   { "t": 44.2, "idea": "log_a(kx): the k's cancel, leaving 1/(x ln a)." },
   { "t": 106.3, "idea": "Put the inside's derivative on top: g'/(g ln a)." },
   { "t": 193.16, "idea": "Change of base: log_a b = log_c b / log_c a; ln is log base e, so log_5 x = ln x / ln 5." },
@@ -37,10 +37,10 @@
   { "t": 345.78, "idea": "d(e^u)/du = e^u, used as known ('always just going to be e to the x to the 5')." }
  ],
  "references_to_missing_content": [
-  "13.22-17.28 s 'the exact same as when we were taking the derivatives of ln' (the ln lesson is not on the site).",
-  "22.66-26.70 s 'just like how when we had e to the x, the derivative was e to the x' (the e^x lesson is not on the site).",
-  "345.78-353.26 s the derivative of e^(x^5) is 'always just going to be' e^(x^5) (assumed from the e^x lesson).",
-  "376.58-388.26 s 'because we did already the ln ... we already did this once in a previous video' (the ln lesson; the a^x lesson is on the site)."
+  "13.22-17.28 s 'the exact same as when we were taking the derivatives of ln' (The Natural Logarithm, earlier in Unit 3).",
+  "22.66-26.70 s 'just like how when we had e to the x, the derivative was e to the x' (The Number e, earlier in Unit 3).",
+  "345.78-353.26 s the derivative of e^(x^5) is 'always just going to be' e^(x^5) (assumed from The Number e).",
+  "376.58-388.26 s 'because we did already the ln ... we already did this once in a previous video' (The Natural Logarithm and the a^x lesson, both earlier in Unit 3)."
  ],
  "reshoot_notes": [
   "Read Example 1's function aloud ('y equals log base 4 of 5x'); right now it is only on the board.",

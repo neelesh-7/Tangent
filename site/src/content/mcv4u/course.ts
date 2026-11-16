@@ -11,6 +11,8 @@ import { relatedRatesCartesian } from './lessons/related-rates-cartesian'
 import { relatedRatesCones } from './lessons/related-rates-similar-triangles'
 import { derivativeOfBToTheX } from './lessons/derivative-of-b-to-the-x'
 import { derivativeOfLogB } from './lessons/derivative-of-log-b'
+import { naturalLogarithm } from './lessons/natural-logarithm'
+import { theNumberE } from './lessons/the-number-e'
 
 /**
  * Ontario MCV4U — Calculus and Vectors (Grade 12, university prep).
@@ -84,10 +86,10 @@ const units: Unit[] = [
     test: { targetMinutes: 30 },
     number: 3,
     title: 'Derivatives of Exponential & Logarithmic Functions',
-    summary: 'Derivatives of aˣ and logₐ x, with the chain rule in Leibniz notation, the product rule and change of base.',
+    summary: 'Derivatives of eˣ, ln x, aˣ and logₐ x, with the chain rule in Leibniz notation, the product and quotient rules and change of base.',
     lessons: [
-      soon('3', 'the-number-e', 'The Number e', 'See why eˣ is its own derivative and differentiate e^{g(x)} with the chain rule.'),
-      soon('3', 'natural-logarithm', 'The Natural Logarithm and Its Derivative', 'Define ln x as the inverse of eˣ, show d/dx ln x = 1/x, and simplify with log laws first.', { extension: true }),
+      theNumberE,
+      naturalLogarithm,
       derivativeOfBToTheX,
       derivativeOfLogB,
       soon('3', 'exponential-logarithmic-recap', 'Exponential & Logarithmic Derivatives: Recap', 'Compare routes with and without log laws and practise the test’s application questions.', { extension: true }),

@@ -1,0 +1,96 @@
+{
+ "clip_id": "IMG_7724_289MB",
+ "lesson": "the-number-e",
+ "summary": "153.4 s (Drive 'IMG_7724(2).mov'), part 1 of The Number e: the rule and Examples 1-3. The board is pre-written: 'y = e^x', 'y' = e^x' on the left, and the five example functions 'y = e^(8x)', 'y = e^(3x^2+7x)', 'y = xe^(2x), find y''' (top row) and 'y = e^(x^2)', 'y = x^2 e^(-x)' (middle row). RULE (1.2-10.4 s), stated, not derived: 'As we all know, when you have y equals e to the x, the derivative is itself. And we're going to use this property to answer all of our examples.' CHAIN RULE (10.9-47.7 s): 'almost every single time you're taking a derivative of e to some variable, you're going to have to use the chain rule', because e^(8x) 'falls under f of g of x' with f(x) = e^x and g(x) = 8x (written as a side note under y = e^(8x): 'f(g(x)) -> f(x) = e^x, g(x) = 8x'), 'always going to be in that composite form'; he underlines the e and says you take 'the power of e and then the power of what's inside' (he means the derivative of the e part, then the derivative of the inside). EXAMPLE 1 in Leibniz notation (48.1-87.3 s): he erases the side note (52.5-55 s) and writes y' = d(e^(8x))/d 8x . d 8x/dx = e^(8x) . 8 = 8e^(8x) ('Super easy'). EXAMPLE 2 with the composition form (87.8-116.5 s): 'this time just with the f of g of x equals f prime of g of x times g prime of x' (written on the lower left as 'f(g(x)) / = f'(g(x)) . g'(x)', no prime on the left side), 'copy that down' and 'multiply it by the derivative of what's inside': y = e^(x^2) . 2x = 2xe^(x^2). He SAYS '2x e to the 2x' (114.8-116.5 s; both Whisper turbo and large-v3 hear it), the board is right. EXAMPLE 3 in Leibniz notation (117.4-153.0 s): y = d(e^(3x^2+7x))/d(3x^2+7x) . d(3x^2+7x)/dx = e^(3x^2+7x) . 6x+7, then 'If you want, you can put this in front, but it's the same answer.' All answers verified with SymPy (check_e.py, every board line). Board slips (none fixed on camera): the Ex2 line and the Ex3 Leibniz line start 'y =' with no prime; Ex3's last line has no brackets on 6x+7; the side rule note has no prime on the left. No cuts inside the teaching: every pause (max 1.7 s) is writing time. Only the pre-roll gesture (0.25-0.95 s, his hands-on-head move with its sound) and 0.3 s of post-roll go. He never leaves the frame but blocks each line while writing it (he writes with his body in front of the board). PIPELINE NOTE: the pre-made frames/sheets are offset by +2.5 s (verified by pixel difference: frames/t00050.jpg matches an accurate seek at 52.5 s, not 50 s); every visual time here is from accurate ffmpeg seeks. A large-v3 Whisper pass (scratchpad build-e/IMG_7724_289MB.v3.txt) was used as a second opinion on every verbal slip.",
+ "board_at_start": "Left: 'y = e^x', 'y' = e^x' (large). Top row, left to right: 'y = e^(8x)', 'y = e^(3x^2+7x)', 'y = xe^(2x), find y''' (small handwriting 'find y''' at the far right). Middle row: 'y = e^(x^2)' (below Ex1) and 'y = x^2 e^(-x)' (below Ex3). The rest is blank.",
+ "board_at_end": "Left: 'y = e^x', 'y' = e^x'; lower left the rule note 'f(g(x))' over '= f'(g(x)) . g'(x)'. Ex1 column: 'y = e^(8x)' (e underlined), 'y' = d(e^(8x))/d 8x . d 8x/dx' (both denominators written 'd 8x', the first one looks like 'd.8x'), '= e^(8x) . 8', '= 8e^(8x)'; then 'y = e^(x^2)', 'y = e^(x^2) . 2x', '= 2xe^(x^2)'. Ex3 column: 'y = e^(3x^2+7x)', 'y = d(e^(3x^2+7x))/d(3x^2+7x) . d(3x^2+7x)/dx', '= e^(3x^2+7x) . 6x+7'. 'y = x^2 e^(-x)' and 'y = xe^(2x), find y''' untouched. At 153 s he stands in front of the Ex1/Ex2 column; Ex1 and Ex2 are fully visible at about 117.6 s, Ex3 from about 149.6 s.",
+ "teaching_segments": [
+  { "start": 1.23, "end": 10.35, "label": "The rule, stated not derived: 'when you have y equals e to the x, the derivative is itself'; board y = e^x, y' = e^x" },
+  { "start": 10.85, "end": 47.69, "label": "e to a function always needs the chain rule: e^(8x) is f(g(x)) with f(x) = e^x and g(x) = 8x (side note), 'always going to be in that composite form'" },
+  { "start": 48.14, "end": 87.34, "label": "Example 1 in Leibniz notation: y' = d(e^(8x))/d(8x) . d(8x)/dx = e^(8x) . 8 = 8e^(8x)" },
+  { "start": 87.82, "end": 116.47, "label": "Example 2 with f'(g(x)) . g'(x): copy e^(x^2) down, multiply by the derivative of what's inside: e^(x^2) . 2x = 2xe^(x^2) (says '2x e to the 2x')" },
+  { "start": 117.39, "end": 152.95, "label": "Example 3 in Leibniz notation: e^(3x^2+7x) . (6x+7); 'you can put this in front, but it's the same answer'" }
+ ],
+ "cuts": [
+  { "start": 0.0, "end": 1.1, "reason": "pre-roll", "confidence": "high", "detail": "His hands-on-head gesture with its sound effect (0.25-0.95 s, up to -30 dB). IN 1.10 is in silence (-78 dB from 1.00 to 1.20); 'As' starts at 1.23 (audio 1.25). At 1.10 he stands still in the centre." },
+  { "start": 153.1, "end": 153.39, "reason": "post-roll", "confidence": "high", "detail": "After 'It won't do anything.' ('anything' ends about 153.05; -79 dB from 153.10 to the end of file 153.39). The next clip (IMG_7724_464MB) carries on from the same board with 'On to our next example' at its first frame, so this join is clean: same board, he is in front of the left-centre at the end of this clip and at x about 600 px at the start of the next." }
+ ],
+ "speedups": [],
+ "examples": [
+  {
+   "title": "Example 1: y = e^(8x)",
+   "start": 21.45,
+   "end": 87.34,
+   "problem_latex": "y = e^{8x}",
+   "final_answer_latex": "y' = 8e^{8x}",
+   "method_steps": [
+    { "t": 21.45, "action": "'because here for example when y equals e to the 8x [Whisper: 'e x to the 8'] this just falls under f of g of x, where f of x is equal to e to the x and g of x is equal to 8x'. He writes the side note under y = e^(8x) (writing 27.9-38.3 s).", "latex": "f(g(x)) \\rightarrow f(x) = e^{x},\\quad g(x) = 8x" },
+    { "t": 38.27, "action": "'right, because it's always going to be in that composite form. So what you're always going to have to do is end up taking the power of e and then the power of what's inside' (he underlines the e at about 45-47 s; 'power' here means the derivative: the e part stays itself, then times the derivative of the inside).", "latex": "" },
+    { "t": 48.14, "action": "'It's pretty easy to visualize with Leibniz notation. So if instead we just went here,' (he erases the side note 52.5-55 s) 'y prime equals d e to the 8x over d [of] 8x, times d of 8x over d of x' (writes 56.2-69.6 s).", "latex": "y' = \\frac{d(e^{8x})}{d(8x)}\\cdot\\frac{d(8x)}{dx}" },
+    { "t": 69.72, "action": "'you can really easily see that all that's happening is because here we're deriving with respect to what's inside, it's going to become e to the 8x again. And we're going to multiply 8 because 8 times x, when you take the power rule of x, it's just going to be 8.' (writes '= e^(8x) . 8' about 71-80 s)", "latex": "= e^{8x}\\cdot 8" },
+    { "t": 83.4, "action": "'So it just equals 8e to the 8x. Super easy.' (writes 83.5-86.5 s; the coefficient goes in front)", "latex": "= 8e^{8x}" }
+   ],
+   "board_errors": "None in the maths. Notation: both denominators are written 'd 8x' without brackets (the first one looks like 'd.8x'); typeset as d(8x). Verbal: 'y equals e x to the 8' (24.39-26.19, both Whisper models) for e^(8x); 'f of x is equal to e x ... g of x is equal to a x' (31.23-38.27; Whisper for 'e to the x' and '8x', the board is right); 'taking the power of e and then the power of what's inside' (43.93-47.69) means the derivative of the outside then of the inside; in the Leibniz line the denominator is heard as 'd to the 8x' (turbo) or 'd to the e to the 8x' (large-v3) at 61.0-63.7 s, the board has d 8x: caption it [d of 8x].",
+   "verified_against_board": true
+  },
+  {
+   "title": "Example 2: y = e^(x^2)",
+   "start": 87.82,
+   "end": 117.0,
+   "problem_latex": "y = e^{x^{2}}",
+   "final_answer_latex": "y' = 2xe^{x^{2}}",
+   "method_steps": [
+    { "t": 87.82, "action": "'Here, same thing. If we want, we can do it this time just with the f of g of x equals f prime of g of x times g prime of x.' He writes 'y =' (90.5-93.5 s, no prime) and then the rule on the lower left (96-104 s) as 'f(g(x))' over '= f'(g(x)) . g'(x)' (no prime on the left side).", "latex": "[f(g(x))]' = f'(g(x))\\cdot g'(x)" },
+    { "t": 102.95, "action": "'So here, what that would be is you would have e of [to the] x squared. We're just going to copy that down. We're going to multiply it by the derivative of what's inside. The derivative of x squared is just 2x' (writes 'e^(x^2) . 2x' 104.7-114 s; the line starts 'y =' on the board).", "latex": "y' = e^{x^{2}}\\cdot 2x" },
+    { "t": 113.83, "action": "'so you're going to be left with 2x e to the 2x [should be: 2x e to the x squared]' (writes '= 2xe^(x^2)' 114.5-117 s; the board is right).", "latex": "= 2xe^{x^{2}}" }
+   ],
+   "board_errors": "BOARD SLIP 1 (not fixed): the derivative line is written 'y = e^(x^2) . 2x' (no prime), on the board from 90.5 s to the end of both clips; correction callout 'This line is y′, not y'. BOARD SLIP 2 (not fixed): the rule note on the lower left reads 'f(g(x)) = f'(g(x)) . g'(x)' with no prime on the left (96-104 s, on the board to the end); he also says 'the f of g of x equals f prime of g of x times g prime of x' (93.84-102.51); correction callout '[f(g(x))]′ = f′(g(x)) · g′(x)'. VERBAL SLIP (key): 'you're going to be left with 2xe to the 2x' (114.81-116.47; turbo and large-v3 both hear it) for 2xe^(x^2); the board has 2xe^(x^2); correction callout '2x e to the x squared: 2xe^{x^2}' (the exponent stays x^2). Caption fix: 'e of x squared' (104.71-106.11) is e to the x squared.",
+   "verified_against_board": true
+  },
+  {
+   "title": "Example 3: y = e^(3x^2+7x)",
+   "start": 117.39,
+   "end": 152.95,
+   "problem_latex": "y = e^{3x^{2}+7x}",
+   "final_answer_latex": "y' = e^{3x^{2}+7x}(6x+7)",
+   "method_steps": [
+    { "t": 117.39, "action": "'Here, let's use Leibniz [Whisper: Lyme's] again. We would do y equals d of e to the 3x squared plus 7x, all over d [of] the 3x squared plus 7x. And I'm multiplying this by d of the 3x squared plus 7x all over dx.' (writes 122.5-138 s; the line starts 'y =' with no prime)", "latex": "y' = \\frac{d(e^{3x^{2}+7x})}{d(3x^{2}+7x)}\\cdot\\frac{d(3x^{2}+7x)}{dx}" },
+    { "t": 139.07, "action": "'Again, this just gives us the exact same number [the same pattern]: e to the 3x squared plus 7x times 6x plus 7.' (writes '= e^(3x^2+7x) . 6x+7' 140-148.4 s, no brackets)", "latex": "= e^{3x^{2}+7x}\\cdot(6x+7)" },
+    { "t": 149.55, "action": "'If you want, you can put this in front, but it's the same answer. It won't do anything.' (the inside's derivative may go in front; nothing written)", "latex": "= (6x+7)e^{3x^{2}+7x}" }
+   ],
+   "board_errors": "BOARD SLIP 3 (not fixed): the Leibniz line starts 'y =' with no prime (written 122.5-124 s, on the board to the end); he also says 'y equals' (122.13-123.17). Correction callout 'This line is y′ (or dy/dx), not y'. BOARD SLIP 4 (not fixed): the last line is '= e^(3x^2+7x) . 6x+7' with no brackets (written 146-148.4 s), which reads as e^(3x^2+7x)·6x + 7; correction callout 'Brackets on the inside's derivative: y′ = e^{3x^2+7x}(6x + 7)', like the chain-rule lesson's bracket fix. Verbal: 'this just gives us the exact same number' (139.73-141.81) means the same pattern (e to the same power times the inside's derivative), not the same number.",
+   "verified_against_board": true
+  }
+ ],
+ "concepts": [
+  { "t": 1.23, "idea": "y = e^x gives y' = e^x: 'the derivative is itself'. Stated as known ('As we all know'), not derived or shown with slopes." },
+  { "t": 10.85, "idea": "'Almost every single time you're taking a derivative of e to some variable, you're going to have to use the chain rule.'" },
+  { "t": 21.45, "idea": "e to a function is a composite: e^(8x) = f(g(x)) with outer f(x) = e^x and inner g(x) = 8x ('always going to be in that composite form')." },
+  { "t": 41.41, "idea": "Take the derivative of the e part (it stays e to the same power) and then multiply by the derivative of what's inside (he says 'the power of e and then the power of what's inside')." },
+  { "t": 48.14, "idea": "Leibniz layout: y' = d(e^(g))/d(g) . d(g)/dx. Differentiating 'with respect to what's inside' leaves e^(g) unchanged; the second fraction is the inside's derivative." },
+  { "t": 76.78, "idea": "The inside's derivative uses the power rule: 8x gives 8, x^2 gives 2x, 3x^2+7x gives 6x+7." },
+  { "t": 83.4, "idea": "Write a number or monomial factor in front: e^(8x) . 8 = 8e^(8x); e^(x^2) . 2x = 2xe^(x^2)." },
+  { "t": 87.82, "idea": "The same question can be done with the composition form [f(g(x))]' = f'(g(x)) . g'(x): copy e^(g) down, multiply by g'." },
+  { "t": 139.07, "idea": "Every e^(g(x)) question follows the same pattern: e^(g(x)) times g'(x)." },
+  { "t": 149.55, "idea": "e^(g)(g') and (g')e^(g) are the same answer: the inside's derivative can go in front ('it won't do anything')." }
+ ],
+ "references_to_missing_content": [
+  "1.23-6.77 s 'As we all know, when you have y equals e to the x, the derivative is itself' treats the rule as already known. There is no explanation of why in any clip (the a^x video plugs a separate 'e explanation video' that is not in the Drive). Kept: it is the rule statement."
+ ],
+ "reshoot_notes": [
+  "Write y' (or dy/dx) at the start of the Ex2 and Ex3 derivative lines: both read 'y =' for the whole video (correction callouts cover them).",
+  "Write the rule note as [f(g(x))]' = f'(g(x)) . g'(x): the left side has no prime (callout).",
+  "Put brackets on the inside's derivative: e^(3x^2+7x)(6x+7), not '. 6x+7' (callout).",
+  "Read the Ex2 answer as '2x e to the x squared' (he says '2x e to the 2x' at 114.8-116.5 s; callout).",
+  "Optional: a 20-30 s explanation of why e^x is its own derivative (the class notes show it from a table of slopes: f(0) = f'(0) = 1, f(1) = f'(1) = 2.718, ...). The rule is only stated here.",
+  "Step aside after each line: his body covers every line while he writes it."
+ ],
+ "chapter_marks": [
+  { "t": 1.1, "title": "The rule: y = e^x gives y' = e^x" },
+  { "t": 10.85, "title": "e to a function needs the chain rule" },
+  { "t": 48.14, "title": "Example 1: y = e^(8x) in Leibniz notation" },
+  { "t": 87.82, "title": "Example 2: y = e^(x^2) with f'(g(x)) . g'(x)" },
+  { "t": 117.39, "title": "Example 3: y = e^(3x^2 + 7x) in Leibniz notation" }
+ ],
+ "best_poster_t": 117.6
+}

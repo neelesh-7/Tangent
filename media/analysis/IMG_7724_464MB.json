@@ -1,0 +1,104 @@
+{
+ "clip_id": "IMG_7724_464MB",
+ "lesson": "the-number-e",
+ "summary": "246.4 s (Drive 'IMG_7724.mov'), part 2 of The Number e: Examples 4-5 and the sign-off. It continues from the same board as IMG_7724_289MB ('On to our next example' at the first frame). EXAMPLE 4 (0.0-102.5 s): y = x^2 e^(-x), 'now we have to do the product rule as well, because both of these terms have x's in them'; he states the product rule as 'f prime times g of x times [plus] f times g prime of x' and writes it in Leibniz notation with the e part done by the Leibniz chain inside: = d(x^2)/dx . e^(-x) + x^2( d(e^(-x))/d(-x) . d(-x)/dx ) (written 14-42 s; the line starts '=' under 'y = x^2 e^(-x)', no y'). Then = 2xe^(-x) + x^2(e^(-x) . -1) = 2xe^(-x) - x^2 e^(-x) (he writes '+' and rubs it into '-' with his finger: 'or I guess this is minus, sorry') = xe^(-x)(2 - x), after a false start factoring out 2x ('we'll be left with one, oh wait, oops, scratch that', writing '2xe^(-x)(1' and rubbing it out). Aside (106.6-114.0): 'We might get cut off with some space. I'm going to erase this step, but you guys can just pause or rewind to get back to that stuff', and he erases the Ex4 Leibniz line (109.5-114 s). EXAMPLE 5 (115.2-227.5 s): y = xe^(2x), find y''. First derivative with the product rule (he calls it the 'power rule' twice, 124.6 and 128.6 s) 'but this time let's not use Leibniz notation': y' = 1 . e^(2x) + x(e^(2x) . 2) = e^(2x) + 2xe^(2x). Second derivative term by term ('taking the derivatives on their own'): (e^(2x))' = e^(2x) . 2, and for the second term 'a trick': he brackets it as 2(xe^(2x)) and reuses the first derivative ('x e to the 2x is actually what we took when we had our first derivative ... keep that 2 out'), so y'' = e^(2x) . 2 + 2(e^(2x) + 2xe^(2x)) = 2e^(2x) + 2e^(2x) + 4xe^(2x) = 4e^(2x) + 4xe^(2x) = 4e^(2x)(1 + x) ('if we want to factor this'). SIGN-OFF (229.0-246.4): 'And that is our e questions. As you can see, they're not that bad. I think, in my opinion, this unit is much easier than the last unit because of the word problems if you guys struggle with them. But yeah, we have a couple more concepts in Unit 3, but they shouldn't be that difficult. And I'll see you' (cut off: the file ends mid-word at 246.38). Every board line and both answers verified with SymPy (check_e.py). He blocks the Ex4 Leibniz line while writing it (14-43 s) and stands in front of Ex5's lower lines during the sign-off. PIPELINE NOTE: the pre-made frames/sheets are offset by +2.5 s; every visual time here is from accurate ffmpeg seeks. A large-v3 Whisper pass (scratchpad build-e/IMG_7724_464MB.v3.txt) confirms every verbal slip listed.",
+ "board_at_start": "As IMG_7724_289MB ends: left 'y = e^x', 'y' = e^x'; Ex1 and Ex2 columns and the rule note 'f(g(x)) = f'(g(x)) . g'(x)'; Ex3 column with '= e^(3x^2+7x) . 6x+7'; 'y = x^2 e^(-x)' in the middle; 'y = xe^(2x), find y''' top right. The space under 'y = x^2 e^(-x)' and the right third of the board are blank.",
+ "board_at_end": "Ex4 (middle): 'y = x^2 e^(-x)', a blank line where the Leibniz line was (erased 109.5-114 s), '= 2xe^(-x) + x^2(e^(-x) . -1)', '= 2xe^(-x) - x^2 e^(-x)' (the minus carries the smudge of the rubbed-out plus), '= xe^(-x)(2 - x)'. Ex5 (right): 'y' = 1 . e^(2x) + x(e^(2x) . 2)', '= e^(2x) + 2(xe^(2x))' (brackets added at 176-182 s), 'y'' = e^(2x) . 2 + 2(e^(2x) + 2xe^(2x))', '= 2e^(2x) + 2e^(2x) + 4xe^(2x)', '= 4e^(2x) + 4xe^(2x)', '= 4e^(2x)(1 + x)', and a stray marker stroke below it (drawn by accident at about 228.6-229.4 s). Everything else unchanged. The whole board, all five examples complete, is visible at 227.9 s (he is at the right edge, the stray stroke not yet drawn).",
+ "teaching_segments": [
+  { "start": 0.0, "end": 12.14, "label": "Example 4: y = x^2 e^(-x) needs the product rule as well, 'because both of these terms have x's in them'" },
+  { "start": 12.64, "end": 40.92, "label": "Product rule f'g + fg' (says 'times' for 'plus') in Leibniz notation, with the Leibniz chain for e^(-x): = d(x^2)/dx . e^(-x) + x^2(d(e^(-x))/d(-x) . d(-x)/dx)" },
+  { "start": 45.69, "end": 80.73, "label": "Evaluate: 2xe^(-x) + x^2(e^(-x) . -1) = 2xe^(-x) - x^2 e^(-x)" },
+  { "start": 81.81, "end": 101.79, "label": "Factor out xe^(-x) (after a false start with 2x): xe^(-x)(2 - x)" },
+  { "start": 103.56, "end": 105.74, "label": "'Now on to our final example.'" },
+  { "start": 115.19, "end": 159.47, "label": "Example 5: y = xe^(2x), first derivative by the product rule without Leibniz: 1 . e^(2x) + x(e^(2x) . 2) = e^(2x) + 2xe^(2x)" },
+  { "start": 161.68, "end": 203.5, "label": "Second derivative term by term: (e^(2x))' = e^(2x) . 2; the trick: 2xe^(2x) = 2(xe^(2x)) and (xe^(2x))' is the first derivative, so + 2(e^(2x) + 2xe^(2x))" },
+  { "start": 206.15, "end": 227.07, "label": "Expand, collect and factor: 2e^(2x) + 2e^(2x) + 4xe^(2x) = 4e^(2x) + 4xe^(2x) = 4e^(2x)(1 + x)" },
+  { "start": 228.99, "end": 245.67, "label": "Sign-off: 'And that is our e questions. As you can see, they're not that bad ... a couple more concepts in Unit 3, but they shouldn't be that difficult.'" }
+ ],
+ "cuts": [
+  { "start": 43.9, "end": 45.55, "reason": "dead air", "confidence": "low", "detail": "Optional. Silence 43.85-45.90 after he finishes the Leibniz line (closing bracket about 42.3 s), steps back (a knock at 43.15-43.80, -26 dB, probably the marker on the board) and walks left to start the next line. The finished line is fully visible in the kept part (about 43.4-43.9 and 45.55-47 s). Result: a small jump in his position only. 'this will be' starts 45.69." },
+  { "start": 74.6, "end": 78.6, "reason": "flub", "confidence": "medium", "detail": "Cuts 'plus x squared, or I guess this is minus, sorry,' (voiced 74.72-77.99). Result: 'this gives us 2x e to the negative x | minus x squared e to the negative x.' Edges: dip at 74.50-74.65 (-74 dB) after 'negative x' and silence 78.40-78.60 before 'minus' (onset 78.65). Visual: he writes '+' at about 75.2-75.6 and 'x^2' at about 76.4, then rubs the vertical stroke of the '+' out with his finger (76.4-78.8), so after the join the line jumps from '= 2xe^(-x)' to '= 2xe^(-x) [finger on the sign] x^2'; the final sign is a minus with a smudge. If kept instead, it is a self-correction and needs no callout." },
+  { "start": 80.95, "end": 95.7, "reason": "false start", "confidence": "high", "detail": "Cuts 'We can factor out a 2x here, and we will 2x e to the negative x here, and we can, we'll be left with one, oh wait, oops, scratch that.' (82.15-95.19) and the silences round it. He writes '= 2xe^(-x)(1' (about 82.5-93.5 s) and rubs everything but the '=' out with his hand (93.8-96.4 s). Edges: silence 80.85-82.10 after 'negative x.' (ends 80.80) and silence 95.25-95.70 before 'We're' (onset 95.75; Whisper 95.51 is early). Result: '... minus x squared e to the negative x. | We're factoring out x e to the negative x here, and x e to the negative x here, and that leaves us with 2 minus x.' Visual: at the join the remains of 'e^(-x)(1' are still being wiped (gone by 96.4 s), a 0.7 s tail; the line is blank apart from '=' when he rewrites it (97-102.5 s)." },
+  { "start": 106.15, "end": 116.0, "reason": "aside", "confidence": "medium", "detail": "Cuts 'We might get cut off with some space. I'm going to erase this step, but you guys can just pause or rewind to get back to that stuff. Okay,' (106.40-115.65) and the erasing of the Ex4 Leibniz line (109.5-114 s). Edges: silence 106.10-106.35 after 'example.' (the word ends about 106.0 by the audio; Whisper 105.74 is early) and silence 115.70-116.00 before 'so' (onset 116.05). Result: 'Now on to our final example. | So here we want to find the second derivative of y equals x times e to the 2x.' Visual: at 106.15 he stands at the left facing the camera with the Ex4 Leibniz line on the board; at 116.0 he stands in the middle of the board with his back to the camera (he has just put the eraser down), and the line is gone. It sits at the chapter change to Example 5, so the jump reads as a new scene. The notes must keep the erased line (it is the Ex4 Leibniz setup). If the owner prefers, keep it: the 'pause or rewind' advice works in our player too." },
+  { "start": 146.15, "end": 150.0, "reason": "flub", "confidence": "medium", "detail": "Cuts the second 'g prime' and 'is 2 e to the, sorry,' (146.20-149.70). Result: 'f is x times g prime, | g prime is e to the 2x times 2'. Edges: a short dip at 146.15 (-63 dB) after the first 'g prime' and silence 149.75-150.00 before the third 'g prime' (150.05). The first edge is tight: run verify_cuts --snap and listen. Visual: '+ x(' is on the board at 146 s and 'x(e^(2x)' at 150 s; small jump. His abandoned '2 e to the [2x]' was not wrong (2e^(2x) = e^(2x) . 2); he restates it to match how he writes it." },
+  { "start": 204.1, "end": 206.05, "reason": "dead air", "confidence": "medium", "detail": "Cuts the pause after 'plus 2x e to the 2x.' (ends 203.50) and an 'um' (204.90-205.45, -25 dB; large-v3 hears it, turbo drops it). Edges: silence 204.05-204.85 (he has already drawn the closing bracket) and silence 205.70-206.10; 'Expanding' starts 206.15. Visual: he moves from the bracket to the start of the next line (the '=' of the next line appears across the join, written during the 'um'); small jump." },
+  { "start": 245.85, "end": 246.38, "reason": "post-roll", "confidence": "medium", "detail": "The recording stops in the middle of 'and I'll see you' (245.90-246.38; the audio is still at -36 dB at 246.30, so the last word is clipped). OUT 245.85 is in the dip after 'difficult.' (245.80-245.88, -64 to -75 dB), so the lesson ends on 'but they shouldn't be that difficult.' The usual 'see you in the next one' is missing either way. Keep the rest of the sign-off (owner rule: keep sign-offs); the opinion line 'I think, in my opinion, this unit is much easier than the last unit because of the word problems if you guys struggle with them' (234.01-240.69) refers to Unit 2 related rates, which is on the site, so it can stay." }
+ ],
+ "speedups": [],
+ "examples": [
+  {
+   "title": "Example 4: y = x^2 e^(-x)",
+   "start": 0.0,
+   "end": 102.5,
+   "problem_latex": "y = x^{2}e^{-x}",
+   "final_answer_latex": "y' = xe^{-x}(2 - x)",
+   "method_steps": [
+    { "t": 0.0, "action": "'On to our next example here, we have y equals x squared times e to the negative x. Here, the only thing we're going to add on is now we have to do the product rule as well, because both of these terms have x's in them.'", "latex": "y = x^{2}e^{-x}" },
+    { "t": 12.64, "action": "'And doing our product rule, we know it is f prime times g of x times [plus] f times g prime of x.' Nothing is written for the rule; at about 14 s he writes '=' under 'y = x^2 e^(-x)'.", "latex": "(fg)' = f'g + fg'" },
+    { "t": 19.98, "action": "'So if we want to use Leibniz notation, we can have here d of x squared over dx times e to the negative x plus x squared times d of e to the negative x over d of the negative x times d of the negative x over dx.' Written 14-42.3 s with his back to the camera; the bracket closes over the whole second product. The line has no y' (it hangs off 'y = x^2 e^(-x)').", "latex": "y' = \\frac{d(x^{2})}{dx}\\cdot e^{-x} + x^{2}\\left(\\frac{d(e^{-x})}{d(-x)}\\cdot\\frac{d(-x)}{dx}\\right)" },
+    { "t": 45.69, "action": "'This will be, we're applying the power rule to our d [of] x squared over dx, that gives us 2x, and then we are going to multiply that e to the negative x' (writes '= 2xe^(-x)' about 52-55 s).", "latex": "= 2xe^{-x}" },
+    { "t": 55.24, "action": "'and then we will have plus x squared and ... the derivative of e to the negative x over d [of] the negative x, it's just e to the negative x, times the derivative of negative x, which is a minus one' (writes '+ x^2(e^(-x) . -1)' about 58-71 s).", "latex": "= 2xe^{-x} + x^{2}\\left(e^{-x}\\cdot(-1)\\right)" },
+    { "t": 70.69, "action": "'This gives us 2x e to the negative x plus x squared, or I guess this is minus, sorry, minus x squared e to the negative x.' He writes '+' (about 75.4 s) and rubs it into '-' (76.4-78.8 s).", "latex": "= 2xe^{-x} - x^{2}e^{-x}" },
+    { "t": 81.81, "action": "False start (cut): 'We can factor out a 2x here ... we'll be left with one, oh wait, oops, scratch that.' He writes '2xe^(-x)(1' and wipes it (93.8-96.4 s).", "latex": "" },
+    { "t": 95.51, "action": "'We're factoring out x e to the negative x here, and x e to the negative x here, and that leaves us with 2 minus x.' (points at both terms; writes '= xe^(-x)(2 - x)' about 97-102.5 s)", "latex": "= xe^{-x}(2 - x)" }
+   ],
+   "board_errors": "BOARD SLIP 5 (not fixed): none of the derivative lines has y'. They start '=' directly under 'y = x^2 e^(-x)' (the first '=' is written at about 14 s), so the board reads as if y equals its derivative. Correction callout 'These lines are y′, the derivative, not y' (from about 14 s; repeat once the line is readable at about 43.4 s). BOARD SLIP fixed on camera: '+ x^2 e^(-x)' rubbed into '- x^2 e^(-x)' (75.4-78.8 s, with 'or I guess this is minus, sorry'). FALSE START fixed on camera: '2xe^(-x)(1' (82.5-93.5 s) wiped at 93.8-96.4 s. Notation: 'e^(-x) . -1' has no bracket on the -1 (typeset (-1)). VERBAL SLIPS: 'f prime times g of x times f times g prime of x' (15.38-19.98; the second 'times' at 17.64-18.14 should be 'plus'; both Whisper models hear 'times'): correction callout 'Product rule: f′g + fg′ (plus, not times)'. Caption fixes: 'our dx squared over dx' (50.10-51.34) is d(x^2)/dx; 'what we do the derivative' (60.38-60.98) is 'when we do the derivative'.",
+   "verified_against_board": true
+  },
+  {
+   "title": "Example 5: y = xe^(2x), find y''",
+   "start": 103.56,
+   "end": 227.5,
+   "problem_latex": "y = xe^{2x},\\ \\text{find } y''",
+   "final_answer_latex": "y'' = 4e^{2x}(1 + x)",
+   "method_steps": [
+    { "t": 103.56, "action": "'Now on to our final example.' Then (after the erase aside) 'So here we want to find the second derivative of y equals x times e to the 2x.' The question is pre-written top right: 'y = xe^(2x), find y'''.", "latex": "y = xe^{2x}" },
+    { "t": 121.93, "action": "'We start by taking our first derivative, and once again, we're going to apply that power [product] rule, but this time let's not use Leibniz notation. The power [product] rule tells us we need f prime times g of x plus f times g prime of x.' (writes 'y' =' about 126.5-128 s)", "latex": "y' = f'g + fg'" },
+    { "t": 133.69, "action": "'f prime here is 1, so we're going to do 1 times g of x, which is e to the 2x' (writes '1 . e^(2x)' 135-140 s).", "latex": "y' = 1\\cdot e^{2x}" },
+    { "t": 138.93, "action": "'and we are going to add f times g prime of x. f is x, times g prime, [g prime is 2 e to the, sorry,] g prime is e to the 2x times 2' (writes '+ x(e^(2x) . 2)' 141-153 s).", "latex": "y' = 1\\cdot e^{2x} + x\\left(e^{2x}\\cdot 2\\right)" },
+    { "t": 153.35, "action": "'expanding this further we get e to the 2x plus [x,] 2x e to the 2x' (writes '= e^(2x) + 2xe^(2x)' 155-159.5 s).", "latex": "= e^{2x} + 2xe^{2x}" },
+    { "t": 161.68, "action": "'now we take the second derivative. Second derivative, we'll be taking the derivatives on their own. The derivative of the first term is e to the 2x times 2' (writes 'y'' = e^(2x) . 2 +' 162-172 s).", "latex": "y'' = e^{2x}\\cdot 2 + \\dots" },
+    { "t": 171.9, "action": "'and then if we take the derivative [of] our second term, we can actually do a trick here, because since this derivative is the same as if I put 2 times [x e to the 2x]' (he adds brackets on the y' line: '2xe^(2x)' becomes '2(xe^(2x))', 176-182 s).", "latex": "y' = e^{2x} + 2\\left(xe^{2x}\\right)" },
+    { "t": 184.7, "action": "'x e to the 2x is actually what we took when we had our first derivative. So [the derivative of] x e to the 2x equals all of this together.' (points at the y' line)", "latex": "\\left(xe^{2x}\\right)' = e^{2x} + 2xe^{2x}" },
+    { "t": 191.62, "action": "'So what I can do is I can keep that 2 out and then put in everything we got for the derivative of x e to the 2x, which is e to the 2x plus 2x e to the 2x.' (writes '2(e^(2x) + 2xe^(2x))' 192-204 s: '2(', the brackets, then the inside)", "latex": "y'' = e^{2x}\\cdot 2 + 2\\left(e^{2x} + 2xe^{2x}\\right)" },
+    { "t": 206.15, "action": "'Expanding that further, we get 2e to the 2x plus 2e to the 2x plus 4x e to the 2x.' (206.5-215 s)", "latex": "= 2e^{2x} + 2e^{2x} + 4xe^{2x}" },
+    { "t": 215.93, "action": "'This gives us 4e to the 2x plus 4x e to the 2x.' (216-221.5 s)", "latex": "= 4e^{2x} + 4xe^{2x}" },
+    { "t": 221.39, "action": "'If we want to factor this, this will be 4e to the 2x, 1 plus x.' (223-227.5 s)", "latex": "= 4e^{2x}(1 + x)" }
+   ],
+   "board_errors": "No board errors: every line checks out (SymPy). VERBAL SLIPS: he calls the product rule the 'power rule' twice: 'we're going to apply that power rule' (124.57-125.57) and 'The power rule tells us we need f prime times g of x plus f times g prime of x' (128.59-128.89); correction callouts 'product rule' for both (the chain-rule and quotient-rule lessons already carry the same kind of fix). 'g prime is 2 e to the, sorry, g prime is e to the 2x times 2' (146.34-152.71) is a self-correction of a correct form (2e^(2x)); cut candidate. 'e to the 2x plus x 2x e to the 2x' (155.42-159.47, both models): a stumble before '2x e to the 2x'; caption '[plus 2x e to the 2x]'. 'the same as if I put 2 times e times x e to the 2x' (179.42-184.70, both models): caption '2 times [x e to the 2x]'. 'So x e to the 2x equals all of this together' (189.24-191.48) means the DERIVATIVE of xe^(2x) is the first-derivative line: key-step or correction callout '(xe^{2x})′ = e^{2x} + 2xe^{2x}, the first derivative'.",
+   "verified_against_board": true
+  }
+ ],
+ "concepts": [
+  { "t": 4.9, "idea": "When both factors contain x (x^2 and e^(-x)), use the product rule as well as the chain rule." },
+  { "t": 12.64, "idea": "Product rule: (fg)' = f'g + fg' (he says 'times' for the 'plus' once in Ex4; he says it correctly in Ex5)." },
+  { "t": 19.98, "idea": "Product rule in Leibniz notation, with the Leibniz chain for the e part inside brackets: d(x^2)/dx . e^(-x) + x^2(d(e^(-x))/d(-x) . d(-x)/dx)." },
+  { "t": 60.38, "idea": "The derivative of e^(-x) with respect to -x is e^(-x); the derivative of -x is -1, so (e^(-x))' = e^(-x) . (-1) = -e^(-x)." },
+  { "t": 70.69, "idea": "Simplify the sign: x^2(e^(-x) . -1) becomes -x^2 e^(-x)." },
+  { "t": 95.51, "idea": "Factor out the common factor of both terms, xe^(-x) (not just 2x): 2xe^(-x) - x^2 e^(-x) = xe^(-x)(2 - x)." },
+  { "t": 121.93, "idea": "The product rule can also be done without Leibniz notation: name f, f', g, g' aloud and substitute into f'g + fg'." },
+  { "t": 133.69, "idea": "For xe^(2x): f = x, f' = 1, g = e^(2x), g' = e^(2x) . 2." },
+  { "t": 161.68, "idea": "Second derivative: differentiate the first derivative again, one term at a time ('taking the derivatives on their own')." },
+  { "t": 171.9, "idea": "Trick: 2xe^(2x) = 2(xe^(2x)), and the derivative of xe^(2x) is the first derivative already found, so keep the 2 out and reuse it: 2(e^(2x) + 2xe^(2x))." },
+  { "t": 206.15, "idea": "Expand, collect like terms (2e^(2x) + 2e^(2x) = 4e^(2x)), then factor if you want: 4e^(2x)(1 + x)." },
+  { "t": 229.39, "idea": "'And that is our e questions. As you can see, they're not that bad.'" }
+ ],
+ "references_to_missing_content": [
+  "234.01-240.69 s 'this unit is much easier than the last unit because of the word problems' refers to Unit 2 related rates (on the site). Kept.",
+  "241.77-245.67 s 'we have a couple more concepts in Unit 3' (the ln, a^x and log_a x lessons). Kept."
+ ],
+ "reshoot_notes": [
+  "The sign-off is cut off: the file ends during 'and I'll see you' (246.38 s). Hold 1-2 s after the last word.",
+  "Write y' at the start of the Ex4 derivative lines (they start '=' under y = x^2 e^(-x); callout).",
+  "Say 'product rule', not 'power rule' (124.6 and 128.6 s), and 'f prime g plus f g prime' (17.6 s 'times'); callouts cover them.",
+  "Don't erase a worked step mid-lesson (the Ex4 Leibniz line is erased at 109.5-114 s to make room); start Ex5 on a clear part of the board.",
+  "Step aside at the end: during the sign-off he stands in front of Ex5's y'' lines and final answer (229-246 s). A short hold on the finished board, or a key-step callout with 4e^(2x)(1 + x), helps."
+ ],
+ "chapter_marks": [
+  { "t": 0.0, "title": "Example 4: y = x^2 e^(-x) with the product rule" },
+  { "t": 103.56, "title": "Example 5: y = xe^(2x), find y''" },
+  { "t": 161.68, "title": "The second derivative" },
+  { "t": 228.99, "title": "Wrap-up" }
+ ],
+ "best_poster_t": 227.9
+}

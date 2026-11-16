@@ -8,8 +8,8 @@ import { LOG_B_SKILL_IDS as S } from '../skills/derivative-of-log-b'
  * There is no lesson quiz (owner decision): practice, then the unit test and the course exam.
  *
  * The id keeps the planned "log-b" slug (progress key); the video and the title use his letter, a.
- * He builds on the ln and e^x lessons, which are not on the site (their footage is incomplete): the notes
- * quote what he assumes instead of teaching it.
+ * He builds on The Natural Logarithm and The Number e (earlier in Unit 3): the notes quote what he assumes
+ * instead of teaching it again.
  *
  * Callout times are FINAL-video seconds (source times mapped through
  * media/edl/derivative-of-log-a.render.json) and were checked against frame grabs of the render.
@@ -50,7 +50,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'lg-rule-remember',
     kind: 'remember',
-    md: 'He builds on the $\\ln$ and $e^{x}$ lessons, which aren\'t on the site yet: "the exact same as when we were taking the derivatives of ln", and "when we had e to the x, the derivative was e to the x".',
+    md: 'He builds on The Natural Logarithm and The Number e: "the exact same as when we were taking the derivatives of ln", and "when we had e to the x, the derivative was e to the x".',
   },
   {
     id: 'lg-rule-check',
@@ -216,7 +216,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'lg-ex4-remember',
     kind: 'remember',
-    md: 'The middle fraction uses the $e^{x}$ rule from an earlier lesson (not on the site yet): "we know that it\'s always just going to be e x to the power of 5".',
+    md: 'The middle fraction uses the $e^{x}$ rule from The Number e: "we know that it\'s always just going to be e x to the power of 5".',
   },
   {
     id: 'lg-ex4-ponder',
@@ -295,7 +295,7 @@ export const derivativeOfLogB: Lesson = {
     "**Leibniz notation:** $\\frac{dy}{dx} = \\frac{d(\\log_{a} g)}{d(g)}\\cdot\\frac{d(g)}{dx} = \\frac{1}{g\\ln a}\\cdot g'$; if you want, put $g'$ on top.",
     "**Products:** the product rule, then cancel. For natural logs only, use change of base, $\\log_{a} b = \\frac{\\ln b}{\\ln a}$, and add over the same denominator. Factoring out is not required.",
     '**Three functions:** three Leibniz fractions. In $\\log_{a} e^{g}$ the $e^{g}$ cancels.',
-    "**What he assumes** (from the $\\ln$ and $e^{x}$ lessons, not on the site yet): the log rule is \"the exact same as when we were taking the derivatives of ln\", plus the $\\ln a$ factor; and the derivative of $e^{x^{5}}$ \"is always just going to be\" $e^{x^{5}}$.",
+    "**What he assumes** (from The Natural Logarithm and The Number e): the log rule is \"the exact same as when we were taking the derivatives of ln\", plus the $\\ln a$ factor; and the derivative of $e^{x^{5}}$ \"is always just going to be\" $e^{x^{5}}$.",
     '*From us (not in the video):* tests often ask for "natural logarithms only" and "factored form": $\\frac{10x - 2}{(5x^{2} - 2x)\\ln 3} = \\frac{2(5x - 1)}{(5x^{2} - 2x)\\ln 3}$. Any equivalent answer is marked correct here; type $\\ln 3$ as $\\ln(3)$.',
   ].join('\n\n'),
   skills: [S.rule, S.chain, S.productNaturalLogs, S.tripleChain, S.errorAnalysis],
