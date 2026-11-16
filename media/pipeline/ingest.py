@@ -9,9 +9,11 @@ loose video files. Clips are matched by exact byte size, because Drive renames s
   highschool calc videos/<dir>/<name>_<MB>MB.<ext>
 then prepared (prep.py) and transcribed on the GPU (transcribe.py), one at a time.
 
-Prints one line per event (FOUND, IN PLACE, PREPPED, TRANSCRIBED, ERROR) and exits when every
-expected clip is transcribed. Without --once it polls every 15 s, so it can run while the downloads
-are still in progress: a zip is only opened once its size has stopped changing.
+Prints one line per event (FOUND, IN PLACE, NOT IN MANIFEST, PREPPED, TRANSCRIBED, ERROR) and exits
+when every expected clip is transcribed. Without --once it polls every 15 s, so it can run while the
+downloads are still in progress: a zip is only opened once its size has stopped changing. A video in
+a footage zip that the manifest doesn't list and that isn't filed yet is named (NOT IN MANIFEST), never
+skipped silently.
 """
 import json
 import re
@@ -96,6 +98,11 @@ def take_zip(p: Path, seen: dict, done_zips: set) -> None:
         return
     with zipfile.ZipFile(p) as zf:
         wanted = [(zi, by_size[zi.file_size]) for zi in zf.infolist() if zi.file_size in by_size]
+        if wanted:  # a Drive footage zip: name every new video in it that the manifest doesn't list
+            filed = {f.stat().st_size for f in RAW.rglob("*") if f.suffix.lower() in VIDEO_EXT}
+            for zi in zf.infolist():
+                if Path(zi.filename).suffix.lower() in VIDEO_EXT and zi.file_size not in by_size and zi.file_size not in filed:
+                    say(f"NOT IN MANIFEST {p.name}: {zi.filename} ({zi.file_size:,} bytes)")
         todo = [(zi, c) for zi, c in wanted if not in_place(c)]
         if todo:
             say(f"FOUND {p.name}: {len(todo)} new clip(s)")
