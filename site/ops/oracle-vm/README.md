@@ -1,0 +1,47 @@
+# Oracle VM: the API and media host
+
+Tangent's static site stays on GitHub Pages. One free Oracle Cloud VM runs the rest:
+
+| Name | What | Served by |
+|---|---|---|
+| `api.stayonthetangent.ca` | accounts, progress sync, the admin dashboard and uploads | Caddy → Node on 127.0.0.1:8787 (`tangent.service`) |
+| `media.stayonthetangent.ca` | new lesson videos | Caddy `file_server` over `/var/lib/tangent/media` |
+
+Both are Cloudflare A records, **DNS only (grey cloud)**, pointing at the VM. Caddy gets and renews the HTTPS certificates itself.
+
+The VM: Oracle Cloud Always Free, Toronto, `VM.Standard.E2.1.Micro` (x86_64, 1 GB of memory plus a 2 GB swap file), Ubuntu 24.04, user `ubuntu`, SSH key `~/.ssh/tangent_oracle` on the owner's laptop. Ports 22, 80 and 443 are open in the subnet's security list and in the VM's iptables.
+
+## Files
+
+| File | Runs on | Does |
+|---|---|---|
+| `setup.sh` | the VM (`sudo`) | Swap, Node 24 (checksum-checked), Caddy, the `tangent` user, folders, firewall, units. Safe to run again. |
+| `deploy.sh` | the laptop | Ships a **committed** `site/` (`git archive`), runs `npm ci` and `build:admin` on the VM, switches `/opt/tangent/current`, restarts, checks `/api/health`. Keeps 3 releases. |
+| `pull-backup.sh` | the laptop | Copies the newest nightly backup to `site/data/backups/` (gitignored). |
+| `tangent.service` | the VM | The API. Plain settings are in the unit; secrets come from `/etc/tangent/tangent.env`. |
+| `tangent-backup.service`, `.timer` | the VM | `scripts/backup-db.ts` at 3:30 am Toronto time: `VACUUM INTO`, keeps 14. |
+| `Caddyfile` | the VM | HTTPS for both names. |
+
+## Secrets
+
+Only in `/etc/tangent/tangent.env` on the VM (root-owned, mode 600) and, for the worker token, the Windows user variable `TANGENT_WORKER_TOKEN` on the laptop. The owner sets both with `~/set-tangent-secrets.sh`. Never copy them into this repo, a commit or a chat.
+
+- `ADMIN_USERNAMES`: comma-separated; each person signs up on the site with that username and their own long password.
+- `WORKER_TOKEN`: shared by the server and the laptop worker.
+
+## Day to day
+
+```bash
+bash site/ops/oracle-vm/deploy.sh            # deploy HEAD (first time: add --setup)
+bash site/ops/oracle-vm/deploy.sh <commit>   # roll back to an earlier commit
+bash site/ops/oracle-vm/pull-backup.sh       # copy last night's backup to the laptop
+ssh -i ~/.ssh/tangent_oracle ubuntu@40.233.105.205 'sudo journalctl -u tangent -n 50 --no-pager'
+ssh -i ~/.ssh/tangent_oracle ubuntu@40.233.105.205 'sudo systemctl start tangent-backup'   # backup now
+```
+
+Never delete or recreate the VM's boot volume: it holds the database. Schema changes are additive, so an older release still runs against a newer database.
+
+## Free-tier caveats
+
+- Oracle may reclaim an Always Free VM that stays idle for 7 days (CPU, network and memory all under 20 %). Upgrading the account to Pay As You Go, still $0 within the free limits, is reported to stop that. Keep the nightly backups pulled to the laptop either way.
+- The public IP is ephemeral: it survives stop and start, and changes only if the instance is terminated. Then update the two Cloudflare A records.

@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly Tangent database backup
+
+[Timer]
+# 08:30 UTC is 3:30 am in Toronto (EST)
+OnCalendar=*-*-* 08:30:00 UTC
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

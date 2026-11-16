@@ -1,0 +1,24 @@
+# Caddy on the Oracle VM: automatic HTTPS for both names (DNS only, grey cloud, in Cloudflare).
+# Installed to /etc/caddy/Caddyfile by setup.sh.
+
+# The Node API (accounts, progress sync, admin dashboard and uploads) on 127.0.0.1:8787.
+api.stayonthetangent.ca {
+	encode gzip
+	# upload chunks are 32 MiB and worker outputs up to 100 MB
+	request_body {
+		max_size 110MB
+	}
+	reverse_proxy 127.0.0.1:8787
+}
+
+# New lesson videos (the site's older videos stay on GitHub Pages). Range requests work out of the box.
+media.stayonthetangent.ca {
+	root * /var/lib/tangent/media
+	file_server
+	header {
+		Cache-Control "public, max-age=86400"
+		X-Robots-Tag "noindex"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+}

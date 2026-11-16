@@ -1,0 +1,18 @@
+[Unit]
+Description=Tangent database backup (VACUUM INTO, keeps the newest 14)
+
+[Service]
+Type=oneshot
+User=tangent
+Group=tangent
+WorkingDirectory=/opt/tangent/current/site
+Environment=DB_PATH=/var/lib/tangent/tangent.db
+Environment=BACKUP_DIR=/var/lib/tangent/backups
+Environment=BACKUP_KEEP=14
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/opt/tangent/current/site/node_modules/.bin/tsx scripts/backup-db.ts
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/tangent
