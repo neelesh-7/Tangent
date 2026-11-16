@@ -16,13 +16,13 @@ The owner asked for it so a new session can carry on without asking him anything
 
 | What | State |
 |---|---|
-| Live site | https://stayonthetangent.ca. Last deploy commit `e6b8bda` (Nov 6 02:52 EST), built from source commit `994aae6` (the Units page). The handoff session's publish dry run (Nov 14) rebuilt it byte for byte, so nothing needs republishing. |
-| Repo | `C:\Users\neele\Downloads\HighschoolVids`. Branch `master`, tracking `origin/main` on the **private** GitHub repo `neelesh-7/Tangent` (pushed Nov 14; see 11.1 #4). Push with `git push origin master:main`. `a89301f` is the Nov 14 commit that adds this file; since the last publish (`994aae6`) only docs and scripts changed (`2ca250b` added the publish and check scripts, `cc2cfcb` merged GitHub's one-line README commit so the histories could join). Working tree clean, one worktree. |
-| Tests | **The full suite has not run on the current code.** The last full pass (53 files, 1,219 tests) was on `2e9d09a`. `04dceb5` was checked with 11 files (100 tests) and `994aae6` with 25 files (394 tests), and both went live. Start `bash site/scripts/check-committed.sh` in the background before building anything new. |
-| Published | 3 units, 12 lessons, 58 skills, about 105.7 min of video, one timed test per unit and one timed practice exam. |
-| Last owner request | The `/units` page (Nov 6 02:49 EST). It is done and live. Since then he has asked only for this handoff (Nov 13 22:06 and Nov 14 02:03 EST). |
-| Biggest new finding | **IMG_7724 is NOT missing.** It (3 parts) and 2 more IMG_7725 parts are in the teacher's Unit 3 Drive folder and in two zips in `C:\Users\neele\Downloads`. They were never ingested because `media/pipeline/expected_clips.json` lists only 6 Unit 3 clips. With them, "The Number e" and "The Natural Logarithm" can be built now (section 6.4). On Nov 6 the owner was told to ask the teacher about IMG_7724. Tell him the teacher does not need to re-record anything for e or ln. |
-| Constraints | GitHub Pages: 801 MiB used of its 1 GB limit, room for about 2 more lessons. Exam: 110 min against a 90-min target and the tests' own 120-min ceiling; adding e and ln is estimated to push it past 120 (decision 11.1 #1). Disk: C: is 99% full, 19 GB free on Nov 14 and still falling. |
+| Live site | https://stayonthetangent.ca. Last deploy commit `02afc6e` (Nov 15 20:05 EST), built from source commit `89ea3ad` (the small-fixes batch; 801.3 MB staged). **The Number e and The Natural Logarithm are committed (`1af67db`) but not published:** the owner said not to publish them until the test length is settled (11.1 #1). |
+| Repo | `C:\Users\neele\Downloads\HighschoolVids`. Branch `master`, tracking `origin/main` on the **private** GitHub repo `neelesh-7/Tangent`. Push with `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin master:main`. Since the Nov 14 handoff: `3bbefa3` (the 5 missed Unit 3 clips in the manifest; ingest names unlisted videos), `89ea3ad` (small fixes, published), `1af67db` (e and ln lessons, not published), then this file's update. |
+| Tests | The full suite passed on `89ea3ad` (53 files, 1,220 tests) and on `1af67db` (55 files, 1,323 tests). Run `bash site/scripts/check-committed.sh` (with `REF=<commit>`) in the background. |
+| Published | 3 units, 12 lessons, 58 skills, about 105.7 min of video, one timed test per unit and one timed practice exam. Committed but not live yet: 14 lessons, 69 skills, about 117.5 min of video. |
+| Last owner request | Nov 15: the pickup brief (run the checks, send one status message, then work through section 12 without waiting; don't publish e and ln before the test length is settled), then "how long is everything gonna take". |
+| Biggest new finding | **Done Nov 15:** the 5 missed Unit 3 clips (IMG_7724 x3, IMG_7725 14 MB and 221 MB) are ingested and edited into The Number e and The Natural Logarithm. The teacher re-records nothing for e or ln (6.4). |
+| Constraints | GitHub Pages: 801 MiB live. e and ln add about 98 MB of 720p video, so about 900 MiB of the 1 GB limit. Units 4 and later need the R2 move (7.5). Exam: 135 min against a 90-min target with e and ln (11.1 #1). Disk: C: had 54 GB free on Nov 15. |
 
 ---
 
@@ -229,7 +229,7 @@ Never type passwords and never sign in for the owner.
 
 ## 4. Course content
 
-### 4.1 Published lessons (12)
+### 4.1 Lessons (12 published; 3.1 and 3.2 committed in `1af67db`, waiting on 11.1 #1)
 
 - Unit slugs: `derivatives` (Unit 1: Derivatives), `derivative-applications` (Unit 2: Derivative Applications), `exponential-and-logarithmic-derivatives` (Unit 3: Derivatives of Exponential & Logarithmic Functions).
 - Course slug: `calculus-and-vectors`; course id `mcv4u`.
@@ -247,8 +247,10 @@ Never type passwords and never sign in for the owner.
 | 2.3 | Related Rates: A Growing Balloon | `related-rates-circles-spheres-squares` | `mcv4u.u2.related-rates-circles-spheres-squares` | `related-rates-spheres` | 597.4 s (9:57) | 9 / 19.5 | 4 | yes |
 | 2.4 | Related Rates: Two Cars Moving Apart | `related-rates-cartesian` | `mcv4u.u2.related-rates-cartesian` | `related-rates-cartesian` | 739.9 s (12:20) | 7 / 20.7 | 3 | yes |
 | 2.5 | Related Rates: Filling a Conical Tank | `related-rates-similar-triangles` | `mcv4u.u2.related-rates-similar-triangles` | `related-rates-cones` | 687.1 s (11:27) | 7 / 20.2 | 2 | yes |
-| 3.1 | Derivative of the Exponential Function aˣ | `derivative-of-b-to-the-x` | `mcv4u.u3.derivative-of-b-to-the-x` | `derivative-of-a-to-the-x` | 286.7 s (4:47) | 9 / 20.1 | 5 | |
-| 3.2 | Derivative of the Logarithmic Function logₐ x | `derivative-of-log-b` | `mcv4u.u3.derivative-of-log-b` | `derivative-of-log-a` | 396.0 s (6:36) | 9 / 20.1 | 5 | yes |
+| 3.1 | The Number e | `the-number-e` | `mcv4u.u3.the-number-e` | `the-number-e` | 369.2 s (6:09) | 9 / 20.9 | 6 | |
+| 3.2 | The Natural Logarithm | `natural-logarithm` | `mcv4u.u3.natural-logarithm` | `natural-logarithm` | 341.4 s (5:41) | 9 / 19.8 | 5 | yes |
+| 3.3 | Derivative of the Exponential Function aˣ | `derivative-of-b-to-the-x` | `mcv4u.u3.derivative-of-b-to-the-x` | `derivative-of-a-to-the-x` | 286.7 s (4:47) | 9 / 20.1 | 5 | |
+| 3.4 | Derivative of the Logarithmic Function logₐ x | `derivative-of-log-b` | `mcv4u.u3.derivative-of-log-b` | `derivative-of-log-a` | 396.0 s (6:36) | 9 / 20.1 | 5 | yes |
 
 Practice numbers come from `npx tsx scripts/measure-assessments.ts`, run Nov 14 and averaged over 40 builds.
 
@@ -286,21 +288,23 @@ Practice numbers come from `npx tsx scripts/measure-assessments.ts`, run Nov 14 
   - The ladder skill in "Two Cars" is marked "From us (not in the video)".
 - **Unit 3.**
   - Answer stems say "Type ln 7 as ln(7)" to dodge a checker quirk (5.6).
-  - Six student-facing notes lines say the e and ln lessons are "not on the site yet":
-    - `derivative-of-b-to-the-x.ts` lines 51, 203, 285;
-    - `derivative-of-log-b.ts` lines 53, 219, 298.
-  - Line 11 in each file is only a code comment. Fix these lines when e and ln ship, or sooner (11.2 #6).
+  - The e lesson's stems also end "Type the power of e in brackets, like e^(3x)": the answer box has MathLive's `smartSuperscript` on (`MathInput.tsx:92`), so typing e^8x leaves the power after the 8 and gives e⁸x. The aˣ lesson's answers (like 3^(2x)) have the same trap and no tip yet (11.2 #7).
+  - The aˣ and logₐ x notes now point to The Number e and The Natural Logarithm instead of saying "not on the site yet" (done in `1af67db`).
+  - **The Number e.** He states (eˣ)′ = eˣ without showing why. Five examples, both chain-rule layouts (Leibniz, and f′(g(x))·g′(x)), the product rule with e, and y″ of xe^(2x). 18 callouts cover his "y =" lines, the missing brackets in Example 3, "times" for "plus" and "power rule" for "product rule".
+  - **The Natural Logarithm.** He states (ln x)′ = 1/x (his plug for a proof video is cut). Four examples: ln 8x in Leibniz, ln of a polynomial, ln(2x³)/x² by the quotient rule, ln(xe^(2x)) with the product rule inside. It keeps the Extension badge (11.1 #12). 14 callouts.
 
 ### 4.2 Assessments now
 
-The unit-test and exam figures come from `measure-assessments.ts`, Nov 14. The checks come from `assessments.test.ts`.
+The unit-test and exam figures come from `measure-assessments.ts`, Nov 15, with e and ln included (`1af67db`). Live today: Unit 3 test 12 questions / 30 min, exam 58 questions / 110 min. The checks come from `assessments.test.ts`.
 
 | Assessment | Questions | Time limit | Marks | Target | Test-suite check |
 |---|---|---|---|---|---|
-| Unit 1 test | 26 | 45 min | 74 | 30 | at most 60 (line 117) |
-| Unit 2 test | 22 | 45 min | 76 | 30 | none |
-| Unit 3 test | 12 | 30 min | 37 | 30 | none |
-| Practice exam | 58 | 110 min | 180 (U1 74, U2 76, U3 30) | 90 | at most 120 (line 275) |
+| Unit 1 test | 26 | 45 min | 74 | 30 | at most 60 |
+| Unit 2 test | 22 | 45 min | 76 | 30 | at most 60 |
+| Unit 3 test | 21 | 45 min | 66 | 30 | at most 60 |
+| Practice exam | 69 | 135 min | 216 (U1 74, U2 76, U3 66) | 90 | at most 150 |
+
+In `1af67db` the exam check went from 120 to 150 min (option (a) of 11.1 #1, the default offered to the owner), and the 60-min check now covers every unit test, not only Unit 1's. If he picks (b) or (c) instead, change `planAssessment` and these checks before publishing.
 
 **How a test is planned** (`planAssessment` in `src/engine/assessments.ts`):
 1. Take one item per skill of every ready lesson in scope.
@@ -309,7 +313,7 @@ The unit-test and exam figures come from `measure-assessments.ts`, Nov 14. The c
 4. Round the estimate up to 5 minutes for the time limit.
 5. The plan depends only on content, so the blueprint is exactly what each attempt gets (fresh seeds every attempt).
 
-**Adding The Number e and The Natural Logarithm (about 10 more skills) is estimated to push the exam to roughly 130 min,** past the 120 check, so the suite would fail. The Unit 3 test also grows, to roughly 50-60 min, but nothing checks it. Measure it once the lessons exist. The owner's test-length decision (11.1 #1) comes first.
+**Each new lesson adds to the exam.** The Unit 3 Recap, Units 4-5.5 and the Equations of Tangents skills will push it past 150 min under full coverage, so the owner's answer to 11.1 #1 matters more with every lesson.
 
 ### 4.3 Planned, not yet recorded (`soon(...)` entries in `site/src/content/mcv4u/course.ts`)
 
@@ -392,7 +396,7 @@ Run these from `site/` unless noted.
 | Type check | `npx tsc -b` |
 | Lint | `npx oxlint` (or `npx oxlint src`) |
 | Tests (targeted) | `npx vitest run <files>`, for example `npx vitest run src/engine/skills.contract.test.ts src/content` |
-| Tests (full) | `npx vitest run --testTimeout=180000 --hookTimeout=60000`. 53 files, about 1,219 tests, 4 to 20 min on this loaded machine, so **always run it in the background.** |
+| Tests (full) | `npx vitest run --testTimeout=180000 --hookTimeout=60000`. 55 files, about 1,323 tests, 4 to 20 min on this loaded machine, so **always run it in the background.** |
 | Check a commit | `bash site/scripts/check-committed.sh` from the repo root (`REF=<commit>`, `-- <paths>`). It runs tsc, oxlint and vitest in a throwaway worktree. Smoke-tested Nov 14 (1 file, 3 tests); it cleans up after itself. |
 | Lengths | `npx tsx scripts/measure-assessments.ts` (about 10-20 s) |
 | Build | `npm run build` (`tsc -b && vite build`); `npm start` serves production on 8787 |
@@ -552,7 +556,8 @@ Raw footage lives in `C:\Users\neele\Downloads\HighschoolVids\highschool calc vi
 | unit-3/IMG_7725_15MB | 9 s | Nov 5 14:31 | aˣ greeting (board "Derivatives of exponential functions") |
 | unit-3/IMG_7726_230MB, IMG_7726_323MB | 123, 172 s | Nov 5 | aˣ lesson (the plug for his "e explanation video" is cut) |
 | unit-3/IMG_7727_15MB, IMG_7727_762MB | 8, 404 s | Nov 5 | logₐ x lesson |
-| **unit-3/IMG_7725_443MB** | 235 s | Nov 5 14:31 | **Not used yet:** ln Examples 3-4 (ln(2x³)/x² gives (3 − 2 ln 2x³)/x³; ln(x·e^(2x)) gives (1+2x)/x) and the wrap-up. It belongs to the ln lesson. |
+| unit-3/IMG_7724_15MB, IMG_7724_289MB, IMG_7724_464MB | 9, 153, 246 s | Nov 5 | The Number e (ingested Nov 15) |
+| unit-3/IMG_7725_14MB, IMG_7725_221MB, IMG_7725_443MB | 9, 118, 235 s | Nov 5 | The Natural Logarithm (the first two ingested Nov 15) |
 
 **Footage dropped inside used clips:**
 - Power Rule intro takes 1-11;
@@ -561,9 +566,11 @@ Raw footage lives in `C:\Users\neele\Downloads\HighschoolVids\highschool calc vi
 - the abandoned Example 3 start at the end of IMG_7676;
 - the end of IMG_7681_277MB.
 
-`media/analysis/*.json` exists for all 35 ingested clips, and there is one EDL per published lesson.
+`media/analysis/*.json` exists for all 40 ingested clips, and there is one EDL per built lesson. Every clip on Drive so far is filed; only IMG_7686_39MB is unused.
 
-### 6.4 IMG_7724 is NOT missing (verified Nov 14)
+### 6.4 IMG_7724 is NOT missing (verified Nov 14; resolved Nov 15)
+
+**Resolved Nov 15:** the 5 clips are in the manifest (`3bbefa3`), ingested, and edited into The Number e and The Natural Logarithm (`1af67db`). `unzip -l` of all 10 Drive zips matches the manifest, and `ingest.py` now prints `NOT IN MANIFEST` for any unlisted video in a footage zip. The rest of this section is the history.
 
 **What went wrong (all times Nov 6 UTC):**
 
@@ -700,7 +707,7 @@ The source is `docs/RESHOOT_LIST.md` (its IMG_7724 line was corrected on Nov 14)
 - **GitHub Pages limits:**
   - **Site size:** a published site may be at most 1 GB, and the source repo should stay under 1 GB. Headroom is about 160 MB (decimal), or about 2 lessons at roughly 50-90 MB each.
   - **Bandwidth:** a soft limit of 100 GB per month. With 28-92 MB videos, that is roughly 1,000-2,000 full video views a month. This matters if search listing is turned on, and it is a second reason for 7.5.
-- **The Number e and The Natural Logarithm** (raw footage about 408 s and 362 s, so about 55 and 50 MB at 720p) would bring the site to about 945 MB. That fits, but leaves nothing for Unit 4.
+- **The Number e and The Natural Logarithm** (720p: 51.0 MB and 47.2 MB, in `deploy/web-videos`) bring the site to about 938.5 MB (895 MiB) when published. That fits, but leaves nothing for Unit 4, and the Pages repo on GitHub (which keeps every old video) grows to about 890 MiB.
 - **History grows:** the Pages repo keeps its history. The local `deploy/site/.git` is 890 MB and the repo on GitHub about 797 MiB, and both grow with every changed video.
 
 ### 7.5 Plan: move videos off GitHub Pages before Unit 4 (proposed Nov 6, not started)
@@ -836,7 +843,7 @@ The source is `docs/RESHOOT_LIST.md` (its IMG_7724 line was corrected on Nov 14)
 
 | # | Decision | Status / recommendation |
 |---|---|---|
-| 1 | **Test and exam lengths.** Unit 1 and Unit 2 tests are 45 min (target 30) and the exam 110 min (target 90) under the coverage rule. Adding e and ln is estimated to push the exam to about 130 min, past the 120-min check in `assessments.test.ts`. | Asked Nov 6, no answer. **Needed before publishing e and ln.**<br>**Options:**<br>(a) keep full coverage and raise the exam check, and maybe give Units 2 and 3 a unit-test check like Unit 1's;<br>(b) sample per lesson to stay near 30 and 90 min;<br>(c) split the exam into parts.<br>**Recommend (a):** his own words put coverage first ("time may vary ... more or less wtv"), and the 60 and 120 checks are development guards, not his rules. Propose (a) as the default you'll apply unless he says otherwise. |
+| 1 | **Test and exam lengths.** Under the coverage rule, with e and ln, every unit test is 45 min (target 30) and the exam 135 min (target 90). | Asked Nov 6, and again on Nov 15 (no answer yet). **Needed before publishing e and ln.** Option (a) is applied in `1af67db` as the default (4.2), so a "yes" means publish as committed.<br>**Options:**<br>(a) keep full coverage and raise the exam check, and maybe give Units 2 and 3 a unit-test check like Unit 1's;<br>(b) sample per lesson to stay near 30 and 90 min;<br>(c) split the exam into parts.<br>**Recommend (a):** his own words put coverage first ("time may vary ... more or less wtv"), and the 60 and 120 checks are development guards, not his rules. Propose (a) as the default you'll apply unless he says otherwise. |
 | 2 | **Search engine listing.** noindex and robots `Disallow` are still on. | Asked 3 times, no answer. If yes: remove both from `deploy-pages.mjs`, and consider per-route `index.html` copies so deep links return 200. Mind the bandwidth limit (7.4). |
 | 3 | **Video hosting before Unit 4** (Cloudflare R2, 7.5). | Proposed Nov 6, not started. Needs his go-ahead and his own sign-in. |
 | 4 | **Source code backup.** Settled Nov 14: pushed to the GitHub repo `neelesh-7/Tangent` (`main`). It was public for under 10 minutes after the push; the owner then made it **private**. | Private had been recommended because the docs include paraphrased third-party class materials, and this file lists emails and account ids. Keep it private unless he says otherwise. |
@@ -847,34 +854,27 @@ The source is `docs/RESHOOT_LIST.md` (its IMG_7724 line was corrected on Nov 14)
 | 9 | The "review your mistakes" card under the lesson video stays (a judgement call; his list didn't mention it). | Low priority. Mentioned to him Nov 6, no reply. |
 | 10 | Strand B on the Units overview reads "Units 2–5.5", which names unpublished units. | Recommend changing it to "Units 2 and 3", to match his only-published rule. Raise it once; it can go in the small-fixes batch. |
 | 11 | Publish `docs/RESHOOT_LIST.md` as a shareable page for the teacher? | Offered 4 times (Nov 4 15:38, Nov 4 20:02, Nov 4 23:02, Nov 5 04:03 EST), never answered. |
-| 12 | The Natural Logarithm: keep the Extension badge? | `course.ts` and COURSE_MAP mark it extension ("[EXT: ln derivative]"). Recommend keeping it. Also tell him aˣ and logₐ x become 3.3 and 3.4 (class order). |
-| 13 | **Cleanup** (C: has 19 GB free). | **After the 5 Unit 3 clips are ingested,** and after checking every zip's `unzip -l` against the manifest: the 10 Drive zips in Downloads (15.13 GB).<br>**Also safe to remove:** `media/scratch` (537 MB), `media/previews` (406 MB), `deploy/.passlog` (172 MB), `deploy/build-check` (4 MB).<br>**Keep:** `deploy/web-videos` (it feeds every publish), `site/media/videos` (1080p masters and the server build's src), `media/work` and the raw footage.<br>Needs his OK. |
+| 12 | The Natural Logarithm: keep the Extension badge? | `course.ts` and COURSE_MAP mark it extension ("[EXT: ln derivative]"). Recommend keeping it; `1af67db` keeps it. He was told on Nov 15 that aˣ and logₐ x become 3.3 and 3.4. |
+| 13 | **Cleanup** (C: had 54 GB free on Nov 15). | The 5 clips are ingested and every zip's `unzip -l` matches the manifest (Nov 15), so the 10 Drive zips in Downloads (15.13 GB) can go once he says so.<br>**Also safe to remove:** `media/scratch` (537 MB), `media/previews` (406 MB), `deploy/.passlog` (172 MB), `deploy/build-check` (4 MB).<br>**Keep:** `deploy/web-videos` (it feeds every publish), `site/media/videos` (1080p masters and the server build's src), `media/work` and the raw footage.<br>Needs his OK. |
 | 14 | Minor parity decisions from Nov 5 (`docs/parity_v3_result.json`): weekly streak rule, whether 2 unit-test attempts is the right point to move on, calculator policy for Units 6-9. | Never asked. Low priority; current behaviour stands. |
 
 ### 11.2 Engineering to-dos (no decision needed; tell the owner when done)
 
-1. **Run `bash site/scripts/check-committed.sh` on HEAD in the background** before building on top. No full run has covered `04dceb5` or `994aae6`.
-2. **Memory notes:** rewritten on Nov 14 to match this file (project, footage, UI, deployment, plus a new working-style note). Keep them in step when facts change.
-3. **Ingest the 5 Unit 3 clips and build The Number e and The Natural Logarithm** (6.4). His standing "UPDATE ALL THE VIDEOS" instruction covers it; tell him in the first message. Publish only after decision 1.
-4. **Course-code leak in two links.** Both still work but put "mcv4u" in the address bar, which breaks his rule. Use `worksheetHref` / `paths.practice`.
-   - `PracticePage.tsx:172` "Printable worksheet" builds `/worksheet/${encodeURIComponent(lesson.id)}`, for example `/worksheet/mcv4u.u2.power-rule`.
-   - `ReviewPage.tsx:76` empty-state "Practise this lesson" builds `/practice/${encodeURIComponent(loc.lesson.id)}`.
-5. **Leftover "Browse courses" buttons** (to `/courses`, which redirects) and "course page" wording, in: NotFoundView, LessonUnavailable, UnitTestPage, ExamPage, ChallengePage, NotesPrintPage, UnitPrintPage, ReviewPage, and the LessonPage and UnitPage not-found messages. Change them to Units.
-6. **"Not on the site yet" lines in the live Unit 3 notes** (4.1). They point students at unpublished lessons, which sits badly with his only-published rule. Fix them when e and ln ship; if e and ln stay blocked for long, reword them now (for example "He assumes you already know (eˣ)′ = eˣ").
-7. **Stale "no product lesson" notes:** the code comment at `site/src/content/mcv4u/lessons/quotient-rule.ts:204`, and the labels at `media/edl/quotient-rule.json` lines 52 and 70. Internal only. The recap callout at line 209 is correct.
-8. **Hide the Settings "Video quality" option when `STATIC_SITE` is on.** It does nothing on the static site (720p only).
-9. **Refresh stale docs:**
-   - `site/docs/ARCHITECTURE.md` (site map and numbers);
-   - `site/README.md` (the engine line still says Compute Engine);
-   - `site/server/README.md` (PORT note, old ids);
-   - `docs/curriculum/RECORDING_PLAN.md` statuses and `COURSE_MAP.md` totals;
-   - `docs/LESSON_BUILD.md` (timeout 120000 should be 180000; ingest files only manifest clips);
-   - the comment `Unit 1 today: 19 skills` in `assessments.ts` line 12.
-10. **Make `ingest.py` print every video in a zip that isn't in the manifest,** so a miss like IMG_7724 can't happen silently again.
-11. **Optional dead-code cleanup (ask first):** `components/lesson/VideoLists.tsx`, `lib/search/*` (tested, no UI), `paths.search`, `FEATURES.universityCourses`, `lessonNumberOf`.
-12. **Optional, with OK:** change the Pages repo description, which contains "(MCV4U)".
-13. **Engine quirk:** `\ln 3(...)` is parsed as ln(3·(...)). The stems work around it today. A real fix in `src/engine/latex/parser.ts` would help the e and ln lessons, but must keep the differential test green.
-14. **Server build only:** the sync payload can exceed the 2 MB body limit (5.8). Fix it before accounts are ever turned on.
+**Done Nov 15** (tell the owner what changed when it ships):
+- Full check on `994aae6` and `89ea3ad`, then on `1af67db` (all passed).
+- The 5 Unit 3 clips ingested; The Number e and The Natural Logarithm built (`1af67db`, not published).
+- `3bbefa3`: `ingest.py` prints `NOT IN MANIFEST` for unlisted videos in a footage zip.
+- `89ea3ad`, published: no course code in the worksheet and review links, "All units" buttons instead of "Browse courses", Settings hides "Video quality" on the static site, the stale quotient-rule comment and EDL labels, and the doc refresh (ARCHITECTURE, both READMEs, LESSON_BUILD, the `assessments.ts` comment).
+- `1af67db`: the "not on the site yet" lines in the aˣ and logₐ x notes now point to the new lessons.
+
+**Still to do:**
+1. **Memory notes:** rewritten on Nov 14 to match this file (project, footage, UI, deployment, plus a new working-style note). Keep them in step when facts change.
+2. **Refresh** `docs/curriculum/RECORDING_PLAN.md` statuses and `COURSE_MAP.md` totals (left out of the Nov 15 doc refresh).
+3. **Optional dead-code cleanup (ask first):** `components/lesson/VideoLists.tsx`, `lib/search/*` (tested, no UI), `paths.search`, `FEATURES.universityCourses`, `lessonNumberOf`.
+4. **Optional, with OK:** change the Pages repo description, which contains "(MCV4U)".
+5. **Engine quirk:** `\ln 3(...)` is parsed as ln(3·(...)). The stems work around it today. A real fix in `src/engine/latex/parser.ts` would help the e and ln lessons, but must keep the differential test green.
+6. **Server build only:** the sync payload can exceed the 2 MB body limit (5.8). Fix it before accounts are ever turned on.
+7. **Typing trap in the aˣ answers (live).** The answer box has `smartSuperscript` on (`MathInput.tsx:92`), so typing 3^2x gives 3²x. The e lesson tells students to type the power in brackets; the aˣ stems have no tip. Add the same tip to the aˣ (and any logₐ) stems whose answers have a power that starts with a digit, or find a box-level fix that keeps x^2+1 easy to type. Ask the owner first (it changes live lessons).
 
 ### 11.3 Waiting on the teacher (the owner relays)
 
@@ -889,23 +889,13 @@ Nothing new is on Drive: no file created after 2026-11-06T02:36:25Z in the three
 ## 12. Where to start next (in order)
 
 1. **Verify** with the section 13 checklist. Start `check-committed.sh` on HEAD in the background.
-2. **Memory notes** were rewritten on Nov 14 and match this file; nothing to do unless something changed.
-3. **Send the owner one short message.** Don't ask him to re-explain anything in this file. Cover:
-   - that you're up to speed, and anything that changed since this handoff;
-   - the IMG_7724 news: the teacher needs to re-record nothing for e or ln, and **keep the two Unit 3 zips**;
-   - decisions 1-3 from 11.1, each with your recommendation (for #1, the default you'll apply); #4, the source backup, is settled;
-   - an FYI that aˣ and logₐ x will become 3.3 and 3.4;
-   - a time estimate for the e and ln work.
-4. **Without waiting for his reply** (standing instruction):
-   1. Check disk space, add the 5 clips to the manifest, and run `ingest.py` without `--once` in the background.
-   2. Build The Number e and The Natural Logarithm per `docs/LESSON_BUILD.md`. One or two agents can run in parallel; e comes before ln.
-   3. Run `measure-assessments` and apply his test-length decision.
-   4. Commit, run `check-committed.sh` in the background, publish once decision 1 is settled, and confirm the published size is still under 1 GB.
-5. **Small fixes batch** (11.2 items 4-9, plus #10 in 11.1 if he agrees). Commit as one change and publish with the next batch, telling him what changed.
-6. **Draft the message for the teacher,** for the owner to send: the Product Rule fix, the priority recording list, the class-test add-ons and the filming tips.
-7. **R2 video hosting** when he agrees, before any Unit 4 lesson.
-8. **Source backup:** done Nov 14 (private GitHub repo, see 11.1 #4). Nothing to do.
-9. **Cleanup** of zips and caches when he agrees.
+2. **Test length (11.1 #1).** The owner was asked again on Nov 15, with option (a) as the default, already applied in `1af67db`.
+   - If he says yes or "keep full coverage": publish HEAD with `bash site/scripts/publish-committed.sh`, check the Pages build, play both new videos on the live site, and confirm the staged size (about 900 MB) is under 1 GB. Then tell him they are live.
+   - If he picks (b) or (c): change `planAssessment` and the checks in `assessments.test.ts`, re-measure, commit, check, then publish.
+3. **Waiting on his OK:** search listing (11.1 #2), R2 video hosting (11.1 #3, before any Unit 4 lesson), cleanup of the zips and caches (11.1 #13), and the aˣ typing tip (11.2 #7).
+4. **The teacher's message** was drafted on Nov 15 from `docs/RESHOOT_LIST.md` (the Product Rule fix, the recording list in priority order, the class-test add-ons and the filming tips). The owner sends it.
+5. **New footage:** re-list the Drive folders (section 13). For any new clip: add it to `expected_clips.json`, ask the owner to download the folder zip, run `ingest.py` without `--once`, check `unzip -l` against the manifest, then build per `docs/LESSON_BUILD.md`.
+6. **Source backup** is the private GitHub repo (11.1 #4). Push after each commit.
 
 ---
 
@@ -919,15 +909,15 @@ git status --short; git log --oneline -5; git remote -v; git worktree list
 #   expect: clean, master tracking origin/main, origin = https://github.com/neelesh-7/Tangent.git, one worktree
 gh auth status                                   # neelesh-7
 gh api repos/neelesh-7/neelesh-7.github.io/pages/builds/latest --jq '.status + " " + .commit[0:7]'
-#   expect: built e6b8bda (unless someone republished)
+#   expect: built 02afc6e, or later if e and ln were published
 curl -sI https://stayonthetangent.ca/ | head -3  # 200
 curl -s https://stayonthetangent.ca/robots.txt   # Disallow: / (until the owner decides)
 curl -s -o /dev/null -w '%{http_code}\n' -r 0-1023 https://stayonthetangent.ca/media/videos/power-rule-720p.mp4   # 206
 curl -s https://stayonthetangent.ca/ | md5sum; md5sum deploy/site/index.html   # same hash = live matches local build
-ls -la /c/Users/neele/Downloads/*.zip            # the two "highschool unit 3" zips must still be there before ingesting
-df -h /c                                         # free space (19 GB on Nov 14)
+ls -la /c/Users/neele/Downloads/*.zip            # the 10 Drive zips (15.13 GB) stay until the owner OKs cleanup
+df -h /c                                         # free space (54 GB on Nov 15)
 python -c "import faster_whisper, sympy; print('pipeline ok')"   # plain python, not -I
-cd site && npx tsx scripts/measure-assessments.ts   # confirm 12 lessons and the 4.2 numbers
+cd site && npx tsx scripts/measure-assessments.ts   # confirm 14 lessons and the 4.2 numbers
 ```
 
 Then start the full check in the background: `bash site/scripts/check-committed.sh` from the repo root.
