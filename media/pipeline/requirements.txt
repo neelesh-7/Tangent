@@ -1,0 +1,6 @@
+# Python packages for media/pipeline (Python 3.11; ffmpeg/ffprobe on PATH separately).
+# Install: python -m pip install -r media/pipeline/requirements.txt
+faster-whisper==1.2.1          # transcribe.py, verify_cuts.py (Whisper large-v3-turbo)
+sympy==1.14.0                  # check_answers.py
+antlr4-python3-runtime==4.11.0 # sympy.parsing.latex.parse_latex (check_answers.py --analysis); sympy 1.14 needs 4.11
+pillow==12.1.1                 # contact sheets and frame grabs

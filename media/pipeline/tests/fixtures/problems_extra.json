@@ -1,0 +1,449 @@
+{
+ "version": 1,
+ "fractions": [
+  0.07,
+  0.16,
+  0.29,
+  0.38,
+  0.47,
+  0.58,
+  0.69,
+  0.81,
+  0.93
+ ],
+ "skills": [
+  {
+   "id": "mcv4u.first-principles.root-derivative",
+   "lessonId": "mcv4u.u1.first-principles",
+   "published": true,
+   "misconceptionIds": [
+    "root-no-brackets",
+    "split-root",
+    "wrong-conjugate",
+    "coef-not-squared",
+    "negative-not-distributed",
+    "added-squares",
+    "top-only",
+    "lost-the-two",
+    "root-sum-under-one-root",
+    "h-zero-too-early"
+   ]
+  },
+  {
+   "id": "mcv4u.b-to-the-x.error-analysis",
+   "lessonId": "mcv4u.u3.derivative-of-b-to-the-x",
+   "published": true,
+   "misconceptionIds": [
+    "no-ln",
+    "forgot-inner",
+    "constant-kept",
+    "power-rule",
+    "product-of-derivatives",
+    "minus-sign"
+   ]
+  },
+  {
+   "id": "mcv4u.log-b.error-analysis",
+   "lessonId": "mcv4u.u3.derivative-of-log-b",
+   "published": true,
+   "misconceptionIds": [
+    "forgot-ln-b",
+    "ln-on-top",
+    "forgot-inner",
+    "constant-kept",
+    "product-of-derivatives",
+    "minus-sign"
+   ]
+  }
+ ],
+ "problems": [
+  {
+   "skillId": "mcv4u.first-principles.root-derivative",
+   "lessonId": "mcv4u.u1.first-principles",
+   "seed": 1001,
+   "difficulty": 1,
+   "target": "coef-not-squared",
+   "meta": {
+    "f": "2*sqrt(3*x + 4)",
+    "fxh": "2*sqrt(3*x + 3*h + 4)",
+    "num": "12*h",
+    "den": "h*(2*sqrt(3*x + 3*h + 4) + 2*sqrt(3*x + 4))",
+    "answer": "6/(2*sqrt(3*x + 4))",
+    "var": "x"
+   },
+   "parts": [
+    {
+     "id": "a",
+     "answer": {
+      "kind": "expression",
+      "latex": "12h",
+      "vars": [
+       "x",
+       "h"
+      ],
+      "sampleRange": [
+       0.25,
+       3.25
+      ]
+     }
+    },
+    {
+     "id": "b",
+     "answer": {
+      "kind": "expression",
+      "latex": "\\frac{3}{\\sqrt{3x + 4}}",
+      "vars": [
+       "x"
+      ],
+      "sampleRange": [
+       0.25,
+       3.25
+      ],
+      "prefixLatex": "f'(x) ="
+     }
+    }
+   ],
+   "answerSamples": [
+    {
+     "partId": "a",
+     "kind": "expression",
+     "vars": [
+      "x",
+      "h"
+     ],
+     "points": [
+      {
+       "x": 0.46,
+       "h": 1.39
+      },
+      {
+       "x": 0.73,
+       "h": 1.66
+      },
+      {
+       "x": 1.12,
+       "h": 1.99
+      },
+      {
+       "x": 1.39,
+       "h": 2.32
+      },
+      {
+       "x": 1.66,
+       "h": 2.68
+      },
+      {
+       "x": 1.99,
+       "h": 3.04
+      },
+      {
+       "x": 2.32,
+       "h": 0.46
+      },
+      {
+       "x": 2.68,
+       "h": 0.73
+      },
+      {
+       "x": 3.04,
+       "h": 1.12
+      }
+     ],
+     "values": [
+      16.68,
+      19.919999999999998,
+      23.88,
+      27.839999999999996,
+      32.160000000000004,
+      36.480000000000004,
+      5.5200000000000005,
+      8.76,
+      13.440000000000001
+     ]
+    },
+    {
+     "partId": "b",
+     "kind": "expression",
+     "vars": [
+      "x"
+     ],
+     "points": [
+      {
+       "x": 0.46
+      },
+      {
+       "x": 0.73
+      },
+      {
+       "x": 1.12
+      },
+      {
+       "x": 1.39
+      },
+      {
+       "x": 1.66
+      },
+      {
+       "x": 1.99
+      },
+      {
+       "x": 2.32
+      },
+      {
+       "x": 2.68
+      },
+      {
+       "x": 3.04
+      }
+     ],
+     "values": [
+      1.2933918406776805,
+      1.2058018065872114,
+      1.1058146711617285,
+      1.0495671428119793,
+      1.0011129663989997,
+      0.9501095328293045,
+      0.9061831399952655,
+      0.8645856265563524,
+      0.828236445561349
+     ]
+    }
+   ]
+  },
+  {
+   "skillId": "mcv4u.b-to-the-x.error-analysis",
+   "lessonId": "mcv4u.u3.derivative-of-b-to-the-x",
+   "seed": 1,
+   "difficulty": 1,
+   "target": null,
+   "meta": {
+    "var": "x",
+    "f": "7**(2*x**2 - 3)",
+    "error": "forgot-inner",
+    "shown_wrong": "7^{2x^{2} - 3}\\cdot\\ln 7",
+    "answer": "7**(2*x**2 - 3)*log(7)*(4*x)"
+   },
+   "parts": [
+    {
+     "id": "a",
+     "answer": {
+      "kind": "choice",
+      "choices": [
+       {
+        "id": "a",
+        "label": "There is no mistake. The work is correct.",
+        "correct": false,
+        "misconceptionId": "forgot-inner"
+       },
+       {
+        "id": "b",
+        "label": "A constant in the power keeps its value when you differentiate.",
+        "correct": false,
+        "misconceptionId": "constant-kept"
+       },
+       {
+        "id": "c",
+        "label": "The chain rule step is missing: multiply by the derivative of the power.",
+        "correct": true
+       },
+       {
+        "id": "d",
+        "label": "The factor $\\ln 7$ should not be there: the derivative of $7^{x}$ is just $7^{x}$.",
+        "correct": false,
+        "misconceptionId": "no-ln"
+       }
+      ]
+     }
+    },
+    {
+     "id": "b",
+     "answer": {
+      "kind": "expression",
+      "latex": "7^{2x^{2} - 3}\\cdot\\ln 7\\cdot 4x",
+      "vars": [
+       "x"
+      ],
+      "sampleRange": [
+       -1.5,
+       1.5
+      ],
+      "prefixLatex": "\\frac{dy}{dx} ="
+     }
+    }
+   ],
+   "answerSamples": [
+    {
+     "partId": "a",
+     "kind": "choice",
+     "correct": "c",
+     "label": "The chain rule step is missing: multiply by the derivative of the power."
+    },
+    {
+     "partId": "b",
+     "kind": "expression",
+     "vars": [
+      "x"
+     ],
+     "points": [
+      {
+       "x": -1.29
+      },
+      {
+       "x": -1.02
+      },
+      {
+       "x": -0.63
+      },
+      {
+       "x": -0.36
+      },
+      {
+       "x": -0.09
+      },
+      {
+       "x": 0.24
+      },
+      {
+       "x": 0.57
+      },
+      {
+       "x": 0.93
+      },
+      {
+       "x": 1.29
+      }
+     ],
+     "values": [
+      -19.016634592265728,
+      -1.3272991854796203,
+      -0.0669989548648971,
+      -0.013528217194070864,
+      -0.002107762881461885,
+      0.00681483257043406,
+      0.04580450735841353,
+      0.6112546734680843,
+      19.016634592265728
+     ]
+    }
+   ]
+  },
+  {
+   "skillId": "mcv4u.log-b.error-analysis",
+   "lessonId": "mcv4u.u3.derivative-of-log-b",
+   "seed": 1001,
+   "difficulty": 1,
+   "target": "product-of-derivatives",
+   "meta": {
+    "var": "x",
+    "positive": true,
+    "f": "x**4*log(3*x)/log(6)",
+    "answer": "4*x**3*log(3*x)/log(6) + x**3/log(6)",
+    "error": "product-of-derivatives",
+    "shown_wrong": "4x^{3}\\left(\\frac{1}{3x\\ln 6}\\cdot 3\\right)"
+   },
+   "parts": [
+    {
+     "id": "a",
+     "answer": {
+      "kind": "choice",
+      "choices": [
+       {
+        "id": "a",
+        "label": "There is no mistake. The work is correct.",
+        "correct": false,
+        "misconceptionId": "product-of-derivatives"
+       },
+       {
+        "id": "b",
+        "label": "The product rule subtracts the second product from the first.",
+        "correct": false,
+        "misconceptionId": "minus-sign"
+       },
+       {
+        "id": "c",
+        "label": "There should be no $\\ln 6$: the derivative of a log is just one over the inside.",
+        "correct": false,
+        "misconceptionId": "forgot-ln-b"
+       },
+       {
+        "id": "d",
+        "label": "This is a product: use the derivative of the first times the second, plus the first times the derivative of the second.",
+        "correct": true
+       }
+      ]
+     }
+    },
+    {
+     "id": "b",
+     "answer": {
+      "kind": "expression",
+      "latex": "4x^{3}\\log_{6} 3x+\\frac{x^{3}}{\\ln 6}",
+      "vars": [
+       "x"
+      ],
+      "sampleRange": [
+       0.5,
+       3
+      ],
+      "prefixLatex": "y' ="
+     }
+    }
+   ],
+   "answerSamples": [
+    {
+     "partId": "a",
+     "kind": "choice",
+     "correct": "d",
+     "label": "This is a product: use the derivative of the first times the second, plus the first times the derivative of the second."
+    },
+    {
+     "partId": "b",
+     "kind": "expression",
+     "vars": [
+      "x"
+     ],
+     "points": [
+      {
+       "x": 0.675
+      },
+      {
+       "x": 0.9
+      },
+      {
+       "x": 1.225
+      },
+      {
+       "x": 1.45
+      },
+      {
+       "x": 1.675
+      },
+      {
+       "x": 1.95
+      },
+      {
+       "x": 2.225
+      },
+      {
+       "x": 2.525
+      },
+      {
+       "x": 2.825
+      }
+     ],
+     "values": [
+      0.6560757295800801,
+      2.023330827803515,
+      6.367298374859586,
+      11.707310441683658,
+      19.560040090317287,
+      33.378727713617714,
+      52.829834151407674,
+      81.75566123161886,
+      120.14619178768153
+     ]
+    }
+   ]
+  }
+ ]
+}

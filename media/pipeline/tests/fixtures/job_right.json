@@ -1,0 +1,50 @@
+{
+ "answers": [
+  {
+   "label": "Product rule, P(x) = (x^2+1)(3x^3-x)",
+   "kind": "derivative",
+   "f": "(x**2 + 1)*(3*x**3 - x)",
+   "answer": "15*x**4 + 6*x**2 - 1",
+   "var": "x"
+  },
+  {
+   "label": "Quotient rule",
+   "kind": "derivative",
+   "f": "(2*x + 1)/(x**2 - 3)",
+   "answer": "-2*(x**2 + x + 3)/(x**2 - 3)**2",
+   "var": "x"
+  },
+  {
+   "label": "y''(1) for y = (x^2+1)/x",
+   "kind": "derivative",
+   "order": 2,
+   "f": "(x^2 + 1)/x",
+   "answer": "2",
+   "var": "x",
+   "at": "1"
+  },
+  {
+   "label": "Factored form",
+   "kind": "equal",
+   "f": "-2*x**2 - 2*x - 6",
+   "answer": "-2(x^2 + x + 3)",
+   "var": "x"
+  },
+  {
+   "label": "Slope at x = 2",
+   "kind": "value",
+   "f": "3*x**2 - 5*x",
+   "answer": "2",
+   "var": "x",
+   "at": "2"
+  },
+  {
+   "label": "ln rule",
+   "kind": "derivative",
+   "f": "ln(5*x**3 + 3*x + 1)",
+   "answer": "(15*x**2 + 3)/(5*x**3 + 3*x + 1)",
+   "var": "x",
+   "positive": true
+  }
+ ]
+}

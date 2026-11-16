@@ -24,6 +24,18 @@ Use the same shape as `media/analysis/IMG_7685_369MB.json`:
 
 Check every board answer yourself, with SymPy for anything non-trivial. A wrong answer on the board needs a `correction` callout.
 
+Each worked example goes in `examples[]` with `problem_latex` (the function, e.g. `P(x)=(x^2+1)(3x^3-x)`) and `final_answer_latex` holding the **corrected** answer (`P'(x)=15x^4+6x^2-1`); what the board showed, if different, goes in `board_answer_latex`. Then run, from the repo root:
+
+```
+python media/pipeline/check_answers.py --analysis media/analysis/<clip>.json
+```
+
+It must report 0 failed. It checks every `=` segment of a derivative answer (`f'(x)`, `y'`, `y''(1)`, `f^{(3)}(x)`, `dy/dx`, `d^2y/dx^2`, implicit `dy/dx`) against SymPy's derivative of the problem's function. Anything else (related-rates `d/dt` answers, tangent lines, `m = 3`) is listed as **skipped**, never passed: check those by hand. So is a statement with any segment it cannot read (a `\lim` line is worked out first; one with `f(x+h)` left in it is unreadable), even when its other segments passed. A checked example with such lines prints each one as `partly skipped <file>: <line>`: check those lines by hand too.
+
+It reads the LaTeX the way the site and the lessons do: a bare `\log` is base 10; `\ln(2x+1)^{3}` and `\log_{4}(4x+7)^{2}` are the log **of the power** (write `(\ln(2x+1))^{3}` for a power of the log; `\ln(7)^{2}` of a bare number stays `(\ln 7)^2`); `\ln 7(7^{2x})` is `(\ln 7)(7^{2x})`; `2x\ln 4` keeps its `x`; `x(2x+1)^{3}` is a product.
+
+Exit codes (all modes): 0 passed, 1 a check failed, 2 bad input (missing file, not UTF-8, not JSON, wrong shape), 3 the checker itself crashed. `--report <path>` writes the JSON report in every case; a mode with bad input or a crash has an `error` field. Output is UTF-8 whatever the console. The pipeline's Python packages are pinned in `media/pipeline/requirements.txt`; run it with plain `python`, never `python -I`.
+
 ## 2. Edit → `media/edl/<lesson-media-id>.json`
 
 Use the same shape as `media/edl/quotient-rule.json`: `id`, `title`, `segments[] {clip, in, out, note}`, `marks[]` (chapters, examples, notes), `poster_t`, `est_duration`.
@@ -103,8 +115,17 @@ Copy the structure of `skills/quotient-rule.ts`: seeded `Skill.generate`, diffic
 
 **Correctness:**
 - Every answer must be mathematically right.
-- Sample many seeds per skill and difficulty, and check them with SymPy (Python with sympy is installed).
 - The engine checks answers by numeric equivalence, so equivalent forms pass.
+- `meta` is SymPy syntax. Its keys mean what **your skill** says they mean, and nothing assumes `answer` is d/dx of `f`: in `first-principles.fxh` the answer is f(x+h), in the product rule `f` and `g` are the factors, in the quotient rule the function is `num/den`, in implicit differentiation it is `lhs = rhs`.
+- Add every new skill to the `SKILLS` table in `media/pipeline/check_answers.py`: what each meta key means (`keys`), which part's answer each key is (`engine` checks), and its relations (`derivative`, `equal`, `differs` for planted wrong answers). The existing entries are the examples to copy.
+- Then export and check every published skill (difficulties 1-3, seeds 1-40, 8 seeds per misconception target; add `--all` while your lesson isn't `ready` yet, or `--skill <id>` for one skill). The export is about 25 MB, so write it outside the repo:
+
+  ```
+  cd site && npx tsx scripts/export-problems.ts --out <temp>/problems.json
+  python ../media/pipeline/check_answers.py --problems <temp>/problems.json --report <temp>/report.json
+  ```
+
+  It must report 0 failed (about 4 min for the 72 skills of the 14 lessons on this laptop; run it in the background). For every problem it compares each meta answer with the engine's own reading of that part's answer at fixed points, and checks `simplify(diff(f, x) - answer) == 0` wherever a key is a derivative. A skill missing from the table, an undocumented meta key, or a free-response part with no check is a failure. LaTeX meta (an `answer_latex`, a planted `shown_wrong` line) is read with the conventions in section 1, so write it the way the site shows it. The exit codes are the ones in section 1 (2 means the export file itself is unreadable). `python media/pipeline/tests/test_check_answers.py` tests the checker itself.
 
 **Registering:**
 - Import the array in `skills/index.ts` and add it to `mcv4uSkills`.

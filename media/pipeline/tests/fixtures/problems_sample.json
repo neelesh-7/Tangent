@@ -1,0 +1,1427 @@
+{
+ "version": 1,
+ "fractions": [
+  0.07,
+  0.16,
+  0.29,
+  0.38,
+  0.47,
+  0.58,
+  0.69,
+  0.81,
+  0.93
+ ],
+ "skills": [
+  {
+   "id": "mcv4u.first-principles.fxh",
+   "lessonId": "mcv4u.u1.first-principles",
+   "published": true,
+   "misconceptionIds": [
+    "fxh-no-brackets",
+    "fxh-no-brackets-linear",
+    "fxh-no-brackets-power",
+    "binomial-square",
+    "coef-one-term",
+    "f-plus-h"
+   ]
+  },
+  {
+   "id": "mcv4u.first-principles.poly-derivative",
+   "lessonId": "mcv4u.u1.first-principles",
+   "published": true,
+   "misconceptionIds": [
+    "fxh-no-brackets",
+    "fxh-no-brackets-linear",
+    "fxh-no-brackets-power",
+    "binomial-square",
+    "coef-one-term",
+    "f-plus-h",
+    "negative-not-distributed",
+    "h-squared-to-one",
+    "partial-division",
+    "limit-not-taken",
+    "h-zero-too-early"
+   ]
+  },
+  {
+   "id": "mcv4u.power-rule.error-analysis",
+   "lessonId": "mcv4u.u2.power-rule",
+   "published": true,
+   "misconceptionIds": [
+    "kept-exponent",
+    "coefficient-not-multiplied",
+    "constant-not-zero",
+    "neg-exponent-plus-one",
+    "rewrite-positive-power",
+    "root-power-inverted",
+    "power-of-power-added"
+   ]
+  },
+  {
+   "id": "mcv4u.product-rule.step-by-step",
+   "lessonId": "mcv4u.u1.product-rule",
+   "published": true,
+   "misconceptionIds": [
+    "product-of-derivatives",
+    "one-product-only",
+    "partial-expansion",
+    "powers-multiplied",
+    "f-and-g-swapped",
+    "kept-exponent",
+    "constant-not-zero"
+   ]
+  },
+  {
+   "id": "mcv4u.quotient-rule.tangent-slope",
+   "lessonId": "mcv4u.u2.quotient-rule",
+   "published": true,
+   "misconceptionIds": [
+    "used-h-of-a",
+    "reversed-order",
+    "denominator-not-squared",
+    "plus-instead-of-minus",
+    "g-prime-in-denominator",
+    "quotient-of-derivatives",
+    "negative-not-distributed"
+   ]
+  },
+  {
+   "id": "mcv4u.chain-rule.name-f-and-g",
+   "lessonId": "mcv4u.u1.chain-rule",
+   "published": true,
+   "misconceptionIds": [
+    "f-and-g-swapped",
+    "sign-not-switched",
+    "root-as-square",
+    "f-is-derivative",
+    "g-not-substituted",
+    "power-not-reduced"
+   ]
+  },
+  {
+   "id": "mcv4u.higher-order-derivatives.value-at-a-point",
+   "lessonId": "mcv4u.u2.higher-order-derivatives",
+   "published": true,
+   "misconceptionIds": [
+    "used-first-derivative",
+    "used-function",
+    "substituted-first"
+   ]
+  },
+  {
+   "id": "mcv4u.implicit-differentiation.tangent-line",
+   "lessonId": "mcv4u.u2.implicit-differentiation",
+   "published": true,
+   "misconceptionIds": [
+    "sign-not-changed",
+    "flipped-fraction",
+    "swapped-point",
+    "point-sign-slip"
+   ]
+  },
+  {
+   "id": "mcv4u.related-rates.ladder",
+   "lessonId": "mcv4u.u2.related-rates-cartesian",
+   "published": true,
+   "misconceptionIds": [
+    "dropped-negative",
+    "swapped-x-y",
+    "substituted-first",
+    "used-length-for-y",
+    "added-squares",
+    "no-root"
+   ]
+  },
+  {
+   "id": "mcv4u.related-rates.conical-tank",
+   "lessonId": "mcv4u.u2.related-rates-similar-triangles",
+   "published": true,
+   "misconceptionIds": [
+    "substituted-first",
+    "used-top-radius",
+    "ratio-not-squared",
+    "ratio-flipped",
+    "treated-r-constant",
+    "forgot-one-third",
+    "used-diameter",
+    "forgot-ratio-on-rate"
+   ]
+  },
+  {
+   "id": "mcv4u.ln.quotient",
+   "lessonId": "mcv4u.u3.natural-logarithm",
+   "published": true,
+   "misconceptionIds": [
+    "forgot-inner",
+    "wrong-inside",
+    "one-over-x",
+    "quotient-order",
+    "plus-sign",
+    "not-squared"
+   ]
+  }
+ ],
+ "problems": [
+  {
+   "skillId": "mcv4u.first-principles.fxh",
+   "lessonId": "mcv4u.u1.first-principles",
+   "seed": 1,
+   "difficulty": 2,
+   "target": null,
+   "meta": {
+    "f": "x**2 + 7*x + 3",
+    "answer": "x**2 + 2*x*h + h**2 + 7*x + 7*h + 3",
+    "var": "x",
+    "vars": "x,h"
+   },
+   "parts": [
+    {
+     "id": "a",
+     "answer": {
+      "kind": "expression",
+      "latex": "(x + h)^{2} + 7(x + h) + 3",
+      "vars": [
+       "x",
+       "h"
+      ],
+      "prefixLatex": "f(x+h) ="
+     }
+    },
+    {
+     "id": "b",
+     "answer": {
+      "kind": "choice",
+      "choices": [
+       {
+        "id": "a",
+        "label": "$x^{2} + 2xh + h^{2} + 7x + 7h + 3$",
+        "correct": true
+       },
+       {
+        "id": "b",
+        "label": "$x + h^{2} + 7x + h + 3$",
+        "correct": false,
+        "misconceptionId": "fxh-no-brackets"
+       },
+       {
+        "id": "c",
+        "label": "$x^{2} + h^{2} + 7x + 7h + 3$",
+        "correct": false,
+        "misconceptionId": "binomial-square"
+       },
+       {
+        "id": "d",
+        "label": "$x^{2} + 2xh + h^{2} + 7x + h + 3$",
+        "correct": false,
+        "misconceptionId": "fxh-no-brackets-linear"
+       }
+      ]
+     }
+    }
+   ],
+   "answerSamples": [
+    {
+     "partId": "a",
+     "kind": "expression",
+     "vars": [
+      "x",
+      "h"
+     ],
+     "points": [
+      {
+       "x": -2.58,
+       "h": -0.72
+      },
+      {
+       "x": -2.04,
+       "h": -0.18
+      },
+      {
+       "x": -1.26,
+       "h": 0.48
+      },
+      {
+       "x": -0.72,
+       "h": 1.14
+      },
+      {
+       "x": -0.18,
+       "h": 1.86
+      },
+      {
+       "x": 0.48,
+       "h": 2.58
+      },
+      {
+       "x": 1.14,
+       "h": -2.58
+      },
+      {
+       "x": 1.86,
+       "h": -2.04
+      },
+      {
+       "x": 2.58,
+       "h": -1.26
+      }
+     ],
+     "values": [
+      -9.209999999999999,
+      -7.611599999999999,
+      -1.8515999999999995,
+      6.1164,
+      17.5824,
+      33.7836,
+      -5.006400000000001,
+      1.7724000000000004,
+      13.9824
+     ]
+    },
+    {
+     "partId": "b",
+     "kind": "choice",
+     "correct": "a",
+     "label": "$x^{2} + 2xh + h^{2} + 7x + 7h + 3$"
+    }
+   ]
+  },
+  {
+   "skillId": "mcv4u.first-principles.poly-derivative",
+   "lessonId": "mcv4u.u1.first-principles",
+   "seed": 1,
+   "difficulty": 2,
+   "target": null,
+   "meta": {
+    "f": "x**2 + 7*x + 3",
+    "fxh": "x**2 + 2*x*h + h**2 + 7*x + 7*h + 3",
+    "dq": "2*x + h + 7",
+    "answer": "2*x + 7",
+    "var": "x"
+   },
+   "parts": [
+    {
+     "id": "a",
+     "answer": {
+      "kind": "expression",
+      "latex": "x^{2} + 2xh + h^{2} + 7x + 7h + 3",
+      "vars": [
+       "x",
+       "h"
+      ],
+      "prefixLatex": "f(x+h) ="
+     }
+    },
+    {
+     "id": "b",
+     "answer": {
+      "kind": "expression",
+      "latex": "2x + h + 7",
+      "vars": [
+       "x",
+       "h"
+      ]
+     }
+    },
+    {
+     "id": "c",
+     "answer": {
+      "kind": "expression",
+      "latex": "2x + 7",
+      "vars": [
+       "x",
+       "h"
+      ],
+      "prefixLatex": "f'(x) ="
+     }
+    }
+   ],
+   "answerSamples": [
+    {
+     "partId": "a",
+     "kind": "expression",
+     "vars": [
+      "x",
+      "h"
+     ],
+     "points": [
+      {
+       "x": -2.58,
+       "h": -0.72
+      },
+      {
+       "x": -2.04,
+       "h": -0.18
+      },
+      {
+       "x": -1.26,
+       "h": 0.48
+      },
+      {
+       "x": -0.72,
+       "h": 1.14
+      },
+      {
+       "x": -0.18,
+       "h": 1.86
+      },
+      {
+       "x": 0.48,
+       "h": 2.58
+      },
+      {
+       "x": 1.14,
+       "h": -2.58
+      },
+      {
+       "x": 1.86,
+       "h": -2.04
+      },
+      {
+       "x": 2.58,
+       "h": -1.26
+      }
+     ],
+     "values": [
+      -9.21,
+      -7.611600000000001,
+      -1.8516000000000012,
+      6.1164,
+      17.5824,
+      33.7836,
+      -5.006400000000003,
+      1.7723999999999993,
+      13.982400000000002
+     ]
+    },
+    {
+     "partId": "b",
+     "kind": "expression",
+     "vars": [
+      "x",
+      "h"
+     ],
+     "points": [
+      {
+       "x": -2.58,
+       "h": -0.72
+      },
+      {
+       "x": -2.04,
+       "h": -0.18
+      },
+      {
+       "x": -1.26,
+       "h": 0.48
+      },
+      {
+       "x": -0.72,
+       "h": 1.14
+      },
+      {
+       "x": -0.18,
+       "h": 1.86
+      },
+      {
+       "x": 0.48,
+       "h": 2.58
+      },
+      {
+       "x": 1.14,
+       "h": -2.58
+      },
+      {
+       "x": 1.86,
+       "h": -2.04
+      },
+      {
+       "x": 2.58,
+       "h": -1.26
+      }
+     ],
+     "values": [
+      1.12,
+      2.74,
+      4.96,
+      6.7,
+      8.5,
+      10.54,
+      6.699999999999999,
+      8.68,
+      10.9
+     ]
+    },
+    {
+     "partId": "c",
+     "kind": "expression",
+     "vars": [
+      "x",
+      "h"
+     ],
+     "points": [
+      {
+       "x": -2.58,
+       "h": -0.72
+      },
+      {
+       "x": -2.04,
+       "h": -0.18
+      },
+      {
+       "x": -1.26,
+       "h": 0.48
+      },
+      {
+       "x": -0.72,
+       "h": 1.14
+      },
+      {
+       "x": -0.18,
+       "h": 1.86
+      },
+      {
+       "x": 0.48,
+       "h": 2.58
+      },
+      {
+       "x": 1.14,
+       "h": -2.58
+      },
+      {
+       "x": 1.86,
+       "h": -2.04
+      },
+      {
+       "x": 2.58,
+       "h": -1.26
+      }
+     ],
+     "values": [
+      1.8399999999999999,
+      2.92,
+      4.48,
+      5.5600000000000005,
+      6.64,
+      7.96,
+      9.28,
+      10.72,
+      12.16
+     ]
+    }
+   ]
+  },
+  {
+   "skillId": "mcv4u.product-rule.step-by-step",
+   "lessonId": "mcv4u.u1.product-rule",
+   "seed": 1,
+   "difficulty": 2,
+   "target": null,
+   "meta": {
+    "var": "x",
+    "f": "1*x**(2) - 6*x**(1)",
+    "g": "1*x**(3) + 2",
+    "fprime": "2*x**(1) - 6",
+    "gprime": "3*x**(2)",
+    "answer": "5*x**(4) - 24*x**(3) + 4*x**(1) - 12",
+    "part_a": "2*x**(1) - 6",
+    "part_b": "3*x**(2)",
+    "part_c": "5*x**(4) - 24*x**(3) + 4*x**(1) - 12"
+   },
+   "parts": [
+    {
+     "id": "a",
+     "answer": {
+      "kind": "expression",
+      "latex": "2x - 6",
+      "vars": [
+       "x"
+      ],
+      "sampleRange": [
+       -3,
+       3
+      ],
+      "prefixLatex": "f'(x) ="
+     }
+    },
+    {
+     "id": "b",
+     "answer": {
+      "kind": "expression",
+      "latex": "3x^{2}",
+      "vars": [
+       "x"
+      ],
+      "sampleRange": [
+       -3,
+       3
+      ],
+      "prefixLatex": "g'(x) ="
+     }
+    },
+    {
+     "id": "c",
+     "answer": {
+      "kind": "expression",
+      "latex": "5x^{4} - 24x^{3} + 4x - 12",
+      "vars": [
+       "x"
+      ],
+      "sampleRange": [
+       -3,
+       3
+      ],
+      "prefixLatex": "P'(x) ="
+     }
+    }
+   ],
+   "answerSamples": [
+    {
+     "partId": "a",
+     "kind": "expression",
+     "vars": [
+      "x"
+     ],
+     "points": [
+      {
+       "x": -2.58
+      },
+      {
+       "x": -2.04
+      },
+      {
+       "x": -1.26
+      },
+      {
+       "x": -0.72
+      },
+      {
+       "x": -0.18
+      },
+      {
+       "x": 0.48
+      },
+      {
+       "x": 1.14
+      },
+      {
+       "x": 1.86
+      },
+      {
+       "x": 2.58
+      }
+     ],
+     "values": [
+      -11.16,
+      -10.08,
+      -8.52,
+      -7.4399999999999995,
+      -6.36,
+      -5.04,
+      -3.72,
+      -2.28,
+      -0.8399999999999999
+     ]
+    },
+    {
+     "partId": "b",
+     "kind": "expression",
+     "vars": [
+      "x"
+     ],
+     "points": [
+      {
+       "x": -2.58
+      },
+      {
+       "x": -2.04
+      },
+      {
+       "x": -1.26
+      },
+      {
+       "x": -0.72
+      },
+      {
+       "x": -0.18
+      },
+      {
+       "x": 0.48
+      },
+      {
+       "x": 1.14
+      },
+      {
+       "x": 1.86
+      },
+      {
+       "x": 2.58
+      }
+     ],
+     "values": [
+      19.9692,
+      12.4848,
+      4.7628,
+      1.5552,
+      0.0972,
+      0.6912,
+      3.8987999999999996,
+      10.378800000000002,
+      19.9692
+     ]
+    },
+    {
+     "partId": "c",
+     "kind": "expression",
+     "vars": [
+      "x"
+     ],
+     "points": [
+      {
+       "x": -2.58
+      },
+      {
+       "x": -2.04
+      },
+      {
+       "x": -1.26
+      },
+      {
+       "x": -0.72
+      },
+      {
+       "x": -0.18
+      },
+      {
+       "x": 0.48
+      },
+      {
+       "x": 1.14
+      },
+      {
+       "x": 1.86
+      },
+      {
+       "x": 2.58
+      }
+     ],
+     "values": [
+      611.3825928,
+      270.1865088,
+      43.571392800000005,
+      -4.578355200000002,
+      -12.5747832,
+      -12.4687872,
+      -34.55225519999999,
+      -99.1523832,
+      -192.30598320000001
+     ]
+    }
+   ]
+  },
+  {
+   "skillId": "mcv4u.quotient-rule.tangent-slope",
+   "lessonId": "mcv4u.u2.quotient-rule",
+   "seed": 1,
+   "difficulty": 2,
+   "target": null,
+   "meta": {
+    "var": "x",
+    "num": "x**2 - 5*x - 8",
+    "den": "x - 2",
+    "fprime": "2*x - 5",
+    "gprime": "1",
+    "answer": "23/9",
+    "a": -1,
+    "value": "23/9",
+    "h_of_a": "2/3",
+    "part_a": "23/9",
+    "derivative": "(x**2 - 4*x + 18)/(x - 2)**2"
+   },
+   "parts": [
+    {
+     "id": "a",
+     "answer": {
+      "kind": "numeric",
+      "value": 2.5555555555555554,
+      "latex": "\\frac{23}{9}"
+     }
+    }
+   ],
+   "answerSamples": [
+    {
+     "partId": "a",
+     "kind": "numeric",
+     "value": 2.5555555555555554
+    }
+   ]
+  },
+  {
+   "skillId": "mcv4u.chain-rule.name-f-and-g",
+   "lessonId": "mcv4u.u1.chain-rule",
+   "seed": 1,
+   "difficulty": 2,
+   "target": null,
+   "meta": {
+    "var": "x",
+    "inner": "3*x**2 - 4*x + 3",
+    "inner_prime": "6*x - 4",
+    "n": "7",
+    "function": "(3*x**2 - 4*x + 3)**(7)",
+    "answer": "(7)*(3*x**2 - 4*x + 3)**(6)*(6*x - 4)",
+    "f_of_g_prime": "(7)*(3*x**2 - 4*x + 3)**(6)*(1)"
+   },
+   "parts": [
+    {
+     "id": "a",
+     "answer": {
+      "kind": "choice",
+      "choices": [
+       {
+        "id": "a",
+        "label": "$f(x) = x^{7}$ and $g(x) = 3x^{2} - 4x + 3$",
+        "correct": true
+       },
+       {
+        "id": "b",
+        "label": "$f(x) = 7x^{6}$ and $g(x) = 3x^{2} - 4x + 3$",
+        "correct": false,
+        "misconceptionId": "f-is-derivative"
+       },
+       {
+        "id": "c",
+        "label": "$f(x) = 3x^{2} - 4x + 3$ and $g(x) = x^{7}$",
+        "correct": false,
+        "misconceptionId": "f-and-g-swapped"
+       }
+      ]
+     }
+    },
+    {
+     "id": "b",
+     "answer": {
+      "kind": "expression",
+      "latex": "7(3x^{2} - 4x + 3)^{6}",
+      "vars": [
+       "x"
+      ],
+      "sampleRange": [
+       -3,
+       3
+      ]
+     }
+    }
+   ],
+   "answerSamples": [
+    {
+     "partId": "a",
+     "kind": "choice",
+     "correct": "a",
+     "label": "$f(x) = x^{7}$ and $g(x) = 3x^{2} - 4x + 3$"
+    },
+    {
+     "partId": "b",
+     "kind": "expression",
+     "vars": [
+      "x"
+     ],
+     "points": [
+      {
+       "x": -2.58
+      },
+      {
+       "x": -2.04
+      },
+      {
+       "x": -1.26
+      },
+      {
+       "x": -0.72
+      },
+      {
+       "x": -0.18
+      },
+      {
+       "x": 0.48
+      },
+      {
+       "x": 1.14
+      },
+      {
+       "x": 1.86
+      },
+      {
+       "x": 2.58
+      }
+     ],
+     "values": [
+      9526166992.964138,
+      1223240662.472917,
+      30826754.734101713,
+      1182643.8312534026,
+      21655.465864096364,
+      216.12433063711583,
+      1145.6621124099677,
+      307107.37024540774,
+      28673215.337235343
+     ]
+    }
+   ]
+  },
+  {
+   "skillId": "mcv4u.higher-order-derivatives.value-at-a-point",
+   "lessonId": "mcv4u.u2.higher-order-derivatives",
+   "seed": 1,
+   "difficulty": 3,
+   "target": null,
+   "meta": {
+    "var": "x",
+    "y": "((2/1)*x**(2/1) + (-4/1)*x**(1/1) + (3/1)*x**(0/1))/((1)*x**1)",
+    "second": "((6/1)*x**(0/1))/((1)*x**3)",
+    "a": -1,
+    "value": "-6",
+    "answer": "-6"
+   },
+   "parts": [
+    {
+     "id": "a",
+     "answer": {
+      "kind": "numeric",
+      "value": -6,
+      "latex": "-6"
+     }
+    }
+   ],
+   "answerSamples": [
+    {
+     "partId": "a",
+     "kind": "numeric",
+     "value": -6
+    }
+   ]
+  },
+  {
+   "skillId": "mcv4u.implicit-differentiation.tangent-line",
+   "lessonId": "mcv4u.u2.implicit-differentiation",
+   "seed": 1,
+   "difficulty": 2,
+   "target": null,
+   "meta": {
+    "vars": "x,y",
+    "lhs": "(4/1)*x**(1/2)*y**(0/1) + (4/1)*x**(0/1)*y**(-1/1)",
+    "rhs": "(8/1)*x**(0/1)*y**(0/1)",
+    "dydx": "((2/1)*x**(-1/2)*y**(0/1))/((4/1)*x**(0/1)*y**(-2/1))",
+    "a": 1,
+    "b": 1,
+    "dydx_final": "(1/2)*x**(-1/2)*y**(2/1)",
+    "slope": "1/2",
+    "part_a": "1/2",
+    "line": "1/2*x + 1/2",
+    "part_b": "(1/2)*x + (1/2)",
+    "A": 1,
+    "B": -2,
+    "C": 1
+   },
+   "parts": [
+    {
+     "id": "a",
+     "answer": {
+      "kind": "numeric",
+      "value": 0.5,
+      "latex": "\\frac{1}{2}"
+     }
+    },
+    {
+     "id": "b",
+     "answer": {
+      "kind": "expression",
+      "latex": "\\frac{1}{2}x + \\frac{1}{2}",
+      "vars": [
+       "x"
+      ],
+      "prefixLatex": "y ="
+     }
+    }
+   ],
+   "answerSamples": [
+    {
+     "partId": "a",
+     "kind": "numeric",
+     "value": 0.5
+    },
+    {
+     "partId": "b",
+     "kind": "expression",
+     "vars": [
+      "x"
+     ],
+     "points": [
+      {
+       "x": -2.58
+      },
+      {
+       "x": -2.04
+      },
+      {
+       "x": -1.26
+      },
+      {
+       "x": -0.72
+      },
+      {
+       "x": -0.18
+      },
+      {
+       "x": 0.48
+      },
+      {
+       "x": 1.14
+      },
+      {
+       "x": 1.86
+      },
+      {
+       "x": 2.58
+      }
+     ],
+     "values": [
+      -0.79,
+      -0.52,
+      -0.13,
+      0.14,
+      0.41000000000000003,
+      0.74,
+      1.0699999999999998,
+      1.4300000000000002,
+      1.79
+     ]
+    }
+   ]
+  },
+  {
+   "skillId": "mcv4u.related-rates.ladder",
+   "lessonId": "mcv4u.u2.related-rates-cartesian",
+   "seed": 1,
+   "difficulty": 2,
+   "target": null,
+   "meta": {
+    "L": 8,
+    "x0": 5,
+    "y2": 39,
+    "v": 2,
+    "by_height": false,
+    "answer": -1.6012815380508714,
+    "answer_latex": "-\\frac{10}{\\sqrt{39}}"
+   },
+   "parts": [
+    {
+     "id": "a",
+     "answer": {
+      "kind": "numeric",
+      "value": 6.244997998398398,
+      "latex": "\\sqrt{39}",
+      "tolerance": 0.0050000010000000004,
+      "unit": "m"
+     }
+    },
+    {
+     "id": "b",
+     "answer": {
+      "kind": "numeric",
+      "value": -1.6012815380508714,
+      "latex": "-\\frac{10}{\\sqrt{39}}",
+      "tolerance": 0.0050000010000000004,
+      "unit": "m/s"
+     }
+    }
+   ],
+   "answerSamples": [
+    {
+     "partId": "a",
+     "kind": "numeric",
+     "value": 6.244997998398398
+    },
+    {
+     "partId": "b",
+     "kind": "numeric",
+     "value": -1.6012815380508714
+    }
+   ]
+  },
+  {
+   "skillId": "mcv4u.related-rates.conical-tank",
+   "lessonId": "mcv4u.u2.related-rates-similar-triangles",
+   "seed": 1,
+   "difficulty": 3,
+   "target": null,
+   "meta": {
+    "kind": "tank-rates",
+    "k": "1/2",
+    "H": 20,
+    "R": 10,
+    "diameter": true,
+    "Q": 30,
+    "h0": 6,
+    "answer": 1.061032953945969,
+    "answer_latex": "\\frac{10}{3\\pi}",
+    "drdt": 0.5305164769729845
+   },
+   "parts": [
+    {
+     "id": "a",
+     "answer": {
+      "kind": "expression",
+      "latex": "\\frac{1}{2}h",
+      "vars": [
+       "h"
+      ],
+      "sampleRange": [
+       0.5,
+       4
+      ],
+      "prefixLatex": "r ="
+     }
+    },
+    {
+     "id": "b",
+     "answer": {
+      "kind": "numeric",
+      "value": 1.061032953945969,
+      "latex": "\\frac{10}{3\\pi}",
+      "tolerance": 0.0050000010000000004,
+      "unit": "m/min"
+     }
+    },
+    {
+     "id": "c",
+     "answer": {
+      "kind": "numeric",
+      "value": 0.5305164769729845,
+      "latex": "\\frac{5}{3\\pi}",
+      "tolerance": 0.0050000010000000004,
+      "unit": "m/min"
+     }
+    }
+   ],
+   "answerSamples": [
+    {
+     "partId": "a",
+     "kind": "expression",
+     "vars": [
+      "h"
+     ],
+     "points": [
+      {
+       "h": 0.745
+      },
+      {
+       "h": 1.06
+      },
+      {
+       "h": 1.515
+      },
+      {
+       "h": 1.83
+      },
+      {
+       "h": 2.145
+      },
+      {
+       "h": 2.53
+      },
+      {
+       "h": 2.915
+      },
+      {
+       "h": 3.335
+      },
+      {
+       "h": 3.755
+      }
+     ],
+     "values": [
+      0.3725,
+      0.53,
+      0.7575,
+      0.915,
+      1.0725,
+      1.265,
+      1.4575,
+      1.6675,
+      1.8775
+     ]
+    },
+    {
+     "partId": "b",
+     "kind": "numeric",
+     "value": 1.061032953945969
+    },
+    {
+     "partId": "c",
+     "kind": "numeric",
+     "value": 0.5305164769729845
+    }
+   ]
+  },
+  {
+   "skillId": "mcv4u.ln.quotient",
+   "lessonId": "mcv4u.u3.natural-logarithm",
+   "seed": 1,
+   "difficulty": 2,
+   "target": null,
+   "meta": {
+    "var": "x",
+    "positive": true,
+    "f": "log(2*x**3)/(1*x**3)",
+    "answer": "(3 - 3*log(2*x**3))/(1*x**4)",
+    "f_prime": "3/x"
+   },
+   "parts": [
+    {
+     "id": "a",
+     "answer": {
+      "kind": "expression",
+      "latex": "\\frac{3}{x}",
+      "vars": [
+       "x"
+      ],
+      "sampleRange": [
+       0.5,
+       3
+      ],
+      "prefixLatex": "f'(x) ="
+     }
+    },
+    {
+     "id": "b",
+     "answer": {
+      "kind": "expression",
+      "latex": "\\frac{3 - 3\\ln\\left(2x^{3}\\right)}{x^{4}}",
+      "vars": [
+       "x"
+      ],
+      "sampleRange": [
+       0.5,
+       3
+      ],
+      "prefixLatex": "h'(x) ="
+     }
+    }
+   ],
+   "answerSamples": [
+    {
+     "partId": "a",
+     "kind": "expression",
+     "vars": [
+      "x"
+     ],
+     "points": [
+      {
+       "x": 0.675
+      },
+      {
+       "x": 0.9
+      },
+      {
+       "x": 1.225
+      },
+      {
+       "x": 1.45
+      },
+      {
+       "x": 1.675
+      },
+      {
+       "x": 1.95
+      },
+      {
+       "x": 2.225
+      },
+      {
+       "x": 2.525
+      },
+      {
+       "x": 2.825
+      }
+     ],
+     "values": [
+      4.444444444444444,
+      3.333333333333333,
+      2.4489795918367343,
+      2.0689655172413794,
+      1.791044776119403,
+      1.5384615384615385,
+      1.348314606741573,
+      1.188118811881188,
+      1.0619469026548671
+     ]
+    },
+    {
+     "partId": "b",
+     "kind": "expression",
+     "vars": [
+      "x"
+     ],
+     "points": [
+      {
+       "x": 0.675
+      },
+      {
+       "x": 0.9
+      },
+      {
+       "x": 1.225
+      },
+      {
+       "x": 1.45
+      },
+      {
+       "x": 1.675
+      },
+      {
+       "x": 1.95
+      },
+      {
+       "x": 2.225
+      },
+      {
+       "x": 2.525
+      },
+      {
+       "x": 2.825
+      }
+     ],
+     "values": [
+      21.47431395647864,
+      2.8483510124075604,
+      -0.40229097108193773,
+      -0.5482434392151766,
+      -0.4728126874273221,
+      -0.35202321700778955,
+      -0.25612361666431055,
+      -0.18243216679453225,
+      -0.13229654828358497
+     ]
+    }
+   ]
+  },
+  {
+   "skillId": "mcv4u.power-rule.error-analysis",
+   "lessonId": "mcv4u.u2.power-rule",
+   "seed": 1,
+   "difficulty": 2,
+   "target": null,
+   "meta": {
+    "var": "x",
+    "positive": true,
+    "error": "rewrite-positive-power",
+    "f": "(6)/x**4 + (3)*x**2",
+    "answer": "(-24)*x**(-5) + (6)*x**(1)",
+    "correct": "(-24)*x**(-5) + (6)*x**(1)",
+    "shownWrong": "(24)*x**(3) + (6)*x**(1)",
+    "answerPart": "b",
+    "if:neg-exponent-plus-one": "(-24)*x**(-3) + (6)*x**(1)",
+    "if:coefficient-not-multiplied": "(-4)*x**(-5) + (2)*x**(1)",
+    "if:rewrite-moved-coefficient": "(Rational(-2, 3))*x**(-5) + (6)*x**(1)"
+   },
+   "parts": [
+    {
+     "id": "a",
+     "answer": {
+      "kind": "choice",
+      "choices": [
+       {
+        "id": "a",
+        "label": "Subtracted 1 from a negative power incorrectly",
+        "correct": false
+       },
+       {
+        "id": "b",
+        "label": "Moved the number in front into the power as well",
+        "correct": false
+       },
+       {
+        "id": "c",
+        "label": "Did not multiply by the factor in front of the $x$",
+        "correct": false
+       },
+       {
+        "id": "d",
+        "label": "Moved $x^{n}$ out of the denominator without making the power negative",
+        "correct": true
+       }
+      ]
+     }
+    },
+    {
+     "id": "b",
+     "answer": {
+      "kind": "expression",
+      "latex": "-24x^{-5} + 6x",
+      "vars": [
+       "x"
+      ],
+      "sampleRange": [
+       0.5,
+       4
+      ],
+      "prefixLatex": "f'(x) ="
+     }
+    }
+   ],
+   "answerSamples": [
+    {
+     "partId": "a",
+     "kind": "choice",
+     "correct": "d",
+     "label": "Moved $x^{n}$ out of the denominator without making the power negative"
+    },
+    {
+     "partId": "b",
+     "kind": "expression",
+     "vars": [
+      "x"
+     ],
+     "points": [
+      {
+       "x": 0.745
+      },
+      {
+       "x": 1.06
+      },
+      {
+       "x": 1.515
+      },
+      {
+       "x": 1.83
+      },
+      {
+       "x": 2.145
+      },
+      {
+       "x": 2.53
+      },
+      {
+       "x": 2.915
+      },
+      {
+       "x": 3.335
+      },
+      {
+       "x": 3.755
+      }
+     ],
+     "values": [
+      -100.10548272272027,
+      -11.574196148785369,
+      6.082898567563854,
+      9.810619646547973,
+      12.341463774248158,
+      14.948469272793265,
+      17.37597017804077,
+      19.951825581554893,
+      22.49785143924079
+     ]
+    }
+   ]
+  }
+ ]
+}
