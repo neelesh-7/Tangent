@@ -16,7 +16,7 @@ The owner asked for it so a new session can carry on without asking him anything
 
 | What | State |
 |---|---|
-| Live site | https://stayonthetangent.ca. The Number e and The Natural Logarithm went live Nov 15 (deploy `6eb075e`, from `2d5b01d`), then the typing fix (deploy `0776bee`, from `0264782`), then the screen-reader, timestamp, play-button and Units-label fixes (the commit after this file's update; check `gh api repos/neelesh-7/neelesh-7.github.io/pages/builds/latest`). 938.7 MB published. |
+| Live site | https://stayonthetangent.ca. Nov 15-16 publishes, in order: The Number e and The Natural Logarithm (deploy `6eb075e` from `2d5b01d`), the typing fix (`0776bee` from `0264782`), the screen-reader, timestamp, play-button and Units-label fixes (`2b0c2c1` from `489c50e`), and two follow-ups (`fa933ab` from `6f1ff88`). Each was checked live. 938.7 MB published. Commits after `6f1ff88` that touch only docs need no publish. |
 | Repo | `C:\Users\neele\Downloads\HighschoolVids`. Branch `master`, tracking `origin/main` on the **private** GitHub repo `neelesh-7/Tangent`. Push with `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin master:main`. Since the Nov 14 handoff: `3bbefa3` (the 5 missed Unit 3 clips in the manifest; ingest names unlisted videos), `89ea3ad` (small fixes, published), `1af67db` (e and ln lessons, not published), then this file's update. |
 | Tests | The full suite passed on `89ea3ad` (53 files, 1,220 tests) and on `1af67db` (55 files, 1,323 tests). Run `bash site/scripts/check-committed.sh` (with `REF=<commit>`) in the background. |
 | Published | 3 units, 14 lessons, 69 skills, about 117.5 min of video, one timed test per unit (45 min each) and one timed practice exam (135 min). |
@@ -879,7 +879,8 @@ The source is `docs/RESHOOT_LIST.md` (its IMG_7724 line was corrected on Nov 14)
    - screen readers said "times of (" before any bracket after a letter: `speech.ts` now says "of (" only after a function name (\ln, \sin, f, g, h, P, V, d, any letter with a prime, also after its own ^ or _);
    - one video moment showed as two times a second apart: the practice "Rewatch" link now uses the video clock in `components/ui/format.ts` (rounds down), like the lesson page and the player; the test timers keep their own clock;
    - on a phone a correction card covered the big play button while paused: the button now steps aside while a correction or key-step card is up (unless it has keyboard focus); the control bar, always up while paused, has its own play button.
-   Still open: `deploy-pages.mjs` checks each file's size but not the 1 GB total.
+   Follow-ups from the live check of these, fixed in `6f1ff88`: f^{(3)}(x) is read "f third derivative of (x)" (it sounded like the "f cubed" distractor), and a big play button kept for keyboard focus is drawn above the card.
+   Still open, ask the owner first: spoken powers never say where they end ("e to the power minus x plus x squared" could be e^(-x) + x² or e^(-x+x²)), and letters run together ("2xe to the power 2x"); `deploy-pages.mjs` checks each file's size but not the 1 GB total.
 
 ### 11.3 Waiting on the teacher (the owner relays)
 
