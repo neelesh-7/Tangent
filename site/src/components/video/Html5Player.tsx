@@ -686,9 +686,10 @@ export function Html5Player({
 
       {/* big play button (paused mid-video). It steps aside while a correction or key-step card is up:
           on a phone the card covers the middle of the picture, and the control bar (always up while
-          paused) has its own play button. It stays while it has keyboard focus, so focus never vanishes. */}
+          paused) has its own play button. It stays while it has keyboard focus, so focus never vanishes,
+          and is drawn above the card (z-30 over the overlay's z-20) so the focused button can be seen. */}
       {showBigPlay ? (
-        <div className="pointer-events-none absolute inset-0 grid place-items-center bg-linear-to-t from-black/45 via-transparent to-transparent group-has-[[data-lower-third]]/player:not-focus-within:hidden">
+        <div className="pointer-events-none absolute inset-0 grid place-items-center bg-linear-to-t from-black/45 via-transparent to-transparent focus-within:z-30 group-has-[[data-lower-third]]/player:not-focus-within:hidden">
           <button
             type="button"
             onClick={() => {

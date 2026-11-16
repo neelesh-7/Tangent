@@ -60,7 +60,12 @@ const FUNCTION_WORDS = new Set(['\\ln', '\\log', '\\sin', '\\cos', '\\tan', '\\s
  */
 const FUNCTION_LETTER = /^[dfghFGHPQRSV]$/
 
+const ORDINALS = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth']
+
 function power(exp: string): string {
+  // f^{(3)}(x) is the third derivative, not f cubed
+  const order = /^\(\s*(\d+)\s*\)$/.exec(exp.trim())
+  if (order) return ` ${ORDINALS[Number(order[1])] ?? `order ${order[1]}`} derivative `
   const spoken = texToSpeech(exp).trim()
   if (spoken === '2') return ' squared '
   if (spoken === '3') return ' cubed '

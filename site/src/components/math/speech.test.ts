@@ -34,6 +34,11 @@ describe('texToSpeech', () => {
     expect(texToSpeech('\\log_{3}(x)').trim()).toBe('log sub 3 of (x)')
     expect(texToSpeech('2h(x+h)').trim()).toBe('2h (x plus h)')
   })
+  it('reads f^{(3)}(x) as a derivative, not a power', () => {
+    expect(texToSpeech('f^{(3)}(x)').trim()).toBe('f third derivative of (x)')
+    expect(texToSpeech('f^{3}(x)').trim()).toBe('f cubed of (x)')
+    expect(texToSpeech('y^{(12)}').trim()).toBe('y order 12 derivative')
+  })
 })
 
 describe('mathTextToSpeech', () => {
