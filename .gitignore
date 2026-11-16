@@ -28,3 +28,9 @@ docs/research/img/
 
 # GitHub Pages build + its own git repo (published to neelesh-7.github.io)
 deploy/
+
+# secrets and generated admin build (never commit)
+.env
+.env.*
+site/dist-admin/
+media/pipeline/worker.env
