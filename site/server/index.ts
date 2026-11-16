@@ -2,7 +2,7 @@
  * Tangent API + static server (Express 5 + node:sqlite).
  *
  *   tsx server/index.ts          dev: /api + /media on :8787 (Vite proxies to it)
- *   tsx server/index.ts --prod   also serves dist/ with SPA history fallback
+ *   tsx server/index.ts --prod   also serves dist/ with SPA history fallback (unless SERVE_SPA=0)
  *
  * See server/README.md for environment variables.
  */
@@ -13,12 +13,13 @@ import { existsSync, realpathSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DEFAULT_SIGNUP_GLOBAL_LIMIT, createAuth } from './auth.ts'
+import { createCors } from './cors.ts'
 import { contentSecurityPolicy, parseOrigins } from './csp.ts'
 import { openDb } from './db.ts'
-import { apiNotFound, csrfGuard, errorHandler, noStore, securityHeaders, sendError } from './http.ts'
+import { apiNotFound, createCsrfGuard, errorHandler, noStore, securityHeaders, sendError } from './http.ts'
 import { createProgressRouter } from './progress.ts'
 import { ADMIN_TOKEN_MIN_LENGTH, DEFAULT_REPORTS_GLOBAL_LIMIT, DEFAULT_REPORTS_LIMIT, createReports } from './reports.ts'
-import { mediaHandler, spaRouter } from './static.ts'
+import { apiHostNoindex, mediaHandler, spaRouter } from './static.ts'
 
 export type TrustProxy = boolean | number | string
 
@@ -37,6 +38,16 @@ export interface CreateAppOptions {
   signupGlobalLimitPerHour?: number
   /** Extra origins allowed for video/images in the CSP (e.g. a media CDN). Default: env CSP_MEDIA_ORIGINS. */
   cspMediaOrigins?: string[]
+  /**
+   * Origins allowed to call /api cross-origin with the session cookie (CORS + the CSRF guard),
+   * e.g. ['https://stayonthetangent.ca'] on the API host. Default: env CORS_ORIGINS (none: CORS off).
+   */
+  corsOrigins?: string[]
+  /**
+   * Serve the built SPA from distDir in production. False on the API host, which serves only
+   * /api and /media and marks every response noindex. Default: env SERVE_SPA (on unless "0"/"false").
+   */
+  serveSpa?: boolean
   /** Reports ("Report a mistake") accepted per IP per hour. Default: env REPORTS_LIMIT_PER_HOUR or 20. */
   reportsLimitPerHour?: number
   /** Reports accepted per hour from all IPs together. Default: env REPORTS_GLOBAL_LIMIT_PER_HOUR or 2000. */
@@ -82,6 +93,11 @@ function parseBool(raw: string | undefined): boolean | undefined {
   return undefined
 }
 
+/** SERVE_SPA: on unless "0" / "false" (an API-only host). */
+export function parseServeSpa(raw: string | undefined): boolean {
+  return parseBool(raw) ?? true
+}
+
 function parsePositiveInt(raw: string | undefined, fallback: number): number {
   const n = Number(raw)
   return raw !== undefined && raw.trim() !== '' && Number.isSafeInteger(n) && n > 0 ? n : fallback
@@ -113,6 +129,9 @@ export function createApp(opts: CreateAppOptions): TangentApp {
     adminToken,
   })
 
+  const serveSpa = opts.serveSpa ?? parseServeSpa(process.env.SERVE_SPA)
+  const corsOrigins = opts.corsOrigins ?? parseOrigins(process.env.CORS_ORIGINS)
+
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', opts.trustProxy ?? parseTrustProxy(process.env.TRUST_PROXY))
@@ -120,17 +139,22 @@ export function createApp(opts: CreateAppOptions): TangentApp {
   app.use(
     contentSecurityPolicy({
       // the SPA is only served in production; its inline theme script is allowed by hash
-      indexFile: opts.prod ? join(opts.distDir, 'index.html') : undefined,
+      indexFile: opts.prod && serveSpa ? join(opts.distDir, 'index.html') : undefined,
       mediaOrigins: opts.cspMediaOrigins ?? parseOrigins(process.env.CSP_MEDIA_ORIGINS),
     }),
   )
+  // the API host: noindex on every response, and its own robots.txt
+  if (!serveSpa) app.use(apiHostNoindex())
 
   const api = express.Router()
   api.use(noStore)
+  // before the CSRF guard, which lets the OPTIONS preflight through; never for /api/admin or /api/worker
+  api.use(createCors({ allowedOrigins: corsOrigins }))
   api.get('/health', (_req, res) => {
     res.json({ ok: db.ping() })
   })
-  api.use(csrfGuard)
+  // allowBinary: no route takes application/octet-stream yet (default: JSON-only writes)
+  api.use(createCsrfGuard({ allowedOrigins: corsOrigins }))
   api.use(cookieParser())
   api.use(auth.session)
   api.use(auth.router)
@@ -140,7 +164,7 @@ export function createApp(opts: CreateAppOptions): TangentApp {
   app.use('/api', api)
 
   app.use('/media', mediaHandler(opts.mediaDir))
-  if (opts.prod) app.use(spaRouter(opts.distDir))
+  if (opts.prod && serveSpa) app.use(spaRouter(opts.distDir))
   app.use((_req, res) => sendError(res, 404, 'not_found'))
   app.use(errorHandler(opts.logError ?? ((err) => console.error('[tangent] unhandled error', err))))
 
@@ -187,9 +211,16 @@ function main(): void {
     console.error(`[tangent] invalid port: ${portSetting}`)
     process.exit(1)
   }
-  if (prod && !existsSync(join(distDir, 'index.html'))) {
+  const serveSpaRaw = process.env.SERVE_SPA
+  if (serveSpaRaw !== undefined && serveSpaRaw.trim() !== '' && parseBool(serveSpaRaw) === undefined) {
+    console.warn(`[tangent] SERVE_SPA=${serveSpaRaw} is not 1/0/true/false; serving the site`)
+  }
+  const serveSpa = parseServeSpa(serveSpaRaw)
+  if (prod && serveSpa && !existsSync(join(distDir, 'index.html'))) {
     console.warn(`[tangent] ${join(distDir, 'index.html')} not found; run "npm run build" first`)
   }
+  const corsOrigins = parseOrigins(process.env.CORS_ORIGINS)
+  if (corsOrigins.length > 0) console.log(`[tangent] CORS allowed for ${corsOrigins.join(', ')}`)
 
   const app = createApp({
     dbPath: envPath('DB_PATH', defaultPaths.dbPath),
@@ -197,12 +228,15 @@ function main(): void {
     distDir,
     prod,
     secureCookies: parseBool(process.env.COOKIE_SECURE),
+    corsOrigins,
+    serveSpa,
   })
 
   const host = process.env.HOST?.trim()
   const server = host ? app.listen(port, host) : app.listen(port)
   server.on('listening', () => {
-    console.log(`[tangent] ${prod ? 'production' : 'dev'} server on http://${host || 'localhost'}:${port}`)
+    const kind = prod ? (serveSpa ? 'production' : 'production API-only') : 'dev'
+    console.log(`[tangent] ${kind} server on http://${host || 'localhost'}:${port}`)
   })
   server.on('error', (err) => {
     console.error('[tangent] server error', err)

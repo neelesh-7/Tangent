@@ -11,7 +11,9 @@ export default defineConfig({
     port: 5173,
     proxy: {
       // API + video files are served by the Express server (server/index.ts).
-      '/api': `http://localhost:${API_PORT}`,
+      // changeOrigin false keeps the browser's Host, which the CSRF Origin check compares with
+      // (server/devproxy.test.ts); the string shorthand would make every write a 403.
+      '/api': { target: `http://localhost:${API_PORT}`, changeOrigin: false },
       '/media': `http://localhost:${API_PORT}`,
     },
   },

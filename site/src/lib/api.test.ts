@@ -128,6 +128,67 @@ describe('responses', () => {
   })
 })
 
+describe('API_ORIGIN (the static site calling the API host)', () => {
+  const HOST = 'https://api.example.test'
+
+  /** Fresh copies of the modules, so config.ts reads the stubbed env. */
+  async function load(env: Record<string, string>) {
+    for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value)
+    vi.resetModules()
+    return { ...(await import('./api')), ...(await import('./reports')), config: await import('../config') }
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  })
+
+  it('prefixes every request with the API host and sends the cookie cross-origin', async () => {
+    const { api: remote, config } = await load({ VITE_API_ORIGIN: `${HOST}/` })
+    expect(config.API_ORIGIN).toBe(HOST)
+    const fetch = stubFetch((path) => (path.endsWith('/api/me') ? json(401, { error: 'unauthenticated' }) : json(201, { account: { username: 'sam', createdAt: 5 } })))
+    await remote.signup('sam', 'secret1')
+    await expect(remote.me()).resolves.toBeNull()
+    const calls = fetch.mock.calls as FetchArgs[]
+    expect(calls.map(([path]) => path)).toEqual([`${HOST}/api/auth/signup`, `${HOST}/api/me`])
+    for (const [, init] of calls) expect(init.credentials).toBe('include')
+    expect(headersOf(calls[0][1])['Content-Type']).toBe('application/json')
+  })
+
+  it('leaves requests same-origin when it is empty', async () => {
+    const { api: local, config } = await load({ VITE_API_ORIGIN: '' })
+    expect(config.API_ORIGIN).toBe('')
+    const fetch = stubFetch(() => json(200, { state: null, version: 0 }))
+    await local.getProgress()
+    const [path, init] = fetch.mock.calls[0] as FetchArgs
+    expect(path).toBe('/api/progress')
+    expect(init.credentials).toBe('same-origin')
+  })
+
+  it('turns accounts on for the static build only when the API host is set', async () => {
+    const withApi = await load({ VITE_STATIC_SITE: '1', VITE_API_ORIGIN: HOST })
+    expect(withApi.config.STATIC_SITE).toBe(true)
+    expect(withApi.config.FEATURES.accounts).toBe(true)
+    expect(withApi.config.FEATURES.reports).toBe(false)
+    const without = await load({ VITE_STATIC_SITE: '1', VITE_API_ORIGIN: '' })
+    expect(without.config.FEATURES.accounts).toBe(false)
+  })
+
+  it('sends reports to the API host, with the cookie only when linked', async () => {
+    const { sendReport } = await load({ VITE_API_ORIGIN: HOST })
+    const calls: FetchArgs[] = []
+    const fetchImpl = ((input: string, init: RequestInit) => {
+      calls.push([input, init])
+      return Promise.resolve(json(201, { ok: true }))
+    }) as unknown as typeof fetch
+    const payload = { kind: 'site' as const, category: 'other' as const, context: {} }
+    await sendReport(payload, { fetchImpl })
+    await sendReport(payload, { fetchImpl, linkAccount: true })
+    expect(calls.map(([path]) => path)).toEqual([`${HOST}/api/reports`, `${HOST}/api/reports`])
+    expect(calls.map(([, init]) => init.credentials)).toEqual(['omit', 'include'])
+  })
+})
+
 describe('parseAccount', () => {
   it('accepts ms or ISO createdAt', () => {
     expect(parseAccount({ username: 'a', createdAt: 10 })).toEqual({ username: 'a', createdAt: 10 })

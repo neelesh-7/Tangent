@@ -1,6 +1,7 @@
 /**
  * Static files: lesson media (with HTTP Range support for video seeking) and,
- * in production, the built SPA with history-API fallback.
+ * in production, the built SPA with history-API fallback (unless SERVE_SPA=0:
+ * the API host, which gets `apiHostNoindex` instead).
  */
 import express from 'express'
 import type { RequestHandler, Response, Router } from 'express'
@@ -23,6 +24,25 @@ export function mediaHandler(mediaDir: string): RequestHandler {
       res.setHeader('Cache-Control', `public, max-age=${DAY_SECONDS}`)
     },
   })
+}
+
+/**
+ * For the API host (SERVE_SPA=0, e.g. api.stayonthetangent.ca), which serves no site:
+ * every response carries `X-Robots-Tag: noindex`, and /robots.txt disallows everything,
+ * so nothing on it ends up in search results. Mount it after the security headers and
+ * before /api, /media and the 404 handler.
+ */
+export function apiHostNoindex(): Router {
+  const router = express.Router()
+  router.use((_req, res, next) => {
+    res.setHeader('X-Robots-Tag', 'noindex')
+    next()
+  })
+  router.get('/robots.txt', (_req, res) => {
+    res.setHeader('Cache-Control', `public, max-age=${DAY_SECONDS}`)
+    res.type('text/plain').send('User-agent: *\nDisallow: /\n')
+  })
+  return router
 }
 
 function noCacheForIndex(res: Response, path: string): void {

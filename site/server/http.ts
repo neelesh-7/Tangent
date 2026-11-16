@@ -30,19 +30,56 @@ export const noStore: RequestHandler = (_req, res, next) => {
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
+/** `scheme://host[:port]` this request was addressed to (honours `trust proxy`), or null if the Host is unusable. */
+export function requestOrigin(req: Request): string | null {
+  const host = req.host
+  if (!host) return null
+  try {
+    return new URL(`${req.protocol}://${host}`).origin
+  } catch {
+    return null
+  }
+}
+
+export interface CsrfGuardOptions {
+  /** Origins other than the API's own that may send writes (CORS_ORIGINS). Default: none. */
+  allowedOrigins?: readonly string[]
+  /**
+   * True for the few routes that take a raw `application/octet-stream` body (chunked uploads).
+   * Every other write must be JSON. Default: no route.
+   */
+  allowBinary?: (req: Request) => boolean
+}
+
 /**
  * CSRF defence for cookie auth. Every state-changing API request must be
  * `Content-Type: application/json` (a cross-site HTML form cannot send that
- * without a CORS preflight, which this server never approves). Requests the
- * browser itself labels as cross-site are refused outright.
+ * without a CORS preflight, which this server approves only for CORS_ORIGINS),
+ * except routes `allowBinary` names, which may also send `application/octet-stream`.
+ * Refused with 403 `cross_site_request`: requests the browser itself labels as
+ * cross-site, and requests whose Origin is neither this server's own origin nor
+ * one of `allowedOrigins`. (The static site calling the API host is same-site,
+ * so it passes the first check; its origin must be listed to pass the second.)
  */
-export const csrfGuard: RequestHandler = (req, res, next) => {
-  if (SAFE_METHODS.has(req.method)) return next()
-  if (req.get('sec-fetch-site') === 'cross-site') return sendError(res, 403, 'cross_site_request')
-  const mediaType = (req.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase()
-  if (mediaType !== 'application/json') return sendError(res, 415, 'unsupported_media_type')
-  next()
+export function createCsrfGuard(opts: CsrfGuardOptions = {}): RequestHandler {
+  const allowedOrigins = new Set(opts.allowedOrigins ?? [])
+  const allowBinary = opts.allowBinary ?? (() => false)
+  return (req, res, next) => {
+    if (SAFE_METHODS.has(req.method)) return next()
+    if (req.get('sec-fetch-site') === 'cross-site') return sendError(res, 403, 'cross_site_request')
+    const origin = req.get('origin')
+    if (origin !== undefined && !allowedOrigins.has(origin) && origin !== requestOrigin(req)) {
+      return sendError(res, 403, 'cross_site_request')
+    }
+    const mediaType = (req.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase()
+    if (mediaType === 'application/json') return next()
+    if (mediaType === 'application/octet-stream' && allowBinary(req)) return next()
+    sendError(res, 415, 'unsupported_media_type')
+  }
 }
+
+/** The guard with no extra origins and JSON-only writes. */
+export const csrfGuard: RequestHandler = createCsrfGuard()
 
 export const apiNotFound: RequestHandler = (_req, res) => sendError(res, 404, 'not_found')
 

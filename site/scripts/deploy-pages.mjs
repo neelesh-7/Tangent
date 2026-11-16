@@ -6,9 +6,12 @@
  *   node scripts/deploy-pages.mjs          build and stage into ../deploy/site
  *   node scripts/deploy-pages.mjs --push   …then commit and push it to <user>/<user>.github.io
  *
- * The static build (VITE_STATIC_SITE=1) has no server: the optional accounts/sync and
- * "Report a mistake" are switched off, and every lesson plays its 720p file. Only the built
- * site and the lesson media are published — never the source code.
+ * The static build (VITE_STATIC_SITE=1) has no server of its own: "Report a mistake" is switched
+ * off and every lesson plays its 720p file. The optional accounts/sync talk to the API host in
+ * API_ORIGIN below (default https://api.stayonthetangent.ca, which must allow this site in its
+ * CORS_ORIGINS); PAGES_API_ORIGIN= (empty) builds the account-less site instead. With --push,
+ * the API host's /api/health must answer { ok: true } first. Only the built site and the lesson
+ * media are published, never the source code.
  *
  * Needs: ../deploy/web-videos/<id>-720p.mp4 for every lesson video (each under GitHub's
  * 100 MB file limit) and the GitHub CLI (`gh`) signed in.
@@ -27,6 +30,47 @@ const MAX_FILE_BYTES = 95 * 1024 * 1024 // GitHub rejects files over 100 MB
 const push = process.argv.includes('--push')
 const win = process.platform === 'win32'
 
+// The custom domain (DNS in Cloudflare points at GitHub Pages). Written on every deploy because
+// each deploy replaces the whole repo, and GitHub reads the domain from this file.
+const CUSTOM_DOMAIN = process.env.PAGES_DOMAIN ?? 'stayonthetangent.ca'
+// The API host for the optional accounts (built in as VITE_API_ORIGIN). Empty: no accounts.
+const API_ORIGIN = process.env.PAGES_API_ORIGIN ?? 'https://api.stayonthetangent.ca'
+if (API_ORIGIN) {
+  let origin = null
+  try {
+    origin = new URL(API_ORIGIN).origin
+  } catch {
+    // reported below
+  }
+  if (origin !== API_ORIGIN || !/^https?:\/\//.test(API_ORIGIN)) {
+    throw new Error(`PAGES_API_ORIGIN must be a bare origin like https://api.example.com (no path or trailing slash), not ${API_ORIGIN}`)
+  }
+}
+
+/** Refuses to go on unless the API host answers GET /api/health with { ok: true }. */
+async function requireHealthyApi(origin) {
+  const url = `${origin}/api/health`
+  const instead = 'Fix the API host, or publish the account-less site: PAGES_API_ORIGIN= bash site/scripts/publish-committed.sh'
+  let res
+  let body
+  try {
+    res = await fetch(url, {
+      headers: { Accept: 'application/json', ...(CUSTOM_DOMAIN ? { Origin: `https://${CUSTOM_DOMAIN}` } : {}) },
+      signal: AbortSignal.timeout(15_000),
+    })
+    body = await res.json()
+  } catch (err) {
+    throw new Error(`refusing to push: ${url} did not answer with JSON (${err instanceof Error ? err.message : err}). ${instead}`)
+  }
+  if (!res.ok || body === null || typeof body !== 'object' || body.ok !== true) {
+    throw new Error(`refusing to push: ${url} answered ${res.status} ${JSON.stringify(body)}, not { ok: true }. ${instead}`)
+  }
+  // Without CORS for the site's origin every account request from the live site fails.
+  if (CUSTOM_DOMAIN && res.headers.get('access-control-allow-origin') !== `https://${CUSTOM_DOMAIN}`) {
+    console.warn(`\nWARNING, CORS error: ${origin} does not allow https://${CUSTOM_DOMAIN} (check CORS_ORIGINS on the API host); accounts will not work from the site.`)
+  }
+}
+
 // npx is a .cmd script on Windows and needs a shell; git and gh are real executables, so their
 // arguments (e.g. the credential helper below) are passed through untouched.
 function run(cmd, args, opts = {}) {
@@ -36,9 +80,15 @@ function capture(cmd, args, opts = {}) {
   return execFileSync(cmd, args, { encoding: 'utf8', shell: win && cmd === 'npx', ...opts }).trim()
 }
 
+// 0. With --push, the API host must be up first: a host that is down fails here in seconds, not after the build.
+if (push && API_ORIGIN) await requireHealthyApi(API_ORIGIN)
+
 // 1. Type-check, then build the static site.
 run('npx', ['tsc', '-b'], { cwd: SITE })
-run('npx', ['vite', 'build', '--outDir', BUILD, '--emptyOutDir'], { cwd: SITE, env: { ...process.env, VITE_STATIC_SITE: '1' } })
+run('npx', ['vite', 'build', '--outDir', BUILD, '--emptyOutDir'], {
+  cwd: SITE,
+  env: { ...process.env, VITE_STATIC_SITE: '1', VITE_API_ORIGIN: API_ORIGIN },
+})
 
 // 2. Replace the published folder's contents (but not its .git) with the new build.
 mkdirSync(OUT, { recursive: true })
@@ -70,9 +120,6 @@ for (const [sub, ext] of [['posters', '.jpg'], ['captions', '.vtt']]) {
 
 // 4. GitHub Pages: serve files as-is, send unknown paths to the app, keep the preview out of search.
 writeFileSync(join(OUT, '.nojekyll'), '')
-// The custom domain (DNS in Cloudflare points at GitHub Pages). Written on every deploy because
-// each deploy replaces the whole repo, and GitHub reads the domain from this file.
-const CUSTOM_DOMAIN = process.env.PAGES_DOMAIN ?? 'stayonthetangent.ca'
 if (CUSTOM_DOMAIN) writeFileSync(join(OUT, 'CNAME'), `${CUSTOM_DOMAIN}\n`)
 const noindex = '<meta name="robots" content="noindex, nofollow" />'
 const index = readFileSync(join(OUT, 'index.html'), 'utf8').replace('<head>', `<head>\n    ${noindex}`)
@@ -95,7 +142,9 @@ const walk = (dir) => {
   }
 }
 walk(OUT)
-console.log(`\nStaged ${OUT} (${(total / 1048576).toFixed(1)} MB)`)
+// (publish-committed.sh shows only lines matching Staged|->|Site:|rror|up-to-date)
+const accounts = API_ORIGIN ? `accounts on, API ${API_ORIGIN}` : 'accounts off'
+console.log(`\nStaged ${OUT} (${(total / 1048576).toFixed(1)} MB; ${accounts})`)
 
 // 6. Publish.
 if (push) {

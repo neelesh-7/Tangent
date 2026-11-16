@@ -43,9 +43,12 @@ Commit first, then publish: `publish-committed.sh` builds from a clean worktree 
 uncommitted work in the tree never reaches the live site. `deploy-pages.mjs` writes the `CNAME`
 file for the custom domain on every deploy.
 
-The static build (`VITE_STATIC_SITE=1`) has no server, so the optional accounts/sync and "Report a
-mistake" are switched off and every lesson plays its 720p file; progress still saves in the
-browser. It reads the lesson videos from `../deploy/web-videos/<id>-720p.mp4` (each must stay
+The static build (`VITE_STATIC_SITE=1`) has no server of its own, so "Report a mistake" is off and
+every lesson plays its 720p file; progress always saves in the browser. The optional accounts/sync talk
+to the API host given by `PAGES_API_ORIGIN` (built in as `VITE_API_ORIGIN`, default
+`https://api.stayonthetangent.ca`, see `server/README.md` "Live deployment"); `--push` checks its
+`/api/health` before building and refuses to publish while it is down. `PAGES_API_ORIGIN=` (empty)
+builds the account-less site. It reads the lesson videos from `../deploy/web-videos/<id>-720p.mp4` (each must stay
 under GitHub's 100 MB file limit), publishes only the built site and media (no source code), and
 keeps the preview out of search engines (`noindex` + `robots.txt`). Without `--push` it only
 stages the site in `../deploy/site`.

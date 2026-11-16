@@ -1,11 +1,15 @@
 /**
  * Tiny JSON client for the Tangent server (docs/ARCHITECTURE.md → "Server API").
  *
- * - Same-origin cookie session (`credentials: 'same-origin'`).
+ * - Cookie session. By default the API is this site's own origin (`credentials: 'same-origin'`).
+ *   When the build sets API_ORIGIN (the static site on GitHub Pages calling
+ *   https://api.stayonthetangent.ca), every path is prefixed with it and the cookie goes along
+ *   cross-origin (`credentials: 'include'`); the API host allows that origin with CORS_ORIGINS.
  * - POST/PUT always carry `Content-Type: application/json` (the server rejects
  *   anything else as CSRF defence), even with an empty body.
  * - Transport failures and timeouts become `ApiError` with status 0.
  */
+import { API_ORIGIN } from '../config'
 import type { Account } from './progress/types'
 
 /** Error codes produced by the client itself (the server's own codes pass through). */
@@ -43,7 +47,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 
 async function send(method: Method, path: string, body?: unknown, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<RawResponse> {
   const headers: Record<string, string> = { Accept: 'application/json' }
-  const init: RequestInit = { method, credentials: 'same-origin', headers }
+  const init: RequestInit = { method, credentials: API_ORIGIN ? 'include' : 'same-origin', headers }
   if (method !== 'GET') {
     headers['Content-Type'] = 'application/json'
     init.body = JSON.stringify(body ?? {})
@@ -60,7 +64,7 @@ async function send(method: Method, path: string, body?: unknown, timeoutMs = DE
   let res: Response
   let text: string
   try {
-    res = await fetch(path, init)
+    res = await fetch(API_ORIGIN + path, init)
     text = await res.text()
   } catch {
     throw new ApiError(0, timedOut ? 'timeout' : 'network')

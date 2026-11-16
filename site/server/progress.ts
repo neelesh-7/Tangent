@@ -10,7 +10,8 @@ import type { Auth } from './auth.ts'
 import type { Db } from './db.ts'
 import { sendError } from './http.ts'
 
-export const PROGRESS_BODY_LIMIT = '2mb'
+/** A full 3,000-answer history measured about 2.6 MB, so 2 MB was too tight for heavy users. */
+export const PROGRESS_BODY_LIMIT = '4mb'
 
 /** The client keeps at most 3,000 answers (MAX_ATTEMPTS) and 2,000 sessions; a little slack for merges. */
 export const MAX_STORED_ATTEMPTS = 4_000

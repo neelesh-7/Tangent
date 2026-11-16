@@ -6,7 +6,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { DEFAULT_SIGNUP_LIMIT, createApp, type CreateAppOptions, type TangentApp } from './index.ts'
+import { DEFAULT_SIGNUP_LIMIT, createApp, parseServeSpa, type CreateAppOptions, type TangentApp } from './index.ts'
+import { PROGRESS_BODY_LIMIT } from './progress.ts'
 import { DEFAULT_REPORTS_LIMIT } from './reports.ts'
 
 interface Harness {
@@ -35,7 +36,9 @@ function writeFixtures(): void {
 }
 
 async function start(name: string, opts: Partial<CreateAppOptions> = {}): Promise<Harness> {
-  const app = createApp({ dbPath: join(tmpRoot, `${name}.db`), mediaDir, distDir, prod: false, logError: () => {}, ...opts })
+  // explicit, so CORS_ORIGINS, SERVE_SPA or TRUST_PROXY in the shell can't change the tests
+  const defaults = { prod: false, corsOrigins: [], serveSpa: true, trustProxy: false, logError: () => {} }
+  const app = createApp({ dbPath: join(tmpRoot, `${name}.db`), mediaDir, distDir, ...defaults, ...opts })
   const server = await new Promise<Server>((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s))
   })
@@ -405,18 +408,75 @@ describe('progress sync', () => {
     }
   })
 
-  it('accepts large states but rejects bodies over 2 MB with a JSON 413', async () => {
+  it('accepts large states but rejects bodies over 4 MB with a JSON 413', async () => {
+    expect(PROGRESS_BODY_LIMIT).toBe('4mb')
     const { cookie } = await signup(h.base, 'bigdata')
-    const big = { ...progressState('big'), attempts: [{ id: 'a', stemSnapshot: 'x'.repeat(1_500_000) }] }
+    const big = { ...progressState('big'), attempts: [{ id: 'a', stemSnapshot: 'x'.repeat(3_500_000) }] }
     const ok = await json(h.base, '/api/progress', { method: 'PUT', cookie, body: { state: big, baseVersion: 0 } })
     expect(ok.status).toBe(200)
 
-    const huge = { ...progressState('huge'), attempts: [{ id: 'a', stemSnapshot: 'x'.repeat(2_200_000) }] }
+    const huge = { ...progressState('huge'), attempts: [{ id: 'a', stemSnapshot: 'x'.repeat(4_300_000) }] }
     const tooBig = await json(h.base, '/api/progress', { method: 'PUT', cookie, body: { state: huge, baseVersion: 1 } })
     expect(tooBig.status).toBe(413)
     expect(await tooBig.json()).toEqual({ error: 'payload_too_large' })
   })
+
+  it('saves a full history of 3,000 answers (more than the old 2 MB limit)', async () => {
+    const { cookie } = await signup(h.base, 'heavy-user')
+    const attempts = Array.from({ length: 3_000 }, (_, i) => fullAttempt(i))
+    const sessions = Array.from({ length: 300 }, (_, s) => ({
+      id: `session-${s}`,
+      mode: 'practice',
+      lessonId: 'mcv4u.u2.power-rule',
+      startedAt: 1_760_000_000_000 + s * 600_000,
+      finishedAt: 1_760_000_000_000 + s * 600_000 + 540_000,
+      total: 10,
+      correct: 7,
+      attemptIds: attempts.slice(s * 10, s * 10 + 10).map((a) => a.id),
+    }))
+    const state = { ...progressState('heavy'), attempts, sessions }
+    const body = JSON.stringify({ state, baseVersion: 0 })
+    expect(Buffer.byteLength(body)).toBeGreaterThan(2 * 1024 * 1024)
+
+    const put = await fetch(`${h.base}/api/progress`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body })
+    expect(put.status).toBe(200)
+    expect(await put.json()).toEqual({ version: 1 })
+    const got = (await (await fetch(`${h.base}/api/progress`, { headers: { Cookie: cookie } })).json()) as { state: { attempts: unknown[] } }
+    expect(got.state.attempts).toHaveLength(3_000)
+  })
 })
+
+/** One answer the way the client stores it (lib/progress/types.ts Attempt), about 900 bytes of JSON. */
+function fullAttempt(i: number) {
+  const correct = i % 3 !== 0
+  return {
+    id: `0b5e7c1a-2f4d-4c8e-9a1b-${String(i).padStart(12, '0')}`,
+    ts: 1_760_000_000_000 + i * 60_000,
+    sessionId: `session-${Math.floor(i / 10)}`,
+    mode: 'practice',
+    lessonId: 'mcv4u.u2.power-rule',
+    skillId: 'mcv4u.power-rule.negative-exponents',
+    seed: 100_000 + i,
+    difficulty: (i % 3) + 1,
+    correct,
+    timeSec: 30 + (i % 90),
+    parts: [
+      {
+        partId: 'a',
+        promptSnapshot: 'f\\prime(x) =',
+        correct,
+        response: { kind: 'expression', latex: correct ? '-12x^{-5}+10x^{4}-7' : '-12x^{-3}+10x^{4}-7' },
+        responseLatex: correct ? '-12x^{-5}+10x^{4}-7' : '-12x^{-3}+10x^{4}-7',
+        correctLatex: '-12x^{-5}+10x^{4}-7',
+        ...(correct ? {} : { misconceptionId: 'power-rule.exponent-plus-one', misconceptionLabel: 'Added 1 to a negative exponent instead of subtracting 1' }),
+      },
+    ],
+    stemSnapshot:
+      'Differentiate $f(x) = 3x^{-4} + 2x^{5} - 7x$. Rewrite each term as a power of $x$ first, then bring the exponent down ' +
+      'and subtract one from it. Remember that subtracting one from a negative exponent makes it more negative, so ' +
+      '$x^{-4}$ becomes $x^{-5}$, and a constant term disappears. Give your answer with negative exponents.',
+  }
+}
 
 const ADMIN_TOKEN = 'test-admin-token-0123456789'
 
@@ -836,5 +896,209 @@ describe('production mode', () => {
   it('marks the session cookie Secure by default', async () => {
     const { res } = await signup(prod.base, 'prod-user')
     expect(setCookieHeader(res)).toMatch(/; Secure/)
+  })
+
+  it('is not marked noindex (only the API host is)', async () => {
+    const res = await fetch(`${prod.base}/`)
+    expect(res.headers.get('x-robots-tag')).toBeNull()
+    await res.text()
+  })
+})
+
+const SITE = 'https://stayonthetangent.ca'
+const CORS_HEADERS = ['access-control-allow-origin', 'access-control-allow-credentials', 'access-control-allow-methods', 'access-control-allow-headers', 'access-control-max-age']
+
+function corsHeadersOf(res: Response): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const name of CORS_HEADERS) {
+    const v = res.headers.get(name)
+    if (v !== null) out[name] = v
+  }
+  return out
+}
+
+function preflight(base: string, path: string, origin: string, method = 'POST') {
+  return fetch(base + path, {
+    method: 'OPTIONS',
+    headers: { Origin: origin, 'Access-Control-Request-Method': method, 'Access-Control-Request-Headers': 'content-type' },
+  })
+}
+
+describe('CORS for the static site (CORS_ORIGINS)', () => {
+  let api: Harness
+
+  beforeAll(async () => {
+    api = await start('cors', { corsOrigins: [SITE] })
+  })
+
+  afterAll(async () => {
+    await stop(api)
+  })
+
+  it('answers a preflight from an allowed origin with 204, that exact origin and credentials', async () => {
+    const res = await preflight(api.base, '/api/auth/login', SITE)
+    expect(res.status).toBe(204)
+    expect(corsHeadersOf(res)).toEqual({
+      'access-control-allow-origin': SITE,
+      'access-control-allow-credentials': 'true',
+      'access-control-allow-methods': 'GET, POST, PUT',
+      'access-control-allow-headers': 'Content-Type, Accept',
+      'access-control-max-age': '600',
+    })
+    expect(res.headers.get('vary') ?? '').toMatch(/\bOrigin\b/)
+    expect(await res.text()).toBe('')
+
+    const put = await preflight(api.base, '/api/progress', SITE, 'PUT')
+    expect(put.status).toBe(204)
+    expect(put.headers.get('access-control-allow-origin')).toBe(SITE)
+  })
+
+  it('lets the site read API answers, errors included', async () => {
+    const me = await fetch(`${api.base}/api/me`, { headers: { Origin: SITE } })
+    expect(me.status).toBe(401)
+    expect(me.headers.get('access-control-allow-origin')).toBe(SITE)
+    expect(me.headers.get('access-control-allow-credentials')).toBe('true')
+    expect(me.headers.get('access-control-allow-methods')).toBeNull() // only on preflights
+    await me.json()
+
+    const health = await fetch(`${api.base}/api/health`, { headers: { Origin: SITE } })
+    expect(health.headers.get('access-control-allow-origin')).toBe(SITE)
+    expect(await health.json()).toEqual({ ok: true })
+  })
+
+  it('signs up, syncs and signs out from the site (a same-site JSON request)', async () => {
+    const headers = { Origin: SITE, 'Sec-Fetch-Site': 'same-site' }
+    const res = await json(api.base, '/api/auth/signup', { headers, body: { username: 'from-pages', password: 'secret123' } })
+    expect(res.status).toBe(201)
+    expect(res.headers.get('access-control-allow-origin')).toBe(SITE)
+    const cookie = sessionCookie(res)
+    expect(cookie).toBeDefined()
+    // the cookie stays host-only on the API host and SameSite=Lax (sent on same-site requests)
+    expect(setCookieHeader(res)).not.toMatch(/Domain=/i)
+    expect(setCookieHeader(res)).toMatch(/SameSite=Lax/i)
+
+    const put = await json(api.base, '/api/progress', { method: 'PUT', cookie, headers, body: { state: progressState('pages'), baseVersion: 0 } })
+    expect(put.status).toBe(200)
+    expect(await put.json()).toEqual({ version: 1 })
+    const out = await json(api.base, '/api/auth/logout', { cookie, headers })
+    expect(out.status).toBe(200)
+  })
+
+  it('gives a disallowed origin no CORS headers and refuses its writes', async () => {
+    const evil = 'https://evil.example'
+    const pre = await preflight(api.base, '/api/auth/login', evil)
+    expect(corsHeadersOf(pre)).toEqual({})
+    await pre.arrayBuffer()
+
+    const get = await fetch(`${api.base}/api/me`, { headers: { Origin: evil } })
+    expect(corsHeadersOf(get)).toEqual({})
+    await get.arrayBuffer()
+
+    // a look-alike of the allowed origin (other scheme, subdomain, port) is just as foreign
+    for (const origin of [evil, 'http://stayonthetangent.ca', 'https://www.stayonthetangent.ca', 'https://stayonthetangent.ca:8443', 'null']) {
+      const res = await json(api.base, '/api/auth/signup', { headers: { Origin: origin }, body: { username: 'intruder', password: 'secret123' } })
+      expect(res.status, origin).toBe(403)
+      expect(await res.json()).toEqual({ error: 'cross_site_request' })
+      expect(corsHeadersOf(res)).toEqual({})
+    }
+    const login = await json(api.base, '/api/auth/login', { body: { username: 'intruder', password: 'secret123' } })
+    expect(login.status).toBe(401) // never created
+  })
+
+  it('still refuses what the browser marks cross-site, even from an allowed origin', async () => {
+    const res = await json(api.base, '/api/auth/logout', { headers: { Origin: SITE, 'Sec-Fetch-Site': 'cross-site' } })
+    expect(res.status).toBe(403)
+  })
+
+  it('never sends CORS headers for /api/admin or /api/worker', async () => {
+    for (const path of ['/api/admin/me', '/api/admin/uploads', '/api/ADMIN/jobs', '/api/worker/claim', '/api/worker']) {
+      const pre = await preflight(api.base, path, SITE)
+      expect(corsHeadersOf(pre), path).toEqual({})
+      await pre.arrayBuffer()
+      const get = await fetch(api.base + path, { headers: { Origin: SITE } })
+      expect(corsHeadersOf(get), path).toEqual({})
+      await get.arrayBuffer()
+    }
+    // a lookalike prefix is an ordinary API path
+    const other = await fetch(`${api.base}/api/administrator`, { headers: { Origin: SITE } })
+    expect(other.headers.get('access-control-allow-origin')).toBe(SITE)
+    await other.arrayBuffer()
+  })
+})
+
+describe('CORS off (the default) and the Origin check', () => {
+  it('sends no CORS headers when CORS_ORIGINS is empty', async () => {
+    const pre = await preflight(h.base, '/api/auth/login', SITE)
+    expect(corsHeadersOf(pre)).toEqual({})
+    await pre.arrayBuffer()
+    const get = await fetch(`${h.base}/api/health`, { headers: { Origin: SITE } })
+    expect(corsHeadersOf(get)).toEqual({})
+    expect(get.headers.get('vary')).toBeNull()
+    await get.arrayBuffer()
+  })
+
+  it("accepts writes from the server's own origin and refuses every other origin", async () => {
+    const own = await json(h.base, '/api/auth/signup', { headers: { Origin: h.base, 'Sec-Fetch-Site': 'same-origin' }, body: { username: 'own-origin', password: 'secret123' } })
+    expect(own.status).toBe(201)
+    const site = await json(h.base, '/api/auth/signup', { headers: { Origin: SITE }, body: { username: 'other-origin', password: 'secret123' } })
+    expect(site.status).toBe(403)
+    expect(await site.json()).toEqual({ error: 'cross_site_request' })
+  })
+
+  it("works out its own origin through a trusted proxy (X-Forwarded-Proto / -Host)", async () => {
+    const forwarded = { Origin: 'https://api.example.com', 'X-Forwarded-Proto': 'https', 'X-Forwarded-Host': 'api.example.com' }
+    // untrusted: the forwarded headers are ignored, so the origin is foreign
+    const untrusted = await json(h.base, '/api/auth/signup', { headers: forwarded, body: { username: 'proxied-a', password: 'secret123' } })
+    expect(untrusted.status).toBe(403)
+
+    const proxied = await start('proxied', { trustProxy: 'loopback' })
+    try {
+      const res = await json(proxied.base, '/api/auth/signup', { headers: forwarded, body: { username: 'proxied-b', password: 'secret123' } })
+      expect(res.status).toBe(201)
+    } finally {
+      await stop(proxied)
+    }
+  })
+})
+
+describe('API host (SERVE_SPA=0)', () => {
+  let apiHost: Harness
+
+  beforeAll(async () => {
+    apiHost = await start('api-host', { prod: true, serveSpa: false, corsOrigins: [SITE] })
+  })
+
+  afterAll(async () => {
+    await stop(apiHost)
+  })
+
+  it('parses SERVE_SPA: on unless 0 or false', () => {
+    expect(parseServeSpa(undefined)).toBe(true)
+    expect(parseServeSpa('')).toBe(true)
+    expect(parseServeSpa('1')).toBe(true)
+    expect(parseServeSpa('0')).toBe(false)
+    expect(parseServeSpa('false')).toBe(false)
+    expect(parseServeSpa(' FALSE ')).toBe(false)
+  })
+
+  it('serves no site, and marks every response noindex', async () => {
+    for (const path of ['/', '/course/calculus-and-vectors', '/index.html', '/assets/index-abc123.js', '/api/health', '/api/nope', '/media/captions/clip.vtt']) {
+      const res = await fetch(apiHost.base + path)
+      expect(res.headers.get('x-robots-tag'), path).toBe('noindex')
+      if (!path.startsWith('/api/health') && !path.startsWith('/media/')) expect(res.status, path).toBe(404)
+      await res.arrayBuffer()
+    }
+    const pre = await preflight(apiHost.base, '/api/auth/login', SITE)
+    expect(pre.status).toBe(204)
+    expect(pre.headers.get('x-robots-tag')).toBe('noindex')
+  })
+
+  it('serves a robots.txt that disallows everything', async () => {
+    const res = await fetch(`${apiHost.base}/robots.txt`)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toMatch(/^text\/plain/)
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(res.headers.get('x-robots-tag')).toBe('noindex')
+    expect(await res.text()).toBe('User-agent: *\nDisallow: /\n')
   })
 })

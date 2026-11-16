@@ -29,16 +29,27 @@ export const DEFAULT_COURSE_SLUG = 'calculus-and-vectors'
 
 /**
  * Built for static hosting (GitHub Pages: `VITE_STATIC_SITE=1 npm run build`). There is no
- * server there, so the optional account/sync and "Report a mistake" are switched off, and
- * only the 720p video files are published (every lesson video plays its 720p file).
+ * server there, so "Report a mistake" is switched off, the optional account/sync is off unless
+ * API_ORIGIN names a separate API host, and only the 720p video files are published (every
+ * lesson video plays its 720p file).
  */
 export const STATIC_SITE =
   // import.meta.env only exists under Vite; Node scripts (npx tsx scripts/…) see the normal build
   typeof import.meta.env !== 'undefined' && import.meta.env.VITE_STATIC_SITE === '1'
 
+/**
+ * Where the API lives when it isn't this site's own origin, with no trailing slash: the live
+ * static site is built with `VITE_API_ORIGIN=https://api.stayonthetangent.ca`. Empty (the
+ * default): API calls go to this origin, as in dev and self-hosting.
+ */
+export const API_ORIGIN: string =
+  typeof import.meta.env !== 'undefined' && typeof import.meta.env.VITE_API_ORIGIN === 'string'
+    ? import.meta.env.VITE_API_ORIGIN.trim().replace(/\/+$/, '')
+    : ''
+
 export const FEATURES = {
-  /** optional username + password account for syncing progress (needs the server) */
-  accounts: !STATIC_SITE,
+  /** optional username + password account for syncing progress (needs the server: this origin's, or API_ORIGIN) */
+  accounts: !STATIC_SITE || API_ORIGIN !== '',
   /** anonymous "Report a mistake" (needs the server) */
   reports: !STATIC_SITE,
   /** university courses are listed as "coming soon" until this flips */

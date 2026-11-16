@@ -8,8 +8,11 @@
  * Reports go out without cookies (`credentials: 'omit'`) unless the learner was told, in the
  * dialog, that the report is linked to their account, and is still signed in as that account
  * when it is sent. So a session the server still holds after an offline sign-out, or an account
- * someone signs in to later, never gets a report it didn't ask for.
+ * someone signs in to later, never gets a report it didn't ask for. A linked report sends the
+ * cookie with `'same-origin'`, or `'include'` when the build sets API_ORIGIN (the API on its own
+ * host, which every request is then sent to).
  */
+import { API_ORIGIN } from '../config'
 
 /** Where a report came from and what it is about. Passed to `ReportButton` by the page. */
 export interface ReportContext {
@@ -112,9 +115,9 @@ export async function sendReport(payload: ReportPayload, opts: SendOptions = {})
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? REPORT_TIMEOUT_MS)
   let res: Response
   try {
-    res = await doFetch('/api/reports', {
+    res = await doFetch(`${API_ORIGIN}/api/reports`, {
       method: 'POST',
-      credentials: opts.linkAccount === true ? 'same-origin' : 'omit',
+      credentials: opts.linkAccount !== true ? 'omit' : API_ORIGIN ? 'include' : 'same-origin',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(payload),
       signal: controller.signal,
