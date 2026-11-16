@@ -172,6 +172,13 @@ Answer kinds: `numeric`, `expression` (numeric-equivalence check), `choice`, `tu
      the student (strip them). Treat implicit multiplication sensibly (`2x`, `x\sin x`).
    - choice: `choice.correct`.
 3. If wrong, look for a matching misconception (`wrongAnswer`, same comparison) → attach it.
+   Still wrong and no misconception (not tuples): reread the powers of a number or of e that
+   the answer box may have ended too early (MathLive's smartSuperscript sends 3^2x as 3²x) or
+   too late (after a bracket the box stays in the power until →, so e^(3x)(6x+7) puts (6x+7)
+   in the power). `powerReadings` in `src/engine/powerReadings.ts` lists the readings; one
+   equal to the correct answer → correct with `readAs`, else one equal to a misconception's
+   `wrongAnswer` → that misconception with `readAs`. Powers of x are never reread, and an
+   answer right as typed is never reread.
 4. Else detect generic patterns: `sign` (= −correct), `factor` (constant ratio ≠ 1 at all
    sample points), `rounding` (within 1% but outside tolerance), `partial-set`,
    `wrong-order` (tuple values right, slots wrong).
@@ -181,6 +188,9 @@ collapsed. First miss → "Not quite", the misconception (or a generic hint), a 
 "Rewatch this in the video (m:ss)" when `problem.video` is set, but no answer and no worked
 solution; the first answer is the one that counts. Second miss, or "Show me how" → the full
 panel: your answer, the correct answer, the misconception and the step-by-step solution.
+When `readAs` is set, every view adds `powerReadNote` (`messages.ts`): how the answer was read,
+and to put a longer power in brackets and press → to leave it. The mistakes log stores that
+reading as the answer. Stems carry no typing tip for powers.
 
 ## Sessions & assessments (engine)
 

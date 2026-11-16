@@ -45,7 +45,8 @@ const notesDoc: NotesBlock[] = [
 
   // ---- chapter 1: The rule (0:07)
   { id: 'e-rule', kind: 'section', title: 'The rule: y = eˣ → y′ = eˣ', chapter: 1 },
-  { id: 'e-rule-box', kind: 'rule', title: 'The derivative of eˣ', md: "$$y = e^{x} \\quad\\Rightarrow\\quad y' = e^{x}$$ The derivative is itself." },
+  // no "the derivative is itself" here: that is the blank in the next block on the printable blank notes
+  { id: 'e-rule-box', kind: 'rule', title: 'The derivative of eˣ', md: "$$y = e^{x} \\quad\\Rightarrow\\quad y' = e^{x}$$" },
   {
     id: 'e-rule-text',
     kind: 'text',

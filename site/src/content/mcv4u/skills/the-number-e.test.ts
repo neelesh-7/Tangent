@@ -24,8 +24,6 @@ import type { Lesson } from '../../types'
 import { E_SKILL_IDS, theNumberESkills } from './the-number-e'
 
 const LESSON_ID = 'mcv4u.u3.the-number-e'
-/** The typing tip at the end of every stem (the answer box leaves a power after a first digit). */
-const TYPE_POWER = 'Type the power of $e$ in brackets, like e^(3x).'
 const SEEDS = 150
 const MATH_SEEDS = 120
 const DIFFICULTIES: Difficulty[] = [1, 2, 3]
@@ -296,7 +294,8 @@ describe('the number e skills: the maths', () => {
         isDerivative(ans, fn(m[`f_${id}`]), pts, `${where} part ${id}`)
         sameFn(latexFn(exprLatex(q)), ans, pts, `${where} part ${id} latex`)
       }
-      expect(p.stem, where).toBe(`Differentiate. Simplify final answers. ${TYPE_POWER}`)
+      // no typing tip: the checker rereads a power the box cut short or let run on (engine/powerReadings.ts)
+      expect(p.stem, where).toBe('Differentiate. Simplify final answers.')
     })
   }, 180_000)
 
@@ -345,8 +344,7 @@ describe('the number e skills: the maths', () => {
       sameFn(fn(m.factored), fn(m.answer), pts, `${where} factored`)
       sameFn(latexFn(exprLatex(q)), fn(m.answer), pts, `${where} latex`)
       choicesAgainst(part(p, 'b'), fn(m.answer), pts, where)
-      expect(p.stem, where).toMatch(/^Differentiate \$y = .+\$\. Express the final answer in factored form\. /)
-      expect(p.stem.endsWith(` ${TYPE_POWER}`), where).toBe(true)
+      expect(p.stem, where).toMatch(/^Differentiate \$y = .+\$\. Express the final answer in factored form\.$/)
     })
   }, 180_000)
 

@@ -209,13 +209,6 @@ const MINUS_SIGN_NOTE =
 /** "From us": the power-rule slip is not in the video, only the rule that fixes it. */
 const POWER_RULE_TIP = '*From us (not in the video):* the power rule is for $x^{n}$, where $x$ is the base. In $e$ to a power, the $x$ is in the power.'
 
-/**
- * The answer box (MathLive, smartSuperscript) leaves a power after a first digit, so typing e^8x gives
- * e⁸x, which is marked wrong; a bracketed power, e^(8x), is accepted. Like the "Type ln 7 as ln(7)"
- * stems in the aˣ and logₐ x lessons.
- */
-const TYPE_POWER = 'Type the power of $e$ in brackets, like e^(3x).'
-
 type VideoLink = { t: number; label: string }
 
 /** Where to send a student who made this mistake. */
@@ -337,7 +330,7 @@ function buildRule(rc: RuleCase, opts: GenerateOptions): Problem {
     ],
   )
   return makeProblem(RULE_ID, opts, {
-    stem: `Differentiate. Simplify final answers. ${TYPE_POWER}`,
+    stem: 'Differentiate. Simplify final answers.',
     parts: [partA, partB],
     hint: "The derivative of $e^{x}$ is itself. If the power is a function of $x$, copy $e$ to that power down and multiply by the derivative of what's inside (chain rule).",
     video: videoFor(opts.targetMisconception, { t: T.rule, label: 'The rule: the derivative of eˣ is itself' }),
@@ -475,7 +468,7 @@ function buildComp(g: Poly, rng: Rng, opts: GenerateOptions): Problem {
     ],
   )
   return makeProblem(COMP_ID, opts, {
-    stem: `Differentiate $y = ${e}$ using composition of functions, $f'(g(x))\\cdot g'(x)$. ${TYPE_POWER}`,
+    stem: `Differentiate $y = ${e}$ using composition of functions, $f'(g(x))\\cdot g'(x)$.`,
     parts: [partA, partB],
     hint: "Name $f(x) = e^{x}$ and $g(x)$, the power. Copy $e$ to the power down, then multiply by $g'(x)$.",
     video: videoFor(opts.targetMisconception, { t: T.ex2, label: "Example 2: f′(g(x)) · g′(x) for e^(x²)" }),
@@ -562,7 +555,7 @@ function buildLeibniz(g: Poly, rng: Rng, opts: GenerateOptions): Problem {
     ],
   )
   return makeProblem(LEIBNIZ_ID, opts, {
-    stem: `Differentiate $y = ${e}$ using Leibniz notation. ${TYPE_POWER}`,
+    stem: `Differentiate $y = ${e}$ using Leibniz notation.`,
     parts: [partA, partB],
     hint: "Leibniz: $\\frac{d(\\text{whole})}{d(\\text{inside})}\\cdot\\frac{d(\\text{inside})}{dx}$. The first fraction gives $e$ to the same power; the second is the power rule on the power.",
     video: videoFor(opts.targetMisconception, { t: T.ex3, label: 'Example 3: e^(3x² + 7x) in Leibniz notation' }),
@@ -737,7 +730,7 @@ function buildProduct(pc: ProductCase, rng: Rng, opts: GenerateOptions): Problem
     ],
   }
   return makeProblem(PRODUCT_ID, opts, {
-    stem: `Differentiate $y = ${f}${E}$. Express the final answer in factored form. ${TYPE_POWER}`,
+    stem: `Differentiate $y = ${f}${E}$. Express the final answer in factored form.`,
     parts: [partA, partB],
     hint: "Product rule: $f'g + fg'$. The derivative of $e^{kx}$ is $e^{kx}$ times $k$, the derivative of the inside.",
     video: videoFor(opts.targetMisconception, { t: T.ex4, label: 'Example 4: x² · e^(−x) with the product rule' }, {
@@ -885,7 +878,7 @@ function buildSecond(k: number, opts: GenerateOptions): Problem {
     ],
   )
   return makeProblem(SECOND_ID, opts, {
-    stem: `If $y = x${E}$, determine $y''$. State the final answer in factored form. ${TYPE_POWER}`,
+    stem: `If $y = x${E}$, determine $y''$. State the final answer in factored form.`,
     parts: [partA, partB],
     hint: "Product rule for $y'$. For $y''$, go one term at a time. Keep the number in front of the second term out: the derivative of $x$ times $e$ to the power is the $y'$ you already found.",
     video: videoFor(opts.targetMisconception, { t: T.ex5, label: 'Example 5: the second derivative of x · e^(2x)' }, {
@@ -1076,7 +1069,7 @@ function buildEa(ec: EaCase, rng: Rng, opts: GenerateOptions): Problem {
   }
   const work = sw.lines.map((l) => `$$${l}$$`).join('\n\n')
   return makeProblem(EA_ID, opts, {
-    stem: `A student was asked to differentiate $y = ${fLatex}$. Here is their work:\n\n${work}\n\n${TYPE_POWER}`,
+    stem: `A student was asked to differentiate $y = ${fLatex}$. Here is their work:\n\n${work}`,
     parts: [partA, partB],
     hint:
       ec.kind === 'chain'

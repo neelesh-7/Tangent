@@ -330,3 +330,47 @@ describe('LaTeX for display', () => {
     for (const g of all) expect(genericHint(g).length).toBeGreaterThan(10)
   })
 })
+
+describe('a power the answer box ended after its first digit (powerReadings)', () => {
+  // the box (MathLive, smartSuperscript) sends "3^2x" when a student types 3^2x meaning 3^(2x)
+  const ax = part({ kind: 'expression', latex: '3^{2x}\\cdot 2\\ln(3)', vars: ['x'], prefixLatex: "y' =" }, [
+    { id: 'no-ln', label: 'Left out ln 3', explanation: '...', wrongAnswer: { kind: 'expression', latex: '3^{2x}\\cdot 2', vars: ['x'] } },
+  ])
+
+  it('marks the right keys right, and says how it read them', () => {
+    for (const typed of ['3^2x\\ln(3)\\cdot2', "y'=3^2x\\ln(3)\\cdot 2", '2\\ln(3)3^2x', '3^2x\\cdot2\\ln(3)']) {
+      const r = checkPart(ax, expr(typed))
+      expect(r.correct, typed).toBe(true)
+      expect(r.readAs, typed).toMatch(/3\^\{2x/)
+    }
+    const e = part({ kind: 'expression', latex: '8e^{8x}', vars: ['x'] })
+    expect(checkPart(e, expr('8e^8x'))).toEqual({ partId: 'p', correct: true, readAs: '8e^{8x}' })
+    const poly = part({ kind: 'expression', latex: 'e^{3x^{2}+7x}(6x+7)', vars: ['x'] })
+    expect(checkPart(poly, expr('e^3x^2+7x(6x+7)')).correct).toBe(true)
+  })
+
+  it('leaves an answer that is right as typed exactly as before', () => {
+    expect(checkPart(ax, expr('3^{(2x)}\\ln(3)\\cdot2'))).toEqual({ partId: 'p', correct: true })
+    expect(checkPart(part({ kind: 'expression', latex: 'x^{2}+1', vars: ['x'] }), expr('x^2+1'))).toEqual({ partId: 'p', correct: true })
+  })
+
+  it('matches a known mistake through the longer power', () => {
+    const r = checkPart(ax, expr('3^2x\\cdot2'))
+    expect(r.correct).toBe(false)
+    expect(r.misconception?.id).toBe('no-ln')
+    expect(r.readAs).toBe('3^{2x}\\cdot2')
+  })
+
+  it('never rereads powers of x or a polynomial, so x^2+1 is never x^3', () => {
+    const cube = part({ kind: 'expression', latex: 'x^{3}', vars: ['x'] })
+    expect(checkPart(cube, expr('x^2+1')).correct).toBe(false)
+    const xy = part({ kind: 'expression', latex: 'x^{2y}', vars: ['x', 'y'] })
+    expect(checkPart(xy, expr('x^2y')).correct).toBe(false)
+  })
+
+  it('gives a wrong answer with no better reading the usual feedback, without readAs', () => {
+    const r = checkPart(ax, expr('9x\\ln(3)'))
+    expect(r.correct).toBe(false)
+    expect(r.readAs).toBeUndefined()
+  })
+})

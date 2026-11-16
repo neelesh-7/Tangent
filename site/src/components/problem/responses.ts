@@ -72,7 +72,11 @@ export function buildAttemptParts(problem: Problem, responses: Responses, result
     const response = responses[part.id] ?? null
     const pr = result.parts.find((r) => r.partId === part.id)
     // Always LaTeX (choice labels are converted by the engine) so the mistakes log can render it with <Tex>.
-    const responseLatex = response === null ? '' : safeLatex(() => responseToLatex(part, response), rawResponseText(response))
+    // When the checker reread a power the box cut short or let run on (PartResult.readAs), the log shows
+    // that reading, the one the mark and the named mistake are about.
+    const shown: StudentResponse | null =
+      response && pr?.readAs && response.kind !== 'choice' && response.kind !== 'tuple' ? { ...response, latex: pr.readAs } : response
+    const responseLatex = shown === null ? '' : safeLatex(() => responseToLatex(part, shown), rawResponseText(shown))
     return {
       partId: part.id,
       promptSnapshot: part.prompt,

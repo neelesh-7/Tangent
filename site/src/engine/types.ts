@@ -219,6 +219,12 @@ export interface PartResult {
   /** matched misconception, if any */
   misconception?: Misconception
   generic?: GenericMistake
+  /**
+   * The answer as the checker read it, when that differs from what the box shows: the box ended a power
+   * too early (3^2x shows as 3²x) or too late (e^(3x)(6x+7) with no → puts (6x+7) in the power), and the
+   * reread matched (see powerReadings.ts).
+   */
+  readAs?: string
 }
 
 export interface ProblemResult {

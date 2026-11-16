@@ -89,6 +89,8 @@ export function MathInput({
     if (!ready || !mf) return
     mf.smartMode = false
     mf.smartFence = true
+    // leaves a power after one digit so x^2+1 is easy to type; the checker rereads 3^2x as 3^{2x} when
+    // that is the right answer (engine/powerReadings.ts)
     mf.smartSuperscript = true
     mf.mathVirtualKeyboardPolicy = 'auto'
     mf.popoverPolicy = 'off'

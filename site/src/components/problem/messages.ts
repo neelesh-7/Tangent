@@ -37,3 +37,12 @@ export const HINT_FALLBACK_COPY = 'Something went off track. Go back through you
 export const TRY_AGAIN_NOTE = 'Fix it and check again. Your first answer is the one that counts for your score.'
 
 export const RETRY_CORRECT_LINE = 'This one still counts as missed, and we’ll bring the skill back in your review.'
+
+/**
+ * The checker reread a power the answer box ended too early (3^2x shows as 3²x) or too late (after a
+ * bracket the box stays in the power until →): PartResult.readAs. Markdown with $latex$ for MathText.
+ */
+export function powerReadNote(readAs: string): string {
+  const example = /(?:^|[^A-Za-z\\])e\^/.test(readAs) ? 'e^(2x)' : '3^(2x)'
+  return `We read your answer as $${readAs}$. Next time, put the power in brackets, like ${example}, then press → to leave the power.`
+}

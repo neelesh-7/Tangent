@@ -8,6 +8,7 @@
  * deterministic, seeded sample points so results are reproducible.
  */
 import { compileExpression, parseNumber, parseNumberList, splitTupleLatex, cleanLatex, type CompiledExpression } from './parse'
+import { powerReadings } from './powerReadings'
 import { createRng, hashString } from './rng'
 import type {
   AnswerSpec,
@@ -325,11 +326,44 @@ function genericForTuple(spec: TupleAnswer, got: readonly number[]): GenericMist
 // Public API
 // ---------------------------------------------------------------------------
 
-function result(partId: string, correct: boolean, extra: { misconception?: Misconception; generic?: GenericMistake } = {}): PartResult {
+function result(
+  partId: string,
+  correct: boolean,
+  extra: { misconception?: Misconception; generic?: GenericMistake; readAs?: string } = {},
+): PartResult {
   const r: PartResult = { partId, correct }
   if (extra.misconception) r.misconception = extra.misconception
   if (extra.generic) r.generic = extra.generic
+  if (extra.readAs) r.readAs = extra.readAs
   return r
+}
+
+function matchMisconception(part: ProblemPart, answer: FreeAnswer, parsed: Parsed): Misconception | undefined {
+  return part.misconceptions.find((m) => m.wrongAnswer && m.wrongAnswer.kind === answer.kind && equalsSpec(m.wrongAnswer, parsed))
+}
+
+/**
+ * The box can end a power too early (3^2x arrives as 3²·x) or too late (e^(3x)(6x+7) with no → puts
+ * (6x+7) in the power); see powerReadings.ts. When the answer as typed is wrong, try the other readings:
+ * the right answer first, then a known mistake.
+ */
+function rereadPower(part: ProblemPart, answer: FreeAnswer, response: StudentResponse): PartResult | null {
+  if (answer.kind === 'tuple') return null
+  const strings = responseStrings(response)
+  if (!strings) return null
+  const readings = powerReadings(cleanLatex(strings.join(', ')))
+  const parsedReadings: { latex: string; parsed: Parsed }[] = []
+  for (const latex of readings) {
+    const outcome = parseResponse(answer, { ...response, latex } as StudentResponse)
+    if (!outcome.ok) continue
+    if (equalsSpec(answer, outcome.parsed)) return result(part.id, true, { readAs: latex })
+    parsedReadings.push({ latex, parsed: outcome.parsed })
+  }
+  for (const { latex, parsed } of parsedReadings) {
+    const misconception = matchMisconception(part, answer, parsed)
+    if (misconception) return result(part.id, false, { misconception, readAs: latex })
+  }
+  return null
 }
 
 function checkChoice(part: ProblemPart, answer: ChoiceAnswer, response: StudentResponse): PartResult {
@@ -355,8 +389,10 @@ export function checkPart(part: ProblemPart, response: StudentResponse | null): 
     if (!outcome.ok) return result(part.id, false, { generic: outcome.generic })
     const { parsed } = outcome
     if (equalsSpec(answer, parsed)) return result(part.id, true)
-    const misconception = part.misconceptions.find((m) => m.wrongAnswer && m.wrongAnswer.kind === answer.kind && equalsSpec(m.wrongAnswer, parsed))
+    const misconception = matchMisconception(part, answer, parsed)
     if (misconception) return result(part.id, false, { misconception })
+    const reread = rereadPower(part, answer, response)
+    if (reread) return reread
     return result(part.id, false, { generic: genericFor(answer, parsed) })
   } catch {
     return result(part.id, false, { generic: 'unparseable' })

@@ -9,7 +9,16 @@ import { cx } from '../ui/cx'
 import { CheckIcon, ChevronDownIcon, InfoIcon, PlayIcon, SparkleIcon, XIcon } from '../ui/Icon'
 import { CorrectValue, ResponseValue } from './AnswerValue'
 import { formatClock, partLetter } from './format'
-import { correctLine, FALLBACK_MISTAKE_COPY, GENERIC_MISTAKE_COPY, HINT_FALLBACK_COPY, RETRY_CORRECT_LINE, SELF_CHECK_COPY, TRY_AGAIN_NOTE } from './messages'
+import {
+  correctLine,
+  FALLBACK_MISTAKE_COPY,
+  GENERIC_MISTAKE_COPY,
+  HINT_FALLBACK_COPY,
+  powerReadNote,
+  RETRY_CORRECT_LINE,
+  SELF_CHECK_COPY,
+  TRY_AGAIN_NOTE,
+} from './messages'
 import type { Responses } from './responses'
 import { SolutionSteps } from './SolutionSteps'
 
@@ -124,6 +133,16 @@ function YourCorrectAnswer({ part, responses }: { part: ProblemPart; responses: 
   )
 }
 
+/** The checker reread a power the box ended too early or too late (3^2x shows as 3²x): say how it read the answer. */
+function PowerNote({ readAs }: { readAs: string }) {
+  return (
+    <div className="flex gap-2.5 rounded-xl border border-line bg-surface px-4 py-2.5 text-[0.95rem] leading-relaxed text-ink">
+      <InfoIcon size={18} className="mt-0.5 shrink-0 text-muted" />
+      <MathText block source={powerReadNote(readAs)} className="min-w-0 overflow-x-auto overflow-y-hidden" />
+    </div>
+  )
+}
+
 function PartFeedback({
   part,
   index,
@@ -154,6 +173,7 @@ function PartFeedback({
             </span>
           </h4>
         ) : null}
+        {result.readAs ? <PowerNote readAs={result.readAs} /> : null}
         {part.steps.length ? (
           <Disclosure summary={multi ? `See the solution for part ${partLetter(index)}` : 'See the solution'}>
             <SolutionSteps steps={part.steps} />
@@ -172,6 +192,7 @@ function PartFeedback({
         </h4>
       ) : null}
       <AnswerComparison part={part} responses={responses} />
+      {result.readAs ? <PowerNote readAs={result.readAs} /> : null}
       <WhyBox result={result} />
       {part.steps.length ? (
         <div className="rounded-xl border border-line bg-surface px-3.5 py-4 sm:px-4">
@@ -290,10 +311,13 @@ function HintTier({ problem, result }: { problem: Problem; result: ProblemResult
         if (!pr) return null
         if (pr.correct) {
           return multi ? (
-            <p key={part.id} className="flex items-center gap-2 font-sans text-[0.95rem] font-bold text-success">
-              <CheckIcon size={18} strokeWidth={2.6} />
-              Part {partLetter(i)} is right
-            </p>
+            <div key={part.id} className="space-y-2">
+              <p className="flex items-center gap-2 font-sans text-[0.95rem] font-bold text-success">
+                <CheckIcon size={18} strokeWidth={2.6} />
+                Part {partLetter(i)} is right
+              </p>
+              {pr.readAs ? <PowerNote readAs={pr.readAs} /> : null}
+            </div>
           ) : null
         }
         return (
@@ -304,6 +328,7 @@ function HintTier({ problem, result }: { problem: Problem; result: ProblemResult
                 Part {partLetter(i)}
               </h4>
             ) : null}
+            {pr.readAs ? <PowerNote readAs={pr.readAs} /> : null}
             <WhyBox result={pr} fallback={HINT_FALLBACK_COPY} />
           </section>
         )

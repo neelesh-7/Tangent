@@ -288,7 +288,7 @@ Practice numbers come from `npx tsx scripts/measure-assessments.ts`, run Nov 14 
   - The ladder skill in "Two Cars" is marked "From us (not in the video)".
 - **Unit 3.**
   - Answer stems say "Type ln 7 as ln(7)" to dodge a checker quirk (5.6).
-  - The e lesson's stems also end "Type the power of e in brackets, like e^(3x)": the answer box has MathLive's `smartSuperscript` on (`MathInput.tsx:92`), so typing e^8x leaves the power after the 8 and gives e⁸x. The aˣ lesson's answers (like 3^(2x)) have the same trap and no tip yet (11.2 #7).
+  - **Typing powers.** The answer box has MathLive's `smartSuperscript` on (`MathInput.tsx`), so typing 3^2x or e^8x ends the power after the first digit, and after a bracket or a letter the box stays in the power until the student presses →. When the answer as typed is wrong, the checker tries longer and shorter readings of each power of a number or of e (`engine/powerReadings.ts`, called from `checkPart` in `engine/check.ts`), marks the answer right or names the known mistake, and shows "We read your answer as ..." (`powerReadNote` in `components/problem/messages.ts`). No stem carries a typing tip for powers; the e lesson's "Type the power of e in brackets" tip was removed because e^(3x)(6x+7) with no → put (6x+7) in the power. Two permanent tests type every published answer the way the box sends it (`engine/powerReadings.sweep.test.ts`).
   - The aˣ and logₐ x notes now point to The Number e and The Natural Logarithm instead of saying "not on the site yet" (done in `1af67db`).
   - **The Number e.** He states (eˣ)′ = eˣ without showing why. Five examples, both chain-rule layouts (Leibniz, and f′(g(x))·g′(x)), the product rule with e, and y″ of xe^(2x). 18 callouts cover his "y =" lines, the missing brackets in Example 3, "times" for "plus" and "power rule" for "product rule".
   - **The Natural Logarithm.** He states (ln x)′ = 1/x (his plug for a proof video is cut). Four examples: ln 8x in Leibniz, ln of a polynomial, ln(2x³)/x² by the quotient rule, ln(xe^(2x)) with the product rule inside. It keeps the Extension badge (11.1 #12). 14 callouts.
@@ -843,7 +843,7 @@ The source is `docs/RESHOOT_LIST.md` (its IMG_7724 line was corrected on Nov 14)
 
 | # | Decision | Status / recommendation |
 |---|---|---|
-| 1 | **Test and exam lengths.** Under the coverage rule, with e and ln, every unit test is 45 min (target 30) and the exam 135 min (target 90). | Asked Nov 6, and again on Nov 15 (no answer yet). **Needed before publishing e and ln.** Option (a) is applied in `1af67db` as the default (4.2), so a "yes" means publish as committed.<br>**Options:**<br>(a) keep full coverage and raise the exam check, and maybe give Units 2 and 3 a unit-test check like Unit 1's;<br>(b) sample per lesson to stay near 30 and 90 min;<br>(c) split the exam into parts.<br>**Recommend (a):** his own words put coverage first ("time may vary ... more or less wtv"), and the 60 and 120 checks are development guards, not his rules. Propose (a) as the default you'll apply unless he says otherwise. |
+| 1 | **Test and exam lengths.** Under the coverage rule, with e and ln, every unit test is 45 min (target 30) and the exam 135 min (target 90). | **Settled Nov 15:** the owner said "Yes, publish" to keeping full coverage, so option (a) stands (`1af67db`: exam check 150 min, every unit test at most 60). e and ln went live that night. Raise it again when the exam nears 150 min. |
 | 2 | **Search engine listing.** noindex and robots `Disallow` are still on. | Asked 3 times, no answer. If yes: remove both from `deploy-pages.mjs`, and consider per-route `index.html` copies so deep links return 200. Mind the bandwidth limit (7.4). |
 | 3 | **Video hosting before Unit 4** (Cloudflare R2, 7.5). | Proposed Nov 6, not started. Needs his go-ahead and his own sign-in. |
 | 4 | **Source code backup.** Settled Nov 14: pushed to the GitHub repo `neelesh-7/Tangent` (`main`). It was public for under 10 minutes after the push; the owner then made it **private**. | Private had been recommended because the docs include paraphrased third-party class materials, and this file lists emails and account ids. Keep it private unless he says otherwise. |
@@ -866,6 +866,7 @@ The source is `docs/RESHOOT_LIST.md` (its IMG_7724 line was corrected on Nov 14)
 - `3bbefa3`: `ingest.py` prints `NOT IN MANIFEST` for unlisted videos in a footage zip.
 - `89ea3ad`, published: no course code in the worksheet and review links, "All units" buttons instead of "Browse courses", Settings hides "Video quality" on the static site, the stale quotient-rule comment and EDL labels, and the doc refresh (ARCHITECTURE, both READMEs, LESSON_BUILD, the `assessments.ts` comment).
 - `1af67db`: the "not on the site yet" lines in the aˣ and logₐ x notes now point to the new lessons.
+- Nov 15-16, owner's request ("fix that"): the typing trap. The checker rereads powers of numbers and of e that the answer box ended too early (3^2x) or too late (e^(3x)(6x+7) with no →), so correct answers typed the natural way are marked right (4.1, Unit 3). The e lesson's bracket tip, which caused the second trap, is gone. The same commit takes "The derivative is itself." out of the e rule box, because it gave away the first blank on the printable blank notes.
 
 **Still to do:**
 1. **Memory notes:** rewritten on Nov 14 to match this file (project, footage, UI, deployment, plus a new working-style note). Keep them in step when facts change.
@@ -874,7 +875,11 @@ The source is `docs/RESHOOT_LIST.md` (its IMG_7724 line was corrected on Nov 14)
 4. **Optional, with OK:** change the Pages repo description, which contains "(MCV4U)".
 5. **Engine quirk:** `\ln 3(...)` is parsed as ln(3·(...)). The stems work around it today. A real fix in `src/engine/latex/parser.ts` would help the e and ln lessons, but must keep the differential test green.
 6. **Server build only:** the sync payload can exceed the 2 MB body limit (5.8). Fix it before accounts are ever turned on.
-7. **Typing trap in the aˣ answers (live).** The answer box has `smartSuperscript` on (`MathInput.tsx:92`), so typing 3^2x gives 3²x. The e lesson tells students to type the power in brackets; the aˣ stems have no tip. Add the same tip to the aˣ (and any logₐ) stems whose answers have a power that starts with a digit, or find a box-level fix that keeps x^2+1 easy to type. Ask the owner first (it changes live lessons).
+7. **Small issues found by the Nov 15 live check (ask the owner first; none blocks anything):**
+   - screen readers say "times of (" before a bracket on every lesson (`components/math/speech.ts`, around line 126);
+   - the same video moment shows as two times a second apart, for example 0:32 on the lesson page and 0:33 in a practice rewatch link (rounding in `formatClock` versus the floored `?t=`);
+   - on a phone, a correction card covers half the big play button while the video is paused;
+   - `deploy-pages.mjs` checks each file's size but not the 1 GB total.
 
 ### 11.3 Waiting on the teacher (the owner relays)
 
@@ -892,7 +897,7 @@ Nothing new is on Drive: no file created after 2026-11-06T02:36:25Z in the three
 2. **Test length (11.1 #1).** The owner was asked again on Nov 15, with option (a) as the default, already applied in `1af67db`.
    - If he says yes or "keep full coverage": publish HEAD with `bash site/scripts/publish-committed.sh`, check the Pages build, play both new videos on the live site, and confirm the staged size (about 900 MB) is under 1 GB. Then tell him they are live.
    - If he picks (b) or (c): change `planAssessment` and the checks in `assessments.test.ts`, re-measure, commit, check, then publish.
-3. **Waiting on his OK:** search listing (11.1 #2), R2 video hosting (11.1 #3, before any Unit 4 lesson), cleanup of the zips and caches (11.1 #13), and the aˣ typing tip (11.2 #7).
+3. **Waiting on his OK:** search listing (11.1 #2), R2 video hosting (11.1 #3, before any Unit 4 lesson), cleanup of the zips and caches (11.1 #13), and the small issues in 11.2 #7.
 4. **The teacher's message** was drafted on Nov 15 from `docs/RESHOOT_LIST.md` (the Product Rule fix, the recording list in priority order, the class-test add-ons and the filming tips). The owner sends it.
 5. **New footage:** re-list the Drive folders (section 13). For any new clip: add it to `expected_clips.json`, ask the owner to download the folder zip, run `ingest.py` without `--once`, check `unzip -l` against the manifest, then build per `docs/LESSON_BUILD.md`.
 6. **Source backup** is the private GitHub repo (11.1 #4). Push after each commit.
