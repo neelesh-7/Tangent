@@ -2,7 +2,7 @@ import { useId, type ReactNode, type Ref } from 'react'
 import { Link } from 'react-router-dom'
 import type { PartResult, Problem, ProblemPart, ProblemResult } from '../../engine/types'
 import { FEATURES } from '../../config'
-import { getSkill, lessonPath } from '../../content/index'
+import { getSkill, lessonPath, videoMoment } from '../../content/index'
 import { ReportButton } from '../feedback/ReportButton'
 import { MathText } from '../math/MathText'
 import { cx } from '../ui/cx'
@@ -41,10 +41,16 @@ export interface FeedbackPanelProps {
   className?: string
 }
 
-/** Link into the lesson video at the moment this kind of problem is worked. */
+/**
+ * Link into the lesson video at the moment this kind of problem is worked. Skills keep the times of
+ * the lesson file's own video, so a replaced video gets the matching time in the new one, and no
+ * link at all when that moment isn't in it.
+ */
 export function RewatchLink({ video, className }: { video: NonNullable<Problem['video']>; className?: string }) {
-  const href = `${lessonPath(video.lessonId)}?t=${Math.max(0, Math.floor(video.t))}`
-  const time = formatClock(video.t)
+  const t = videoMoment(video.lessonId, video.t)
+  if (t === null) return null
+  const href = `${lessonPath(video.lessonId)}?t=${Math.max(0, Math.floor(t))}`
+  const time = formatClock(t)
   return (
     <Link
       to={href}

@@ -6,7 +6,8 @@
  * The upload runs in currentUpload.ts, not in this page, so going to Jobs or the job's page
  * doesn't stop it (the header follows its progress). A reload loses nothing either: the upload's
  * ids stay in localStorage, and picking the same file again sends only the chunks the server is
- * missing. The job's page can continue it as well, from this browser or another one.
+ * missing. The job's page can continue it as well, from this browser or another one. The panels
+ * that show a running or finished upload are shared with Replace a video (UploadViews.tsx).
  */
 import { useId, useMemo, useState } from 'react'
 import { mcv4u } from '../content/mcv4u/course'
@@ -18,154 +19,20 @@ import { formatBytes } from './jobs'
 import { Field, FileInput, Notice, Panel } from './parts'
 import { END_OF_UNIT, SUMMARY_MAX, TITLE_MAX, checkSlug, lessonIdFor, slotOptions, slugify, unitOptions } from './slots'
 import type { Job } from './types'
-import { ALLOWED_EXTENSIONS, DATE_MISMATCH_QUESTION, fileMatchesPending, isAllowedVideo, pendingFileMatch, type PendingUpload } from './upload'
-import { UploadProgressView } from './UploadViews'
-import { holdsSlug, isBusyPhase, type UploadSnapshot } from './uploadSession'
+import { ALLOWED_EXTENSIONS, isAllowedVideo } from './upload'
+import { OtherUploadNotice, PendingUploadPanel, UploadedPanel } from './UploadViews'
+import { holdsSlug } from './uploadSession'
 
 const INITIAL_SLOT = slotOptions(mcv4u.units[0])[0] ?? { value: END_OF_UNIT, lesson: null }
 
 export function NewLesson({ onAuthLost }: { onAuthLost: () => void }) {
   const snap = useCurrentUpload()
-  if (snap.phase.kind === 'done') return <Uploaded jobId={snap.phase.jobId} title={snap.phase.title} />
-  if (snap.pending) return <PendingUploadPanel snap={snap} pending={snap.pending} onAuthLost={onAuthLost} />
-  return <NewLessonForm starting={snap.phase.kind === 'starting'} onAuthLost={onAuthLost} />
-}
-
-function Uploaded({ jobId, title }: { jobId: string; title: string }) {
-  return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      <Panel title="Uploaded">
-        <div className="space-y-4 text-sm">
-          <Notice tone="success">{title ? <span className="font-semibold">{title}</span> : 'The recording'} is on the server and queued for the pipeline.</Notice>
-          <p className="text-muted">While it waits, add the board examples on the job page so SymPy checks them in the same run.</p>
-          <div className="flex flex-wrap gap-2">
-            <a href={`#/jobs/${jobId}`} className={buttonClass('primary')}>
-              Open the job
-            </a>
-            <button type="button" className={buttonClass('secondary')} onClick={() => currentUpload.dismissDone()}>
-              Upload another
-            </button>
-          </div>
-        </div>
-      </Panel>
-    </div>
-  )
-}
-
-/** This tab's upload: running, paused, or saved from before a reload. */
-function PendingUploadPanel({ snap, pending, onAuthLost }: { snap: UploadSnapshot; pending: PendingUpload; onAuthLost: () => void }) {
-  const id = useId()
-  const [error, setError] = useState<string | null>(null)
-  const [cancelling, setCancelling] = useState(false)
-  const [cancelFailed, setCancelFailed] = useState(false)
-  const { phase, file } = snap
-  const busy = isBusyPhase(phase)
-
-  const resumeWith = (f: File | null) => {
-    if (!f) return
-    const match = pendingFileMatch(pending, f)
-    if (match === 'no') {
-      setError(`That isn't the same file. Choose ${pending.filename} (${formatBytes(pending.size)}).`)
-      return
-    }
-    if (match === 'date' && !window.confirm(DATE_MISMATCH_QUESTION)) return
-    setError(null)
-    currentUpload.resume(f)
-  }
-
-  const discard = async () => {
-    if (!window.confirm('Discard this upload? The server deletes what was sent and frees the slug.')) return
-    setCancelling(true)
-    setError(null)
-    try {
-      await currentUpload.cancel(pending.uploadId)
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) return onAuthLost()
-      setError(`Couldn't discard it: ${errorText(err)}`)
-      setCancelFailed(true)
-    } finally {
-      setCancelling(false)
-    }
-  }
-
-  const forgetHere = () => {
-    const ok = window.confirm(
-      'Forget this upload in this browser only? It stays on the server, holding its slug and one of the two upload slots, until it is continued or cancelled from its job page, or the server removes it 48 hours after its last chunk.',
-    )
-    if (ok) currentUpload.forget()
-  }
-
-  return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      <Panel title={busy ? 'Uploading' : 'Unfinished upload'}>
-        <div className="space-y-4 text-sm">
-          <p>
-            <span className="font-semibold">{pending.title || 'New lesson'}</span>
-            <span className="text-muted">
-              {' '}
-              · {pending.filename} · {formatBytes(pending.size)} · {pending.chunks} chunks of {formatBytes(pending.chunkSize)}
-            </span>
-          </p>
-
-          <UploadProgressView snap={snap} />
-
-          {busy ? (
-            <div className="space-y-3">
-              {phase.kind === 'finishing' ? null : (
-                <button type="button" className={buttonClass('secondary')} onClick={() => currentUpload.pause()}>
-                  Pause
-                </button>
-              )}
-              <p className="text-muted">
-                The upload keeps going while you use the rest of the dashboard, so you can add the board examples on{' '}
-                <a href={`#/jobs/${pending.jobId}`} className="font-semibold text-brand-ink underline-offset-2 hover:underline">
-                  its job page
-                </a>{' '}
-                meanwhile. Closing or reloading this tab pauses it.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {file && fileMatchesPending(pending, file) ? (
-                <button type="button" className={buttonClass('primary')} disabled={cancelling} onClick={() => currentUpload.resume()}>
-                  Continue the upload
-                </button>
-              ) : (
-                <Field
-                  label="Choose the same file to continue"
-                  htmlFor={`${id}-resume`}
-                  hint={`Only the chunks the server is missing are sent. Expected: ${pending.filename}, ${formatBytes(pending.size)}.`}
-                >
-                  <FileInput
-                    id={`${id}-resume`}
-                    disabled={cancelling}
-                    onChange={(e) => {
-                      resumeWith(e.target.files?.[0] ?? null)
-                      e.target.value = ''
-                    }}
-                  />
-                </Field>
-              )}
-              {error ? <Notice tone="error">{error}</Notice> : null}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-3">
-                <button type="button" className={buttonClass('danger-outline', 'sm')} disabled={cancelling} onClick={() => void discard()}>
-                  {cancelling ? 'Discarding…' : 'Discard this upload'}
-                </button>
-                {cancelFailed ? (
-                  <button type="button" className={buttonClass('ghost', 'sm')} disabled={cancelling} onClick={forgetHere}>
-                    Forget it in this browser only
-                  </button>
-                ) : null}
-                <a href={`#/jobs/${pending.jobId}`} className="text-sm font-semibold text-brand-ink underline-offset-2 hover:underline">
-                  Open its job
-                </a>
-              </div>
-            </div>
-          )}
-        </div>
-      </Panel>
-    </div>
-  )
+  const { phase, pending } = snap
+  // a replacement video's upload is shown on its own page (Replace a video); only one runs per tab
+  if (phase.kind === 'done' && !phase.replaceLessonId) return <UploadedPanel jobId={phase.jobId} title={phase.title} replacement={false} />
+  if (pending?.replaceLessonId) return <OtherUploadNotice title="New lesson" pending={pending} />
+  if (pending) return <PendingUploadPanel snap={snap} pending={pending} onAuthLost={onAuthLost} />
+  return <NewLessonForm starting={phase.kind === 'starting'} onAuthLost={onAuthLost} />
 }
 
 interface StartError {

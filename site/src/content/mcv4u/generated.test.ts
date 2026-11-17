@@ -4,6 +4,7 @@ import { publishedCourse } from '../index'
 import { mcv4u } from './course'
 import { applyGenerated } from './generated'
 import { generatedLessons } from './lessons/generated'
+import { videoOverrides } from './lessons/video-overrides'
 
 const planned = (unit: string, slug: string, extension = false): Lesson => ({
   id: `mcv4u.u${unit}.${slug}`,
@@ -173,10 +174,11 @@ describe('the generated lessons in the course', () => {
     }
   })
 
-  it('are the only lessons that stream from the media host', () => {
+  it('are the only lessons that stream from the media host, with the replaced videos', () => {
     const generatedIds = new Set(generatedLessons.map((g) => g.id))
+    const replacedIds = new Set(videoOverrides.map((o) => o.lessonId))
     for (const { lesson } of lessons) {
-      if (generatedIds.has(lesson.id)) continue
+      if (generatedIds.has(lesson.id) || replacedIds.has(lesson.id)) continue
       expect(lesson.video?.src ?? '', lesson.id).not.toMatch(/^https:\/\/media\./)
     }
   })

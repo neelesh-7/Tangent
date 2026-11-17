@@ -12,7 +12,7 @@
 import { Fragment, useMemo, type ReactNode } from 'react'
 import { answerToLatex, buildPracticeSet, createRng } from '../../engine/api'
 import type { Problem, ProblemPart } from '../../engine/types'
-import type { LessonLocation } from '../../content'
+import { videoMoment, type LessonLocation } from '../../content'
 import { SITE_NAME } from '../../config'
 import { lessonNumber } from '../course/courseHelpers'
 import { Graph } from '../graph/Graph'
@@ -294,6 +294,8 @@ function AnswersBox({ entries, headingId, Heading }: { entries: ProblemEntry[]; 
 
 function SolvedQuestion({ number, problem }: { number: number; problem: Problem }) {
   const video = problem.video
+  // the time in the video that plays now (a replaced video has its own); null when the moment isn't in it
+  const videoT = video && Number.isFinite(video.t) ? videoMoment(video.lessonId, video.t) : null
   return (
     <li className="break-inside-avoid">
       <div className="flex gap-3">
@@ -313,9 +315,9 @@ function SolvedQuestion({ number, problem }: { number: number; problem: Problem 
               </div>
             )}
           </QuestionBody>
-          {video && Number.isFinite(video.t) ? (
+          {video && videoT !== null ? (
             <p className="text-sm font-semibold text-muted">
-              Video: {formatClock(video.t)}
+              Video: {formatClock(videoT)}
               {video.label ? ` · ${video.label}` : ''}
             </p>
           ) : null}

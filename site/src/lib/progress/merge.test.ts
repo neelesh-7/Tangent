@@ -57,6 +57,21 @@ describe('mergeProgress', () => {
     expect(m.videos.L2).toEqual(remote.videos.L2)
   })
 
+  it('puts an older copy of a replaced video (another length) on the new timeline before comparing', () => {
+    // the old video was 200 s and watched to 150 s (75%); the new one is 100 s, watched to 30 s
+    const oldCopy = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', durationSec: 200, maxWatchedSec: 150, updatedAt: 100 }) } })
+    const newCopy = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', durationSec: 100, maxWatchedSec: 30, lastPositionSec: 30, updatedAt: 200 }) } })
+    for (const [x, y] of [[oldCopy, newCopy], [newCopy, oldCopy]] as const) {
+      const v = mergeProgress(x, y).videos.L1
+      expect(v?.durationSec).toBe(100)
+      expect(v?.maxWatchedSec).toBe(75)
+      expect(v?.lastPositionSec).toBe(30)
+    }
+    // the same video (lengths within 1.5 s) is compared in seconds, as before
+    const near = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', durationSec: 101, maxWatchedSec: 90, updatedAt: 100 }) } })
+    expect(mergeProgress(near, newCopy).videos.L1?.maxWatchedSec).toBe(90)
+  })
+
   it('recomputes skills from the merged history', () => {
     const m = mergeProgress(local, remote)
     expect(m.skills).toEqual(recomputeSkills(m))

@@ -60,11 +60,21 @@ function mergeSession(a: SessionRecord, b: SessionRecord): SessionRecord {
   return { ...win, attemptIds: ids, total: Math.max(win.total, ids.length) }
 }
 
+/** Video lengths closer than this are the same video (videoOverride.ts SAME_DURATION_SEC). */
+const SAME_VIDEO_SEC = 1.5
+
 function mergeVideo(a: VideoProgress, b: VideoProgress): VideoProgress {
   const latest = a.updatedAt !== b.updatedAt ? (a.updatedAt > b.updatedAt ? a : b) : a.lastPositionSec >= b.lastPositionSec ? a : b
+  const older = latest === a ? b : a
+  // A replaced lesson video has another length: put the older copy's furthest point on the latest
+  // video's timeline before comparing (the share watched carries over, not the seconds).
+  const scale =
+    older.durationSec > 0 && latest.durationSec > 0 && Math.abs(older.durationSec - latest.durationSec) > SAME_VIDEO_SEC
+      ? latest.durationSec / older.durationSec
+      : 1
   return {
     lessonId: a.lessonId,
-    maxWatchedSec: Math.max(a.maxWatchedSec, b.maxWatchedSec),
+    maxWatchedSec: Math.max(latest.maxWatchedSec, Math.min(latest.durationSec > 0 ? latest.durationSec : Infinity, older.maxWatchedSec * scale)),
     watchedSec: Math.max(a.watchedSec, b.watchedSec),
     lastPositionSec: latest.lastPositionSec,
     durationSec: latest.durationSec > 0 ? latest.durationSec : Math.max(a.durationSec, b.durationSec),

@@ -1,6 +1,7 @@
-/** Every pipeline job, newest first, refreshed every 10 s. */
+/** Every pipeline job, newest first, refreshed every 10 s. A new video for a live lesson is marked Replacement. */
 import { useCallback, useRef, useState } from 'react'
 import { buttonClass } from '../components/progress/styles'
+import { Badge } from '../components/ui/Badge'
 import { Spinner } from '../components/ui/Icon'
 import { ApiError } from '../lib/api'
 import { adminApi, errorText } from './adminApi'
@@ -84,10 +85,19 @@ export function JobsList({ onAuthLost }: { onAuthLost: () => void }) {
               {jobs.map((job) => (
                 <tr key={job.id} className="border-b border-line last:border-b-0 hover:bg-surface-2">
                   <td className="px-4 py-3 align-top sm:pl-0">
-                    <a href={`#/jobs/${job.id}`} className="font-semibold text-ink hover:text-brand-ink hover:underline">
-                      {job.title || job.slug || 'Untitled'}
-                    </a>
-                    <div className="font-mono text-xs text-faint">{job.unitId && job.slug ? `${job.unitId}.${job.slug}` : job.id}</div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a href={`#/jobs/${job.id}`} className="font-semibold text-ink hover:text-brand-ink hover:underline">
+                        {job.title || job.slug || 'Untitled'}
+                      </a>
+                      {job.replaces ? (
+                        <Badge tone="accent" size="sm">
+                          Replacement
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <div className="font-mono text-xs text-faint">
+                      {job.replaces ? job.replaces.lessonId : job.unitId && job.slug ? `${job.unitId}.${job.slug}` : job.id}
+                    </div>
                   </td>
                   <td className="px-3 py-3 align-top">
                     <StatusBadge status={job.status} />

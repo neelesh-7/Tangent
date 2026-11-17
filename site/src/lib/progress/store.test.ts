@@ -392,6 +392,43 @@ describe('video progress', () => {
     store.flushProgress()
     expect(store.getProgress().videos.L1).toMatchObject({ maxWatchedSec: 100, completed: true })
   })
+
+  it('carries the furthest point over as the same share when the video is replaced by one of another length', async () => {
+    const store = await freshStore()
+    tick(store, 40) // 40 of 100 s
+    store.flushProgress()
+    // the replacement is 200 s long: 40 % of it is 80 s, not 40 s of the new timeline
+    tick(store, 10, 5, 200)
+    store.flushProgress()
+    expect(store.getProgress().videos.L1).toMatchObject({ maxWatchedSec: 80, lastPositionSec: 10, durationSec: 200, completed: false })
+    // playing past the carried point moves it on as usual
+    tick(store, 120, 5, 200)
+    store.flushProgress()
+    expect(store.getProgress().videos.L1.maxWatchedSec).toBe(120)
+  })
+
+  it('a shorter replacement scales the furthest point down, and a finished video stays finished', async () => {
+    const store = await freshStore()
+    tick(store, 95) // finished the 100 s video
+    store.flushProgress()
+    expect(store.getProgress().videos.L1.completed).toBe(true)
+    tick(store, 5, 5, 50)
+    store.flushProgress()
+    expect(store.getProgress().videos.L1).toMatchObject({ maxWatchedSec: 47.5, durationSec: 50, completed: true })
+  })
+
+  it('leaves the furthest point alone when the length differs by 1.5 s or less (the same video)', async () => {
+    const store = await freshStore()
+    tick(store, 60)
+    store.flushProgress()
+    tick(store, 20, 5, 101.5)
+    store.flushProgress()
+    expect(store.getProgress().videos.L1).toMatchObject({ maxWatchedSec: 60, durationSec: 101.5 })
+    // an unknown length (0) keeps the stored one and rescales nothing
+    tick(store, 30, 5, 0)
+    store.flushProgress()
+    expect(store.getProgress().videos.L1).toMatchObject({ maxWatchedSec: 60, durationSec: 101.5 })
+  })
 })
 
 describe('cross-tab and whole-state operations', () => {

@@ -51,7 +51,8 @@ echo "npm ci (a few minutes on the small VM)"
 as_tangent npm ci --no-audit --no-fund --loglevel=error
 if grep -q '"build:admin"' package.json; then
   echo "building the admin dashboard"
-  as_tangent npm run build:admin --silent
+  # Replace a video shows "Course as of commit <sha>": the course is bundled into the dashboard
+  as_tangent TANGENT_ADMIN_BUILD_COMMIT="$SHA" npm run build:admin --silent
 fi
 
 ln -sfn "$rel" /opt/tangent/current.new

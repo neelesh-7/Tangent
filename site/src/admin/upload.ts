@@ -206,7 +206,12 @@ export interface PendingUpload {
   chunks: number
   title: string
   startedAt: number
+  /** set when the upload replaces the video of this live lesson (Replace a video), absent for a new lesson */
+  replaceLessonId?: string
 }
+
+/** A lesson id as the dashboard's hash routes accept it (jobs.ts ROUTE_ID). */
+const LESSON_ID_RE = /^[A-Za-z0-9_.:-]{1,120}$/
 
 export function serializePending(p: PendingUpload): string {
   return JSON.stringify({ v: 1, ...p })
@@ -222,11 +227,11 @@ export function parsePending(raw: string | null): PendingUpload | null {
     return null
   }
   if (!isRecord(v) || v.v !== 1) return null
-  const { uploadId, jobId, filename, size, lastModified, chunkSize, chunks, title, startedAt } = v
+  const { uploadId, jobId, filename, size, lastModified, chunkSize, chunks, title, startedAt, replaceLessonId } = v
   if (typeof uploadId !== 'string' || !uploadId || typeof jobId !== 'string' || !jobId || typeof filename !== 'string') return null
   if (typeof size !== 'number' || !(size > 0) || typeof chunkSize !== 'number' || !(chunkSize > 0)) return null
   if (typeof chunks !== 'number' || chunkCount(size, chunkSize) !== chunks) return null
-  return {
+  const out: PendingUpload = {
     uploadId,
     jobId,
     filename,
@@ -237,6 +242,8 @@ export function parsePending(raw: string | null): PendingUpload | null {
     title: typeof title === 'string' ? title : '',
     startedAt: typeof startedAt === 'number' ? startedAt : 0,
   }
+  if (typeof replaceLessonId === 'string' && LESSON_ID_RE.test(replaceLessonId)) out.replaceLessonId = replaceLessonId
+  return out
 }
 
 type PickedFile = { name: string; size: number; lastModified?: number }

@@ -40,8 +40,8 @@ export type UploadPhase =
   | { kind: 'paused'; message: string | null }
   /** all chunks sent; the server is hashing the file */
   | { kind: 'finishing' }
-  /** finished and queued; shown until dismissed */
-  | { kind: 'done'; jobId: string; title: string }
+  /** finished and queued; shown until dismissed (`replaceLessonId` when it replaces a live lesson's video) */
+  | { kind: 'done'; jobId: string; title: string; replaceLessonId?: string }
 
 export interface UploadSnapshot {
   readonly pending: PendingUpload | null
@@ -104,9 +104,13 @@ const CLOSED_JOB_STATUSES = ['failed', 'rejected', 'published']
 export const holdsSlug = (status: string): boolean => !CLOSED_JOB_STATUSES.includes(status)
 
 /** Builds the saved-upload record for a job's unfinished upload (from GET /api/admin/jobs/:id) and the file picked for it. */
-export function pendingFromJob(job: { id: string; title: string; createdAt: number | null }, upload: JobUpload, file: LocalFile): PendingUpload | null {
+export function pendingFromJob(
+  job: { id: string; title: string; createdAt: number | null; replaces?: { lessonId: string } | null },
+  upload: JobUpload,
+  file: LocalFile,
+): PendingUpload | null {
   if (!upload.id || !(upload.size > 0) || !(upload.chunkSize > 0) || chunkCount(upload.size, upload.chunkSize) !== upload.chunks) return null
-  return {
+  const p: PendingUpload = {
     uploadId: upload.id,
     jobId: job.id,
     // the local name: the server's copy is cleaned display text and may differ slightly
@@ -118,7 +122,13 @@ export function pendingFromJob(job: { id: string; title: string; createdAt: numb
     title: job.title,
     startedAt: job.createdAt ?? 0,
   }
+  if (job.replaces?.lessonId) p.replaceLessonId = job.replaces.lessonId
+  return p
 }
+
+/** The "done" phase for an upload (it names the lesson whose video it replaces, if any). */
+const donePhase = (p: PendingUpload): UploadPhase =>
+  p.replaceLessonId ? { kind: 'done', jobId: p.jobId, title: p.title, replaceLessonId: p.replaceLessonId } : { kind: 'done', jobId: p.jobId, title: p.title }
 
 // control characters, and the invisible ones the server strips (uploads.ts cleanText)
 // oxlint-disable-next-line no-control-regex
@@ -205,7 +215,7 @@ export function createUploadSession(deps: UploadSessionDeps): UploadSession {
           if (finished && missingChunks(p.chunks, state.received).length === 0) {
             // already complete (a "complete" whose answer got lost): nothing left to send
             setPending(null, null)
-            set({ phase: { kind: 'done', jobId: p.jobId, title: p.title } })
+            set({ phase: donePhase(p) })
             return
           }
           const closed = state.status === 'deleted' || state.status === 'expired'
@@ -235,7 +245,7 @@ export function createUploadSession(deps: UploadSessionDeps): UploadSession {
       await deps.completeUpload(p.uploadId)
       if (stale()) return
       setPending(null, null)
-      set({ phase: { kind: 'done', jobId: p.jobId, title: p.title } })
+      set({ phase: donePhase(p) })
     } catch (err) {
       if (stale()) return
       if (isAbort(err)) {
@@ -301,6 +311,7 @@ export function createUploadSession(deps: UploadSessionDeps): UploadSession {
         title: input.title,
         startedAt: Date.now(),
       }
+      if (input.replaces) p.replaceLessonId = input.replaces.lessonId
       setPending(p, file)
       await run(p, file, [])
     },

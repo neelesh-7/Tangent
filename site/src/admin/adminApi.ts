@@ -10,6 +10,8 @@
  */
 import { ApiError } from '../lib/api'
 import { isRecord, normalizeJob } from './jobs'
+import { normalizeReplace, normalizeReplaceExtras, normalizeRetime } from './replace'
+import type { ReplaceExtras, RetimeJson } from './replaceTypes'
 import type { Extras, Job, NewUpload, NewUploadInput, Pair, UploadState } from './types'
 import { abortError } from './upload'
 
@@ -69,6 +71,20 @@ const upload = (id: string) => `/api/admin/uploads/${encodeURIComponent(id)}`
 
 const positiveInt = (v: unknown): number | null => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : null)
 
+/**
+ * One job from the job JSON: normalizeJob, plus a replacement job's `replaces` and its extras as
+ * the server keeps them (normalizeJob keeps only what a new lesson uses: no title callouts, no
+ * moments or poster frame).
+ */
+export function toJob(v: unknown): Job | null {
+  const found = normalizeJob(v)
+  if (!found || !isRecord(v)) return found
+  const replaces = normalizeReplace(v.replaces)
+  found.replaces = replaces
+  found.replaceExtras = replaces ? normalizeReplaceExtras(v.extras) : null
+  return found
+}
+
 export const adminApi = {
   /** 200 for an admin; ApiError 401 (signed out), 403 (not an admin) or 404 (admin turned off). */
   async me(): Promise<{ username: string }> {
@@ -123,13 +139,32 @@ export const adminApi = {
   async jobs(): Promise<Job[]> {
     const data = await request('GET', '/api/admin/jobs')
     if (!isRecord(data) || !Array.isArray(data.jobs)) throw new ApiError(200, 'bad_response')
-    return data.jobs.map(normalizeJob).filter((j): j is Job => j !== null)
+    return data.jobs.map(toJob).filter((j): j is Job => j !== null)
   },
 
   async job(id: string): Promise<Job> {
-    const found = normalizeJob(await request('GET', job(id)))
+    const found = toJob(await request('GET', job(id)))
     if (!found) throw new ApiError(200, 'bad_response')
     return found
+  },
+
+  /** A replacement job's re-timing (new-video seconds; moments keyed by the lesson file's seconds). */
+  async saveReplaceExtras(id: string, extras: ReplaceExtras): Promise<void> {
+    await request('PUT', `${job(id)}/extras`, extras)
+  },
+
+  /** outputs/retime.json of a replacement job, or null while the worker hasn't written it. */
+  async retime(id: string): Promise<RetimeJson | null> {
+    let data: unknown
+    try {
+      data = await request('GET', `${job(id)}/retime`)
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return null
+      throw err
+    }
+    const retime = normalizeRetime(data)
+    if (!retime) throw new ApiError(200, 'bad_response')
+    return retime
   },
 
   async saveAnswers(id: string, pairs: Pair[]): Promise<void> {
@@ -245,7 +280,9 @@ export function errorText(err: unknown): string {
     stale_base:
       "This lesson's video was replaced after this dashboard was built, so it doesn't know the current video. Redeploy the API host, reload this page and start again.",
     retime_incomplete:
-      'Some moments still need a time in the new video (or to be marked as not in it), or the chapters no longer match the notes. Finish the re-timing first.',
+      'Some moments still need a time in the new video (or to be marked as not in it), a time is past the end of the new video, or the chapters no longer match the notes. Finish the re-timing first.',
+    already_live:
+      "This replacement's commit is already on GitHub main, so it can't be rejected. Publish the site as its log says, or roll it back (docs/REUPLOAD.md).",
     invalid_replaces: 'The server refused the replacement details.',
   }
   const byStatus: Record<number, string> = {

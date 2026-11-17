@@ -1,7 +1,9 @@
 /**
  * JSON shapes of the admin API (Phase C shared contract). Everything the server sends is
- * validated by normalizeJob (jobs.ts) before the UI uses it.
+ * validated by normalizeJob (jobs.ts) before the UI uses it; a replacement job's `replaces` and
+ * its re-timing extras by replace.ts (adminApi adds them).
  */
+import type { JobReplace, ReplaceExtras, ReplaceStart } from './replaceTypes'
 
 export type JobStatus =
   | 'uploading'
@@ -88,6 +90,13 @@ export interface Job {
   note: string | null
   /** detail only: the last 200 log lines */
   log: string[] | null
+  /**
+   * What a replacement job replaces (null for a new lesson). Filled by adminApi from the job JSON
+   * (normalizeReplace); undefined only where a Job is built without it.
+   */
+  replaces?: JobReplace | null
+  /** A replacement job's extras as the server keeps them (title callouts, moments, posterT); null for a new lesson. */
+  replaceExtras?: ReplaceExtras | null
 }
 
 /** POST /api/admin/uploads */
@@ -98,6 +107,8 @@ export interface NewUploadInput {
   slug: string
   title: string
   summary: string
+  /** replacing the video of a live lesson (the other fields are then that lesson's current values) */
+  replaces?: ReplaceStart
 }
 
 export interface NewUpload {

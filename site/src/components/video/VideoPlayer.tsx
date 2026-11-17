@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
+import { videoOverrideFor } from '../../content/index'
 import type { LessonVideo, VideoChapter } from '../../content/types'
+import { resumePoint } from '../../content/videoOverride'
 import { peekVideoProgress } from '../../lib/progress/store'
 import { cx } from '../ui/cx'
 import { CalloutList } from './CalloutList'
@@ -61,8 +63,9 @@ export function VideoPlayer({
   const [activeCallouts, setActiveCallouts] = useState<readonly string[]>(NO_KEYS)
   const [ytStart, setYtStart] = useState(startAt)
   const [ytToken, setYtToken] = useState(0)
-  // read once: later writes from this very player must not move the resume point
-  const [resumeAt] = useState<number | null>(() => peekVideoProgress(lessonId)?.lastPositionSec ?? null)
+  // read once: later writes from this very player must not move the resume point. A position saved
+  // on another video of this lesson (before or after its video was replaced) is mapped, or dropped.
+  const [resumeAt] = useState<number | null>(() => resumePoint(peekVideoProgress(lessonId), video, videoOverrideFor(lessonId)))
   const chapters = useMemo(() => [...video.chapters].sort((a, b) => a.t - b.t), [video.chapters])
   const callouts = useMemo(() => prepareCallouts(video.callouts), [video.callouts])
   const youtubeId = video.youtubeId

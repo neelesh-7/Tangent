@@ -21,12 +21,16 @@ export const currentUpload = createUploadSession({
   now: () => performance.now(),
 })
 
+// The same snapshot serves a server render too (the pages' render tests use react-dom/server).
+
 /** The whole snapshot: re-renders on every progress event, so only small components should use it. */
 export function useCurrentUpload(): UploadSnapshot {
-  return useSyncExternalStore(currentUpload.subscribe, currentUpload.getSnapshot)
+  return useSyncExternalStore(currentUpload.subscribe, currentUpload.getSnapshot, currentUpload.getSnapshot)
 }
+
+const busyNow = () => isBusyPhase(currentUpload.getSnapshot().phase)
 
 /** True while an upload is starting, sending chunks or being checked (re-renders only when that flips). */
 export function useUploadBusy(): boolean {
-  return useSyncExternalStore(currentUpload.subscribe, () => isBusyPhase(currentUpload.getSnapshot().phase))
+  return useSyncExternalStore(currentUpload.subscribe, busyNow, busyNow)
 }

@@ -10,7 +10,9 @@ import { STATIC_SITE } from '../config'
 import type { Skill } from '../engine/types'
 import type { ContentRegistry, Course, Lesson, Unit } from './types'
 import { mcv4u } from './mcv4u/course'
+import { videoOverrides } from './mcv4u/lessons/video-overrides'
 import { mcv4uSkills } from './mcv4u/skills'
+import { mapVideoTime, type VideoOverride } from './videoOverride'
 
 /** A course as the site shows it: units that have a ready lesson, each with only its ready lessons. */
 export function publishedCourse(course: Course): Course {
@@ -144,6 +146,27 @@ export function skillKey(skillId: string): string {
 export function skillIdFromKey(lessonId: string, key: string): string {
   const skillIds = lessonIndex.get(lessonId)?.lesson.skills ?? []
   return skillIds.find((id) => id === key) ?? skillIds.find((id) => skillKey(id) === key) ?? key
+}
+
+// ---- Replaced lesson videos ---------------------------------------------------------------
+// A lesson whose video was replaced from the admin dashboard plays the new video (course.ts applies
+// the override), but practice problems and other hand-written times stay in seconds of the lesson
+// file's own video. They are mapped to the video that plays where they are shown.
+
+const overrideByLesson = new Map<string, VideoOverride>(videoOverrides.map((o) => [o.lessonId, o]))
+
+/** The replacement of this lesson's video, or undefined when the lesson file's own video plays. */
+export function videoOverrideFor(lessonId: string): VideoOverride | undefined {
+  return overrideByLesson.get(lessonId)
+}
+
+/**
+ * A second of the lesson file's video (a Rewatch link, a worksheet line) on the video that plays now:
+ * `t` itself when the video was never replaced, null when the moment is not in the new video (the
+ * link is then hidden).
+ */
+export function videoMoment(lessonId: string, t: number): number | null {
+  return mapVideoTime(overrideByLesson.get(lessonId), t)
 }
 
 export function getSkill(skillId: string): Skill | undefined {

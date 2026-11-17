@@ -3,9 +3,14 @@
  * preview with its transcript, the board examples and their SymPy
  * results, the autocut decisions, the chapters and callouts, the log, and Approve / Reject.
  * Refreshes every 10 s; the forms keep their own drafts, so a refresh never loses typing.
+ *
+ * A replacement job (a new video for a live lesson, job.replaces) shows the re-timing panel
+ * (RetimePanel, with the live and the new video side by side) in place of the preview and the
+ * chapters and callouts, and Approve waits until the saved re-timing is complete (retimeErrors).
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { buttonClass, cx, inputClass } from '../components/progress/styles'
+import { Badge } from '../components/ui/Badge'
 import { Spinner } from '../components/ui/Icon'
 import { ApiError } from '../lib/api'
 import { adminApi, errorText, jobMediaUrl } from './adminApi'
@@ -17,7 +22,10 @@ import { JobUploadPanel } from './JobUploadPanel'
 import { usePolling, useNow } from './hooks'
 import { absoluteTime, canApprove, canEditInputs, canReject, formatBytes, isFinal, isWorking, relativeTime } from './jobs'
 import { Notice, Panel, StatusBadge } from './parts'
+import { SAVE_RETIME_FIRST, retimeErrors } from './replace'
+import type { ReplaceExtras } from './replaceTypes'
 import { LOW_RENDER_MATCH, autocutDecisions, jobChecks, renderMatch, reportFacts } from './report'
+import { RetimePanel, type RetimeState } from './RetimePanel'
 import { TranscriptPanel } from './TranscriptPanel'
 import type { Extras, Job, Pair } from './types'
 
@@ -30,6 +38,7 @@ export function JobDetail({ id, onAuthLost }: { id: string; onAuthLost: () => vo
   const inFlight = useRef(false)
   const videoRef = useRef<HTMLVideoElement>(null)
   const [duration, setDuration] = useState<number | undefined>(undefined)
+  const [retime, setRetime] = useState<RetimeState>({ dirty: false, newDurationSec: null })
   const now = useNow()
 
   const load = useCallback(async () => {
@@ -98,6 +107,11 @@ export function JobDetail({ id, onAuthLost }: { id: string; onAuthLost: () => vo
   const checks = jobChecks(job.report)
   const match = renderMatch(job.report)
   const quiet = isWorking(job.status) && job.heartbeatAt !== null ? now - job.heartbeatAt : 0
+  const replaces = job.replaces ?? null
+  // what still stops Approve on a replacement (the server's approve gate checks the same on the saved times)
+  const gate = replaces ? retimeErrors(replaces.base, job.replaceExtras, retime.newDurationSec) : []
+  const approveBlockers =
+    replaces && retime.dirty && editable && !gate.includes(SAVE_RETIME_FIRST) ? ['Some new times are changed but not saved. Save them first.', ...gate] : gate
 
   return (
     <div className="space-y-5">
@@ -106,11 +120,16 @@ export function JobDetail({ id, onAuthLost }: { id: string; onAuthLost: () => vo
           ← All jobs
         </a>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="font-display text-2xl font-semibold">{job.title || job.slug || 'Untitled'}</h1>
+          <h1 className="font-display text-2xl font-semibold">
+            {replaces ? <span className="text-muted">New video of </span> : null}
+            {job.title || job.slug || 'Untitled'}
+          </h1>
           <StatusBadge status={job.status} />
+          {replaces ? <Badge tone="accent">Replacement</Badge> : null}
         </div>
         <p className="mt-1 font-mono text-xs text-faint">
           {job.lessonId ?? `${job.unitId}.${job.slug}`} · job {job.id}
+          {replaces ? ` · ${replaceSummary(replaces)}` : ''}
         </p>
       </div>
 
@@ -155,107 +174,137 @@ export function JobDetail({ id, onAuthLost }: { id: string; onAuthLost: () => vo
               </Notice>
             </div>
           ) : null}
-          <ReviewActions job={job} write={write} />
+          <ReviewActions job={job} write={write} approveBlockers={approveBlockers} />
         </Panel>
       </div>
 
-      <Panel title="Preview">
-        {has('preview.mp4') ? (
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            <div className="space-y-2">
-              <video
-                ref={videoRef}
-                className="aspect-video w-full rounded-xl bg-black"
-                controls
-                preload="metadata"
-                playsInline
-                poster={has('poster.jpg') ? jobMediaUrl(job.id, 'poster') : undefined}
-                onLoadedMetadata={(e) => setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : undefined)}
-              >
-                <source src={jobMediaUrl(job.id, 'preview')} type="video/mp4" />
-                {has('captions.vtt') ? <track kind="captions" src={jobMediaUrl(job.id, 'captions')} srcLang="en" label="English" default /> : null}
-              </video>
-              <p className="text-xs text-muted">
-                The 720p file that will be published{duration ? `, ${formatTime(Math.round(duration))} long` : ''}. Its clock is the final-video time used by
-                chapters and callouts.
-              </p>
+      {replaces ? (
+        <Panel title="New times">
+          <RetimePanel
+            job={job}
+            replaces={replaces}
+            editable={editable}
+            onSave={(extras: ReplaceExtras) => write(() => adminApi.saveReplaceExtras(job.id, extras))}
+            onAuthLost={onAuthLost}
+            onState={setRetime}
+          />
+        </Panel>
+      ) : (
+        <Panel title="Preview">
+          {has('preview.mp4') ? (
+            <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+              <div className="space-y-2">
+                <video
+                  ref={videoRef}
+                  className="aspect-video w-full rounded-xl bg-black"
+                  controls
+                  preload="metadata"
+                  playsInline
+                  poster={has('poster.jpg') ? jobMediaUrl(job.id, 'poster') : undefined}
+                  onLoadedMetadata={(e) => setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : undefined)}
+                >
+                  <source src={jobMediaUrl(job.id, 'preview')} type="video/mp4" />
+                  {has('captions.vtt') ? <track kind="captions" src={jobMediaUrl(job.id, 'captions')} srcLang="en" label="English" default /> : null}
+                </video>
+                <p className="text-xs text-muted">
+                  The 720p file that will be published{duration ? `, ${formatTime(Math.round(duration))} long` : ''}. Its clock is the final-video time used by
+                  chapters and callouts.
+                </p>
+              </div>
+              <div>
+                <h3 className="mb-2 text-sm font-semibold text-ink">Transcript</h3>
+                {has('captions.vtt') ? <TranscriptPanel jobId={job.id} videoRef={videoRef} seek={seek} /> : <p className="text-sm text-muted">No captions yet.</p>}
+              </div>
             </div>
-            <div>
-              <h3 className="mb-2 text-sm font-semibold text-ink">Transcript</h3>
-              {has('captions.vtt') ? <TranscriptPanel jobId={job.id} videoRef={videoRef} seek={seek} /> : <p className="text-sm text-muted">No captions yet.</p>}
-            </div>
-          </div>
-        ) : (
-          <p className="text-sm text-muted">No preview yet. The worker uploads it when processing finishes.</p>
-        )}
-      </Panel>
+          ) : (
+            <p className="text-sm text-muted">No preview yet. The worker uploads it when processing finishes.</p>
+          )}
+        </Panel>
+      )}
 
       <Panel title="Board examples">
         <AnswersForm initial={job.answers} editable={editable} checks={checks} onSave={(pairs: Pair[]) => write(() => adminApi.saveAnswers(job.id, pairs))} />
       </Panel>
 
-      <Panel title="Autocut decisions">
-        {decisions === null ? (
-          <p className="text-sm text-muted">No autocut report yet.</p>
-        ) : decisions.length === 0 ? (
-          <p className="text-sm text-muted">Autocut made no cuts.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-line text-xs uppercase tracking-wide text-faint">
-                  <th scope="col" className="py-1.5 pr-3 font-semibold">
-                    Decision
-                  </th>
-                  <th scope="col" className="px-3 py-1.5 font-semibold">
-                    Source time
-                  </th>
-                  <th scope="col" className="px-3 py-1.5 font-semibold">
-                    Reason
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {decisions.map((d, i) => (
-                  <tr key={i} className="border-b border-line align-top last:border-b-0">
-                    <td className="py-2 pr-3 font-semibold">
-                      {d.action}
-                      {d.speed && d.speed !== 1 ? <span className="block text-xs font-normal text-muted">{d.speed}× speed</span> : null}
-                    </td>
-                    <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
-                      {d.clip ? <span className="block text-faint">{d.clip}</span> : null}
-                      {d.start === null && d.end === null
-                        ? d.finalT !== null
-                          ? `${formatTime(Math.round(d.finalT))} in the final video`
-                          : '-'
-                        : `${d.start !== null ? formatTime(d.start) : '?'} to ${d.end !== null ? formatTime(d.end) : '?'}`}
-                    </td>
-                    <td className="px-3 py-2 text-muted">{d.reason || '-'}</td>
+      {replaces?.mode === 'final' ? null : (
+        <Panel title="Autocut decisions">
+          {decisions === null ? (
+            <p className="text-sm text-muted">No autocut report yet.</p>
+          ) : decisions.length === 0 ? (
+            <p className="text-sm text-muted">Autocut made no cuts.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-line text-xs uppercase tracking-wide text-faint">
+                    <th scope="col" className="py-1.5 pr-3 font-semibold">
+                      Decision
+                    </th>
+                    <th scope="col" className="px-3 py-1.5 font-semibold">
+                      Source time
+                    </th>
+                    <th scope="col" className="px-3 py-1.5 font-semibold">
+                      Reason
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <ReportFacts report={job.report} />
-      </Panel>
+                </thead>
+                <tbody>
+                  {decisions.map((d, i) => (
+                    <tr key={i} className="border-b border-line align-top last:border-b-0">
+                      <td className="py-2 pr-3 font-semibold">
+                        {d.action}
+                        {d.speed && d.speed !== 1 ? <span className="block text-xs font-normal text-muted">{d.speed}× speed</span> : null}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
+                        {d.clip ? <span className="block text-faint">{d.clip}</span> : null}
+                        {d.start === null && d.end === null
+                          ? d.finalT !== null
+                            ? `${formatTime(Math.round(d.finalT))} in the final video`
+                            : '-'
+                          : `${d.start !== null ? formatTime(d.start) : '?'} to ${d.end !== null ? formatTime(d.end) : '?'}`}
+                      </td>
+                      <td className="px-3 py-2 text-muted">{d.reason || '-'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <ReportFacts report={job.report} />
+        </Panel>
+      )}
 
-      <Panel title="Chapters and callouts">
-        <ExtrasEditor
-          initial={job.extras}
-          editable={editable}
-          durationSec={duration}
-          getTime={getTime}
-          seek={seek}
-          onSave={(extras: Extras) => write(() => adminApi.saveExtras(job.id, extras))}
-        />
-      </Panel>
+      {replaces ? (
+        replaces.mode === 'final' ? (
+          <Panel title="Report">
+            <p className="text-sm text-muted">A finished video is used as uploaded: no cuts.</p>
+            <ReportFacts report={job.report} />
+          </Panel>
+        ) : null
+      ) : (
+        <Panel title="Chapters and callouts">
+          <ExtrasEditor
+            initial={job.extras}
+            editable={editable}
+            durationSec={duration}
+            getTime={getTime}
+            seek={seek}
+            onSave={(extras: Extras) => write(() => adminApi.saveExtras(job.id, extras))}
+          />
+        </Panel>
+      )}
 
       <Panel title="Log">
         <LogTail lines={job.log ?? []} />
       </Panel>
     </div>
   )
+}
+
+/** "finished video, used as is · captions new · poster kept" */
+function replaceSummary(r: NonNullable<Job['replaces']>): string {
+  const mode = r.mode === 'final' ? 'finished video, used as is' : 'raw recording, cut automatically'
+  return `${mode} · captions ${r.captions === 'keep' ? 'kept' : 'new'} · poster ${r.poster === 'keep' ? 'kept' : 'new'}`
 }
 
 function Row({ term, children }: { term: string; children: ReactNode }) {
@@ -324,7 +373,16 @@ function LogTail({ lines }: { lines: string[] }) {
   )
 }
 
-function ReviewActions({ job, write }: { job: Job; write: (fn: () => Promise<void>) => Promise<void> }) {
+function ReviewActions({
+  job,
+  write,
+  approveBlockers = [],
+}: {
+  job: Job
+  write: (fn: () => Promise<void>) => Promise<void>
+  /** a replacement job: why Approve has to wait (empty: it can be approved) */
+  approveBlockers?: string[]
+}) {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState<'approve' | 'reject' | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -340,10 +398,13 @@ function ReviewActions({ job, write }: { job: Job; write: (fn: () => Promise<voi
   }, [job.status, actionable])
 
   const act = async (kind: 'approve' | 'reject') => {
+    const replacing = job.replaces != null
     const question =
       kind === 'approve'
-        ? `Approve "${job.title}"? The worker then builds the lesson and publishes it.`
-        : `Reject "${job.title}"? The job stops here; upload the recording again to retry.`
+        ? replacing
+          ? `Approve the new video of "${job.title}"? The worker then publishes it, and the lesson plays it with the new times.`
+          : `Approve "${job.title}"? The worker then builds the lesson and publishes it.`
+        : `Reject "${job.title}"? The job stops here; upload the ${replacing ? 'video' : 'recording'} again to retry.`
     if (!window.confirm(question)) return
     setBusy(kind)
     setError(null)
@@ -387,7 +448,9 @@ function ReviewActions({ job, write }: { job: Job; write: (fn: () => Promise<voi
     <div className="space-y-3">
       <p className="text-sm text-muted">
         {approve
-          ? 'Watch the preview, check the SymPy results and the cuts, then approve to publish, or reject.'
+          ? job.replaces
+            ? 'Watch the preview, check the new times below and save them, then approve to publish, or reject.'
+            : 'Watch the preview, check the SymPy results and the cuts, then approve to publish, or reject.'
           : job.status === 'queued'
             ? 'Waiting for the worker. Approve opens once it has processed the recording; reject now if this is the wrong recording (the server deletes it).'
             : "The pipeline failed. Read the log, then reject the job and upload the recording again if it can't be fixed."}
@@ -405,10 +468,20 @@ function ReviewActions({ job, write }: { job: Job; write: (fn: () => Promise<voi
           onChange={(e) => setNote(e.target.value)}
         />
       </div>
+      {approve && approveBlockers.length > 0 ? (
+        <Notice tone="warning">
+          <p className="font-semibold">Approve opens once the re-timing is complete:</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4">
+            {approveBlockers.map((b, i) => (
+              <li key={i}>{b}</li>
+            ))}
+          </ul>
+        </Notice>
+      ) : null}
       {error ? <Notice tone="error">{error}</Notice> : null}
       <div className="flex flex-wrap gap-2">
         {approve ? (
-          <button type="button" className={buttonClass('primary')} disabled={busy !== null} onClick={() => void act('approve')}>
+          <button type="button" className={buttonClass('primary')} disabled={busy !== null || approveBlockers.length > 0} onClick={() => void act('approve')}>
             {busy === 'approve' ? 'Approving…' : 'Approve'}
           </button>
         ) : null}

@@ -1,6 +1,7 @@
 /**
  * Chapters and correction callouts for the published lesson, in final-video seconds (the preview
  * is the final video, so its clock is the one to use). "Now" copies the preview's current time.
+ * A new lesson's job only: a replacement job is re-timed in RetimePanel instead.
  */
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { buttonClass, cx, inputClass } from '../components/progress/styles'
@@ -135,7 +136,7 @@ export function ExtrasEditor({
         <legend className="mb-2 text-sm font-semibold text-ink">Callouts</legend>
         <p className="text-xs text-muted">
           A correction shows over the video when the board or the narration has a slip; a key step typesets a line that is hard to read. Markdown with
-          $latex$, one or two short lines.
+          $latex$, one or two short paragraphs (a blank line starts the second).
         </p>
         {draft.callouts.length === 0 ? <p className="text-sm text-faint">No callouts yet.</p> : null}
         {draft.callouts.map((c, i) => (
@@ -183,7 +184,7 @@ export function ExtrasEditor({
               <textarea
                 id={`${id}-co-${i}-text`}
                 className={cx(small, 'min-h-16 py-2')}
-                rows={2}
+                rows={3}
                 value={c.text}
                 maxLength={CALLOUT_TEXT_MAX}
                 onChange={(e) => setCallout(i, { text: e.target.value })}

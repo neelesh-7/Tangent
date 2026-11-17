@@ -12,6 +12,7 @@
  *   video doesn't re-render the app every few seconds.
  */
 import { useSyncExternalStore } from 'react'
+import { SAME_DURATION_SEC } from '../../content/videoOverride'
 import { uuid } from './ids'
 import { applyAttemptToSkills, applySessionEnd, bonusApplies } from './mastery'
 import { mergeProgress } from './merge'
@@ -234,10 +235,23 @@ export function peekVideoProgress(lessonId: string): VideoProgress | undefined {
 const finiteNonNeg = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0)
 const round1 = (n: number) => Math.round(n * 10) / 10
 
+/**
+ * A lesson's video can be replaced by one of another length (src/content/videoOverride.ts). The
+ * furthest point watched on the old video is then carried over as the same share of the new one,
+ * so it never mixes two timelines. Lengths within SAME_DURATION_SEC are the same video.
+ */
+export const VIDEO_RESCALE_SEC = SAME_DURATION_SEC
+
 function applyPendingVideo(cur: VideoProgress | undefined, lessonId: string, p: PendingVideo, now: number): VideoProgress {
   const durationSec = p.durationSec > 0 ? p.durationSec : (cur?.durationSec ?? 0)
   const cap = (x: number) => round1(durationSec > 0 ? Math.min(x, durationSec) : x)
-  const maxWatchedSec = Math.max(cur?.maxWatchedSec ?? 0, cap(p.maxPos))
+  const oldDuration = cur?.durationSec ?? 0
+  const carried =
+    cur && oldDuration > 0 && durationSec > 0 && Math.abs(durationSec - oldDuration) > VIDEO_RESCALE_SEC
+      ? cap((cur.maxWatchedSec * durationSec) / oldDuration)
+      : (cur?.maxWatchedSec ?? 0)
+  // `completed` below is kept once set: a learner who finished the old video stays finished
+  const maxWatchedSec = Math.max(carried, cap(p.maxPos))
   return {
     lessonId,
     maxWatchedSec,
