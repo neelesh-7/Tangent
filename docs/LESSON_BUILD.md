@@ -159,9 +159,9 @@ Sections 1 to 6 are the hand path. The admin dashboard is a second path for a le
 
 ### What the admin does (https://api.stayonthetangent.ca/admin)
 
-1. **New lesson:** pick the unit and the slot (a coming-soon lesson, or "add at the end of the unit"); check the title, summary and slug; choose the file (.mov, .mp4 or .m4v). It uploads in 32 MiB chunks and a reload resumes it.
+1. **New lesson:** pick the unit and the slot (a coming-soon lesson, or "add at the end of the unit"); check the title, summary and slug; choose the file (.mov, .mp4 or .m4v). It uploads in 32 MiB chunks; after a reload, pick the same file again and only the missing chunks are sent (a phone may hand over a fresh copy with another date: the page asks before using it). A wrong file can be rejected while the job is still queued, and the server deletes it.
 2. **Board examples** (optional, any time before approval): pairs in the `--job` format of section 1 (`{label, kind: derivative|equal|value, f, answer, var, at?}`, SymPy syntax). The worker checks them with `check_answers.py --job`.
-3. **Review** once the job says "ready for review": the 720p preview, the captions, the first-draft edit's decisions (every cut with its reason and its time in the preview) and the SymPy results. Add chapters `{t, title}` and correction or key-step callouts `{t, until, kind, text}` in **final-video seconds** (the preview's clock).
+3. **Review** once the job says "ready for review": the 720p preview, the captions, the first-draft edit's decisions (every cut with its reason and its time in the preview) and the SymPy results. If the render's transcript matches the edit less than 60%, a warning asks for a full watch of the preview (Whisper misheard the recording, or the render lost sync). Add chapters `{t, title}` and correction or key-step callouts `{t, until, kind, text}` in **final-video seconds** (the preview's clock).
 4. **Approve** to publish, or **Reject**.
 
 ### What the worker does (on the laptop)

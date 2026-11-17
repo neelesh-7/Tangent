@@ -16,13 +16,14 @@ The owner asked for it so a new session can carry on without asking him anything
 
 | What | State |
 |---|---|
-| Live site | https://stayonthetangent.ca. Nov 15-16 publishes, in order: The Number e and The Natural Logarithm (deploy `6eb075e` from `2d5b01d`), the typing fix (`0776bee` from `0264782`), the screen-reader, timestamp, play-button and Units-label fixes (`2b0c2c1` from `489c50e`), and two follow-ups (`fa933ab` from `6f1ff88`). Each was checked live. 938.7 MB published. Commits after `6f1ff88` that touch only docs need no publish. |
-| Repo | `C:\Users\neele\Downloads\HighschoolVids`. Branch `master`, tracking `origin/main` on the **private** GitHub repo `neelesh-7/Tangent`. Push with `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin master:main`. Since the Nov 14 handoff: `3bbefa3` (the 5 missed Unit 3 clips in the manifest; ingest names unlisted videos), `89ea3ad` (small fixes, published), `1af67db` (e and ln lessons, not published), then this file's update. |
+| Live site | https://stayonthetangent.ca. **Nov 16: optional accounts went live** (Pages deploy `4fc55ee` from `96c7535`): the static site signs in and syncs progress through the API host below. Earlier Nov 15-16 publishes: The Number e and The Natural Logarithm (`6eb075e` from `2d5b01d`), the typing fix (`0776bee`), the screen-reader, timestamp, play-button and Units-label fixes (`2b0c2c1`) and two follow-ups (`fa933ab` from `6f1ff88`). Each was checked live. |
+| API host | **New Nov 16:** https://api.stayonthetangent.ca (accounts, progress sync, the admin dashboard at `/admin`, lesson uploads) and https://media.stayonthetangent.ca (videos of lessons made through the dashboard), on one free Oracle Cloud VM (5.8, 7.6). Deployed with `bash site/ops/oracle-vm/deploy.sh`. |
+| Repo | `C:\Users\neele\Downloads\HighschoolVids`. Branch `master`, tracking `origin/main` on the **private** GitHub repo `neelesh-7/Tangent` (pushed after each step). Push with `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin master:main`. Nov 16-17 (the owner's CV brief, worked on the branch `live-accounts-and-admin`, fast-forwarded into master): `b0fb329` (env files ignored, plain Pages deploy messages), `f7c61b9` (Phase A, accounts through a separate API host), `751609c` (Phase B, committed SymPy checks), `96c7535` (the Oracle VM kit), `53116b0`, `21f3fe4`, `2fe0c3b` (Phase C: upload and worker API, dashboard, pipeline), `43d5d0a` (`admin-relist.ts`), `c0a2248` and later (fixes from the end-to-end test and its review). |
 | Tests | The full suite passed on `89ea3ad` (53 files, 1,220 tests) and on `1af67db` (55 files, 1,323 tests). Run `bash site/scripts/check-committed.sh` (with `REF=<commit>`) in the background. |
 | Published | 3 units, 14 lessons, 69 skills, about 117.5 min of video, one timed test per unit (45 min each) and one timed practice exam (135 min). |
-| Last owner request | Nov 15: the pickup brief (run the checks, send one status message, then work through section 12 without waiting; don't publish e and ln before the test length is settled), then "how long is everything gonna take". |
-| Biggest new finding | **Done Nov 15:** the 5 missed Unit 3 clips (IMG_7724 x3, IMG_7725 14 MB and 221 MB) are ingested and edited into The Number e and The Natural Logarithm. The teacher re-records nothing for e or ln (6.4). |
-| Constraints | GitHub Pages: 801 MiB live. e and ln add about 98 MB of 720p video, so about 900 MiB of the 1 GB limit. Units 4 and later need the R2 move (7.5). Exam: 135 min against a 90-min target with e and ln (11.1 #1). Disk: C: had 54 GB free on Nov 15. |
+| Last owner request | Nov 16: the CV brief (make four CV bullets true on the live site: accounts with two-device merge, the dashboard upload to published lesson pipeline with Whisper and SymPy, and later a second course). Then "Find a free option" and "Yes, use Oracle" (no Fly.io, no R2), and to do all of it in Chrome (the VM, ports and DNS were set up that way). |
+| Biggest new finding | **The dashboard path works end to end** (local test Nov 16-17, `WORKER_PUBLISH=dry-run`): upload with resume after a reload, worker processing in about 1.5 min for a 50 s clip, SymPy results and autocut decisions in the review, approve, and a dry-run publish from a throwaway branch. What has not happened yet: one **live** publish of a real recording (the owner or the teacher uploads it and approves it). |
+| Constraints | GitHub Pages: about 938 MB published of the 1 GB limit, so lessons made through the dashboard put their video on the media host instead (7.5); `deploy-pages.mjs` refuses a site over 990,000,000 bytes. The VM has 1 GB of memory (plus 2 GB swap) and 96 GB of disk. Oracle may reclaim an idle Always Free VM (7.6). |
 
 ---
 
@@ -468,15 +469,16 @@ Run these from `site/` unless noted.
 - The lesson page uses `practiceStepFor` instead, so it always offers that lesson's practice.
 - **Sync** (`sync.ts`, server build only): a 3 s debounced push, merge on a 409 conflict, pull on focus.
 
-### 5.8 Server (`site/server/`, never deployed)
+### 5.8 Server (`site/server/`, live at https://api.stayonthetangent.ca since Nov 16)
 
-- **Routes:** `/api/health`, `/api/auth/signup|login|logout|change-password`, `/api/me`, `GET`/`PUT /api/progress` (optimistic concurrency, 409), `POST /api/reports`, admin `GET /api/reports` (needs `ADMIN_TOKEN`), and `/media` with Range support.
-- **Sessions and passwords:** cookie `tg_session` (httpOnly, SameSite=Lax, 30 days sliding); scrypt N=16384.
-- **Rate limits:** login 10 failures per 10 min; sign-ups 300 per IP per hour; reports 20 per IP per hour.
-- **Hardening:** CSP in `csp.ts`.
-- **Database:** `site/data/tangent.db`.
-- **Known issue (only if accounts are ever turned on):** `PROGRESS_BODY_LIMIT = '2mb'` (`server/progress.ts:13`). A full 3,000-answer history measured about 2.6 MB (`docs/parity_v3_result.json`). Older answers are now stored smaller, but heavy users may still hit the limit.
-- **Going live** would need a Node host with a persistent disk.
+- **Where it runs:** one free Oracle Cloud VM (Toronto, `VM.Standard.E2.1.Micro`, 1 GB memory plus 2 GB swap, Ubuntu 24.04, public IP 40.233.105.205) behind Caddy. The kit, the deploy and rollback commands and the free-tier caveats are in `site/ops/oracle-vm/README.md`. The static site stays on GitHub Pages and calls the API cross-origin (`VITE_API_ORIGIN`, set by `deploy-pages.mjs` from `PAGES_API_ORIGIN`).
+- **Routes:** `/api/health`, `/api/auth/signup|login|logout|change-password`, `/api/me`, `GET`/`PUT /api/progress` (optimistic concurrency, 409), `POST /api/reports`, admin `GET /api/reports` (needs `ADMIN_TOKEN`, not set live), `/media` with Range support. Phase C added `/api/admin/*` (accounts on `ADMIN_USERNAMES`, same-origin only) and `/api/worker/*` (Bearer `WORKER_TOKEN`), both 404 while their setting is empty, and the dashboard at `/admin`.
+- **Admins:** `ADMIN_USERNAMES=neelesh-admin,teacher-admin` (in `/etc/tangent/tangent.env`, root-only). An account counts only if it existed before its name was first listed, so a listed name nobody holds can't be claimed by signing up. neelesh-admin existed first. The teacher signs up as teacher-admin with a 16+ character password, then run the `admin-relist.ts` one-liner in the VM README.
+- **CORS and CSRF:** `CORS_ORIGINS=https://stayonthetangent.ca`; other origins get no CORS headers and a 403 on any write. Admin and worker paths never carry CORS headers.
+- **Sessions and passwords:** cookie `tg_session` (httpOnly, Secure, SameSite=Lax: the site and `api.` are the same site, so it still goes along; 30 days sliding); scrypt N=16384.
+- **Rate limits:** login 10 failures per 10 min; sign-ups 300 per IP per hour; reports 20 per IP per hour; 10 bad worker tokens then 429.
+- **Database:** `/var/lib/tangent/tangent.db` on the VM, backed up nightly at 3:30 am Toronto time (`VACUUM INTO`, keeps 14); `pull-backup.sh` copies the newest to the laptop. Schema changes are additive only.
+- **Progress body limit:** `PROGRESS_BODY_LIMIT = '4mb'` (a full 3,000-answer history measured about 2.6 MB).
 
 ---
 
@@ -491,8 +493,12 @@ Run these from `site/` unless noted.
 | `transcribe.py <clip_id>\|all` | faster-whisper large-v3-turbo on the GPU (float16; CPU int8 fallback) with word timestamps. Skips clips that already have a transcript. |
 | `align.py` | Finds overlapping and repeated word runs (last run Nov 4, first batch only). |
 | `verify_cuts.py <edl> [--snap \| --rendered]` | Reports cuts that land inside a word, snaps cuts into pauses, or re-transcribes the render and compares it. |
-| `render.py <edl> [--preview]` | **Renders** 1080p30 with h264_nvenc, cleaned audio (highpass, denoise, loudnorm −16 LUFS) and 30 ms fades.<br>**Writes** `site/media/videos/<id>.mp4`, the poster, the `.vtt` captions (fixes the teacher → the teacher) and `media/edl/<id>.render.json` (source-to-final time map).<br>**Re-running it overwrites the hand-fixed captions and the poster;** restore the captions from git afterwards. |
+| `render.py <edl> [--preview]` | **Renders** 1080p30 with h264_nvenc, cleaned audio (highpass, denoise, loudnorm −16 LUFS) and 30 ms fades.<br>**Writes** `site/media/videos/<id>.mp4`, the poster, the `.vtt` captions (fixes the teacher → the teacher) and `media/edl/<id>.render.json` (source-to-final time map).<br>**Re-running it overwrites the hand-fixed captions and the poster;** restore the captions from git afterwards.<br>`--encoder h264_nvenc|libx264`; refuses to overwrite a finished video without `--force`. |
 | `web720.py <id>` | Two-pass x264 1280x720, at most 1000 kbps video, sized to stay under 90 MiB, AAC 96k. Writes `deploy/web-videos/<id>-720p.mp4` (what gets published) and a copy in `site/media/videos/`. |
+| `check_answers.py` | SymPy checks: `--problems <file>` (every committed practice problem, from `npx tsx scripts/export-problems.ts`), `--analysis` (the worked examples in `media/analysis`), `--job <answers.json>` (a dashboard job's board examples). Exit 0 pass, 1 a check failed, 2 bad input, 3 crash. |
+| `autocut.py <clip_id> --id <media-id>` | A first-draft EDL with a reason for every decision: trims dead air at the ends, plays silences of 3 s or more at 2x (board writing is never dropped), drops an earlier take when 12+ words are spoken again within 90 s. |
+| `make_lesson.py --job <job.json>` | Writes `site/src/content/mcv4u/lessons/generated/<slug>.ts` and `index.ts` from an approved dashboard job (video on the media host, poster and captions on Pages). Refuses a hand-built lesson's id or slug. |
+| `worker.py [--once \| --check]` | The laptop worker for the dashboard (stdlib only). Settings are Windows user variables: `TANGENT_WORKER_TOKEN`, `TANGENT_API`, `WORKER_PUBLISH` (dry-run by default, or live). Its docstring lists every step; the admin side is in `docs/LESSON_BUILD.md` section 7. |
 | `run_all.sh` | Legacy (first batch only). |
 
 **Toolchain**
@@ -710,14 +716,18 @@ The source is `docs/RESHOOT_LIST.md` (its IMG_7724 line was corrected on Nov 14)
 - **The Number e and The Natural Logarithm** (720p: 51.0 MB and 47.2 MB, in `deploy/web-videos`) bring the site to about 938.5 MB (895 MiB) when published. That fits, but leaves nothing for Unit 4, and the Pages repo on GitHub (which keeps every old video) grows to about 890 MiB.
 - **History grows:** the Pages repo keeps its history. The local `deploy/site/.git` is 890 MB and the repo on GitHub about 797 MiB, and both grow with every changed video.
 
-### 7.5 Plan: move videos off GitHub Pages before Unit 4 (proposed Nov 6, not started)
+### 7.5 Videos off GitHub Pages (decided Nov 16: the Oracle VM, not R2)
 
-1. Host the 720p files in Cloudflare R2 (free up to 10 GB, no egress fees) on a subdomain such as `media.stayonthetangent.ca`.
-2. Point `srcSd` at it through a config constant, and stop `deploy-pages.mjs` copying videos.
-3. Cross-origin captions need CORS on the bucket plus `crossorigin` on the video element. Captions and posters could also stay on Pages.
-4. Optionally reset the Pages repo history with an orphan commit afterwards.
+New lessons made through the dashboard are served from `https://media.stayonthetangent.ca/videos/<slug>-720p.mp4` (Caddy on the Oracle VM, Range requests). When a job is published live the server copies the approved 720p preview there; the worker needs no extra credentials. Posters and captions stay on Pages. The 14 lessons already on Pages stay where they are; `deploy-pages.mjs` refuses a site over 990,000,000 bytes. Resetting the Pages repo history with an orphan commit is still the owner's call (not done).
 
-**This needs the owner's go-ahead.** Creating the bucket, binding the domain and creating an API token are account actions; he does any sign-in or token creation himself.
+### 7.6 The API and media host
+
+- **Oracle Cloud Always Free VM** `tangent-api` (Toronto), 40.233.105.205, SSH `ssh -i ~/.ssh/tangent_oracle ubuntu@40.233.105.205`.
+- **Cloudflare A records, DNS only:** `api` and `media` → 40.233.105.205. Caddy issues the certificates.
+- **Deploy:** commit, then `bash site/ops/oracle-vm/deploy.sh` (or `<commit>` to roll back). It ships `git archive`, runs `npm ci` and `build:admin` on the VM, switches `/opt/tangent/current`, restarts and checks `/api/health`. It keeps 3 releases.
+- **Order for a change that touches both:** back up (`sudo systemctl start tangent-backup`), deploy the API, check it, then publish the site with `publish-committed.sh`.
+- **Secrets:** only `/etc/tangent/tangent.env` on the VM and the Windows user variable `TANGENT_WORKER_TOKEN`. `~/set-tangent-secrets.sh` (outside the repo) writes both.
+- **Free-tier caveats:** Oracle may reclaim an Always Free VM that stays idle for 7 days (upgrading the account to Pay As You Go, still $0 within the free limits, is reported to stop that), and the public IP changes only if the instance is terminated (then update both A records). Pull the nightly backups to the laptop with `pull-backup.sh`.
 
 ---
 
@@ -845,7 +855,7 @@ The source is `docs/RESHOOT_LIST.md` (its IMG_7724 line was corrected on Nov 14)
 |---|---|---|
 | 1 | **Test and exam lengths.** Under the coverage rule, with e and ln, every unit test is 45 min (target 30) and the exam 135 min (target 90). | **Settled Nov 15:** the owner said "Yes, publish" to keeping full coverage, so option (a) stands (`1af67db`: exam check 150 min, every unit test at most 60). e and ln went live that night. Raise it again when the exam nears 150 min. |
 | 2 | **Search engine listing.** noindex and robots `Disallow` are still on. | Asked 3 times, no answer. If yes: remove both from `deploy-pages.mjs`, and consider per-route `index.html` copies so deep links return 200. Mind the bandwidth limit (7.4). |
-| 3 | **Video hosting before Unit 4** (Cloudflare R2, 7.5). | Proposed Nov 6, not started. Needs his go-ahead and his own sign-in. |
+| 3 | **Video hosting before Unit 4.** | **Decided Nov 16:** the owner chose a free option, the Oracle VM (7.5, 7.6), not R2. Lessons made through the dashboard put their 720p video on `media.stayonthetangent.ca`; the 14 Pages lessons stay where they are. |
 | 4 | **Source code backup.** Settled Nov 14: pushed to the GitHub repo `neelesh-7/Tangent` (`main`). It was public for under 10 minutes after the push; the owner then made it **private**. | Private had been recommended because the docs include paraphrased third-party class materials, and this file lists emails and account ids. Keep it private unless he says otherwise. |
 | 5 | Units section on both the home page and `/units`: keep both, or only `/units`? | Asked Nov 6, no answer. Currently on both. |
 | 6 | "Skills in this lesson" box (removed as a judgement call): bring it back? | Asked Nov 6, no answer. |
@@ -874,16 +884,17 @@ The source is `docs/RESHOOT_LIST.md` (its IMG_7724 line was corrected on Nov 14)
 3. **Optional dead-code cleanup (ask first):** `components/lesson/VideoLists.tsx`, `lib/search/*` (tested, no UI), `paths.search`, `FEATURES.universityCourses`, `lessonNumberOf`.
 4. **Optional, with OK:** change the Pages repo description, which contains "(MCV4U)".
 5. **Engine quirk:** `\ln 3(...)` is parsed as ln(3·(...)). The stems work around it today. A real fix in `src/engine/latex/parser.ts` would help the e and ln lessons, but must keep the differential test green.
-6. **Server build only:** the sync payload can exceed the 2 MB body limit (5.8). Fix it before accounts are ever turned on.
+6. **Done Nov 16:** the progress body limit is 4 MB (5.8), above the 2.6 MB a full history measured.
 7. **Small issues from the Nov 15 live check.** Fixed Nov 16 at the owner's request ("fix these"):
    - screen readers said "times of (" before any bracket after a letter: `speech.ts` now says "of (" only after a function name (\ln, \sin, f, g, h, P, V, d, any letter with a prime, also after its own ^ or _);
    - one video moment showed as two times a second apart: the practice "Rewatch" link now uses the video clock in `components/ui/format.ts` (rounds down), like the lesson page and the player; the test timers keep their own clock;
    - on a phone a correction card covered the big play button while paused: the button now steps aside while a correction or key-step card is up (unless it has keyboard focus); the control bar, always up while paused, has its own play button.
    Follow-ups from the live check of these, fixed in `6f1ff88`: f^{(3)}(x) is read "f third derivative of (x)" (it sounded like the "f cubed" distractor), and a big play button kept for keyboard focus is drawn above the card.
-   Still open, ask the owner first: spoken powers never say where they end ("e to the power minus x plus x squared" could be e^(-x) + x² or e^(-x+x²)), and letters run together ("2xe to the power 2x"); `deploy-pages.mjs` checks each file's size but not the 1 GB total.
+   Still open, ask the owner first: spoken powers never say where they end ("e to the power minus x plus x squared" could be e^(-x) + x² or e^(-x+x²)), and letters run together ("2xe to the power 2x"). (`deploy-pages.mjs` now also checks the total: done Nov 16.)
 
 ### 11.3 Waiting on the teacher (the owner relays)
 
+- **Admin account:** sign up on the site as `teacher-admin` with a 16+ character password and confirm it to the owner, who then runs the `admin-relist.ts` one-liner (`site/ops/oracle-vm/README.md`). Until then only `neelesh-admin` can use the dashboard.
 - **Product Rule Example 1 re-record.**
 - **The recordings in 6.5,** Equations of Tangents first, plus the class-test add-ons.
 - **No e or ln re-record is needed.** The owner may already have asked the teacher about IMG_7724 after Nov 6; tell him to call that off.
