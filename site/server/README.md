@@ -1,6 +1,7 @@
 # Tangent server
 
-Express 5 + `node:sqlite`. Serves `/api/*` (accounts, progress sync and "Report a mistake"), `/media/*`
+Express 5 + `node:sqlite`. Serves `/api/*` (accounts, progress sync, "Report a mistake", and the admin
+dashboard's and the pipeline worker's APIs), the built admin dashboard at `/admin`, `/media/*`
 (lesson videos, posters and captions, with HTTP Range support for seeking) and, in
 production, the built SPA from `dist/` with history-API fallback. With `SERVE_SPA=0` it is an
 API-only host for a site hosted elsewhere (the live setup: see "Live deployment").
@@ -34,7 +35,7 @@ shorthand (which turns `changeOrigin` on, so every sign-up, sign-in, progress sa
 | `HOST` | all interfaces | e.g. `127.0.0.1` when behind a local reverse proxy. |
 | `NODE_ENV=production` or `--prod` | dev | Production serves `dist/` and turns on Secure cookies. |
 | `DB_PATH` | `site/data/tangent.db` | The directory is created if needed. Relative paths resolve from `site/`. |
-| `MEDIA_DIR` | `site/media` | |
+| `MEDIA_DIR` | `site/media` | Served at `/media`. Lessons published from the admin dashboard go to `MEDIA_DIR/videos/<slug>-720p.mp4`. |
 | `DIST_DIR` | `site/dist` | |
 | `TRUST_PROXY` | off | Express `trust proxy`: `true`, a hop count (`1`), or `loopback` / CIDR list. Set it behind a proxy or CDN so rate limits see real client IPs. |
 | `COOKIE_SECURE` | on in production | `0` lets you run the production build over plain HTTP on a LAN. Never turn it off on the public site. |
@@ -46,6 +47,13 @@ shorthand (which turns `changeOrigin` on, so every sign-up, sign-in, progress sa
 | `CSP_MEDIA_ORIGINS` | none | Space-separated origins added to the CSP's `media-src` and `img-src`, e.g. `https://media.example.com` when videos and posters come from a CDN. |
 | `CORS_ORIGINS` | none (CORS off) | Space- or comma-separated origins (exact `https://host[:port]`, no paths) that may call `/api` cross-origin with the session cookie, e.g. `https://stayonthetangent.ca` on the API host. Also the only foreign origins the CSRF guard accepts writes from. Never `*`; never applied to `/api/admin/*` or `/api/worker/*`. See "Cross-origin requests". |
 | `SERVE_SPA` | on | `0` (or `false`) makes this an API-only host: no `dist/` site (and no warning when it is missing), `X-Robots-Tag: noindex` on every response and a `robots.txt` that disallows everything. `/api` and `/media` work as usual. |
+| `ADMIN_USERNAMES` | none (admin off) | Comma-separated usernames allowed into the admin dashboard and `/api/admin/*` (spaces trimmed, compared lower-cased). **Order matters:** each person first signs up with that username and a long password (12 or more characters) and signs in to check the account is theirs; only then is the name added here and the service restarted. An account made after its name was listed never gets admin rights (sign-up is open to everyone on the API host). Unset: every admin route is a 404. On the VM it lives in `/etc/tangent/tangent.env`. See "Who gets in". |
+| `WORKER_TOKEN` | none (worker off) | Shared secret the pipeline worker sends as `Authorization: Bearer <token>`. At least 32 characters (e.g. `openssl rand -base64 48`); unset or shorter (with a warning) makes every `/api/worker/*` route a 404. Only in `/etc/tangent/tangent.env` and the laptop's `TANGENT_WORKER_TOKEN`. |
+| `UPLOAD_DIR` | `site/data/uploads` | Raw recordings (`raw/<uuid><ext>`) and job outputs (`outputs/<jobId>/`). Created on the first upload. Relative paths resolve from `site/`. |
+| `UPLOAD_MAX_BYTES` | `2147483648` (2 GiB) | Largest recording accepted. The largest clip so far is 1,431,471,070 bytes. |
+| `UPLOAD_CHUNK_BYTES` | `33554432` (32 MiB) | Upload chunk size, at most 100 MiB (Caddy accepts request bodies up to 110 MB). |
+| `MEDIA_PUBLIC_ORIGIN` | `https://media.stayonthetangent.ca` | Public origin of `MEDIA_DIR`: the worker's publish-video call answers `<origin>/videos/<slug>-720p.mp4`. |
+| `ADMIN_DIST_DIR` | `site/dist-admin` | The built dashboard (`npm run build:admin`), served at `/admin` when the folder exists when the server starts. |
 
 ## Security headers
 
@@ -82,8 +90,10 @@ the site is built with `VITE_API_ORIGIN=https://api.stayonthetangent.ca` (`src/c
 - JSON only. Every `POST`/`PUT`/`PATCH`/`DELETE` under `/api` **must** send
   `Content-Type: application/json`, including body-less calls such as logout (send `{}`).
   Anything else gets `415 { error: 'unsupported_media_type' }`. This is the CSRF defence for
-  the cookie session: a cross-site form can't send that type. (`createCsrfGuard({ allowBinary })` can let
-  named upload routes take `application/octet-stream`; no route does yet.) Requests the browser marks
+  the cookie session: a cross-site form can't send that type. (`createCsrfGuard({ allowBinary })` lets
+  exactly two routes take `application/octet-stream` instead: `PUT /api/admin/uploads/:id/chunks/:n` and
+  `PUT /api/worker/jobs/:id/outputs/:name`, which accept nothing else; see `isBinaryUploadRoute` in
+  `uploads.ts`.) Requests the browser marks
   `Sec-Fetch-Site: cross-site` get `403 { error: 'cross_site_request' }`, and so do writes whose `Origin`
   header is neither the server's own origin nor in `CORS_ORIGINS`. The server works out its own origin
   from the request (`X-Forwarded-Proto` / `X-Forwarded-Host` count only through a trusted proxy), so behind
@@ -152,11 +162,168 @@ newest first (`limit` 1-200, default 50). Without `ADMIN_TOKEN` the route is a 4
 header is a 403, and 10 wrong tokens from one IP in 10 minutes lock that IP out (429). On the server
 itself you can also read the table directly: `sqlite3 data/tangent.db "SELECT * FROM reports ORDER BY id DESC LIMIT 50"`.
 
+## Admin dashboard and worker
+
+The teacher uploads a recording on the dashboard, the laptop worker (`media/pipeline/worker.py`) turns it into
+a lesson, an admin reviews and approves it, and the worker publishes it. The server only stores files, keeps
+the job's state and checks every step; the pipeline itself runs on the laptop.
+
+```
+uploading → queued → processing → ready_for_review → approved → publishing → published
+processing → failed, publishing → failed                      (the worker)
+ready_for_review or failed → rejected                          (an admin)
+processing → queued, publishing → approved                     (the sweep: 30 minutes without a heartbeat)
+uploading → failed                                             (left unfinished for 48 hours)
+```
+
+Code: `admin.ts` (dashboard API and the `/admin` static files), `worker.ts` (worker API), `uploads.ts`
+(paths, streaming, the Job JSON, housekeeping), tables `uploads` and `lesson_jobs` in `db.ts`. Tests:
+`admin.test.ts`, `worker.test.ts`.
+
+### Who gets in
+
+- **Admin** (`/api/admin/*`, a browser on the API host itself): 404 for every route while `ADMIN_USERNAMES` is
+  unset; 403 `cross_site_request` when `Sec-Fetch-Site` is present and not `same-origin`; 401 `unauthenticated`
+  without a session; 403 `forbidden` unless the account's username, lower-cased, is in the list **and the account
+  was made before the name was first listed**. Every admin can upload, edit, approve and reject, and an approved
+  job ends up on the live site.
+- **Adding an admin, in this order:**
+  1. The person signs up on the learner site (its account menu creates the account on the API host) with the
+     username and a long password (12 or more characters; the sign-up form itself only asks for 6), then signs in
+     at `https://api.stayonthetangent.ca/admin/` to check the account is theirs (it answers "Not an admin
+     account" for now).
+  2. The owner adds the name to `ADMIN_USERNAMES` in `/etc/tangent/tangent.env` and restarts the service
+     (`sudo systemctl restart tangent`).
+  Never list a name that has no account yet. Sign-up is open to everyone on the API host (learners sign up there)
+  and usernames can't be deleted, so anyone who guessed a listed name could take it first. To close that gap the
+  server keeps, in the database (`admin_names`), the time each name was first listed, and an account made at or
+  after that time gets 403 `forbidden`, across restarts too.
+- **At startup** the server warns, with counts and never names, about listed names that have no account and about
+  listed names whose account was made after the name was listed. If such an account turns out to be yours (you can
+  sign in to it), take the name off the list, restart, add it back and restart again: taking a name off the list
+  forgets when it was listed. If you can't sign in to it, someone else took the name: leave it off the list and
+  pick another username.
+- **Worker** (`/api/worker/*`, no cookies): `Authorization: Bearer <WORKER_TOKEN>`. 404 while the token is unset
+  or under 32 characters; 403 `forbidden` for a missing or wrong token (sha256 of both compared with
+  `timingSafeEqual`); 10 bad tokens from one IP in 10 minutes lock that IP out with 429 `rate_limited` (even
+  with the right token) until the window ends. The token is never read from the URL.
+- Neither ever gets CORS headers, whatever the `Origin` (`cors.ts`).
+
+### Uploading (admin)
+
+| Route | Body | Answer |
+|---|---|---|
+| `POST /api/admin/uploads` | `{ filename, size, unitId, slug, title, summary }` | `201 { uploadId, jobId, chunkSize, chunks }` |
+| `PUT /api/admin/uploads/:id/chunks/:n` | `application/octet-stream`, the chunk's bytes | `{ ok, receivedCount, chunks }` |
+| `GET /api/admin/uploads/:id` | | `{ received: number[], chunks, chunkSize, size, status }` (to resume after a reload) |
+| `POST /api/admin/uploads/:id/complete` | `{}` | `{ ok, sha256 }`; the job is queued |
+
+- `filename` is display text only (folders and control characters dropped, 200 characters); its extension must be
+  `.mov`, `.mp4` or `.m4v` (`invalid_extension`). On disk the file is `UPLOAD_DIR/raw/<random UUID><ext>`.
+- `size`: an integer from 1 to `UPLOAD_MAX_BYTES` (`invalid_size`). `unitId` like `mcv4u.u3` (`invalid_unit`);
+  `slug` lower-case words joined by single hyphens, at most 60 characters (`invalid_slug`); `title` 1 to 120
+  characters; `summary` up to 500. The lesson id is `<unitId>.<slug>` and the published video is named after the slug.
+- `507 insufficient_storage` when the disk (`statfs` on `UPLOAD_DIR`) would keep less than 1 GiB free after this
+  upload and the unfinished parts of the others. `409 too_many_uploads` while 2 uploads are unfinished.
+  `409 job_exists` while another unfinished job (anything but failed, rejected or published) has the same slug.
+- Chunks: `n` is an integer in `[0, chunks)` (`invalid_chunk`); every chunk is exactly `chunkSize` bytes except
+  the last (`invalid_chunk_size`; checked against `Content-Length` before reading, and again after); chunk 0 must
+  have `ftyp` at bytes 4-8 (`invalid_file`; the worker's ffprobe then fails the job if there is no video
+  stream). A chunk is written in place (`open(path, 'r+')`, write at `n * chunkSize`), so chunks may arrive in any
+  order, in parallel, and again (a repeat overwrites; it stops counting as received until it has fully arrived
+  again). `409 upload_closed` once the upload is complete or expired.
+- Complete: `409 incomplete` until every chunk is in, `409 size_mismatch` if the file on disk isn't the declared
+  size, `409 upload_busy` while a chunk is being written. The sha256 is computed by reading the file as a stream.
+  Calling it again answers the same sha256.
+- Memory: request bodies are streamed to disk a few KiB at a time and never held whole (the VM has 1 GB), and the
+  hash reads 1 MiB at a time.
+- Time: a whole request (body included) may take up to 15 minutes to arrive (`REQUEST_TIMEOUT_MS` in `index.ts`;
+  Node's own default is 5 minutes). That matches the dashboard's 15-minute chunk timeout and worker.py's 900 s, so
+  a 32 MiB chunk or a 100 MiB output can come in over a slow uplink (Caddy streams the body through, so the timer
+  runs for the whole upload). Headers must still arrive within Node's 60 s.
+- A client that hangs up part way through a chunk (lid closed, connection lost) is normal, not an error: nothing is
+  logged, the chunk stops counting as received and the dashboard sends it again. The same goes for the worker's
+  output uploads (the temporary file is removed).
+
+### Jobs (admin)
+
+- `GET /api/admin/jobs`: `{ jobs: Job[] }`, newest first (the latest 100), without logs.
+  `GET /api/admin/jobs/:id`: the Job plus `log` (its last 200 lines, each starting with an ISO time).
+- `PUT /api/admin/jobs/:id/answers` `{ pairs }`: at most 50 board examples in the `check_answers.py --job`
+  format `{ label, kind: 'derivative'|'equal'|'value', f, answer, var?, at?, order?, positive? }`, every string at
+  most 300 characters, `var` a single letter (default `x`), `order` 1 to 5. Unknown keys are dropped
+  (`invalid_answers`). SymPy parsing happens on the laptop, which refuses anything that isn't plain maths.
+- `PUT /api/admin/jobs/:id/extras` `{ chapters: {t, title}[], callouts: {t, until, kind: 'correction'|'key-step', text}[] }`
+  in final-video seconds, up to 50 of each, sorted by `t` when saved (`invalid_extras`).
+- Answers and extras can change while the job is uploading, queued, processing, ready_for_review or failed
+  (`409 invalid_state` otherwise). Both answer `{ ok, job }`.
+- `GET /api/admin/jobs/:id/preview | captions | poster`: the worker's `preview.mp4`, `captions.vtt` and
+  `poster.jpg` with fixed types (`video/mp4`, `text/vtt; charset=utf-8`, `image/jpeg`) and Range support.
+- `POST /api/admin/jobs/:id/approve` `{ note? }` only from ready_for_review; `POST .../reject` `{ note? }` from
+  ready_for_review or failed. The note is at most 1,000 characters.
+
+The **Job** JSON (dashboard and worker): `{ id, unitId, slug, title, summary, status, step, createdAt, updatedAt,
+heartbeatAt, upload: { id, filename, ext, size, chunkSize, chunks, receivedCount, sha256 } | null, answers,
+extras: { chapters, callouts }, outputs: string[] (names present), report (parsed outputs/report.json, or null),
+result (the worker's last result, or null), lessonId, note }`. It never holds usernames, tokens, cookies or file
+contents.
+
+### The worker
+
+| Route | Body | Answer |
+|---|---|---|
+| `POST /api/worker/claim` | `{}` | `200 Job` or `204` when nothing waits |
+| `GET /api/worker/jobs/:id/raw` | | the raw recording (`application/octet-stream`, Range works) |
+| `POST /api/worker/jobs/:id/status` | `{ status?, step?, message?, sha256?, result? }` | `{ ok: true }` |
+| `PUT /api/worker/jobs/:id/outputs/:name` | `application/octet-stream`, at most 100 MiB | `{ ok: true, size }` |
+| `POST /api/worker/jobs/:id/publish-video` | `{}` | `{ ok: true, url }` |
+
+- **Claim** takes the oldest (by creation) queued or approved job: queued becomes processing, approved becomes
+  publishing, and its heartbeat starts. One worker, one job at a time.
+- **Raw** only while the job is processing and its raw file is still on the server (404 after `downloaded`).
+- **Status** only while processing or publishing (`409 invalid_state` otherwise, e.g. after the sweep below took
+  the job back). Every call is a heartbeat; `message` (up to 4,000 characters) goes into the log line by line;
+  `step` is a short word like `transcribe`. Allowed moves: processing to ready_for_review or failed, publishing to
+  published or failed; the current status again is just a heartbeat (`409 invalid_transition` for anything
+  else). `result` is a JSON object of at most 64 KB, kept as the job's result. `step: 'downloaded'` with a
+  `sha256` equal to the upload's deletes the raw file from the server (a different sha256 keeps it and says so
+  in the log).
+- **Outputs** `preview.mp4`, `poster.jpg`, `captions.vtt`, `report.json`, `render.json` only (`invalid_name`), only
+  while processing, so the preview an admin approved is the one that gets published. Each file is written to a
+  temporary name and renamed into `UPLOAD_DIR/outputs/<jobId>/`. Send a `Content-Length`: a bigger one gets a
+  413 at once, and a body sent without one is cut off (connection closed) as soon as it passes the limit.
+- **Publish-video** only while publishing: copies `outputs/preview.mp4` to `MEDIA_DIR/videos/<slug>-720p.mp4`
+  (temporary name, then rename) and answers `MEDIA_PUBLIC_ORIGIN/videos/<slug>-720p.mp4`. If that file exists and
+  another job (or a person) put it there, it is replaced only by the very same bytes; otherwise
+  `409 video_exists` (move or delete the old file on the VM first). A job may rewrite a file it published itself.
+  `409 missing_output` without a preview. Published videos are never cleaned up.
+
+### Housekeeping (in `index.ts`)
+
+- Every 5 minutes (and at startup) a sweep moves jobs whose heartbeat is older than 30 minutes back: processing
+  to queued, publishing to approved. The worker's next status call for that run gets `409 invalid_state`, and
+  a later claim starts the job again.
+- Every hour, next to the session purge: uploads with no new chunk for 48 hours are deleted (the job fails);
+  raw files the worker confirmed are deleted if still there; the outputs (and any raw file left) of jobs
+  published or rejected more than 30 days ago are deleted.
+- Both timers are `unref()`ed and cleared by `shutdown()`.
+- The server's own log names job ids and events only: never usernames, tokens, cookies or file contents. Startup
+  warnings (`logWarn`, by default `console.warn`) give counts only.
+
+### The dashboard files
+
+`npm run build:admin` builds `dist-admin/` (`vite.admin.config.ts`, base `/admin/`). When `ADMIN_DIST_DIR` exists
+at startup the server serves it at `/admin` (`admin.html` for `/admin/` and for any path under it without a file
+extension, hashed `/admin/assets/*` cached for a year), with `X-Robots-Tag: noindex`, before the 404 handler. The
+dashboard calls `/api/auth/login` and `/api/admin/*` on the same origin.
+
 ## Data
 
 SQLite in WAL mode (`tangent.db`, plus `-wal` and `-shm` files while running). Keep `data/` out of
 git. To back up a live database, run `scripts/backup-db.ts` (`VACUUM INTO`, safe while the server runs),
 or copy the files while the server is stopped. Expired sessions are purged at startup and every hour.
+Uploads and job outputs live in `UPLOAD_DIR` (default `data/uploads/`), which the backup doesn't copy: the
+worker keeps its own copy of each recording, and outputs can be made again.
 
 ## Deploying
 

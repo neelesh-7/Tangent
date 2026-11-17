@@ -4,14 +4,19 @@
  *   tsx server/index.ts          dev: /api + /media on :8787 (Vite proxies to it)
  *   tsx server/index.ts --prod   also serves dist/ with SPA history fallback (unless SERVE_SPA=0)
  *
+ * Either way it serves the built admin dashboard (dist-admin/) at /admin when it exists, and
+ * /api/admin + /api/worker when ADMIN_USERNAMES / WORKER_TOKEN are set (admin.ts, worker.ts).
+ *
  * See server/README.md for environment variables.
  */
 import express from 'express'
 import type { Express } from 'express'
 import cookieParser from 'cookie-parser'
 import { existsSync, realpathSync } from 'node:fs'
+import type { Server } from 'node:http'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { adminDashboardStatic, createAdminRouter } from './admin.ts'
 import { DEFAULT_SIGNUP_GLOBAL_LIMIT, createAuth } from './auth.ts'
 import { createCors } from './cors.ts'
 import { contentSecurityPolicy, parseOrigins } from './csp.ts'
@@ -20,6 +25,21 @@ import { apiNotFound, createCsrfGuard, errorHandler, noStore, securityHeaders, s
 import { createProgressRouter } from './progress.ts'
 import { ADMIN_TOKEN_MIN_LENGTH, DEFAULT_REPORTS_GLOBAL_LIMIT, DEFAULT_REPORTS_LIMIT, createReports } from './reports.ts'
 import { apiHostNoindex, mediaHandler, spaRouter } from './static.ts'
+import {
+  DEFAULT_UPLOAD_CHUNK_BYTES,
+  DEFAULT_UPLOAD_MAX_BYTES,
+  MAX_UPLOAD_CHUNK_BYTES,
+  SWEEP_INTERVAL_MS,
+  UploadActivity,
+  cleanupUploadFiles,
+  defaultStatfs,
+  isBinaryUploadRoute,
+  parseAdminUsernames,
+  parseMediaOrigin,
+  sweepStaleJobs,
+  type StatfsFn,
+} from './uploads.ts'
+import { WORKER_TOKEN_MIN_LENGTH, createWorker } from './worker.ts'
 
 export type TrustProxy = boolean | number | string
 
@@ -57,12 +77,52 @@ export interface CreateAppOptions {
    * Default: env ADMIN_TOKEN. Unset (or shorter than 16 characters) keeps the view off.
    */
   adminToken?: string
+  /**
+   * Usernames (compared lower-cased) allowed into the admin dashboard and /api/admin.
+   * Default: env ADMIN_USERNAMES (comma-separated). Empty turns every /api/admin route into a 404.
+   */
+  adminUsernames?: string[]
+  /**
+   * Shared secret for /api/worker (`Authorization: Bearer ...`). Default: env WORKER_TOKEN.
+   * Unset or shorter than 32 characters turns every /api/worker route into a 404.
+   */
+  workerToken?: string
+  /** Raw uploads and job outputs. Default: env UPLOAD_DIR or site/data/uploads (created on first upload). */
+  uploadDir?: string
+  /** Largest recording accepted. Default: env UPLOAD_MAX_BYTES or 2 GiB. */
+  uploadMaxBytes?: number
+  /** Upload chunk size (at most 100 MiB). Default: env UPLOAD_CHUNK_BYTES or 32 MiB. */
+  uploadChunkBytes?: number
+  /** Public origin of MEDIA_DIR (published lesson videos). Default: env MEDIA_PUBLIC_ORIGIN or https://media.stayonthetangent.ca. */
+  mediaPublicOrigin?: string
+  /** Built dashboard served at /admin when the folder exists. Default: env ADMIN_DIST_DIR or site/dist-admin. */
+  adminDistDir?: string
+  /** Free-space probe for the upload disk (tests replace it). Default: fs.promises.statfs. */
+  statfs?: StatfsFn
+  /** Largest worker output file in bytes (tests lower it). Default: 100 MiB. */
+  outputMaxBytes?: number
   /** Where unexpected (500) errors are reported. Default: console.error. */
   logError?: (err: unknown) => void
+  /** Job events (ids only, never names, tokens or file contents). Default: console.log. */
+  logInfo?: (msg: string) => void
+  /** Startup warnings about the settings (counts only, never names or secrets). Default: console.warn. */
+  logWarn?: (msg: string) => void
 }
 
 /** The Express app plus `shutdown()`, which stops timers and closes the database. */
 export type TangentApp = Express & { shutdown(): void }
+
+/**
+ * How long a whole request may take to arrive, body included. Node's default is 5 minutes, which
+ * cuts off a 32 MiB upload chunk or a 100 MiB worker output on a slow uplink (Caddy streams the
+ * body through, so the timer runs for the whole upload). 15 minutes matches worker.py's 900 s and
+ * the dashboard's chunk timeout. Headers must still arrive within Node's 60 s headersTimeout.
+ */
+export const REQUEST_TIMEOUT_MS = 15 * 60 * 1000
+
+export function applyServerTimeouts(server: Pick<Server, 'requestTimeout'>): void {
+  server.requestTimeout = REQUEST_TIMEOUT_MS
+}
 
 const HOUR_MS = 60 * 60 * 1000
 /** School networks put every student behind one IP, so a class signing up at once must fit comfortably. */
@@ -75,7 +135,16 @@ export const defaultPaths = {
   dbPath: join(siteDir, 'data', 'tangent.db'),
   mediaDir: join(siteDir, 'media'),
   distDir: join(siteDir, 'dist'),
+  uploadDir: join(siteDir, 'data', 'uploads'),
+  adminDistDir: join(siteDir, 'dist-admin'),
 } as const
+
+/** A path from the environment (relative paths resolve from site/), or `fallback` when unset. */
+function envPath(name: string, fallback: string): string {
+  const v = process.env[name]?.trim()
+  if (!v) return fallback
+  return v === ':memory:' ? v : resolve(siteDir, v)
+}
 
 /** TRUST_PROXY: "true" | "false" | hop count ("1") | Express preset/CIDR list ("loopback", "10.0.0.0/8"). */
 export function parseTrustProxy(raw: string | undefined): TrustProxy {
@@ -104,10 +173,48 @@ function parsePositiveInt(raw: string | undefined, fallback: number): number {
 }
 
 export function createApp(opts: CreateAppOptions): TangentApp {
+  const logError = opts.logError ?? ((err: unknown) => console.error('[tangent] unhandled error', err))
+  const logInfo = opts.logInfo ?? ((msg: string) => console.log(msg))
+  const logWarn = opts.logWarn ?? ((msg: string) => console.warn(msg))
   const db = openDb(opts.dbPath)
+  let closed = false
+
+  // Admin uploads and the pipeline worker (admin.ts, worker.ts, uploads.ts)
+  const uploadDir = opts.uploadDir ?? envPath('UPLOAD_DIR', defaultPaths.uploadDir)
+  const uploadActivity = new UploadActivity()
+  let cleaning = false
+  const cleanUp = () => {
+    if (closed || cleaning) return
+    cleaning = true
+    cleanupUploadFiles({ db, uploadDir, now: Date.now(), busy: uploadActivity, logInfo })
+      .catch((err: unknown) => {
+        if (!closed) logError(err)
+      })
+      .finally(() => {
+        cleaning = false
+      })
+  }
+  const sweep = () => {
+    if (closed) return
+    try {
+      sweepStaleJobs(db, Date.now(), logInfo)
+    } catch (err) {
+      logError(err)
+    }
+  }
+
   db.purgeExpiredSessions(Date.now())
-  const purgeTimer = setInterval(() => db.purgeExpiredSessions(Date.now()), HOUR_MS)
+  sweep()
+  // hourly: expired sessions, then unfinished uploads (48 h), confirmed raw files and old outputs (30 days)
+  const purgeTimer = setInterval(() => {
+    if (closed) return
+    db.purgeExpiredSessions(Date.now())
+    cleanUp()
+  }, HOUR_MS)
   purgeTimer.unref()
+  // every 5 minutes: jobs whose worker stopped reporting for 30 minutes go back to the queue
+  const sweepTimer = setInterval(sweep, SWEEP_INTERVAL_MS)
+  sweepTimer.unref()
 
   const auth = createAuth({
     db,
@@ -118,7 +225,7 @@ export function createApp(opts: CreateAppOptions): TangentApp {
 
   const adminToken = opts.adminToken ?? process.env.ADMIN_TOKEN?.trim()
   if (adminToken && adminToken.length < ADMIN_TOKEN_MIN_LENGTH) {
-    console.warn(`[tangent] ADMIN_TOKEN is shorter than ${ADMIN_TOKEN_MIN_LENGTH} characters; the reports admin view stays off`)
+    logWarn(`[tangent] ADMIN_TOKEN is shorter than ${ADMIN_TOKEN_MIN_LENGTH} characters; the reports admin view stays off`)
   }
   const reports = createReports({
     db,
@@ -128,6 +235,36 @@ export function createApp(opts: CreateAppOptions): TangentApp {
       opts.reportsGlobalLimitPerHour ?? parsePositiveInt(process.env.REPORTS_GLOBAL_LIMIT_PER_HOUR, DEFAULT_REPORTS_GLOBAL_LIMIT),
     adminToken,
   })
+
+  const workerToken = opts.workerToken ?? process.env.WORKER_TOKEN?.trim()
+  if (workerToken && workerToken.length < WORKER_TOKEN_MIN_LENGTH) {
+    logWarn(`[tangent] WORKER_TOKEN is shorter than ${WORKER_TOKEN_MIN_LENGTH} characters; the worker API stays off`)
+  }
+  const worker = createWorker({
+    db,
+    token: workerToken,
+    uploadDir,
+    mediaDir: opts.mediaDir,
+    mediaPublicOrigin: parseMediaOrigin(opts.mediaPublicOrigin ?? process.env.MEDIA_PUBLIC_ORIGIN),
+    outputMaxBytes: opts.outputMaxBytes,
+    logInfo,
+  })
+  const adminRouter = createAdminRouter({
+    db,
+    auth,
+    adminUsernames: opts.adminUsernames ?? parseAdminUsernames(process.env.ADMIN_USERNAMES),
+    uploadDir,
+    uploadMaxBytes: opts.uploadMaxBytes ?? parsePositiveInt(process.env.UPLOAD_MAX_BYTES, DEFAULT_UPLOAD_MAX_BYTES),
+    uploadChunkBytes: Math.min(
+      MAX_UPLOAD_CHUNK_BYTES,
+      opts.uploadChunkBytes ?? parsePositiveInt(process.env.UPLOAD_CHUNK_BYTES, DEFAULT_UPLOAD_CHUNK_BYTES),
+    ),
+    statfs: opts.statfs ?? defaultStatfs,
+    activity: uploadActivity,
+    logInfo,
+    logWarn,
+  })
+  const adminDistDir = opts.adminDistDir ?? envPath('ADMIN_DIST_DIR', defaultPaths.adminDistDir)
 
   const serveSpa = opts.serveSpa ?? parseServeSpa(process.env.SERVE_SPA)
   const corsOrigins = opts.corsOrigins ?? parseOrigins(process.env.CORS_ORIGINS)
@@ -153,29 +290,34 @@ export function createApp(opts: CreateAppOptions): TangentApp {
   api.get('/health', (_req, res) => {
     res.json({ ok: db.ping() })
   })
-  // allowBinary: no route takes application/octet-stream yet (default: JSON-only writes)
-  api.use(createCsrfGuard({ allowedOrigins: corsOrigins }))
+  // writes are JSON only, except the upload chunk and worker output PUTs (application/octet-stream)
+  api.use(createCsrfGuard({ allowedOrigins: corsOrigins, allowBinary: isBinaryUploadRoute }))
   api.use(cookieParser())
   api.use(auth.session)
   api.use(auth.router)
   api.use('/progress', createProgressRouter(db, auth))
   api.use('/reports', reports.router)
+  api.use('/admin', adminRouter)
+  api.use('/worker', worker.router)
   api.use(apiNotFound)
   app.use('/api', api)
 
   app.use('/media', mediaHandler(opts.mediaDir))
+  // the admin dashboard, when it has been built (npm run build:admin); before the SPA fallback and the 404
+  if (existsSync(adminDistDir)) app.use('/admin', adminDashboardStatic(adminDistDir))
   if (opts.prod && serveSpa) app.use(spaRouter(opts.distDir))
   app.use((_req, res) => sendError(res, 404, 'not_found'))
-  app.use(errorHandler(opts.logError ?? ((err) => console.error('[tangent] unhandled error', err))))
+  app.use(errorHandler(logError))
 
-  let closed = false
   return Object.assign(app, {
     shutdown() {
       if (closed) return
       closed = true
       clearInterval(purgeTimer)
+      clearInterval(sweepTimer)
       auth.dispose()
       reports.dispose()
+      worker.dispose()
       db.close()
     },
   })
@@ -195,11 +337,6 @@ function samePath(a: string, b: string): boolean {
 
 function main(): void {
   const prod = process.argv.includes('--prod') || process.env.NODE_ENV === 'production'
-  const envPath = (name: string, fallback: string) => {
-    const v = process.env[name]?.trim()
-    if (!v) return fallback
-    return v === ':memory:' ? v : resolve(siteDir, v)
-  }
   const distDir = envPath('DIST_DIR', defaultPaths.distDir)
 
   // PORT is the public port: in production this server is the whole site, so it
@@ -234,6 +371,7 @@ function main(): void {
 
   const host = process.env.HOST?.trim()
   const server = host ? app.listen(port, host) : app.listen(port)
+  applyServerTimeouts(server)
   server.on('listening', () => {
     const kind = prod ? (serveSpa ? 'production' : 'production API-only') : 'dev'
     console.log(`[tangent] ${kind} server on http://${host || 'localhost'}:${port}`)

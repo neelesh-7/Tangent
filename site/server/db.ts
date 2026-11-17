@@ -45,6 +45,124 @@ export interface ReportRecord extends NewReport {
   id: number
 }
 
+/**
+ * A raw lesson recording being uploaded in chunks (admin dashboard).
+ * - uploading: chunks still arriving
+ * - complete: every chunk is in and the sha256 is known (the job is queued)
+ * - downloaded: the worker confirmed its copy, so the raw file was deleted
+ * - expired: left incomplete for 48 hours; the raw file was deleted
+ * - deleted: the raw file was cleaned up after the job finished
+ */
+export type UploadStatus = 'uploading' | 'complete' | 'downloaded' | 'expired' | 'deleted'
+
+export interface UploadRecord {
+  /** crypto.randomUUID(); the raw file on disk is `<id><ext>` */
+  id: string
+  jobId: string
+  /** the browser's file name, display text only (never a path) */
+  filename: string
+  /** '.mov' | '.mp4' | '.m4v' */
+  ext: string
+  size: number
+  chunkSize: number
+  chunks: number
+  /** chunk numbers received so far, ascending */
+  received: number[]
+  sha256: string | null
+  status: UploadStatus
+  createdBy: number | null
+  createdAt: number
+  updatedAt: number
+}
+
+/** Status flow: uploading → queued → processing → ready_for_review → approved → publishing → published, or failed / rejected. */
+export type JobStatus =
+  | 'uploading'
+  | 'queued'
+  | 'processing'
+  | 'ready_for_review'
+  | 'approved'
+  | 'publishing'
+  | 'published'
+  | 'failed'
+  | 'rejected'
+
+export interface LessonJobRecord {
+  /** crypto.randomUUID() */
+  id: string
+  /** e.g. 'mcv4u.u3' */
+  unitId: string
+  slug: string
+  title: string
+  summary: string
+  status: JobStatus
+  step: string
+  /** newline-separated, each line starts with an ISO time */
+  log: string
+  /** JSON array of board-example pairs (check_answers.py --job format) */
+  answersJson: string
+  /** JSON { chapters, callouts } */
+  extrasJson: string
+  /** JSON object: the worker's last `result`, or null */
+  resultJson: string | null
+  /** `${unitId}.${slug}` */
+  lessonId: string
+  /** the admin's note on approve / reject */
+  note: string | null
+  /** file name under MEDIA_DIR/videos that this job published (it may overwrite it again) */
+  publishedVideo: string | null
+  createdBy: number | null
+  createdAt: number
+  updatedAt: number
+  claimedAt: number | null
+  heartbeatAt: number | null
+}
+
+export interface NewUpload {
+  id: string
+  filename: string
+  ext: string
+  size: number
+  chunkSize: number
+  chunks: number
+  createdBy: number | null
+}
+
+export interface NewLessonJob {
+  id: string
+  unitId: string
+  slug: string
+  title: string
+  summary: string
+  lessonId: string
+  createdBy: number | null
+}
+
+/** Fields a job update may set; undefined leaves a column as it is. */
+export interface LessonJobPatch {
+  status?: JobStatus
+  step?: string
+  answersJson?: string
+  extrasJson?: string
+  resultJson?: string
+  note?: string
+  publishedVideo?: string
+  claimedAt?: number
+  heartbeatAt?: number
+}
+
+export interface LessonJobUpdate {
+  /** only update when the job is in one of these statuses (compare-and-swap) */
+  expectStatus?: readonly JobStatus[]
+  /** lines appended to the log (timestamped; the log keeps its last JOB_LOG_KEEP lines) */
+  log?: readonly string[]
+}
+
+/** Lines kept in a job's stored log (the dashboard shows the last 200). */
+export const JOB_LOG_KEEP = 1000
+/** Longest stored log line, in characters. */
+export const JOB_LOG_LINE_MAX = 500
+
 export interface Db {
   ping(): boolean
   findUserByUsername(username: string): UserRecord | undefined
@@ -70,6 +188,52 @@ export interface Db {
   insertReport(report: NewReport): number
   /** Newest first. `beforeId` pages backwards (ids strictly below it). */
   listReports(opts: { limit: number; beforeId?: number }): ReportRecord[]
+  /** Creates an upload (status uploading) and its job (status uploading) together. */
+  createUploadJob(upload: NewUpload, job: NewLessonJob, now: number): void
+  findUpload(id: string): UploadRecord | undefined
+  findUploadForJob(jobId: string): UploadRecord | undefined
+  listUploadsByStatus(status: UploadStatus): UploadRecord[]
+  /** Uploads still receiving chunks. */
+  countUploading(): number
+  /** Adds chunk `n` to `received` (idempotent). Returns the new list, or undefined unless the upload is still uploading. */
+  markChunkReceived(id: string, n: number, now: number): number[] | undefined
+  /** Removes chunk `n` from `received` while it is being rewritten (so a broken rewrite isn't counted). */
+  forgetChunk(id: string, n: number, now: number): boolean
+  /** Moves an upload to `status` (and stores `sha256` when given) if it is currently in `from`. */
+  setUploadStatus(id: string, status: UploadStatus, now: number, opts?: { from?: readonly UploadStatus[]; sha256?: string }): boolean
+  findJob(id: string): LessonJobRecord | undefined
+  /** Newest first. */
+  listJobs(limit: number): LessonJobRecord[]
+  /** A job with this slug that is not finished (failed, rejected and published jobs don't count). */
+  findActiveJobBySlug(slug: string): LessonJobRecord | undefined
+  /** The job that published MEDIA_DIR/videos/<name>, if any. */
+  findJobByPublishedVideo(name: string): LessonJobRecord | undefined
+  /** Every job that has published MEDIA_DIR/videos/<name>, newest first. */
+  listJobsByPublishedVideo(name: string): LessonJobRecord[]
+  /**
+   * Sets the patch's fields, `updated_at = now` and appends log lines.
+   * Returns the updated job, or undefined when it doesn't exist or isn't in `expectStatus`.
+   */
+  updateJob(id: string, patch: LessonJobPatch, now: number, opts?: LessonJobUpdate): LessonJobRecord | undefined
+  /**
+   * The oldest queued or approved job, moved to processing (queued) or publishing (approved),
+   * with claimed_at and heartbeat_at set to `now`. Undefined when there is none.
+   */
+  claimNextJob(now: number): LessonJobRecord | undefined
+  /**
+   * Jobs in processing or publishing whose last heartbeat is older than `cutoff` go back to
+   * queued or approved. Returns the jobs it moved (after the move).
+   */
+  requeueStaleJobs(cutoff: number, now: number): LessonJobRecord[]
+  /** Published or rejected jobs last updated before `cutoff`. */
+  listFinishedJobsBefore(cutoff: number): LessonJobRecord[]
+  /**
+   * Keeps the `admin_names` table in step with ADMIN_USERNAMES: a newly listed name is stored with
+   * `now` as the time it was first listed, a stored name that is no longer listed is forgotten, and a
+   * name listed before keeps its time across restarts. Returns name (lower-cased) → first-listed time
+   * for every listed name. An account made at or after that time is never an admin (admin.ts).
+   */
+  syncAdminNames(names: readonly string[], now: number): Map<string, number>
   close(): void
 }
 
@@ -105,7 +269,64 @@ CREATE TABLE IF NOT EXISTS reports (
   user_id INTEGER REFERENCES users ON DELETE SET NULL
 );
 CREATE INDEX IF NOT EXISTS reports_created_at ON reports (created_at);
+CREATE TABLE IF NOT EXISTS uploads (
+  id TEXT PRIMARY KEY,
+  job_id TEXT,
+  filename TEXT,
+  ext TEXT,
+  size INTEGER,
+  chunk_size INTEGER,
+  chunks INTEGER,
+  received TEXT NOT NULL DEFAULT '[]',
+  sha256 TEXT,
+  status TEXT,
+  created_by INTEGER REFERENCES users ON DELETE SET NULL,
+  created_at INTEGER,
+  updated_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS uploads_job_id ON uploads (job_id);
+CREATE INDEX IF NOT EXISTS uploads_status ON uploads (status);
+CREATE TABLE IF NOT EXISTS lesson_jobs (
+  id TEXT PRIMARY KEY,
+  unit_id TEXT,
+  slug TEXT,
+  title TEXT,
+  summary TEXT,
+  status TEXT,
+  step TEXT,
+  log TEXT,
+  answers_json TEXT,
+  extras_json TEXT,
+  result_json TEXT,
+  lesson_id TEXT,
+  note TEXT,
+  published_video TEXT,
+  created_by INTEGER REFERENCES users ON DELETE SET NULL,
+  created_at INTEGER,
+  updated_at INTEGER,
+  claimed_at INTEGER,
+  heartbeat_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS lesson_jobs_status ON lesson_jobs (status, created_at);
+CREATE INDEX IF NOT EXISTS lesson_jobs_created_at ON lesson_jobs (created_at);
+CREATE TABLE IF NOT EXISTS admin_names (
+  name TEXT PRIMARY KEY COLLATE NOCASE,
+  listed_at INTEGER NOT NULL
+);
 `
+
+const JOB_STATUSES: readonly JobStatus[] = [
+  'uploading',
+  'queued',
+  'processing',
+  'ready_for_review',
+  'approved',
+  'publishing',
+  'published',
+  'failed',
+  'rejected',
+]
+const UPLOAD_STATUSES: readonly UploadStatus[] = ['uploading', 'complete', 'downloaded', 'expired', 'deleted']
 
 type Row = Record<string, SQLOutputValue>
 
@@ -134,6 +355,76 @@ function toReport(row: Row): ReportRecord {
   }
 }
 
+function numOrNull(v: SQLOutputValue | undefined): number | null {
+  return v === null || v === undefined ? null : num(v)
+}
+
+function strOrNull(v: SQLOutputValue | undefined): string | null {
+  return v === null || v === undefined ? null : str(v)
+}
+
+function parseReceived(json: string): number[] {
+  try {
+    const value: unknown = JSON.parse(json)
+    return Array.isArray(value) ? value.filter((n): n is number => Number.isSafeInteger(n) && n >= 0) : []
+  } catch {
+    return []
+  }
+}
+
+function toUpload(row: Row): UploadRecord {
+  const status = str(row.status) as UploadStatus
+  return {
+    id: str(row.id),
+    jobId: str(row.job_id),
+    filename: str(row.filename),
+    ext: str(row.ext),
+    size: num(row.size),
+    chunkSize: num(row.chunk_size),
+    chunks: num(row.chunks),
+    received: parseReceived(str(row.received) || '[]'),
+    sha256: strOrNull(row.sha256),
+    status: UPLOAD_STATUSES.includes(status) ? status : 'uploading',
+    createdBy: numOrNull(row.created_by),
+    createdAt: num(row.created_at),
+    updatedAt: num(row.updated_at),
+  }
+}
+
+function toJob(row: Row): LessonJobRecord {
+  const status = str(row.status) as JobStatus
+  return {
+    id: str(row.id),
+    unitId: str(row.unit_id),
+    slug: str(row.slug),
+    title: str(row.title),
+    summary: str(row.summary),
+    status: JOB_STATUSES.includes(status) ? status : 'failed',
+    step: str(row.step),
+    log: str(row.log),
+    answersJson: str(row.answers_json) || '[]',
+    extrasJson: str(row.extras_json) || '{"chapters":[],"callouts":[]}',
+    resultJson: strOrNull(row.result_json),
+    lessonId: str(row.lesson_id),
+    note: strOrNull(row.note),
+    publishedVideo: strOrNull(row.published_video),
+    createdBy: numOrNull(row.created_by),
+    createdAt: num(row.created_at),
+    updatedAt: num(row.updated_at),
+    claimedAt: numOrNull(row.claimed_at),
+    heartbeatAt: numOrNull(row.heartbeat_at),
+  }
+}
+
+/** Appends timestamped lines (each trimmed to JOB_LOG_LINE_MAX characters) and keeps the last JOB_LOG_KEEP. */
+function appendLog(log: string, lines: readonly string[], now: number): string {
+  if (lines.length === 0) return log
+  const stamp = new Date(now).toISOString()
+  const added = lines.map((line) => `${stamp} ${[...line].slice(0, JOB_LOG_LINE_MAX).join('')}`)
+  const all = log === '' ? added : [...log.split('\n'), ...added]
+  return all.slice(-JOB_LOG_KEEP).join('\n')
+}
+
 function toUser(row: Row): UserRecord {
   return {
     id: num(row.id),
@@ -155,6 +446,9 @@ export function openDb(path: string): Db {
   db.exec(SCHEMA)
 
   const userCols = 'id, username, pass_hash, salt, created_at'
+  const uploadCols = 'id, job_id, filename, ext, size, chunk_size, chunks, received, sha256, status, created_by, created_at, updated_at'
+  const jobCols = `id, unit_id, slug, title, summary, status, step, log, answers_json, extras_json, result_json, lesson_id, note,
+    published_video, created_by, created_at, updated_at, claimed_at, heartbeat_at`
   const q = {
     ping: db.prepare('SELECT 1 AS ok'),
     userByName: db.prepare(`SELECT ${userCols} FROM users WHERE username = ?`),
@@ -188,6 +482,75 @@ export function openDb(path: string): Db {
     listReports: db.prepare(
       'SELECT id, created_at, kind, category, message, context_json, user_id FROM reports WHERE id < ? ORDER BY id DESC LIMIT ?',
     ),
+    insertUpload: db.prepare(
+      `INSERT INTO uploads (id, job_id, filename, ext, size, chunk_size, chunks, received, sha256, status, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, '[]', NULL, 'uploading', ?, ?, ?)`,
+    ),
+    insertJob: db.prepare(
+      `INSERT INTO lesson_jobs (id, unit_id, slug, title, summary, status, step, log, answers_json, extras_json, result_json, lesson_id,
+                                note, published_video, created_by, created_at, updated_at, claimed_at, heartbeat_at)
+       VALUES (?, ?, ?, ?, ?, 'uploading', '', ?, '[]', '{"chapters":[],"callouts":[]}', NULL, ?, NULL, NULL, ?, ?, ?, NULL, NULL)`,
+    ),
+    uploadById: db.prepare(`SELECT ${uploadCols} FROM uploads WHERE id = ?`),
+    uploadByJob: db.prepare(`SELECT ${uploadCols} FROM uploads WHERE job_id = ? ORDER BY created_at DESC LIMIT 1`),
+    uploadsByStatus: db.prepare(`SELECT ${uploadCols} FROM uploads WHERE status = ? ORDER BY created_at`),
+    countUploading: db.prepare(`SELECT COUNT(*) AS n FROM uploads WHERE status = 'uploading'`),
+    setReceived: db.prepare(`UPDATE uploads SET received = ?, updated_at = ? WHERE id = ? AND status = 'uploading'`),
+    setUploadStatus: db.prepare('UPDATE uploads SET status = ?, sha256 = COALESCE(?, sha256), updated_at = ? WHERE id = ? AND status = ?'),
+    jobById: db.prepare(`SELECT ${jobCols} FROM lesson_jobs WHERE id = ?`),
+    listJobs: db.prepare(`SELECT ${jobCols} FROM lesson_jobs ORDER BY created_at DESC, id DESC LIMIT ?`),
+    activeJobBySlug: db.prepare(
+      `SELECT ${jobCols} FROM lesson_jobs WHERE slug = ? AND status NOT IN ('failed', 'rejected', 'published') ORDER BY created_at DESC LIMIT 1`,
+    ),
+    jobByVideo: db.prepare(`SELECT ${jobCols} FROM lesson_jobs WHERE published_video = ? ORDER BY updated_at DESC LIMIT 1`),
+    jobsByVideo: db.prepare(`SELECT ${jobCols} FROM lesson_jobs WHERE published_video = ? ORDER BY updated_at DESC`),
+    updateJob: db.prepare(
+      `UPDATE lesson_jobs SET
+         status = COALESCE(?, status), step = COALESCE(?, step), answers_json = COALESCE(?, answers_json),
+         extras_json = COALESCE(?, extras_json), result_json = COALESCE(?, result_json), note = COALESCE(?, note),
+         published_video = COALESCE(?, published_video), claimed_at = COALESCE(?, claimed_at),
+         heartbeat_at = COALESCE(?, heartbeat_at), log = ?, updated_at = ?
+       WHERE id = ? AND status = ?`,
+    ),
+    nextClaimable: db.prepare(
+      `SELECT ${jobCols} FROM lesson_jobs WHERE status IN ('queued', 'approved') ORDER BY created_at ASC, id ASC LIMIT 1`,
+    ),
+    staleJobs: db.prepare(
+      `SELECT ${jobCols} FROM lesson_jobs
+       WHERE status IN ('processing', 'publishing') AND COALESCE(heartbeat_at, claimed_at, updated_at) < ?`,
+    ),
+    finishedBefore: db.prepare(`SELECT ${jobCols} FROM lesson_jobs WHERE status IN ('published', 'rejected') AND updated_at < ?`),
+    insertAdminName: db.prepare('INSERT INTO admin_names (name, listed_at) VALUES (?, ?) ON CONFLICT (name) DO NOTHING'),
+    adminNames: db.prepare('SELECT name, listed_at FROM admin_names'),
+    deleteAdminName: db.prepare('DELETE FROM admin_names WHERE name = ?'),
+  }
+
+  function updateJob(id: string, patch: LessonJobPatch, now: number, opts: LessonJobUpdate = {}): LessonJobRecord | undefined {
+    // node:sqlite is synchronous, so nothing else runs between this read and the compare-and-swap below.
+    const row = q.jobById.get(id)
+    if (!row) return undefined
+    const current = toJob(row)
+    if (opts.expectStatus && !opts.expectStatus.includes(current.status)) return undefined
+    const changed = num(
+      q.updateJob.run(
+        patch.status ?? null,
+        patch.step ?? null,
+        patch.answersJson ?? null,
+        patch.extrasJson ?? null,
+        patch.resultJson ?? null,
+        patch.note ?? null,
+        patch.publishedVideo ?? null,
+        patch.claimedAt ?? null,
+        patch.heartbeatAt ?? null,
+        appendLog(current.log, opts.log ?? [], now),
+        now,
+        id,
+        current.status,
+      ).changes,
+    )
+    if (changed !== 1) return undefined
+    const updated = q.jobById.get(id)
+    return updated ? toJob(updated) : undefined
   }
 
   return {
@@ -252,6 +615,123 @@ export function openDb(path: string): Db {
     },
     listReports({ limit, beforeId }) {
       return q.listReports.all(beforeId ?? Number.MAX_SAFE_INTEGER, limit).map(toReport)
+    },
+    createUploadJob(upload, job, now) {
+      db.exec('BEGIN IMMEDIATE')
+      try {
+        q.insertJob.run(job.id, job.unitId, job.slug, job.title, job.summary, appendLog('', ['created'], now), job.lessonId, job.createdBy, now, now)
+        q.insertUpload.run(upload.id, job.id, upload.filename, upload.ext, upload.size, upload.chunkSize, upload.chunks, upload.createdBy, now, now)
+        db.exec('COMMIT')
+      } catch (err) {
+        db.exec('ROLLBACK')
+        throw err
+      }
+    },
+    findUpload(id) {
+      const row = q.uploadById.get(id)
+      return row ? toUpload(row) : undefined
+    },
+    findUploadForJob(jobId) {
+      const row = q.uploadByJob.get(jobId)
+      return row ? toUpload(row) : undefined
+    },
+    listUploadsByStatus(status) {
+      return q.uploadsByStatus.all(status).map(toUpload)
+    },
+    countUploading() {
+      return num(q.countUploading.get()?.n)
+    },
+    markChunkReceived(id, n, now) {
+      const row = q.uploadById.get(id)
+      if (!row) return undefined
+      const upload = toUpload(row)
+      if (upload.status !== 'uploading') return undefined
+      const received = upload.received.includes(n) ? upload.received : [...upload.received, n].sort((a, b) => a - b)
+      const changed = num(q.setReceived.run(JSON.stringify(received), now, id).changes)
+      return changed === 1 ? received : undefined
+    },
+    forgetChunk(id, n, now) {
+      const row = q.uploadById.get(id)
+      if (!row) return false
+      const upload = toUpload(row)
+      if (upload.status !== 'uploading' || !upload.received.includes(n)) return false
+      const received = upload.received.filter((m) => m !== n)
+      return num(q.setReceived.run(JSON.stringify(received), now, id).changes) === 1
+    },
+    setUploadStatus(id, status, now, opts = {}) {
+      const row = q.uploadById.get(id)
+      if (!row) return false
+      const current = toUpload(row).status
+      if (opts.from && !opts.from.includes(current)) return false
+      return num(q.setUploadStatus.run(status, opts.sha256 ?? null, now, id, current).changes) === 1
+    },
+    findJob(id) {
+      const row = q.jobById.get(id)
+      return row ? toJob(row) : undefined
+    },
+    listJobs(limit) {
+      return q.listJobs.all(limit).map(toJob)
+    },
+    findActiveJobBySlug(slug) {
+      const row = q.activeJobBySlug.get(slug)
+      return row ? toJob(row) : undefined
+    },
+    findJobByPublishedVideo(name) {
+      const row = q.jobByVideo.get(name)
+      return row ? toJob(row) : undefined
+    },
+    listJobsByPublishedVideo(name) {
+      return q.jobsByVideo.all(name).map(toJob)
+    },
+    updateJob,
+    claimNextJob(now) {
+      // Synchronous: no other request can claim the same job between the select and the update.
+      for (;;) {
+        const row = q.nextClaimable.get()
+        if (!row) return undefined
+        const job = toJob(row)
+        const status: JobStatus = job.status === 'approved' ? 'publishing' : 'processing'
+        const claimed = updateJob(
+          job.id,
+          { status, step: 'claimed', claimedAt: now, heartbeatAt: now },
+          now,
+          { expectStatus: [job.status], log: [status === 'publishing' ? 'claimed by the worker to publish' : 'claimed by the worker'] },
+        )
+        if (claimed) return claimed
+      }
+    },
+    requeueStaleJobs(cutoff, now) {
+      const moved: LessonJobRecord[] = []
+      for (const job of q.staleJobs.all(cutoff).map(toJob)) {
+        const back: JobStatus = job.status === 'publishing' ? 'approved' : 'queued'
+        const updated = updateJob(job.id, { status: back, step: 'requeued' }, now, {
+          expectStatus: [job.status],
+          log: [`the worker stopped reporting; back to ${back}`],
+        })
+        if (updated) moved.push(updated)
+      }
+      return moved
+    },
+    listFinishedJobsBefore(cutoff) {
+      return q.finishedBefore.all(cutoff).map(toJob)
+    },
+    syncAdminNames(names, now) {
+      const listed = new Set(names.map((name) => name.trim().toLowerCase()).filter((name) => name !== ''))
+      const out = new Map<string, number>()
+      db.exec('BEGIN IMMEDIATE')
+      try {
+        for (const name of listed) q.insertAdminName.run(name, now)
+        for (const row of q.adminNames.all()) {
+          const name = str(row.name).toLowerCase()
+          if (listed.has(name)) out.set(name, num(row.listed_at))
+          else q.deleteAdminName.run(str(row.name))
+        }
+        db.exec('COMMIT')
+      } catch (err) {
+        db.exec('ROLLBACK')
+        throw err
+      }
+      return out
     },
     close() {
       if (db.isOpen) db.close()

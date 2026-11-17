@@ -26,7 +26,7 @@ The VM: Oracle Cloud Always Free, Toronto, `VM.Standard.E2.1.Micro` (x86_64, 1 G
 
 Only in `/etc/tangent/tangent.env` on the VM (root-owned, mode 600) and, for the worker token, the Windows user variable `TANGENT_WORKER_TOKEN` on the laptop. The owner sets both with `~/set-tangent-secrets.sh`. Never copy them into this repo, a commit or a chat.
 
-- `ADMIN_USERNAMES`: comma-separated; each person signs up on the site with that username and their own long password.
+- `ADMIN_USERNAMES`: comma-separated. An account counts as an admin only if it existed **before** its name was first listed (so nobody can claim a listed name that has no account yet). Order: the person signs up on the learner site with that username and a long password (16+ characters), then the name is added and the service restarted (`sudo systemctl restart tangent`). If a name was listed first: take it off, restart, add it back, restart. The server warns at startup, with counts only, about listed names that have no account or whose account came too late.
 - `WORKER_TOKEN`: shared by the server and the laptop worker.
 
 ## Day to day
