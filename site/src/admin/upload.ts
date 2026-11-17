@@ -239,9 +239,24 @@ export function parsePending(raw: string | null): PendingUpload | null {
   }
 }
 
-/** Is this the file the saved upload was started with? (Same name and size, and the same date when both are known.) */
-export function fileMatchesPending(p: PendingUpload, file: { name: string; size: number; lastModified?: number }): boolean {
-  if (file.name !== p.filename || file.size !== p.size) return false
-  if (p.lastModified > 0 && file.lastModified !== undefined && file.lastModified > 0) return file.lastModified === p.lastModified
-  return true
+type PickedFile = { name: string; size: number; lastModified?: number }
+
+/**
+ * How a picked file compares with the one the saved upload was started with: `same` (name, size and,
+ * when both are known, date), `date` (same name and size but another date: a phone's photo picker can
+ * hand over a fresh copy each time, so ask rather than refuse) or `no`.
+ */
+export function pendingFileMatch(p: PendingUpload, file: PickedFile): 'same' | 'date' | 'no' {
+  if (file.name !== p.filename || file.size !== p.size) return 'no'
+  if (p.lastModified > 0 && file.lastModified !== undefined && file.lastModified > 0 && file.lastModified !== p.lastModified) return 'date'
+  return 'same'
 }
+
+/** Can this file continue the saved upload? (Same name and size; see pendingFileMatch.) */
+export function fileMatchesPending(p: PendingUpload, file: PickedFile): boolean {
+  return pendingFileMatch(p, file) !== 'no'
+}
+
+/** The question to ask before continuing with a file whose date differs. */
+export const DATE_MISMATCH_QUESTION =
+  'That file has the same name and size as the upload, but a different date (a phone can give a fresh copy each time it is picked). Continue only if it is the same recording. Continue?'

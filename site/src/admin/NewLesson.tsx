@@ -18,7 +18,7 @@ import { formatBytes } from './jobs'
 import { Field, FileInput, Notice, Panel } from './parts'
 import { END_OF_UNIT, SUMMARY_MAX, TITLE_MAX, checkSlug, lessonIdFor, slotOptions, slugify, unitOptions } from './slots'
 import type { Job } from './types'
-import { ALLOWED_EXTENSIONS, fileMatchesPending, isAllowedVideo, type PendingUpload } from './upload'
+import { ALLOWED_EXTENSIONS, DATE_MISMATCH_QUESTION, fileMatchesPending, isAllowedVideo, pendingFileMatch, type PendingUpload } from './upload'
 import { UploadProgressView } from './UploadViews'
 import { holdsSlug, isBusyPhase, type UploadSnapshot } from './uploadSession'
 
@@ -63,10 +63,12 @@ function PendingUploadPanel({ snap, pending, onAuthLost }: { snap: UploadSnapsho
 
   const resumeWith = (f: File | null) => {
     if (!f) return
-    if (!fileMatchesPending(pending, f)) {
+    const match = pendingFileMatch(pending, f)
+    if (match === 'no') {
       setError(`That isn't the same file. Choose ${pending.filename} (${formatBytes(pending.size)}).`)
       return
     }
+    if (match === 'date' && !window.confirm(DATE_MISMATCH_QUESTION)) return
     setError(null)
     currentUpload.resume(f)
   }

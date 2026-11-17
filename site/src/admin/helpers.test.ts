@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Course, Lesson } from '../content/types'
 import { draftFromExtras, draftFromPair, emptyPairDraft, extrasFromDraft, formatTime, pairsFromDrafts, parseTime, samePairs } from './edit'
 import { canApprove, canEditInputs, canReject, formatBytes, normalizeJob, parseRoute, relativeTime, routeHash, toMs } from './jobs'
-import { autocutDecisions, jobChecks } from './report'
+import { autocutDecisions, jobChecks, renderMatch } from './report'
 import { END_OF_UNIT, checkSlug, slotOptions, slugify, unitNumberOf } from './slots'
 import { transcriptFromVtt } from './transcript'
 
@@ -166,11 +166,21 @@ describe('report.json', () => {
       },
     }
     expect(autocutDecisions(report)).toEqual([
-      { action: 'trim', clip: 'IMG_1_20MB', start: 0, end: 3.1, speed: null, reason: 'dead air before the first word' },
-      { action: 'speed', clip: null, start: 40, end: 52.5, speed: 2, reason: 'silence of 12.5 s while writing' },
+      { action: 'trim', clip: 'IMG_1_20MB', start: 0, end: 3.1, speed: null, finalT: null, reason: 'dead air before the first word' },
+      { action: 'speed', clip: null, start: 40, end: 52.5, speed: 2, finalT: null, reason: 'silence of 12.5 s while writing' },
+    ])
+    expect(autocutDecisions({ autocut: { decisions: [{ kind: 'poster', from: null, to: null, finalT: 34.6, reason: 'poster' }] } })).toEqual([
+      { action: 'poster', clip: null, start: null, end: null, speed: null, finalT: 34.6, reason: 'poster' },
     ])
     expect(autocutDecisions({ decisions: [] })).toEqual([])
     expect(autocutDecisions({})).toBeNull()
+  })
+
+  it("reads how closely the render's transcript matches the edit", () => {
+    expect(renderMatch({ rendered: { ratio: 0.1509 } })).toBe(0.1509)
+    expect(renderMatch({ rendered: { ratio: 1.5 } })).toBeNull()
+    expect(renderMatch({ rendered: {} })).toBeNull()
+    expect(renderMatch(null)).toBeNull()
   })
 })
 
@@ -207,6 +217,8 @@ describe('jobs', () => {
     expect(canApprove('ready_for_review')).toBe(true)
     expect(canApprove('failed')).toBe(false)
     expect(canReject('failed')).toBe(true)
+    expect(canReject('queued')).toBe(true)
+    expect(canReject('processing')).toBe(false)
     expect(canReject('published')).toBe(false)
     expect(['uploading', 'queued', 'processing', 'ready_for_review', 'failed'].every(canEditInputs)).toBe(true)
     expect(['approved', 'publishing', 'published', 'rejected'].some(canEditInputs)).toBe(false)

@@ -946,10 +946,29 @@ describe('jobs', () => {
     }
   })
 
-  it('approves only from ready_for_review and rejects from ready_for_review or failed', async () => {
+  it('rejects a queued job before the worker takes it, deleting the recording and freeing the slug', async () => {
+    const video = fakeVideo(CHUNK + 10)
+    const up = await uploadAll(h, teacher, 'wrong-file', video)
+    const raw = join(h.uploadDir, 'raw', `${up.uploadId}.mov`)
+    expect(existsSync(raw)).toBe(true)
+    expect((await getJob(h, teacher, up.jobId)).status).toBe('queued')
+    expect((await call(h, `/api/admin/jobs/${up.jobId}/approve`, { cookie: teacher, body: {} })).status).toBe(409)
+
+    const res = await call(h, `/api/admin/jobs/${up.jobId}/reject`, { cookie: teacher, body: { note: 'Wrong recording.' } })
+    expect(res.status).toBe(200)
+    expect(((await res.json()) as { job: JobJson }).job).toMatchObject({ status: 'rejected', note: 'Wrong recording.' })
+    expect(existsSync(raw)).toBe(false)
+    expect((await call(h, `/api/admin/jobs/${up.jobId}/reject`, { cookie: teacher, body: {} })).status).toBe(409)
+    // the slug is free again
+    const again = await createUpload(h, teacher, 'wrong-file', video.length)
+    expect((await call(h, `/api/admin/uploads/${again.uploadId}/cancel`, { cookie: teacher, body: {} })).status).toBe(200)
+  })
+
+  it('approves only from ready_for_review and rejects from queued, ready_for_review or failed', async () => {
     const early = await call(h, `/api/admin/jobs/${jobId}/approve`, { cookie: teacher, body: {} })
     expect(early.status).toBe(409)
     expect(await early.json()).toEqual({ error: 'invalid_state' })
+    setJobColumns(h, jobId, { status: 'processing' })
     const earlyReject = await call(h, `/api/admin/jobs/${jobId}/reject`, { cookie: teacher, body: {} })
     expect(earlyReject.status).toBe(409)
 

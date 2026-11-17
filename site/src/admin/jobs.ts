@@ -117,7 +117,7 @@ export function canEditInputs(status: string): boolean {
 }
 
 export const canApprove = (status: string): boolean => status === 'ready_for_review'
-export const canReject = (status: string): boolean => status === 'ready_for_review' || status === 'failed'
+export const canReject = (status: string): boolean => status === 'queued' || status === 'ready_for_review' || status === 'failed'
 
 /** The worker is meant to be busy with these; a quiet heartbeat is worth pointing out. */
 export const isWorking = (status: string): boolean => status === 'processing' || status === 'publishing'

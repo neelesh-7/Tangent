@@ -16,7 +16,7 @@ import { JobUploadPanel } from './JobUploadPanel'
 import { usePolling, useNow } from './hooks'
 import { absoluteTime, canApprove, canEditInputs, canReject, formatBytes, isFinal, isWorking, relativeTime } from './jobs'
 import { Notice, Panel, StatusBadge } from './parts'
-import { autocutDecisions, jobChecks, reportFacts } from './report'
+import { LOW_RENDER_MATCH, autocutDecisions, jobChecks, renderMatch, reportFacts } from './report'
 import { TranscriptPanel } from './TranscriptPanel'
 import type { Extras, Job, Pair } from './types'
 
@@ -95,6 +95,7 @@ export function JobDetail({ id, onAuthLost }: { id: string; onAuthLost: () => vo
   const editable = canEditInputs(job.status)
   const decisions = autocutDecisions(job.report)
   const checks = jobChecks(job.report)
+  const match = renderMatch(job.report)
   const quiet = isWorking(job.status) && job.heartbeatAt !== null ? now - job.heartbeatAt : 0
 
   return (
@@ -145,6 +146,14 @@ export function JobDetail({ id, onAuthLost }: { id: string; onAuthLost: () => vo
         </Panel>
 
         <Panel title="Review">
+          {match !== null && match < LOW_RENDER_MATCH && job.status === 'ready_for_review' ? (
+            <div className="mb-3">
+              <Notice tone="warning">
+                The render's transcript matches the edit only {Math.round(match * 100)}%. Whisper may have misheard the recording (look for repeated words in the
+                transcript) or the render lost sync: watch the whole preview before approving.
+              </Notice>
+            </div>
+          ) : null}
           <ReviewActions job={job} write={write} />
         </Panel>
       </div>
@@ -214,7 +223,11 @@ export function JobDetail({ id, onAuthLost }: { id: string; onAuthLost: () => vo
                     </td>
                     <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
                       {d.clip ? <span className="block text-faint">{d.clip}</span> : null}
-                      {d.start !== null ? formatTime(d.start) : '?'} to {d.end !== null ? formatTime(d.end) : '?'}
+                      {d.start === null && d.end === null
+                        ? d.finalT !== null
+                          ? `${formatTime(Math.round(d.finalT))} in the final video`
+                          : '-'
+                        : `${d.start !== null ? formatTime(d.start) : '?'} to ${d.end !== null ? formatTime(d.end) : '?'}`}
                     </td>
                     <td className="px-3 py-2 text-muted">{d.reason || '-'}</td>
                   </tr>
@@ -353,7 +366,9 @@ function ReviewActions({ job, write }: { job: Job; write: (fn: () => Promise<voi
       <p className="text-sm text-muted">
         {approve
           ? 'Watch the preview, check the SymPy results and the cuts, then approve to publish, or reject.'
-          : "The pipeline failed. Read the log, then reject the job and upload the recording again if it can't be fixed."}
+          : job.status === 'queued'
+            ? 'Waiting for the worker. Approve opens once it has processed the recording; reject now if this is the wrong recording (the server deletes it).'
+            : "The pipeline failed. Read the log, then reject the job and upload the recording again if it can't be fixed."}
       </p>
       <div>
         <label htmlFor={`note-${job.id}`} className="mb-1 block text-xs font-semibold text-muted">

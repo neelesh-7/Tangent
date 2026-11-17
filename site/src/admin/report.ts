@@ -71,6 +71,8 @@ export interface CutDecision {
   start: number | null
   end: number | null
   speed: number | null
+  /** final-video seconds, for a decision with no source span (the poster frame) */
+  finalT: number | null
   reason: string
 }
 
@@ -109,10 +111,22 @@ export function autocutDecisions(report: Record<string, unknown> | null): CutDec
       start: firstNumber(d, ['in', 'start', 'from', 't']),
       end: firstNumber(d, ['out', 'end', 'to', 'until']),
       speed: firstNumber(d, ['speed']),
+      finalT: firstNumber(d, ['finalT']),
       reason: firstText(d, ['reason', 'note', 'why']) ?? '',
     })
   }
   return out
+}
+
+/** Below this, the render's transcript differs enough from the edit's that the preview needs a full watch. */
+export const LOW_RENDER_MATCH = 0.6
+
+/** How closely the render's transcript matches the edit (report.rendered.ratio, 0 to 1), or null. */
+export function renderMatch(report: Record<string, unknown> | null): number | null {
+  const rendered = report?.rendered
+  if (!isRecord(rendered)) return null
+  const v = rendered.ratio
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1 ? v : null
 }
 
 /** Short facts worth a glance (top-level numbers, strings and booleans of the report, and of report.autocut). */

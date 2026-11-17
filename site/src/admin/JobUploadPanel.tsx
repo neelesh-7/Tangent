@@ -13,7 +13,7 @@ import { currentUpload, useCurrentUpload } from './currentUpload'
 import { formatBytes } from './jobs'
 import { Field, FileInput, Notice, Panel } from './parts'
 import type { Job, JobUpload } from './types'
-import { fileMatchesPending } from './upload'
+import { DATE_MISMATCH_QUESTION, fileMatchesPending, pendingFileMatch } from './upload'
 import { UploadProgressView } from './UploadViews'
 import { isBusyPhase, matchJobUpload, pendingFromJob } from './uploadSession'
 
@@ -71,10 +71,12 @@ export function JobUploadPanel({
 
   /** A file picked for this tab's own paused upload (the page was reloaded, so the file was lost). */
   const resumeWith = (f: File) => {
-    if (pending && !fileMatchesPending(pending, f)) {
+    const match = pending ? pendingFileMatch(pending, f) : 'same'
+    if (pending && match === 'no') {
       setError(`That isn't the same file. Choose ${pending.filename} (${formatBytes(pending.size)}).`)
       return
     }
+    if (match === 'date' && !window.confirm(DATE_MISMATCH_QUESTION)) return
     setError(null)
     currentUpload.resume(f)
   }

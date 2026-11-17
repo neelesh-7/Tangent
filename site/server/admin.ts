@@ -539,13 +539,20 @@ export function createAdminRouter(opts: AdminOptions): Router {
         log: [to === 'approved' ? 'approved for publishing' : 'rejected'],
       })
       if (!updated) return sendError(res, 409, 'invalid_state')
+      if (to === 'rejected') {
+        // a recording the worker hasn't taken (still queued, or failed before its download) isn't wanted now
+        const upload = db.findUploadForJob(job.id)
+        if (upload && upload.status === 'complete' && db.setUploadStatus(upload.id, 'deleted', now(), { from: ['complete'] })) {
+          await rm(rawFilePath(uploadDir, upload), { force: true })
+        }
+      }
       logInfo(`[tangent] job ${job.id}: ${to}`)
       res.json({ ok: true, job: await toJobJson(db, uploadDir, updated, { log: true }) })
     }
   }
 
   router.post('/jobs/:id/approve', smallJson, decide('approved', ['ready_for_review']))
-  router.post('/jobs/:id/reject', smallJson, decide('rejected', ['ready_for_review', 'failed']))
+  router.post('/jobs/:id/reject', smallJson, decide('rejected', ['queued', 'ready_for_review', 'failed']))
 
   return router
 }

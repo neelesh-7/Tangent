@@ -9,6 +9,7 @@ import {
   fileExtension,
   fileMatchesPending,
   isAllowedVideo,
+  pendingFileMatch,
   isRetryable,
   missingChunks,
   parsePending,
@@ -189,7 +190,11 @@ describe('resume after a reload', () => {
     expect(fileMatchesPending(pending, same)).toBe(true)
     expect(fileMatchesPending(pending, { ...same, size: 1 })).toBe(false)
     expect(fileMatchesPending(pending, { ...same, name: 'other.MOV' })).toBe(false)
-    expect(fileMatchesPending(pending, { ...same, lastModified: 1 })).toBe(false)
-    expect(fileMatchesPending({ ...pending, lastModified: 0 }, { ...same, lastModified: 1 })).toBe(true)
+    // another date alone (a phone's picker can hand over a fresh copy): allowed, after a question
+    expect(fileMatchesPending(pending, { ...same, lastModified: 1 })).toBe(true)
+    expect(pendingFileMatch(pending, { ...same, lastModified: 1 })).toBe('date')
+    expect(pendingFileMatch(pending, same)).toBe('same')
+    expect(pendingFileMatch(pending, { ...same, name: 'other.MOV', lastModified: 1 })).toBe('no')
+    expect(pendingFileMatch({ ...pending, lastModified: 0 }, { ...same, lastModified: 1 })).toBe('same')
   })
 })

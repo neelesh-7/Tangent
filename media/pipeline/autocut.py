@@ -336,7 +336,7 @@ def autocut(clip: str, media_id: str, title: str, work: Path = WORK) -> tuple[di
     poster_t = round(final - 6.0, 1) if final > 12 else round(final / 2, 1)
     decisions.append({'kind': 'poster', 'from': None, 'to': None, 'finalT': poster_t, 'reason':
         f'Poster frame at {poster_t:.1f} s of the final video, near the end when the board is fullest. '
-        'Change poster_t in the EDL if he blocks the board there.'})
+        'Change poster_t in the EDL if the teacher blocks the board there.'})
     edl = {
         'id': media_id,
         'title': title,
