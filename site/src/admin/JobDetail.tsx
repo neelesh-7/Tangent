@@ -1,0 +1,386 @@
+/**
+ * One job: where it stands, the recording's upload while it is unfinished (JobUploadPanel), the
+ * preview with its transcript, the board examples and their SymPy
+ * results, the autocut decisions, the chapters and callouts, the log, and Approve / Reject.
+ * Refreshes every 10 s; the forms keep their own drafts, so a refresh never loses typing.
+ */
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { buttonClass, cx, inputClass } from '../components/progress/styles'
+import { Spinner } from '../components/ui/Icon'
+import { ApiError } from '../lib/api'
+import { adminApi, errorText, jobMediaUrl } from './adminApi'
+import { AnswersForm } from './AnswersForm'
+import { formatTime } from './edit'
+import { ExtrasEditor } from './ExtrasEditor'
+import { JobUploadPanel } from './JobUploadPanel'
+import { usePolling, useNow } from './hooks'
+import { absoluteTime, canApprove, canEditInputs, canReject, formatBytes, isFinal, isWorking, relativeTime } from './jobs'
+import { Notice, Panel, StatusBadge } from './parts'
+import { autocutDecisions, jobChecks, reportFacts } from './report'
+import { TranscriptPanel } from './TranscriptPanel'
+import type { Extras, Job, Pair } from './types'
+
+export const JOB_POLL_MS = 10_000
+
+export function JobDetail({ id, onAuthLost }: { id: string; onAuthLost: () => void }) {
+  const [job, setJob] = useState<Job | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [missing, setMissing] = useState(false)
+  const inFlight = useRef(false)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const [duration, setDuration] = useState<number | undefined>(undefined)
+  const now = useNow()
+
+  const load = useCallback(async () => {
+    if (inFlight.current) return
+    inFlight.current = true
+    try {
+      setJob(await adminApi.job(id))
+      setError(null)
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) return onAuthLost()
+      if (err instanceof ApiError && err.status === 404) setMissing(true)
+      else setError(errorText(err))
+    } finally {
+      inFlight.current = false
+    }
+  }, [id, onAuthLost])
+
+  usePolling(() => void load(), JOB_POLL_MS, !missing)
+  const refresh = useCallback(() => void load(), [load])
+
+  /** Runs an admin write; a 401 signs out, anything else becomes the thrown message. */
+  const write = useCallback(
+    async (fn: () => Promise<void>) => {
+      try {
+        await fn()
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) onAuthLost()
+        throw new Error(errorText(err), { cause: err })
+      } finally {
+        // success or a 409 (the job moved on): either way show the server's current state
+        void load()
+      }
+    },
+    [load, onAuthLost],
+  )
+
+  const getTime = useCallback(() => videoRef.current?.currentTime ?? null, [])
+  const seek = useCallback((t: number) => {
+    const v = videoRef.current
+    if (!v) return
+    v.currentTime = t
+    v.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    void v.play().catch(() => {})
+  }, [])
+
+  if (missing)
+    return (
+      <Panel title="Job not found">
+        <p className="text-sm text-muted">
+          There is no job with this id. <a href="#/jobs" className="font-semibold text-brand-ink hover:underline">Back to the jobs</a>
+        </p>
+      </Panel>
+    )
+  if (!job)
+    return error ? (
+      <Notice tone="error">{error}</Notice>
+    ) : (
+      <div className="flex items-center gap-2 text-sm text-muted">
+        <Spinner /> Loading the job…
+      </div>
+    )
+
+  const has = (name: string) => job.outputs.includes(name)
+  const editable = canEditInputs(job.status)
+  const decisions = autocutDecisions(job.report)
+  const checks = jobChecks(job.report)
+  const quiet = isWorking(job.status) && job.heartbeatAt !== null ? now - job.heartbeatAt : 0
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <a href="#/jobs" className="text-sm font-semibold text-brand-ink hover:underline">
+          ← All jobs
+        </a>
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <h1 className="font-display text-2xl font-semibold">{job.title || job.slug || 'Untitled'}</h1>
+          <StatusBadge status={job.status} />
+        </div>
+        <p className="mt-1 font-mono text-xs text-faint">
+          {job.lessonId ?? `${job.unitId}.${job.slug}`} · job {job.id}
+        </p>
+      </div>
+
+      {error ? <Notice tone="warning">Couldn't refresh: {error}</Notice> : null}
+      {quiet > 10 * 60_000 ? (
+        <Notice tone="warning">
+          No word from the worker for {Math.round(quiet / 60_000)} min. After 30 min the server puts the job back in the queue.
+        </Notice>
+      ) : null}
+
+      {job.status === 'uploading' && job.upload ? <JobUploadPanel job={job} upload={job.upload} onChanged={refresh} onAuthLost={onAuthLost} /> : null}
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Panel title="Status">
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
+            <Row term="Step">{job.step || '-'}</Row>
+            <Row term="Updated">
+              <span title={absoluteTime(job.updatedAt)}>{relativeTime(job.updatedAt, now)}</span>
+            </Row>
+            <Row term="Heartbeat">
+              <span title={absoluteTime(job.heartbeatAt)}>{relativeTime(job.heartbeatAt, now)}</span>
+            </Row>
+            <Row term="Created">{absoluteTime(job.createdAt)}</Row>
+            {job.upload ? (
+              <Row term="Recording">
+                {job.upload.filename || 'unnamed'} · {formatBytes(job.upload.size)} · {job.upload.receivedCount} of {job.upload.chunks} chunks
+                {job.upload.sha256 ? <span className="block font-mono text-xs text-faint">sha256 {job.upload.sha256.slice(0, 16)}…</span> : null}
+              </Row>
+            ) : null}
+            <Row term="Summary">{job.summary || '-'}</Row>
+            {job.note ? <Row term="Review note">{job.note}</Row> : null}
+          </dl>
+          <ResultView result={job.result} />
+        </Panel>
+
+        <Panel title="Review">
+          <ReviewActions job={job} write={write} />
+        </Panel>
+      </div>
+
+      <Panel title="Preview">
+        {has('preview.mp4') ? (
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <div className="space-y-2">
+              <video
+                ref={videoRef}
+                className="aspect-video w-full rounded-xl bg-black"
+                controls
+                preload="metadata"
+                playsInline
+                poster={has('poster.jpg') ? jobMediaUrl(job.id, 'poster') : undefined}
+                onLoadedMetadata={(e) => setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : undefined)}
+              >
+                <source src={jobMediaUrl(job.id, 'preview')} type="video/mp4" />
+                {has('captions.vtt') ? <track kind="captions" src={jobMediaUrl(job.id, 'captions')} srcLang="en" label="English" default /> : null}
+              </video>
+              <p className="text-xs text-muted">
+                The 720p file that will be published{duration ? `, ${formatTime(Math.round(duration))} long` : ''}. Its clock is the final-video time used by
+                chapters and callouts.
+              </p>
+            </div>
+            <div>
+              <h3 className="mb-2 text-sm font-semibold text-ink">Transcript</h3>
+              {has('captions.vtt') ? <TranscriptPanel jobId={job.id} videoRef={videoRef} seek={seek} /> : <p className="text-sm text-muted">No captions yet.</p>}
+            </div>
+          </div>
+        ) : (
+          <p className="text-sm text-muted">No preview yet. The worker uploads it when processing finishes.</p>
+        )}
+      </Panel>
+
+      <Panel title="Board examples">
+        <AnswersForm initial={job.answers} editable={editable} checks={checks} onSave={(pairs: Pair[]) => write(() => adminApi.saveAnswers(job.id, pairs))} />
+      </Panel>
+
+      <Panel title="Autocut decisions">
+        {decisions === null ? (
+          <p className="text-sm text-muted">No autocut report yet.</p>
+        ) : decisions.length === 0 ? (
+          <p className="text-sm text-muted">Autocut made no cuts.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-line text-xs uppercase tracking-wide text-faint">
+                  <th scope="col" className="py-1.5 pr-3 font-semibold">
+                    Decision
+                  </th>
+                  <th scope="col" className="px-3 py-1.5 font-semibold">
+                    Source time
+                  </th>
+                  <th scope="col" className="px-3 py-1.5 font-semibold">
+                    Reason
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {decisions.map((d, i) => (
+                  <tr key={i} className="border-b border-line align-top last:border-b-0">
+                    <td className="py-2 pr-3 font-semibold">
+                      {d.action}
+                      {d.speed && d.speed !== 1 ? <span className="block text-xs font-normal text-muted">{d.speed}× speed</span> : null}
+                    </td>
+                    <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
+                      {d.clip ? <span className="block text-faint">{d.clip}</span> : null}
+                      {d.start !== null ? formatTime(d.start) : '?'} to {d.end !== null ? formatTime(d.end) : '?'}
+                    </td>
+                    <td className="px-3 py-2 text-muted">{d.reason || '-'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <ReportFacts report={job.report} />
+      </Panel>
+
+      <Panel title="Chapters and callouts">
+        <ExtrasEditor
+          initial={job.extras}
+          editable={editable}
+          durationSec={duration}
+          getTime={getTime}
+          seek={seek}
+          onSave={(extras: Extras) => write(() => adminApi.saveExtras(job.id, extras))}
+        />
+      </Panel>
+
+      <Panel title="Log">
+        <LogTail lines={job.log ?? []} />
+      </Panel>
+    </div>
+  )
+}
+
+function Row({ term, children }: { term: string; children: ReactNode }) {
+  return (
+    <>
+      <dt className="text-muted">{term}</dt>
+      <dd className="min-w-0 text-ink [overflow-wrap:anywhere]">{children}</dd>
+    </>
+  )
+}
+
+function ResultView({ result }: { result: Record<string, unknown> | null }) {
+  if (!result) return null
+  const url = [result.url, result.lessonUrl].find((v): v is string => typeof v === 'string' && /^https:\/\//.test(v))
+  return (
+    <div className="mt-4 space-y-2 border-t border-line pt-3 text-sm">
+      {result.dryRun === true ? <p className="font-semibold text-warning">Dry run: nothing was published.</p> : null}
+      {url ? (
+        <p>
+          Lesson:{' '}
+          <a href={url} target="_blank" rel="noreferrer" className="font-semibold text-brand-ink hover:underline">
+            {url}
+          </a>
+        </p>
+      ) : null}
+      <details>
+        <summary className="cursor-pointer text-xs font-semibold text-muted">Worker result</summary>
+        <pre className="mt-2 max-h-64 overflow-auto rounded-lg bg-surface-2 p-2 font-mono text-xs">{JSON.stringify(result, null, 2)}</pre>
+      </details>
+    </div>
+  )
+}
+
+function ReportFacts({ report }: { report: Record<string, unknown> | null }) {
+  if (!report) return null
+  const facts = reportFacts(report)
+  return (
+    <details className="mt-4 border-t border-line pt-3">
+      <summary className="cursor-pointer text-xs font-semibold text-muted">Full report.json</summary>
+      {facts.length > 0 ? (
+        <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
+          {facts.map(([k, v]) => (
+            <Row key={k} term={k}>
+              <span className="font-mono">{v}</span>
+            </Row>
+          ))}
+        </dl>
+      ) : null}
+      <pre className="mt-2 max-h-96 overflow-auto rounded-lg bg-surface-2 p-2 font-mono text-xs">{JSON.stringify(report, null, 2)}</pre>
+    </details>
+  )
+}
+
+function LogTail({ lines }: { lines: string[] }) {
+  const ref = useRef<HTMLPreElement>(null)
+  const last = lines.length > 0 ? lines[lines.length - 1] : ''
+  useEffect(() => {
+    const el = ref.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [lines.length, last])
+  if (lines.length === 0) return <p className="text-sm text-muted">Nothing logged yet.</p>
+  return (
+    <pre ref={ref} className="max-h-96 overflow-auto rounded-lg bg-surface-2 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+      {lines.join('\n')}
+    </pre>
+  )
+}
+
+function ReviewActions({ job, write }: { job: Job; write: (fn: () => Promise<void>) => Promise<void> }) {
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState<'approve' | 'reject' | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const approve = canApprove(job.status)
+  const reject = canReject(job.status)
+
+  const act = async (kind: 'approve' | 'reject') => {
+    const question =
+      kind === 'approve'
+        ? `Approve "${job.title}"? The worker then builds the lesson and publishes it.`
+        : `Reject "${job.title}"? The job stops here; upload the recording again to retry.`
+    if (!window.confirm(question)) return
+    setBusy(kind)
+    setError(null)
+    try {
+      await write(() => (kind === 'approve' ? adminApi.approve(job.id, note) : adminApi.reject(job.id, note)))
+      setNote('')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'That failed.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  if (!approve && !reject) {
+    const text = isFinal(job.status)
+      ? job.status === 'published'
+        ? 'Published.'
+        : 'Rejected.'
+      : job.status === 'approved' || job.status === 'publishing'
+        ? 'Approved. The worker is building and publishing the lesson.'
+        : job.status === 'uploading'
+          ? 'The recording is still uploading. Approve and Reject open once the worker has processed it; to stop now, cancel the upload above.'
+          : 'Approve and Reject open once the worker has finished processing (status Ready for review).'
+    return <p className="text-sm text-muted">{text}</p>
+  }
+
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-muted">
+        {approve
+          ? 'Watch the preview, check the SymPy results and the cuts, then approve to publish, or reject.'
+          : "The pipeline failed. Read the log, then reject the job and upload the recording again if it can't be fixed."}
+      </p>
+      <div>
+        <label htmlFor={`note-${job.id}`} className="mb-1 block text-xs font-semibold text-muted">
+          Note (optional)
+        </label>
+        <textarea
+          id={`note-${job.id}`}
+          className={cx(inputClass, 'min-h-16 py-2 text-sm')}
+          rows={2}
+          maxLength={1000}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </div>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      <div className="flex flex-wrap gap-2">
+        {approve ? (
+          <button type="button" className={buttonClass('primary')} disabled={busy !== null} onClick={() => void act('approve')}>
+            {busy === 'approve' ? 'Approving…' : 'Approve'}
+          </button>
+        ) : null}
+        {reject ? (
+          <button type="button" className={buttonClass('danger-outline')} disabled={busy !== null} onClick={() => void act('reject')}>
+            {busy === 'reject' ? 'Rejecting…' : 'Reject'}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,277 @@
+/**
+ * Chapters and correction callouts for the published lesson, in final-video seconds (the preview
+ * is the final video, so its clock is the one to use). "Now" copies the preview's current time.
+ */
+import { useId, useMemo, useState, type ReactNode } from 'react'
+import { buttonClass, cx, inputClass } from '../components/progress/styles'
+import { CALLOUT_TEXT_MAX, CHAPTER_TITLE_MAX, draftFromExtras, extrasFromDraft, formatTime, parseTime, sameExtras, type ExtrasDraft } from './edit'
+import { ErrorList, Notice } from './parts'
+import type { CalloutKind, Extras } from './types'
+
+const small = cx(inputClass, 'min-h-10 px-2.5 text-sm')
+
+export function ExtrasEditor({
+  initial,
+  editable,
+  durationSec,
+  getTime,
+  seek,
+  onSave,
+}: {
+  initial: Extras
+  editable: boolean
+  /** the preview's length, once known */
+  durationSec: number | undefined
+  /** the preview's current time, or null without a preview */
+  getTime: () => number | null
+  seek: (t: number) => void
+  onSave: (extras: Extras) => Promise<void>
+}) {
+  const id = useId()
+  const [saved, setSaved] = useState<Extras>(initial)
+  const [draft, setDraft] = useState<ExtrasDraft>(() => draftFromExtras(initial))
+  const [errors, setErrors] = useState<string[]>([])
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+
+  const parsed = useMemo(() => extrasFromDraft(draft, durationSec), [draft, durationSec])
+  const dirty = parsed.extras === null || !sameExtras(parsed.extras, saved)
+
+  const nowText = () => {
+    const t = getTime()
+    return t === null ? null : formatTime(Math.round(t * 10) / 10)
+  }
+
+  const setChapter = (i: number, patch: Partial<ExtrasDraft['chapters'][number]>) => {
+    setDraft((d) => ({ ...d, chapters: d.chapters.map((c, k) => (k === i ? { ...c, ...patch } : c)) }))
+    setMessage(null)
+  }
+  const setCallout = (i: number, patch: Partial<ExtrasDraft['callouts'][number]>) => {
+    setDraft((d) => ({ ...d, callouts: d.callouts.map((c, k) => (k === i ? { ...c, ...patch } : c)) }))
+    setMessage(null)
+  }
+
+  const save = async () => {
+    const result = extrasFromDraft(draft, durationSec)
+    if (result.extras === null) {
+      setErrors(result.errors)
+      return
+    }
+    setErrors([])
+    setBusy(true)
+    try {
+      await onSave(result.extras)
+      setSaved(result.extras)
+      setDraft(draftFromExtras(result.extras))
+      setMessage('Saved.')
+    } catch (err) {
+      setErrors([err instanceof Error ? err.message : 'Saving failed.'])
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const goButton = (value: string) => {
+    const t = parseTime(value)
+    return t === null ? null : (
+      <button type="button" className="text-xs font-semibold text-brand-ink hover:underline" onClick={() => seek(t)}>
+        Play from {formatTime(t)}
+      </button>
+    )
+  }
+
+  return (
+    <div className="space-y-5">
+      <p className="text-sm text-muted">
+        Times are in the final video (the preview): type <code className="font-mono">1:23</code> or <code className="font-mono">83</code>, or press Now while
+        the preview is paused at the right moment.
+      </p>
+      {!editable ? <Notice>This job is past review, so its chapters and callouts can't change.</Notice> : null}
+
+      <fieldset disabled={!editable || busy} className="space-y-2">
+        <legend className="mb-2 text-sm font-semibold text-ink">Chapters</legend>
+        {draft.chapters.length === 0 ? <p className="text-sm text-faint">No chapters yet.</p> : null}
+        {draft.chapters.map((c, i) => (
+          <div key={i} className="flex flex-wrap items-end gap-2 rounded-xl border border-line p-2.5">
+            <TimeInput id={`${id}-ch-${i}-t`} label="Starts" value={c.t} onChange={(v) => setChapter(i, { t: v })} nowText={editable ? nowText : null} />
+            <div className="min-w-48 flex-1">
+              <label htmlFor={`${id}-ch-${i}-title`} className="mb-1 block text-xs font-semibold text-muted">
+                Title
+              </label>
+              <input
+                id={`${id}-ch-${i}-title`}
+                className={small}
+                value={c.title}
+                maxLength={CHAPTER_TITLE_MAX}
+                onChange={(e) => setChapter(i, { title: e.target.value })}
+              />
+            </div>
+            <div className="flex items-center gap-3 pb-2">
+              {goButton(c.t)}
+              {editable ? (
+                <button
+                  type="button"
+                  className="text-xs font-semibold text-danger hover:underline"
+                  onClick={() => setDraft((d) => ({ ...d, chapters: d.chapters.filter((_, k) => k !== i) }))}
+                >
+                  Remove
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ))}
+        {editable ? (
+          <button
+            type="button"
+            className={buttonClass('secondary', 'sm')}
+            onClick={() => setDraft((d) => ({ ...d, chapters: [...d.chapters, { t: nowText() ?? (d.chapters.length === 0 ? '0:00' : ''), title: '' }] }))}
+          >
+            Add chapter
+          </button>
+        ) : null}
+      </fieldset>
+
+      <fieldset disabled={!editable || busy} className="space-y-2">
+        <legend className="mb-2 text-sm font-semibold text-ink">Callouts</legend>
+        <p className="text-xs text-muted">
+          A correction shows over the video when the board or the narration has a slip; a key step typesets a line that is hard to read. Markdown with
+          $latex$, one or two short lines.
+        </p>
+        {draft.callouts.length === 0 ? <p className="text-sm text-faint">No callouts yet.</p> : null}
+        {draft.callouts.map((c, i) => (
+          <div key={i} className="space-y-2 rounded-xl border border-line p-2.5">
+            <div className="flex flex-wrap items-end gap-2">
+              <TimeInput id={`${id}-co-${i}-t`} label="From" value={c.t} onChange={(v) => setCallout(i, { t: v })} nowText={editable ? nowText : null} />
+              <TimeInput
+                id={`${id}-co-${i}-until`}
+                label="Until"
+                value={c.until}
+                onChange={(v) => setCallout(i, { until: v })}
+                nowText={editable ? nowText : null}
+              />
+              <div>
+                <label htmlFor={`${id}-co-${i}-kind`} className="mb-1 block text-xs font-semibold text-muted">
+                  Kind
+                </label>
+                <select
+                  id={`${id}-co-${i}-kind`}
+                  className={small}
+                  value={c.kind}
+                  onChange={(e) => setCallout(i, { kind: e.target.value as CalloutKind })}
+                >
+                  <option value="correction">Correction</option>
+                  <option value="key-step">Key step</option>
+                </select>
+              </div>
+              <div className="flex items-center gap-3 pb-2">
+                {goButton(c.t)}
+                {editable ? (
+                  <button
+                    type="button"
+                    className="text-xs font-semibold text-danger hover:underline"
+                    onClick={() => setDraft((d) => ({ ...d, callouts: d.callouts.filter((_, k) => k !== i) }))}
+                  >
+                    Remove
+                  </button>
+                ) : null}
+              </div>
+            </div>
+            <div>
+              <label htmlFor={`${id}-co-${i}-text`} className="mb-1 block text-xs font-semibold text-muted">
+                Text
+              </label>
+              <textarea
+                id={`${id}-co-${i}-text`}
+                className={cx(small, 'min-h-16 py-2')}
+                rows={2}
+                value={c.text}
+                maxLength={CALLOUT_TEXT_MAX}
+                onChange={(e) => setCallout(i, { text: e.target.value })}
+              />
+            </div>
+          </div>
+        ))}
+        {editable ? (
+          <button
+            type="button"
+            className={buttonClass('secondary', 'sm')}
+            onClick={() =>
+              setDraft((d) => {
+                const now = getTime()
+                const t = now === null ? '' : formatTime(Math.round(now * 10) / 10)
+                const until = now === null ? '' : formatTime(Math.round((now + 6) * 10) / 10)
+                return { ...d, callouts: [...d.callouts, { t, until, kind: 'correction', text: '' }] }
+              })
+            }
+          >
+            Add callout
+          </button>
+        ) : null}
+      </fieldset>
+
+      <ErrorList errors={errors} />
+      {message && !dirty ? <Notice tone="success">{message}</Notice> : null}
+      {editable ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={buttonClass('primary', 'sm')} disabled={busy || !dirty} onClick={() => void save()}>
+            {busy ? 'Saving…' : 'Save chapters and callouts'}
+          </button>
+          {dirty ? <span className="text-xs text-warning">Unsaved changes</span> : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function TimeInput({
+  id,
+  label,
+  value,
+  onChange,
+  nowText,
+}: {
+  id: string
+  label: string
+  value: string
+  onChange: (v: string) => void
+  /** reads the preview's time for "Now"; null hides the button */
+  nowText: (() => string | null) | null
+}) {
+  const bad = value.trim() !== '' && parseTime(value) === null
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1 block text-xs font-semibold text-muted">
+        {label}
+      </label>
+      <div className="flex items-center gap-1">
+        <input
+          id={id}
+          className={cx(small, 'max-w-28 font-mono')}
+          value={value}
+          inputMode="decimal"
+          placeholder="0:00"
+          aria-invalid={bad || undefined}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        {nowText ? (
+          <NowButton
+            onClick={() => {
+              const t = nowText()
+              if (t !== null) onChange(t)
+            }}
+          >
+            Now
+          </NowButton>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+function NowButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" className={buttonClass('ghost', 'sm', 'px-2 text-xs')} onClick={onClick} title="Use the preview's current time">
+      {children}
+    </button>
+  )
+}

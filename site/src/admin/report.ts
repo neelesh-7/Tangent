@@ -1,0 +1,133 @@
+/**
+ * Reading a job's report.json (written by the worker) for the review screen: the SymPy results of
+ * the board examples (check_answers.py --job) and the autocut decisions. The report is the
+ * pipeline's own file, so both readers are tolerant: they look in the likely places, accept a
+ * few spellings of each field and return null when there is nothing to show. Pure, unit-tested.
+ */
+import { isRecord } from './jobs'
+
+export interface PairCheck {
+  index: number
+  label: string
+  ok: boolean
+  /** SymPy's value of what the board should say */
+  expected: string | null
+  /** the board answer as SymPy read it */
+  answer: string | null
+  how: string | null
+  message: string | null
+}
+
+export interface JobChecks {
+  checks: PairCheck[]
+  passed: number
+  failed: number
+  /** check_answers.py could not run the pairs (bad input or a crash) */
+  error: string | null
+}
+
+const text = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : typeof v === 'number' ? String(v) : null)
+
+/** The `job` block of a check_answers.py report, wherever the worker put it. */
+function findJobBlock(report: Record<string, unknown>): Record<string, unknown> | null {
+  const candidates = [report.answers, report.checkAnswers, report.check_answers, report.sympy, report.checks, report]
+  for (const c of candidates) {
+    if (!isRecord(c)) continue
+    if (isRecord(c.job) && (Array.isArray(c.job.results) || typeof c.job.error === 'string')) return c.job
+    if (c !== report && (Array.isArray(c.results) || typeof c.error === 'string')) return c
+  }
+  return null
+}
+
+/** SymPy results for the board examples, or null when the report has none. */
+export function jobChecks(report: Record<string, unknown> | null): JobChecks | null {
+  if (!report) return null
+  const block = findJobBlock(report)
+  if (!block) return null
+  const checks: PairCheck[] = []
+  if (Array.isArray(block.results)) {
+    block.results.forEach((r, i) => {
+      if (!isRecord(r)) return
+      checks.push({
+        index: typeof r.index === 'number' ? r.index : i,
+        label: text(r.label) ?? `#${i + 1}`,
+        ok: r.ok === true,
+        expected: text(r.expected),
+        answer: text(r.answer),
+        how: text(r.how),
+        message: text(r.message),
+      })
+    })
+  }
+  const passed = checks.filter((c) => c.ok).length
+  return { checks, passed, failed: checks.length - passed, error: text(block.error) }
+}
+
+export interface CutDecision {
+  /** "trim", "speed", "drop", "keep", … as the pipeline names it */
+  action: string
+  clip: string | null
+  /** source seconds */
+  start: number | null
+  end: number | null
+  speed: number | null
+  reason: string
+}
+
+const firstNumber = (r: Record<string, unknown>, keys: readonly string[]): number | null => {
+  for (const k of keys) {
+    const v = r[k]
+    if (typeof v === 'number' && Number.isFinite(v)) return v
+  }
+  return null
+}
+
+const firstText = (r: Record<string, unknown>, keys: readonly string[]): string | null => {
+  for (const k of keys) {
+    const v = text(r[k])
+    if (v !== null) return v
+  }
+  return null
+}
+
+/** The autocut decisions (each with its reason), or null when the report has none. */
+export function autocutDecisions(report: Record<string, unknown> | null): CutDecision[] | null {
+  if (!report) return null
+  const autocut = report.autocut
+  const list = isRecord(autocut)
+    ? (autocut.decisions ?? autocut.cuts ?? autocut.items)
+    : Array.isArray(autocut)
+      ? autocut
+      : report.decisions
+  if (!Array.isArray(list)) return null
+  const out: CutDecision[] = []
+  for (const d of list) {
+    if (!isRecord(d)) continue
+    out.push({
+      action: firstText(d, ['action', 'kind', 'type', 'decision']) ?? 'cut',
+      clip: firstText(d, ['clip', 'source']),
+      start: firstNumber(d, ['in', 'start', 'from', 't']),
+      end: firstNumber(d, ['out', 'end', 'to', 'until']),
+      speed: firstNumber(d, ['speed']),
+      reason: firstText(d, ['reason', 'note', 'why']) ?? '',
+    })
+  }
+  return out
+}
+
+/** Short facts worth a glance (top-level numbers, strings and booleans of the report, and of report.autocut). */
+export function reportFacts(report: Record<string, unknown> | null): [string, string][] {
+  if (!report) return []
+  const out: [string, string][] = []
+  const add = (prefix: string, obj: Record<string, unknown>) => {
+    for (const [k, v] of Object.entries(obj)) {
+      if (typeof v === 'number' || typeof v === 'boolean' || (typeof v === 'string' && v.length <= 120)) out.push([prefix + k, String(v)])
+    }
+  }
+  add('', report)
+  for (const key of ['autocut', 'verify', 'render']) {
+    const sub = report[key]
+    if (isRecord(sub)) add(`${key}.`, sub)
+  }
+  return out.slice(0, 40)
+}
