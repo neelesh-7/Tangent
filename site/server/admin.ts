@@ -112,16 +112,27 @@ export function adminListWarnings(db: Db, listedAt: ReadonlyMap<string, number>)
   if (missing > 0) {
     out.push(
       `[tangent] ADMIN_USERNAMES lists ${plural(missing, 'name', 'names')} with no account. An account signed up under a listed name ` +
-        'gets no admin rights: take the name off the list and restart, sign up, then list it again and restart (server/README.md, "Who gets in")',
+        'later gets no admin rights until the person confirms they made it and scripts/admin-relist.ts <name> is run, then a restart ' +
+        '(server/README.md, "Who gets in")',
     )
   }
   if (late > 0) {
     out.push(
       `[tangent] ADMIN_USERNAMES lists ${plural(late, 'name', 'names')} whose account was made after the name was listed, so it has no ` +
-        'admin rights. If you can sign in to that account, take the name off the list and restart, then list it again and restart',
+        'admin rights. Once the person confirms they made it, run scripts/admin-relist.ts <name> and restart (server/README.md, "Who gets in")',
     )
   }
   return out
+}
+
+/**
+ * scripts/admin-relist.ts: forget when `name` was first listed, so the next start lists it afresh and an
+ * account made after the old listing becomes an admin. Only for a name that has an account; the caller
+ * must have checked that the account belongs to that person.
+ */
+export function relistAdminName(db: Db, name: string): 'relisted' | 'not_listed' | 'no_account' {
+  if (!db.findUserByUsername(name)) return 'no_account'
+  return db.forgetAdminName(name) ? 'relisted' : 'not_listed'
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)

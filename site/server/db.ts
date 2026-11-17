@@ -234,6 +234,8 @@ export interface Db {
    * for every listed name. An account made at or after that time is never an admin (admin.ts).
    */
   syncAdminNames(names: readonly string[], now: number): Map<string, number>
+  /** Forgets when `name` was first listed (scripts/admin-relist.ts); true when there was a row. */
+  forgetAdminName(name: string): boolean
   close(): void
 }
 
@@ -732,6 +734,9 @@ export function openDb(path: string): Db {
         throw err
       }
       return out
+    },
+    forgetAdminName(name) {
+      return Number(q.deleteAdminName.run(name.trim().toLowerCase()).changes) > 0
     },
     close() {
       if (db.isOpen) db.close()

@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { openDb } from './db.ts'
 import { REQUEST_TIMEOUT_MS, applyServerTimeouts, createApp, type CreateAppOptions, type TangentApp } from './index.ts'
-import { ANSWERS_MAX, cleanAnswerPair, cleanExtras, cleanFilename, uploadExtension } from './admin.ts'
+import { ANSWERS_MAX, cleanAnswerPair, cleanExtras, cleanFilename, relistAdminName, uploadExtension } from './admin.ts'
 import {
   BodyTooLargeError,
   DISK_HEADROOM_BYTES,
@@ -229,6 +229,25 @@ async function getJob(h: Harness, cookie: string, id: string): Promise<JobJson> 
   return (await res.json()) as JobJson
 }
 
+function uploadStatus(h: Harness, uploadId: string): string | undefined {
+  const db = new DatabaseSync(h.dbPath)
+  try {
+    const row = db.prepare('SELECT status FROM uploads WHERE id = ?').get(uploadId)
+    return row ? String(row.status) : undefined
+  } finally {
+    db.close()
+  }
+}
+
+function setUploadStatus(h: Harness, uploadId: string, status: string): void {
+  const db = new DatabaseSync(h.dbPath)
+  try {
+    db.prepare('UPDATE uploads SET status = ? WHERE id = ?').run(status, uploadId)
+  } finally {
+    db.close()
+  }
+}
+
 function setJobColumns(h: Harness, id: string, values: Record<string, string | number>): void {
   const db = new DatabaseSync(h.dbPath)
   try {
@@ -414,6 +433,34 @@ describe('admin access', () => {
       expect(await me.json()).toEqual({ username: 'TEACHER', admin: true })
     } finally {
       await stop(relisted)
+    }
+  })
+
+  it('relists a name whose account came after the listing (scripts/admin-relist.ts), and only for an existing account', async () => {
+    const first = await start({}, { accounts: ['owner'] })
+    let late = ''
+    try {
+      late = await signup(first, 'Teacher')
+      expect((await call(first, '/api/admin/me', { cookie: late })).status).toBe(403)
+    } finally {
+      await stop(first)
+    }
+    const db = openDb(first.dbPath)
+    try {
+      expect(relistAdminName(db, 'nobody-here')).toBe('no_account')
+      expect(relistAdminName(db, 'TEACHER')).toBe('relisted')
+      expect(relistAdminName(db, 'teacher')).toBe('not_listed')
+    } finally {
+      db.close()
+    }
+    const again = await start({}, { dir: first.dir })
+    try {
+      const me = await call(again, '/api/admin/me', { cookie: late })
+      expect(me.status).toBe(200)
+      expect(await me.json()).toEqual({ username: 'Teacher', admin: true })
+      expect((await call(again, '/api/admin/me', { cookie: cookieOf(first, 'owner') })).status).toBe(200)
+    } finally {
+      await stop(again)
     }
   })
 
@@ -837,9 +884,10 @@ describe('chunks', () => {
 
 describe('jobs', () => {
   let jobId: string
+  let uploadId: string
 
   beforeAll(async () => {
-    jobId = (await uploadAll(h, teacher, 'job-edits', fakeVideo(130))).jobId
+    ;({ jobId, uploadId } = await uploadAll(h, teacher, 'job-edits', fakeVideo(130)))
   })
 
   it('lists jobs newest first without logs, and shows one with its log', async () => {
@@ -991,9 +1039,27 @@ describe('jobs', () => {
     setJobColumns(h, jobId, { status: 'failed' })
     const fix = await call(h, `/api/admin/jobs/${jobId}/extras`, { method: 'PUT', cookie: teacher, body: { chapters: [], callouts: [] } })
     expect(fix.status).toBe(200)
+    const raw = join(h.uploadDir, 'raw', `${uploadId}.mov`)
+    expect(existsSync(raw)).toBe(true)
+    expect(uploadStatus(h, uploadId)).toBe('complete')
     const rejected = await call(h, `/api/admin/jobs/${jobId}/reject`, { cookie: teacher, body: { note: 'Re-record the second half.' } })
     expect(rejected.status).toBe(200)
     expect(((await rejected.json()) as { job: JobJson }).job).toMatchObject({ status: 'rejected', note: 'Re-record the second half.' })
+    // it failed before the worker took the recording, so the reject deletes it
+    expect(existsSync(raw)).toBe(false)
+    expect(uploadStatus(h, uploadId)).toBe('deleted')
+  })
+
+  it('leaves a recording the worker already took alone when its job is rejected', async () => {
+    const up = await uploadAll(h, owner, 'reviewed-one', fakeVideo(90))
+    const raw = join(h.uploadDir, 'raw', `${up.uploadId}.mov`)
+    setUploadStatus(h, up.uploadId, 'downloaded')
+    setJobColumns(h, up.jobId, { status: 'ready_for_review' })
+    const res = await call(h, `/api/admin/jobs/${up.jobId}/reject`, { cookie: owner, body: {} })
+    expect(res.status).toBe(200)
+    expect(uploadStatus(h, up.uploadId)).toBe('downloaded')
+    // the hourly cleanup deletes a confirmed raw file, not the reject
+    expect(existsSync(raw)).toBe(true)
   })
 
   it('serves the preview, captions and poster with fixed types and Range support', async () => {

@@ -90,6 +90,11 @@ export interface UploadSession {
   forget(): void
   /** Clears the "Uploaded" state. */
   dismissDone(): void
+  /**
+   * The job was rejected on the server (the recording is gone): forgets this tab's saved upload for it
+   * and clears an "Uploaded" state that still names it.
+   */
+  jobClosed(jobId: string): void
 }
 
 export const isBusyPhase = (phase: UploadPhase): boolean => phase.kind === 'starting' || phase.kind === 'uploading' || phase.kind === 'finishing'
@@ -140,6 +145,7 @@ const nothingToCancel = (err: unknown): boolean =>
 
 const MESSAGES = {
   gone: 'The server no longer has this upload (it removes unfinished uploads 48 hours after their last chunk). Discard it and start again.',
+  closed: 'The server closed this upload (its job was rejected or cancelled, or it expired), so it cannot continue. Discard it here and start again.',
   signedOut: 'You were signed out, so the upload paused. Sign in again, then continue it.',
 } as const
 
@@ -195,13 +201,20 @@ export function createUploadSession(deps: UploadSessionDeps): UploadSession {
         const state = await deps.uploadState(p.uploadId)
         if (stale()) return
         if (state.status !== 'uploading' && state.status !== '') {
-          if (missingChunks(p.chunks, state.received).length === 0) {
+          const finished = state.status === 'complete' || state.status === 'downloaded'
+          if (finished && missingChunks(p.chunks, state.received).length === 0) {
             // already complete (a "complete" whose answer got lost): nothing left to send
             setPending(null, null)
             set({ phase: { kind: 'done', jobId: p.jobId, title: p.title } })
             return
           }
-          set({ phase: { kind: 'paused', message: `The server won't take more of this upload (status: ${state.status}). Discard it and start again.` } })
+          const closed = state.status === 'deleted' || state.status === 'expired'
+          set({
+            phase: {
+              kind: 'paused',
+              message: closed ? MESSAGES.closed : `The server won't take more of this upload (status: ${state.status}). Discard it and start again.`,
+            },
+          })
           return
         }
         received = state.received
@@ -336,6 +349,11 @@ export function createUploadSession(deps: UploadSessionDeps): UploadSession {
 
     dismissDone() {
       if (snap.phase.kind === 'done') set({ phase: { kind: 'idle' } })
+    },
+
+    jobClosed(jobId) {
+      if (snap.pending?.jobId === jobId) forget()
+      else if (snap.phase.kind === 'done' && snap.phase.jobId === jobId) set({ phase: { kind: 'idle' } })
     },
   }
 }

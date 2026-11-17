@@ -47,7 +47,7 @@ shorthand (which turns `changeOrigin` on, so every sign-up, sign-in, progress sa
 | `CSP_MEDIA_ORIGINS` | none | Space-separated origins added to the CSP's `media-src` and `img-src`, e.g. `https://media.example.com` when videos and posters come from a CDN. |
 | `CORS_ORIGINS` | none (CORS off) | Space- or comma-separated origins (exact `https://host[:port]`, no paths) that may call `/api` cross-origin with the session cookie, e.g. `https://stayonthetangent.ca` on the API host. Also the only foreign origins the CSRF guard accepts writes from. Never `*`; never applied to `/api/admin/*` or `/api/worker/*`. See "Cross-origin requests". |
 | `SERVE_SPA` | on | `0` (or `false`) makes this an API-only host: no `dist/` site (and no warning when it is missing), `X-Robots-Tag: noindex` on every response and a `robots.txt` that disallows everything. `/api` and `/media` work as usual. |
-| `ADMIN_USERNAMES` | none (admin off) | Comma-separated usernames allowed into the admin dashboard and `/api/admin/*` (spaces trimmed, compared lower-cased). **Order matters:** each person first signs up with that username and a long password (12 or more characters) and signs in to check the account is theirs; only then is the name added here and the service restarted. An account made after its name was listed never gets admin rights (sign-up is open to everyone on the API host). Unset: every admin route is a 404. On the VM it lives in `/etc/tangent/tangent.env`. See "Who gets in". |
+| `ADMIN_USERNAMES` | none (admin off) | Comma-separated usernames allowed into the admin dashboard and `/api/admin/*` (spaces trimmed, compared lower-cased). **Order matters:** each person first signs up with that username and a long password (16 or more characters) and signs in to check the account is theirs; only then is the name added here and the service restarted. An account made after its name was listed never gets admin rights (sign-up is open to everyone on the API host). Unset: every admin route is a 404. On the VM it lives in `/etc/tangent/tangent.env`. See "Who gets in". |
 | `WORKER_TOKEN` | none (worker off) | Shared secret the pipeline worker sends as `Authorization: Bearer <token>`. At least 32 characters (e.g. `openssl rand -base64 48`); unset or shorter (with a warning) makes every `/api/worker/*` route a 404. Only in `/etc/tangent/tangent.env` and the laptop's `TANGENT_WORKER_TOKEN`. |
 | `UPLOAD_DIR` | `site/data/uploads` | Raw recordings (`raw/<uuid><ext>`) and job outputs (`outputs/<jobId>/`). Created on the first upload. Relative paths resolve from `site/`. |
 | `UPLOAD_MAX_BYTES` | `2147483648` (2 GiB) | Largest recording accepted. The largest clip so far is 1,431,471,070 bytes. |
@@ -171,7 +171,7 @@ the job's state and checks every step; the pipeline itself runs on the laptop.
 ```
 uploading → queued → processing → ready_for_review → approved → publishing → published
 processing → failed, publishing → failed                      (the worker)
-ready_for_review or failed → rejected                          (an admin)
+queued, ready_for_review or failed → rejected                  (an admin)
 processing → queued, publishing → approved                     (the sweep: 30 minutes without a heartbeat)
 uploading → failed                                             (left unfinished for 48 hours)
 ```
@@ -189,7 +189,7 @@ Code: `admin.ts` (dashboard API and the `/admin` static files), `worker.ts` (wor
   job ends up on the live site.
 - **Adding an admin, in this order:**
   1. The person signs up on the learner site (its account menu creates the account on the API host) with the
-     username and a long password (12 or more characters; the sign-up form itself only asks for 6), then signs in
+     username and a long password (16 or more characters; the sign-up form itself only asks for 6), then signs in
      at `https://api.stayonthetangent.ca/admin/` to check the account is theirs (it answers "Not an admin
      account" for now).
   2. The owner adds the name to `ADMIN_USERNAMES` in `/etc/tangent/tangent.env` and restarts the service
@@ -198,11 +198,15 @@ Code: `admin.ts` (dashboard API and the `/admin` static files), `worker.ts` (wor
   and usernames can't be deleted, so anyone who guessed a listed name could take it first. To close that gap the
   server keeps, in the database (`admin_names`), the time each name was first listed, and an account made at or
   after that time gets 403 `forbidden`, across restarts too.
+- **A name listed before its account existed** (on the live VM: `teacher-admin`): once the person has signed up and
+  confirms they made that account (they sign in to it themselves; nobody else needs their password), run
+  `scripts/admin-relist.ts <name>` against the live database and restart. It forgets when the name was first
+  listed, so the restart lists it afresh and the account, now older than the listing, gets in. It does nothing
+  for a name with no account. The one-line command for the VM is in `ops/oracle-vm/README.md`. (Taking the name off
+  the list, restarting, adding it back and restarting again does the same.) If the person did not make that
+  account, someone else took the name: leave it off the list and pick another username.
 - **At startup** the server warns, with counts and never names, about listed names that have no account and about
-  listed names whose account was made after the name was listed. If such an account turns out to be yours (you can
-  sign in to it), take the name off the list, restart, add it back and restart again: taking a name off the list
-  forgets when it was listed. If you can't sign in to it, someone else took the name: leave it off the list and
-  pick another username.
+  listed names whose account was made after the name was listed.
 - **Worker** (`/api/worker/*`, no cookies): `Authorization: Bearer <WORKER_TOKEN>`. 404 while the token is unset
   or under 32 characters; 403 `forbidden` for a missing or wrong token (sha256 of both compared with
   `timingSafeEqual`); 10 bad tokens from one IP in 10 minutes lock that IP out with 429 `rate_limited` (even
@@ -260,7 +264,10 @@ Code: `admin.ts` (dashboard API and the `/admin` static files), `worker.ts` (wor
 - `GET /api/admin/jobs/:id/preview | captions | poster`: the worker's `preview.mp4`, `captions.vtt` and
   `poster.jpg` with fixed types (`video/mp4`, `text/vtt; charset=utf-8`, `image/jpeg`) and Range support.
 - `POST /api/admin/jobs/:id/approve` `{ note? }` only from ready_for_review; `POST .../reject` `{ note? }` from
-  ready_for_review or failed. The note is at most 1,000 characters.
+  queued (before the worker takes it: a wrong file), ready_for_review or failed. The note is at most 1,000
+  characters. A reject also deletes the raw recording at once when the worker never took it (the upload is still
+  `complete`: a queued job, or one that failed before its download); a recording the worker confirmed was
+  already deleted then.
 
 The **Job** JSON (dashboard and worker): `{ id, unitId, slug, title, summary, status, step, createdAt, updatedAt,
 heartbeatAt, upload: { id, filename, ext, size, chunkSize, chunks, receivedCount, sha256 } | null, answers,
@@ -305,7 +312,8 @@ contents.
   a later claim starts the job again.
 - Every hour, next to the session purge: uploads with no new chunk for 48 hours are deleted (the job fails);
   raw files the worker confirmed are deleted if still there; the outputs (and any raw file left) of jobs
-  published or rejected more than 30 days ago are deleted.
+  published or rejected more than 30 days ago are deleted. (A reject deletes a raw file the worker never took
+  straight away, see the reject route.)
 - Both timers are `unref()`ed and cleared by `shutdown()`.
 - The server's own log names job ids and events only: never usernames, tokens, cookies or file contents. Startup
   warnings (`logWarn`, by default `console.warn`) give counts only.

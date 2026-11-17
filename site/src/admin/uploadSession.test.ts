@@ -196,6 +196,39 @@ describe('pause, reload and continue', () => {
     expect(session.getSnapshot()).toMatchObject({ pending: null, phase: { kind: 'done', jobId: 'j-1' } })
   })
 
+  it('does not take a closed upload (its job rejected, so the file was deleted) for a finished one', async () => {
+    for (const status of ['deleted', 'expired']) {
+      const server = fakeServer({ saved: saved(), uploads: { 'u-1': { status, received: [0, 1, 2] } } })
+      const session = createUploadSession(server.deps)
+      session.resume(localFile(10))
+      await settle()
+      expect(server.puts()).toEqual([])
+      const { phase, pending } = session.getSnapshot()
+      expect(phase.kind === 'paused' && phase.message, status).toMatch(/closed this upload/)
+      expect(pending?.uploadId).toBe('u-1')
+    }
+  })
+
+  it('forgets the saved upload, or clears the "Uploaded" state, of a job rejected on the server', async () => {
+    const server = fakeServer({ saved: saved(), uploads: { 'u-1': { status: 'uploading', received: [0] } } })
+    const session = createUploadSession(server.deps)
+    session.jobClosed('another-job')
+    expect(session.getSnapshot().pending?.uploadId).toBe('u-1')
+    session.jobClosed('j-1')
+    expect(session.getSnapshot()).toMatchObject({ pending: null, phase: { kind: 'idle' } })
+    expect(server.state.saved).toBeNull()
+
+    const done = fakeServer({ saved: saved(), uploads: { 'u-1': { status: 'complete', received: [0, 1, 2] } } })
+    const s2 = createUploadSession(done.deps)
+    s2.resume(localFile(10))
+    await settle()
+    expect(s2.getSnapshot().phase).toMatchObject({ kind: 'done', jobId: 'j-1' })
+    s2.jobClosed('another-job')
+    expect(s2.getSnapshot().phase.kind).toBe('done')
+    s2.jobClosed('j-1')
+    expect(s2.getSnapshot().phase.kind).toBe('idle')
+  })
+
   it('says so when the server no longer has the upload', async () => {
     const server = fakeServer({ saved: saved() })
     const session = createUploadSession(server.deps)

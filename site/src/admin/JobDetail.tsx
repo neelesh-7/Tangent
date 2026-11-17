@@ -10,6 +10,7 @@ import { Spinner } from '../components/ui/Icon'
 import { ApiError } from '../lib/api'
 import { adminApi, errorText, jobMediaUrl } from './adminApi'
 import { AnswersForm } from './AnswersForm'
+import { currentUpload } from './currentUpload'
 import { formatTime } from './edit'
 import { ExtrasEditor } from './ExtrasEditor'
 import { JobUploadPanel } from './JobUploadPanel'
@@ -329,6 +330,14 @@ function ReviewActions({ job, write }: { job: Job; write: (fn: () => Promise<voi
   const [error, setError] = useState<string | null>(null)
   const approve = canApprove(job.status)
   const reject = canReject(job.status)
+  // an error stays up while the job moves on (a reject the worker's claim beat), and clears once the
+  // job is ready for a decision again
+  const actionable = approve || reject
+  const lastStatus = useRef(job.status)
+  useEffect(() => {
+    if (lastStatus.current !== job.status && actionable) setError(null)
+    lastStatus.current = job.status
+  }, [job.status, actionable])
 
   const act = async (kind: 'approve' | 'reject') => {
     const question =
@@ -338,10 +347,18 @@ function ReviewActions({ job, write }: { job: Job; write: (fn: () => Promise<voi
     if (!window.confirm(question)) return
     setBusy(kind)
     setError(null)
+    const from = job.status
     try {
       await write(() => (kind === 'approve' ? adminApi.approve(job.id, note) : adminApi.reject(job.id, note)))
       setNote('')
+      // the recording is gone: this tab's "Uploaded" notice or saved upload for the job is stale now
+      if (kind === 'reject') currentUpload.jobClosed(job.id)
     } catch (err) {
+      const cause = err instanceof Error ? err.cause : undefined
+      if (kind === 'reject' && from === 'queued' && cause instanceof ApiError && cause.status === 409) {
+        setError('The worker took the job before the reject arrived. Reject it once it is ready for review.')
+        return
+      }
       setError(err instanceof Error ? err.message : 'That failed.')
     } finally {
       setBusy(null)
@@ -358,7 +375,12 @@ function ReviewActions({ job, write }: { job: Job; write: (fn: () => Promise<voi
         : job.status === 'uploading'
           ? 'The recording is still uploading. Approve and Reject open once the worker has processed it; to stop now, cancel the upload above.'
           : 'Approve and Reject open once the worker has finished processing (status Ready for review).'
-    return <p className="text-sm text-muted">{text}</p>
+    return (
+      <div className="space-y-3">
+        <p className="text-sm text-muted">{text}</p>
+        {error ? <Notice tone="error">{error}</Notice> : null}
+      </div>
+    )
   }
 
   return (
