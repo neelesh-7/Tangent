@@ -1251,7 +1251,7 @@ Members inactive for 13 months are auto-deleted.
 | Skipped | Seen on | Reason |
 |---|---|---|
 | Sign-up banners, "Create a free account as a…" hero, 4-step levels tour, onboarding "Personalize" modal | KA | **R1**: nothing stands between a student and the lesson. Khan stacks four layers on a first visit (`img/khan-loggedout-first-visit-banners.png`). |
-| Cookie banner | KA, 3B | We set no non-essential cookies or trackers, so we don't need one. Adding analytics later would need a banner, so we don't add them. |
+| Cookie banner | KA, 3B | We set no non-essential cookies or trackers, so we don't need one. Adding analytics later would need a banner, so we don't add them. **Owner request, Nov 17:** the owner asked for analytics. They were built as anonymous counts with no cookie and no ID (so still no banner), with a Privacy page (`/privacy`) and a Settings switch that turns counting off. See `docs/ANALYTICS.md`. |
 | Any email: verification, password reset by email, streak emails, assignment emails, newsletters, marketing toggles | KA, JM, 3B | **R2**. Nudges stay in-app (Review due, the weekly streak popover). |
 | 2FA, Google/Apple/Microsoft/Facebook sign-in, birthdate, language, roles, homepage picker, public profile, bio, username URL | KA | **R2**: the account is a username + password and nothing more. |
 | Energy points, mastery-point numbers on cards (720, 2,500), triangular levels, badges, avatars and their unlocks, showcase, gems, class rewards | KA | **R5**. Too many currencies; Khan's own explorers found them confusing. Mastery "X of Y" plus a weekly streak is enough. |

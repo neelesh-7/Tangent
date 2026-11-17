@@ -1,7 +1,7 @@
 # Tangent server
 
-Express 5 + `node:sqlite`. Serves `/api/*` (accounts, progress sync, "Report a mistake", and the admin
-dashboard's and the pipeline worker's APIs), the built admin dashboard at `/admin`, `/media/*`
+Express 5 + `node:sqlite`. Serves `/api/*` (accounts, progress sync, "Report a mistake", the anonymous usage
+counts, and the admin dashboard's and the pipeline worker's APIs), the built admin dashboard at `/admin`, `/media/*`
 (lesson videos, posters and captions, with HTTP Range support for seeking) and, in
 production, the built SPA from `dist/` with history-API fallback. With `SERVE_SPA=0` it is an
 API-only host for a site hosted elsewhere (the live setup: see "Live deployment").
@@ -35,7 +35,7 @@ shorthand (which turns `changeOrigin` on, so every sign-up, sign-in, progress sa
 | `HOST` | all interfaces | e.g. `127.0.0.1` when behind a local reverse proxy. |
 | `NODE_ENV=production` or `--prod` | dev | Production serves `dist/` and turns on Secure cookies. |
 | `DB_PATH` | `site/data/tangent.db` | The directory is created if needed. Relative paths resolve from `site/`. |
-| `MEDIA_DIR` | `site/media` | Served at `/media`. Lessons published from the admin dashboard go to `MEDIA_DIR/videos/<slug>-720p.mp4`. |
+| `MEDIA_DIR` | `site/media` | Served at `/media`. Lessons published from the admin dashboard go to `MEDIA_DIR/videos/<slug>-720p.mp4`, and a replaced lesson video to `MEDIA_DIR/videos/<mediaId>-720p.mp4` (see "Replacing a live lesson's video"). |
 | `DIST_DIR` | `site/dist` | |
 | `TRUST_PROXY` | off | Express `trust proxy`: `true`, a hop count (`1`), or `loopback` / CIDR list. Set it behind a proxy or CDN so rate limits see real client IPs. |
 | `COOKIE_SECURE` | on in production | `0` lets you run the production build over plain HTTP on a LAN. Never turn it off on the public site. |
@@ -44,7 +44,7 @@ shorthand (which turns `changeOrigin` on, so every sign-up, sign-in, progress sa
 | `REPORTS_LIMIT_PER_HOUR` | `20` | "Report a mistake" submissions accepted per IP per hour. |
 | `REPORTS_GLOBAL_LIMIT_PER_HOUR` | `2000` | Reports accepted per hour from everyone together, a ceiling on table growth during a flood. |
 | `ADMIN_TOKEN` | none (admin view off) | Turns on the read-only `GET /api/reports` view (see "Reports" below). Use a long random value (at least 16 characters, e.g. `openssl rand -base64 32`); shorter values are ignored with a warning. |
-| `CSP_MEDIA_ORIGINS` | none | Space-separated origins added to the CSP's `media-src` and `img-src`, e.g. `https://media.example.com` when videos and posters come from a CDN. |
+| `CSP_MEDIA_ORIGINS` | none | Space- or comma-separated origins added to the CSP's `media-src` and `img-src`, e.g. `https://media.example.com` when videos and posters come from a CDN. The API host lists the site and the media host, so the dashboard can play the live and the new video of a lesson side by side. |
 | `CORS_ORIGINS` | none (CORS off) | Space- or comma-separated origins (exact `https://host[:port]`, no paths) that may call `/api` cross-origin with the session cookie, e.g. `https://stayonthetangent.ca` on the API host. Also the only foreign origins the CSRF guard accepts writes from. Never `*`; never applied to `/api/admin/*` or `/api/worker/*`. See "Cross-origin requests". |
 | `SERVE_SPA` | on | `0` (or `false`) makes this an API-only host: no `dist/` site (and no warning when it is missing), `X-Robots-Tag: noindex` on every response and a `robots.txt` that disallows everything. `/api` and `/media` work as usual. |
 | `ADMIN_USERNAMES` | none (admin off) | Comma-separated usernames allowed into the admin dashboard and `/api/admin/*` (spaces trimmed, compared lower-cased). **Order matters:** each person first signs up with that username and a long password (16 or more characters) and signs in to check the account is theirs; only then is the name added here and the service restarted. An account made after its name was listed never gets admin rights (sign-up is open to everyone on the API host). Unset: every admin route is a 404. On the VM it lives in `/etc/tangent/tangent.env`. See "Who gets in". |
@@ -52,8 +52,11 @@ shorthand (which turns `changeOrigin` on, so every sign-up, sign-in, progress sa
 | `UPLOAD_DIR` | `site/data/uploads` | Raw recordings (`raw/<uuid><ext>`) and job outputs (`outputs/<jobId>/`). Created on the first upload. Relative paths resolve from `site/`. |
 | `UPLOAD_MAX_BYTES` | `2147483648` (2 GiB) | Largest recording accepted. The largest clip so far is 1,431,471,070 bytes. |
 | `UPLOAD_CHUNK_BYTES` | `33554432` (32 MiB) | Upload chunk size, at most 100 MiB (Caddy accepts request bodies up to 110 MB). |
-| `MEDIA_PUBLIC_ORIGIN` | `https://media.stayonthetangent.ca` | Public origin of `MEDIA_DIR`: the worker's publish-video call answers `<origin>/videos/<slug>-720p.mp4`. |
+| `MEDIA_PUBLIC_ORIGIN` | `https://media.stayonthetangent.ca` | Public origin of `MEDIA_DIR`: the worker's publish-video call answers `<origin>/videos/<slug>-720p.mp4` (`<mediaId>-720p.mp4` for a replacement). |
 | `ADMIN_DIST_DIR` | `site/dist-admin` | The built dashboard (`npm run build:admin`), served at `/admin` when the folder exists when the server starts. |
+| `STATS_LIMIT_PER_HOUR` | `6000` | Usage-count requests (`POST /api/stats`) accepted per IP per hour. High because a whole class can sit behind one school IP. See "Usage counts". |
+| `STATS_GLOBAL_LIMIT_PER_HOUR` | `60000` | Usage-count requests accepted per hour from everyone together. |
+| `STATS_ALLOW_BOTS` | off | `1` also counts requests from headless browsers and scripts, for local end-to-end runs only. Ignored in production (`--prod` or `NODE_ENV=production`), with a startup warning. |
 
 ## Security headers
 
@@ -93,7 +96,7 @@ the site is built with `VITE_API_ORIGIN=https://api.stayonthetangent.ca` (`src/c
   the cookie session: a cross-site form can't send that type. (`createCsrfGuard({ allowBinary })` lets
   exactly two routes take `application/octet-stream` instead: `PUT /api/admin/uploads/:id/chunks/:n` and
   `PUT /api/worker/jobs/:id/outputs/:name`, which accept nothing else; see `isBinaryUploadRoute` in
-  `uploads.ts`.) Requests the browser marks
+  `uploads.ts`. `POST /api/stats` sits in front of the guard and runs its own checks: see "Usage counts".) Requests the browser marks
   `Sec-Fetch-Site: cross-site` get `403 { error: 'cross_site_request' }`, and so do writes whose `Origin`
   header is neither the server's own origin nor in `CORS_ORIGINS`. The server works out its own origin
   from the request (`X-Forwarded-Proto` / `X-Forwarded-Host` count only through a trusted proxy), so behind
@@ -162,6 +165,116 @@ newest first (`limit` 1-200, default 50). Without `ADMIN_TOKEN` the route is a 4
 header is a 403, and 10 wrong tokens from one IP in 10 minutes lock that IP out (429). On the server
 itself you can also read the table directly: `sqlite3 data/tangent.db "SELECT * FROM reports ORDER BY id DESC LIMIT 50"`.
 
+## Usage counts
+
+The learner site sends anonymous usage counts (`src/lib/stats/`), and the admin dashboard's Analytics page shows
+them with the account facts and the server's own tables. Every figure, where it comes from and how long it is
+kept: [`docs/ANALYTICS.md`](../../docs/ANALYTICS.md). The wire format is the shared contract
+`src/lib/stats/contract.ts`. Code: `stats.ts` (the route, the limits and the caps), `statsStore.ts` (the two
+tables), `accountFacts.ts`, `adminAnalytics.ts`. Tests: `stats.test.ts`, `accountFacts.test.ts`,
+`adminAnalytics.test.ts`, `hooks.test.ts`.
+
+### `POST /api/stats`
+
+```json
+{ "v": 1, "e": [["page", "lesson", 0, 1], ["video.reach", "mcv4u.u2.power-rule", 50]] }
+```
+
+- Each tuple is `[metric, key, bucket, n?]` (`n` defaults to 1). At most 60 tuples and 8 KB a request. The site
+  sends it with `fetch`, `credentials: 'omit'`, `keepalive` and `Content-Type: text/plain;charset=UTF-8`: a simple
+  request, so there is no preflight and no cookie. `application/json` is accepted too.
+- **No cookie is read.** The route is mounted after CORS and before the CSRF guard (which takes JSON only),
+  `cookieParser` and the session, and answers every request itself, so it never sees or slides a session.
+- **Checks, in this order:**
+  1. POST only (`405`).
+  2. Its own Origin check: `Sec-Fetch-Site: cross-site` gets `403 cross_site_request`, and so does a missing
+     `Origin` or one that is neither the server's own nor in `CORS_ORIGINS`.
+  3. `Sec-GPC: 1` or `DNT: 1`: `204`, and the body is never read.
+  4. Bots: no user agent, or one that looks like a crawler, link preview, monitor, headless browser or script
+     (curl, wget, python, node and the like), gets `204` and nothing is counted. The user agent is never kept.
+  5. Rate limits, `429 rate_limited` with `Retry-After`: `STATS_LIMIT_PER_HOUR` (6,000) requests per IP per hour,
+     keyed on the daily-rotating HMAC of the IP (as for reports), and `STATS_GLOBAL_LIMIT_PER_HOUR` (60,000) from
+     everyone together.
+  6. `415 unsupported_media_type` for any other type, `413 payload_too_large` over 8 KB, and `400 invalid_body`
+     when the body is not a batch (not JSON, `v` not 1, or more than 60 tuples).
+- Otherwise `204`. A single bad tuple (an unknown metric, a server-only one, a key of the wrong kind, a bucket out
+  of range, a bad `n`) is dropped and counted as dropped; the rest still go in. So a `204` never proves that
+  anything was counted.
+- `beat` (sent every 120 s while a tab is visible, naming only the page kind) is never stored: it feeds a
+  per-second counter in memory for "On the site now", kept 15 minutes. One beat per request.
+- Sign-ups, sign-ins and failed sign-ins are counted by the server itself (`auth.signup`, `auth.login`,
+  `auth.login_fail`, with no username or IP); a browser that sends them has them dropped. The sign-up and sign-in
+  limits key on the same daily-rotating HMAC as reports and counts, so no IP address is kept for them either, not
+  even in memory.
+- In the browser nothing is sent under Global Privacy Control, Do Not Track, the Settings switch ("Count this
+  browser in Tangent's anonymous totals"), automation (`navigator.webdriver`, unless `tangent.stats.debug` is `1`
+  in `localStorage`) or on `/admin`. A build with `VITE_STATS=0` sends nothing at all.
+
+### What is stored, and the caps
+
+- `stats_daily` (Eastern day, metric, key, bucket, n) and `stats_total` (metric, key, bucket, n, first and last
+  day), on the server's one SQLite handle. Neither holds an IP address, name, username, id or email: a key is a
+  lesson, unit, course, skill or mistake id, or one of the contract's short fixed lists (page kinds, devices,
+  arrival classes).
+- Counts are added up in memory and written in one transaction every 60 s, at once when 20,000 different counts
+  are waiting, before an admin report is built, and at shutdown. A failed write is logged (the error only) and
+  tried again at the next write.
+- Storage is bounded even against well-formed ids that don't exist (the server can't tell which ids are
+  published). Per Eastern day: at most 5,000 (metric, key, bucket) never stored before, and at most 20,000 new
+  `stats_daily` rows. Ever: at most 200,000 `stats_total` rows (a full course needs about 45,000). Past a cap, new
+  counts are dropped until the next day, and the server logs one warning a day for each cap, naming only the cap
+  and the day. Counts that add to a row already there today still go in, and the server's own sign-in counts skip
+  the caps.
+- `stats_daily` rows older than 400 days are deleted every hour (and a minute after start). `stats_total` stays.
+
+### Account facts
+
+- `account_facts`: one row per account, keyed by user id only (no username), with a small JSON summary of its
+  saved progress (about 1 to 5 KB): counts, furthest points, best score bands, mastery levels, mistake ids with how
+  often, and the Eastern days with activity. No answers, notes or typed text. It is deleted with the account
+  (`ON DELETE CASCADE`).
+- It is built after a successful progress save, once the answer has gone out, from the already-cleaned state, at
+  most once per account every 5 minutes; anything it throws is ignored, so it can never fail a save. A save it
+  skips is caught up 5 minutes later.
+- A backfill (a minute after start, then hourly) builds the facts that are missing or older than the saved
+  progress: up to 500 accounts a pass, reading 20 ids at a time and rebuilding one account at a time, so only one
+  parsed state is in memory. When accounts are still waiting after 500, another pass follows 5 minutes later.
+
+### The admin analytics routes
+
+Behind the admin gate (see "Who gets in"): 404 while `ADMIN_USERNAMES` is unset, 403 cross-site or for other
+accounts, 401 signed out. Details in `docs/ANALYTICS.md` section 4.
+
+| Route | Answer |
+|---|---|
+| `GET /api/admin/analytics?from=YYYY-MM-DD&to=YYYY-MM-DD` | The `AnalyticsReport` (contract) for Eastern days `from` to `to`, inclusive. Default the last 30 days, at most 400; anything else is `400 invalid_range`. Cached 60 s per range, at most 8 ranges and 8 MB in all (`X-Report-Cache: hit` or `miss`); `&fresh=1` builds it again, at most once every 10 s. |
+| `GET /api/admin/analytics/live` | `LiveReport`: beats in the last 2 minutes, by page kind, and a 15-minute strip. Never cached. |
+| `GET /api/admin/analytics/series?metric=&key=&from=&to=` | One metric and key per day, `{ days, buckets }`. `400 invalid_metric`, `invalid_key` or `invalid_range`. |
+
+- Building a report first writes the counts still in memory, so it is up to the minute. A failed build is
+  `500 report_failed`.
+- Accounts under a name on `ADMIN_USERNAMES` (made before or after the name was listed) are left out of every
+  account figure. Score, level and mastery spreads built from fewer than 5 accounts are hidden (`null`); activity
+  counts stay exact. Nothing returns a username, a user id or anything a learner typed.
+- A report with more than 50,000 count rows logs one warning (the row count only): unexpected keys may be getting
+  past the new-key cap.
+
+### Smoke test
+
+A `204` alone proves nothing (opted-out, bot and dropped requests get one too), and curl's own user agent is
+taken for a bot. Send a browser user agent and a `beat`, which is never stored:
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' https://api.stayonthetangent.ca/api/stats \
+  -H 'Origin: https://stayonthetangent.ca' -H 'Content-Type: text/plain;charset=UTF-8' \
+  -A 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36' \
+  --data '{"v":1,"e":[["beat","home",0]]}'
+```
+
+Then confirm it on the dashboard's Analytics page: "On the site now" goes up by one for about 2 minutes, and the
+Site tab's "Counts received" (the ingest counters: requests, counts, dropped, rate-limited, opted out, refused,
+since start and in the last hour) shows the request.
+
 ## Admin dashboard and worker
 
 The teacher uploads a recording on the dashboard, the laptop worker (`media/pipeline/worker.py`) turns it into
@@ -177,8 +290,10 @@ uploading → failed                                             (left unfinishe
 ```
 
 Code: `admin.ts` (dashboard API and the `/admin` static files), `worker.ts` (worker API), `uploads.ts`
-(paths, streaming, the Job JSON, housekeeping), tables `uploads` and `lesson_jobs` in `db.ts`. Tests:
-`admin.test.ts`, `worker.test.ts`.
+(paths, streaming, the Job JSON, housekeeping), tables `uploads`, `lesson_jobs` and `job_replacements` in `db.ts`.
+Tests: `admin.test.ts`, `worker.test.ts`. Replacing the video of a live lesson uses the same routes, with the
+changes in "Replacing a live lesson's video" below; the whole path is in
+[`docs/REUPLOAD.md`](../../docs/REUPLOAD.md).
 
 ### Who gets in
 
@@ -186,7 +301,8 @@ Code: `admin.ts` (dashboard API and the `/admin` static files), `worker.ts` (wor
   unset; 403 `cross_site_request` when `Sec-Fetch-Site` is present and not `same-origin`; 401 `unauthenticated`
   without a session; 403 `forbidden` unless the account's username, lower-cased, is in the list **and the account
   was made before the name was first listed**. Every admin can upload, edit, approve and reject, and an approved
-  job ends up on the live site.
+  job ends up on the live site. The analytics routes (`/api/admin/analytics*`, see "Usage counts") sit behind the
+  same gate.
 - **Adding an admin, in this order:**
   1. The person signs up on the learner site (its account menu creates the account on the API host) with the
      username and a long password (16 or more characters; the sign-up form itself only asks for 6), then signs in
@@ -217,7 +333,7 @@ Code: `admin.ts` (dashboard API and the `/admin` static files), `worker.ts` (wor
 
 | Route | Body | Answer |
 |---|---|---|
-| `POST /api/admin/uploads` | `{ filename, size, unitId, slug, title, summary }` | `201 { uploadId, jobId, chunkSize, chunks }` |
+| `POST /api/admin/uploads` | `{ filename, size, unitId, slug, title, summary, replaces? }` | `201 { uploadId, jobId, chunkSize, chunks }` (plus `mediaId` for a replacement) |
 | `PUT /api/admin/uploads/:id/chunks/:n` | `application/octet-stream`, the chunk's bytes | `{ ok, receivedCount, chunks }` |
 | `GET /api/admin/uploads/:id` | | `{ received: number[], chunks, chunkSize, size, status }` (to resume after a reload) |
 | `POST /api/admin/uploads/:id/complete` | `{}` | `{ ok, sha256 }`; the job is queued |
@@ -258,7 +374,9 @@ Code: `admin.ts` (dashboard API and the `/admin` static files), `worker.ts` (wor
   most 300 characters, `var` a single letter (default `x`), `order` 1 to 5. Unknown keys are dropped
   (`invalid_answers`). SymPy parsing happens on the laptop, which refuses anything that isn't plain maths.
 - `PUT /api/admin/jobs/:id/extras` `{ chapters: {t, title}[], callouts: {t, until, kind: 'correction'|'key-step', text}[] }`
-  in final-video seconds, up to 50 of each, sorted by `t` when saved (`invalid_extras`).
+  in final-video seconds, up to 50 of each, sorted by `t` when saved (`invalid_extras`). Callout text is one or two
+  paragraphs (a blank line between them), at most 300 characters. A replacement job also takes `moments`,
+  `posterT` and `title` callouts (below); a new lesson's job refuses them.
 - Answers and extras can change while the job is uploading, queued, processing, ready_for_review or failed
   (`409 invalid_state` otherwise). Both answer `{ ok, job }`.
 - `GET /api/admin/jobs/:id/preview | captions | poster`: the worker's `preview.mp4`, `captions.vtt` and
@@ -271,9 +389,43 @@ Code: `admin.ts` (dashboard API and the `/admin` static files), `worker.ts` (wor
 
 The **Job** JSON (dashboard and worker): `{ id, unitId, slug, title, summary, status, step, createdAt, updatedAt,
 heartbeatAt, upload: { id, filename, ext, size, chunkSize, chunks, receivedCount, sha256 } | null, answers,
-extras: { chapters, callouts }, outputs: string[] (names present), report (parsed outputs/report.json, or null),
-result (the worker's last result, or null), lessonId, note }`. It never holds usernames, tokens, cookies or file
-contents.
+extras: { chapters, callouts, moments?, posterT? }, outputs: string[] (names present), report (parsed
+outputs/report.json, or null), result (the worker's last result, or null), lessonId, note, replaces }`. `replaces`
+is null for a new lesson (below for a replacement). It never holds usernames, tokens, cookies or file contents.
+
+### Replacing a live lesson's video (admin and worker)
+
+The admin uploads a new video for a lesson that is already live; the worker re-times everything on the site that
+points into the video and writes an override file instead of a lesson file. The admin side, the worker's steps and
+rolling back are in [`docs/REUPLOAD.md`](../../docs/REUPLOAD.md). What changes on the server:
+
+- `POST /api/admin/uploads` with `replaces: { lessonId, mode: 'final'|'raw', captions: 'new'|'keep',
+  poster: 'new'|'keep', base }` (`src/admin/replaceTypes.ts`, `ReplaceStart`). The usual fields stay the lesson's:
+  `unitId` is the unit it sits in, `slug`, `title` and `summary` its current ones. This route reads bodies up to
+  160 KB. The job's `lessonId` is `replaces.lessonId`, the request goes into `job_replacements`, and the server
+  makes the media id `<slug>-<first 8 characters of the job id>`, so every new file has a name of its own.
+  - `400 invalid_replaces`: malformed, a stored base over 128 KB, or more than 600 moments.
+  - `409 stale_base`: `base.overrideJobId` is not the lesson's latest replacement that went live (null while it plays
+    its own video). One went live when it was published (not as a dry run), or when it failed after its commit was
+    pushed to GitHub main (`replacementWentLive` in `db.ts`).
+  - `409 job_exists` as for a new lesson: one active job per slug, a new lesson's or a replacement's.
+- `PUT /api/admin/jobs/:id/extras` for a replacement also takes `moments` (`[[lesson-file s, new s or null]]`,
+  sorted, unique, at most 600; null means not in the new video), `posterT` (new-video seconds or null) and the
+  callout kind `title`.
+- `GET /api/admin/jobs/:id/retime`: the worker's `retime.json` (`application/json`), sent like the preview.
+- `POST /api/admin/jobs/:id/approve`: `409 retime_incomplete` until every notes and Rewatch moment has a new time or
+  is marked gone, locked chapters (the notes follow them) keep their count and titles, and every time fits the
+  videos the way `make_video_override.py` checks them at publish (moment keys within the lesson file's video; new
+  times, chapter starts and callout starts at most 1 s past the new video's end; `posterT`, when the job makes a
+  new poster, not past it). The new video's length comes from the worker's processing result (`durationSec`).
+- `POST /api/admin/jobs/:id/reject`: `409 already_live` for a replacement that failed after its push (it is on
+  GitHub main and ships with the next site publish).
+- The Job JSON's `replaces` is `{ lessonId, mode, captions, poster, base, mediaId }`. `GET /api/admin/jobs/:id` and
+  the worker's claim carry `base`; the jobs list leaves it out (it can be 128 KB a job).
+- Worker: the output `retime.json` (proposed new times, `media/pipeline/retime.py`), and publish-video names the
+  file `<mediaId>-720p.mp4` instead of `<slug>-720p.mp4`.
+- `scripts/replacement-rollback.ts <jobId>` (run on the API host after reverting a replacement's commit) moves its
+  job to rejected, so the next replacement starts from the video that plays again.
 
 ### The worker
 
@@ -295,12 +447,14 @@ contents.
   else). `result` is a JSON object of at most 64 KB, kept as the job's result. `step: 'downloaded'` with a
   `sha256` equal to the upload's deletes the raw file from the server (a different sha256 keeps it and says so
   in the log).
-- **Outputs** `preview.mp4`, `poster.jpg`, `captions.vtt`, `report.json`, `render.json` only (`invalid_name`), only
+- **Outputs** `preview.mp4`, `poster.jpg`, `captions.vtt`, `report.json`, `render.json` and (a replacement's)
+  `retime.json` only (`invalid_name`), only
   while processing, so the preview an admin approved is the one that gets published. Each file is written to a
   temporary name and renamed into `UPLOAD_DIR/outputs/<jobId>/`. Send a `Content-Length`: a bigger one gets a
   413 at once, and a body sent without one is cut off (connection closed) as soon as it passes the limit.
 - **Publish-video** only while publishing: copies `outputs/preview.mp4` to `MEDIA_DIR/videos/<slug>-720p.mp4`
-  (temporary name, then rename) and answers `MEDIA_PUBLIC_ORIGIN/videos/<slug>-720p.mp4`. If that file exists and
+  (temporary name, then rename) and answers `MEDIA_PUBLIC_ORIGIN/videos/<slug>-720p.mp4`. A replacement's file is
+  `<mediaId>-720p.mp4` instead, a name no other job has, so the lesson's current video stays for a rollback. If that file exists and
   another job (or a person) put it there, it is replaced only by the very same bytes; otherwise
   `409 video_exists` (move or delete the old file on the VM first). A job may rewrite a file it published itself.
   `409 missing_output` without a preview. Published videos are never cleaned up.
@@ -313,10 +467,14 @@ contents.
 - Every hour, next to the session purge: uploads with no new chunk for 48 hours are deleted (the job fails);
   raw files the worker confirmed are deleted if still there; the outputs (and any raw file left) of jobs
   published or rejected more than 30 days ago are deleted. (A reject deletes a raw file the worker never took
-  straight away, see the reject route.)
-- Both timers are `unref()`ed and cleared by `shutdown()`.
+  straight away, see the reject route.) Then the analytics housekeeping: daily counts older than 400 days are
+  deleted and the account-facts backfill runs. The first analytics housekeeping runs a minute after start.
+- The timers are `unref()`ed and cleared by `shutdown()`, which also writes the counts still in memory before the
+  database closes.
 - The server's own log names job ids and events only: never usernames, tokens, cookies or file contents. Startup
-  warnings (`logWarn`, by default `console.warn`) give counts only.
+  warnings (`logWarn`, by default `console.warn`) give counts only. The same goes for the usage counts: request
+  bodies to `POST /api/stats`, the counts themselves and the reports are never logged. A cap warning names only the
+  cap and the day, the report-size warning only a row count, and a failed write only the error.
 
 ### The dashboard files
 
@@ -330,6 +488,8 @@ dashboard calls `/api/auth/login` and `/api/admin/*` on the same origin.
 SQLite in WAL mode (`tangent.db`, plus `-wal` and `-shm` files while running). Keep `data/` out of
 git. To back up a live database, run `scripts/backup-db.ts` (`VACUUM INTO`, safe while the server runs),
 or copy the files while the server is stopped. Expired sessions are purged at startup and every hour.
+The usage counts (`stats_daily`, `stats_total`) and the account facts (`account_facts`) live in the same database
+and are backed up with it; see "Usage counts".
 Uploads and job outputs live in `UPLOAD_DIR` (default `data/uploads/`), which the backup doesn't copy: the
 worker keeps its own copy of each recording, and outputs can be made again.
 
@@ -359,7 +519,9 @@ on a free Oracle Cloud VM** behind Caddy. The kit, with the day-to-day commands,
   (`scripts/backup-db.ts`, keeps 14) and `ops/oracle-vm/pull-backup.sh` copies the newest backup to the laptop.
 - **Env (in `ops/oracle-vm/tangent.service`, nothing secret):** `NODE_ENV=production`, `HOST=127.0.0.1`,
   `API_PORT=8787`, `TRUST_PROXY=loopback` (Caddy on the same machine: real client IPs for the rate limits, and
-  `https` for the Origin check), `CORS_ORIGINS=https://stayonthetangent.ca`, `SERVE_SPA=0`.
+  `https` for the Origin check), `CORS_ORIGINS=https://stayonthetangent.ca`,
+  `CSP_MEDIA_ORIGINS=https://stayonthetangent.ca,https://media.stayonthetangent.ca` (comma-separated: systemd splits
+  an unquoted value on spaces), `SERVE_SPA=0`. The usage-count limits keep their defaults.
 - **Secrets** (`ADMIN_USERNAMES`, `WORKER_TOKEN`) only in `/etc/tangent/tangent.env` on the VM (root-owned,
   mode 600), written by the owner: never in the unit, the repo or a chat.
 - **Deploy:** `bash site/ops/oracle-vm/deploy.sh [<commit>]` from the repo root ships a committed `site/`, runs

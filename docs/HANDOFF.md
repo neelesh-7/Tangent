@@ -107,10 +107,16 @@ Never type passwords and never sign in for the owner.
 
 1. **No sign-up wall.** Everything works without an account, and progress saves in the browser (localStorage).
 2. **The optional account is username + password only:** no email, no confirmation, no 2FA, no emails ever.
-   - It is built (Express + SQLite server) but **switched off on the live static site**, which has no server. "Report a mistake" is off there too.
-   - The owner accepted this when he chose GitHub Pages (Nov 5).
+   - It is built (Express + SQLite server) and **live since Nov 16**: the static site signs in and syncs progress through the API host (5.8). "Report a mistake" is still off on the live site.
+   - On Nov 5 the owner chose GitHub Pages knowing it had no server, so no accounts; the Nov 16 CV brief brought them back through the API host.
 3. **No teacher or class tools.** "Teach" in the founding brief was ambiguous; on Nov 4 he said of a teacher class view: "i dont think we need this".
 4. **Never put personal data in URLs, and never enter credentials.**
+5. **Anonymous counts and the Privacy page (owner request, Nov 17).** The owner asked for analytics on "every single" thing, starting with how many people are on the site. They are built as anonymous counts (`docs/ANALYTICS.md`):
+   - **No identifiers:** no cookie, no ID, no name, username, answers or notes, and the server never stores an IP address. "Unique" means unique browsers, remembered with once-only marks in the browser's own storage.
+   - **Opting out:** nothing is sent under Global Privacy Control, Do Not Track or the Settings switch ("Anonymous counts").
+   - **Accounts:** saved progress is counted in site-wide totals without the username; admins' own accounts are left out.
+   - **The dashboard shows totals only,** never one person's progress. Score, level and mastery spreads built from fewer than 5 accounts are hidden.
+   - **The Privacy page** (`/privacy`, linked in the footer) says what is kept, where and for how long. It ships in the same release as the counting; change both in the same commit. There is no "Delete account" button (nobody asked for one): the page says to contact us.
 
 ### 2.4 Look, wording and layout
 
@@ -173,7 +179,8 @@ Never type passwords and never sign in for the owner.
 | Units navigation | `2e9d09a` sent the Units link to the home page's `#units`. `994aae6` made it a page: the header, breadcrumbs, `/courses` and `/course/calculus-and-vectors` all go to `/units`. The memory note still says `#units`. |
 | Region | Founding brief: "Peel/GTA" flavour. The class Drive order is still followed, but no city may be named (Nov 6). The project memory note still says "Peel/GTA". |
 | Courses shown | Placeholder upcoming courses (MHF4U, MDM4U, MCR3U, university courses) were removed on Nov 5. Only "Coming soon: Vectors" remains. |
-| Accounts | Server-backed optional account built Nov 4. The static live site has none (Nov 5 hosting choice). |
+| Accounts | Server-backed optional account built Nov 4. The static live site had none (Nov 5 hosting choice). Live since Nov 16 through the API host (the CV brief). |
+| Analytics | PARITY_PLAN skipped analytics, since they would need a banner. Nov 17: the owner asked for analytics, built as anonymous counts with no cookie or ID (so no banner), a Privacy page and a Settings switch (2.3 #5). |
 | Publishing | Owner-requested deploys at first, then publishing each checked batch and telling him (2.5 #1). |
 | Teacher name | Captions said "the teacher". Owner, Nov 5: "its the teacher". `render.py` now fixes it automatically. |
 
@@ -473,11 +480,14 @@ Run these from `site/` unless noted.
 
 - **Where it runs:** one free Oracle Cloud VM (Toronto, `VM.Standard.E2.1.Micro`, 1 GB memory plus 2 GB swap, Ubuntu 24.04, public IP 40.233.105.205) behind Caddy. The kit, the deploy and rollback commands and the free-tier caveats are in `site/ops/oracle-vm/README.md`. The static site stays on GitHub Pages and calls the API cross-origin (`VITE_API_ORIGIN`, set by `deploy-pages.mjs` from `PAGES_API_ORIGIN`).
 - **Routes:** `/api/health`, `/api/auth/signup|login|logout|change-password`, `/api/me`, `GET`/`PUT /api/progress` (optimistic concurrency, 409), `POST /api/reports`, admin `GET /api/reports` (needs `ADMIN_TOKEN`, not set live), `/media` with Range support. Phase C added `/api/admin/*` (accounts on `ADMIN_USERNAMES`, same-origin only) and `/api/worker/*` (Bearer `WORKER_TOKEN`), both 404 while their setting is empty, and the dashboard at `/admin`.
+- **Analytics (Nov 17, 2.3 #5):** `POST /api/stats` takes the anonymous counts: `text/plain`, no cookie, mounted before the CSRF guard and the session with its own Origin, type and size checks; bots, GPC and DNT get a 204 and nothing is counted. Counts are written every 60 s to `stats_daily` (kept 400 days) and `stats_total`, with per-day and total caps. The admin analytics routes `GET /api/admin/analytics`, `/api/admin/analytics/live` and `/api/admin/analytics/series` sit behind the admin gate; the report is cached 60 s and leaves admins' accounts out. Account facts (`account_facts`, one small summary per account) are built on each save and by an hourly backfill.
+- **Replacing a live lesson's video (Nov 17):** `POST /api/admin/uploads` with `replaces`, `GET /api/admin/jobs/:id/retime`, and the new answers `stale_base`, `retime_incomplete` and `already_live`.
+- **Docs:** `site/server/README.md` (every route, setting and limit, "Usage counts" included), `docs/ANALYTICS.md` (every analytics figure, its source, what is hidden and how long it is kept), `docs/REUPLOAD.md` (replacing a live lesson's video, end to end).
 - **Admins:** `ADMIN_USERNAMES=neelesh-admin,teacher-admin` (in `/etc/tangent/tangent.env`, root-only). An account counts only if it existed before its name was first listed, so a listed name nobody holds can't be claimed by signing up. neelesh-admin existed first. The teacher signs up as teacher-admin with a 16+ character password, then run the `admin-relist.ts` one-liner in the VM README.
 - **CORS and CSRF:** `CORS_ORIGINS=https://stayonthetangent.ca`; other origins get no CORS headers and a 403 on any write. Admin and worker paths never carry CORS headers.
 - **Sessions and passwords:** cookie `tg_session` (httpOnly, Secure, SameSite=Lax: the site and `api.` are the same site, so it still goes along; 30 days sliding); scrypt N=16384.
-- **Rate limits:** login 10 failures per 10 min; sign-ups 300 per IP per hour; reports 20 per IP per hour; 10 bad worker tokens then 429.
-- **Database:** `/var/lib/tangent/tangent.db` on the VM, backed up nightly at 3:30 am Toronto time (`VACUUM INTO`, keeps 14); `pull-backup.sh` copies the newest to the laptop. Schema changes are additive only.
+- **Rate limits:** login 10 failures per 10 min; sign-ups 300 per IP per hour; reports 20 per IP per hour; usage counts 6,000 requests per IP and 60,000 overall per hour; 10 bad worker tokens then 429. The sign-up, sign-in, report and count limits key on a daily-rotating HMAC of the IP, never the IP itself.
+- **Database:** `/var/lib/tangent/tangent.db` on the VM, backed up nightly at 3:30 am Toronto time (`VACUUM INTO`, keeps 14); `pull-backup.sh` copies the newest to the laptop. Schema changes are additive only (Nov 17 added `job_replacements`, `stats_daily`, `stats_total` and `account_facts`).
 - **Progress body limit:** `PROGRESS_BODY_LIMIT = '4mb'` (a full 3,000-answer history measured about 2.6 MB).
 
 ---
@@ -498,7 +508,9 @@ Run these from `site/` unless noted.
 | `check_answers.py` | SymPy checks: `--problems <file>` (every committed practice problem, from `npx tsx scripts/export-problems.ts`), `--analysis` (the worked examples in `media/analysis`), `--job <answers.json>` (a dashboard job's board examples). Exit 0 pass, 1 a check failed, 2 bad input, 3 crash. |
 | `autocut.py <clip_id> --id <media-id>` | A first-draft EDL with a reason for every decision: trims dead air at the ends, plays silences of 3 s or more at 2x (board writing is never dropped), drops an earlier take when 12+ words are spoken again within 90 s. |
 | `make_lesson.py --job <job.json>` | Writes `site/src/content/mcv4u/lessons/generated/<slug>.ts` and `index.ts` from an approved dashboard job (video on the media host, poster and captions on Pages). Refuses a hand-built lesson's id or slug. |
-| `worker.py [--once \| --check]` | The laptop worker for the dashboard (stdlib only). Settings are Windows user variables: `TANGENT_WORKER_TOKEN`, `TANGENT_API`, `WORKER_PUBLISH` (dry-run by default, or live). Its docstring lists every step; the admin side is in `docs/LESSON_BUILD.md` section 7. |
+| `retime.py --old <live.vtt> --new <new.vtt> --moments <moments.json> --out <retime.json>` | For a replacement video: aligns the current and the new captions word by word (stdlib `difflib`, `[bracketed]` text dropped) and proposes a new time, with high, low or no confidence, for every moment the site points at (chapter starts, callouts, notes examples, Rewatch links). The worker uploads the result as `retime.json` for the admin's review. |
+| `make_video_override.py --job <job.json> --edl <edl.json> [--poster <jpg>] [--captions <vtt>]` | For an approved replacement: writes `site/src/content/mcv4u/lessons/video-overrides/<slug>.ts` (the new video, its chapters and callouts, and the base-to-new times) and that folder's `index.ts`, plus the poster, captions, EDL and render map under the media id `<slug>-<first 8 of the job id>`. Never rewrites a lesson or skills file. `--check` only lists problems; `--reindex` only rewrites the index. |
+| `worker.py [--once \| --check]` | The laptop worker for the dashboard (stdlib only). Settings are Windows user variables: `TANGENT_WORKER_TOKEN`, `TANGENT_API`, `WORKER_PUBLISH` (dry-run by default, or live). Its docstring lists every step; the admin side is in `docs/LESSON_BUILD.md` section 7, and replacing a live lesson's video in `docs/REUPLOAD.md`. |
 | `run_all.sh` | Legacy (first batch only). |
 
 **Toolchain**
@@ -678,6 +690,7 @@ The source is `docs/RESHOOT_LIST.md` (its IMG_7724 line was corrected on Nov 14)
 1. Runs `npx tsc -b`, then `vite build` with `VITE_STATIC_SITE=1` into `deploy/build`.
 2. Empties `deploy/site` except its `.git`, then copies the build in.
 3. Copies **only the 720p files that committed lesson files reference** from `deploy/web-videos/` (it greps `srcSd: '/media/videos/...'`), and fails if one is missing. Also copies posters and captions, skipping demo files.
+   - **A replaced video is skipped:** when a file in `lessons/video-overrides/` replaces a lesson's video (its `replacesSrcSd` header line), that lesson's old 720p file is left out, and the Staged line ends with "skipped N replaced video(s)". The file stays in `deploy/web-videos/` for a rollback (`docs/REUPLOAD.md`).
 4. Writes:
    - `.nojekyll`;
    - `CNAME` = `stayonthetangent.ca` on every deploy (override with `PAGES_DOMAIN`; empty turns it off);
@@ -719,6 +732,8 @@ The source is `docs/RESHOOT_LIST.md` (its IMG_7724 line was corrected on Nov 14)
 ### 7.5 Videos off GitHub Pages (decided Nov 16: the Oracle VM, not R2)
 
 New lessons made through the dashboard are served from `https://media.stayonthetangent.ca/videos/<slug>-720p.mp4` (Caddy on the Oracle VM, Range requests). When a job is published live the server copies the approved 720p preview there; the worker needs no extra credentials. Posters and captions stay on Pages. The 14 lessons already on Pages stay where they are; `deploy-pages.mjs` refuses a site over 990,000,000 bytes. Resetting the Pages repo history with an orphan commit is still the owner's call (not done).
+
+**Replaced videos (Nov 17, `docs/REUPLOAD.md`):** when an admin replaces the video of any live lesson, a Pages lesson included, the new video is served from the media host as `videos/<mediaId>-720p.mp4` (media id `<slug>-<first 8 of the job id>`, so nothing is overwritten), and the old 720p file is skipped from Pages (7.2). Its new poster and captions, when the job makes them, go to Pages under the media id. The old video still sits in the Pages repo's history.
 
 ### 7.6 The API and media host
 

@@ -217,3 +217,9 @@ GitHub Pages carries only the poster and captions of a generated lesson; its vid
 ### Afterwards: adding practice by hand
 
 To give a generated lesson practice, notes and goals, build it by hand from section 3: move it to `lessons/<slug>.ts` with the same id, slug and video, import it in course.ts in place of the `soon(...)` entry, delete `lessons/generated/<slug>.ts` and run `python media/pipeline/make_lesson.py --reindex`. Then sections 4 and 5 as usual.
+
+### Replacing the video of a live lesson
+
+The dashboard can also put a new video on a lesson that is already live, hand-built or generated: see `docs/REUPLOAD.md`. The lesson file is never rewritten; the new video goes into `lessons/video-overrides/<slug>.ts`, which `course.ts` applies on top of it.
+
+After a video override, the skills tables stay in the hand-built video's seconds; the site maps them. The same goes for the notes examples' `t`: keep writing those times in the lesson file's own video, and the site moves each one to the new video where it is shown (`mapVideoTime` in `src/content/videoOverride.ts`). The chapters and callouts the site shows are the override's, set in the review. Don't change a replaced lesson's `video.durationSec` or `video.srcSd` by hand: the override then no longer matches its base, and the content tests fail.
