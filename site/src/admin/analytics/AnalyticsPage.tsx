@@ -1,11 +1,30 @@
 /**
  * Analytics: anonymous counts and account-holder figures for the site, in tabs (overview,
  * lessons, one lesson, tests, skills, accounts, site). Loaded lazily by AdminApp
- * (#/analytics/<tab>[/<id>][?from=&to=&unit=&source=]).
+ * (#/analytics/<tab>[/<lesson slug>][?range=&from=&to=&unit=&source=]).
  *
- * Part D of the build fills this page in; for now it says so.
+ * The report for the chosen days comes from GET /api/admin/analytics (cached 60 s by the server);
+ * while a new range loads, the old figures stay on screen, dimmed. A 401 signs the page out.
  */
-import { Notice, Panel } from '../parts'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Spinner } from '../../components/ui/Icon'
+import { ApiError } from '../../lib/api'
+import { torontoDay, type AnalyticsReport } from '../../lib/stats/contract'
+import { errorText } from '../adminApi'
+import { useNow } from '../hooks'
+import { relativeTime, routeHash } from '../jobs'
+import { Notice } from '../parts'
+import { analyticsApi } from './analyticsApi'
+import { fmtDay } from './chartMath'
+import { FilterBar } from './Filters'
+import { AccountsTab } from './AccountsTab'
+import { LessonDetail } from './LessonDetail'
+import { LessonsTab } from './LessonsTab'
+import { Counts, filtersQuery, outline, parseFilters, type Filters, type TabContext } from './model'
+import { Overview } from './Overview'
+import { SiteTab } from './SiteTab'
+import { SkillsTab } from './SkillsTab'
+import { TestsTab } from './TestsTab'
 
 export interface AnalyticsPageProps {
   /** 'overview', 'lessons', 'lesson', 'tests', 'skills', 'accounts' or 'site' (anything else: the page decides) */
@@ -18,12 +37,179 @@ export interface AnalyticsPageProps {
   onAuthLost: () => void
 }
 
-export function AnalyticsPage(_props: AnalyticsPageProps) {
+const TABS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'lessons', label: 'Lessons' },
+  { id: 'tests', label: 'Tests' },
+  { id: 'skills', label: 'Skills' },
+  { id: 'accounts', label: 'Accounts' },
+  { id: 'site', label: 'Site' },
+] as const
+
+/** Tabs whose tables can show account holders' exact figures instead of the anonymous counts. */
+const SOURCE_TABS = new Set(['lessons', 'lesson', 'tests'])
+
+export const STANDING_NOTE = 'Counts are browsers, not people. Nothing here identifies a student. Turn off counting on your own devices in Settings.'
+
+/** Today in Eastern time, refreshed every minute. */
+function useToday(): string {
+  const now = useNow(60_000)
+  return torontoDay(now)
+}
+
+interface Loaded {
+  report: AnalyticsReport
+  key: string
+}
+
+export function AnalyticsPage({ tab, id, query, onAuthLost }: AnalyticsPageProps) {
+  const o = outline()
+  const today = useToday()
+  const now = useNow(30_000)
+  const filters = useMemo(() => parseFilters(query, today, o), [query, today, o])
+  const view = tab === 'lesson' || TABS.some((t) => t.id === tab) ? tab : 'overview'
+
+  const [loaded, setLoaded] = useState<Loaded | null>(null)
+  const [failed, setFailed] = useState<{ key: string; message: string } | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const seq = useRef(0)
+  const rangeKey = `${filters.from}|${filters.to}`
+
+  /**
+   * Loads the report for the chosen days; only the newest call's answer is kept. `fresh` (Refresh)
+   * asks the server to build it again instead of answering from its 60 s cache.
+   */
+  const fetchReport = useCallback(
+    (fresh = false): Promise<void> => {
+      const mine = ++seq.current
+      const key = `${filters.from}|${filters.to}`
+      return analyticsApi.report(filters.from, filters.to, fresh).then(
+        (report) => {
+          if (mine !== seq.current) return
+          setLoaded({ report, key })
+          setFailed(null)
+        },
+        (err: unknown) => {
+          if (mine !== seq.current) return
+          if (err instanceof ApiError && err.status === 401) return onAuthLost()
+          setFailed({ key, message: errorText(err) })
+        },
+      )
+    },
+    [filters.from, filters.to, onAuthLost],
+  )
+
+  useEffect(() => {
+    void fetchReport()
+  }, [fetchReport])
+
+  const refresh = () => {
+    setRefreshing(true)
+    void fetchReport(true).finally(() => setRefreshing(false))
+  }
+  const error = failed?.key === rangeKey ? failed.message : null
+  const loading = refreshing || (loaded?.key !== rangeKey && error === null)
+
+  const go = useCallback(
+    (tabId: string, lessonKey?: string, f?: Filters) => {
+      window.location.hash = routeHash({ view: 'analytics', tab: tabId, id: lessonKey, query: filtersQuery(f ?? filters, o) })
+    },
+    [filters, o],
+  )
+
+  const ctx = useMemo<TabContext | null>(() => {
+    if (!loaded) return null
+    return {
+      report: loaded.report,
+      counts: new Counts(loaded.report.rows),
+      totals: new Counts(loaded.report.totals),
+      filters,
+      o,
+      href: (tabId, lessonKey, patch) => routeHash({ view: 'analytics', tab: tabId, id: lessonKey, query: filtersQuery({ ...filters, ...patch }, o) }),
+      onAuthLost,
+    }
+  }, [loaded, filters, o, onAuthLost])
+
+  const stale = loading || (loaded !== null && loaded.key !== rangeKey)
+  const firstDay = loaded?.report.firstDay ?? null
+  // when the server built the figures (a cached report can be up to a minute old), not when they arrived
+  const builtAt = loaded?.report.generatedAt ?? null
+  const updated = builtAt !== null ? `Updated ${relativeTime(builtAt, Math.max(now, builtAt))}` : null
+
   return (
-    <div className="mx-auto max-w-2xl">
-      <Panel title="Analytics">
-        <Notice>This page is being built. Visitors, lessons, tests and accounts will be shown here.</Notice>
-      </Panel>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">Analytics</h1>
+          <p className="mt-1 max-w-3xl text-sm text-muted">{STANDING_NOTE}</p>
+        </div>
+        {loaded ? <p className="text-xs text-faint">{firstDay ? `Counting since ${fmtDay(firstDay, true)}` : 'Nothing counted yet'}</p> : null}
+      </div>
+
+      <nav aria-label="Analytics" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
+        {TABS.map((t) => {
+          const active = view === t.id || (t.id === 'lessons' && view === 'lesson')
+          return (
+            <a
+              key={t.id}
+              href={routeHash({ view: 'analytics', tab: t.id, query: filtersQuery(filters, o) })}
+              aria-current={active ? 'page' : undefined}
+              className={
+                'shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ' +
+                (active ? 'bg-ink text-canvas' : 'text-muted hover:bg-surface-2 hover:text-ink')
+              }
+            >
+              {t.label}
+            </a>
+          )
+        })}
+      </nav>
+
+      <FilterBar
+        key={`${filters.preset}|${rangeKey}`}
+        filters={filters}
+        today={today}
+        o={o}
+        showSource={SOURCE_TABS.has(view)}
+        onChange={(f) => go(view, view === 'lesson' ? id : undefined, f)}
+        onOpenLesson={(slug) => go('lesson', slug)}
+        updated={updated}
+        onRefresh={refresh}
+        loading={loading}
+      />
+
+      {error ? <Notice tone="error">{error}</Notice> : null}
+
+      {!ctx ? (
+        error ? null : (
+          <div className="flex items-center gap-2 text-sm text-muted">
+            <Spinner /> Loading the figures…
+          </div>
+        )
+      ) : (
+        <div className={stale ? 'opacity-60 transition-opacity' : 'transition-opacity'} aria-busy={stale}>
+          {ctx.report.learners.partial && SOURCE_TABS.has(view) && filters.source === 'accounts' ? (
+            <Notice tone="warning" className="mb-4">
+              Some accounts saved progress since their figures were last built. They catch up within a few minutes.
+            </Notice>
+          ) : null}
+          {view === 'lessons' ? (
+            <LessonsTab ctx={ctx} />
+          ) : view === 'lesson' ? (
+            <LessonDetail ctx={ctx} lessonKey={id} />
+          ) : view === 'tests' ? (
+            <TestsTab ctx={ctx} />
+          ) : view === 'skills' ? (
+            <SkillsTab ctx={ctx} />
+          ) : view === 'accounts' ? (
+            <AccountsTab ctx={ctx} />
+          ) : view === 'site' ? (
+            <SiteTab ctx={ctx} />
+          ) : (
+            <Overview ctx={ctx} />
+          )}
+        </div>
+      )}
     </div>
   )
 }

@@ -1,0 +1,226 @@
+# Analytics: what is counted, where it comes from, and how long it is kept
+
+The admin dashboard has an **Analytics** page (`https://api.stayonthetangent.ca/admin/#/analytics`). It shows how many people use the site and what they do: visitors now, today, this week and this month, every lesson's video watch-through, practice sets question by question, unit tests and the exam, skills and mistakes, accounts, and the site's own health. This document lists every figure, where it comes from, what "browsers" means, which figures are hidden when they are small, and how long anything is kept.
+
+The standing note at the top of the page says it in one line: *Counts are browsers, not people. Nothing here identifies a student. Turn off counting on your own devices in Settings.*
+
+## 1. Three sources
+
+Every figure comes from one of three places. The tables below tag each one.
+
+| Tag | Source | What it is | Code |
+|---|---|---|---|
+| **E** | Anonymous counts | Tuples `[metric, key, bucket, n]` sent by browsers to `POST /api/stats`, added up per Eastern day in `stats_daily` and for all time in `stats_total`. | `src/lib/stats/` (sending), `server/stats.ts`, `server/statsStore.ts` (storing), contract in `src/lib/stats/contract.ts` |
+| **F** | Account facts | A small summary of each account's saved progress (`account_facts`, one row per account, keyed by user id only), built when progress is saved and by an hourly backfill. | `server/accountFacts.ts` |
+| **S** | Server tables and counters | The `users`, `sessions`, `progress` and `lesson_jobs` tables, the sign-up and sign-in counters, and the server process itself. | `server/adminAnalytics.ts` |
+
+The report is built by `server/adminAnalytics.ts` and drawn by `src/admin/analytics/` (`model.ts` turns the report into each tab's figures, `charts.tsx` draws them).
+
+### What "browsers" means (E)
+
+- **No identifier is ever sent or stored.** There is no cookie, no ID, no device id and no stored IP address. A count names only a lesson, unit, course, skill or mistake id, a page kind, a device class or an arrival class. It never carries a name, a username, an answer, notes or any typed text.
+- **"Unique" means unique browsers.** A browser remembers what it already counted (once-only marks in its own `localStorage`, `tangent.stats.v1`), so "opened this lesson" is sent once per browser, "visited today" once per browser per Eastern day, and so on.
+- **So counts are approximate.** One person on a phone and a laptop counts twice. A private window, or cleared site data, counts again. Ad blockers, Global Privacy Control, Do Not Track and the Settings switch ("Count this browser in Tangent's anonymous totals") send nothing, so they undercount. The admins' own browsing is counted unless they turn the switch off on their devices.
+- **Once-per-browser figures over a date range read "first reached in these dates".** A browser that opened a lesson last month and again today is counted last month only.
+- **Reach figures never rise.** Reach metrics (`video.reach`, `practice.reach` and the like) go up one step at a time, and a browser that skips a step also sends the steps it skipped. The dashboard also takes "at least this far" as the largest count at or after each step, so a curve never rises even if a step was missed.
+
+### Account holders (F)
+
+- Account facts hold no username, answers, notes or typed text: only counts, furthest points, best score bands, mastery levels, mistake ids with how often they were made, and the Eastern days with activity (the newest 120).
+- Figures from facts are **exact** and cover **everything an account has done**, not only the dates chosen (except the per-day figures, which use the activity days).
+- **Admins are left out.** Every account whose username is on the admin list (`ADMIN_USERNAMES`), made before or after the name was listed, is left out of every account figure (S and F). The Accounts tab says how many were left out.
+- Facts are built at most once per account every 5 minutes when progress is saved. A save skipped by that limit (the last saves of a study session, usually) is built from the saved progress 5 minutes later.
+- A backfill (a minute after the server starts, then hourly) builds facts that are missing or older than the saved progress: up to 500 accounts per pass, reading 20 ids at a time and rebuilding one account at a time, so only one parsed progress state is in memory. When 500 isn't enough (the first deploy with many accounts), the next pass follows 5 minutes later. Until an account catches up, the dashboard says "Some accounts saved progress since their figures were last built" (`learners.partial`).
+
+## 2. Small numbers are hidden
+
+Score, level and mastery **spreads** built from fewer than 5 accounts are hidden (`MIN_CELL = 5` in the contract). Activity counts (how many started, finished, watched) stay exact.
+
+The rule (`suppressCells` in `server/adminAnalytics.ts`, `suppress` in `src/admin/analytics/chartMath.ts`):
+
+1. A spread whose total is 1 to 4 is hidden entirely.
+2. Otherwise every cell from 1 to 4 is hidden.
+3. When that hides exactly one cell, the next smallest non-zero cell is hidden too, so the hidden one can't be worked out from the total.
+4. A spread of all zeros shows as zeros (nothing to hide).
+
+The server applies it to every account spread it returns (best practice bands, timed test and exam bands, mastery levels per skill), so those small cells never leave the server. Levels are then added up from the bands that show: a level with a hidden band in it is hidden too, so no level gives a hidden band away.
+
+The dashboard applies the same rule, levels included, to the anonymous score spreads it draws (practice sets, the other practice modes, untimed and timed tests, exam parts, achievement-chart categories). For these it only changes what the page shows: the report the dashboard loads carries the anonymous counts in full. They count browsers, not accounts, and never name anyone.
+
+A hidden cell reads "Hidden", with the note "Spreads built from fewer than 5 are hidden."
+
+## 3. How long anything is kept
+
+| What | Where | Kept |
+|---|---|---|
+| Daily counts | `stats_daily` | 400 days (`RETENTION_DAYS`), purged hourly |
+| Running totals | `stats_total` | For as long as the site runs (no daily detail) |
+| "On the site now" beats | Server memory | 15 minutes, never written to disk |
+| Counts waiting to be written | Server memory | Up to 60 s (written every minute, when the buffer is full, and at shutdown) |
+| Account facts | `account_facts` | While the account exists; deleted with the account (`ON DELETE CASCADE`) |
+| A built report | Server memory | 60 s, at most 8 date ranges and 8 MB in all (a report over 4 MB isn't kept) |
+| What a browser already counted | That browser's `localStorage` | Until the browser's site data is cleared, or Reset in Settings |
+
+Counts and reports are never written to the server log. The database (with these tables) is backed up nightly like the rest (`server/README.md`).
+
+## 4. The admin API
+
+All three routes sit behind the admin gate (`server/admin.ts`): 404 when no admin is listed, 403 for a cross-site request or a non-admin account, 401 signed out.
+
+| Route | Answers |
+|---|---|
+| `GET /api/admin/analytics?from=YYYY-MM-DD&to=YYYY-MM-DD` | The `AnalyticsReport` (contract) for Eastern days `from` to `to`, inclusive. Default the last 30 days; `to` alone means the 30 days ending then; at most 400 days. Anything else is `400 invalid_range`. Cached 60 s per range (header `X-Report-Cache: hit` or `miss`). `&fresh=1` (the dashboard's Refresh) builds it again, at most once every 10 s; sooner, it answers from the cache. |
+| `GET /api/admin/analytics/live` | `LiveReport`: tabs open in the last 2 minutes, by page kind, and a 15-minute strip. Never cached. |
+| `GET /api/admin/analytics/series?metric=&key=&from=&to=` | One metric and key per day: `{ days, buckets: { <bucket>: number[] } }`. `400 invalid_metric`, `invalid_key` or `invalid_range`. Used for "Studying it each day" (`lesson.day`) and "Signed-in browsers per day" (`visit.acct`). |
+
+Building a report first writes any counts still in memory, so it is up to the minute. All days are Eastern days (daylight saving included); the dashboard always says "Eastern time" and never names a city.
+
+Every report carries the range's counts and the all-time counts in full. Normal use stays far below 50,000 rows; above that the server logs one warning (no counts or ids in it), because unexpected keys may be getting past the new-key cap in `server/stats.ts`.
+
+## 5. The dashboard
+
+**Filters** (one row above every tab, kept in the address so a view can be bookmarked):
+
+- Date range: Today, 7 days, 30 days (default), 90 days, School year (from Sep 1), All (the 400 days kept) and Custom. Presets stay rolling: a bookmarked "7 days" is always the last 7.
+- Unit, and a lesson to open.
+- On the Lessons, lesson and Tests tabs: "Everyone (anonymous counts)" or "Account holders (exact)".
+- "Updated N min ago · Refresh". The time is when the server built the figures (a cached report can be up to a minute old); Refresh asks for a new build. While a new range loads, the old figures stay on screen, dimmed.
+
+Addresses use slugs, never ids: `#/analytics/lesson/power-rule?range=7d&unit=derivatives&source=accounts`.
+
+**Charts** are drawn by hand (no chart library): line charts with a crosshair tooltip (also by arrow keys), bars, a funnel, column histograms, reach curves and a mastery bar. Every chart has "Show as table". Colours come from the site's tokens, so dark mode follows.
+
+**Unknown ids.** Lessons are grouped by the unit that lists them in the bundled course, never by parsing ids (power-rule's id says `u2`, but it sits in Unit 1). A lesson or unit counted but not in the course bundled into the dashboard (published after the last API deploy) is listed last under "Not in this dashboard build", by the last part of its id. Redeploying the API host gives it its title.
+
+**Mistake labels** come from the bundled skills (a problem generated with that mistake as its target carries the label), or the id in words when a skill no longer makes it.
+
+## 6. Every figure
+
+### Overview
+
+| Figure | How it is computed | Source |
+|---|---|---|
+| On the site now | `beat`, sent every 120 s while a tab is visible, naming the page kind only. Beats in the last 2 minutes, by page kind; a strip of the last 15 minutes. | E (memory) |
+| Today, This week, This month (with yesterday, last week, last month) | `visit.day` summed over the day, `visit.week` over the ISO week (from Monday), `visit.month` over the month. Not affected by the date filter. | E |
+| All time | `visit.day` bucket 0 in `stats_total`: browsers since counting began. | E |
+| Visitors per day | `visit.day` (all buckets) and its bucket 0 (first visits) per day. | E |
+| New and returning | `visit.day` bucket 0 against buckets 1 to 4, over the dates. | E |
+| Time since the last visit | `visit.day` buckets 1 (1 day), 2 (2 to 7 days), 3 (8 to 30), 4 (31 or more). | E |
+| From a first visit to an account | `journey` buckets 1 to 11: visited, opened a lesson, played a video, finished a video, started practice, finished a set, started a unit test, handed one in, started the exam, handed it in, has an account. Each once per browser; steps need not happen in order. | E |
+| Needs a look | Biggest video drop-off (share of starters who didn't reach 90 %), lowest first-try accuracy (skills with at least 20 first tries), most practice sets left unfinished. Lessons need at least 5 starters. | E, derived |
+
+### Lessons (by unit) and one lesson
+
+| Figure | Everyone (E) | Account holders (F) |
+|---|---|---|
+| Opened | `lesson.open` (once per browser) | not shown |
+| Opens | `lesson.view` (every time) | not shown |
+| Started the video | `video.reach` bucket 0 | accounts that played it |
+| How far into the video | `video.reach` 0, 10 ... 100 %: furthest point actually played (`maxWatchedSec / durationSec`) | furthest tenth per account |
+| Finished it | `video.reach` 90 (the site's 90 % rule) | furthest at 90 % or more, or marked complete |
+| Watch time | `video.sec`: seconds of playback | summed `watchedSec` |
+| Opened but never played | `lesson.open` minus `video.reach` 0 | not shown |
+| Studying it each day | `lesson.day` per day (series route) | not shown |
+| Rewatch and link jumps | `video.jump`: opened at a set time (`?t=`) | not shown |
+| Video load errors | `video.error` | not shown |
+| Practice started, finished | `practice.reach` 0 and 100 | accounts with a started or finished set |
+| Question by question | `practice.reach` k: answered k questions (1 to 99), 100 finished | most questions answered in one set |
+| Scores | `practice.done` band of every finished set (hidden under 5) | each account's best band (hidden under 5) |
+| Saved by the bonus question | `bonus`: finished sets where a right bonus question made up for the one miss (scored 100 %) | not shown |
+| Unit steps | `unit.reach` 0 to 5: opened a lesson, played a video, started practice, finished a set, started its test, handed one in | not shown |
+| Skills of the lesson | see Skills | account mastery spread |
+
+### Tests (each unit, then the exam)
+
+| Figure | Everyone (E) | Account holders (F) |
+|---|---|---|
+| Started | `test.reach` 0 (`exam.reach` 0): browsers, first start in these dates; with `test.start`, every test started, retakes included | accounts that started it |
+| How far in while the clock ran | `test.reach` 25, 50, 75, 100: share of questions answered while the test runs (sent from `saveAssessment`) | not shown |
+| Handed in | `test.done` (every hand-in, retakes included) | accounts with a hand-in |
+| Ran out of time | `test.timeout` (every test that ran out) | accounts that ran out at least once |
+| Not handed in, Never handed in | "Not handed in": `test.start` minus `test.done`, tests started minus tests handed in, both counted per test taken (a start near the end of the dates may be handed in the day after) | "Never handed in": accounts that started and never handed one in |
+| Answered at hand-in | `test.answered` 0, 25, 50, 75, 100 % | not shown |
+| Levels R, 1 to 4 | `test.done` bands folded into levels (hidden under 5) | best band per account, as levels |
+| By category (Knowledge, Application, Thinking, Communication) | `test.cat` / `exam.cat` bands as levels | not shown |
+| Untimed version | `utest.reach` 0, k, 100 and `utest.done` | accounts that started and finished it |
+| Exam by part | `exam.part`: the marks on each unit's part, as levels | not shown |
+| Tests per day | `test.start` and `test.done` per day; exams handed in | not shown |
+
+### Skills
+
+| Figure | How it is computed | Source |
+|---|---|---|
+| First tries, Right first time | `answer`, bucket `mode × 100 + difficulty × 10 + correct`, first tries only | E |
+| Easier, Standard, Harder | the same by difficulty 1, 2, 3 | E |
+| By mode | the same by mode (practice, skill practice, review, challenge, untimed test, unit test, exam) | E |
+| Time per question | `answer.sec` (seconds, by mode) over first tries | E |
+| Hints | `hint` | E |
+| Blank or "Show me how" | `blank` (by mode) | E |
+| Familiar, Proficient, Mastered | `mastery` 2, 3, 4: browsers that first reached the level in these dates | E |
+| Accounts by level | each account's level now (not started, attempted, familiar, proficient, mastered), hidden under 5 | F |
+| Most common mistakes | Everyone: `mistake` (`<skill>:<mistake>`), a wrong part matched a known mistake. Account holders: times made summed over accounts, with how many accounts made it (top 100). | E, F |
+| First tries per day | `answer` per day | E |
+| Other practice modes | Skill practice, review and mastery challenge: sets started (`*.start`), finished (`*.done`), browsers that started and finished (`*.reach` 0 and 100); question by question (`*.reach` k, every skill, lesson or course together, as "at least this far"); scores of every finished set (`*.done` bands and levels, hidden under 5); accounts that started and finished a review or challenge (skill practice is in the facts but not in the report). | E, F |
+
+### Accounts
+
+| Figure | How it is computed | Source |
+|---|---|---|
+| Accounts | rows in `users`, admins left out | S |
+| Made in these dates, Accounts made per day | `users.created_at` by Eastern day | S |
+| Saved progress | rows in `progress` | S |
+| Active in 7 days, in 30 days | `progress.updated_at` within 7 or 30 days | S |
+| Signed in now | accounts with a session that hasn't expired | S |
+| Sign-ups, sign-ins, failed sign-ins (per day) | `auth.signup`, `auth.login`, `auth.login_fail`, counted by the server (browsers can't send these) | S (counters in the count tables) |
+| The account form | `account.form` 0 opened, 1 signed up, 2 signed in | E |
+| Signed-in browsers per day | `visit.acct`: a day a browser visited with an account hint | E |
+| Accounts with progress, Started a review or challenge | account facts | F |
+| Active accounts per day | accounts with that Eastern day among their activity days (the newest 120 per account) | F |
+| Sign-up weeks | accounts made each ISO week (the last 12), and how many were active in that week and each week after | S + F |
+
+### Site
+
+| Figure | How it is computed | Source |
+|---|---|---|
+| Page views per day, by kind | `page` (page kind: home, units, a unit, a lesson, practice, tests, progress, settings, privacy, prints, page not found and so on) | E |
+| Activity by hour (Eastern time) | `page.hour`: the Eastern-time hour (0 to 23) of every page view, added up over the dates | E |
+| Devices | `visit.device`: phone, tablet or computer, once per browser per day | E |
+| How they arrived | `visit.from`: direct or bookmark, search engine, social media, school tools, another site; once per tab, from the kind of site only (never the address) | E |
+| Prints | `print`: worksheet, notes or unit pack, by lesson or unit | E |
+| Pages that crashed | `error` (the error page was shown), by page kind | E |
+| Page not found | `page` with kind not-found | E |
+| Videos that didn't load | `video.error` by lesson | E |
+| Server | uptime, memory (RSS and heap), database size (`page_count × page_size`), daily count rows, account summaries and how many wait to be rebuilt, free disk where the database lives | S |
+| Counts received | requests, counts, dropped tuples, rate-limited, opted out (GPC or DNT: nothing was read) and refused, since the server started and in the last hour | S |
+| Pipeline jobs | `lesson_jobs` by status | S |
+
+### Not collected
+
+Location, search terms, referrer addresses, browser strings, answer or notes text, playback speed, caption or quality settings, notes interactions, and any per-student view. There is no teacher or class view.
+
+## 7. Account facts, field by field
+
+One JSON object per account (`account_facts.facts`, about 1 to 5 KB), built by `factsOf()` from the saved progress state. Anything malformed is skipped; a state that isn't a progress state is stored as `{}` so it isn't retried every hour.
+
+| Field | Shape | From |
+|---|---|---|
+| `days` | Eastern days with activity, the newest 120 | answers, sessions started and finished, video updates, skills last seen |
+| `videos` | lesson → [furthest tenth 0 to 10, completed 0 or 1, seconds watched] | only videos actually played |
+| `practice` | lesson → [sets started, finished, most questions answered in one set (up to 99), best band or -1] | lesson practice sessions |
+| `skillPractice` | skill → [started, finished] | practice sessions scoped to one skill |
+| `tests` | unit → `t` [started, handed in, timed out, best band, best answered quarter] and `u` [started, finished, most answered] | timed and untimed unit tests |
+| `exam` | course → [started, handed in, timed out, best band] | exam sessions |
+| `review`, `challenge` | [started, finished] | review and challenge sessions |
+| `skills` | skill → level 1 (attempted) to 4 (mastered) | skill progress |
+| `mistakes` | `<skill>:<mistake>` → times made (the 200 most frequent) | skill progress |
+
+Scores use the site's own rule (marks when a test has them, otherwise questions right; a practice set redeemed by the bonus question counts as 100 %) and are kept as bands (under 50, 50s, 60s, 70s, 80s, 90s, 100).
+
+## 8. Tests
+
+- `server/accountFacts.test.ts`: a fixture state gives exact facts; malformed input gives `{}` without throwing; the 5-minute throttle; the backfill handles one account per tick, reads on past the first page of ids and stops on dispose; a skipped save and the rest of a spent budget are caught up 5 minutes later; facts are deleted with the account.
+- `server/adminAnalytics.test.ts`: the gate (401, 403, cross-site, 404 with no admins); the report shape with seeded counts (series, hours, uniques, system); admins left out, including an account made after its name was listed; spreads under 5 hidden; the 60 s cache, its 8 ranges and its size limit; Refresh (`fresh=1`) and its 10 s limit; `/live` never cached; `invalid_range`; the series route.
+- `src/admin/analytics/chartMath.test.ts` and `model.test.ts`: scales and paths, reach curves, the funnel, hiding small cells, levels from bands (no level gives a hidden band away), formats, presets and the filter address, grouping by the unit that lists a lesson, unknown ids, lesson, test, exam and skill figures, "not handed in" with retakes, the other practice modes, mistake labels (only the rows shown are labelled) and the ranked lists.
+- `src/admin/analytics/charts.test.ts`: a line chart whose data gets shorter under the pointer drops the old point instead of reading past the end.
+
+All fixtures are made up; no test holds real data.
