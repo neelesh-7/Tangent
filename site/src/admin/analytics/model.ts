@@ -301,19 +301,54 @@ export interface Spread {
 }
 
 /**
- * From raw anonymous band counts: small bands hidden (suppress), then levels added up from what
- * shows, so a level with a hidden band is hidden too and no level gives a hidden band away. This is
- * how the page draws them; the report itself carries the anonymous counts in full.
+ * The bucket of the one row the server sends in place of a hidden score or mastery spread
+ * (server/adminAnalytics.ts HIDDEN_BUCKET, the same value): `[metric, key, -1, n]`, where n is how
+ * many were counted in it (hand-ins, finished sets), or 0 for mastery.
+ */
+export const HIDDEN_BUCKET = -1
+
+const HIDDEN_SPREAD = (): Spread => ({ bands: BANDS.map(() => null), levels: [null, null, null, null, null] })
+
+/**
+ * From band counts: hidden whole when any band holds 1 to 4 (suppress), then levels added up from
+ * the bands. The server already hides small anonymous spreads before the report leaves it; this
+ * applies the same rule again, so counts from anywhere are drawn the same way.
  */
 export function spreadOf(raw: readonly number[]): Spread {
   const bands = suppress(raw)
   return { bands, levels: levelsOfBands(bands) }
 }
 
-/** From bands the server already hid (account holders): a level with a hidden band is hidden. */
+/** One key's anonymous score spread: hidden when the server sent the hidden row, else spreadOf. */
+export function bandSpread(m: Map<number, number>): Spread {
+  return m.has(HIDDEN_BUCKET) ? HIDDEN_SPREAD() : spreadOf(bucketValues(m, BANDS))
+}
+
+/**
+ * Every key of a score metric together. A sum is only shown when every key's own spread shows: with
+ * one key hidden, the others and the sum would give it back, so the sum is hidden too.
+ */
+export function combinedSpread(counts: Counts, metric: string): Spread {
+  const sum = BANDS.map(() => 0)
+  for (const key of counts.keys(metric)) {
+    const s = bandSpread(counts.buckets(metric, key))
+    if (s.bands.some((v) => v === null)) return HIDDEN_SPREAD()
+    s.bands.forEach((v, i) => (sum[i] += v ?? 0))
+  }
+  return spreadOf(sum)
+}
+
+/** From bands the server already hid (account holders): shown whole or hidden whole. */
 export function spreadOfHidden(bands: readonly (number | null)[] | undefined): Spread {
-  const b = bands && bands.length === BANDS.length ? [...bands] : BANDS.map(() => null)
+  const b = bands && bands.length === BANDS.length ? suppress(bands) : BANDS.map(() => null)
   return { bands: b, levels: levelsOfBands(b) }
+}
+
+/** Browsers that reached familiar, proficient and mastered (`mastery` 2, 3, 4), hidden whole like a spread. */
+export function masterySpread(m: Map<number, number>): [number | null, number | null, number | null] {
+  if (m.has(HIDDEN_BUCKET)) return [null, null, null]
+  const [a, b, c] = suppress([2, 3, 4].map((level) => m.get(level) ?? 0))
+  return [a, b, c]
 }
 
 // ---------------------------------------------------------------------------
@@ -402,7 +437,7 @@ export function lessonStats(id: string, counts: Counts, report: AnalyticsReport,
     practiceFinished,
     practiceRate: share(practiceFinished, practiceStarted),
     practiceReach,
-    scores: spreadOf(bucketValues(counts.buckets('practice.done', id), BANDS)),
+    scores: bandSpread(counts.buckets('practice.done', id)),
     jumps: counts.get('video.jump', id),
     errors: counts.get('video.error', id),
     bonus: counts.get('bonus', id),
@@ -496,13 +531,13 @@ function timedEveryone(counts: Counts, area: 'test' | 'exam', key: string): Time
     timedOut: counts.get(`${area}.timeout`, key),
     abandoned: Math.max(0, sessions - handedIn),
     answered: bucketValues(counts.buckets(`${area}.answered`, key), QUARTERS),
-    scores: spreadOf(bucketValues(counts.buckets(`${area}.done`, key), BANDS)),
+    scores: bandSpread(counts.buckets(`${area}.done`, key)),
   }
 }
 
 function categoryScores(counts: Counts, metric: 'test.cat' | 'exam.cat', prefix: string): Record<string, Spread> {
   const out: Record<string, Spread> = {}
-  for (const cat of CATEGORIES) out[cat] = spreadOf(bucketValues(counts.buckets(metric, `${prefix}:${cat}`), BANDS))
+  for (const cat of CATEGORIES) out[cat] = bandSpread(counts.buckets(metric, `${prefix}:${cat}`))
   return out
 }
 
@@ -539,7 +574,7 @@ export function unitTestStats(id: string, counts: Counts, report: AnalyticsRepor
       started: reach[0]?.value ?? 0,
       finished: reach[reach.length - 1]?.value ?? 0,
       reach,
-      scores: spreadOf(bucketValues(counts.buckets('utest.done', id), BANDS)),
+      scores: bandSpread(counts.buckets('utest.done', id)),
     },
     categories: categoryScores(counts, 'test.cat', id),
   }
@@ -581,7 +616,7 @@ export function examStats(courseId: string, counts: Counts, report: AnalyticsRep
     id: courseId,
     name,
     timed: timedEveryone(counts, 'exam', courseId),
-    parts: unitIds.map((unitId) => ({ unitId, name: unitTitle(unitId, o), scores: spreadOf(bucketValues(counts.buckets('exam.part', unitId), BANDS)) })),
+    parts: unitIds.map((unitId) => ({ unitId, name: unitTitle(unitId, o), scores: bandSpread(counts.buckets('exam.part', unitId)) })),
     categories: categoryScores(counts, 'exam.cat', courseId),
   }
 }
@@ -637,8 +672,8 @@ export interface SkillStats {
   secPerAnswer: number | null
   hints: number
   blanks: number
-  /** browsers that reached familiar, proficient, mastered */
-  mastery: [number, number, number]
+  /** browsers that reached familiar, proficient, mastered (null: hidden, a cell held 1 to 4) */
+  mastery: [number | null, number | null, number | null]
   /** account holders: not started, attempted, familiar, proficient, mastered (small cells hidden) */
   accounts: (number | null)[] | null
 }
@@ -684,8 +719,8 @@ export function skillStats(counts: Counts, report: AnalyticsReport, o: Outline =
       secPerAnswer: all.n > 0 ? counts.sum('answer.sec', id) / all.n : null,
       hints: counts.sum('hint', id),
       blanks: counts.sum('blank', id),
-      mastery: [counts.get('mastery', id, 2), counts.get('mastery', id, 3), counts.get('mastery', id, 4)],
-      accounts: report.learners.skills[id] ?? null,
+      mastery: masterySpread(counts.buckets('mastery', id)),
+      accounts: Object.hasOwn(report.learners.skills, id) ? suppress(report.learners.skills[id]) : null,
     })
   }
   const order = (s: SkillStats) => (s.lessonId ? (o.lessons.get(s.lessonId)?.number ?? 9999) : 9999)
@@ -812,7 +847,7 @@ export function areaStats(counts: Counts, report: AnalyticsReport, area: OtherAr
     started,
     finished,
     reach: kReach(counts.bucketTotals(`${area}.reach`)),
-    scores: spreadOf(bucketValues(counts.bucketTotals(`${area}.done`), BANDS)),
+    scores: combinedSpread(counts, `${area}.done`),
     accounts: area === 'review' ? L.review : area === 'challenge' ? L.challenge : null,
   }
 }

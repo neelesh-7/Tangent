@@ -239,6 +239,9 @@ tables), `accountFacts.ts`, `adminAnalytics.ts`. Tests: `stats.test.ts`, `accoun
 - A backfill (a minute after start, then hourly) builds the facts that are missing or older than the saved
   progress: up to 500 accounts a pass, reading 20 ids at a time and rebuilding one account at a time, so only one
   parsed state is in memory. When accounts are still waiting after 500, another pass follows 5 minutes later.
+- Account ids are checked and capped: only an id shaped like its kind (`ID_RE` in the contract) is kept, and each
+  account keeps at most 400 lessons, 600 skills, 60 units, 10 courses and 200 mistakes, so an account saving
+  made-up ids stays under about 260 KB. Facts stored by an older build are read back with the same limits.
 
 ### The admin analytics routes
 
@@ -249,13 +252,19 @@ accounts, 401 signed out. Details in `docs/ANALYTICS.md` section 4.
 |---|---|
 | `GET /api/admin/analytics?from=YYYY-MM-DD&to=YYYY-MM-DD` | The `AnalyticsReport` (contract) for Eastern days `from` to `to`, inclusive. Default the last 30 days, at most 400; anything else is `400 invalid_range`. Cached 60 s per range, at most 8 ranges and 8 MB in all (`X-Report-Cache: hit` or `miss`); `&fresh=1` builds it again, at most once every 10 s. |
 | `GET /api/admin/analytics/live` | `LiveReport`: beats in the last 2 minutes, by page kind, and a 15-minute strip. Never cached. |
-| `GET /api/admin/analytics/series?metric=&key=&from=&to=` | One metric and key per day, `{ days, buckets }`. `400 invalid_metric`, `invalid_key` or `invalid_range`. |
+| `GET /api/admin/analytics/series?metric=&key=&from=&to=` | One metric and key per day, `{ days, buckets }`. `400 invalid_metric` (also for every score and mastery metric, since a spread day by day would undo the hiding), `invalid_key` or `invalid_range`. |
 
 - Building a report first writes the counts still in memory, so it is up to the minute. A failed build is
   `500 report_failed`.
 - Accounts under a name on `ADMIN_USERNAMES` (made before or after the name was listed) are left out of every
-  account figure. Score, level and mastery spreads built from fewer than 5 accounts are hidden (`null`); activity
-  counts stay exact. Nothing returns a username, a user id or anything a learner typed.
+  account figure.
+- Score, level and mastery spreads are hidden on the server, before anything is sent: when any group in a spread
+  has 1 to 4, the whole spread is hidden, for account holders and anonymous counts alike. An account spread comes
+  back all `null`; an anonymous one (in the range's counts or the all-time counts) comes back as one row
+  `[metric, key, -1, n]` in place of its bands. Activity counts stay exact. Nothing returns a username, a user id
+  or anything a learner typed.
+- The account figures hold at most 5,000 ids of each kind, read from the oldest accounts first. When any are left
+  out, the server logs one warning with counts only (no ids).
 - A report with more than 50,000 count rows logs one warning (the row count only): unexpected keys may be getting
   past the new-key cap.
 

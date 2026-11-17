@@ -1,13 +1,22 @@
 /**
- * The line chart's hover point when its data changes under the pointer: a point picked on the
- * 30-day view must not be read on the 7-day view (it used to throw and blank the dashboard).
- * Rendered to static markup, since the tests run without a DOM; the labels are made up.
+ * Charts rendered to static markup, since the tests run without a DOM; the labels and counts are
+ * made up.
+ *
+ * - The line chart's hover point when its data changes under the pointer: a point picked on the
+ *   30-day view must not be read on the 7-day view (it used to throw and blank the dashboard).
+ * - The funnel and the bars at phone width: in a narrow box each label sits above its bar (the
+ *   bars used to shrink to nothing next to a fixed label and value column).
+ * - The Overview's ranked lists name the minimum ranked() really uses, in the note and in the
+ *   empty state (they used to say 20 and 5 for the same list).
  */
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { LinePlot, type LineChartProps } from './charts'
-import { hoverIndex } from './chartMath'
+import type { AnalyticsReport, StatRow } from '../../lib/stats/contract'
+import { Bars, Funnel, LinePlot, type LineChartProps } from './charts'
+import { fmtPct, funnel, hoverIndex } from './chartMath'
+import { Counts, RANK_MIN, outline, ranked, type TabContext } from './model'
+import { Overview } from './Overview'
 
 const labels = (n: number) => Array.from({ length: n }, (_, i) => `Day ${i + 1}`)
 const props = (n: number): LineChartProps => ({
@@ -50,5 +59,113 @@ describe('the line chart under the pointer', () => {
     expect(hoverIndex({ i: 3, n: 30 }, 7)).toBeNull()
     expect(hoverIndex({ i: 7, n: 7 }, 7)).toBeNull()
     expect(hoverIndex({ i: 0, n: 0 }, 0)).toBeNull()
+  })
+})
+
+/** The class lists of the list items in a chart's first list (the rows, not the "Show as table"). */
+function rowClasses(html: string, list: 'ol' | 'ul'): string[][] {
+  const body = html.slice(html.indexOf(`<${list}`), html.indexOf(`</${list}>`))
+  return [...body.matchAll(/<li class="([^"]*)"/g)].map((m) => m[1].split(' '))
+}
+/** The class lists of the first row's label, bar track and value (the value is the one in tabular figures). */
+function cellClasses(html: string, list: 'ol' | 'ul'): { label: string[]; track: string[]; value: string[] | undefined } {
+  const body = html.slice(html.indexOf(`<${list}`), html.indexOf(`</${list}>`))
+  const first = body.slice(body.indexOf('<li'), body.indexOf('</li>'))
+  const spans = [...first.matchAll(/<span class="([^"]*)"/g)].map((m) => m[1].split(' '))
+  return { label: spans[0], track: spans[1], value: spans.find((c) => c.includes('tabular-nums')) }
+}
+
+describe('the funnel and the bars in a narrow box', () => {
+  const steps = funnel([
+    { label: 'Opened the account form', value: 120 },
+    { label: 'Signed up', value: 30 },
+  ])
+
+  it('the funnel puts each label above its bar until its box is 32rem wide', () => {
+    const html = renderToStaticMarkup(createElement(Funnel, { steps, pct: fmtPct }))
+    expect(html.startsWith('<div class="@container">')).toBe(true)
+    const rows = rowClasses(html, 'ol')
+    expect(rows).toHaveLength(2)
+    for (const row of rows) {
+      // two columns (bar, value) under a full-width label; three columns from @lg
+      expect(row).toContain('grid-cols-[minmax(0,1fr)_auto]')
+      expect(row).toContain('@lg:grid-cols-[minmax(0,12rem)_1fr_auto]')
+      expect(row.some((c) => /^(sm|md|lg):grid-cols/.test(c)), 'decided by the box, not the screen').toBe(false)
+    }
+    const { label, track, value } = cellClasses(html, 'ol')
+    expect(label).toEqual(expect.arrayContaining(['col-span-2', '@lg:col-span-1', 'truncate']))
+    expect(track).toContain('bg-surface-2')
+    // one fixed value width in every row, so every bar is drawn against the same track
+    expect(value).toContain('w-36')
+    expect(html).toContain('Opened the account form')
+    expect(html).toContain('25% of the step before')
+  })
+
+  it('the bars put each label above its bar until their box is 24rem wide', () => {
+    const items = [
+      { key: 'a', label: 'First visit', value: 30, note: '60%' },
+      { key: 'b', label: 'Came back', value: 20, note: '40%' },
+    ]
+    const html = renderToStaticMarkup(createElement(Bars, { items }))
+    expect(html.startsWith('<div class="@container">')).toBe(true)
+    const rows = rowClasses(html, 'ul')
+    expect(rows).toHaveLength(2)
+    for (const row of rows) {
+      expect(row).toContain('grid-cols-[minmax(0,1fr)_auto]')
+      expect(row).toContain('@sm:grid-cols-[minmax(0,10rem)_1fr_auto]')
+      expect(row).toContain('@xl:grid-cols-[minmax(0,14rem)_1fr_auto]')
+      expect(row.some((c) => /^(sm|md|lg):grid-cols/.test(c)), 'decided by the box, not the screen').toBe(false)
+    }
+    const { label, track } = cellClasses(html, 'ul')
+    expect(track).toContain('bg-surface-2')
+    expect(label).toEqual(expect.arrayContaining(['col-span-2', '@sm:col-span-1', 'truncate']))
+  })
+
+  it('an empty funnel and empty bars still say so', () => {
+    expect(renderToStaticMarkup(createElement(Funnel, { steps: funnel([{ label: 'Visited', value: 0 }]), pct: fmtPct }))).toContain('Nothing counted yet.')
+    expect(renderToStaticMarkup(createElement(Bars, { items: [], empty: 'Nobody right now.' }))).toContain('Nobody right now.')
+  })
+})
+
+describe('the ranked lists on the Overview', () => {
+  const TODAY = '2026-11-17'
+  /** just what the Overview and ranked() read, with nothing counted */
+  const report = {
+    range: { from: TODAY, to: TODAY, days: [TODAY] },
+    uniques: { today: 0, yesterday: 0, thisWeek: 0, lastWeek: 0, thisMonth: 0, lastMonth: 0 },
+    daily: { 'visit.day': [0], 'visit.day:0': [0] },
+    learners: { accounts: 0, lessons: {}, units: {}, exam: {}, skills: {}, mistakes: [] },
+  } as unknown as AnalyticsReport
+  const rank = (rows: StatRow[]) => ranked(new Counts(rows), report, 'everyone')
+  const SKILL = 'mcv4u.first-principles.fxh'
+  const LESSON = 'mcv4u.u2.power-rule'
+  /** the fewest counted that ranked() ranks, found by trying */
+  const fewest = (rows: (n: number) => StatRow[], list: 'dropOff' | 'lowAccuracy' | 'abandoned'): number => {
+    for (let n = 1; n <= 500; n++) if (rank(rows(n))[list].length > 0) return n
+    throw new Error(`${list} never ranks`)
+  }
+  const text = (html: string) => html.replace(/<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+
+  it('name the minimum ranked() uses, in the note and when nothing is ranked yet', () => {
+    // n first tries at one skill (mode 1, difficulty 2), a quarter of them right
+    const accuracy = fewest((n) => [['answer', SKILL, 120, n - Math.floor(n / 4)], ['answer', SKILL, 121, Math.floor(n / 4)]], 'lowAccuracy')
+    const dropOff = fewest((n) => [['video.reach', LESSON, 0, n]], 'dropOff')
+    const abandoned = fewest((n) => [['practice.reach', LESSON, 0, n]], 'abandoned')
+    expect([dropOff, accuracy, abandoned]).toEqual([RANK_MIN, 4 * RANK_MIN, RANK_MIN])
+
+    const ctx = {
+      report,
+      counts: new Counts([]),
+      totals: new Counts([]),
+      filters: {},
+      o: outline(),
+      href: () => '#',
+      onAuthLost: () => {},
+    } as unknown as TabContext
+    const page = text(renderToStaticMarkup(createElement(Overview, { ctx })))
+    expect(page).toContain(`Skills with at least ${accuracy} first tries.`)
+    expect(page).toContain(`Not enough counted yet: a skill needs at least ${accuracy} first tries.`)
+    expect(page).toContain(`Not enough counted yet: a video needs at least ${dropOff} starts.`)
+    expect(page).toContain(`Not enough counted yet: a set needs at least ${abandoned} starts.`)
   })
 })

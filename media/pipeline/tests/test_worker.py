@@ -93,6 +93,12 @@ def rjob(status: str = 'processing', mode: str = 'final', captions: str = 'new',
     return j
 
 
+def transcript(words: list[tuple[float, str]]) -> dict[str, Any]:
+    """A Whisper transcript.json saying these words at these times (0.3 s each)."""
+    return {'duration': words[-1][0] + 1, 'segments': [{'start': words[0][0], 'end': words[-1][0] + 0.3, 'text': ' '.join(w for _, w in words),
+                                                        'words': [{'start': t, 'end': t + 0.3, 'word': f' {w}'} for t, w in words]}]}
+
+
 # ---------------------------------------------------------------------------- the stub API host
 
 
@@ -252,6 +258,7 @@ class Helpers(unittest.TestCase):
         j = worker.check_job(rjob(), need_upload=True)
         self.assertEqual((j['vid'], j['replaces']['mode'], j['replaces']['liveCaptions']), (VID, 'final', '/media/captions/quotient-rule.vtt'))
         self.assertEqual(j['replaces']['moments'][2], {'key': 'rewatch:30.9', 'live': 30.9})
+        self.assertEqual((j['replaces']['liveEdlId'], j['replaces']['overrideJobId']), ('quotient-rule', None))
         self.assertEqual(worker.check_job(job(), need_upload=True)['vid'], SLUG)
         for change in ({'mediaId': R_SLUG}, {'mediaId': f'other-{JOB_ID[:8]}'}, {'mode': 'auto'}, {'captions': ''}, {'poster': None},
                        {'lessonId': '../x'}):
@@ -264,6 +271,19 @@ class Helpers(unittest.TestCase):
             bad['replaces']['base']['live']['captions'] = path
             with self.subTest(path=path), self.assertRaises(worker.WorkerError):
                 worker.check_job(bad, need_upload=True)
+
+    def test_the_live_video_names_its_render_map(self) -> None:
+        self.assertEqual(worker.live_edl_id('/media/videos/quotient-rule.mp4'), 'quotient-rule')
+        self.assertEqual(worker.live_edl_id('/media/videos/derivative-of-a-to-the-x-720p.mp4'), 'derivative-of-a-to-the-x')
+        self.assertEqual(worker.live_edl_id(f'https://media.stayonthetangent.ca/videos/{VID}-720p.mp4'), VID)
+        # only the file name counts, so a path can't lead out of media/edl
+        self.assertEqual(worker.live_edl_id('/media/videos/../../x.mp4'), 'x')
+        for bad in (None, 7, '', '/media/videos/', '/media/videos/..mp4', '/media/videos/Q.mov', 'https://x.example/videos/a b.mp4'):
+            with self.subTest(bad=bad):
+                self.assertIsNone(worker.live_edl_id(bad))
+        over = rjob()
+        over['replaces']['base']['overrideJobId'] = 'not a job id'
+        self.assertIsNone(worker.check_job(over, need_upload=True)['replaces']['overrideJobId'])
 
     def test_parse_porcelain_and_staged(self) -> None:
         self.assertEqual(worker.parse_porcelain(' M site/a.ts\n?? media/edl/x.json\nR  old.ts -> new.ts\n'),
@@ -444,6 +464,7 @@ class FakeWorker(worker.Worker):
         self.publish_failures = 0  # the next N publish-committed.sh runs fail
         self.render_duration = 98.76  # s, the render map's
         self.render_vtt = 'WEBVTT\n'  # the render's captions
+        self.transcript: dict[str, Any] = {'segments': []}  # what transcribe.py writes for the upload
 
     def scripts(self) -> list[str]:
         return [Path(c[1]).name if c[0] == sys.executable and c[1] != '-c' else ('web720' if c[0] == sys.executable else Path(c[0]).name)
@@ -512,7 +533,7 @@ class FakeWorker(worker.Worker):
         return 0
 
     def fake_transcribe(self, args: list[str]) -> int:
-        (self.work_root / args[0] / 'transcript.json').write_text('{"segments": []}', encoding='utf-8')
+        (self.work_root / args[0] / 'transcript.json').write_text(json.dumps(self.transcript), encoding='utf-8')
         return 0
 
     def fake_autocut(self, args: list[str]) -> int:
@@ -540,8 +561,13 @@ class FakeWorker(worker.Worker):
         out.mkdir(parents=True, exist_ok=True)
         for ext, data in (('mp4', b'1080p'), ('jpg', b'\xff\xd8poster'), ('vtt', self.render_vtt.encode())):
             (out / f'{vid}.{ext}').write_bytes(data)
+        segments, t = [], 0.0  # render.py's segment map
+        for seg in json.loads(edl.read_text(encoding='utf-8'))['segments']:
+            d = (seg['out'] - seg['in']) / float(seg.get('speed', 1))
+            segments.append({**seg, 'final_start': round(t, 3), 'final_end': round(t + d, 3)})
+            t += d
         edl.with_suffix('.render.json').write_text(json.dumps({'id': vid, 'duration': self.render_duration, 'encoder': 'h264_nvenc',
-                                                               'output': str(out / f'{vid}.mp4'), 'segments': []}), encoding='utf-8')
+                                                               'output': str(out / f'{vid}.mp4'), 'segments': segments}), encoding='utf-8')
         return 0
 
     def fake_check_answers(self, args: list[str]) -> int:
@@ -1322,6 +1348,53 @@ class ReplaceProcessing(StubTest):
                                                     'needLook': report['retime']['needLook']})
         retime_run = next(c for c in self.w.calls if c[0] == sys.executable and c[1].endswith('retime.py'))
         self.assertEqual(Path(retime_run[retime_run.index('--old') + 1]), self.repo / 'site' / 'media' / 'captions' / 'quotient-rule.vtt')
+        self.assertEqual(Path(retime_run[retime_run.index('--new-render') + 1]), jd / 'edl' / f'{VID}.render.json')
+        self.assertEqual(Path(retime_run[retime_run.index('--work') + 1]), self.w.work_root)
+        # this repo has no render map of the current video, and the upload's transcript has no words: captions on both sides
+        self.assertNotIn('--old-render', retime_run)
+
+    def test_the_proposals_use_each_words_own_time(self) -> None:
+        said = [f'word{k}' for k in range(80)]  # a word every 0.5 s
+        # the current video: its clip's transcript through its render map (the clip from 1 s on)
+        (self.w.work_root / 'IMG_0001_10MB').mkdir(parents=True)
+        (self.w.work_root / 'IMG_0001_10MB' / 'transcript.json').write_text(
+            json.dumps(transcript([(1.0 + 0.5 * k, w) for k, w in enumerate(said)])), encoding='utf-8')
+        live_map = self.repo / 'media' / 'edl' / 'quotient-rule.render.json'
+        live_map.parent.mkdir(parents=True, exist_ok=True)
+        live_map.write_text(json.dumps({'id': 'quotient-rule', 'duration': 188.9, 'segments': [
+            {'clip': 'IMG_0001_10MB', 'in': 1.0, 'out': 189.9, 'final_start': 0.0, 'final_end': 188.9}]}), encoding='utf-8')
+        # the upload, a finished video, says it all 1.37 s later (its captions, from the setUp, say 2 s: not used)
+        self.w.transcript = transcript([(1.37 + 0.5 * k, w) for k, w in enumerate(said)])
+        self.w.duration = self.w.render_duration = 42.0
+        self.run_job(rjob())
+        self.assertEqual(self.stub.last()['status'], 'ready_for_review', self.stub.last())
+        retime_run = next(c for c in self.w.calls if c[0] == sys.executable and c[1].endswith('retime.py'))
+        self.assertEqual(Path(retime_run[retime_run.index('--old-render') + 1]), live_map)
+        retime = json.loads(self.stub.outputs['retime.json'])
+        self.assertEqual([(m['key'], m['proposed'], m['confidence']) for m in retime['moments']],
+                         [('chapter:1', 9.2, 'high'), ('notes:qr-ex-example', 9.2, 'high'), ('rewatch:30.9', 32.3, 'high')])
+        self.assertEqual(retime['coverage'], 1.0)
+
+    def test_the_current_videos_render_map(self) -> None:
+        rep = worker.check_job(rjob(), need_upload=True)['replaces']
+        self.assertIsNone(self.w.live_render_map(rep))  # none here: retime.py uses the current captions
+        edl = self.repo / 'media' / 'edl'
+        edl.mkdir(parents=True, exist_ok=True)
+        (edl / 'quotient-rule.render.json').write_text('{}', encoding='utf-8')
+        self.assertEqual(self.w.live_render_map(rep), edl / 'quotient-rule.render.json')
+        # a replacement plays now: its render map from media/edl once published, else from its job folder
+        prev = '9f8e7d6c-1111-4222-8333-444455556666'
+        over = rjob()
+        over['replaces']['base']['overrideJobId'] = prev
+        over['replaces']['base']['live']['src'] = f'https://media.stayonthetangent.ca/videos/{R_SLUG}-{prev[:8]}-720p.mp4'
+        rep = worker.check_job(over, need_upload=True)['replaces']
+        self.assertIsNone(self.w.live_render_map(rep))
+        kept = self.w.job_dir(prev) / 'edl' / f'{R_SLUG}-{prev[:8]}.render.json'
+        kept.parent.mkdir(parents=True)
+        kept.write_text('{}', encoding='utf-8')
+        self.assertEqual(self.w.live_render_map(rep), kept)
+        (edl / f'{R_SLUG}-{prev[:8]}.render.json').write_text('{}', encoding='utf-8')
+        self.assertEqual(self.w.live_render_map(rep), edl / f'{R_SLUG}-{prev[:8]}.render.json')
 
     def test_a_raw_recording_is_cut_with_the_media_id(self) -> None:
         self.run_job(rjob(mode='raw'))

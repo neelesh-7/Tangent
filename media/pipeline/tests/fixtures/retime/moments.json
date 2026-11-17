@@ -1,0 +1,118 @@
+{
+ "liveDurationSec": 188.9,
+ "newDurationSec": 187.0,
+ "moments": [
+  {
+   "key": "chapter:0",
+   "live": 0.0
+  },
+  {
+   "key": "chapter:1",
+   "live": 7.8
+  },
+  {
+   "key": "chapter:2",
+   "live": 30.9
+  },
+  {
+   "key": "chapter:3",
+   "live": 47.3
+  },
+  {
+   "key": "chapter:4",
+   "live": 81.5
+  },
+  {
+   "key": "chapter:5",
+   "live": 119.2
+  },
+  {
+   "key": "chapter:6",
+   "live": 168.4
+  },
+  {
+   "key": "notes:qr-ex-example",
+   "live": 7.8
+  },
+  {
+   "key": "rewatch:16.2",
+   "live": 16.2
+  },
+  {
+   "key": "rewatch:23.4",
+   "live": 23.4
+  },
+  {
+   "key": "rewatch:30.9",
+   "live": 30.9
+  },
+  {
+   "key": "rewatch:61.3",
+   "live": 61.3
+  },
+  {
+   "key": "rewatch:68.6",
+   "live": 68.6
+  },
+  {
+   "key": "rewatch:88",
+   "live": 88.0
+  },
+  {
+   "key": "rewatch:111.5",
+   "live": 111.5
+  },
+  {
+   "key": "rewatch:119.2",
+   "live": 119.2
+  },
+  {
+   "key": "rewatch:137.9",
+   "live": 137.9
+  },
+  {
+   "key": "rewatch:147.7",
+   "live": 147.7
+  },
+  {
+   "key": "callout:0",
+   "live": 0.3
+  },
+  {
+   "key": "callout:1",
+   "live": 18.2
+  },
+  {
+   "key": "callout:2",
+   "live": 23.4
+  },
+  {
+   "key": "callout:3",
+   "live": 66.8
+  },
+  {
+   "key": "callout:4",
+   "live": 79.5
+  },
+  {
+   "key": "callout:5",
+   "live": 118.5
+  },
+  {
+   "key": "callout:6",
+   "live": 133.0
+  },
+  {
+   "key": "callout:7",
+   "live": 140.0
+  },
+  {
+   "key": "callout:8",
+   "live": 162.5
+  },
+  {
+   "key": "callout:9",
+   "live": 172.8
+  }
+ ]
+}

@@ -12,9 +12,24 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { torontoDay, type AnalyticsReport, type IngestCounters, type LiveReport, type StatRow } from '../src/lib/stats/contract.ts'
-import { createAccountFacts } from './accountFacts.ts'
+import { FACTS_MAX_LESSONS, FACTS_MAX_SKILLS, createAccountFacts, factsOf, type AccountFacts } from './accountFacts.ts'
 import { createAdminRouter } from './admin.ts'
-import { REPORT_CACHE_MAX, addDays, aggregateLearners, createAdminAnalytics, mondayOf, parseRange, suppressCells } from './adminAnalytics.ts'
+import {
+  HIDDEN_BUCKET,
+  LEARNER_MAX_KEYS,
+  REPORT_CACHE_MAX,
+  SPREAD_METRICS,
+  addDays,
+  aggregateLearners,
+  createAdminAnalytics,
+  hideSmallSpreads,
+  mondayOf,
+  noDroppedKeys,
+  parseRange,
+  suppressCells,
+  type CohortInput,
+  type FactsRow,
+} from './adminAnalytics.ts'
 import { createAuth } from './auth.ts'
 import { openDb, type Db } from './db.ts'
 import { createProgressRouter } from './progress.ts'
@@ -215,6 +230,42 @@ function learnerState(pct: number) {
   }
 }
 
+/**
+ * A made-up progress state from an account saving junk: `n` fake ids of each kind (lessons with a
+ * played video and a finished set, unit tests, exams, mastered skills with a mistake each), all of
+ * them well-formed for the contract's ID_RE. Within what a save accepts while n ≤ 1,000.
+ */
+function junkState(tag: string, n: number) {
+  const t = Date.now()
+  const videos: Record<string, unknown> = {}
+  const skills: Record<string, unknown> = {}
+  const sessions: Record<string, unknown>[] = []
+  for (let i = 0; i < n; i++) {
+    const lesson = `junk${tag}.u1.fake-${i}`
+    videos[lesson] = { lessonId: lesson, maxWatchedSec: 10, watchedSec: 10, lastPositionSec: 0, durationSec: 10, completed: true, updatedAt: t }
+    sessions.push({ id: `p${i}`, mode: 'practice', lessonId: lesson, startedAt: t, finishedAt: t, total: 10, correct: 9, attemptIds: ['a', 'b'] })
+    sessions.push({ id: `u${i}`, mode: 'unit-test', startedAt: t, finishedAt: t, total: 4, correct: 4, attemptIds: [], scope: { kind: 'unit', id: `junk${tag}.u${i}` } })
+    sessions.push({ id: `e${i}`, mode: 'exam', startedAt: t, finishedAt: t, total: 4, correct: 4, attemptIds: [], scope: { kind: 'course', id: `junk${tag}c${i}` } })
+    skills[`junk${tag}.fake.s${i}`] = { level: 'mastered', misconceptions: { [`m${i}`]: 1 }, lastSeen: t }
+  }
+  return { schemaVersion: 1, deviceId: 'fixture-device', updatedAt: t, videos, attempts: [], sessions, skills }
+}
+
+const asFacts = (f: ReturnType<typeof factsOf>): AccountFacts => {
+  if (!('v' in f)) throw new Error('expected facts')
+  return f as AccountFacts
+}
+
+/** What 6 fixture accounts at 80 % give for POWER (learnerState). */
+const SIX_AT_80 = {
+  videoReached: [6, 6, 6, 6, 6, 6, 0, 0, 0, 0, 0],
+  watchSec: 960,
+  practiceStarted: 6,
+  practiceFinished: 6,
+  practiceReached: [6, 6, 6, 6, 6],
+  bestBands: [0, 0, 0, 0, 6, 0, 0],
+}
+
 async function learner(h: Harness, name: string, pct = 70): Promise<string> {
   const cookie = await signup(h, name)
   const res = await call(h, '/api/progress', { method: 'PUT', cookie, body: { baseVersion: 0, state: learnerState(pct) } })
@@ -410,6 +461,102 @@ describe('GET /api/admin/analytics', () => {
     const { body } = await report(h, teacher)
     expect(body.learners.lessons[POWER].bestBands).toEqual([0, 0, 0, 0, 6, 0, 0])
     expect(body.learners.skills[SKILL]).toEqual([0, 0, 6, 0, 0])
+
+    // one more account in another band: the whole spread is hidden, not just its cell (the other
+    // cells and "finished 7" would give it back)
+    await learner(h, 'learner7', 50)
+    const after = (await report(h, teacher, '?fresh=1')).body
+    expect(after.learners.lessons[POWER].practiceFinished).toBe(7)
+    expect(after.learners.lessons[POWER].bestBands).toEqual([null, null, null, null, null, null, null])
+  })
+
+  it('never sends an anonymous score or mastery spread with a cell under 5, in the range or all time', async () => {
+    const U2 = 'mcv4u.u2'
+    const d0 = today()
+    const rows: DayRow[] = [
+      // one browser hands in the unit 2 timed test today
+      [d0, 'test.done', U2, 50, 1],
+      [d0, 'test.cat', `${U2}:KU`, 60, 1],
+      [d0, 'test.answered', U2, 100, 1],
+      [d0, 'exam.part', U2, 70, 1],
+      [d0, 'mastery', SKILL, 4, 1],
+      // enough finished sets in every band they fall in: shown
+      [addDays(d0, -1), 'practice.done', POWER, 70, 6],
+      [addDays(d0, -1), 'practice.done', POWER, 90, 5],
+      // long ago: the all-time spread of unit 2 is 9 + 1, still hidden
+      [addDays(d0, -45), 'test.done', U2, 80, 9],
+    ]
+    const h = await start(rows)
+    const teacher = await signup(h, 'teacher')
+    const find = (list: StatRow[], m: string, k: string) => list.filter((r) => r[0] === m && r[1] === k)
+
+    const todayOnly = (await report(h, teacher, `?from=${d0}&to=${d0}`)).body
+    expect(find(todayOnly.rows, 'test.done', U2)).toEqual([['test.done', U2, HIDDEN_BUCKET, 1]])
+    expect(find(todayOnly.rows, 'test.cat', `${U2}:KU`)).toEqual([['test.cat', `${U2}:KU`, HIDDEN_BUCKET, 1]])
+    expect(find(todayOnly.rows, 'exam.part', U2)).toEqual([['exam.part', U2, HIDDEN_BUCKET, 1]])
+    expect(find(todayOnly.rows, 'mastery', SKILL)).toEqual([['mastery', SKILL, HIDDEN_BUCKET, 0]])
+    // activity counts stay exact
+    expect(find(todayOnly.rows, 'test.answered', U2)).toEqual([['test.answered', U2, 100, 1]])
+    expect(todayOnly.daily['test.done']).toEqual([1])
+
+    const month = (await report(h, teacher)).body
+    expect(find(month.rows, 'practice.done', POWER).sort((a, b) => a[2] - b[2])).toEqual([
+      ['practice.done', POWER, 70, 6],
+      ['practice.done', POWER, 90, 5],
+    ])
+    expect(find(month.totals, 'test.done', U2)).toEqual([['test.done', U2, HIDDEN_BUCKET, 10]])
+
+    for (const body of [todayOnly, month]) {
+      for (const [metric, , bucket, n] of [...body.rows, ...body.totals]) {
+        if (SPREAD_METRICS.includes(metric) && bucket !== HIDDEN_BUCKET) expect(n, metric).toBeGreaterThanOrEqual(5)
+      }
+    }
+  })
+
+  it('caps a junk account’s made-up ids, and the real figures stay the same', async () => {
+    const h = await start()
+    const teacher = await signup(h, 'teacher')
+    for (let i = 1; i <= 6; i++) await learner(h, `learner${i}`, 80)
+    const junk = await signup(h, 'junk1')
+    const state = junkState('a', 1_000)
+    const res = await call(h, '/api/progress', { method: 'PUT', cookie: junk, body: { baseVersion: 0, state } })
+    expect(res.status).toBe(200)
+
+    const raw = await call(h, '/api/admin/analytics', { cookie: teacher })
+    const text = await raw.text()
+    const L = (JSON.parse(text) as AnalyticsReport).learners
+    expect(L.accounts).toBe(7)
+    expect(L.lessons[POWER]).toEqual(SIX_AT_80)
+    expect(Object.keys(L.lessons)).toHaveLength(FACTS_MAX_LESSONS + 1)
+    expect(Object.keys(L.skills)).toHaveLength(FACTS_MAX_SKILLS + 1)
+    expect(L.mistakes[0]).toEqual([`${SKILL}:sign-slip`, 12, 6])
+    expect(text.length).toBeLessThan(1_000_000)
+    expect(h.warnings).toEqual([])
+  })
+
+  it('holds at most LEARNER_MAX_KEYS ids of each kind across accounts, and says once what was left out', async () => {
+    const h = await start()
+    const teacher = await signup(h, 'teacher')
+    for (let i = 1; i <= 6; i++) await learner(h, `learner${i}`, 80)
+    // enough junk accounts, made after the real ones, to pass the cap on lessons and skills
+    const accounts = Math.ceil(LEARNER_MAX_KEYS / FACTS_MAX_LESSONS) + 1
+    for (let i = 0; i < accounts; i++) {
+      const u = h.db.createUser(`junk${i}`, 'hash', 'salt', Date.now())
+      if (!u) throw new Error('user not created')
+      h.facts.onSaved(u.id, junkState(`b${i}`, 1_000), 1)
+    }
+    const { body } = await report(h, teacher)
+    const L = body.learners
+    expect(L.accounts).toBe(6 + accounts)
+    expect(Object.keys(L.lessons)).toHaveLength(LEARNER_MAX_KEYS)
+    expect(Object.keys(L.skills)).toHaveLength(LEARNER_MAX_KEYS)
+    expect(L.lessons[POWER]).toEqual(SIX_AT_80)
+    expect(L.mistakes[0]).toEqual([`${SKILL}:sign-slip`, 12, 6])
+    expect(h.warnings).toHaveLength(1)
+    expect(h.warnings[0]).toMatch(/at most 5000 ids of each kind; \d+ entries were left out/)
+    expect(h.warnings[0]).not.toMatch(/junk|fake|mcv4u/)
+    await report(h, teacher, '?fresh=1')
+    expect(h.warnings).toHaveLength(1)
   })
 
   it('caches a range for 60 s', async () => {
@@ -538,6 +685,16 @@ describe('GET /api/admin/analytics/live and /series', () => {
     await bad('metric=nope&key=', 'invalid_metric')
     await bad('key=home', 'invalid_metric')
     await bad('metric=page&key=nowhere', 'invalid_key')
+    // score and mastery spreads day by day would undo the hiding: refused
+    await bad('metric=test.done&key=mcv4u.u2', 'invalid_metric')
+    await bad('metric=test.cat&key=mcv4u.u2:KU', 'invalid_metric')
+    await bad(`metric=practice.done&key=${POWER}`, 'invalid_metric')
+    await bad('metric=exam.part&key=mcv4u.u2', 'invalid_metric')
+    await bad(`metric=mastery&key=${SKILL}`, 'invalid_metric')
+    // what the dashboard asks for still answers
+    for (const q of ['metric=visit.acct&key=', `metric=lesson.day&key=${POWER}`]) {
+      expect((await call(h, `/api/admin/analytics/series?${q}`, { cookie: teacher })).status, q).toBe(200)
+    }
     await bad(`metric=video.reach&key=${POWER}&from=2026-13-01`, 'invalid_range')
   })
 })
@@ -553,13 +710,68 @@ describe('helpers', () => {
     expect(parseRange({ from: '2026-11-1' }, d)).toBeNull()
   })
 
-  it('suppressCells hides small cells, and a second one when one alone could be worked out', () => {
-    expect(suppressCells([1, 2, 1])).toEqual([null, null, null]) // total under 5
+  it('suppressCells hides the whole spread when any cell holds 1 to 4', () => {
+    const hidden = (n: number) => Array<null>(n).fill(null)
+    expect(suppressCells([1, 2, 1])).toEqual(hidden(3)) // total under 5
     expect(suppressCells([0, 0, 0])).toEqual([0, 0, 0]) // nothing to hide
     expect(suppressCells([0, 6, 0])).toEqual([0, 6, 0])
-    expect(suppressCells([0, 6, 2, 7])).toEqual([0, null, null, 7]) // 2 hidden, then the smallest other (6)
-    expect(suppressCells([3, 4, 9])).toEqual([null, null, 9])
     expect(suppressCells([5, 5])).toEqual([5, 5])
+    expect(suppressCells([0, 6, 2, 7])).toEqual(hidden(4))
+    expect(suppressCells([3, 4, 9])).toEqual(hidden(3))
+    // the old rule showed [null, null, 10, 0, ...] next to "finished 12": each hidden cell was exactly 1
+    expect(suppressCells([1, 1, 10, 0, 0, 0, 0])).toEqual(hidden(7))
+    // skills add up to the accounts shown: [N - 3, 1, 1, 1, 0] pinned each hidden cell to 1
+    expect(suppressCells([20, 1, 1, 1, 0])).toEqual(hidden(5))
+  })
+
+  it('SPREAD_METRICS are every score band metric and mastery', () => {
+    expect(SPREAD_METRICS).toEqual([
+      'challenge.done',
+      'exam.cat',
+      'exam.done',
+      'exam.part',
+      'mastery',
+      'practice.done',
+      'review.done',
+      'skill.done',
+      'test.cat',
+      'test.done',
+      'utest.done',
+    ])
+  })
+
+  it('hideSmallSpreads keeps a spread whole or sends one hidden row for it', () => {
+    const U2 = 'mcv4u.u2'
+    const rows: StatRow[] = [
+      ['page', 'lesson', 0, 3],
+      ['test.done', U2, 50, 1],
+      ['test.done', U2, 80, 9],
+      ['test.cat', `${U2}:KU`, 60, 1],
+      ['practice.done', POWER, 70, 6],
+      ['practice.done', POWER, 90, 5],
+      ['mastery', SKILL, 2, 1],
+      ['mastery', SKILL, 3, 1],
+      ['mastery', SKILL, 4, 1],
+      ['exam.part', U2, 60, 2],
+      ['test.answered', U2, 100, 1], // not a spread: exact
+      ['video.reach', POWER, 50, 1],
+    ]
+    expect(hideSmallSpreads(rows)).toEqual([
+      ['page', 'lesson', 0, 3],
+      ['test.done', U2, HIDDEN_BUCKET, 10], // hand-ins stay counted
+      ['test.cat', `${U2}:KU`, HIDDEN_BUCKET, 1],
+      ['practice.done', POWER, 70, 6],
+      ['practice.done', POWER, 90, 5],
+      ['mastery', SKILL, HIDDEN_BUCKET, 0], // the sum of levels passed would give a level away
+      ['exam.part', U2, HIDDEN_BUCKET, 2],
+      ['test.answered', U2, 100, 1],
+      ['video.reach', POWER, 50, 1],
+    ])
+    expect(HIDDEN_BUCKET).toBe(-1) // model.ts HIDDEN_BUCKET reads the same value
+    // no cell of 1 to 4 is ever sent for a spread metric
+    for (const [metric, , bucket, n] of hideSmallSpreads(rows)) {
+      if (SPREAD_METRICS.includes(metric) && bucket !== HIDDEN_BUCKET) expect(n).toBeGreaterThanOrEqual(5)
+    }
   })
 
   it('aggregateLearners builds cohorts from the facts days', () => {
@@ -601,5 +813,50 @@ describe('helpers', () => {
       { week: '2026-W46', signups: 2, active: [2, 1] },
       { week: '2026-W47', signups: 0, active: [0] },
     ])
+  })
+
+  it('aggregateLearners stays the same size however many junk accounts there are', () => {
+    const days = [today()]
+    const noCohorts = (): CohortInput => ({ weeks: [], currentWeek: mondayOf(today()), byWeek: new Map(), members: new Map() })
+    const real: FactsRow[] = Array.from({ length: 6 }, (_, i) => ({ userId: i + 1, facts: asFacts(factsOf(learnerState(80))) }))
+    const junk = (count: number, from: number): FactsRow[] =>
+      Array.from({ length: count }, (_, i) => ({ userId: 100 + from + i, facts: asFacts(factsOf(junkState(`c${from + i}`, 1_000))) }))
+    const few = junk(20, 0)
+    const many = [...few, ...junk(20, 20)]
+
+    const baseline = aggregateLearners(real, days, noCohorts())
+    const droppedFew = noDroppedKeys()
+    const withFew = aggregateLearners([...real, ...few], days, noCohorts(), { dropped: droppedFew })
+    const droppedMany = noDroppedKeys()
+    const withMany = aggregateLearners([...real, ...many], days, noCohorts(), { dropped: droppedMany })
+
+    for (const out of [withFew, withMany]) {
+      expect(Object.keys(out.lessons)).toHaveLength(LEARNER_MAX_KEYS)
+      expect(Object.keys(out.skills)).toHaveLength(LEARNER_MAX_KEYS)
+      // the real accounts' figures are untouched
+      expect(out.lessons[POWER]).toEqual(baseline.lessons[POWER])
+      expect(out.lessons[POWER]).toEqual(SIX_AT_80)
+      expect(out.mistakes[0]).toEqual(baseline.mistakes[0])
+    }
+    // every lesson id past the cap is left out twice: once as a video, once as a practice set
+    expect(droppedFew.lessons).toBe(2 * (1 + 20 * FACTS_MAX_LESSONS - LEARNER_MAX_KEYS))
+    expect(droppedMany.lessons).toBe(2 * (1 + 40 * FACTS_MAX_LESSONS - LEARNER_MAX_KEYS))
+    expect(droppedMany.skills).toBeGreaterThan(droppedFew.skills)
+    // with these short ids it stays under half the report cache, so it is still cached. With ids at
+    // the 120-character limit a flooded report reaches about 5 MB and is then rebuilt on every load,
+    // not cached (docs/ANALYTICS.md section 4); memory stays bounded either way.
+    expect(JSON.stringify(withMany).length).toBeLessThan(4_000_000)
+
+    // once every kind is full, twice the junk accounts give the same size: bounded
+    const flood: FactsRow[] = Array.from({ length: 120 }, (_, i) => ({ userId: 1_000 + i, facts: asFacts(factsOf(junkState(`d${i}`, 100))) }))
+    const sizeOf = (rows: FactsRow[]) => {
+      const out = aggregateLearners([...real, ...rows], days, noCohorts(), { maxKeys: 500 })
+      for (const kind of [out.lessons, out.units, out.exam, out.skills]) expect(Object.keys(kind)).toHaveLength(500)
+      expect(out.lessons[POWER]).toEqual(SIX_AT_80)
+      return JSON.stringify(out).length
+    }
+    const sizeFew = sizeOf(flood.slice(0, 60))
+    const sizeMany = sizeOf(flood)
+    expect(sizeMany).toBeLessThan(sizeFew * 1.01)
   })
 })

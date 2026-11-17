@@ -175,7 +175,10 @@ function ProgressSettings() {
   )
 }
 
-/** The anonymous counts switch (lib/stats/consent.ts). Under GPC or Do Not Track it stays off and can't be turned on. */
+/**
+ * The anonymous counts switch (lib/stats/consent.ts). Under GPC or Do Not Track it stays off and can't be turned on.
+ * Neither stops account facts (server/accountFacts.ts, built from saved progress), so the text says so.
+ */
 function CountingSettings() {
   const on = useStatsSwitch()
   const [optedOut] = useState(browserAsksNotToTrack)
@@ -190,12 +193,19 @@ function CountingSettings() {
               Count this browser in Tangent’s anonymous totals
             </label>
             <p id={`${id}-desc`} className="mt-0.5 text-sm text-muted">
-              Tangent counts things like how many people watched each video or handed in a unit test. Counts carry no name, no account, no ID and
-              no cookie, and your answers are never sent. Turn this off and this browser sends nothing.
+              Tangent counts things like how many people watched each video or handed in a unit test. A count says what happened and where, such as
+              how far into a video, whether a first try was right or a score band, but never a name, a username, an ID, a cookie or what you typed.
+              Turn this off to stop these counts from this browser.
             </p>
             {optedOut ? (
               <p id={`${id}-gpc`} className="mt-2 text-sm font-semibold text-ink">
-                Your browser asks sites not to track it, so this browser never sends counts.
+                Your browser asks sites not to track it, so this browser never sends these counts.
+              </p>
+            ) : null}
+            {FEATURES.accounts ? (
+              <p id={`${id}-acct`} className="mt-2 text-sm text-muted">
+                If you’re signed in, your saved progress is still counted, without your username, in site-wide totals. To stop new progress from
+                being counted, sign out. It then stays only in this browser.
               </p>
             ) : null}
             <p className="mt-2 text-sm">
@@ -212,7 +222,7 @@ function CountingSettings() {
               checked={checked}
               disabled={optedOut}
               onChange={(e) => setStatsSwitch(e.target.checked)}
-              aria-describedby={optedOut ? `${id}-desc ${id}-gpc` : `${id}-desc`}
+              aria-describedby={[`${id}-desc`, optedOut && `${id}-gpc`, FEATURES.accounts && `${id}-acct`].filter(Boolean).join(' ')}
               className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
             />
             <span

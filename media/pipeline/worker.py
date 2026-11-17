@@ -69,9 +69,11 @@ way with these differences. Every output is named by its media id <slug>-<first 
 by the slug. The check uses make_video_override.py's rules instead (the lesson file and the live
 override must be what the replacement started from). Mode `final` (a finished video, used as is) skips
 autocut and snap: its EDL is the whole upload as one segment. Mode `raw` runs autocut as usual. After the
-720p copy, retime.py compares the current captions with the new ones and proposes a new time for every
-moment of the lesson (retime.json, uploaded with the other outputs); with "keep the current captions",
-a new video more than 1 s longer or shorter than the current one fails the job. Publishing runs
+720p copy, retime.py compares what the current video says with what the new one says (each word's time
+from the transcripts through the two render maps; a side's captions when this laptop lacks them) and
+proposes a new time for every moment of the lesson (retime.json, uploaded with the other outputs);
+with "keep the current captions", a new video more than 1 s longer or shorter than the current one
+fails the job. Publishing runs
 make_video_override.py instead of make_lesson.py (the poster is the frame at the admin's posterT when
 one was picked), checks that nothing in lessons/video-overrides/ is uncommitted either, commits "Replace
 the video of <lessonId> (admin job <id>)", and the server publishes the video as <mediaId>-720p.mp4.
@@ -116,6 +118,8 @@ RAW_EXTS = ('.mov', '.mp4', '.m4v')
 OUTPUT_NAMES = ('preview.mp4', 'poster.jpg', 'captions.vtt', 'report.json', 'render.json', 'retime.json')
 # a replacement's current captions, read from the repo as site/<path>
 LIVE_CAPTIONS_RE = re.compile(r'/media/captions/[A-Za-z0-9][A-Za-z0-9._-]*\.vtt')
+# the file name of the video that plays now: its EDL id, and -720p for the 720p copy
+LIVE_VIDEO_RE = re.compile(r'([a-z0-9][a-z0-9-]*?)(?:-720p)?\.mp4')
 CAPTIONS_KEEP_SEC = 1.0  # s the new video may differ from the current one when its captions are kept
 SHA_RE = re.compile(r'[0-9a-f]{64}')
 HEARTBEAT_EVERY = 300.0  # s; the server puts a job back after 30 min without one
@@ -456,8 +460,21 @@ def check_replaces(r: Any, job_id: str, slug: str) -> dict[str, Any]:
                 or not isinstance(m.get('live'), (int, float)):
             raise WorkerError('a moment to re-time is malformed')
         moments.append({'key': m['key'], 'live': float(m['live'])})
+    # which render map the video that plays now has, for retime.py's word times (a file name, never a path)
+    over = base.get('overrideJobId')
     return {'lessonId': lesson_id, 'mediaId': media_id, 'mode': r['mode'], 'captions': r['captions'], 'poster': r['poster'],
-            'liveCaptions': captions, 'liveDurationSec': live_duration, 'moments': moments}
+            'liveCaptions': captions, 'liveDurationSec': live_duration, 'moments': moments,
+            'liveEdlId': live_edl_id(live.get('src')),
+            'overrideJobId': over if isinstance(over, str) and make_lesson.JOB_ID_RE.fullmatch(over) else None}
+
+
+def live_edl_id(src: Any) -> str | None:
+    """The EDL id of the video that plays now, from its file name (/media/videos/<id>.mp4, or
+    <media host>/videos/<id>-720p.mp4 for a replacement); None when it isn't one."""
+    if not isinstance(src, str):
+        return None
+    m = LIVE_VIDEO_RE.fullmatch(urlsplit(src).path.rpartition('/')[2])
+    return m.group(1) if m else None
 
 
 def parse_porcelain(text: str) -> list[str]:
@@ -1080,11 +1097,11 @@ class Worker:
 
             if rep:
                 step[0] = hb.step = 'retime'
-                retime = self.retime(jd, rep, vtt, report['render']['durationSec'])
+                retime = self.retime(jd, rep, vtt, report['render']['durationSec'], render_json)
                 report['retime'] = {k: retime[k] for k in ('coverage', 'sameTiming')}
                 need = sum(m['confidence'] != 'high' for m in retime['moments'])
                 report['retime'].update(moments=len(retime['moments']), needLook=need)
-                go('retimed', f"matched {retime['coverage']:.0%} of the current captions; {need} of "
+                go('retimed', f"matched {retime['coverage']:.0%} of the current video's words; {need} of "
                               f"{len(retime['moments'])} moment(s) need a look")
 
             step[0] = hb.step = 'check-answers'
@@ -1135,8 +1152,12 @@ class Worker:
             raise WorkerError(f"the new video is {abs(diff):.1f} s {'longer' if diff > 0 else 'shorter'}, "
                               "so the current captions can't be kept")
 
-    def retime(self, jd: Path, rep: dict[str, Any], new_vtt: Path, new_duration: float) -> dict[str, Any]:
-        """retime.py: the proposed new time of every moment (jd/retime.json, uploaded as retime.json)."""
+    def retime(self, jd: Path, rep: dict[str, Any], new_vtt: Path, new_duration: float, render_json: Path) -> dict[str, Any]:
+        """retime.py: the proposed new time of every moment (jd/retime.json, uploaded as retime.json).
+        Word times come from the transcripts: the new video's through this job's render map (a finished
+        video's is one segment from 0, so its times are the upload's own), the current one's through
+        its render map when this laptop has it (live_render_map); retime.py falls back to a side's
+        captions when they can't be had."""
         if rep['captions'] == 'keep':
             self.keep_captions_check(rep, new_duration)
         moments = jd / 'moments.json'
@@ -1144,7 +1165,11 @@ class Worker:
                                        'moments': rep['moments']}, indent=1), encoding='utf-8')
         out = jd / 'retime.json'
         out.unlink(missing_ok=True)
-        args = ['--new', str(new_vtt), '--moments', str(moments), '--out', str(out)]
+        args = ['--new', str(new_vtt), '--moments', str(moments), '--out', str(out),
+                '--new-render', str(render_json), '--work', str(self.work_root)]
+        live_map = self.live_render_map(rep)
+        if live_map is not None:
+            args += ['--old-render', str(live_map)]
         if rep['liveCaptions']:
             old = self.repo / 'site' / rep['liveCaptions'].lstrip('/')
             if not old.is_file():
@@ -1152,6 +1177,18 @@ class Worker:
             args = ['--old', str(old), *args]
         self.python('retime.py', *args)
         return json.loads(out.read_text(encoding='utf-8'))
+
+    def live_render_map(self, rep: dict[str, Any]) -> Path | None:
+        """The render map of the video that plays now: media/edl/<id>.render.json (the lesson's own
+        video, or a published replacement's), else, for a replacement, its job folder's copy on this
+        laptop. None when there is none."""
+        edl_id = rep.get('liveEdlId')
+        if not edl_id:
+            return None
+        found = [self.repo / 'media' / 'edl' / f'{edl_id}.render.json']
+        if rep.get('overrideJobId'):
+            found.append(self.job_dir(rep['overrideJobId']) / 'edl' / f'{edl_id}.render.json')
+        return next((p for p in found if p.is_file()), None)
 
     def check_answers(self, jd: Path) -> dict[str, Any]:
         """check_answers.py --job on the board examples. Exit 1 (a check failed) is a result; 2 or 3 fail the job."""

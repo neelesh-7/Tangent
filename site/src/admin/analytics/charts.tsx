@@ -33,7 +33,7 @@ const TONES = [
 
 /** The words for a hidden cell (a spread built from fewer than 5). */
 export const HIDDEN = 'Hidden'
-export const HIDDEN_NOTE = 'Spreads built from fewer than 5 are hidden.'
+export const HIDDEN_NOTE = 'A spread is hidden when any group in it has fewer than 5.'
 
 // ---------------------------------------------------------------------------
 // Frames
@@ -360,7 +360,11 @@ export interface BarItem {
   href?: string
 }
 
-/** Horizontal bars, value at the tip. */
+/**
+ * Horizontal bars, value at the tip. In a narrow box (a phone, a side column) each label sits on
+ * its own line above its bar, so the bar keeps a usable width; the box's own width decides, not
+ * the screen's.
+ */
 export function Bars({
   items,
   format = fmtCount,
@@ -377,11 +381,14 @@ export function Bars({
   if (items.length === 0) return <Empty>{empty}</Empty>
   const top = max ?? Math.max(1, ...items.map((i) => i.value ?? 0))
   return (
-    <div>
-      <ul className="space-y-2">
+    <div className="@container">
+      <ul className="space-y-2.5 @sm:space-y-2">
         {items.map((item) => (
-          <li key={item.key} className="grid grid-cols-[minmax(0,10rem)_1fr_auto] items-center gap-2 text-sm sm:grid-cols-[minmax(0,14rem)_1fr_auto]">
-            <span className="truncate text-ink" title={typeof item.label === 'string' ? item.label : undefined}>
+          <li
+            key={item.key}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 text-sm @sm:grid-cols-[minmax(0,10rem)_1fr_auto] @xl:grid-cols-[minmax(0,14rem)_1fr_auto]"
+          >
+            <span className="col-span-2 truncate text-ink @sm:col-span-1" title={typeof item.label === 'string' ? item.label : undefined}>
               {item.href ? (
                 <a href={item.href} className="hover:text-brand-ink hover:underline">
                   {item.label}
@@ -414,16 +421,21 @@ export interface FunnelRow {
   ofPrev: number | null
 }
 
-/** Steps as bars against the first step, with the share kept from the step before. */
+/**
+ * Steps as bars against the first step, with the share kept from the step before. The value column
+ * has one fixed width, so every bar is drawn against the same track. In a box narrower than 32rem
+ * (a phone, half of the page) each label sits on its own line above its bar, which then keeps
+ * at least about 100 px at a 320 px screen.
+ */
 export function Funnel({ steps, pct }: { steps: readonly FunnelRow[]; pct: (x: number | null) => string }) {
   const first = steps[0]?.value ?? 0
   if (first === 0) return <Empty>Nothing counted yet.</Empty>
   return (
-    <div>
-      <ol className="space-y-1.5">
+    <div className="@container">
+      <ol className="space-y-2.5 @lg:space-y-1.5">
         {steps.map((s, i) => (
-          <li key={s.label} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-2 text-sm sm:grid-cols-[minmax(0,12rem)_1fr_auto]">
-            <span className="truncate text-ink">{s.label}</span>
+          <li key={s.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 text-sm @lg:grid-cols-[minmax(0,12rem)_1fr_auto]">
+            <span className="col-span-2 truncate text-ink @lg:col-span-1">{s.label}</span>
             <span className="h-5 overflow-hidden rounded-md bg-surface-2" aria-hidden="true">
               <span className={cx('block h-full rounded-r-md', TONES[0].bg)} style={{ width: `${Math.min(100, (s.value / first) * 100)}%` }} />
             </span>

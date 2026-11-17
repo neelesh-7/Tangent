@@ -166,20 +166,26 @@ function ReplaceList({ onAuthLost }: { onAuthLost: () => void }) {
             <h3 id={`unit-${unit.id}`} className="mb-2 text-sm font-semibold text-ink">
               Unit {unit.number}: {unit.title}
             </h3>
-            <div className="-mx-4 overflow-x-auto sm:mx-0">
-              <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
+            {/*
+              Below sm the table has two columns (the lesson, with its length and where it plays
+              from under the title, and the button), so it fits a phone with the button in view.
+              `relative` keeps the sr-only header text inside this box: without a positioned
+              ancestor it was placed against the page and widened it.
+            */}
+            <div className="relative -mx-4 overflow-x-auto sm:mx-0">
+              <table className="w-full border-collapse text-left text-sm sm:min-w-[40rem]">
                 <thead>
                   <tr className="border-b border-line text-xs uppercase tracking-wide text-faint">
                     <th scope="col" className="px-4 py-2 font-semibold sm:pl-0">
                       Lesson
                     </th>
-                    <th scope="col" className="px-3 py-2 font-semibold">
+                    <th scope="col" className="hidden px-3 py-2 font-semibold sm:table-cell">
                       Length
                     </th>
-                    <th scope="col" className="px-3 py-2 font-semibold">
+                    <th scope="col" className="hidden px-3 py-2 font-semibold sm:table-cell">
                       Plays from
                     </th>
-                    <th scope="col" className="px-3 py-2 font-semibold">
+                    <th scope="col" className="py-2 pr-4 pl-3 font-semibold sm:pr-3">
                       <span className="sr-only">Replace</span>
                     </th>
                   </tr>
@@ -189,23 +195,29 @@ function ReplaceList({ onAuthLost }: { onAuthLost: () => void }) {
                     const video = lesson.video
                     if (!video) return null
                     const availability = jobs ? replaceAvailability(lesson, override?.jobId ?? null, jobs, holdsSlug) : { kind: 'ok' as const }
+                    const length = clockText(Math.round(video.durationSec))
+                    const replacedOn = override ? `Replaced on ${absoluteTime(override.createdAt)}` : null
                     return (
                       <tr key={lesson.id} className="border-b border-line align-top last:border-b-0">
                         <td className="px-4 py-3 sm:pl-0">
                           <div className="font-semibold text-ink">{lesson.title}</div>
-                          <div className="font-mono text-xs text-faint">{lesson.id}</div>
+                          <div className="font-mono text-xs text-faint [overflow-wrap:anywhere]">{lesson.id}</div>
+                          <div className="mt-1 text-xs text-muted sm:hidden">
+                            <span className="font-mono">{length}</span> · plays from {PLAYS_FROM_WORDS[playsFrom(video)]}
+                            {replacedOn ? <div className="text-faint">{replacedOn}</div> : null}
+                          </div>
                           {availability.kind !== 'ok' ? (
                             <div className="mt-1 text-xs text-warning">
                               <Blocked availability={availability} />
                             </div>
                           ) : null}
                         </td>
-                        <td className="px-3 py-3 font-mono text-xs whitespace-nowrap text-muted">{clockText(Math.round(video.durationSec))}</td>
-                        <td className="px-3 py-3 text-muted">
+                        <td className="hidden px-3 py-3 font-mono text-xs whitespace-nowrap text-muted sm:table-cell">{length}</td>
+                        <td className="hidden px-3 py-3 text-muted sm:table-cell">
                           {PLAYS_FROM_WORDS[playsFrom(video)]}
-                          {override ? <div className="text-xs text-faint">Replaced on {absoluteTime(override.createdAt)}</div> : null}
+                          {replacedOn ? <div className="text-xs text-faint">{replacedOn}</div> : null}
                         </td>
-                        <td className="px-3 py-3 text-right">
+                        <td className="py-3 pr-4 pl-3 text-right sm:pr-3">
                           {availability.kind === 'ok' ? (
                             <a href={routeHash({ view: 'replace', lessonId: lesson.id })} className={buttonClass('secondary', 'sm')}>
                               Replace

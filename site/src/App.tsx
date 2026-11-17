@@ -71,8 +71,11 @@ const router = createBrowserRouter([
   { path: '/print/unit/:unitId', element: page(<UnitPrintPage />), errorElement: <RouteError /> },
 ])
 
-// Anonymous counts (lib/stats): page views from the router, progress from the store. Nothing is
-// sent under GPC, DNT or with the Settings switch off; see the Privacy page.
+// Anonymous counts (lib/stats): page views from the router, progress from the store. Only a small
+// stand-in (lib/stats/index.ts) loads before the first render: it takes the progress baseline now
+// and keeps what happens until the counting code (runtime.ts) loads with import() once the page has
+// loaded and the browser is idle, then hands it over, so the first page view and early progress are
+// still counted. Nothing is sent under GPC, DNT or with the Settings switch off; see the Privacy page.
 startStats(router)
 
 export default function App() {

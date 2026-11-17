@@ -1,11 +1,15 @@
 /**
- * The runtime wiring (index.ts) in a stubbed browser: the first page is sent at once with a beat,
- * route changes and this tab's progress changes are queued and sent when the tab is hidden, and
- * nothing at all goes out under GPC or with the Settings switch off.
+ * The runtime wiring (index.ts, runtime.ts) in a stubbed browser: the counting code loads only
+ * once the page has loaded and the browser is idle, and what happened before is counted then; the
+ * first page is sent at once with a beat, route changes and this tab's progress changes are queued
+ * and sent when the tab is hidden, and nothing at all goes out under GPC or with the Settings
+ * switch off.
  */
+// (Vite's ?raw import keeps this test free of node:fs)
+import indexSource from './index.ts?raw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryStorage } from '../progress/testStorage'
-import { courses, unitKey } from '../../content'
+import { courses, lessonKey, skillKey, unitKey } from '../../content'
 import { parseBatch, type StatsTuple } from './contract'
 
 type Stats = typeof import('./index')
@@ -26,8 +30,8 @@ interface Sent {
 let sent: Sent[]
 /** what the stubbed server answers */
 let status: number
-let doc: EventTarget & { visibilityState: string; referrer: string }
-let win: EventTarget
+let doc: EventTarget & { visibilityState: string; referrer: string; readyState: string }
+let win: EventTarget & { requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number }
 let nav: Record<string, unknown>
 let local: MemoryStorage
 
@@ -55,6 +59,19 @@ async function boot(): Promise<{ stats: Stats; store: Store; consent: Consent }>
   return { stats, store, consent }
 }
 
+/** The page finishes loading and, with no requestIdleCallback, the fallback delay passes: counting starts. */
+async function ready(stats: Stats) {
+  win.dispatchEvent(new Event('load'))
+  await vi.advanceTimersByTimeAsync(stats.NO_IDLE_DELAY_MS)
+  expect(await stats.statsLoaded()).toBe(true)
+}
+
+/** startStats, then the page loads. */
+async function start(stats: Stats, r: ReturnType<typeof router>) {
+  stats.startStats(r)
+  await ready(stats)
+}
+
 const hide = () => {
   doc.visibilityState = 'hidden'
   doc.dispatchEvent(new Event('visibilitychange'))
@@ -62,6 +79,40 @@ const hide = () => {
 
 const allEvents = () => sent.flatMap((s) => s.events)
 const names = (events: StatsTuple[]) => events.map(([m, k, b]) => `${m}|${k}|${b}`)
+/** How many times `metric|key|bucket` was counted in all (a batch merges repeats into n). */
+const total = (name: string) =>
+  allEvents()
+    .filter((t) => names([t])[0] === name)
+    .reduce((sum, t) => sum + (t[3] ?? 1), 0)
+
+/** One answered question, for recordAttempt. */
+const answer = (sessionId: string, skillId: string) => ({
+  sessionId,
+  mode: 'practice' as const,
+  lessonId: lesson.id,
+  skillId,
+  seed: 1,
+  difficulty: 1 as const,
+  correct: true,
+  timeSec: 12,
+  parts: [{ partId: 'a', promptSnapshot: 'p', correct: true, response: null, responseLatex: '', correctLatex: '1' }],
+  stemSnapshot: 'stem',
+})
+
+/**
+ * The modules a file loads when it runs: its imports and `export ... from`, side-effect imports
+ * included. `import type` and `export type` are erased; `import { type X }` is not (with
+ * verbatimModuleSyntax it stays as `import 'x'`). Dynamic `import()` is a separate chunk.
+ */
+function runtimeImports(source: string): string[] {
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+  const out: string[] = []
+  for (const statement of code.split(/^(?=[ \t]*(?:import|export)\b)/m)) {
+    const m = /^[ \t]*(?:import|export)\b(?!\s+type\b)(?:[^'"]*?\bfrom)?\s*(['"])([^'"]+)\1/.exec(statement)
+    if (m) out.push(m[2])
+  }
+  return out
+}
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -70,7 +121,7 @@ beforeEach(() => {
   status = 204
   local = new MemoryStorage()
   win = new EventTarget()
-  doc = Object.assign(new EventTarget(), { visibilityState: 'visible', referrer: '' })
+  doc = Object.assign(new EventTarget(), { visibilityState: 'visible', referrer: '', readyState: 'loading' })
   nav = {}
   vi.stubGlobal('localStorage', local)
   vi.stubGlobal('sessionStorage', new MemoryStorage())
@@ -101,7 +152,7 @@ afterEach(() => {
 describe('startStats', () => {
   it('sends the first page at once, as text/plain with no cookie, with a beat', async () => {
     const { stats } = await boot()
-    stats.startStats(router('/'))
+    await start(stats, router('/'))
     expect(sent).toHaveLength(1)
     expect(sent[0].url).toBe('/api/stats')
     expect(sent[0].init).toMatchObject({
@@ -127,7 +178,7 @@ describe('startStats', () => {
   it('queues route changes, counts a lesson once, and sends when the tab is hidden', async () => {
     const { stats } = await boot()
     const r = router('/')
-    stats.startStats(r)
+    await start(stats, r)
     sent = []
     r.go(lessonPath)
     r.go('/units')
@@ -153,7 +204,7 @@ describe('startStats', () => {
   it('sends the queue 60 s after the first count, and a beat every 2 minutes while visible', async () => {
     const { stats } = await boot()
     const r = router('/')
-    stats.startStats(r)
+    await start(stats, r)
     sent = []
     r.go('/units')
     vi.advanceTimersByTime(60_000)
@@ -174,7 +225,7 @@ describe('startStats', () => {
 
   it('counts this tab’s progress changes and never sends the device id', async () => {
     const { stats, store } = await boot()
-    stats.startStats(router('/'))
+    await start(stats, router('/'))
     sent = []
     const session = store.startSession('practice', lesson.id)
     store.recordAttempt({
@@ -212,7 +263,7 @@ describe('startStats', () => {
 
   it('reports a running timed test, a jump, a video error and the account form', async () => {
     const { stats } = await boot()
-    stats.startStats(router('/'))
+    await start(stats, router('/'))
     sent = []
     stats.statsTimedProgress(`unit-test:${unit.id}`, 0, 10)
     stats.statsTimedProgress(`unit-test:${unit.id}`, 6, 10)
@@ -242,7 +293,7 @@ describe('startStats', () => {
     nav.globalPrivacyControl = true
     const { stats, store } = await boot()
     const r = router('/')
-    stats.startStats(r)
+    await start(stats, r)
     r.go(lessonPath)
     store.startSession('practice', lesson.id)
     stats.statsVideoJump(lesson.id)
@@ -255,7 +306,7 @@ describe('startStats', () => {
   it('sends nothing once the Settings switch is off, and drops what was queued', async () => {
     const { stats, consent } = await boot()
     const r = router('/')
-    stats.startStats(r)
+    await start(stats, r)
     sent = []
     r.go('/units')
     consent.setStatsSwitch(false)
@@ -271,7 +322,7 @@ describe('startStats', () => {
     const { stats, store } = await boot()
     const r = router('/')
     status = 429
-    stats.startStats(r) // the first page goes out at once and is refused
+    await start(stats, r) // the first page goes out at once and is refused
     await vi.advanceTimersByTimeAsync(0)
     status = 204
     sent = []
@@ -300,7 +351,7 @@ describe('startStats', () => {
 
   it('clears the progress marks when progress is reset, so the next learner counts as new', async () => {
     const { stats, store } = await boot()
-    stats.startStats(router('/'))
+    await start(stats, router('/'))
     store.startSession('practice', lesson.id)
     const before = JSON.parse(local.getItem('tangent.stats.v1') ?? '{}') as { reach: Record<string, number> }
     expect(Object.keys(before.reach)).toContain(`practice.reach|${lesson.id}`)
@@ -308,5 +359,192 @@ describe('startStats', () => {
     const after = JSON.parse(local.getItem('tangent.stats.v1') ?? '{}') as { reach: Record<string, number>; first: string }
     expect(after.reach).toEqual({})
     expect(after.first).toBe('2026-11-17')
+  })
+})
+
+describe('loading the counting code after the page', () => {
+  it('sends nothing while the page loads, then counts what happened before once the browser is idle', async () => {
+    const { stats } = await boot()
+    let idle: (() => void) | null = null
+    const ric = vi.fn((cb: () => void) => {
+      idle = cb
+      return 1
+    })
+    win.requestIdleCallback = ric
+    const r = router('/')
+    stats.startStats(r)
+    // before the load event: a route change and a page's own call are kept, nothing is sent
+    r.go(lessonPath, '?t=30')
+    stats.statsVideoJump(lesson.id)
+    await vi.advanceTimersByTimeAsync(stats.LOAD_WAIT_MS - 1)
+    expect(ric).not.toHaveBeenCalled()
+    expect(sent).toEqual([])
+    // loaded: waits for the browser to be idle (with a deadline)
+    win.dispatchEvent(new Event('load'))
+    expect(ric).toHaveBeenCalledTimes(1)
+    expect(ric.mock.calls[0]).toEqual([expect.any(Function), { timeout: stats.IDLE_TIMEOUT_MS }])
+    await vi.advanceTimersByTimeAsync(stats.LOAD_WAIT_MS)
+    expect(ric).toHaveBeenCalledTimes(1)
+    expect(sent).toEqual([])
+    // idle: the first page, the lesson and the jump go out at once with a beat
+    expect(idle).not.toBeNull()
+    idle!()
+    expect(await stats.statsLoaded()).toBe(true)
+    expect(sent).toHaveLength(1)
+    const out = names(allEvents())
+    expect(out).toEqual(
+      expect.arrayContaining([
+        'visit.day||0',
+        'page|home|0',
+        'page|lesson|0',
+        `lesson.open|${lesson.id}|0`,
+        `video.jump|${lesson.id}|0`,
+        'beat|lesson|0',
+      ]),
+    )
+    // the page the tab is on was already counted from the route change: once only
+    expect(out.filter((n) => n === 'page|lesson|0')).toHaveLength(1)
+    // from now on the counting code is live
+    sent = []
+    stats.statsAccountForm(0)
+    hide()
+    expect(names(allEvents())).toEqual(['account.form||0'])
+  })
+
+  it('goes ahead when the load event never comes', async () => {
+    const { stats } = await boot()
+    stats.startStats(router('/'))
+    await vi.advanceTimersByTimeAsync(stats.LOAD_WAIT_MS - 1)
+    expect(sent).toEqual([])
+    await vi.advanceTimersByTimeAsync(1 + stats.NO_IDLE_DELAY_MS)
+    expect(await stats.statsLoaded()).toBe(true)
+    expect(names(allEvents())).toContain('page|home|0')
+  })
+
+  it('counts a crash before the code loaded against the page it happened on', async () => {
+    const { stats } = await boot()
+    const r = router('/')
+    stats.startStats(r)
+    r.go('/units')
+    stats.statsRouteError()
+    r.go('/')
+    await ready(stats)
+    hide()
+    const out = names(allEvents())
+    expect(out).toContain('error|units|0')
+    expect(out).not.toContain('error|home|0')
+  })
+
+  it('keeps a bounded number of early calls, and still counts the page the tab is on', async () => {
+    const { stats } = await boot()
+    const r = router('/')
+    stats.startStats(r)
+    for (let i = 0; i < stats.MAX_EARLY + 50; i++) stats.statsVideoError(lesson.id)
+    r.go('/units')
+    await ready(stats)
+    hide()
+    // (a count goes out as tuples of at most 50; the first page view took one place)
+    const errors = allEvents()
+      .filter(([m]) => m === 'video.error')
+      .reduce((sum, t) => sum + (t[3] ?? 1), 0)
+    expect(errors).toBe(stats.MAX_EARLY - 1)
+    expect(names(allEvents())).toContain('page|units|0')
+  })
+
+  it('sends nothing under Global Privacy Control, before or after the code loads', async () => {
+    nav.globalPrivacyControl = true
+    const { stats } = await boot()
+    const r = router('/')
+    stats.startStats(r)
+    r.go(lessonPath)
+    stats.statsVideoJump(lesson.id)
+    await ready(stats)
+    hide()
+    vi.advanceTimersByTime(10 * 60_000)
+    expect(sent).toEqual([])
+  })
+
+  it('counts a session started before the code loaded once, and nothing a sync merge or another tab brought', async () => {
+    const { stats, store } = await boot()
+    const skillId = lesson.skills[0]
+    const others = courses.flatMap((c) => c.units.flatMap((u) => u.lessons)).filter((l) => l.id !== lesson.id)
+    const fromSync = others[0]
+    const fromTab = others[1]
+    const r = router(`/practice/${lessonKey(lesson.id)}`, `?skill=${skillKey(skillId)}`)
+    stats.startStats(r)
+
+    // a skill practice link: the runner starts its session as the page mounts, long before load
+    const session = store.startSession('practice', lesson.id, { total: 4, scope: { kind: 'skill', id: skillId } })
+    // a sync merge brings another device's session, and another tab starts one: neither is this tab's
+    const merged = store.getProgress()
+    const elsewhere = (id: string, lessonId: string) => ({ ...session, id, lessonId, scope: undefined, startedAt: session.startedAt - 1000 })
+    store.replaceProgress({ ...merged, sessions: [...merged.sessions, elsewhere('from-another-device', fromSync.id)] })
+    const tab = store.getProgress()
+    const storageEvent = Object.assign(new Event('storage'), {
+      key: 'tangent.progress.v1',
+      newValue: JSON.stringify({ ...tab, sessions: [...tab.sessions, elsewhere('from-another-tab', fromTab.id)] }),
+    })
+    win.dispatchEvent(storageEvent)
+    expect(store.getProgress().sessions.map((s) => s.id)).toEqual(expect.arrayContaining(['from-another-device', 'from-another-tab']))
+    // the first answer, still before load
+    store.recordAttempt(answer(session.id, skillId))
+    await vi.advanceTimersByTimeAsync(stats.LOAD_WAIT_MS - 1)
+    expect(sent).toEqual([])
+
+    await ready(stats)
+    // after load: the second answer is diffed from the last change kept before
+    store.recordAttempt(answer(session.id, skillId))
+    hide()
+    expect(total(`skill.start|${skillId}|0`)).toBe(1)
+    expect(total(`skill.reach|${skillId}|0`)).toBe(1)
+    expect(total(`skill.reach|${skillId}|1`)).toBe(1)
+    expect(total(`skill.reach|${skillId}|2`)).toBe(1)
+    expect(allEvents().filter(([m, k]) => m === 'answer' && k === skillId).reduce((sum, t) => sum + (t[3] ?? 1), 0)).toBe(2)
+    // the sessions from elsewhere are lesson practice: counted, they would show here
+    expect(total('journey||5')).toBe(0)
+    for (const other of [fromSync, fromTab]) {
+      expect(allEvents().filter(([, k]) => k === other.id)).toEqual([])
+    }
+  })
+
+  it('keeps every progress change before the code loads, joining the ones past the cap', async () => {
+    const { stats, store } = await boot()
+    const skillId = lesson.skills[0]
+    stats.startStats(router('/'))
+    const session = store.startSession('practice', lesson.id, { total: 200, scope: { kind: 'skill', id: skillId } })
+    for (let i = 0; i < stats.MAX_EARLY_PROGRESS + 20; i++) store.recordAttempt(answer(session.id, skillId))
+    await ready(stats)
+    store.recordAttempt(answer(session.id, skillId))
+    hide()
+    const answered = stats.MAX_EARLY_PROGRESS + 21
+    expect(total(`skill.start|${skillId}|0`)).toBe(1)
+    expect(allEvents().filter(([m, k]) => m === 'answer' && k === skillId).reduce((sum, t) => sum + (t[3] ?? 1), 0)).toBe(answered)
+    // skill.reach goes up one answer at a time to 99 (the furthest bucket before finished)
+    expect(total(`skill.reach|${skillId}|99`)).toBe(1)
+  })
+
+  it('keeps index.ts free of runtime imports beyond config and the progress store, so the counting code stays out of the entry chunk', () => {
+    // the check itself sees side-effect imports and re-exports, and skips only what is erased
+    expect(
+      runtimeImports(
+        [
+          "import './runtime'",
+          "export * from './marks'",
+          "export { gate } from './marks'",
+          "export * as derive from './derive'",
+          "import {\n  type StatsQueue,\n} from './queue'",
+          "import type { Marks } from './marks'",
+          "export type { KnownIds } from './derive'",
+          '/* import { x } from "./pages" */',
+          "// import { y } from './pages'",
+          "export const later = () => import('./runtime')",
+        ].join('\n'),
+      ),
+    ).toEqual(['./runtime', './marks', './marks', './derive', './queue'])
+
+    // the store is already loaded before the first render (the layout reads progress)
+    expect(runtimeImports(indexSource)).toEqual(['../../config', '../progress/store'])
+    // the counting code is only ever loaded with import()
+    expect(indexSource).toContain("import('./runtime')")
   })
 })

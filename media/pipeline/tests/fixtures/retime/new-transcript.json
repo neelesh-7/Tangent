@@ -1,0 +1,3138 @@
+{
+ "duration": 186.88,
+ "segments": [
+  {
+   "start": 0.0,
+   "end": 5.72,
+   "text": "Welcome back, calculus students. Today, we're going to be taking derivatives using the quotient rule. Let's get right into it.",
+   "words": [
+    {
+     "start": 0.0,
+     "end": 0.46,
+     "word": " Welcome",
+     "p": 0.91
+    },
+    {
+     "start": 0.46,
+     "end": 0.8,
+     "word": " back,",
+     "p": 1.0
+    },
+    {
+     "start": 0.88,
+     "end": 1.14,
+     "word": " calculus",
+     "p": 0.54
+    },
+    {
+     "start": 1.14,
+     "end": 1.38,
+     "word": " students.",
+     "p": 0.98
+    },
+    {
+     "start": 1.54,
+     "end": 1.64,
+     "word": " Today,",
+     "p": 1.0
+    },
+    {
+     "start": 1.78,
+     "end": 1.86,
+     "word": " we're",
+     "p": 1.0
+    },
+    {
+     "start": 1.86,
+     "end": 2.06,
+     "word": " going",
+     "p": 0.92
+    },
+    {
+     "start": 2.06,
+     "end": 2.1,
+     "word": " to",
+     "p": 1.0
+    },
+    {
+     "start": 2.1,
+     "end": 2.22,
+     "word": " be",
+     "p": 1.0
+    },
+    {
+     "start": 2.22,
+     "end": 2.48,
+     "word": " taking",
+     "p": 1.0
+    },
+    {
+     "start": 2.48,
+     "end": 3.02,
+     "word": " derivatives",
+     "p": 1.0
+    },
+    {
+     "start": 3.02,
+     "end": 3.5,
+     "word": " using",
+     "p": 1.0
+    },
+    {
+     "start": 3.5,
+     "end": 3.84,
+     "word": " the",
+     "p": 1.0
+    },
+    {
+     "start": 3.84,
+     "end": 4.24,
+     "word": " quotient",
+     "p": 0.99
+    },
+    {
+     "start": 4.24,
+     "end": 4.46,
+     "word": " rule.",
+     "p": 1.0
+    },
+    {
+     "start": 4.86,
+     "end": 5.12,
+     "word": " Let's",
+     "p": 1.0
+    },
+    {
+     "start": 5.12,
+     "end": 5.22,
+     "word": " get",
+     "p": 1.0
+    },
+    {
+     "start": 5.22,
+     "end": 5.36,
+     "word": " right",
+     "p": 1.0
+    },
+    {
+     "start": 5.36,
+     "end": 5.58,
+     "word": " into",
+     "p": 1.0
+    },
+    {
+     "start": 5.58,
+     "end": 5.72,
+     "word": " it.",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 5.92,
+   "end": 13.9,
+   "text": "On to our quotient rule example. Here, we have h of x equals 2x plus 1 and x squared minus 3.",
+   "words": [
+    {
+     "start": 5.92,
+     "end": 6.04,
+     "word": " On",
+     "p": 0.74
+    },
+    {
+     "start": 6.04,
+     "end": 6.16,
+     "word": " to",
+     "p": 1.0
+    },
+    {
+     "start": 6.16,
+     "end": 6.3,
+     "word": " our",
+     "p": 1.0
+    },
+    {
+     "start": 6.3,
+     "end": 6.78,
+     "word": " quotient",
+     "p": 1.0
+    },
+    {
+     "start": 6.78,
+     "end": 7.22,
+     "word": " rule",
+     "p": 1.0
+    },
+    {
+     "start": 7.22,
+     "end": 7.92,
+     "word": " example.",
+     "p": 1.0
+    },
+    {
+     "start": 8.18,
+     "end": 8.66,
+     "word": " Here,",
+     "p": 1.0
+    },
+    {
+     "start": 8.86,
+     "end": 8.9,
+     "word": " we",
+     "p": 1.0
+    },
+    {
+     "start": 8.9,
+     "end": 9.14,
+     "word": " have",
+     "p": 1.0
+    },
+    {
+     "start": 9.14,
+     "end": 9.42,
+     "word": " h",
+     "p": 0.84
+    },
+    {
+     "start": 9.42,
+     "end": 9.56,
+     "word": " of",
+     "p": 1.0
+    },
+    {
+     "start": 9.56,
+     "end": 9.8,
+     "word": " x",
+     "p": 1.0
+    },
+    {
+     "start": 9.8,
+     "end": 10.5,
+     "word": " equals",
+     "p": 1.0
+    },
+    {
+     "start": 10.5,
+     "end": 11.2,
+     "word": " 2x",
+     "p": 0.97
+    },
+    {
+     "start": 11.2,
+     "end": 11.44,
+     "word": " plus",
+     "p": 1.0
+    },
+    {
+     "start": 11.44,
+     "end": 11.86,
+     "word": " 1",
+     "p": 0.96
+    },
+    {
+     "start": 11.86,
+     "end": 12.64,
+     "word": " and",
+     "p": 0.96
+    },
+    {
+     "start": 12.64,
+     "end": 12.96,
+     "word": " x",
+     "p": 1.0
+    },
+    {
+     "start": 12.96,
+     "end": 13.22,
+     "word": " squared",
+     "p": 1.0
+    },
+    {
+     "start": 13.22,
+     "end": 13.54,
+     "word": " minus",
+     "p": 1.0
+    },
+    {
+     "start": 13.54,
+     "end": 13.9,
+     "word": " 3.",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 14.24,
+   "end": 25.22,
+   "text": "Again, for the quotient rule now, we have still that f prime of g and our fg prime, but this time it's a minus instead of the positive that was in our product rule,",
+   "words": [
+    {
+     "start": 14.24,
+     "end": 14.72,
+     "word": " Again,",
+     "p": 1.0
+    },
+    {
+     "start": 14.82,
+     "end": 14.9,
+     "word": " for",
+     "p": 1.0
+    },
+    {
+     "start": 14.9,
+     "end": 15.02,
+     "word": " the",
+     "p": 1.0
+    },
+    {
+     "start": 15.02,
+     "end": 15.56,
+     "word": " quotient",
+     "p": 1.0
+    },
+    {
+     "start": 15.56,
+     "end": 15.82,
+     "word": " rule",
+     "p": 1.0
+    },
+    {
+     "start": 15.82,
+     "end": 16.12,
+     "word": " now,",
+     "p": 0.99
+    },
+    {
+     "start": 16.4,
+     "end": 17.54,
+     "word": " we",
+     "p": 1.0
+    },
+    {
+     "start": 17.54,
+     "end": 18.12,
+     "word": " have",
+     "p": 1.0
+    },
+    {
+     "start": 18.12,
+     "end": 18.54,
+     "word": " still",
+     "p": 1.0
+    },
+    {
+     "start": 18.54,
+     "end": 18.82,
+     "word": " that",
+     "p": 1.0
+    },
+    {
+     "start": 18.82,
+     "end": 19.12,
+     "word": " f",
+     "p": 0.99
+    },
+    {
+     "start": 19.12,
+     "end": 19.3,
+     "word": " prime",
+     "p": 0.95
+    },
+    {
+     "start": 19.3,
+     "end": 19.46,
+     "word": " of",
+     "p": 1.0
+    },
+    {
+     "start": 19.46,
+     "end": 19.74,
+     "word": " g",
+     "p": 0.99
+    },
+    {
+     "start": 19.74,
+     "end": 20.52,
+     "word": " and",
+     "p": 1.0
+    },
+    {
+     "start": 20.52,
+     "end": 20.8,
+     "word": " our",
+     "p": 0.98
+    },
+    {
+     "start": 20.8,
+     "end": 21.36,
+     "word": " fg",
+     "p": 0.84
+    },
+    {
+     "start": 21.36,
+     "end": 21.88,
+     "word": " prime,",
+     "p": 1.0
+    },
+    {
+     "start": 22.04,
+     "end": 22.12,
+     "word": " but",
+     "p": 1.0
+    },
+    {
+     "start": 22.12,
+     "end": 22.28,
+     "word": " this",
+     "p": 1.0
+    },
+    {
+     "start": 22.28,
+     "end": 22.42,
+     "word": " time",
+     "p": 1.0
+    },
+    {
+     "start": 22.42,
+     "end": 22.64,
+     "word": " it's",
+     "p": 0.95
+    },
+    {
+     "start": 22.64,
+     "end": 22.84,
+     "word": " a",
+     "p": 1.0
+    },
+    {
+     "start": 22.84,
+     "end": 23.22,
+     "word": " minus",
+     "p": 1.0
+    },
+    {
+     "start": 23.22,
+     "end": 23.46,
+     "word": " instead",
+     "p": 0.99
+    },
+    {
+     "start": 23.46,
+     "end": 23.58,
+     "word": " of",
+     "p": 1.0
+    },
+    {
+     "start": 23.58,
+     "end": 23.72,
+     "word": " the",
+     "p": 1.0
+    },
+    {
+     "start": 23.72,
+     "end": 24.12,
+     "word": " positive",
+     "p": 1.0
+    },
+    {
+     "start": 24.12,
+     "end": 24.26,
+     "word": " that",
+     "p": 1.0
+    },
+    {
+     "start": 24.26,
+     "end": 24.36,
+     "word": " was",
+     "p": 1.0
+    },
+    {
+     "start": 24.36,
+     "end": 24.48,
+     "word": " in",
+     "p": 1.0
+    },
+    {
+     "start": 24.48,
+     "end": 24.7,
+     "word": " our",
+     "p": 1.0
+    },
+    {
+     "start": 24.7,
+     "end": 24.98,
+     "word": " product",
+     "p": 0.99
+    },
+    {
+     "start": 24.98,
+     "end": 25.22,
+     "word": " rule,",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 25.22,
+   "end": 28.5,
+   "text": "and we're dividing it over g squared for our quotient rule.",
+   "words": [
+    {
+     "start": 25.22,
+     "end": 25.84,
+     "word": " and",
+     "p": 0.68
+    },
+    {
+     "start": 25.84,
+     "end": 26.04,
+     "word": " we're",
+     "p": 1.0
+    },
+    {
+     "start": 26.04,
+     "end": 26.4,
+     "word": " dividing",
+     "p": 1.0
+    },
+    {
+     "start": 26.4,
+     "end": 26.62,
+     "word": " it",
+     "p": 1.0
+    },
+    {
+     "start": 26.62,
+     "end": 26.96,
+     "word": " over",
+     "p": 1.0
+    },
+    {
+     "start": 26.96,
+     "end": 27.28,
+     "word": " g",
+     "p": 0.72
+    },
+    {
+     "start": 27.28,
+     "end": 27.58,
+     "word": " squared",
+     "p": 0.96
+    },
+    {
+     "start": 27.58,
+     "end": 27.82,
+     "word": " for",
+     "p": 1.0
+    },
+    {
+     "start": 27.82,
+     "end": 27.96,
+     "word": " our",
+     "p": 1.0
+    },
+    {
+     "start": 27.96,
+     "end": 28.3,
+     "word": " quotient",
+     "p": 1.0
+    },
+    {
+     "start": 28.3,
+     "end": 28.5,
+     "word": " rule.",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 28.84,
+   "end": 31.62,
+   "text": "So first, I'd like to start by identifying our f and g.",
+   "words": [
+    {
+     "start": 28.84,
+     "end": 29.28,
+     "word": " So",
+     "p": 0.99
+    },
+    {
+     "start": 29.28,
+     "end": 29.52,
+     "word": " first,",
+     "p": 0.97
+    },
+    {
+     "start": 29.64,
+     "end": 29.74,
+     "word": " I'd",
+     "p": 0.77
+    },
+    {
+     "start": 29.74,
+     "end": 29.78,
+     "word": " like",
+     "p": 1.0
+    },
+    {
+     "start": 29.78,
+     "end": 29.9,
+     "word": " to",
+     "p": 1.0
+    },
+    {
+     "start": 29.9,
+     "end": 30.08,
+     "word": " start",
+     "p": 1.0
+    },
+    {
+     "start": 30.08,
+     "end": 30.22,
+     "word": " by",
+     "p": 1.0
+    },
+    {
+     "start": 30.22,
+     "end": 30.66,
+     "word": " identifying",
+     "p": 1.0
+    },
+    {
+     "start": 30.66,
+     "end": 30.96,
+     "word": " our",
+     "p": 1.0
+    },
+    {
+     "start": 30.96,
+     "end": 31.26,
+     "word": " f",
+     "p": 0.95
+    },
+    {
+     "start": 31.26,
+     "end": 31.44,
+     "word": " and",
+     "p": 1.0
+    },
+    {
+     "start": 31.44,
+     "end": 31.62,
+     "word": " g.",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 32.12,
+   "end": 33.5,
+   "text": "Again, for the product and quotient rule,",
+   "words": [
+    {
+     "start": 32.12,
+     "end": 32.26,
+     "word": " Again,",
+     "p": 1.0
+    },
+    {
+     "start": 32.38,
+     "end": 32.46,
+     "word": " for",
+     "p": 1.0
+    },
+    {
+     "start": 32.46,
+     "end": 32.56,
+     "word": " the",
+     "p": 1.0
+    },
+    {
+     "start": 32.56,
+     "end": 32.86,
+     "word": " product",
+     "p": 1.0
+    },
+    {
+     "start": 32.86,
+     "end": 33.04,
+     "word": " and",
+     "p": 0.78
+    },
+    {
+     "start": 33.04,
+     "end": 33.36,
+     "word": " quotient",
+     "p": 1.0
+    },
+    {
+     "start": 33.36,
+     "end": 33.5,
+     "word": " rule,",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 33.62,
+   "end": 35.7,
+   "text": "it's usually pretty easy to identify those two functions.",
+   "words": [
+    {
+     "start": 33.62,
+     "end": 33.68,
+     "word": " it's",
+     "p": 1.0
+    },
+    {
+     "start": 33.68,
+     "end": 33.84,
+     "word": " usually",
+     "p": 1.0
+    },
+    {
+     "start": 33.84,
+     "end": 34.06,
+     "word": " pretty",
+     "p": 1.0
+    },
+    {
+     "start": 34.06,
+     "end": 34.32,
+     "word": " easy",
+     "p": 1.0
+    },
+    {
+     "start": 34.32,
+     "end": 34.48,
+     "word": " to",
+     "p": 1.0
+    },
+    {
+     "start": 34.48,
+     "end": 34.88,
+     "word": " identify",
+     "p": 1.0
+    },
+    {
+     "start": 34.88,
+     "end": 35.14,
+     "word": " those",
+     "p": 1.0
+    },
+    {
+     "start": 35.14,
+     "end": 35.26,
+     "word": " two",
+     "p": 1.0
+    },
+    {
+     "start": 35.26,
+     "end": 35.7,
+     "word": " functions.",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 36.8,
+   "end": 39.64,
+   "text": "And I want to take, this is obviously our f here,",
+   "words": [
+    {
+     "start": 36.8,
+     "end": 37.24,
+     "word": " And",
+     "p": 1.0
+    },
+    {
+     "start": 37.24,
+     "end": 37.4,
+     "word": " I",
+     "p": 1.0
+    },
+    {
+     "start": 37.4,
+     "end": 37.52,
+     "word": " want",
+     "p": 0.6
+    },
+    {
+     "start": 37.52,
+     "end": 37.62,
+     "word": " to",
+     "p": 1.0
+    },
+    {
+     "start": 37.62,
+     "end": 38.02,
+     "word": " take,",
+     "p": 1.0
+    },
+    {
+     "start": 38.3,
+     "end": 38.42,
+     "word": " this",
+     "p": 1.0
+    },
+    {
+     "start": 38.42,
+     "end": 38.58,
+     "word": " is",
+     "p": 1.0
+    },
+    {
+     "start": 38.58,
+     "end": 38.96,
+     "word": " obviously",
+     "p": 1.0
+    },
+    {
+     "start": 38.96,
+     "end": 39.24,
+     "word": " our",
+     "p": 1.0
+    },
+    {
+     "start": 39.24,
+     "end": 39.44,
+     "word": " f",
+     "p": 1.0
+    },
+    {
+     "start": 39.44,
+     "end": 39.64,
+     "word": " here,",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 40.27,
+   "end": 44.18,
+   "text": "our f of x, and this is our g of x.",
+   "words": [
+    {
+     "start": 40.27,
+     "end": 40.71,
+     "word": " our",
+     "p": 0.99
+    },
+    {
+     "start": 40.71,
+     "end": 40.89,
+     "word": " f",
+     "p": 1.0
+    },
+    {
+     "start": 40.89,
+     "end": 40.97,
+     "word": " of",
+     "p": 1.0
+    },
+    {
+     "start": 40.97,
+     "end": 41.25,
+     "word": " x,",
+     "p": 1.0
+    },
+    {
+     "start": 41.48,
+     "end": 42.3,
+     "word": " and",
+     "p": 1.0
+    },
+    {
+     "start": 42.3,
+     "end": 42.54,
+     "word": " this",
+     "p": 1.0
+    },
+    {
+     "start": 42.54,
+     "end": 42.84,
+     "word": " is",
+     "p": 1.0
+    },
+    {
+     "start": 42.84,
+     "end": 43.24,
+     "word": " our",
+     "p": 1.0
+    },
+    {
+     "start": 43.24,
+     "end": 43.68,
+     "word": " g",
+     "p": 1.0
+    },
+    {
+     "start": 43.68,
+     "end": 43.9,
+     "word": " of",
+     "p": 1.0
+    },
+    {
+     "start": 43.9,
+     "end": 44.18,
+     "word": " x.",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 45.35,
+   "end": 47.07,
+   "text": "And just like how we did it for product rule,",
+   "words": [
+    {
+     "start": 45.35,
+     "end": 45.79,
+     "word": " And",
+     "p": 1.0
+    },
+    {
+     "start": 45.79,
+     "end": 45.99,
+     "word": " just",
+     "p": 1.0
+    },
+    {
+     "start": 45.99,
+     "end": 46.15,
+     "word": " like",
+     "p": 1.0
+    },
+    {
+     "start": 46.15,
+     "end": 46.25,
+     "word": " how",
+     "p": 1.0
+    },
+    {
+     "start": 46.25,
+     "end": 46.33,
+     "word": " we",
+     "p": 1.0
+    },
+    {
+     "start": 46.33,
+     "end": 46.41,
+     "word": " did",
+     "p": 1.0
+    },
+    {
+     "start": 46.41,
+     "end": 46.47,
+     "word": " it",
+     "p": 1.0
+    },
+    {
+     "start": 46.47,
+     "end": 46.59,
+     "word": " for",
+     "p": 1.0
+    },
+    {
+     "start": 46.59,
+     "end": 46.91,
+     "word": " product",
+     "p": 0.97
+    },
+    {
+     "start": 46.91,
+     "end": 47.07,
+     "word": " rule,",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 47.13,
+   "end": 49.39,
+   "text": "I want to start by taking just these two primes",
+   "words": [
+    {
+     "start": 47.13,
+     "end": 47.17,
+     "word": " I",
+     "p": 1.0
+    },
+    {
+     "start": 47.17,
+     "end": 47.25,
+     "word": " want",
+     "p": 1.0
+    },
+    {
+     "start": 47.25,
+     "end": 47.35,
+     "word": " to",
+     "p": 1.0
+    },
+    {
+     "start": 47.35,
+     "end": 47.51,
+     "word": " start",
+     "p": 1.0
+    },
+    {
+     "start": 47.51,
+     "end": 47.67,
+     "word": " by",
+     "p": 1.0
+    },
+    {
+     "start": 47.67,
+     "end": 47.91,
+     "word": " taking",
+     "p": 1.0
+    },
+    {
+     "start": 47.91,
+     "end": 48.23,
+     "word": " just",
+     "p": 1.0
+    },
+    {
+     "start": 48.23,
+     "end": 48.67,
+     "word": " these",
+     "p": 1.0
+    },
+    {
+     "start": 48.67,
+     "end": 48.89,
+     "word": " two",
+     "p": 1.0
+    },
+    {
+     "start": 48.89,
+     "end": 49.39,
+     "word": " primes",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 49.39,
+   "end": 51.87,
+   "text": "and then plugging them into our quotient formula.",
+   "words": [
+    {
+     "start": 49.39,
+     "end": 49.57,
+     "word": " and",
+     "p": 0.99
+    },
+    {
+     "start": 49.57,
+     "end": 49.71,
+     "word": " then",
+     "p": 1.0
+    },
+    {
+     "start": 49.71,
+     "end": 49.99,
+     "word": " plugging",
+     "p": 1.0
+    },
+    {
+     "start": 49.99,
+     "end": 50.31,
+     "word": " them",
+     "p": 0.96
+    },
+    {
+     "start": 50.31,
+     "end": 50.65,
+     "word": " into",
+     "p": 1.0
+    },
+    {
+     "start": 50.65,
+     "end": 50.99,
+     "word": " our",
+     "p": 1.0
+    },
+    {
+     "start": 50.99,
+     "end": 51.49,
+     "word": " quotient",
+     "p": 1.0
+    },
+    {
+     "start": 51.49,
+     "end": 51.87,
+     "word": " formula.",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 52.53,
+   "end": 60.41,
+   "text": "So f prime of x here will be the power rule of 2x, which will just be 2, because x will go to 1.",
+   "words": [
+    {
+     "start": 52.53,
+     "end": 52.77,
+     "word": " So",
+     "p": 0.94
+    },
+    {
+     "start": 52.77,
+     "end": 53.31,
+     "word": " f",
+     "p": 0.68
+    },
+    {
+     "start": 53.31,
+     "end": 53.87,
+     "word": " prime",
+     "p": 0.98
+    },
+    {
+     "start": 53.87,
+     "end": 54.11,
+     "word": " of",
+     "p": 1.0
+    },
+    {
+     "start": 54.11,
+     "end": 54.49,
+     "word": " x",
+     "p": 0.98
+    },
+    {
+     "start": 54.49,
+     "end": 55.07,
+     "word": " here",
+     "p": 0.99
+    },
+    {
+     "start": 55.07,
+     "end": 55.65,
+     "word": " will",
+     "p": 0.99
+    },
+    {
+     "start": 55.65,
+     "end": 55.83,
+     "word": " be",
+     "p": 1.0
+    },
+    {
+     "start": 55.83,
+     "end": 55.99,
+     "word": " the",
+     "p": 1.0
+    },
+    {
+     "start": 55.99,
+     "end": 56.35,
+     "word": " power",
+     "p": 1.0
+    },
+    {
+     "start": 56.35,
+     "end": 56.63,
+     "word": " rule",
+     "p": 0.99
+    },
+    {
+     "start": 56.63,
+     "end": 56.83,
+     "word": " of",
+     "p": 1.0
+    },
+    {
+     "start": 56.83,
+     "end": 57.27,
+     "word": " 2x,",
+     "p": 0.97
+    },
+    {
+     "start": 57.27,
+     "end": 57.93,
+     "word": " which",
+     "p": 1.0
+    },
+    {
+     "start": 57.93,
+     "end": 58.07,
+     "word": " will",
+     "p": 1.0
+    },
+    {
+     "start": 58.07,
+     "end": 58.25,
+     "word": " just",
+     "p": 1.0
+    },
+    {
+     "start": 58.25,
+     "end": 58.47,
+     "word": " be",
+     "p": 1.0
+    },
+    {
+     "start": 58.47,
+     "end": 58.75,
+     "word": " 2,",
+     "p": 0.93
+    },
+    {
+     "start": 58.91,
+     "end": 59.39,
+     "word": " because",
+     "p": 1.0
+    },
+    {
+     "start": 59.39,
+     "end": 59.65,
+     "word": " x",
+     "p": 1.0
+    },
+    {
+     "start": 59.65,
+     "end": 59.83,
+     "word": " will",
+     "p": 1.0
+    },
+    {
+     "start": 59.83,
+     "end": 59.99,
+     "word": " go",
+     "p": 1.0
+    },
+    {
+     "start": 59.99,
+     "end": 60.15,
+     "word": " to",
+     "p": 1.0
+    },
+    {
+     "start": 60.15,
+     "end": 60.41,
+     "word": " 1.",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 60.63,
+   "end": 64.11,
+   "text": "And 1 is a constant, and all constants always go to 0.",
+   "words": [
+    {
+     "start": 60.63,
+     "end": 61.11,
+     "word": " And",
+     "p": 1.0
+    },
+    {
+     "start": 61.11,
+     "end": 61.39,
+     "word": " 1",
+     "p": 1.0
+    },
+    {
+     "start": 61.39,
+     "end": 61.53,
+     "word": " is",
+     "p": 1.0
+    },
+    {
+     "start": 61.53,
+     "end": 61.65,
+     "word": " a",
+     "p": 1.0
+    },
+    {
+     "start": 61.65,
+     "end": 62.05,
+     "word": " constant,",
+     "p": 1.0
+    },
+    {
+     "start": 62.07,
+     "end": 62.31,
+     "word": " and",
+     "p": 1.0
+    },
+    {
+     "start": 62.31,
+     "end": 62.55,
+     "word": " all",
+     "p": 1.0
+    },
+    {
+     "start": 62.55,
+     "end": 63.07,
+     "word": " constants",
+     "p": 1.0
+    },
+    {
+     "start": 63.07,
+     "end": 63.49,
+     "word": " always",
+     "p": 1.0
+    },
+    {
+     "start": 63.49,
+     "end": 63.73,
+     "word": " go",
+     "p": 1.0
+    },
+    {
+     "start": 63.73,
+     "end": 63.85,
+     "word": " to",
+     "p": 1.0
+    },
+    {
+     "start": 63.85,
+     "end": 64.11,
+     "word": " 0.",
+     "p": 0.97
+    }
+   ]
+  },
+  {
+   "start": 64.15,
+   "end": 66.35,
+   "text": "So this is our f of x prime.",
+   "words": [
+    {
+     "start": 64.15,
+     "end": 64.63,
+     "word": " So",
+     "p": 1.0
+    },
+    {
+     "start": 64.63,
+     "end": 64.81,
+     "word": " this",
+     "p": 1.0
+    },
+    {
+     "start": 64.81,
+     "end": 65.01,
+     "word": " is",
+     "p": 1.0
+    },
+    {
+     "start": 65.01,
+     "end": 65.37,
+     "word": " our",
+     "p": 1.0
+    },
+    {
+     "start": 65.37,
+     "end": 65.79,
+     "word": " f",
+     "p": 1.0
+    },
+    {
+     "start": 65.79,
+     "end": 65.91,
+     "word": " of",
+     "p": 0.98
+    },
+    {
+     "start": 65.91,
+     "end": 66.05,
+     "word": " x",
+     "p": 1.0
+    },
+    {
+     "start": 66.05,
+     "end": 66.35,
+     "word": " prime.",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 66.65,
+   "end": 77.62,
+   "text": "For our g prime of x, it will be x squared power rule, which is 2x, and then minus 3, which is a constant.",
+   "words": [
+    {
+     "start": 66.65,
+     "end": 67.13,
+     "word": " For",
+     "p": 1.0
+    },
+    {
+     "start": 67.13,
+     "end": 67.51,
+     "word": " our",
+     "p": 1.0
+    },
+    {
+     "start": 67.51,
+     "end": 67.91,
+     "word": " g",
+     "p": 1.0
+    },
+    {
+     "start": 67.91,
+     "end": 68.19,
+     "word": " prime",
+     "p": 1.0
+    },
+    {
+     "start": 68.19,
+     "end": 68.33,
+     "word": " of",
+     "p": 1.0
+    },
+    {
+     "start": 68.33,
+     "end": 68.59,
+     "word": " x,",
+     "p": 1.0
+    },
+    {
+     "start": 69.76,
+     "end": 70.6,
+     "word": " it",
+     "p": 1.0
+    },
+    {
+     "start": 70.6,
+     "end": 70.8,
+     "word": " will",
+     "p": 1.0
+    },
+    {
+     "start": 70.8,
+     "end": 71.18,
+     "word": " be",
+     "p": 1.0
+    },
+    {
+     "start": 71.18,
+     "end": 72.48,
+     "word": " x",
+     "p": 1.0
+    },
+    {
+     "start": 72.48,
+     "end": 73.08,
+     "word": " squared",
+     "p": 0.99
+    },
+    {
+     "start": 73.08,
+     "end": 73.66,
+     "word": " power",
+     "p": 1.0
+    },
+    {
+     "start": 73.66,
+     "end": 74.0,
+     "word": " rule,",
+     "p": 1.0
+    },
+    {
+     "start": 74.06,
+     "end": 74.3,
+     "word": " which",
+     "p": 1.0
+    },
+    {
+     "start": 74.3,
+     "end": 74.56,
+     "word": " is",
+     "p": 1.0
+    },
+    {
+     "start": 74.56,
+     "end": 75.26,
+     "word": " 2x,",
+     "p": 1.0
+    },
+    {
+     "start": 75.76,
+     "end": 76.26,
+     "word": " and",
+     "p": 1.0
+    },
+    {
+     "start": 76.26,
+     "end": 76.42,
+     "word": " then",
+     "p": 1.0
+    },
+    {
+     "start": 76.42,
+     "end": 76.74,
+     "word": " minus",
+     "p": 1.0
+    },
+    {
+     "start": 76.74,
+     "end": 76.92,
+     "word": " 3,",
+     "p": 1.0
+    },
+    {
+     "start": 76.96,
+     "end": 77.08,
+     "word": " which",
+     "p": 1.0
+    },
+    {
+     "start": 77.08,
+     "end": 77.18,
+     "word": " is",
+     "p": 1.0
+    },
+    {
+     "start": 77.18,
+     "end": 77.28,
+     "word": " a",
+     "p": 1.0
+    },
+    {
+     "start": 77.28,
+     "end": 77.62,
+     "word": " constant.",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 77.62,
+   "end": 79.32,
+   "text": "So that will also go to 0.",
+   "words": [
+    {
+     "start": 77.62,
+     "end": 77.86,
+     "word": " So",
+     "p": 1.0
+    },
+    {
+     "start": 77.86,
+     "end": 78.06,
+     "word": " that",
+     "p": 1.0
+    },
+    {
+     "start": 78.06,
+     "end": 78.24,
+     "word": " will",
+     "p": 1.0
+    },
+    {
+     "start": 78.24,
+     "end": 78.62,
+     "word": " also",
+     "p": 1.0
+    },
+    {
+     "start": 78.62,
+     "end": 78.88,
+     "word": " go",
+     "p": 1.0
+    },
+    {
+     "start": 78.88,
+     "end": 79.04,
+     "word": " to",
+     "p": 1.0
+    },
+    {
+     "start": 79.04,
+     "end": 79.32,
+     "word": " 0.",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 79.56,
+   "end": 81.84,
+   "text": "Now we have our f prime of x and our g prime of x.",
+   "words": [
+    {
+     "start": 79.56,
+     "end": 80.0,
+     "word": " Now",
+     "p": 1.0
+    },
+    {
+     "start": 80.0,
+     "end": 80.1,
+     "word": " we",
+     "p": 0.99
+    },
+    {
+     "start": 80.1,
+     "end": 80.24,
+     "word": " have",
+     "p": 1.0
+    },
+    {
+     "start": 80.24,
+     "end": 80.36,
+     "word": " our",
+     "p": 1.0
+    },
+    {
+     "start": 80.36,
+     "end": 80.52,
+     "word": " f",
+     "p": 1.0
+    },
+    {
+     "start": 80.52,
+     "end": 80.66,
+     "word": " prime",
+     "p": 1.0
+    },
+    {
+     "start": 80.66,
+     "end": 80.78,
+     "word": " of",
+     "p": 1.0
+    },
+    {
+     "start": 80.78,
+     "end": 80.94,
+     "word": " x",
+     "p": 1.0
+    },
+    {
+     "start": 80.94,
+     "end": 81.08,
+     "word": " and",
+     "p": 1.0
+    },
+    {
+     "start": 81.08,
+     "end": 81.18,
+     "word": " our",
+     "p": 1.0
+    },
+    {
+     "start": 81.18,
+     "end": 81.34,
+     "word": " g",
+     "p": 1.0
+    },
+    {
+     "start": 81.34,
+     "end": 81.52,
+     "word": " prime",
+     "p": 1.0
+    },
+    {
+     "start": 81.52,
+     "end": 81.62,
+     "word": " of",
+     "p": 1.0
+    },
+    {
+     "start": 81.62,
+     "end": 81.84,
+     "word": " x.",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 81.84,
+   "end": 84.56,
+   "text": "Let's plug them into our quotient rule.",
+   "words": [
+    {
+     "start": 81.84,
+     "end": 82.3,
+     "word": " Let's",
+     "p": 0.88
+    },
+    {
+     "start": 82.3,
+     "end": 82.52,
+     "word": " plug",
+     "p": 1.0
+    },
+    {
+     "start": 82.52,
+     "end": 82.7,
+     "word": " them",
+     "p": 1.0
+    },
+    {
+     "start": 82.7,
+     "end": 83.5,
+     "word": " into",
+     "p": 0.98
+    },
+    {
+     "start": 83.5,
+     "end": 83.76,
+     "word": " our",
+     "p": 1.0
+    },
+    {
+     "start": 83.76,
+     "end": 84.22,
+     "word": " quotient",
+     "p": 1.0
+    },
+    {
+     "start": 84.22,
+     "end": 84.56,
+     "word": " rule.",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 85.98,
+   "end": 95.54,
+   "text": "Our quotient rule will state that h prime of x is equal to f prime of x times g of x.",
+   "words": [
+    {
+     "start": 85.98,
+     "end": 86.58,
+     "word": " Our",
+     "p": 1.0
+    },
+    {
+     "start": 86.58,
+     "end": 86.96,
+     "word": " quotient",
+     "p": 1.0
+    },
+    {
+     "start": 86.96,
+     "end": 87.22,
+     "word": " rule",
+     "p": 1.0
+    },
+    {
+     "start": 87.22,
+     "end": 87.7,
+     "word": " will",
+     "p": 1.0
+    },
+    {
+     "start": 87.7,
+     "end": 88.08,
+     "word": " state",
+     "p": 1.0
+    },
+    {
+     "start": 88.08,
+     "end": 89.2,
+     "word": " that",
+     "p": 0.99
+    },
+    {
+     "start": 89.2,
+     "end": 89.7,
+     "word": " h",
+     "p": 0.59
+    },
+    {
+     "start": 89.7,
+     "end": 90.04,
+     "word": " prime",
+     "p": 0.98
+    },
+    {
+     "start": 90.04,
+     "end": 90.24,
+     "word": " of",
+     "p": 1.0
+    },
+    {
+     "start": 90.24,
+     "end": 90.66,
+     "word": " x",
+     "p": 1.0
+    },
+    {
+     "start": 90.66,
+     "end": 91.4,
+     "word": " is",
+     "p": 0.99
+    },
+    {
+     "start": 91.4,
+     "end": 91.76,
+     "word": " equal",
+     "p": 1.0
+    },
+    {
+     "start": 91.76,
+     "end": 92.18,
+     "word": " to",
+     "p": 1.0
+    },
+    {
+     "start": 92.18,
+     "end": 93.02,
+     "word": " f",
+     "p": 0.99
+    },
+    {
+     "start": 93.02,
+     "end": 93.82,
+     "word": " prime",
+     "p": 1.0
+    },
+    {
+     "start": 93.82,
+     "end": 94.06,
+     "word": " of",
+     "p": 1.0
+    },
+    {
+     "start": 94.06,
+     "end": 94.4,
+     "word": " x",
+     "p": 1.0
+    },
+    {
+     "start": 94.4,
+     "end": 94.88,
+     "word": " times",
+     "p": 1.0
+    },
+    {
+     "start": 94.88,
+     "end": 95.18,
+     "word": " g",
+     "p": 0.98
+    },
+    {
+     "start": 95.18,
+     "end": 95.36,
+     "word": " of",
+     "p": 1.0
+    },
+    {
+     "start": 95.36,
+     "end": 95.54,
+     "word": " x.",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 95.7,
+   "end": 100.16,
+   "text": "So this will be 2x squared minus 3, 2 times x squared minus 3.",
+   "words": [
+    {
+     "start": 95.7,
+     "end": 95.7,
+     "word": " So",
+     "p": 0.85
+    },
+    {
+     "start": 95.7,
+     "end": 95.84,
+     "word": " this",
+     "p": 0.94
+    },
+    {
+     "start": 95.84,
+     "end": 95.94,
+     "word": " will",
+     "p": 1.0
+    },
+    {
+     "start": 95.94,
+     "end": 96.1,
+     "word": " be",
+     "p": 1.0
+    },
+    {
+     "start": 96.1,
+     "end": 97.46,
+     "word": " 2x",
+     "p": 0.95
+    },
+    {
+     "start": 97.46,
+     "end": 98.04,
+     "word": " squared",
+     "p": 1.0
+    },
+    {
+     "start": 98.04,
+     "end": 98.44,
+     "word": " minus",
+     "p": 1.0
+    },
+    {
+     "start": 98.44,
+     "end": 98.78,
+     "word": " 3,",
+     "p": 0.99
+    },
+    {
+     "start": 98.94,
+     "end": 99.06,
+     "word": " 2",
+     "p": 0.99
+    },
+    {
+     "start": 99.06,
+     "end": 99.32,
+     "word": " times",
+     "p": 1.0
+    },
+    {
+     "start": 99.32,
+     "end": 99.52,
+     "word": " x",
+     "p": 1.0
+    },
+    {
+     "start": 99.52,
+     "end": 99.66,
+     "word": " squared",
+     "p": 1.0
+    },
+    {
+     "start": 99.66,
+     "end": 99.9,
+     "word": " minus",
+     "p": 1.0
+    },
+    {
+     "start": 99.9,
+     "end": 100.16,
+     "word": " 3.",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 100.3,
+   "end": 108.8,
+   "text": "And then you'll subtract our f, which is 2x plus 1, times our g prime, which is 2x.",
+   "words": [
+    {
+     "start": 100.3,
+     "end": 100.82,
+     "word": " And",
+     "p": 1.0
+    },
+    {
+     "start": 100.82,
+     "end": 100.94,
+     "word": " then",
+     "p": 1.0
+    },
+    {
+     "start": 100.94,
+     "end": 101.14,
+     "word": " you'll",
+     "p": 0.98
+    },
+    {
+     "start": 101.14,
+     "end": 101.72,
+     "word": " subtract",
+     "p": 1.0
+    },
+    {
+     "start": 101.72,
+     "end": 102.72,
+     "word": " our",
+     "p": 1.0
+    },
+    {
+     "start": 102.72,
+     "end": 103.26,
+     "word": " f,",
+     "p": 1.0
+    },
+    {
+     "start": 103.3,
+     "end": 103.6,
+     "word": " which",
+     "p": 1.0
+    },
+    {
+     "start": 103.6,
+     "end": 103.84,
+     "word": " is",
+     "p": 1.0
+    },
+    {
+     "start": 103.94,
+     "end": 105.5,
+     "word": " 2x",
+     "p": 1.0
+    },
+    {
+     "start": 105.5,
+     "end": 105.92,
+     "word": " plus",
+     "p": 1.0
+    },
+    {
+     "start": 105.92,
+     "end": 106.34,
+     "word": " 1,",
+     "p": 1.0
+    },
+    {
+     "start": 106.54,
+     "end": 107.34,
+     "word": " times",
+     "p": 1.0
+    },
+    {
+     "start": 107.34,
+     "end": 107.52,
+     "word": " our",
+     "p": 1.0
+    },
+    {
+     "start": 107.52,
+     "end": 107.7,
+     "word": " g",
+     "p": 1.0
+    },
+    {
+     "start": 107.7,
+     "end": 107.98,
+     "word": " prime,",
+     "p": 1.0
+    },
+    {
+     "start": 108.08,
+     "end": 108.18,
+     "word": " which",
+     "p": 1.0
+    },
+    {
+     "start": 108.18,
+     "end": 108.32,
+     "word": " is",
+     "p": 1.0
+    },
+    {
+     "start": 108.32,
+     "end": 108.8,
+     "word": " 2x.",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 108.8,
+   "end": 117.08,
+   "text": "And this is all divided by g of x, not g prime of x, and that will be x squared minus 3 all squared.",
+   "words": [
+    {
+     "start": 108.8,
+     "end": 109.42,
+     "word": " And",
+     "p": 0.71
+    },
+    {
+     "start": 109.42,
+     "end": 109.56,
+     "word": " this",
+     "p": 1.0
+    },
+    {
+     "start": 109.56,
+     "end": 109.68,
+     "word": " is",
+     "p": 1.0
+    },
+    {
+     "start": 109.68,
+     "end": 110.08,
+     "word": " all",
+     "p": 1.0
+    },
+    {
+     "start": 110.08,
+     "end": 110.62,
+     "word": " divided",
+     "p": 1.0
+    },
+    {
+     "start": 110.62,
+     "end": 111.0,
+     "word": " by",
+     "p": 1.0
+    },
+    {
+     "start": 111.0,
+     "end": 111.46,
+     "word": " g",
+     "p": 0.9
+    },
+    {
+     "start": 111.46,
+     "end": 111.66,
+     "word": " of",
+     "p": 1.0
+    },
+    {
+     "start": 111.66,
+     "end": 111.88,
+     "word": " x,",
+     "p": 0.99
+    },
+    {
+     "start": 112.02,
+     "end": 112.22,
+     "word": " not",
+     "p": 1.0
+    },
+    {
+     "start": 112.22,
+     "end": 112.44,
+     "word": " g",
+     "p": 1.0
+    },
+    {
+     "start": 112.44,
+     "end": 112.6,
+     "word": " prime",
+     "p": 0.97
+    },
+    {
+     "start": 112.6,
+     "end": 112.76,
+     "word": " of",
+     "p": 1.0
+    },
+    {
+     "start": 112.76,
+     "end": 112.98,
+     "word": " x,",
+     "p": 1.0
+    },
+    {
+     "start": 113.1,
+     "end": 113.52,
+     "word": " and",
+     "p": 1.0
+    },
+    {
+     "start": 113.52,
+     "end": 113.7,
+     "word": " that",
+     "p": 1.0
+    },
+    {
+     "start": 113.7,
+     "end": 113.82,
+     "word": " will",
+     "p": 1.0
+    },
+    {
+     "start": 113.82,
+     "end": 114.1,
+     "word": " be",
+     "p": 1.0
+    },
+    {
+     "start": 114.1,
+     "end": 114.56,
+     "word": " x",
+     "p": 1.0
+    },
+    {
+     "start": 114.56,
+     "end": 114.98,
+     "word": " squared",
+     "p": 1.0
+    },
+    {
+     "start": 114.98,
+     "end": 115.32,
+     "word": " minus",
+     "p": 1.0
+    },
+    {
+     "start": 115.32,
+     "end": 115.68,
+     "word": " 3",
+     "p": 0.94
+    },
+    {
+     "start": 115.68,
+     "end": 116.68,
+     "word": " all",
+     "p": 0.72
+    },
+    {
+     "start": 116.8,
+     "end": 117.08,
+     "word": " squared.",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 117.98,
+   "end": 130.13,
+   "text": "Now here we will expand the top a little bit, and we will get 2x squared minus 6 minus 4x squared plus 2x.",
+   "words": [
+    {
+     "start": 117.98,
+     "end": 118.56,
+     "word": " Now",
+     "p": 1.0
+    },
+    {
+     "start": 118.56,
+     "end": 118.74,
+     "word": " here",
+     "p": 0.9
+    },
+    {
+     "start": 118.74,
+     "end": 118.88,
+     "word": " we",
+     "p": 0.99
+    },
+    {
+     "start": 118.88,
+     "end": 119.02,
+     "word": " will",
+     "p": 1.0
+    },
+    {
+     "start": 119.02,
+     "end": 119.58,
+     "word": " expand",
+     "p": 1.0
+    },
+    {
+     "start": 119.58,
+     "end": 119.96,
+     "word": " the",
+     "p": 1.0
+    },
+    {
+     "start": 119.96,
+     "end": 120.26,
+     "word": " top",
+     "p": 0.98
+    },
+    {
+     "start": 120.26,
+     "end": 120.48,
+     "word": " a",
+     "p": 1.0
+    },
+    {
+     "start": 120.48,
+     "end": 120.58,
+     "word": " little",
+     "p": 1.0
+    },
+    {
+     "start": 120.58,
+     "end": 120.82,
+     "word": " bit,",
+     "p": 1.0
+    },
+    {
+     "start": 120.9,
+     "end": 121.04,
+     "word": " and",
+     "p": 1.0
+    },
+    {
+     "start": 121.04,
+     "end": 121.16,
+     "word": " we",
+     "p": 1.0
+    },
+    {
+     "start": 121.16,
+     "end": 121.26,
+     "word": " will",
+     "p": 1.0
+    },
+    {
+     "start": 121.26,
+     "end": 121.44,
+     "word": " get",
+     "p": 1.0
+    },
+    {
+     "start": 121.44,
+     "end": 122.0,
+     "word": " 2x",
+     "p": 1.0
+    },
+    {
+     "start": 122.0,
+     "end": 122.52,
+     "word": " squared",
+     "p": 1.0
+    },
+    {
+     "start": 122.52,
+     "end": 122.96,
+     "word": " minus",
+     "p": 1.0
+    },
+    {
+     "start": 122.96,
+     "end": 123.46,
+     "word": " 6",
+     "p": 1.0
+    },
+    {
+     "start": 123.53,
+     "end": 124.87,
+     "word": " minus",
+     "p": 0.97
+    },
+    {
+     "start": 124.87,
+     "end": 126.47,
+     "word": " 4x",
+     "p": 1.0
+    },
+    {
+     "start": 127.14,
+     "end": 127.68,
+     "word": " squared",
+     "p": 1.0
+    },
+    {
+     "start": 127.68,
+     "end": 128.92,
+     "word": " plus",
+     "p": 1.0
+    },
+    {
+     "start": 129.27,
+     "end": 130.13,
+     "word": " 2x.",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 131.8,
+   "end": 135.99,
+   "text": "This is all over x squared minus 3 squared.",
+   "words": [
+    {
+     "start": 131.8,
+     "end": 132.38,
+     "word": " This",
+     "p": 1.0
+    },
+    {
+     "start": 132.38,
+     "end": 132.46,
+     "word": " is",
+     "p": 1.0
+    },
+    {
+     "start": 132.46,
+     "end": 132.62,
+     "word": " all",
+     "p": 1.0
+    },
+    {
+     "start": 132.62,
+     "end": 132.82,
+     "word": " over",
+     "p": 1.0
+    },
+    {
+     "start": 132.82,
+     "end": 133.1,
+     "word": " x",
+     "p": 1.0
+    },
+    {
+     "start": 133.1,
+     "end": 133.4,
+     "word": " squared",
+     "p": 1.0
+    },
+    {
+     "start": 133.4,
+     "end": 133.72,
+     "word": " minus",
+     "p": 1.0
+    },
+    {
+     "start": 133.72,
+     "end": 134.08,
+     "word": " 3",
+     "p": 1.0
+    },
+    {
+     "start": 134.81,
+     "end": 135.99,
+     "word": " squared.",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 135.99,
+   "end": 143.23,
+   "text": "and then we will apply that negative in. It'll be 2x minus 6 minus 4x squared minus 2 all over",
+   "words": [
+    {
+     "start": 135.99,
+     "end": 136.63,
+     "word": " and",
+     "p": 0.43
+    },
+    {
+     "start": 136.63,
+     "end": 136.89,
+     "word": " then",
+     "p": 1.0
+    },
+    {
+     "start": 136.89,
+     "end": 137.19,
+     "word": " we",
+     "p": 1.0
+    },
+    {
+     "start": 137.19,
+     "end": 137.37,
+     "word": " will",
+     "p": 1.0
+    },
+    {
+     "start": 137.37,
+     "end": 137.61,
+     "word": " apply",
+     "p": 1.0
+    },
+    {
+     "start": 137.61,
+     "end": 137.77,
+     "word": " that",
+     "p": 0.74
+    },
+    {
+     "start": 137.77,
+     "end": 138.01,
+     "word": " negative",
+     "p": 1.0
+    },
+    {
+     "start": 138.01,
+     "end": 138.31,
+     "word": " in.",
+     "p": 0.89
+    },
+    {
+     "start": 138.45,
+     "end": 138.51,
+     "word": " It'll",
+     "p": 0.94
+    },
+    {
+     "start": 138.51,
+     "end": 138.65,
+     "word": " be",
+     "p": 1.0
+    },
+    {
+     "start": 138.65,
+     "end": 139.31,
+     "word": " 2x",
+     "p": 0.95
+    },
+    {
+     "start": 139.31,
+     "end": 139.83,
+     "word": " minus",
+     "p": 0.99
+    },
+    {
+     "start": 139.83,
+     "end": 140.39,
+     "word": " 6",
+     "p": 0.98
+    },
+    {
+     "start": 140.39,
+     "end": 140.79,
+     "word": " minus",
+     "p": 0.95
+    },
+    {
+     "start": 140.79,
+     "end": 141.17,
+     "word": " 4x",
+     "p": 1.0
+    },
+    {
+     "start": 141.17,
+     "end": 141.45,
+     "word": " squared",
+     "p": 0.99
+    },
+    {
+     "start": 141.45,
+     "end": 141.73,
+     "word": " minus",
+     "p": 1.0
+    },
+    {
+     "start": 141.73,
+     "end": 142.11,
+     "word": " 2",
+     "p": 1.0
+    },
+    {
+     "start": 142.11,
+     "end": 142.89,
+     "word": " all",
+     "p": 0.81
+    },
+    {
+     "start": 142.89,
+     "end": 143.23,
+     "word": " over",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 143.23,
+   "end": 151.87,
+   "text": "x squared minus 3 all squared. Here we have like terms, this positive 2x squared and this negative",
+   "words": [
+    {
+     "start": 143.23,
+     "end": 143.59,
+     "word": " x",
+     "p": 1.0
+    },
+    {
+     "start": 143.59,
+     "end": 143.99,
+     "word": " squared",
+     "p": 1.0
+    },
+    {
+     "start": 143.99,
+     "end": 144.29,
+     "word": " minus",
+     "p": 1.0
+    },
+    {
+     "start": 144.29,
+     "end": 144.65,
+     "word": " 3",
+     "p": 1.0
+    },
+    {
+     "start": 144.65,
+     "end": 145.31,
+     "word": " all",
+     "p": 0.91
+    },
+    {
+     "start": 145.31,
+     "end": 145.73,
+     "word": " squared.",
+     "p": 1.0
+    },
+    {
+     "start": 146.31,
+     "end": 146.97,
+     "word": " Here",
+     "p": 1.0
+    },
+    {
+     "start": 146.97,
+     "end": 147.11,
+     "word": " we",
+     "p": 0.95
+    },
+    {
+     "start": 147.11,
+     "end": 147.31,
+     "word": " have",
+     "p": 1.0
+    },
+    {
+     "start": 147.31,
+     "end": 147.55,
+     "word": " like",
+     "p": 0.39
+    },
+    {
+     "start": 147.55,
+     "end": 147.91,
+     "word": " terms,",
+     "p": 1.0
+    },
+    {
+     "start": 148.15,
+     "end": 148.29,
+     "word": " this",
+     "p": 1.0
+    },
+    {
+     "start": 148.29,
+     "end": 148.87,
+     "word": " positive",
+     "p": 1.0
+    },
+    {
+     "start": 148.87,
+     "end": 150.39,
+     "word": " 2x",
+     "p": 1.0
+    },
+    {
+     "start": 150.39,
+     "end": 150.83,
+     "word": " squared",
+     "p": 1.0
+    },
+    {
+     "start": 150.83,
+     "end": 151.15,
+     "word": " and",
+     "p": 0.98
+    },
+    {
+     "start": 151.15,
+     "end": 151.51,
+     "word": " this",
+     "p": 1.0
+    },
+    {
+     "start": 151.51,
+     "end": 151.87,
+     "word": " negative",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 151.87,
+   "end": 165.54,
+   "text": "4x squared. So we will be left with negative 2x squared minus 2x minus 6 all over x squared minus",
+   "words": [
+    {
+     "start": 151.87,
+     "end": 152.91,
+     "word": " 4x",
+     "p": 1.0
+    },
+    {
+     "start": 152.91,
+     "end": 153.37,
+     "word": " squared.",
+     "p": 1.0
+    },
+    {
+     "start": 153.67,
+     "end": 154.39,
+     "word": " So",
+     "p": 0.99
+    },
+    {
+     "start": 154.39,
+     "end": 154.65,
+     "word": " we",
+     "p": 0.94
+    },
+    {
+     "start": 154.65,
+     "end": 154.77,
+     "word": " will",
+     "p": 1.0
+    },
+    {
+     "start": 154.77,
+     "end": 154.89,
+     "word": " be",
+     "p": 1.0
+    },
+    {
+     "start": 154.89,
+     "end": 155.13,
+     "word": " left",
+     "p": 1.0
+    },
+    {
+     "start": 155.13,
+     "end": 155.37,
+     "word": " with",
+     "p": 1.0
+    },
+    {
+     "start": 155.37,
+     "end": 155.73,
+     "word": " negative",
+     "p": 1.0
+    },
+    {
+     "start": 155.73,
+     "end": 156.47,
+     "word": " 2x",
+     "p": 1.0
+    },
+    {
+     "start": 156.47,
+     "end": 157.07,
+     "word": " squared",
+     "p": 1.0
+    },
+    {
+     "start": 157.55,
+     "end": 158.79,
+     "word": " minus",
+     "p": 1.0
+    },
+    {
+     "start": 158.79,
+     "end": 159.49,
+     "word": " 2x",
+     "p": 1.0
+    },
+    {
+     "start": 159.9,
+     "end": 161.18,
+     "word": " minus",
+     "p": 1.0
+    },
+    {
+     "start": 161.18,
+     "end": 161.84,
+     "word": " 6",
+     "p": 1.0
+    },
+    {
+     "start": 161.84,
+     "end": 162.46,
+     "word": " all",
+     "p": 1.0
+    },
+    {
+     "start": 162.46,
+     "end": 163.02,
+     "word": " over",
+     "p": 1.0
+    },
+    {
+     "start": 163.54,
+     "end": 164.7,
+     "word": " x",
+     "p": 1.0
+    },
+    {
+     "start": 164.7,
+     "end": 165.16,
+     "word": " squared",
+     "p": 1.0
+    },
+    {
+     "start": 165.16,
+     "end": 165.54,
+     "word": " minus",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 165.54,
+   "end": 171.74,
+   "text": "3 squared. If you want, you can factor it out here in negative 2, but it is not required here. If we",
+   "words": [
+    {
+     "start": 165.54,
+     "end": 165.96,
+     "word": " 3",
+     "p": 0.74
+    },
+    {
+     "start": 165.96,
+     "end": 166.4,
+     "word": " squared.",
+     "p": 0.99
+    },
+    {
+     "start": 166.66,
+     "end": 166.94,
+     "word": " If",
+     "p": 1.0
+    },
+    {
+     "start": 166.94,
+     "end": 167.04,
+     "word": " you",
+     "p": 1.0
+    },
+    {
+     "start": 167.04,
+     "end": 167.24,
+     "word": " want,",
+     "p": 1.0
+    },
+    {
+     "start": 167.34,
+     "end": 167.38,
+     "word": " you",
+     "p": 1.0
+    },
+    {
+     "start": 167.38,
+     "end": 167.48,
+     "word": " can",
+     "p": 0.99
+    },
+    {
+     "start": 167.48,
+     "end": 167.84,
+     "word": " factor",
+     "p": 1.0
+    },
+    {
+     "start": 167.84,
+     "end": 168.12,
+     "word": " it",
+     "p": 0.63
+    },
+    {
+     "start": 168.12,
+     "end": 168.24,
+     "word": " out",
+     "p": 1.0
+    },
+    {
+     "start": 168.24,
+     "end": 168.48,
+     "word": " here",
+     "p": 1.0
+    },
+    {
+     "start": 168.48,
+     "end": 168.6,
+     "word": " in",
+     "p": 0.69
+    },
+    {
+     "start": 168.6,
+     "end": 168.86,
+     "word": " negative",
+     "p": 1.0
+    },
+    {
+     "start": 168.86,
+     "end": 169.28,
+     "word": " 2,",
+     "p": 1.0
+    },
+    {
+     "start": 169.44,
+     "end": 170.3,
+     "word": " but",
+     "p": 1.0
+    },
+    {
+     "start": 170.3,
+     "end": 170.42,
+     "word": " it",
+     "p": 1.0
+    },
+    {
+     "start": 170.42,
+     "end": 170.56,
+     "word": " is",
+     "p": 1.0
+    },
+    {
+     "start": 170.56,
+     "end": 170.7,
+     "word": " not",
+     "p": 1.0
+    },
+    {
+     "start": 170.7,
+     "end": 171.24,
+     "word": " required",
+     "p": 1.0
+    },
+    {
+     "start": 171.24,
+     "end": 171.56,
+     "word": " here.",
+     "p": 0.33
+    },
+    {
+     "start": 171.56,
+     "end": 171.7,
+     "word": " If",
+     "p": 0.99
+    },
+    {
+     "start": 171.7,
+     "end": 171.74,
+     "word": " we",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 171.74,
+   "end": 181.46,
+   "text": "factor out negative 2, it will be x squared plus x plus 3 all over x squared minus 3 all squared.",
+   "words": [
+    {
+     "start": 171.74,
+     "end": 172.0,
+     "word": " factor",
+     "p": 1.0
+    },
+    {
+     "start": 172.0,
+     "end": 172.1,
+     "word": " out",
+     "p": 0.96
+    },
+    {
+     "start": 172.1,
+     "end": 172.3,
+     "word": " negative",
+     "p": 0.99
+    },
+    {
+     "start": 172.3,
+     "end": 172.5,
+     "word": " 2,",
+     "p": 1.0
+    },
+    {
+     "start": 172.58,
+     "end": 172.62,
+     "word": " it",
+     "p": 1.0
+    },
+    {
+     "start": 172.62,
+     "end": 172.62,
+     "word": " will",
+     "p": 0.73
+    },
+    {
+     "start": 172.62,
+     "end": 172.8,
+     "word": " be",
+     "p": 1.0
+    },
+    {
+     "start": 172.8,
+     "end": 173.26,
+     "word": " x",
+     "p": 0.95
+    },
+    {
+     "start": 173.26,
+     "end": 173.88,
+     "word": " squared",
+     "p": 1.0
+    },
+    {
+     "start": 173.88,
+     "end": 175.04,
+     "word": " plus",
+     "p": 1.0
+    },
+    {
+     "start": 175.04,
+     "end": 176.38,
+     "word": " x",
+     "p": 1.0
+    },
+    {
+     "start": 176.38,
+     "end": 177.04,
+     "word": " plus",
+     "p": 1.0
+    },
+    {
+     "start": 177.04,
+     "end": 177.68,
+     "word": " 3",
+     "p": 1.0
+    },
+    {
+     "start": 177.68,
+     "end": 178.66,
+     "word": " all",
+     "p": 0.94
+    },
+    {
+     "start": 178.66,
+     "end": 178.98,
+     "word": " over",
+     "p": 1.0
+    },
+    {
+     "start": 178.98,
+     "end": 179.38,
+     "word": " x",
+     "p": 1.0
+    },
+    {
+     "start": 179.38,
+     "end": 179.8,
+     "word": " squared",
+     "p": 1.0
+    },
+    {
+     "start": 179.8,
+     "end": 180.28,
+     "word": " minus",
+     "p": 1.0
+    },
+    {
+     "start": 180.28,
+     "end": 180.78,
+     "word": " 3",
+     "p": 1.0
+    },
+    {
+     "start": 180.78,
+     "end": 181.18,
+     "word": " all",
+     "p": 0.95
+    },
+    {
+     "start": 181.18,
+     "end": 181.46,
+     "word": " squared.",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "start": 182.1,
+   "end": 186.78,
+   "text": "And that is our quotient rule. Easy peasy, lemon squeezy. See you in the next one.",
+   "words": [
+    {
+     "start": 182.1,
+     "end": 182.62,
+     "word": " And",
+     "p": 0.96
+    },
+    {
+     "start": 182.62,
+     "end": 182.88,
+     "word": " that",
+     "p": 1.0
+    },
+    {
+     "start": 182.88,
+     "end": 183.16,
+     "word": " is",
+     "p": 1.0
+    },
+    {
+     "start": 183.16,
+     "end": 183.44,
+     "word": " our",
+     "p": 1.0
+    },
+    {
+     "start": 183.44,
+     "end": 183.86,
+     "word": " quotient",
+     "p": 1.0
+    },
+    {
+     "start": 183.86,
+     "end": 184.02,
+     "word": " rule.",
+     "p": 1.0
+    },
+    {
+     "start": 184.2,
+     "end": 184.52,
+     "word": " Easy",
+     "p": 1.0
+    },
+    {
+     "start": 184.52,
+     "end": 184.82,
+     "word": " peasy,",
+     "p": 0.99
+    },
+    {
+     "start": 184.98,
+     "end": 185.1,
+     "word": " lemon",
+     "p": 1.0
+    },
+    {
+     "start": 185.1,
+     "end": 185.44,
+     "word": " squeezy.",
+     "p": 1.0
+    },
+    {
+     "start": 185.72,
+     "end": 186.1,
+     "word": " See",
+     "p": 1.0
+    },
+    {
+     "start": 186.1,
+     "end": 186.26,
+     "word": " you",
+     "p": 1.0
+    },
+    {
+     "start": 186.26,
+     "end": 186.42,
+     "word": " in",
+     "p": 1.0
+    },
+    {
+     "start": 186.42,
+     "end": 186.48,
+     "word": " the",
+     "p": 1.0
+    },
+    {
+     "start": 186.48,
+     "end": 186.64,
+     "word": " next",
+     "p": 1.0
+    },
+    {
+     "start": 186.64,
+     "end": 186.78,
+     "word": " one.",
+     "p": 1.0
+    }
+   ]
+  }
+ ]
+}

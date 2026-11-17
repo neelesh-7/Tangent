@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { BANDS, SERIES, levelOfBand, type AnalyticsReport, type StatRow } from '../../lib/stats/contract'
 import {
   Counts,
+  HIDDEN_BUCKET,
   NOT_IN_BUILD,
   areaStats,
   decodeAnswer,
@@ -39,6 +40,9 @@ const FIRST = 'mcv4u.u1.first-principles'
 const FUTURE = 'mcv4u.u9.a-lesson-from-later'
 
 type Learners = AnalyticsReport['learners']
+
+/** A spread hidden whole: every band and every level. */
+const HIDDEN = { bands: [null, null, null, null, null, null, null], levels: [null, null, null, null, null] }
 
 function report(rows: StatRow[], learners: Partial<Learners> = {}): AnalyticsReport {
   const days = [TODAY]
@@ -242,26 +246,24 @@ describe('lessons', () => {
     expect(l.scores).toEqual({ bands: [null, null, null, null, null, null, null], levels: [null, null, null, null, null] })
     const more: StatRow[] = [...rows.filter((r) => r[0] !== 'practice.done'), ['practice.done', POWER, 70, 6], ['practice.done', POWER, 90, 5]]
     expect(lessonStats(POWER, new Counts(more), report(more), 'everyone').scores).toEqual({ bands: [0, 0, 0, 6, 0, 5, 0], levels: [0, 0, 0, 6, 5] })
-    // a level made of hidden bands is hidden too, even when it adds up to 5 or more
+    // any band of 1 to 4 hides the whole spread, levels included, even when a level adds up to 5 or more
     const level4: StatRow[] = [
       ['practice.done', POWER, 80, 3],
       ['practice.done', POWER, 90, 2],
       ['practice.done', POWER, 100, 1],
+      ['practice.done', POWER, 0, 9],
     ]
-    expect(lessonStats(POWER, new Counts(level4), report(level4), 'everyone').scores).toEqual({
-      bands: [0, 0, 0, 0, null, null, null],
-      levels: [0, 0, 0, 0, null],
-    })
+    expect(lessonStats(POWER, new Counts(level4), report(level4), 'everyone').scores).toEqual(HIDDEN)
     expect(l.bonus).toBe(0)
     const bonus: StatRow[] = [...rows, ['bonus', POWER, 0, 2]]
     expect(lessonStats(POWER, new Counts(bonus), report(bonus), 'everyone').bonus).toBe(2)
   })
 
   it('no level gives a hidden band away', () => {
-    // under 50: 6, 80s: 7, 90s: 2. The 2 is hidden, and with it the next smallest (the 6); a level
-    // of 6 for R or of 9 for level 4 would give both back
+    // under 50: 6, 80s: 7, 90s: 2. The 2 hides the whole spread: with "finished 15" shown, any
+    // shown band or level would give it back
     const raw = [6, 0, 0, 0, 7, 2, 0]
-    expect(spreadOf(raw)).toEqual({ bands: [null, 0, 0, 0, 7, null, 0], levels: [null, 0, 0, 0, null] })
+    expect(spreadOf(raw)).toEqual(HIDDEN)
     // every spread: a level shows only when all its bands show, and then it is their sum
     let seed = 7
     const next = () => (seed = (seed * 48271) % 2147483647) % 9
@@ -289,7 +291,7 @@ describe('lessons', () => {
           practiceStarted: 6,
           practiceFinished: 5,
           practiceReached: [6, 6, 5],
-          bestBands: [0, 0, 0, null, 5, null, 0],
+          bestBands: [0, 0, 0, 0, 5, 0, 5],
         },
       },
     })
@@ -301,8 +303,10 @@ describe('lessons', () => {
       { bucket: 2, value: 5 },
       { bucket: 100, value: 5 },
     ])
-    // levels from bands the server hid: a level with a hidden band is hidden
-    expect(l.scores).toEqual({ bands: [0, 0, 0, null, 5, null, 0], levels: [0, 0, 0, null, null] })
+    expect(l.scores).toEqual({ bands: [0, 0, 0, 0, 5, 0, 5], levels: [0, 0, 0, 0, 10] })
+    // an older server hid only some cells: hidden whole here
+    const partly = report([], { accounts: 7, lessons: { [POWER]: { ...r.learners.lessons[POWER], bestBands: [0, 0, 0, null, 5, null, 0] } } })
+    expect(lessonStats(POWER, new Counts([]), partly, 'accounts').scores).toEqual(HIDDEN)
     // a lesson nobody with an account touched
     expect(lessonStats(FIRST, new Counts([]), r, 'accounts')).toMatchObject({
       started: 0,
@@ -409,7 +413,7 @@ describe('skills and mistakes', () => {
       ['mastery', skill, 3, 2],
       ['answer', 'mcv4u.gone.old-skill', 111, 1],
     ]
-    const all = skillStats(new Counts(rows), report(rows, { skills: { [skill]: [2, null, null, 6, 0] } }))
+    const all = skillStats(new Counts(rows), report(rows, { skills: { [skill]: [0, 5, 0, 6, 0] } }))
     const s = all.find((x) => x.id === skill)
     expect(s).toMatchObject({
       name: 'Find f(x + h)',
@@ -425,9 +429,15 @@ describe('skills and mistakes', () => {
       secPerAnswer: 10,
       hints: 3,
       blanks: 1,
-      mastery: [0, 2, 0],
-      accounts: [2, null, null, 6, 0],
+      // 2 browsers reached proficient: fewer than 5, so the whole mastery spread is hidden
+      mastery: [null, null, null],
+      accounts: [0, 5, 0, 6, 0],
     })
+    const enough: StatRow[] = [...rows.filter((r) => r[0] !== 'mastery'), ['mastery', skill, 2, 9], ['mastery', skill, 3, 5]]
+    expect(skillStats(new Counts(enough), report(enough)).find((x) => x.id === skill)).toMatchObject({ mastery: [9, 5, 0], accounts: null })
+    // account levels an older server hid only in part: hidden whole
+    const partly = skillStats(new Counts(rows), report(rows, { skills: { [skill]: [2, null, null, 6, 0] } }))
+    expect(partly.find((x) => x.id === skill)?.accounts).toEqual([null, null, null, null, null])
     // every bundled skill is listed; an unknown one comes last
     expect(all.length).toBe(outline().skills.size + 1)
     expect(all.at(-1)).toMatchObject({ id: 'mcv4u.gone.old-skill', known: false, name: 'gone.old-skill' })
@@ -498,10 +508,71 @@ describe('other practice modes', () => {
       { bucket: 2, value: 4 },
       { bucket: 100, value: 4 },
     ])
-    // the 90s band holds 1: hidden, with the next smallest (the 80s, 5), and level 4 with them
-    expect(s.scores).toEqual({ bands: [0, 0, 0, 0, null, null, 0], levels: [0, 0, 0, 0, null] })
+    // one skill's 90s band holds 1: that skill's spread is hidden, so the sum of every skill is too
+    expect(s.scores).toEqual(HIDDEN)
+    const more: StatRow[] = [...rows.filter((r) => r[0] !== 'skill.done'), ['skill.done', a, 80, 5], ['skill.done', b, 90, 6], ['skill.done', b, 80, 5]]
+    expect(areaStats(new Counts(more), r, 'skill').scores).toEqual({ bands: [0, 0, 0, 0, 10, 6, 0], levels: [0, 0, 0, 0, 16] })
     expect(areaStats(new Counts(rows), r, 'review')).toMatchObject({ started: 4, finished: 0, accounts: [7, 5] })
     expect(areaStats(new Counts(rows), r, 'challenge')).toMatchObject({ sets: 0, started: 0, accounts: [2, 0] })
+  })
+})
+
+describe('spreads the server hid', () => {
+  // what the server sends in place of a small spread: one row, bucket -1, n = how many were counted
+  // in it (0 for mastery)
+  const U1 = 'mcv4u.u1'
+  const skill = 'mcv4u.first-principles.fxh'
+  const rows: StatRow[] = [
+    ['practice.reach', POWER, 0, 8],
+    ['practice.reach', POWER, 100, 3],
+    ['practice.done', POWER, -1, 3],
+    ['test.start', U1, 0, 4],
+    ['test.done', U1, -1, 3],
+    ['test.cat', `${U1}:KU`, -1, 3],
+    ['test.cat', `${U1}:APP`, 70, 3],
+    ['test.cat', `${U1}:APP`, 80, 2],
+    ['utest.done', U1, -1, 2],
+    ['exam.done', 'mcv4u', -1, 1],
+    ['exam.part', U1, -1, 1],
+    ['exam.cat', 'mcv4u:TH', -1, 1],
+    ['skill.done', skill, -1, 4],
+    ['review.done', 'mixed', 90, 6],
+    ['mastery', skill, -1, 0],
+    ['test.done', 'mcv4u.u9', -1, 2],
+  ]
+  const c = new Counts(rows)
+  const r = report(rows)
+
+  it('is the same bucket as the server’s', () => {
+    expect(HIDDEN_BUCKET).toBe(-1)
+  })
+
+  it('shows as hidden, with the activity counts kept', () => {
+    const l = lessonStats(POWER, c, r, 'everyone')
+    expect(l.scores).toEqual(HIDDEN)
+    expect(l).toMatchObject({ practiceStarted: 8, practiceFinished: 3 })
+
+    const u = unitTestStats(U1, c, r, 'everyone')
+    // hand-ins still counted from the hidden row
+    expect(u.timed).toMatchObject({ handedIn: 3, sessions: 4, abandoned: 1, scores: HIDDEN })
+    expect(u.untimed.scores).toEqual(HIDDEN)
+    expect(u.categories?.KU).toEqual(HIDDEN)
+    // a category the server sent in full, but with a cell under 5: hidden here too
+    expect(u.categories?.APP).toEqual(HIDDEN)
+    expect(u.categories?.COM).toEqual({ bands: [0, 0, 0, 0, 0, 0, 0], levels: [0, 0, 0, 0, 0] })
+
+    const e = examStats('mcv4u', c, r, 'everyone')
+    expect(e.timed).toMatchObject({ handedIn: 1, scores: HIDDEN })
+    expect(e.parts?.[0].scores).toEqual(HIDDEN)
+    expect(e.categories?.TH).toEqual(HIDDEN)
+
+    const skillArea = areaStats(c, r, 'skill')
+    expect(skillArea).toMatchObject({ done: 4, scores: HIDDEN })
+    expect(areaStats(c, r, 'review').scores).toEqual({ bands: [0, 0, 0, 0, 0, 6, 0], levels: [0, 0, 0, 0, 6] })
+
+    expect(skillStats(c, r).find((s) => s.id === skill)?.mastery).toEqual([null, null, null])
+    // a unit known only from a hidden row is still listed
+    expect(testUnitIds(c, r, null).at(-1)).toBe('mcv4u.u9')
   })
 })
 

@@ -12,9 +12,16 @@ import { Notice, Panel } from '../parts'
 import { analyticsApi } from './analyticsApi'
 import { Bars, ChartBlock, Funnel, Histogram, LineChart, StatGrid, StatTile } from './charts'
 import { fmtCount, fmtDay, fmtPct, funnel, share } from './chartMath'
-import { RETURN_GAPS, journey, pageLabel, ranked, visitorMix, type Ranked, type TabContext } from './model'
+import { RANK_MIN, RETURN_GAPS, journey, pageLabel, ranked, visitorMix, type Ranked, type TabContext } from './model'
 
 export const LIVE_POLL_MS = 30_000
+
+/** The fewest a lesson or skill needs before it is ranked, as ranked() in model.ts filters them. */
+const RANKED_MIN = {
+  dropOff: RANK_MIN,
+  lowAccuracy: 4 * RANK_MIN,
+  abandoned: RANK_MIN,
+} as const
 
 const compare = (before: number, period: string): string => `${fmtCount(before)} ${period}`
 
@@ -78,13 +85,15 @@ export function Overview({ ctx }: { ctx: TabContext }) {
             note="Share of browsers who started the video and didn't reach 90%."
             items={top.dropOff}
             base="started"
+            need={{ thing: 'video', min: RANKED_MIN.dropOff, per: 'starts' }}
             link={(r) => (lessonSlug(r.id) ? href('lesson', lessonSlug(r.id)) : undefined)}
           />
           <RankedList
             title="Lowest first-try accuracy"
-            note="Skills with at least 20 first tries."
+            note={`Skills with at least ${RANKED_MIN.lowAccuracy} first tries.`}
             items={top.lowAccuracy}
             base="first tries"
+            need={{ thing: 'skill', min: RANKED_MIN.lowAccuracy, per: 'first tries' }}
             link={() => href('skills')}
           />
           <RankedList
@@ -92,6 +101,7 @@ export function Overview({ ctx }: { ctx: TabContext }) {
             note="Share of browsers who started the set and didn't finish it."
             items={top.abandoned}
             base="started"
+            need={{ thing: 'set', min: RANKED_MIN.abandoned, per: 'starts' }}
             link={(r) => (lessonSlug(r.id) ? href('lesson', lessonSlug(r.id)) : undefined)}
           />
         </div>
@@ -100,23 +110,35 @@ export function Overview({ ctx }: { ctx: TabContext }) {
   )
 }
 
+/** What a lesson or skill needs before it is ranked, for the empty state. */
+interface RankNeed {
+  thing: string
+  min: number
+  per: string
+}
+
+/** A top-five list, or what it still needs. */
 function RankedList({
   title,
   note,
   items,
   base,
+  need,
   link,
 }: {
   title: string
   note: string
   items: Ranked[]
   base: string
+  need: RankNeed
   link: (r: Ranked) => string | undefined
 }) {
   return (
     <ChartBlock title={title} note={note}>
       {items.length === 0 ? (
-        <p className="text-sm text-muted">Not enough counted yet (at least 5 needed).</p>
+        <p className="text-sm text-muted">
+          Not enough counted yet: a {need.thing} needs at least {need.min} {need.per}.
+        </p>
       ) : (
         <ol className="space-y-2 text-sm">
           {items.map((r) => {

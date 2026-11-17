@@ -1,214 +1,169 @@
 /**
- * Anonymous counts on the learner site (docs: the Privacy page; server/stats.ts on the other end).
+ * Anonymous counts on the learner site: the small part that loads with every page (docs: the
+ * Privacy page; server/stats.ts on the other end). The counting code itself is runtime.ts.
  *
- * `startStats(router)` runs once, from App.tsx. From then on this browser sends, to POST /api/stats
- * (text/plain, no cookie, through queue.ts):
- * - a page view per route change (pages.ts) and the visit counts (marks.ts visitEvents);
- * - progress counts from this tab's own changes (derive.ts, through store.ts subscribeChanges);
- * - a `beat` every 2 minutes while the tab is visible ("on the site now", never stored);
- * - the few counts the pages report themselves (the functions below).
+ * `startStats(router)` runs once, from App.tsx. It loads runtime.ts with `import()` only once the
+ * page has loaded and the browser is idle, so the counting code is not in the JS that loads before
+ * the first render (only this file is) and nothing is sent while the page is still loading. Until
+ * then this file keeps, in order, the route changes, the pages' own calls (the functions below)
+ * and this tab's progress changes, and hands them over when the counting code starts. The first
+ * page view is counted then.
  *
- * Nothing is sent when statsAllowed() says no (consent.ts: GPC, DNT, automation, the Settings
- * switch). No id of any kind is sent: not the progress deviceId, no session or tab id.
+ * Progress is diffed from the state taken here, at startup, before the first render: a change made
+ * before the counting code loads (a skill practice link starts its session as the page mounts) is
+ * counted once, from its own source, like any later one.
+ *
+ * Keep this file free of imports (types aside) beyond config and the progress store, which the
+ * entry loads anyway: everything it imports lands in the JS that loads first (index.test.ts checks
+ * this).
  */
-import { API_ORIGIN, FEATURES } from '../../config'
-import { courses, getLesson, getSkill } from '../../content'
-import { safeStorage } from '../progress/storage'
-import { flushProgress, getProgress, subscribeChanges } from '../progress/store'
-import { ACCOUNT_HINT_KEY } from '../progress/sync'
-import { onStatsSwitch, statsAllowed, statsDebug, statsSwitchOn } from './consent'
-import { STATS_PATH, metricSpec, torontoDay, type PageKind, type StatsTuple } from './contract'
-import { keepTuple, observe, quarterOf, type KnownIds } from './derive'
-import { gate, loadMarks, saveMarks, visitEvents } from './marks'
-import { deviceOf, pageEvents, sourceOf } from './pages'
-import { createQueue, type StatsQueue } from './queue'
+import { FEATURES } from '../../config'
+import { getProgress, subscribeChanges, type ChangeSource } from '../progress/store'
+import type { ProgressState } from '../progress/types'
 
+/** A visible tab sends a `beat` this often ("on the site now"; server/stats.ts LIVE_WINDOW_SEC). */
 export const BEAT_MS = 120_000
-/** sessionStorage: set once this tab's arrival (visit.from) was counted. */
-const TAB_KEY = 'tangent.stats.tab'
-const DEBUG_FLUSH_MS = 5_000
 
-/** The published course: counts naming anything else are dropped. */
-export const knownIds: KnownIds = {
-  lesson: (id) => getLesson(id) !== undefined,
-  unit: (id) => courses.some((c) => c.units.some((u) => u.id === id)),
-  course: (id) => courses.some((c) => c.id === id),
-  skill: (id) => getSkill(id) !== undefined,
-  unitOfLesson: (id) => getLesson(id)?.unit.id,
-}
-
-interface Location {
+/** The parts of a router location the counts read. */
+export interface StatsLocation {
   pathname: string
   search: string
 }
 
 /** The part of React Router's data router this needs. */
 export interface StatsRouter {
-  state: { location: Location }
-  subscribe(listener: (state: { location: Location }) => void): () => void
+  state: { location: StatsLocation }
+  subscribe(listener: (state: { location: StatsLocation }) => void): () => void
 }
 
-interface Runtime {
-  queue: StatsQueue
-  currentKind: PageKind
-  lastPageId: string | null
-  lastBeat: number
-  beatTimer: ReturnType<typeof setTimeout> | null
+type Counting = typeof import('./runtime')
+
+/** Page views and page calls kept before the counting code loads (more are dropped). */
+export const MAX_EARLY = 100
+/** Progress changes kept one by one before the counting code loads; later ones join the last. */
+export const MAX_EARLY_PROGRESS = 100
+/** requestIdleCallback's deadline: start counting by then even if the browser is never idle. */
+export const IDLE_TIMEOUT_MS = 5_000
+/** Without requestIdleCallback (Safari): this long after the page has loaded. */
+export const NO_IDLE_DELAY_MS = 1_000
+/** The load event can wait on a slow video or font; go ahead after this long anyway. */
+export const LOAD_WAIT_MS = 10_000
+
+let started = false
+let counting: Counting | null = null
+/** What happened before the counting code loaded, oldest first; null once it has (or never will). */
+let early: ((c: Counting) => void)[] | null = null
+let loaded: Promise<boolean> = Promise.resolve(false)
+
+function call(fn: (c: Counting) => void): void {
+  if (counting) fn(counting)
+  else if (early && early.length < MAX_EARLY) early.push(fn)
 }
 
-let runtime: Runtime | null = null
-
-const passThrough = (t: StatsTuple) => {
-  const kind = metricSpec(t[0])?.kind
-  return kind === 'count' || kind === 'sum' || kind === 'live'
-}
-
-/**
- * Applies the marks to candidate counts and queues what is left. Never throws. While the queue is
- * paused (the server answered 429) nothing is marked: it would be marked as counted but never sent.
- */
-function record(candidates: readonly StatsTuple[], now = Date.now()): void {
-  const rt = runtime
-  if (!rt || candidates.length === 0) return
-  try {
-    if (!statsAllowed() || rt.queue.paused()) return
-    const storage = safeStorage()
-    const day = torontoDay(now)
-    const res = gate(
-      loadMarks(storage),
-      candidates.filter((t) => keepTuple(t, knownIds)),
-      { day, persistent: storage.persistent },
-    )
-    // marks that can't be kept would count this browser as new on every page: send only plain counts
-    const send = res.changed && !saveMarks(storage, res.marks) ? res.send.filter(passThrough) : res.send
-    rt.queue.add(send)
-  } catch {
-    // counting must never break the page
+/** Runs `run` once, after the load event and once the browser is idle. */
+function afterLoadAndIdle(run: () => void): void {
+  let waiting = true
+  const idle = () => {
+    if (!waiting) return
+    waiting = false
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(() => run(), { timeout: IDLE_TIMEOUT_MS })
+    else setTimeout(run, NO_IDLE_DELAY_MS)
+  }
+  if (document.readyState === 'complete') {
+    idle()
+  } else {
+    window.addEventListener('load', idle, { once: true })
+    setTimeout(idle, LOAD_WAIT_MS)
   }
 }
 
-function currentDevice() {
-  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
-  const shortSide = typeof screen === 'undefined' ? 0 : Math.min(screen.width, screen.height)
-  const mobileHint = (navigator as { userAgentData?: { mobile?: boolean } }).userAgentData?.mobile
-  return deviceOf({ coarsePointer: coarse, shortSide, mobileHint })
+/** One progress change kept before the counting code loads. */
+interface EarlyChange {
+  source: ChangeSource
+  before: ProgressState
+  next: ProgressState
+  at: number
 }
 
-/** Where this tab came from, the first time only (then null). */
-function tabSource() {
-  try {
-    if (sessionStorage.getItem(TAB_KEY) !== null) return null
-    sessionStorage.setItem(TAB_KEY, '1')
-    return sourceOf(document.referrer, location.hostname)
-  } catch {
-    return null
-  }
-}
-
-function onLocation(loc: Location, now = Date.now()): void {
-  const rt = runtime
-  if (!rt) return
-  try {
-    const view = pageEvents(loc.pathname, loc.search, now)
-    if (!view) return
-    rt.currentKind = view.kind
-    if (view.id === rt.lastPageId) return
-    rt.lastPageId = view.id
-    if (!statsAllowed()) return
-    const storage = safeStorage()
-    const visit = visitEvents(loadMarks(storage), torontoDay(now), {
-      device: currentDevice(),
-      source: tabSource(),
-      account: storage.get(ACCOUNT_HINT_KEY) !== null,
-    })
-    record([...visit, ...view.events], now)
-  } catch {
-    // never break navigation
-  }
-}
-
-function beat(): void {
-  const rt = runtime
-  if (!rt) return
-  if (rt.beatTimer !== null) clearTimeout(rt.beatTimer)
-  rt.beatTimer = null
-  if (document.visibilityState !== 'visible') return
-  rt.lastBeat = Date.now()
-  record([['beat', rt.currentKind, 0, 1]])
-  rt.queue.flush()
-  rt.beatTimer = setTimeout(beat, BEAT_MS)
-}
-
-function sendNow(): void {
-  try {
-    // buffered video progress becomes counts first (the observer runs inside the commit)
-    flushProgress()
-  } catch {
-    // ignore
-  }
-  runtime?.queue.flush()
+/** The source of two changes taken as one: counted only when both were this tab's own. */
+function joinSources(a: ChangeSource, b: ChangeSource): ChangeSource {
+  if (a === b) return a
+  // a reset still clears the progress marks; anything else sends nothing (never twice)
+  return a === 'reset' || b === 'reset' ? 'reset' : 'external'
 }
 
 /** Starts counting (once). Called at module level in App.tsx, after the router is created. */
 export function startStats(router: StatsRouter): void {
-  if (runtime || !FEATURES.stats || typeof window === 'undefined' || typeof document === 'undefined') return
+  if (started || !FEATURES.stats || typeof window === 'undefined' || typeof document === 'undefined') return
+  started = true
   try {
-    const debug = statsDebug()
-    const queue = createQueue({
-      url: `${API_ORIGIN}${STATS_PATH}`,
-      allowed: () => statsAllowed(),
-      delayMs: debug ? DEBUG_FLUSH_MS : undefined,
-      onSend: debug ? (events) => console.info('[tangent stats] sent', events) : undefined,
+    const first = router.state.location
+    const at = Date.now()
+    early = [(c) => c.pageView(first, at)]
+    const stop = router.subscribe((state) => {
+      if (counting) return
+      const loc = state.location
+      const when = Date.now()
+      call((c) => c.pageView(loc, when))
     })
-    const rt: Runtime = { queue, currentKind: 'home', lastPageId: null, lastBeat: 0, beatTimer: null }
-    runtime = rt
 
-    // progress: diff each of this tab's own changes against the one before (the baseline always
-    // moves; while paused after a 429 the change is skipped rather than marked and never sent)
-    let prev = getProgress()
-    subscribeChanges((source) => {
+    // progress: the baseline is the state now, before the first render; each change until the
+    // counting code loads is kept with its source and diffed there, in order
+    let baseline = getProgress()
+    let kept = 0
+    let last: EarlyChange | null = null
+    const stopProgress = subscribeChanges((source) => {
+      if (counting || !early) return
       const next = getProgress()
-      const before = prev
-      prev = next
-      try {
-        if (source === 'local' && (!statsAllowed() || queue.paused())) return
-        if (source !== 'local' && source !== 'reset') return
-        const storage = safeStorage()
-        const res = observe(source, before, next, loadMarks(storage), {
-          day: torontoDay(Date.now()),
-          persistent: storage.persistent,
-          known: knownIds,
-        })
-        const saved = !res.changed || saveMarks(storage, res.marks)
-        rt.queue.add(saved ? res.send : res.send.filter(passThrough))
-      } catch {
-        // counting must never break a save
+      const before = baseline
+      baseline = next
+      if (last && kept >= MAX_EARLY_PROGRESS) {
+        // too many to keep one by one: the newest joins the last kept change
+        last.next = next
+        last.source = joinSources(last.source, source)
+        return
       }
+      const change: EarlyChange = { source, before, next, at: Date.now() }
+      kept++
+      last = change
+      early.push((c) => c.progressChange(change.source, change.before, change.next, change.at))
     })
 
-    router.subscribe((state) => onLocation(state.location))
-    onStatsSwitch(() => {
-      if (!statsSwitchOn()) queue.clear()
+    loaded = new Promise<boolean>((resolve) => {
+      afterLoadAndIdle(() => {
+        import('./runtime')
+          .then((c) => {
+            stop()
+            stopProgress()
+            const before = early ?? []
+            early = null
+            counting = c
+            c.startStats(
+              router,
+              () => {
+                for (const fn of before) fn(c)
+              },
+              baseline,
+            )
+            resolve(true)
+          })
+          .catch(() => {
+            // offline or a stale deploy: no counts this time
+            stop()
+            stopProgress()
+            early = null
+            resolve(false)
+          })
+      })
     })
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') {
-        if (rt.beatTimer !== null) clearTimeout(rt.beatTimer)
-        rt.beatTimer = null
-        sendNow()
-      } else if (Date.now() - rt.lastBeat >= BEAT_MS) {
-        beat()
-      } else if (rt.beatTimer === null) {
-        rt.beatTimer = setTimeout(beat, BEAT_MS - (Date.now() - rt.lastBeat))
-      }
-    })
-    window.addEventListener('pagehide', sendNow)
-
-    // the first page: counted, with a beat, and sent at once (many visits are short)
-    onLocation(router.state.location)
-    beat()
   } catch {
-    runtime = null
+    early = null
   }
+}
+
+/** Resolves once the counting code has started (true) or failed to load (false). For tests. */
+export function statsLoaded(): Promise<boolean> {
+  return loaded
 }
 
 /**
@@ -216,30 +171,25 @@ export function startStats(router: StatsRouter): void {
  * how much is answered, as 0 (started), 25, 50, 75 or 100 %. `key` is the assessment's storage key.
  */
 export function statsTimedProgress(key: string, answered: number, total: number): void {
-  if (!runtime) return
-  const i = key.indexOf(':')
-  const kind = key.slice(0, i)
-  const id = key.slice(i + 1)
-  const metric = kind === 'unit-test' ? 'test.reach' : kind === 'exam' ? 'exam.reach' : null
-  if (metric && i > 0) record([[metric, id, quarterOf(answered, total), 1]])
+  call((c) => c.statsTimedProgress(key, answered, total))
 }
 
 /** The lesson video failed to load (at most once per player). */
 export function statsVideoError(lessonId: string): void {
-  record([['video.error', lessonId, 0, 1]])
+  call((c) => c.statsVideoError(lessonId))
 }
 
 /** The lesson was opened at a time (`?t=`, a Rewatch or shared link). */
 export function statsVideoJump(lessonId: string): void {
-  record([['video.jump', lessonId, 0, 1]])
+  call((c) => c.statsVideoJump(lessonId))
 }
 
 /** A page crashed (RouteError). */
 export function statsRouteError(): void {
-  if (runtime) record([['error', runtime.currentKind, 0, 1]])
+  call((c) => c.statsRouteError())
 }
 
 /** The account form: 0 opened, 1 signed up, 2 signed in. */
 export function statsAccountForm(step: 0 | 1 | 2): void {
-  record([['account.form', '', step, 1]])
+  call((c) => c.statsAccountForm(step))
 }

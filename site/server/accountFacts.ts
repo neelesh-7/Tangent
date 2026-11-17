@@ -14,7 +14,10 @@
  *   time. When the budget runs out with accounts still lagging, another call follows 5 minutes later.
  *
  * `factsOf` is pure and defensive: anything malformed is skipped, and a state that isn't a progress
- * state at all gives `{}`. It imports nothing from src/ but the stats contract.
+ * state at all gives `{}`. An id is kept only when it fits ID_RE for its kind, and at most
+ * FACTS_MAX_LESSONS, FACTS_MAX_SKILLS, FACTS_MAX_UNITS, FACTS_MAX_COURSES and FACTS_MAX_MISTAKES of
+ * each kind per account, so an account saving made-up ids keeps its facts small. It imports nothing
+ * from src/ but the stats contract.
  */
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite'
 import { ID_RE, MAX_KEY_LENGTH, scoreBand, torontoDay } from '../src/lib/stats/contract.ts'
@@ -34,8 +37,20 @@ export const BACKFILL_BUDGET = 500
 const CATCH_UP_RETRY_MS = 30_000
 /** Most mistakes kept per account (the most frequent). */
 export const FACTS_MAX_MISTAKES = 200
-/** Most entries kept in any one map (far more than any course has lessons or skills). */
-const MAX_ENTRIES = 2_000
+/*
+ * Most entries kept per account for each kind of id, sized from the published course (1 course, 3
+ * units, 14 lessons and 72 skills now; a whole course about 10 units, 60 lessons and 400 skills)
+ * with room for several courses. An account saving made-up ids keeps at most these, so its facts
+ * stay small (and adminAnalytics.ts also caps the ids across accounts).
+ */
+/** Lessons, for videos and for lesson practice. */
+export const FACTS_MAX_LESSONS = 400
+/** Skills, for levels and for skill practice. */
+export const FACTS_MAX_SKILLS = 600
+/** Units (unit tests). */
+export const FACTS_MAX_UNITS = 60
+/** Courses (exams). */
+export const FACTS_MAX_COURSES = 10
 /** Throttle marks kept in memory before old ones are dropped. */
 const THROTTLE_KEEP = 10_000
 /** Times before this are not real activity (Tangent started in 2026). */
@@ -115,13 +130,23 @@ function isBlankAttempt(a: Obj): boolean {
   )
 }
 
-/** Adds an entry unless the map is full. */
-function entry<T>(map: Record<string, T>, key: string, make: () => T): T | undefined {
-  if (Object.hasOwn(map, key)) return map[key]
-  if (Object.keys(map).length >= MAX_ENTRIES) return undefined
-  const v = make()
-  map[key] = v
-  return v
+/** The entry for a key of `map`, made while the map holds fewer than `max`; a new key after that gets undefined. */
+function capped<T>(map: Record<string, T>, max: number): (key: string, make: () => T) => T | undefined {
+  let size = Object.keys(map).length
+  return (key, make) => {
+    if (Object.hasOwn(map, key)) return map[key]
+    if (size >= max) return undefined
+    const v = make()
+    map[key] = v
+    size++
+    return v
+  }
+}
+
+/** `<skillId>:<misconceptionId>`, both well-formed. */
+function mistakeKeyOk(key: string): boolean {
+  const i = key.indexOf(':')
+  return i > 0 && key.length <= MAX_KEY_LENGTH && ID_RE.skill.test(key.slice(0, i)) && ID_RE.misconception.test(key.slice(i + 1))
 }
 
 /**
@@ -157,6 +182,12 @@ function build(state: unknown, now: number): AccountFacts | NoFacts {
     skills: {},
     mistakes: {},
   }
+  const video = capped(out.videos, FACTS_MAX_LESSONS)
+  const practice = capped(out.practice, FACTS_MAX_LESSONS)
+  const skillPractice = capped(out.skillPractice, FACTS_MAX_SKILLS)
+  const test = capped(out.tests, FACTS_MAX_UNITS)
+  const exam = capped(out.exam, FACTS_MAX_COURSES)
+  const level = capped(out.skills, FACTS_MAX_SKILLS)
 
   // Eastern days with activity; offsets are whole hours, so one lookup per hour is exact
   const latest = now + 2 * DAY_MS
@@ -192,7 +223,7 @@ function build(state: unknown, now: number): AccountFacts | NoFacts {
     const duration = finite(raw.durationSec) ?? 0
     let decile = duration > 0 ? Math.floor(Math.min(1, max / duration) * 10 + 1e-9) : 0
     if (completed) decile = Math.max(decile, 9) // the site's 90 % rule
-    entry(out.videos, lessonId, () => [decile, completed ? 1 : 0, Math.round(watched)])
+    video(lessonId, () => [decile, completed ? 1 : 0, Math.round(watched)])
   }
 
   for (const s of sessions) {
@@ -211,14 +242,14 @@ function build(state: unknown, now: number): AccountFacts | NoFacts {
       case 'practice': {
         if (scope?.kind === 'skill') {
           if (!okKey(ID_RE.skill, scopeId)) break
-          const row = entry(out.skillPractice, scopeId, (): [number, number] => [0, 0])
+          const row = skillPractice(scopeId, (): [number, number] => [0, 0])
           if (!row) break
           row[0]++
           if (finished) row[1]++
           break
         }
         if (!okKey(ID_RE.lesson, s.lessonId)) break
-        const row = entry(out.practice, s.lessonId, (): [number, number, number, number] => [0, 0, 0, -1])
+        const row = practice(s.lessonId, (): [number, number, number, number] => [0, 0, 0, -1])
         if (!row) break
         row[0]++
         if (finished) row[1]++
@@ -228,7 +259,7 @@ function build(state: unknown, now: number): AccountFacts | NoFacts {
       }
       case 'unit-test': {
         if (scope?.kind !== 'unit' || !okKey(ID_RE.unit, scopeId)) break
-        const unit = entry<AccountFacts['tests'][string]>(out.tests, scopeId, () => ({}))
+        const unit = test(scopeId, () => ({}))
         if (!unit) break
         if (s.variant === 'untimed') {
           const u = (unit.u ??= [0, 0, 0])
@@ -253,7 +284,7 @@ function build(state: unknown, now: number): AccountFacts | NoFacts {
       }
       case 'exam': {
         if (scope?.kind !== 'course' || !okKey(ID_RE.course, scopeId)) break
-        const row = entry(out.exam, scopeId, (): [number, number, number, number] => [0, 0, 0, -1])
+        const row = exam(scopeId, (): [number, number, number, number] => [0, 0, 0, -1])
         if (!row) break
         row[0]++
         if (finished) {
@@ -282,7 +313,7 @@ function build(state: unknown, now: number): AccountFacts | NoFacts {
     if (!isObj(raw) || !okKey(ID_RE.skill, skillId)) continue
     noteDay(raw.lastSeen)
     const rank = typeof raw.level === 'string' && Object.hasOwn(LEVEL_RANK, raw.level) ? LEVEL_RANK[raw.level] : 0
-    if (rank > 0) entry(out.skills, skillId, () => rank)
+    if (rank > 0) level(skillId, () => rank)
     if (isObj(raw.misconceptions)) {
       for (const [mid, times] of Object.entries(raw.misconceptions)) {
         const n = count(times)
@@ -315,17 +346,25 @@ function numbers(v: unknown, len: number): number[] | null {
   return out
 }
 
-function tuples<T extends number[]>(v: unknown, re: RegExp, len: number): Record<string, T> {
+function tuples<T extends number[]>(v: unknown, re: RegExp, len: number, max: number): Record<string, T> {
   const out: Record<string, T> = {}
   if (!isObj(v)) return out
+  let size = 0
   for (const [k, x] of Object.entries(v)) {
+    if (size >= max) break
     const row = numbers(x, len)
-    if (row && okKey(re, k)) out[k] = row as T
+    if (row && okKey(re, k)) {
+      out[k] = row as T
+      size++
+    }
   }
   return out
 }
 
-/** Stored facts JSON back to AccountFacts, keeping only well-formed parts; null for `{}` or junk. */
+/**
+ * Stored facts JSON back to AccountFacts, keeping only well-formed parts, at most as many of each
+ * kind as factsOf keeps (facts stored by an older build could hold more); null for `{}` or junk.
+ */
 export function readFacts(json: string): AccountFacts | null {
   let raw: unknown
   try {
@@ -336,7 +375,9 @@ export function readFacts(json: string): AccountFacts | null {
   if (!isObj(raw) || raw.v !== 1) return null
   const tests: AccountFacts['tests'] = {}
   if (isObj(raw.tests)) {
+    let size = 0
     for (const [unitId, x] of Object.entries(raw.tests)) {
+      if (size >= FACTS_MAX_UNITS) break
       if (!isObj(x) || !okKey(ID_RE.unit, unitId)) continue
       const t = numbers(x.t, 5)
       const u = numbers(x.u, 3)
@@ -344,29 +385,40 @@ export function readFacts(json: string): AccountFacts | null {
       if (t) row.t = t as NonNullable<typeof row.t>
       if (u) row.u = u as NonNullable<typeof row.u>
       tests[unitId] = row
+      size++
     }
   }
   const skills: AccountFacts['skills'] = {}
   if (isObj(raw.skills)) {
+    let size = 0
     for (const [k, x] of Object.entries(raw.skills)) {
-      if (okKey(ID_RE.skill, k) && (x === 1 || x === 2 || x === 3 || x === 4)) skills[k] = x
+      if (size >= FACTS_MAX_SKILLS) break
+      if (okKey(ID_RE.skill, k) && (x === 1 || x === 2 || x === 3 || x === 4)) {
+        skills[k] = x
+        size++
+      }
     }
   }
   const mistakes: Record<string, number> = {}
   if (isObj(raw.mistakes)) {
+    let size = 0
     for (const [k, x] of Object.entries(raw.mistakes)) {
+      if (size >= FACTS_MAX_MISTAKES) break
       const n = count(x)
-      if (n > 0 && k.length <= MAX_KEY_LENGTH && k.includes(':')) mistakes[k] = n
+      if (n > 0 && mistakeKeyOk(k)) {
+        mistakes[k] = n
+        size++
+      }
     }
   }
   return {
     v: 1,
-    days: Array.isArray(raw.days) ? raw.days.filter((d): d is string => typeof d === 'string' && DAY_RE.test(d)) : [],
-    videos: tuples(raw.videos, ID_RE.lesson, 3),
-    practice: tuples(raw.practice, ID_RE.lesson, 4),
-    skillPractice: tuples(raw.skillPractice, ID_RE.skill, 2),
+    days: Array.isArray(raw.days) ? raw.days.filter((d): d is string => typeof d === 'string' && DAY_RE.test(d)).slice(-FACTS_DAYS) : [],
+    videos: tuples(raw.videos, ID_RE.lesson, 3, FACTS_MAX_LESSONS),
+    practice: tuples(raw.practice, ID_RE.lesson, 4, FACTS_MAX_LESSONS),
+    skillPractice: tuples(raw.skillPractice, ID_RE.skill, 2, FACTS_MAX_SKILLS),
     tests,
-    exam: tuples(raw.exam, ID_RE.course, 4),
+    exam: tuples(raw.exam, ID_RE.course, 4, FACTS_MAX_COURSES),
     review: (numbers(raw.review, 2) ?? [0, 0]) as [number, number],
     challenge: (numbers(raw.challenge, 2) ?? [0, 0]) as [number, number],
     skills,

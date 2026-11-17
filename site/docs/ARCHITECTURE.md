@@ -307,14 +307,22 @@ lib/stats (POST /api/stats, text/plain, no cookie), skipped under GPC, DNT or th
 The learner site counts usage without identifying anyone (the Privacy page says this in plain
 words). Wire format, metrics and the admin report shape: `src/lib/stats/contract.ts`.
 
-- **Client** (`src/lib/stats`): `startStats(router)` in App.tsx. `pages.ts` turns route changes
+- **Client** (`src/lib/stats`): `startStats(router)` in App.tsx. `index.ts` is a small stand-in,
+  the only stats code that loads before the first render (it imports only config and the progress
+  store). It takes the progress baseline at startup, then keeps route changes, the pages' own calls
+  and progress changes with their source, in order (at most 100 page views and calls; past 100
+  progress changes the newest join the last), until the counting code, `runtime.ts`, loads with `import()` after
+  the load event and idle (`requestIdleCallback` with a 5 s deadline, 1 s after load without it,
+  10 s if the load event never comes). It hands them over then, so the first page view and early
+  progress (a skill practice link starts its session as the page mounts) are counted once; a visit
+  closed before that is not counted. `pages.ts` turns route changes
   into page kinds (never addresses) and lesson/unit ids; `derive.ts` diffs this tab's own progress
   changes (`subscribeChanges`, source `'local'`; sync merges and other tabs only move the baseline,
   a reset clears the marks); `marks.ts` keeps what was already counted in `tangent.stats.v1` so
   once-per-browser and once-per-day counts go out once; `queue.ts` merges and sends (30 counts,
   60 s, or tab hidden; `fetch` with `text/plain`, `credentials: 'omit'`, no Referer, `keepalive`;
   no retries; a 429 pauses counting for 10 min, and nothing is marked as counted during the
-  pause). Only what a change adds is counted: progress from before counting began is the
+  pause). Only what a change adds is counted: progress from before the page loaded is the
   baseline, not sent. `consent.ts`: nothing under GPC, DNT, automation (unless
   `tangent.stats.debug=1`), on /admin, or with the Settings switch off (`tangent.stats.off`).
   The progress `deviceId` is never sent; there is no tab or session id.

@@ -91,26 +91,13 @@ export function funnel(steps: readonly { label: string; value: number }[]): Funn
 }
 
 /**
- * A spread with small cells hidden, the server's rule (server/adminAnalytics.ts suppressCells): all
- * null when its total is 1 to min - 1; otherwise cells from 1 to min - 1 are null, and when that
- * hides only one cell the next smallest non-zero cell is hidden too. All zeros stay zeros; cells
- * already null stay null.
+ * A spread with small cells hidden, the server's rule (server/adminAnalytics.ts suppressCells): when
+ * any cell holds 1 to min - 1, the whole spread is null, so no cell can be worked out from the total
+ * or from the others. A spread already partly hidden (null) is hidden whole. All zeros stay zeros
+ * (nothing to hide).
  */
 export function suppress(cells: readonly (number | null)[], min: number = MIN_CELL): (number | null)[] {
-  if (cells.some((c) => c === null)) return cells.map((c) => (c === null || (c > 0 && c < min) ? null : c))
-  const raw = cells as readonly number[]
-  const total = raw.reduce((a, b) => a + b, 0)
-  if (total === 0) return [...raw] // nothing counted: nothing to hide
-  if (total < min) return raw.map(() => null)
-  const out: (number | null)[] = raw.map((n) => (n > 0 && n < min ? null : n))
-  if (out.filter((v) => v === null).length === 1) {
-    let j = -1
-    raw.forEach((n, i) => {
-      if (out[i] !== null && n > 0 && (j === -1 || n < raw[j])) j = i
-    })
-    if (j !== -1) out[j] = null
-  }
-  return out
+  return cells.some((c) => c === null || (c > 0 && c < min)) ? cells.map(() => null) : [...cells]
 }
 
 /** True when a whole spread is hidden. */

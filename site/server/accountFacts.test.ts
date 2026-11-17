@@ -4,7 +4,19 @@
  * Every id and name here is a fixture.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { BACKFILL_ROWS, FACTS_THROTTLE_MS, createAccountFacts, factsOf, readFacts } from './accountFacts.ts'
+import {
+  BACKFILL_ROWS,
+  FACTS_DAYS,
+  FACTS_MAX_COURSES,
+  FACTS_MAX_LESSONS,
+  FACTS_MAX_MISTAKES,
+  FACTS_MAX_SKILLS,
+  FACTS_MAX_UNITS,
+  FACTS_THROTTLE_MS,
+  createAccountFacts,
+  factsOf,
+  readFacts,
+} from './accountFacts.ts'
 import { openDb, type Db } from './db.ts'
 import type { AccountFactsService } from './statsTypes.ts'
 
@@ -288,6 +300,102 @@ describe('factsOf', () => {
     expect(f.mistakes[`${SKILL_A}:m-249`]).toBe(250)
     expect(f.mistakes[`${SKILL_A}:m-0`]).toBeUndefined()
     expect(f.review).toEqual([150, 0])
+  })
+})
+
+/**
+ * An account saving junk: 100,000 made-up ids of every kind, all well-formed for ID_RE (lessons
+ * with a played video, practice sets, skill practice, unit tests, exams, mastered skills each with a
+ * mistake). Far past what a save accepts; factsOf must stay small anyway.
+ */
+function junkState(n: number): Record<string, unknown> {
+  const videos: Record<string, unknown> = {}
+  const skills: Record<string, unknown> = {}
+  const sessions: Record<string, unknown>[] = []
+  for (let i = 0; i < n; i++) {
+    videos[`junk.u1.v-${i}`] = { maxWatchedSec: 10, watchedSec: 10, durationSec: 10, completed: true, updatedAt: D4 }
+    skills[`junk.fake.s${i}`] = { level: 'mastered', misconceptions: { [`m${i}`]: 1 + (i % 7) }, lastSeen: D4 }
+    const base = { id: `x${i}`, startedAt: D4, finishedAt: D4, total: 4, correct: 4, attemptIds: ['a'] }
+    switch (i % 4) {
+      case 0:
+        sessions.push({ ...base, mode: 'practice', lessonId: `junk.u1.p-${i}` })
+        break
+      case 1:
+        sessions.push({ ...base, mode: 'practice', lessonId: POWER, scope: { kind: 'skill', id: `junk.fake.k${i}` } })
+        break
+      case 2:
+        sessions.push({ ...base, mode: 'unit-test', scope: { kind: 'unit', id: `junk.u${i}` }, variant: 'timed' })
+        break
+      default:
+        sessions.push({ ...base, mode: 'exam', scope: { kind: 'course', id: `junk${i}` } })
+    }
+  }
+  return { schemaVersion: 1, deviceId: 'fixture-device', videos, attempts: [], sessions, skills }
+}
+
+describe('made-up ids', () => {
+  it('keeps at most a few hundred ids of each kind from a state with 5,000 of them (past every cap)', () => {
+    const f = factsOf(junkState(5_000), NOW)
+    if (!('v' in f)) throw new Error('expected facts')
+    expect(Object.keys(f.videos)).toHaveLength(FACTS_MAX_LESSONS)
+    expect(Object.keys(f.practice)).toHaveLength(FACTS_MAX_LESSONS)
+    expect(Object.keys(f.skillPractice)).toHaveLength(FACTS_MAX_SKILLS)
+    expect(Object.keys(f.tests)).toHaveLength(FACTS_MAX_UNITS)
+    expect(Object.keys(f.exam)).toHaveLength(FACTS_MAX_COURSES)
+    expect(Object.keys(f.skills)).toHaveLength(FACTS_MAX_SKILLS)
+    expect(Object.keys(f.mistakes)).toHaveLength(FACTS_MAX_MISTAKES)
+    // the most frequent mistakes are the ones kept
+    expect(Object.values(f.mistakes).every((n) => n === 7)).toBe(true)
+    expect(f.days).toEqual(['2026-11-16'])
+    const json = JSON.stringify(f)
+    expect(json.length).toBeLessThan(150_000)
+    // and read back the same. No wall-clock check: the counts and the size above prove the cap,
+    // and a time limit only measured how busy the machine running the tests was.
+    expect(readFacts(json)).toEqual(f)
+  })
+
+  it('keeps every id of an account up to the caps, and a real state is unchanged', () => {
+    const videos: Record<string, unknown> = {}
+    for (let i = 0; i < FACTS_MAX_LESSONS; i++) videos[`mcv4u.u1.lesson-${i}`] = { maxWatchedSec: 5, watchedSec: 5, durationSec: 10, updatedAt: D4 }
+    const at = factsOf({ schemaVersion: 1, videos, attempts: [], sessions: [] }, NOW)
+    if (!('v' in at)) throw new Error('expected facts')
+    expect(Object.keys(at.videos)).toHaveLength(FACTS_MAX_LESSONS)
+    videos['mcv4u.u1.one-more'] = { maxWatchedSec: 5, watchedSec: 5, durationSec: 10, updatedAt: D4 }
+    const over = factsOf({ schemaVersion: 1, videos, attempts: [], sessions: [] }, NOW)
+    if (!('v' in over)) throw new Error('expected facts')
+    expect(Object.keys(over.videos)).toHaveLength(FACTS_MAX_LESSONS)
+    expect(over.videos['mcv4u.u1.one-more']).toBeUndefined()
+    // the fixture learner is far under every cap
+    expect(factsOf(fixtureState(), NOW)).toMatchObject({ videos: { [POWER]: [5, 0, 180], [CHAIN]: [9, 1, 400] }, practice: { [POWER]: [2, 1, 10, 70] } })
+  })
+
+  it('reads at most the caps back from facts an older build stored', () => {
+    const many = <T>(n: number, key: (i: number) => string, value: T) => Object.fromEntries(Array.from({ length: n }, (_, i) => [key(i), value]))
+    const stored = {
+      v: 1,
+      days: Array.from({ length: 300 }, (_, i) => `2026-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`),
+      videos: many(2_000, (i) => `junk.u1.v-${i}`, [10, 1, 10]),
+      practice: many(2_000, (i) => `junk.u1.p-${i}`, [1, 1, 1, 90]),
+      skillPractice: many(2_000, (i) => `junk.fake.k${i}`, [1, 1]),
+      tests: many(2_000, (i) => `junk.u${i}`, { t: [1, 1, 0, 90, 100] }),
+      exam: many(2_000, (i) => `junk${i}`, [1, 1, 0, 90]),
+      review: [0, 0],
+      challenge: [0, 0],
+      skills: many(2_000, (i) => `junk.fake.s${i}`, 4),
+      // malformed keys first: skipped, not counted against the cap
+      mistakes: { 'not a key': 3, 'a:b:c': 2, 'junk.fake.s1:Bad': 5, ...many(2_000, (i) => `junk.fake.s${i}:m${i}`, 1) },
+    }
+    const f = readFacts(JSON.stringify(stored))
+    if (!f) throw new Error('expected facts')
+    expect(f.days).toHaveLength(FACTS_DAYS)
+    expect(Object.keys(f.videos)).toHaveLength(FACTS_MAX_LESSONS)
+    expect(Object.keys(f.practice)).toHaveLength(FACTS_MAX_LESSONS)
+    expect(Object.keys(f.skillPractice)).toHaveLength(FACTS_MAX_SKILLS)
+    expect(Object.keys(f.tests)).toHaveLength(FACTS_MAX_UNITS)
+    expect(Object.keys(f.exam)).toHaveLength(FACTS_MAX_COURSES)
+    expect(Object.keys(f.skills)).toHaveLength(FACTS_MAX_SKILLS)
+    expect(Object.keys(f.mistakes)).toHaveLength(FACTS_MAX_MISTAKES)
+    expect(Object.keys(f.mistakes).every((k) => /^junk\.fake\.s\d+:m\d+$/.test(k))).toBe(true)
   })
 })
 

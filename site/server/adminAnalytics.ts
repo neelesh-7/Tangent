@@ -8,18 +8,26 @@
  *   anything else is 400 invalid_range. Cached 60 s, at most 8 ranges and 8 MB (node:sqlite
  *   blocks); `fresh=1` (the dashboard's Refresh) builds it again, at most once every 10 s.
  * - GET /api/admin/analytics/live: who is on the site now (stats.live()), never cached.
- * - GET /api/admin/analytics/series?metric=&key=&from=&to=: one metric and key per day.
+ * - GET /api/admin/analytics/series?metric=&key=&from=&to=: one metric and key per day. Score and
+ *   mastery metrics (SPREAD_METRICS) are refused (400 invalid_metric): a day by day spread would
+ *   undo the hiding below.
  *
  * Accounts under a name on the admin list (ADMIN_USERNAMES) are left out of every account figure.
- * Score, level and mastery spreads built from fewer than MIN_CELL accounts are null (suppressCells);
- * activity counts stay exact. Nothing here returns a username, a user id or anything typed by a
- * learner.
+ * A score, level or mastery spread with any cell from 1 to MIN_CELL - 1 is hidden whole, on the
+ * server, before anything is sent: account spreads become all null (suppressCells), and an
+ * anonymous spread (one metric and key in the range's counts or the all-time counts) becomes one
+ * row [metric, key, HIDDEN_BUCKET, n] (hideSmallSpreads). Activity counts stay exact. Nothing here
+ * returns a username, a user id or anything typed by a learner.
+ *
+ * The account-holder figures hold at most LEARNER_MAX_KEYS ids of each kind, so accounts saving
+ * made-up ids can't grow a report without bound; what is left out is logged once (a count, no ids).
  */
 import type { Request, Response } from 'express'
 import type { SQLOutputValue, StatementSync } from 'node:sqlite'
 import { dirname } from 'node:path'
 import {
   BANDS,
+  METRICS,
   MIN_CELL,
   RETENTION_DAYS,
   SERIES,
@@ -52,6 +60,11 @@ export const REPORT_ROWS_WARN = 50_000
 export const COHORT_WEEKS = 12
 /** Most common mistakes returned. */
 export const TOP_MISTAKES = 100
+/**
+ * Most distinct ids of each kind (lessons, units, courses, skills, mistakes) the account-holder
+ * figures hold. The course has 14 lessons, 3 units and 72 skills; a full course a few hundred ids.
+ */
+export const LEARNER_MAX_KEYS = 5_000
 
 const DAY_MS = 86_400_000
 const DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/
@@ -135,23 +148,67 @@ export function parseRange(query: Record<string, unknown>, today: string): { fro
 // ---------------------------------------------------------------------------
 
 /**
- * A spread (score bands, levels, mastery) with small cells hidden: all null when its total is 1 to
- * min - 1; otherwise every cell from 1 to min - 1 is null, and when that hides only one cell the next
- * smallest non-zero cell is hidden too, so the hidden one can't be worked out from the total. All
- * zeros stay zeros (nothing to hide). The dashboard applies the same rule to anonymous spreads
- * (src/admin/analytics/chartMath.ts suppress).
+ * A spread (score bands, levels, mastery) with small cells hidden: when any cell holds 1 to min - 1,
+ * every cell is null. Hiding only the small cells isn't enough: the total is shown next to the
+ * spread (finished, handed in, accounts), and hidden cells of at least 1 that add up to what the
+ * shown ones leave are each pinned down. All zeros stay zeros (nothing to hide). The dashboard
+ * applies the same rule (src/admin/analytics/chartMath.ts suppress).
  */
 export function suppressCells(cells: readonly number[], min: number = MIN_CELL): (number | null)[] {
-  const total = cells.reduce((a, b) => a + b, 0)
-  if (total === 0) return [...cells]
-  if (total < min) return cells.map(() => null)
-  const out: (number | null)[] = cells.map((n) => (n > 0 && n < min ? null : n))
-  if (out.filter((v) => v === null).length === 1) {
-    let j = -1
-    cells.forEach((n, i) => {
-      if (out[i] !== null && n > 0 && (j === -1 || n < cells[j])) j = i
-    })
-    if (j !== -1) out[j] = null
+  return cells.some((n) => n > 0 && n < min) ? cells.map(() => null) : [...cells]
+}
+
+/** The bucket of the row that stands for a hidden anonymous spread (src/admin/analytics/model.ts HIDDEN_BUCKET). */
+export const HIDDEN_BUCKET = -1
+
+const isBands = (b: readonly number[]): boolean => b.length === BANDS.length && b.every((v, i) => v === BANDS[i])
+
+/**
+ * Metrics whose buckets are a score band or a mastery level, so each key's buckets are a spread:
+ * every `<area>.done`, `test.cat`, `exam.cat`, `exam.part` (score bands) and `mastery` (levels).
+ */
+export const SPREAD_METRICS: readonly string[] = [...Object.keys(METRICS).filter((m) => isBands(METRICS[m].buckets)), 'mastery'].sort()
+const SPREADS = new Set(SPREAD_METRICS)
+
+/**
+ * Anonymous counts with every small spread hidden: the rows of one spread metric and key are kept
+ * when every cell is 0 or at least `min`, and otherwise replaced by one row
+ * [metric, key, HIDDEN_BUCKET, n]. n is how many were counted in the spread (hand-ins, finished sets:
+ * activity counts, exact like the rest), except for mastery, where adding up the levels a browser
+ * passed would give its level away, so n is 0. Other rows pass unchanged, in order.
+ */
+export function hideSmallSpreads(rows: readonly StatRow[], min: number = MIN_CELL): StatRow[] {
+  /** metric → key → bucket → n */
+  const spreads = new Map<string, Map<string, Map<number, number>>>()
+  for (const [metric, key, bucket, n] of rows) {
+    if (!SPREADS.has(metric)) continue
+    let byKey = spreads.get(metric)
+    if (!byKey) spreads.set(metric, (byKey = new Map()))
+    let cells = byKey.get(key)
+    if (!cells) byKey.set(key, (cells = new Map()))
+    cells.set(bucket, (cells.get(bucket) ?? 0) + n)
+  }
+  /** metric → key → the row standing for its hidden spread, until it is sent */
+  const hidden = new Map<string, Map<string, StatRow | null>>()
+  for (const [metric, byKey] of spreads) {
+    for (const [key, cells] of byKey) {
+      const values = [...cells.values()]
+      if (suppressCells(values, min).every((v) => v !== null)) continue
+      let rowsOf = hidden.get(metric)
+      if (!rowsOf) hidden.set(metric, (rowsOf = new Map()))
+      rowsOf.set(key, [metric, key, HIDDEN_BUCKET, metric === 'mastery' ? 0 : values.reduce((a, b) => a + b, 0)])
+    }
+  }
+  const out: StatRow[] = []
+  for (const row of rows) {
+    const rowsOf = hidden.get(row[0])
+    if (!rowsOf?.has(row[1])) {
+      out.push(row)
+      continue
+    }
+    const marker = rowsOf.get(row[1])
+    if (marker) out.push(marker) // in place of the spread's first row; the rest are left out
+    rowsOf.set(row[1], null)
   }
   return out
 }
@@ -170,12 +227,57 @@ export interface FactsRow {
 
 const bandIndex = (band: number): number => (BANDS as readonly number[]).indexOf(band)
 
+/** Entries left out of the account-holder figures because their kind already held LEARNER_MAX_KEYS ids. */
+export interface DroppedKeys {
+  lessons: number
+  units: number
+  exams: number
+  skills: number
+  mistakes: number
+}
+
+export const noDroppedKeys = (): DroppedKeys => ({ lessons: 0, units: 0, exams: 0, skills: 0, mistakes: 0 })
+
+export interface AggregateOptions {
+  /** most distinct ids of each kind (default LEARNER_MAX_KEYS) */
+  maxKeys?: number
+  /** counts entries left out once a kind is full (an account's id that isn't held yet) */
+  dropped?: DroppedKeys
+}
+
+/** The entry for `id`, made when there is room: at most `max` entries, then new ids are counted in `drop` and skipped. */
+function bounded<T>(map: Map<string, T>, max: number, make: () => T, drop: () => void): (id: string) => T | undefined {
+  return (id) => {
+    let v = map.get(id)
+    if (v === undefined) {
+      if (map.size >= max) {
+        drop()
+        return undefined
+      }
+      v = make()
+      map.set(id, v)
+    }
+    return v
+  }
+}
+
 /**
  * The account-holder figures from every account's facts (admins already left out). `days` is the
  * report range; `cohorts` are the sign-up weeks (Mondays) with their accounts, and its `members`
  * sets receive each cohort account's active weeks as the rows go by.
+ *
+ * Each kind of id holds at most `maxKeys` entries, the first seen (the report reads the oldest
+ * accounts first), so a flood of accounts saving made-up ids can't grow the report without bound;
+ * what is left out is counted in `dropped`.
  */
-export function aggregateLearners(rows: Iterable<FactsRow>, days: readonly string[], cohorts: CohortInput): Omit<Learners, 'partial'> {
+export function aggregateLearners(
+  rows: Iterable<FactsRow>,
+  days: readonly string[],
+  cohorts: CohortInput,
+  opts: AggregateOptions = {},
+): Omit<Learners, 'partial'> {
+  const maxKeys = opts.maxKeys ?? LEARNER_MAX_KEYS
+  const dropped = opts.dropped ?? noDroppedKeys()
   const dayIdx = new Map(days.map((d, i) => [d, i]))
   const activeByDay = days.map(() => 0)
   let accounts = 0
@@ -189,32 +291,31 @@ export function aggregateLearners(rows: Iterable<FactsRow>, days: readonly strin
     bands: number[]
   }
   const lessons = new Map<string, LessonAcc>()
-  const lesson = (id: string): LessonAcc => {
-    let l = lessons.get(id)
-    if (!l) {
-      l = { videoReached: Array<number>(11).fill(0), watchSec: 0, practiceStarted: 0, practiceFinished: 0, practiceReached: [], bands: BANDS.map(() => 0) }
-      lessons.set(id, l)
-    }
-    return l
-  }
+  const lesson = bounded(
+    lessons,
+    maxKeys,
+    (): LessonAcc => ({ videoReached: Array<number>(11).fill(0), watchSec: 0, practiceStarted: 0, practiceFinished: 0, practiceReached: [], bands: BANDS.map(() => 0) }),
+    () => dropped.lessons++,
+  )
   interface UnitAcc {
     t: { started: number; handedIn: number; timedOut: number; abandoned: number; bands: number[] }
     u: { started: number; finished: number }
   }
   const units = new Map<string, UnitAcc>()
-  const unit = (id: string): UnitAcc => {
-    let u = units.get(id)
-    if (!u) {
-      u = { t: { started: 0, handedIn: 0, timedOut: 0, abandoned: 0, bands: BANDS.map(() => 0) }, u: { started: 0, finished: 0 } }
-      units.set(id, u)
-    }
-    return u
-  }
+  const unit = bounded(
+    units,
+    maxKeys,
+    (): UnitAcc => ({ t: { started: 0, handedIn: 0, timedOut: 0, abandoned: 0, bands: BANDS.map(() => 0) }, u: { started: 0, finished: 0 } }),
+    () => dropped.units++,
+  )
   const exams = new Map<string, { started: number; handedIn: number; timedOut: number; bands: number[] }>()
+  const exam = bounded(exams, maxKeys, () => ({ started: 0, handedIn: 0, timedOut: 0, bands: BANDS.map(() => 0) }), () => dropped.exams++)
   const review: [number, number] = [0, 0]
   const challenge: [number, number] = [0, 0]
   const skills = new Map<string, number[]>() // levels 1..4 at index 1..4
+  const skill = bounded(skills, maxKeys, () => [0, 0, 0, 0, 0], () => dropped.skills++)
   const mistakes = new Map<string, [times: number, accounts: number]>()
+  const mistake = bounded(mistakes, maxKeys, (): [number, number] => [0, 0], () => dropped.mistakes++)
 
   for (const { facts, userId } of rows) {
     accounts++
@@ -227,12 +328,14 @@ export function aggregateLearners(rows: Iterable<FactsRow>, days: readonly strin
 
     for (const [id, [decile, , sec]] of Object.entries(facts.videos)) {
       const l = lesson(id)
+      if (!l) continue
       const top = Math.max(0, Math.min(10, Math.floor(decile)))
       for (let k = 0; k <= top; k++) l.videoReached[k]++
       l.watchSec += Math.max(0, sec)
     }
     for (const [id, [started, finished, maxAnswered, best]] of Object.entries(facts.practice)) {
       const l = lesson(id)
+      if (!l) continue
       if (started > 0) l.practiceStarted++
       if (finished > 0) l.practiceFinished++
       if (started > 0) {
@@ -245,6 +348,7 @@ export function aggregateLearners(rows: Iterable<FactsRow>, days: readonly strin
     }
     for (const [id, row] of Object.entries(facts.tests)) {
       const u = unit(id)
+      if (!u) continue
       if (row.t && row.t[0] > 0) {
         const [, handedIn, timedOut, best] = row.t
         u.t.started++
@@ -261,11 +365,8 @@ export function aggregateLearners(rows: Iterable<FactsRow>, days: readonly strin
     }
     for (const [id, [started, handedIn, timedOut, best]] of Object.entries(facts.exam)) {
       if (started <= 0) continue
-      let e = exams.get(id)
-      if (!e) {
-        e = { started: 0, handedIn: 0, timedOut: 0, bands: BANDS.map(() => 0) }
-        exams.set(id, e)
-      }
+      const e = exam(id)
+      if (!e) continue
       e.started++
       if (handedIn > 0) e.handedIn++
       if (timedOut > 0) e.timedOut++
@@ -277,18 +378,14 @@ export function aggregateLearners(rows: Iterable<FactsRow>, days: readonly strin
     if (facts.challenge[0] > 0) challenge[0]++
     if (facts.challenge[1] > 0) challenge[1]++
     for (const [id, rank] of Object.entries(facts.skills)) {
-      let s = skills.get(id)
-      if (!s) {
-        s = [0, 0, 0, 0, 0]
-        skills.set(id, s)
-      }
-      s[rank]++
+      const s = skill(id)
+      if (s) s[rank]++
     }
     for (const [id, times] of Object.entries(facts.mistakes)) {
-      const m = mistakes.get(id) ?? [0, 0]
+      const m = mistake(id)
+      if (!m) continue
       m[0] += times
       m[1]++
-      mistakes.set(id, m)
     }
   }
 
@@ -394,7 +491,8 @@ export function createAdminAnalytics(opts: AdminAnalyticsOptions): MountAdmin {
        FROM progress WHERE ${NOT_ADMIN('user_id')}`,
     ),
     signedIn: sqlite.prepare(`SELECT COUNT(DISTINCT user_id) AS n FROM sessions WHERE expires_at > ? AND ${NOT_ADMIN('user_id')}`),
-    facts: sqlite.prepare(`SELECT user_id, facts FROM account_facts WHERE ${NOT_ADMIN('user_id')}`),
+    /** oldest accounts first, so ids saved before a flood of new accounts keep their place (aggregateLearners) */
+    facts: sqlite.prepare(`SELECT user_id, facts FROM account_facts WHERE ${NOT_ADMIN('user_id')} ORDER BY user_id`),
     jobs: sqlite.prepare('SELECT status, COUNT(*) AS n FROM lesson_jobs GROUP BY status'),
     pageCount: sqlite.prepare('PRAGMA page_count'),
     pageSize: sqlite.prepare('PRAGMA page_size'),
@@ -406,6 +504,7 @@ export function createAdminAnalytics(opts: AdminAnalyticsOptions): MountAdmin {
   let cachedBytes = 0
   let lastFresh = Number.NEGATIVE_INFINITY
   let warnedRows = false
+  let warnedKeys = false
 
   function uncache(key: string): void {
     const hit = cache.get(key)
@@ -464,15 +563,18 @@ export function createAdminAnalytics(opts: AdminAnalyticsOptions): MountAdmin {
       const admins = JSON.stringify(adminList)
 
       // Anonymous counts
-      const rows: StatRow[] = store.range(from, to)
-      const totals: StatRow[] = store.totals()
-      if (!warnedRows && Math.max(rows.length, totals.length) > REPORT_ROWS_WARN) {
+      const rangeRows: StatRow[] = store.range(from, to)
+      const allTime: StatRow[] = store.totals()
+      if (!warnedRows && Math.max(rangeRows.length, allTime.length) > REPORT_ROWS_WARN) {
         warnedRows = true
         logWarn(
-          `[tangent] analytics: ${Math.max(rows.length, totals.length)} count rows in one report (more than ${REPORT_ROWS_WARN}); ` +
+          `[tangent] analytics: ${Math.max(rangeRows.length, allTime.length)} count rows in one report (more than ${REPORT_ROWS_WARN}); ` +
             'unexpected keys may be getting through, so check the new-key cap in stats.ts',
         )
       }
+      // small score and mastery spreads never leave the server
+      const rows = hideSmallSpreads(rangeRows)
+      const totals = hideSmallSpreads(allTime)
       const daily = Object.fromEntries(SERIES.map((name) => [name, days.map(() => 0)])) as Record<SeriesName, number[]>
       for (const [day, metric, bucket, n] of store.series(from, to, [...SERIES_BY_METRIC.keys()])) {
         const i = dayIdx.get(day)
@@ -537,7 +639,17 @@ export function createAdminAnalytics(opts: AdminAnalyticsOptions): MountAdmin {
           if (f) yield { facts: f, userId: toNum(r.user_id) }
         }
       }
-      const learners = aggregateLearners(factRows(), days, cohorts)
+      const dropped = noDroppedKeys()
+      const learners = aggregateLearners(factRows(), days, cohorts, { dropped })
+      const left = dropped.lessons + dropped.units + dropped.exams + dropped.skills + dropped.mistakes
+      if (!warnedKeys && left > 0) {
+        warnedKeys = true
+        logWarn(
+          `[tangent] analytics: account figures hold at most ${LEARNER_MAX_KEYS} ids of each kind; ${left} entries were left out ` +
+            `(lessons ${dropped.lessons}, units ${dropped.units}, exams ${dropped.exams}, skills ${dropped.skills}, mistakes ${dropped.mistakes}). ` +
+            'Accounts may be saving made-up ids',
+        )
+      }
       const lagging = facts.lagging()
 
       const jobs: Record<string, number> = {}
@@ -624,7 +736,8 @@ export function createAdminAnalytics(opts: AdminAnalyticsOptions): MountAdmin {
       if (!range) return sendError(res, 400, 'invalid_range')
       const metric = query.metric
       const spec = typeof metric === 'string' ? metricSpec(metric) : undefined
-      if (typeof metric !== 'string' || !spec) return sendError(res, 400, 'invalid_metric')
+      // a score or mastery spread day by day would undo hideSmallSpreads
+      if (typeof metric !== 'string' || !spec || SPREADS.has(metric)) return sendError(res, 400, 'invalid_metric')
       const key = query.key ?? ''
       if (typeof key !== 'string' || !keyOk(spec.key, key)) return sendError(res, 400, 'invalid_key')
       const days = daysFrom(range.from, range.to)

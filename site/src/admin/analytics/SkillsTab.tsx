@@ -6,7 +6,7 @@
  */
 import { Fragment } from 'react'
 import { Panel } from '../parts'
-import { Bars, ChartBlock, DataTable, Empty, LineChart, MasterySpread, ReachCurve, StatGrid, StatTile } from './charts'
+import { Bars, ChartBlock, DataTable, Empty, HIDDEN, LineChart, MasterySpread, ReachCurve, StatGrid, StatTile } from './charts'
 import { EMPTY, fmtCount, fmtDay, fmtDuration, fmtPct, reachLabel, share } from './chartMath'
 import { ScoreSpread } from './LessonDetail'
 import {
@@ -22,6 +22,9 @@ import {
   type TabContext,
   type Tally,
 } from './model'
+
+/** A familiar, proficient or mastered count; null when the skill's mastery spread is hidden. */
+const masteryCell = (n: number | null): string => (n === null ? HIDDEN : fmtCount(n))
 
 export function SkillsTab({ ctx }: { ctx: TabContext }) {
   const { report, counts, filters, o } = ctx
@@ -111,9 +114,7 @@ export function SkillsTab({ ctx }: { ctx: TabContext }) {
               fmtDuration(s.secPerAnswer),
               fmtCount(s.hints),
               fmtCount(s.blanks),
-              fmtCount(s.mastery[0]),
-              fmtCount(s.mastery[1]),
-              fmtCount(s.mastery[2]),
+              ...s.mastery.map(masteryCell),
               s.accounts ? <MasterySpread key="m" cells={s.accounts} /> : EMPTY,
             ]),
           ])}

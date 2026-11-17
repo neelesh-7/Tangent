@@ -98,17 +98,33 @@ describe('reach, funnel and spreads', () => {
     expect(share(1, 0)).toBeNull()
   })
 
-  it('suppress hides spreads built from fewer than 5, as the server does', () => {
-    expect(suppress([1, 2, 1])).toEqual([null, null, null])
+  it('suppress hides a whole spread when any cell holds 1 to 4, as the server does', () => {
+    const hidden = (n: number) => Array<null>(n).fill(null)
+    expect(suppress([1, 2, 1])).toEqual(hidden(3))
     expect(suppress([0, 6, 0])).toEqual([0, 6, 0])
-    expect(suppress([0, 6, 2, 7])).toEqual([0, null, null, 7])
-    expect(suppress([3, 4, 9])).toEqual([null, null, 9])
+    expect(suppress([5, 5])).toEqual([5, 5])
+    expect(suppress([0, 6, 2, 7])).toEqual(hidden(4))
+    expect(suppress([3, 4, 9])).toEqual(hidden(3))
     expect(suppress([0, 0, 0])).toEqual([0, 0, 0]) // nothing counted, nothing to hide
-    // already hidden by the server: kept hidden, small ones hidden too
-    expect(suppress([null, 6, 3])).toEqual([null, 6, null])
+    // the cases the old rule gave away: with "finished 12" shown, two hidden cells adding up to 2 were each 1
+    expect(suppress([1, 1, 10, 0, 0, 0, 0])).toEqual(hidden(7))
+    expect(suppress([20, 1, 1, 1, 0])).toEqual(hidden(5))
+    // partly hidden already (an older server): hidden whole
+    expect(suppress([null, 6, 0])).toEqual(hidden(3))
     expect(allHidden([null, null])).toBe(true)
     expect(allHidden([null, 0])).toBe(false)
     expect(allHidden([])).toBe(false)
+  })
+
+  it('suppress never leaves a cell that the shown ones and the total could pin down', () => {
+    // every spread of up to 4 cells with values 0 to 7: either all shown, or all hidden
+    for (let code = 0; code < 8 ** 4; code++) {
+      const cells = [0, 1, 2, 3].map((i) => Math.floor(code / 8 ** i) % 8)
+      const out = suppress(cells)
+      const shown = out.filter((v) => v !== null).length
+      expect(shown === 0 || shown === cells.length, JSON.stringify(cells)).toBe(true)
+      if (shown === cells.length) expect(cells.every((c) => c === 0 || c >= 5)).toBe(true)
+    }
   })
 
   it('levelsOfBands folds score bands into R and levels 1 to 4', () => {

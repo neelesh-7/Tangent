@@ -1,0 +1,145 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.650
+Welcome back, calculus students. Today, we're
+going to be taking derivatives using
+
+00:00:03.500 --> 00:00:08.810
+the quotient rule. Let's get right into it. On
+to our quotient rule example. Here,
+
+00:00:08.860 --> 00:00:14.050
+we have h of x equals 2x plus 1
+and x squared minus 3.
+
+00:00:14.240 --> 00:00:19.890
+Again, for the quotient rule now, we
+have still that f prime of g
+
+00:00:19.740 --> 00:00:24.850
+and our fg prime, but this time it's a minus
+instead of the positive that was in our
+
+00:00:24.700 --> 00:00:29.670
+product rule, and we're dividing it over g
+squared for our quotient rule. So first,
+
+00:00:29.640 --> 00:00:33.510
+I'd like to start by identifying our f and g.
+Again, for the product and quotient
+
+00:00:33.360 --> 00:00:35.850
+rule, it's usually pretty easy to
+identify those two functions.
+
+00:00:36.800 --> 00:00:42.450
+And I want to take, this is obviously
+our f here, our f of x, and
+
+00:00:42.300 --> 00:00:44.330
+this is our g of x.
+
+00:00:45.350 --> 00:00:48.820
+And just like how we did it for product rule, I
+want to start by taking just these
+
+00:00:48.670 --> 00:00:54.260
+two primes and then plugging them into our
+quotient formula. So f prime of
+
+00:00:54.110 --> 00:00:59.540
+x here will be the power rule of 2x,
+which will just be 2, because
+
+00:00:59.390 --> 00:01:04.960
+x will go to 1. And 1 is a constant, and all
+constants always go to 0. So this
+
+00:01:04.810 --> 00:01:08.740
+is our f of x prime. For our g prime of x,
+
+00:01:09.760 --> 00:01:15.410
+it will be x squared power
+rule, which is 2x,
+
+00:01:15.760 --> 00:01:20.670
+and then minus 3, which is a constant. So that
+will also go to 0. Now we have our f
+
+00:01:20.520 --> 00:01:24.710
+prime of x and our g prime of x. Let's plug
+them into our quotient rule.
+
+00:01:25.980 --> 00:01:31.550
+Our quotient rule will state
+that h prime of x is
+
+00:01:31.400 --> 00:01:36.250
+equal to f prime of x times g of
+x. So this will be
+
+00:01:36.100 --> 00:01:41.290
+2x squared minus 3, 2 times x squared
+minus 3. And then you'll
+
+00:01:41.140 --> 00:01:46.490
+subtract our f, which is 2x plus 1,
+
+00:01:46.540 --> 00:01:52.030
+times our g prime, which is 2x. And this
+is all divided by g of x,
+
+00:01:52.020 --> 00:01:57.230
+not g prime of x, and that will be x
+squared minus 3 all squared.
+
+00:01:57.980 --> 00:02:03.610
+Now here we will expand the top a little bit,
+and we will get 2x squared minus 6
+
+00:02:03.530 --> 00:02:09.070
+minus 4x squared plus
+
+00:02:09.270 --> 00:02:10.280
+2x.
+
+00:02:11.800 --> 00:02:17.340
+This is all over x squared minus 3
+squared. and then we
+
+00:02:17.190 --> 00:02:22.260
+will apply that negative in. It'll be 2x
+minus 6 minus 4x squared minus 2
+
+00:02:22.110 --> 00:02:27.700
+all over x squared minus 3 all
+squared. Here we have like
+
+00:02:27.550 --> 00:02:33.060
+terms, this positive 2x squared
+and this negative 4x
+
+00:02:32.910 --> 00:02:37.220
+squared. So we will be left with
+negative 2x squared
+
+00:02:37.550 --> 00:02:43.170
+minus 2x minus 6 all over
+
+00:02:43.540 --> 00:02:49.010
+x squared minus 3 squared. If you want, you
+can factor it out here in negative
+
+00:02:48.860 --> 00:02:54.030
+2, but it is not required here. If we factor
+out negative 2, it will be x squared
+
+00:02:53.880 --> 00:02:59.530
+plus x plus 3 all over x
+
+00:02:59.380 --> 00:03:04.970
+squared minus 3 all squared. And that is
+our quotient rule. Easy peasy,
+
+00:03:04.980 --> 00:03:06.930
+lemon squeezy. See you in the next one.

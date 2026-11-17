@@ -34,20 +34,26 @@ The report is built by `server/adminAnalytics.ts` and drawn by `src/admin/analyt
 
 ## 2. Small numbers are hidden
 
-Score, level and mastery **spreads** built from fewer than 5 accounts are hidden (`MIN_CELL = 5` in the contract). Activity counts (how many started, finished, watched) stay exact.
+Score, level and mastery **spreads** with a small group in them are hidden (`MIN_CELL = 5` in the contract). Activity counts (how many started, finished, watched, handed in) stay exact.
 
-The rule (`suppressCells` in `server/adminAnalytics.ts`, `suppress` in `src/admin/analytics/chartMath.ts`):
+**The rule** (`suppressCells` in `server/adminAnalytics.ts`, `suppress` in `src/admin/analytics/chartMath.ts`): when any cell of a spread holds 1 to 4, **the whole spread is hidden**, every cell. A spread is shown only when each cell is 0 or at least 5. A spread of all zeros shows as zeros (nothing to hide).
 
-1. A spread whose total is 1 to 4 is hidden entirely.
-2. Otherwise every cell from 1 to 4 is hidden.
-3. When that hides exactly one cell, the next smallest non-zero cell is hidden too, so the hidden one can't be worked out from the total.
-4. A spread of all zeros shows as zeros (nothing to hide).
+Hiding only the small cells is not enough. The total sits next to the spread ("Finished 12", "Handed in", the number of accounts), and hidden cells are never 0, so two hidden cells next to a shown 10 and "Finished 12" are each exactly 1. Hiding the whole spread leaves nothing to subtract from.
 
-The server applies it to every account spread it returns (best practice bands, timed test and exam bands, mastery levels per skill), so those small cells never leave the server. Levels are then added up from the bands that show: a level with a hidden band in it is hidden too, so no level gives a hidden band away.
+**Where it is applied: on the server, before anything is sent.**
 
-The dashboard applies the same rule, levels included, to the anonymous score spreads it draws (practice sets, the other practice modes, untimed and timed tests, exam parts, achievement-chart categories). For these it only changes what the page shows: the report the dashboard loads carries the anonymous counts in full. They count browsers, not accounts, and never name anyone.
+- **Account spreads** (each account's best practice band, timed test and exam bands, mastery levels per skill) are all null when hidden.
+- **Anonymous spreads** are hidden per metric and key, in the range's counts (`rows`) and in the all-time counts (`totals`). The metrics are every one whose buckets are score bands or levels: `practice.done`, `skill.done`, `review.done`, `challenge.done`, `utest.done`, `test.done`, `exam.done`, `test.cat`, `exam.cat`, `exam.part` and `mastery` (`SPREAD_METRICS`). A hidden spread is sent as one row `[metric, key, -1, n]` (`hideSmallSpreads`, bucket `HIDDEN_BUCKET`) in place of its bands. `n` is how many were counted in it (hand-ins, finished sets), an activity count like the others. For `mastery` it is 0, because adding up the levels one browser passed would give its level away.
+- **The series route** refuses these metrics (`400 invalid_metric`), because a spread day by day would undo the hiding.
 
-A hidden cell reads "Hidden", with the note "Spreads built from fewer than 5 are hidden."
+The dashboard (`model.ts`) draws a `-1` row as hidden, and applies the same rule again to whatever it receives. Levels are added up from the bands, so a hidden spread hides its levels too. A spread summed over keys (the other practice modes, every skill, lesson or course together) shows only when every key's own spread shows: with one key hidden, the sum and the other keys would give it back. A hidden spread reads "Hidden" on the page.
+
+**What this does not stop.** Be honest with anyone who asks:
+
+- **Comparing reports narrows things down.** Two reports differ by what was counted between them, and that difference is not hidden: two overlapping date ranges, a date range against the all-time counts, or the same report before and after a Refresh (account figures are rebuilt within minutes of a save). If both reports show a spread, the change between them can be a single student's band.
+- **Activity counts are exact.** Started, handed in, the answered share at hand-in, first tries right or wrong per skill and mode, and which known mistakes were made are not hidden. Someone who knows who used the site on a given day can learn something about that person from them.
+
+So the dashboard is for the owner and the teacher only (the accounts on `ADMIN_USERNAMES`). The hiding keeps small groups off the screen in normal use; it does not stop someone who sets out to work out one student's marks.
 
 ## 3. How long anything is kept
 
@@ -71,11 +77,13 @@ All three routes sit behind the admin gate (`server/admin.ts`): 404 when no admi
 |---|---|
 | `GET /api/admin/analytics?from=YYYY-MM-DD&to=YYYY-MM-DD` | The `AnalyticsReport` (contract) for Eastern days `from` to `to`, inclusive. Default the last 30 days; `to` alone means the 30 days ending then; at most 400 days. Anything else is `400 invalid_range`. Cached 60 s per range (header `X-Report-Cache: hit` or `miss`). `&fresh=1` (the dashboard's Refresh) builds it again, at most once every 10 s; sooner, it answers from the cache. |
 | `GET /api/admin/analytics/live` | `LiveReport`: tabs open in the last 2 minutes, by page kind, and a 15-minute strip. Never cached. |
-| `GET /api/admin/analytics/series?metric=&key=&from=&to=` | One metric and key per day: `{ days, buckets: { <bucket>: number[] } }`. `400 invalid_metric`, `invalid_key` or `invalid_range`. Used for "Studying it each day" (`lesson.day`) and "Signed-in browsers per day" (`visit.acct`). |
+| `GET /api/admin/analytics/series?metric=&key=&from=&to=` | One metric and key per day: `{ days, buckets: { <bucket>: number[] } }`. `400 invalid_metric` (also for every score and mastery metric, section 2), `invalid_key` or `invalid_range`. Used for "Studying it each day" (`lesson.day`) and "Signed-in browsers per day" (`visit.acct`). |
 
 Building a report first writes any counts still in memory, so it is up to the minute. All days are Eastern days (daylight saving included); the dashboard always says "Eastern time" and never names a city.
 
-Every report carries the range's counts and the all-time counts in full. Normal use stays far below 50,000 rows; above that the server logs one warning (no counts or ids in it), because unexpected keys may be getting past the new-key cap in `server/stats.ts`.
+Every report carries the range's counts and the all-time counts, with small score and mastery spreads hidden (section 2). Normal use stays far below 50,000 rows; above that the server logs one warning (no counts or ids in it), because unexpected keys may be getting past the new-key cap in `server/stats.ts`.
+
+The account-holder figures hold at most 5,000 ids of each kind (lessons, units, courses, skills, mistakes; `LEARNER_MAX_KEYS`), read from the oldest accounts first. The course has far fewer, so this only matters when accounts save made-up ids; then the report stops growing with every junk account. In the worst case (every kind full, with ids at the 120-character limit) it comes to about 5 MB. A report over 4 MB is not cached (section 3), so a flooded report is built again on every load; memory stays bounded. The first time anything is left out, the server logs one warning with how many entries of each kind (no ids).
 
 ## 5. The dashboard
 
@@ -125,7 +133,7 @@ Addresses use slugs, never ids: `#/analytics/lesson/power-rule?range=7d&unit=der
 | Video load errors | `video.error` | not shown |
 | Practice started, finished | `practice.reach` 0 and 100 | accounts with a started or finished set |
 | Question by question | `practice.reach` k: answered k questions (1 to 99), 100 finished | most questions answered in one set |
-| Scores | `practice.done` band of every finished set (hidden under 5) | each account's best band (hidden under 5) |
+| Scores | `practice.done` band of every finished set (the whole spread hidden when any band holds 1 to 4, section 2) | each account's best band (the same rule) |
 | Saved by the bonus question | `bonus`: finished sets where a right bonus question made up for the one miss (scored 100 %) | not shown |
 | Unit steps | `unit.reach` 0 to 5: opened a lesson, played a video, started practice, finished a set, started its test, handed one in | not shown |
 | Skills of the lesson | see Skills | account mastery spread |
@@ -140,10 +148,10 @@ Addresses use slugs, never ids: `#/analytics/lesson/power-rule?range=7d&unit=der
 | Ran out of time | `test.timeout` (every test that ran out) | accounts that ran out at least once |
 | Not handed in, Never handed in | "Not handed in": `test.start` minus `test.done`, tests started minus tests handed in, both counted per test taken (a start near the end of the dates may be handed in the day after) | "Never handed in": accounts that started and never handed one in |
 | Answered at hand-in | `test.answered` 0, 25, 50, 75, 100 % | not shown |
-| Levels R, 1 to 4 | `test.done` bands folded into levels (hidden under 5) | best band per account, as levels |
-| By category (Knowledge, Application, Thinking, Communication) | `test.cat` / `exam.cat` bands as levels | not shown |
-| Untimed version | `utest.reach` 0, k, 100 and `utest.done` | accounts that started and finished it |
-| Exam by part | `exam.part`: the marks on each unit's part, as levels | not shown |
+| Levels R, 1 to 4 | `test.done` bands folded into levels (all hidden when any band holds 1 to 4, section 2) | best band per account, as levels (the same rule) |
+| By category (Knowledge, Application, Thinking, Communication) | `test.cat` / `exam.cat` bands as levels (the same rule, per category) | not shown |
+| Untimed version | `utest.reach` 0, k, 100 and `utest.done` (the score spread is hidden whole when any band holds 1 to 4) | accounts that started and finished it |
+| Exam by part | `exam.part`: the marks on each unit's part, as levels (the same rule, per part) | not shown |
 | Tests per day | `test.start` and `test.done` per day; exams handed in | not shown |
 
 ### Skills
@@ -156,11 +164,11 @@ Addresses use slugs, never ids: `#/analytics/lesson/power-rule?range=7d&unit=der
 | Time per question | `answer.sec` (seconds, by mode) over first tries | E |
 | Hints | `hint` | E |
 | Blank or "Show me how" | `blank` (by mode) | E |
-| Familiar, Proficient, Mastered | `mastery` 2, 3, 4: browsers that first reached the level in these dates | E |
-| Accounts by level | each account's level now (not started, attempted, familiar, proficient, mastered), hidden under 5 | F |
+| Familiar, Proficient, Mastered | `mastery` 2, 3, 4: browsers that first reached the level in these dates; all three hidden when any is 1 to 4 | E |
+| Accounts by level | each account's level now (not started, attempted, familiar, proficient, mastered); all five hidden when any is 1 to 4 | F |
 | Most common mistakes | Everyone: `mistake` (`<skill>:<mistake>`), a wrong part matched a known mistake. Account holders: times made summed over accounts, with how many accounts made it (top 100). | E, F |
 | First tries per day | `answer` per day | E |
-| Other practice modes | Skill practice, review and mastery challenge: sets started (`*.start`), finished (`*.done`), browsers that started and finished (`*.reach` 0 and 100); question by question (`*.reach` k, every skill, lesson or course together, as "at least this far"); scores of every finished set (`*.done` bands and levels, hidden under 5); accounts that started and finished a review or challenge (skill practice is in the facts but not in the report). | E, F |
+| Other practice modes | Skill practice, review and mastery challenge: sets started (`*.start`), finished (`*.done`), browsers that started and finished (`*.reach` 0 and 100); question by question (`*.reach` k, every skill, lesson or course together, as "at least this far"); scores of every finished set (`*.done` bands and levels, hidden when any skill's, lesson's or course's own spread is hidden); accounts that started and finished a review or challenge (skill practice is in the facts but not in the report). | E, F |
 
 ### Accounts
 
@@ -214,13 +222,15 @@ One JSON object per account (`account_facts.facts`, about 1 to 5 KB), built by `
 | `skills` | skill → level 1 (attempted) to 4 (mastered) | skill progress |
 | `mistakes` | `<skill>:<mistake>` → times made (the 200 most frequent) | skill progress |
 
+An id is kept only when it has the shape of its kind (`ID_RE` in the contract), and each account keeps at most 400 lessons (for videos, and again for practice sets), 600 skills (levels, and again for skill practice), 60 units, 10 courses and 200 mistakes. The course has 14 lessons, 3 units and 72 skills now, so a real account never comes near these; an account saving made-up ids keeps its facts under about 260 KB, even with every id at the 120-character limit (`MAX_KEY_LENGTH`). Facts stored by an older build are read back with the same limits.
+
 Scores use the site's own rule (marks when a test has them, otherwise questions right; a practice set redeemed by the bonus question counts as 100 %) and are kept as bands (under 50, 50s, 60s, 70s, 80s, 90s, 100).
 
 ## 8. Tests
 
-- `server/accountFacts.test.ts`: a fixture state gives exact facts; malformed input gives `{}` without throwing; the 5-minute throttle; the backfill handles one account per tick, reads on past the first page of ids and stops on dispose; a skipped save and the rest of a spent budget are caught up 5 minutes later; facts are deleted with the account.
-- `server/adminAnalytics.test.ts`: the gate (401, 403, cross-site, 404 with no admins); the report shape with seeded counts (series, hours, uniques, system); admins left out, including an account made after its name was listed; spreads under 5 hidden; the 60 s cache, its 8 ranges and its size limit; Refresh (`fresh=1`) and its 10 s limit; `/live` never cached; `invalid_range`; the series route.
-- `src/admin/analytics/chartMath.test.ts` and `model.test.ts`: scales and paths, reach curves, the funnel, hiding small cells, levels from bands (no level gives a hidden band away), formats, presets and the filter address, grouping by the unit that lists a lesson, unknown ids, lesson, test, exam and skill figures, "not handed in" with retakes, the other practice modes, mistake labels (only the rows shown are labelled) and the ranked lists.
+- `server/accountFacts.test.ts`: a fixture state gives exact facts; malformed input gives `{}` without throwing; a state with 100,000 made-up ids of every kind keeps only the per-account limits; facts stored by an older build are read back within them; the 5-minute throttle; the backfill handles one account per tick, reads on past the first page of ids and stops on dispose; a skipped save and the rest of a spent budget are caught up 5 minutes later; facts are deleted with the account.
+- `server/adminAnalytics.test.ts`: the gate (401, 403, cross-site, 404 with no admins); the report shape with seeded counts (series, hours, uniques, system); admins left out, including an account made after its name was listed; a spread with any cell under 5 hidden whole, for accounts and for anonymous counts in the range and all time (one browser's hand-in today never shows its band); the series route, which refuses score and mastery metrics; junk accounts capped per account and across accounts, with the real figures unchanged and one warning; the 60 s cache, its 8 ranges and its size limit; Refresh (`fresh=1`) and its 10 s limit; `/live` never cached; `invalid_range`.
+- `src/admin/analytics/chartMath.test.ts` and `model.test.ts`: scales and paths, reach curves, the funnel, hiding a whole spread (no spread is ever partly shown), levels from bands (no level gives a hidden band away), the server's `-1` rows drawn as hidden with their activity counts kept, sums over keys, formats, presets and the filter address, grouping by the unit that lists a lesson, unknown ids, lesson, test, exam and skill figures, "not handed in" with retakes, the other practice modes, mistake labels (only the rows shown are labelled) and the ranked lists.
 - `src/admin/analytics/charts.test.ts`: a line chart whose data gets shorter under the pointer drops the old point instead of reading past the end.
 
 All fixtures are made up; no test holds real data.

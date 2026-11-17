@@ -6,7 +6,7 @@
 import { BANDS } from '../../lib/stats/contract'
 import { Notice, Panel } from '../parts'
 import { useSeries } from './analyticsApi'
-import { Bars, ChartBlock, DataTable, Empty, Histogram, LineChart, MasterySpread, ReachCurve, StatGrid, StatTile } from './charts'
+import { Bars, ChartBlock, DataTable, Empty, HIDDEN, Histogram, LineChart, MasterySpread, ReachCurve, StatGrid, StatTile } from './charts'
 import { BAND_LABELS, EMPTY, LEVEL_LABELS, fmtCount, fmtDay, fmtDuration, fmtPct, reachLabel } from './chartMath'
 import type { BarItem } from './charts'
 import { accuracy, lessonFromRoute, lessonStats, mistakeRows, skillStats, unitTitle, type Spread, type TabContext } from './model'
@@ -124,7 +124,8 @@ function LessonView({ ctx: c, lessonId }: { ctx: TabContext; lessonId: string })
               fmtPct(accuracy(s.byDifficulty[1])),
               fmtPct(accuracy(s.byDifficulty[2])),
               fmtCount(s.hints),
-              everyone ? fmtCount(s.mastery[1]) : s.accounts ? <MasterySpread key="m" cells={s.accounts} /> : EMPTY,
+              // a hidden mastery spread is null: say so, not the empty dash
+              everyone ? (s.mastery[1] === null ? HIDDEN : fmtCount(s.mastery[1])) : s.accounts ? <MasterySpread key="m" cells={s.accounts} /> : EMPTY,
             ])}
           />
         )}

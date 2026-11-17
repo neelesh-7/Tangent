@@ -294,7 +294,7 @@ export function createStats(opts: StatsOptions): Stats {
     const day = torontoDay(now())
     let accepted = 0
     let dropped = batch.dropped
-    // a tab sends one beat at a time (src/lib/stats/index.ts flushes right after it): one per request
+    // a tab sends one beat at a time (src/lib/stats/runtime.ts flushes right after it): one per request
     let beaten = false
     for (const [metric, key, bucket, n = 1] of batch.ok) {
       if (metricSpec(metric)?.kind === 'live') {
