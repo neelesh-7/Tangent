@@ -164,6 +164,11 @@ export const JOB_LOG_KEEP = 1000
 export const JOB_LOG_LINE_MAX = 500
 
 export interface Db {
+  /**
+   * The open database, for modules that keep their own tables and statements on the same handle
+   * (statsStore.ts, accountFacts.ts, adminAnalytics.ts). Their DDL is CREATE … IF NOT EXISTS too.
+   */
+  readonly sqlite: DatabaseSync
   ping(): boolean
   findUserByUsername(username: string): UserRecord | undefined
   findUserById(id: number): UserRecord | undefined
@@ -556,6 +561,7 @@ export function openDb(path: string): Db {
   }
 
   return {
+    sqlite: db,
     ping() {
       return num(q.ping.get()?.ok) === 1
     },

@@ -19,9 +19,14 @@ const COMPLETE_TIMEOUT_MS = 20 * 60_000
 /** One 32 MiB chunk on a slow home connection. */
 const CHUNK_TIMEOUT_MS = 15 * 60_000
 
-type Method = 'GET' | 'POST' | 'PUT'
+export type Method = 'GET' | 'POST' | 'PUT'
 
-async function request(method: Method, path: string, body?: unknown, timeoutMs = TIMEOUT_MS): Promise<unknown> {
+/**
+ * One same-origin JSON call: the parsed answer, or ApiError with the server's error code
+ * (status 0 with 'network' or 'timeout' when no answer arrived). Shared with the pages that keep
+ * their own calls (Replace a video, Analytics).
+ */
+export async function request(method: Method, path: string, body?: unknown, timeoutMs = TIMEOUT_MS): Promise<unknown> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   const init: RequestInit = { method, credentials: 'same-origin', headers, cache: 'no-store' }
   if (method !== 'GET') {
@@ -237,6 +242,11 @@ export function errorText(err: unknown): string {
     invalid_answers: 'The server refused the examples.',
     invalid_extras: 'The server refused the chapters or callouts.',
     invalid_note: 'The note is too long.',
+    stale_base:
+      "This lesson's video was replaced after this dashboard was built, so it doesn't know the current video. Redeploy the API host, reload this page and start again.",
+    retime_incomplete:
+      'Some moments still need a time in the new video (or to be marked as not in it), or the chapters no longer match the notes. Finish the re-timing first.',
+    invalid_replaces: 'The server refused the replacement details.',
   }
   const byStatus: Record<number, string> = {
     409: 'That clashes with the current state (another upload or a status change).',

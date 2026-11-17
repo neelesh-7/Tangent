@@ -58,7 +58,17 @@ function parseStored(json: string): unknown {
   return JSON.parse(json) as unknown
 }
 
-export function createProgressRouter(db: Db, auth: Auth, now: () => number = Date.now): Router {
+export interface ProgressRouterOptions {
+  /**
+   * Called after each successful save with what was stored and its new version (account facts,
+   * statsTypes.ts). Runs after the answer is sent; anything it throws, and the rejection of a
+   * promise it returns (an async hook), is ignored, so it can never fail a save or stop the server.
+   */
+  onSaved?: (userId: number, clean: Record<string, unknown>, version: number) => void
+}
+
+export function createProgressRouter(db: Db, auth: Auth, now: () => number = Date.now, opts: ProgressRouterOptions = {}): Router {
+  const { onSaved } = opts
   const router = express.Router()
   router.use(auth.requireUser)
   router.use(express.json({ limit: PROGRESS_BODY_LIMIT }))
@@ -86,7 +96,18 @@ export function createProgressRouter(db: Db, auth: Auth, now: () => number = Dat
     const json = JSON.stringify(clean)
     const t = now()
     const saved = baseVersion === 0 ? (db.insertProgress(user.id, json, t) ? 1 : undefined) : db.updateProgress(user.id, json, baseVersion, t)
-    if (saved !== undefined) return void res.json({ version: saved })
+    if (saved !== undefined) {
+      res.json({ version: saved })
+      if (onSaved) {
+        try {
+          // an async hook type-checks as `void` too; its rejection would be unhandled, which stops Node
+          void Promise.resolve(onSaved(user.id, clean, saved)).catch(() => {})
+        } catch {
+          // counting must never fail a save
+        }
+      }
+      return
+    }
 
     const current = db.getProgress(user.id)
     res.status(409).json({

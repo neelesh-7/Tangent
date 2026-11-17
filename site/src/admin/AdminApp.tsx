@@ -1,7 +1,8 @@
 /**
  * Tangent admin dashboard (Phase C): sign in, upload a new lesson's raw recording, follow the
  * pipeline jobs and review one (preview, transcript, board examples with their SymPy results,
- * autocut decisions, chapters and callouts) before approving or rejecting it.
+ * autocut decisions, chapters and callouts) before approving or rejecting it. Two more pages,
+ * Replace a video and Analytics, are loaded only when opened, so the jobs pages stay light.
  *
  * Served only by the API host at /admin/ (vite.admin.config.ts), so the session cookie and every
  * call are same-origin. Admins are the accounts named in the server's ADMIN_USERNAMES.
@@ -10,7 +11,7 @@
  * page is shown, a strip under the header follows it, and only closing or reloading the tab (which
  * asks first) or signing out pauses it.
  */
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { Spinner } from '../components/ui/Icon'
 import { buttonClass, cx } from '../components/progress/styles'
 import { ApiError, api } from '../lib/api'
@@ -24,6 +25,24 @@ import { Notice } from './parts'
 import { SignIn } from './SignIn'
 import { UploadStrip } from './UploadViews'
 import { isBusyPhase } from './uploadSession'
+
+/**
+ * A page loaded only when opened, so the jobs pages stay light. When its file doesn't load (most
+ * often because the dashboard was deployed again since this tab opened, so the old file is gone)
+ * the page says so and offers a reload, instead of the whole dashboard going blank with any
+ * upload's strip and leave warning.
+ */
+function lazyPage<P extends object>(load: () => Promise<ComponentType<P>>) {
+  return lazy<ComponentType<P>>(() =>
+    load().then(
+      (page) => ({ default: page }),
+      () => ({ default: PageLoadFailed }),
+    ),
+  )
+}
+
+const ReplaceVideo = lazyPage(() => import('./ReplaceVideo').then((m) => m.ReplaceVideo))
+const AnalyticsPage = lazyPage(() => import('./analytics/AnalyticsPage').then((m) => m.AnalyticsPage))
 
 type Auth =
   | { kind: 'checking' }
@@ -102,11 +121,17 @@ export function AdminApp() {
           </a>
           {username ? (
             <nav aria-label="Admin" className="flex items-center gap-1">
-              <NavLink href="#/jobs" active={route.view !== 'new'}>
+              <NavLink href="#/jobs" active={route.view === 'jobs' || route.view === 'job'}>
                 Jobs
               </NavLink>
               <NavLink href="#/new" active={route.view === 'new'}>
                 New lesson
+              </NavLink>
+              <NavLink href="#/replace" active={route.view === 'replace'}>
+                Replace a video
+              </NavLink>
+              <NavLink href="#/analytics" active={route.view === 'analytics'}>
+                Analytics
               </NavLink>
             </nav>
           ) : null}
@@ -154,6 +179,14 @@ export function AdminApp() {
           </Gate>
         ) : route.view === 'new' ? (
           <NewLesson onAuthLost={onAuthLost} />
+        ) : route.view === 'replace' ? (
+          <Suspense fallback={<PageLoading />}>
+            <ReplaceVideo key={route.lessonId ?? ''} lessonId={route.lessonId} onAuthLost={onAuthLost} />
+          </Suspense>
+        ) : route.view === 'analytics' ? (
+          <Suspense fallback={<PageLoading />}>
+            <AnalyticsPage tab={route.tab} id={route.id} query={route.query} onAuthLost={onAuthLost} />
+          </Suspense>
         ) : route.view === 'job' ? (
           <JobDetail key={route.id} id={route.id} onAuthLost={onAuthLost} />
         ) : (
@@ -176,6 +209,26 @@ function NavLink({ href, active, children }: { href: string; active: boolean; ch
     >
       {children}
     </a>
+  )
+}
+
+function PageLoading() {
+  return (
+    <div className="flex items-center gap-2 text-muted">
+      <Spinner /> Loading…
+    </div>
+  )
+}
+
+/** What a lazily loaded page shows when its file didn't load. Reloading asks first while an upload runs. */
+function PageLoadFailed() {
+  return (
+    <Gate title="This page didn't load">
+      <p>The dashboard was probably updated since this tab was opened. Reload the page to get the new version.</p>
+      <button type="button" className={buttonClass('primary')} onClick={() => window.location.reload()}>
+        Reload the page
+      </button>
+    </Gate>
   )
 }
 

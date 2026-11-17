@@ -13,8 +13,10 @@ import { derivativeOfBToTheX } from './lessons/derivative-of-b-to-the-x'
 import { derivativeOfLogB } from './lessons/derivative-of-log-b'
 import { naturalLogarithm } from './lessons/natural-logarithm'
 import { theNumberE } from './lessons/the-number-e'
+import { applyVideoOverrides } from '../videoOverride'
 import { applyGenerated } from './generated'
 import { generatedLessons } from './lessons/generated'
+import { videoOverrides } from './lessons/video-overrides'
 
 /**
  * Ontario MCV4U — Calculus and Vectors (Grade 12, university prep).
@@ -159,8 +161,9 @@ export const mcv4u: Course = {
   summary: 'Grade 12 university-prep calculus and vectors, in the order your class teaches it.',
   status: 'ready',
   accent: 'indigo',
-  // lessons published from the admin dashboard (lessons/generated/, written by media/pipeline/make_lesson.py)
-  units: applyGenerated(units, generatedLessons),
+  // lessons published from the admin dashboard (lessons/generated/, written by media/pipeline/make_lesson.py),
+  // then the lesson videos replaced from it (lessons/video-overrides/, written by media/pipeline/make_video_override.py)
+  units: applyVideoOverrides(applyGenerated(units, generatedLessons), videoOverrides),
   exam: { targetMinutes: 90 },
   comingSoon: [{ title: 'Vectors' }],
 }

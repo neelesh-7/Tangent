@@ -232,6 +232,44 @@ describe('jobs', () => {
     expect(routeHash({ view: 'job', id: 'abc' })).toBe('#/jobs/abc')
   })
 
+  it('routes Replace a video by hash', () => {
+    expect(parseRoute('#/replace')).toEqual({ view: 'replace', lessonId: null })
+    expect(parseRoute('#/replace/mcv4u.u2.power-rule')).toEqual({ view: 'replace', lessonId: 'mcv4u.u2.power-rule' })
+    expect(parseRoute('#/replace/mcv4u.u5-5.derivative-of-sine')).toEqual({ view: 'replace', lessonId: 'mcv4u.u5-5.derivative-of-sine' })
+    expect(parseRoute('#/replace/')).toEqual({ view: 'jobs' })
+    expect(parseRoute('#/replace/a/b')).toEqual({ view: 'jobs' })
+    expect(parseRoute('#/replace/<script>')).toEqual({ view: 'jobs' })
+    expect(parseRoute(`#/replace/${'a'.repeat(121)}`)).toEqual({ view: 'jobs' })
+    expect(routeHash({ view: 'replace', lessonId: null })).toBe('#/replace')
+    expect(routeHash({ view: 'replace', lessonId: 'mcv4u.u2.power-rule' })).toBe('#/replace/mcv4u.u2.power-rule')
+  })
+
+  it('routes Analytics by hash, with its tab, lesson and filters', () => {
+    expect(parseRoute('#/analytics')).toEqual({ view: 'analytics', tab: 'overview', query: '' })
+    expect(parseRoute('#/analytics/lessons')).toEqual({ view: 'analytics', tab: 'lessons', query: '' })
+    expect(parseRoute('#/analytics/lesson/mcv4u.u2.power-rule?from=2026-11-01&to=2026-11-17')).toEqual({
+      view: 'analytics',
+      tab: 'lesson',
+      id: 'mcv4u.u2.power-rule',
+      query: 'from=2026-11-01&to=2026-11-17',
+    })
+    expect(parseRoute('#/analytics?from=2026-09-01')).toEqual({ view: 'analytics', tab: 'overview', query: 'from=2026-09-01' })
+    expect(parseRoute('#/analytics/tests?unit=mcv4u.u1&source=accounts')).toEqual({ view: 'analytics', tab: 'tests', query: 'unit=mcv4u.u1&source=accounts' })
+    // a query with anything unexpected is dropped, the route kept
+    expect(parseRoute('#/analytics/site?x=<b>')).toEqual({ view: 'analytics', tab: 'site', query: '' })
+    expect(parseRoute('#/analytics/Lessons')).toEqual({ view: 'jobs' })
+    expect(parseRoute('#/analytics/lesson/a/b')).toEqual({ view: 'jobs' })
+    expect(parseRoute('#/analyticsx')).toEqual({ view: 'jobs' })
+    expect(parseRoute('#/new?x=1')).toEqual({ view: 'jobs' })
+    expect(routeHash({ view: 'analytics', tab: 'overview', query: '' })).toBe('#/analytics/overview')
+    expect(routeHash({ view: 'analytics', tab: 'lesson', id: 'mcv4u.u2.power-rule', query: 'from=2026-11-01' })).toBe(
+      '#/analytics/lesson/mcv4u.u2.power-rule?from=2026-11-01',
+    )
+    for (const hash of ['#/analytics/skills', '#/analytics/lesson/mcv4u.u1.chain-rule?from=2026-11-01&to=2026-11-17&source=everyone', '#/replace/mcv4u.u1.chain-rule']) {
+      expect(routeHash(parseRoute(hash))).toBe(hash)
+    }
+  })
+
   it('formats sizes and times', () => {
     expect(formatBytes(1_431_471_070)).toBe('1.33 GB')
     expect(formatBytes(512)).toBe('512 B')

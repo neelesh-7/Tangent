@@ -157,19 +157,49 @@ export function formatBytes(bytes: number): string {
   return `${v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)} ${units[i]}`
 }
 
-export type Route = { view: 'jobs' } | { view: 'new' } | { view: 'job'; id: string }
+export type Route =
+  | { view: 'jobs' }
+  | { view: 'new' }
+  | { view: 'job'; id: string }
+  /** Replace a video: the list of live lessons, or one lesson's form */
+  | { view: 'replace'; lessonId: string | null }
+  /** Analytics: a tab, the lesson of the lesson tab, and the filters as a query string (without '?') */
+  | { view: 'analytics'; tab: string; id?: string; query: string }
 
-/** "#/jobs", "#/new", "#/jobs/<id>"; anything else is the jobs list. */
+/** Lesson ids and the like in a hash route. */
+const ROUTE_ID = '[A-Za-z0-9_.:-]{1,120}'
+const REPLACE_RE = new RegExp(`^replace(?:/(${ROUTE_ID}))?$`)
+const ANALYTICS_RE = new RegExp(`^analytics(?:/([a-z][a-z-]{0,39})(?:/(${ROUTE_ID}))?)?$`)
+/** What a filter query may hold: from=2026-11-01&to=2026-11-17&unit=mcv4u.u1&source=accounts, percent-encoded. */
+const QUERY_RE = /^[A-Za-z0-9_.:~%&=+-]{0,400}$/
+export const ANALYTICS_DEFAULT_TAB = 'overview'
+
+/**
+ * "#/jobs", "#/new", "#/jobs/<id>", "#/replace", "#/replace/<lessonId>", and
+ * "#/analytics[/<tab>[/<id>]][?<query>]" (tab overview when left out); anything else is the jobs list.
+ */
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, '')
   if (path === 'new') return { view: 'new' }
   const m = /^jobs\/([A-Za-z0-9_-]{1,100})$/.exec(path)
   if (m) return { view: 'job', id: m[1] }
+  const r = REPLACE_RE.exec(path)
+  if (r) return { view: 'replace', lessonId: r[1] ?? null }
+  const q = path.indexOf('?')
+  const a = ANALYTICS_RE.exec(q === -1 ? path : path.slice(0, q))
+  if (a) {
+    const query = q === -1 ? '' : path.slice(q + 1)
+    const route: Extract<Route, { view: 'analytics' }> = { view: 'analytics', tab: a[1] ?? ANALYTICS_DEFAULT_TAB, query: QUERY_RE.test(query) ? query : '' }
+    if (a[2] !== undefined) route.id = a[2]
+    return route
+  }
   return { view: 'jobs' }
 }
 
 export function routeHash(route: Route): string {
   if (route.view === 'new') return '#/new'
   if (route.view === 'job') return `#/jobs/${route.id}`
+  if (route.view === 'replace') return route.lessonId === null ? '#/replace' : `#/replace/${route.lessonId}`
+  if (route.view === 'analytics') return `#/analytics/${route.tab}${route.id !== undefined ? `/${route.id}` : ''}${route.query ? `?${route.query}` : ''}`
   return '#/jobs'
 }

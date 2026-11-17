@@ -34,6 +34,7 @@ import { join } from 'node:path'
 import type { Auth } from './auth.ts'
 import type { Db, JobStatus, LessonJobRecord } from './db.ts'
 import { sendError } from './http.ts'
+import type { MountAdmin } from './statsTypes.ts'
 import {
   DISK_HEADROOM_BYTES,
   MAX_CHUNKS,
@@ -92,6 +93,8 @@ export interface AdminOptions {
   logInfo?: (msg: string) => void
   /** Startup warnings about the admin list (counts only, never names). */
   logWarn?: (msg: string) => void
+  /** Extra admin routes (the analytics), mounted right behind the gate. */
+  mount?: MountAdmin
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -270,6 +273,7 @@ export function createAdminRouter(opts: AdminOptions): Router {
     next()
   }
   router.use(gate)
+  opts.mount?.(router, { listedAt })
 
   const smallJson = express.json({ limit: '16kb' })
   const editJson = express.json({ limit: '256kb' })
