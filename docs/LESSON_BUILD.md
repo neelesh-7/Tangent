@@ -54,15 +54,19 @@ Use the same shape as `media/edl/quotient-rule.json`: `id`, `title`, `segments[]
 - Never cut in the middle of a word.
 - Never leave a jump that makes the maths unreadable.
 
+A first draft: `python media/pipeline/autocut.py <clip> --id <id> --title "<title>"` writes `media/edl/<id>.json` with the safe cuts of section 7 only (dead air, earlier takes, silences at 2x), each with its reason in the segment's note, and never overwrites an EDL without `--force`. Finish it by hand.
+
 Then:
 
 1. `python media/pipeline/verify_cuts.py <edl>` reports clipped words. `--snap` moves the boundaries into pauses.
 2. `python media/pipeline/render.py <edl> --preview` makes a fast low-quality render. Check the joins.
 3. `python media/pipeline/render.py <edl>` makes the final render. It writes:
-   - `site/media/videos/<id>.mp4` (1080p, NVENC)
+   - `site/media/videos/<id>.mp4` (1080p, NVENC; `--encoder libx264` uses the CPU, and without `--encoder` it falls back to libx264 by itself when NVENC can't start)
    - `site/media/posters/<id>.jpg`
    - `site/media/captions/<id>.vtt`
    - `media/edl/<id>.render.json` (source → final time map)
+
+   It refuses to overwrite an existing video, poster or captions file. To re-render, add `--force`, then restore the hand-fixed captions from git.
 4. `python media/pipeline/verify_cuts.py <edl> --rendered` re-transcribes the render and diffs it against the EDL's words.
 5. `python media/pipeline/web720.py <id>` makes the 720p copy (under 90 MB) for GitHub Pages: `deploy/web-videos/<id>-720p.mp4`, copied to `site/media/videos/`.
 
@@ -148,3 +152,68 @@ The machine is heavily loaded. Run anything that might take more than about 4 mi
 - Commit, push or deploy. The orchestrator reviews and publishes.
 - Touch `deploy/` (except what `web720.py` writes), other lessons' files, the site's components or pages, or `src/engine/assessments.ts`.
 - Copy worksheet or test questions verbatim, or publish anything from `docs/curriculum/raw`.
+
+## 7. The dashboard path: upload, then the worker, then a published lesson
+
+Sections 1 to 6 are the hand path. The admin dashboard is a second path for a lesson that needs no practice yet: an admin uploads one recording, the worker on the laptop edits and renders it, the admin reviews it, and on approval it becomes a ready lesson with its video, captions, chapters and callouts (no practice, skills or written notes; add those later by hand, see "Afterwards" below).
+
+### What the admin does (https://api.stayonthetangent.ca/admin)
+
+1. **New lesson:** pick the unit and the slot (a coming-soon lesson, or "add at the end of the unit"); check the title, summary and slug; choose the file (.mov, .mp4 or .m4v). It uploads in 32 MiB chunks and a reload resumes it.
+2. **Board examples** (optional, any time before approval): pairs in the `--job` format of section 1 (`{label, kind: derivative|equal|value, f, answer, var, at?}`, SymPy syntax). The worker checks them with `check_answers.py --job`.
+3. **Review** once the job says "ready for review": the 720p preview, the captions, the first-draft edit's decisions (every cut with its reason and its time in the preview) and the SymPy results. Add chapters `{t, title}` and correction or key-step callouts `{t, until, kind, text}` in **final-video seconds** (the preview's clock).
+4. **Approve** to publish, or **Reject**.
+
+### What the worker does (on the laptop)
+
+```
+python media/pipeline/worker.py --check   # settings and the API host's /api/health
+python media/pipeline/worker.py           # poll every 15 s, one job at a time (Ctrl+C to stop)
+python media/pipeline/worker.py --once    # at most one job
+```
+
+Settings are Windows user environment variables: `TANGENT_WORKER_TOKEN` (the server's `WORKER_TOKEN`; the worker never prints it or passes it to the programs it runs), `TANGENT_API` (default `https://api.stayonthetangent.ca`), `WORKER_PUBLISH` (`dry-run`, the default, or `live`), `WORKER_ENCODER` (`h264_nvenc` or `libx264`). After every step it posts the step to the API (that is the heartbeat; long steps send one every 5 minutes too), and it keeps its progress in `media/work/jobs/<jobId>/state.json` and the job in hand in `media/work/jobs/current.json`, so a worker stopped half way (Ctrl+C, a crash, a power cut) carries on from the last finished step at its next start. A job without a heartbeat for 30 minutes goes back in the queue, and the worker that claims it again also skips the finished steps.
+
+An API host that can't be reached (a Wi-Fi drop, a restart) never fails a job: a progress post that doesn't get through is skipped (the next one reports again), the post that ends a job is tried for about 12 minutes, and anything else keeps the job in hand until the API answers. Before each poll the worker also puts back any files that a hard-stopped publish run of another job left in the main tree, so they can't block the next job.
+
+**Processing an upload** (`media/work/jobs/<jobId>/` holds everything; the raw file is `highschool calc videos/uploads/<jobId><ext>`):
+1. Check that the lesson can be published at all (`make_lesson.py --check` rules, below), before any download.
+2. Download the raw file (resumable), check its sha256, and tell the server, which then deletes its copy.
+3. `ffprobe` (no video stream: the job fails), `prep.py`, `transcribe.py`. Until each has finished once for the job, its files are made again from scratch (a stop part way can leave a short `audio.wav`, which both scripts would otherwise keep), and audio much shorter than the upload's audio track fails the job.
+4. `autocut.py <clip> --id <slug> --title <title>`: the first-draft EDL. It makes safe cuts only, each with its reason in the segment's note and in the report:
+   - dead air before the first word and after the last (PAD_IN and PAD_OUT from verify_cuts.py);
+   - an earlier take, when a run of 12 or more words is spoken again within 90 s, dropped whole (from the start of its phrase) and the later take kept. Only when the later take says at least 60% of the earlier take's words again, in order, with at most 6 left out, and the earlier take has no silence of 3 s or more between its words (that could be board writing). Otherwise both takes stay and the report lists the pair for review. The drop's reason covers every second it removes, including a pause before the earlier take;
+   - silences of 3 s or more between words, and just before an earlier take that is dropped, play at 2x (`speed: 2`). Silent board writing is never dropped.
+
+   It never cuts verbal slips, asides or plugs: those need the hand path (reject, then edit the EDL by hand as in section 2).
+5. `verify_cuts.py --snap`, then `verify_cuts.py`: any cut still inside a word fails the job.
+6. `render.py --out-dir <job folder>` (the 1080p render, poster and captions stay in the job folder), `verify_cuts.py --rendered` (its similarity goes in the report), and the 720p copy (web720.py's encoder).
+7. `check_answers.py --job` on the board examples. Exit 1 (a check failed) is shown to the admin and the job goes on; exit 2 or 3 fails the job.
+8. Upload `preview.mp4` (the 720p copy), `poster.jpg`, `captions.vtt`, `report.json` and `render.json`; the job is then ready for review.
+
+`report.json` holds `autocut` (autocut.py's report: `summary`, `decisions[]` with `kind` trim-start, trim-end, drop-retake, keep-retake, fast-forward, keep-all or poster, `from`/`to` in source seconds, `finalT` in final-video seconds, `reason`, `review`), `verify` (`clipped`, `snapped`), `render` (`durationSec`, `encoder`), `rendered` (`ratio`, `nearCut`, `cuts`, `differences`), `web720` (`bytes`) and `checks` (`ok`, `pairs`, `passed`, `failed`, `results[]` from check_answers.py).
+
+**Publishing an approved job:**
+1. Refuse if `git status` shows any change to a file the job writes, or any uncommitted or untracked file in `lessons/generated/` (index.ts imports every lesson file there): commit, move or delete it first.
+2. `make_lesson.py` writes the lesson (below), then in `site/`: `npx tsc -b`, `npx oxlint`, `npx vitest run src/content src/engine/skills.contract.test.ts`. A failure fails the job and puts the files back.
+3. **Dry run** (the default): commit the job's files on a throwaway branch `dry-run/<jobId>` of master in a temporary worktree, run `bash site/scripts/publish-committed.sh --dry-run dry-run/<jobId>` and record the staged size, then remove the worktree and the branch and put the main tree back exactly as it was. The job shows as published with `dryRun: true`; nothing was uploaded, committed to master or pushed.
+4. **Live** (`WORKER_PUBLISH=live`): the main tree must be on master, and after a `git fetch` master must be the same commit as GitHub main (push or pull first), so nothing but this lesson goes live. After the checks, master must still be checked out at that commit. The server copies the 720p preview to the media host (`https://media.stayonthetangent.ca/videos/<slug>-720p.mp4`) and the worker checks that it is served. Then it commits exactly the files make_lesson wrote (refused if anyone changed them during the checks) on top of that commit, in a temporary index, and moves master to it only if master hasn't moved (`git update-ref` compare-and-swap); the main tree's index catches up for those files, so `git status` stays clean. It pushes that commit by its sha to GitHub main (gh as the credential helper) and runs `bash site/scripts/publish-committed.sh <sha>`. The job shows the lesson's address, `https://stayonthetangent.ca/course/calculus-and-vectors/<unit-slug>/<slug>`.
+   - The push and the site build are each tried 3 times. If they still fail, the job stays in hand ("trying again" in its log) and the worker tries again every 5 minutes from the commit, without redoing the checks. After about an hour it gives up and the job fails: an unpushed commit is first taken off master again and the main tree put back; a pushed one is left on GitHub main, and the job's message gives the `publish-committed.sh <sha>` command to run by hand.
+   - If GitHub main moved on in the meantime (a push from somewhere else), the commit is taken off master at once and the job fails; nothing is pushed or published.
+
+### What make_lesson.py writes
+
+`python media/pipeline/make_lesson.py --job <job.json> --edl <edl.json> --poster <jpg> --captions <vtt>` (the worker passes the job's own files; by hand, `--poster` and `--captions` default to the ones render.py put in `site/media`):
+- `site/src/content/mcv4u/lessons/generated/<slug>.ts`: a `Lesson` with a "generated from admin job <id>, do not edit" header. Its id is `mcv4u.u<unit>.<slug>`, the id of the slot's `soon(...)` entry; status ready; skills empty; no practice; `video.src` and `video.srcSd` on the media host; poster `/media/posters/<slug>.jpg` and captions `/media/captions/<slug>.vtt` on the site; `durationSec` from the render map; the admin's chapters and callouts. Every value is written with `json.dumps`.
+- `site/src/content/mcv4u/lessons/generated/index.ts`, regenerated: `generatedLessons`, oldest job first.
+- `site/media/posters/<slug>.jpg`, `site/media/captions/<slug>.vtt`, `media/edl/<slug>.json` and `media/edl/<slug>.render.json`.
+
+It refuses (exit 1, nothing written) a hand-built lesson's id, a slug another lesson already has (hand-built, planned in another slot, or generated in another unit), a unit that isn't in course.ts, a lesson generated from a different job (`--force` replaces it), and any of those files that already exists with other content and isn't owned by a generated lesson (a hand-built lesson's media, say). `--check` only lists the problems; `--reindex` only rewrites index.ts.
+
+`course.ts` puts the generated lessons in place with `applyGenerated(units, generatedLessons)` (`src/content/mcv4u/generated.ts`): each one replaces the coming-soon entry with its id (same position, the plan's extension tag kept) or goes at the end of its unit. With no generated lessons the course is unchanged.
+
+GitHub Pages carries only the poster and captions of a generated lesson; its video is on the media host, so it doesn't count toward the Pages size. `deploy-pages.mjs` prints the staged size in bytes and MiB and refuses to publish a site over 990,000,000 bytes.
+
+### Afterwards: adding practice by hand
+
+To give a generated lesson practice, notes and goals, build it by hand from section 3: move it to `lessons/<slug>.ts` with the same id, slug and video, import it in course.ts in place of the `soon(...)` entry, delete `lessons/generated/<slug>.ts` and run `python media/pipeline/make_lesson.py --reindex`. Then sections 4 and 5 as usual.

@@ -5,6 +5,12 @@ Usage:
   python verify_cuts.py <edl.json> --snap     rewrite the EDL with boundaries snapped into pauses
   python verify_cuts.py <edl.json> --rendered re-transcribe the rendered video and diff against the
                                               words the EDL should contain (catches clipped words)
+  Add --json <path> to any of them to also write the counts as JSON (worker.py reads it):
+    check / --snap: {"segments", "boundaries", "clipped", "snapped"}
+    --rendered:     {"ratio", "nearCut", "cuts", "differences": [{"t", "expected", "got"}]}
+
+--rendered loads Whisper like transcribe.py's load(): large-v3-turbo on the GPU (float16), or on the
+CPU (int8) when CUDA is unavailable.
 
 Snapping rules: an IN point moves to just before the first kept word (word.start - PAD_IN, but not
 earlier than the previous word's end + 0.05); an OUT point moves to just after the last kept word
@@ -67,26 +73,22 @@ def expected_words(edl: dict) -> list[str]:
     return [w for w in out if w]
 
 
-def check_rendered(edl_path: Path, edl: dict) -> None:
-    import os
+def load_model():
+    """The Whisper model, loaded exactly like transcribe.py does (CUDA, CPU fallback)."""
+    import transcribe  # sets up the CUDA DLLs from the nvidia wheels, then imports faster-whisper
 
-    import nvidia  # CUDA libs for faster-whisper (see transcribe.py)
+    return transcribe.load()
 
-    for base in nvidia.__path__:
-        for sub in ("cublas", "cudnn"):
-            d = os.path.join(base, sub, "bin")
-            if os.path.isdir(d):
-                os.add_dll_directory(d)
-                os.environ["PATH"] = d + os.pathsep + os.environ["PATH"]
-    from faster_whisper import WhisperModel
 
+def check_rendered(edl_path: Path, edl: dict) -> dict:
     render = json.loads(edl_path.with_suffix(".render.json").read_text())
-    model = WhisperModel("large-v3-turbo", device="cuda", compute_type="float16")
+    model = load_model()
     segs, _ = model.transcribe(render["output"], language="en", word_timestamps=True, condition_on_previous_text=False)
     got = [(norm(w.word), w.start) for s in segs for w in (s.words or []) if norm(w.word)]
     exp = expected_words(edl)
     sm = SequenceMatcher(None, exp, [g[0] for g in got], autojunk=False)
     problems = 0
+    differences = []
     cut_times = [s["final_start"] for s in render["segments"][1:]]
     for op, i1, i2, j1, j2 in sm.get_opcodes():
         if op == "equal":
@@ -95,16 +97,35 @@ def check_rendered(edl_path: Path, edl: dict) -> None:
         near_cut = any(abs(t - c) < 2.0 for c in cut_times)
         if near_cut:
             problems += 1
-            print(f"  near cut @ {t:.1f}s: expected '{' '.join(exp[i1:i2])}' got '{' '.join(g[0] for g in got[j1:j2])}'")
+            expected, heard = " ".join(exp[i1:i2]), " ".join(g[0] for g in got[j1:j2])
+            differences.append({"t": round(t, 1), "expected": expected, "got": heard})
+            print(f"  near cut @ {t:.1f}s: expected '{expected}' got '{heard}'")
     ratio = sm.ratio()
     print(f"rendered transcript similarity {ratio:.3f}; {problems} differences within 2 s of a cut ({len(cut_times)} cuts)")
+    return {"ratio": round(ratio, 4), "nearCut": problems, "cuts": len(cut_times), "differences": differences}
+
+
+def json_path() -> Path | None:
+    if "--json" not in sys.argv:
+        return None
+    i = sys.argv.index("--json")
+    if i + 1 >= len(sys.argv):
+        raise SystemExit("--json needs a path")
+    return Path(sys.argv[i + 1])
+
+
+def write_json(path: Path | None, data: dict) -> None:
+    if path is not None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, indent=1), encoding="utf-8")
 
 
 def main() -> None:
     edl_path = Path(sys.argv[1]).resolve()
     edl = json.loads(edl_path.read_text(encoding="utf-8"))
+    out_json = json_path()
     if "--rendered" in sys.argv:
-        check_rendered(edl_path, edl)
+        write_json(out_json, check_rendered(edl_path, edl))
         return
     issues = 0
     for i, seg in enumerate(edl["segments"]):
@@ -117,11 +138,14 @@ def main() -> None:
                 print(f"seg {i} [{seg['clip']}]: {m}")
         if "--snap" in sys.argv:
             seg["in"], seg["out"] = new_in, new_out
+    n = len(edl["segments"])
     if "--snap" in sys.argv:
         edl_path.write_text(json.dumps(edl, indent=1), encoding="utf-8")
-        print(f"snapped {len(edl['segments'])} segments ({issues} were clipping words)")
+        print(f"snapped {n} segments ({issues} were clipping words)")
+        write_json(out_json, {"segments": n, "boundaries": 2 * n, "clipped": issues, "snapped": issues})
     else:
         print(f"{issues} boundaries clip a word")
+        write_json(out_json, {"segments": n, "boundaries": 2 * n, "clipped": issues, "snapped": 0})
 
 
 if __name__ == "__main__":

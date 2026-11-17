@@ -1,6 +1,6 @@
 """Render a final lesson video from an edit decision list (EDL).
 
-Usage: python render.py <edl.json> [--preview]
+Usage: python render.py <edl.json> [--preview] [--encoder h264_nvenc|libx264] [--out-dir <dir>] [--force]
 
 EDL format (media/edl/<video_id>.json):
 {
@@ -13,25 +13,56 @@ EDL format (media/edl/<video_id>.json):
 }
 
 Writes site/media/videos/<id>.mp4, site/media/posters/<id>.jpg,
-site/media/captions/<id>.vtt, and media/edl/<id>.render.json (final duration,
-segment map). --preview renders a fast low-res draft to media/previews/.
+site/media/captions/<id>.vtt, and <edl>.render.json next to the EDL, so media/edl/<id>.render.json
+(final duration, segment map, encoder). --preview renders a fast low-res draft to media/previews/.
+
+--encoder: h264_nvenc (the default: the laptop's GPU) or libx264 (the CPU). Without --encoder, an
+ffmpeg that can't open NVENC falls back to libx264 and says so; an explicit --encoder never falls back.
+--out-dir <dir>: write the video, poster and captions to <dir>/<id>.mp4, .jpg and .vtt instead of
+site/media (worker.py renders an admin job into its own folder this way).
+It refuses to overwrite an existing video, poster or captions file (captions are often fixed by
+hand) unless --force is given; after a forced re-render, restore hand-fixed captions from git.
 """
+import argparse
 import json
 import subprocess
-import sys
 from pathlib import Path
 
 MEDIA = Path(__file__).resolve().parents[1]
 WORK = MEDIA / "work"
 SITE_MEDIA = MEDIA.parent / "site" / "media"
 FADE = 0.03  # s audio fade at every cut (prevents clicks)
+ENCODERS = ("h264_nvenc", "libx264")
+DEFAULT_ENCODER = "h264_nvenc"
+
+
+def video_args(encoder: str, preview: bool) -> list[str]:
+    if encoder == "libx264":
+        if preview:
+            return ["-c:v", "libx264", "-preset", "veryfast", "-crf", "30"]
+        return ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-maxrate", "8M", "-bufsize", "16M",
+                "-profile:v", "high", "-g", "60", "-bf", "3"]
+    if preview:
+        return ["-c:v", "h264_nvenc", "-preset", "p1", "-cq", "32"]
+    return ["-c:v", "h264_nvenc", "-preset", "p6", "-tune", "hq", "-rc", "vbr", "-cq", "24", "-b:v", "0",
+            "-maxrate", "8M", "-bufsize", "16M", "-profile:v", "high", "-g", "60", "-bf", "3"]
+
+
+def nvenc_works() -> bool:
+    """Can this ffmpeg open NVENC (build, driver and GPU)? Encodes a tenth of a second of black to nowhere."""
+    try:
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=black:s=256x144:d=0.1",
+                            "-frames:v", "1", "-c:v", "h264_nvenc", "-f", "null", "-"], capture_output=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode == 0
 
 
 def src_path(clip: str) -> str:
     return json.loads((WORK / clip / "probe.json").read_text())["file"]
 
 
-def build_cmd(edl: dict, out: Path, preview: bool) -> list[str]:
+def build_cmd(edl: dict, out: Path, preview: bool, encoder: str = DEFAULT_ENCODER) -> list[str]:
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-stats", "-y"]
     parts = []
     for i, seg in enumerate(edl["segments"]):
@@ -59,11 +90,7 @@ def build_cmd(edl: dict, out: Path, preview: bool) -> list[str]:
     # speech clean-up: rumble high-pass, gentle FFT denoise, broadcast loudness
     graph += "[ac]highpass=f=80,afftdn=nr=10:nf=-40,loudnorm=I=-16:TP=-1.5:LRA=11[ao]"
     cmd += ["-filter_complex", graph, "-map", "[vc]", "-map", "[ao]"]
-    if preview:
-        cmd += ["-c:v", "h264_nvenc", "-preset", "p1", "-cq", "32"]
-    else:
-        cmd += ["-c:v", "h264_nvenc", "-preset", "p6", "-tune", "hq", "-rc", "vbr", "-cq", "24", "-b:v", "0",
-                "-maxrate", "8M", "-bufsize", "16M", "-profile:v", "high", "-g", "60", "-bf", "3"]
+    cmd += video_args(encoder, preview)
     cmd += ["-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-movflags", "+faststart", str(out)]
     return cmd
 
@@ -115,26 +142,48 @@ def captions(edl: dict) -> str:
     return "\n".join(lines)
 
 
-def main() -> None:
-    edl_path = Path(sys.argv[1]).resolve()
-    preview = "--preview" in sys.argv
+def outputs(vid: str, preview: bool, out_dir: Path | None) -> tuple[Path, Path | None, Path | None]:
+    """(video, poster, captions) for an EDL id; a preview has no poster or captions."""
+    if preview:
+        return MEDIA / "previews" / f"{vid}.mp4", None, None
+    if out_dir is not None:
+        base = out_dir.resolve()
+        return base / f"{vid}.mp4", base / f"{vid}.jpg", base / f"{vid}.vtt"
+    return SITE_MEDIA / "videos" / f"{vid}.mp4", SITE_MEDIA / "posters" / f"{vid}.jpg", SITE_MEDIA / "captions" / f"{vid}.vtt"
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description="Render a lesson video from an EDL (see the module docstring).")
+    ap.add_argument("edl", type=Path)
+    ap.add_argument("--preview", action="store_true", help="fast low-res draft to media/previews/")
+    ap.add_argument("--encoder", choices=ENCODERS, help=f"video encoder (default {DEFAULT_ENCODER}; libx264 when NVENC is unavailable)")
+    ap.add_argument("--out-dir", type=Path, help="write the video, poster and captions here instead of site/media")
+    ap.add_argument("--force", action="store_true", help="overwrite an existing video, poster and captions")
+    args = ap.parse_args(argv)
+    edl_path = args.edl.resolve()
+    preview = args.preview
     edl = json.loads(edl_path.read_text(encoding="utf-8"))
     vid = edl["id"]
-    if preview:
-        out = MEDIA / "previews" / f"{vid}.mp4"
-        out.parent.mkdir(exist_ok=True)
-    else:
-        for d in ("videos", "posters", "captions"):
-            (SITE_MEDIA / d).mkdir(parents=True, exist_ok=True)
-        out = SITE_MEDIA / "videos" / f"{vid}.mp4"
-    subprocess.run(build_cmd(edl, out, preview), check=True)
+    out, poster, vtt = outputs(vid, preview, args.out_dir)
+    if not preview:
+        existing = [p for p in (out, poster, vtt) if p is not None and p.exists()]
+        if existing and not args.force:
+            raise SystemExit(f"[{vid}] refusing to overwrite {', '.join(p.name for p in existing)}: pass --force to re-render "
+                             "(and restore any hand-fixed captions from git afterwards)")
+    encoder = args.encoder or DEFAULT_ENCODER
+    if args.encoder is None and not nvenc_works():
+        print(f"[{vid}] NVENC is not available; encoding with libx264 (CPU) instead", flush=True)
+        encoder = "libx264"
+    for p in (out, poster, vtt):
+        if p is not None:
+            p.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(build_cmd(edl, out, preview, encoder), check=True)
     dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(out)],
                                capture_output=True, text=True, check=True).stdout.strip())
-    if not preview:
-        poster = SITE_MEDIA / "posters" / f"{vid}.jpg"
+    if poster is not None and vtt is not None:
         subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", str(edl.get("poster_t", min(20, dur / 3))),
                         "-i", str(out), "-frames:v", "1", "-vf", "scale=1280:-2", "-q:v", "3", str(poster)], check=True)
-        (SITE_MEDIA / "captions" / f"{vid}.vtt").write_text(captions(edl), encoding="utf-8")
+        vtt.write_text(captions(edl), encoding="utf-8")
     seg_map, t = [], 0.0
     for seg in edl["segments"]:
         d = (seg["out"] - seg["in"]) / float(seg.get("speed", 1))
@@ -149,8 +198,9 @@ def main() -> None:
             continue
         ft = hit["final_start"] + max(m["t"] - hit["in"], 0) / float(hit.get("speed", 1))
         marks.append({**m, "final_t": round(ft, 1)})
-    (edl_path.with_suffix(".render.json")).write_text(json.dumps({"id": vid, "duration": dur, "output": str(out), "segments": seg_map, "marks": marks}, indent=1))
-    print(f"[{vid}] rendered {dur:.1f}s -> {out}")
+    (edl_path.with_suffix(".render.json")).write_text(json.dumps({"id": vid, "duration": dur, "output": str(out), "encoder": encoder,
+                                                                  "segments": seg_map, "marks": marks}, indent=1))
+    print(f"[{vid}] rendered {dur:.1f}s with {encoder} -> {out}")
 
 
 if __name__ == "__main__":

@@ -27,6 +27,8 @@ const BUILD = join(DEPLOY, 'build') // fresh static build
 const OUT = join(DEPLOY, 'site') // the published repo (keeps its .git)
 const WEB_VIDEOS = join(DEPLOY, 'web-videos')
 const MAX_FILE_BYTES = 95 * 1024 * 1024 // GitHub rejects files over 100 MB
+// GitHub Pages: a published site may be at most 1 GB. Compared in bytes, with room to spare.
+const MAX_SITE_BYTES = 990_000_000
 const push = process.argv.includes('--push')
 const win = process.platform === 'win32'
 
@@ -127,7 +129,7 @@ writeFileSync(join(OUT, 'index.html'), index)
 writeFileSync(join(OUT, '404.html'), index) // client-side routes (/course/…) load the app
 writeFileSync(join(OUT, 'robots.txt'), 'User-agent: *\nDisallow: /\n')
 
-// 5. Nothing over GitHub's file limit.
+// 5. Nothing over GitHub's file limit, and the whole site under the Pages size cap.
 let total = 0
 const walk = (dir) => {
   for (const entry of readdirSync(dir)) {
@@ -142,9 +144,14 @@ const walk = (dir) => {
   }
 }
 walk(OUT)
-// (publish-committed.sh shows only lines matching Staged|->|Site:|rror|up-to-date)
+// (publish-committed.sh shows only lines matching Staged|->|Site:|rror|up-to-date; worker.py reads
+// the byte count from the Staged line)
 const accounts = API_ORIGIN ? `accounts on, API ${API_ORIGIN}` : 'accounts off'
-console.log(`\nStaged ${OUT} (${(total / 1048576).toFixed(1)} MB; ${accounts})`)
+const sizeText = (bytes) => `${bytes.toLocaleString('en-US')} bytes, ${(bytes / 1048576).toFixed(1)} MiB`
+console.log(`\nStaged ${OUT} (${sizeText(total)}; ${accounts})`)
+if (total > MAX_SITE_BYTES) {
+  throw new Error(`the site is ${sizeText(total)}, over the ${sizeText(MAX_SITE_BYTES)} cap (GitHub Pages allows 1 GB): move videos to the media host`)
+}
 
 // 6. Publish.
 if (push) {
