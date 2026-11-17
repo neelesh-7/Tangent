@@ -3,6 +3,7 @@ import { lessonIdFromKey, lessonKey } from './content'
 import { createBrowserRouter, Navigate, RouterProvider, useParams } from 'react-router-dom'
 import { AppLayout } from './components/layout/AppLayout'
 import { RouteError } from './components/layout/RouteError'
+import { startStats } from './lib/stats'
 
 // Route → page file. Each page file is owned by one builder (see docs/ARCHITECTURE.md).
 const HomePage = lazy(() => import('./pages/HomePage'))
@@ -21,6 +22,7 @@ const NotesPrintPage = lazy(() => import('./pages/NotesPrintPage'))
 const UnitPrintPage = lazy(() => import('./pages/UnitPrintPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 const UnitsPage = lazy(() => import('./pages/UnitsPage'))
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage'))
 
 /** Lesson quizzes were removed; old links go to the lesson's practice. */
 function LegacyQuizRedirect() {
@@ -57,6 +59,7 @@ const router = createBrowserRouter([
           { path: '/review', element: page(<ReviewPage />) },
           { path: '/progress', element: page(<ProgressPage />) },
           { path: '/account', element: page(<AccountPage />) },
+          { path: '/privacy', element: page(<PrivacyPage />) },
           { path: '*', element: page(<NotFoundPage />) },
         ],
       },
@@ -67,6 +70,10 @@ const router = createBrowserRouter([
   { path: '/print/notes/:lessonId', element: page(<NotesPrintPage />), errorElement: <RouteError /> },
   { path: '/print/unit/:unitId', element: page(<UnitPrintPage />), errorElement: <RouteError /> },
 ])
+
+// Anonymous counts (lib/stats): page views from the router, progress from the store. Nothing is
+// sent under GPC, DNT or with the Settings switch off; see the Privacy page.
+startStats(router)
 
 export default function App() {
   return <RouterProvider router={router} />

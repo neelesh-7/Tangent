@@ -1,7 +1,10 @@
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { AccountError, checkPassword, checkUsername, friendlyMessage, getAccountSnapshot, useAccount } from '../../lib/progress/account'
+import { statsAccountForm } from '../../lib/stats'
 import { AlertIcon, EyeIcon, EyeOffIcon } from '../progress/icons'
 import { buttonClass, cx, inputClass } from '../progress/styles'
+import { ACCOUNT_DATA_LINE } from './copy'
 
 export type AccountMode = 'signup' | 'signin'
 
@@ -34,6 +37,13 @@ export function AccountForm({ initialMode = 'signup', onSuccess, autoFocus = fal
   const usernameRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
   const tabRefs = useRef<Record<AccountMode, HTMLButtonElement | null>>({ signup: null, signin: null })
+  // anonymous counts: the form was opened (its first focus: the dialog keeps the form mounted while closed)
+  const openedCounted = useRef(false)
+  function onFirstFocus() {
+    if (openedCounted.current) return
+    openedCounted.current = true
+    statsAccountForm(0)
+  }
 
   const base = useId()
   const id = (part: string) => `${base}-${part}`
@@ -71,6 +81,7 @@ export function AccountForm({ initialMode = 'signup', onSuccess, autoFocus = fal
     setErrors({})
     try {
       await (mode === 'signup' ? signUp : signIn)(username, password)
+      statsAccountForm(mode === 'signup' ? 1 : 2)
       // the server's spelling of the name (usernames are case-insensitive)
       onSuccess?.(mode, getAccountSnapshot().account?.username ?? username.trim())
     } catch (err) {
@@ -93,7 +104,7 @@ export function AccountForm({ initialMode = 'signup', onSuccess, autoFocus = fal
   const passDescribedBy = [errors.password ? id('pass-error') : null, mode === 'signup' ? id('pass-hint') : null].filter(Boolean).join(' ') || undefined
 
   return (
-    <div>
+    <div onFocus={onFirstFocus}>
       <div role="tablist" aria-label="Account" className="grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1">
         {MODES.map((m) => (
           <button
@@ -195,6 +206,17 @@ export function AccountForm({ initialMode = 'signup', onSuccess, autoFocus = fal
             ) : null}
             {errors.password ? <FieldError id={id('pass-error')} message={errors.password} /> : null}
           </div>
+
+          {mode === 'signup' ? (
+            <p className="text-xs leading-relaxed text-muted">
+              {ACCOUNT_DATA_LINE}{' '}
+              {/* a new tab keeps what was typed in the form (and the dialog) */}
+              <Link to="/privacy" target="_blank" rel="noopener" className="font-semibold text-brand-ink underline-offset-2 hover:underline">
+                Privacy
+                <span className="sr-only"> (opens in a new tab)</span>
+              </Link>
+            </p>
+          ) : null}
 
           {errors.form ? (
             <div role="alert" className="flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2.5 text-sm text-danger">

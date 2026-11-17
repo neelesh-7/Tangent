@@ -2,13 +2,15 @@
  * Account session + progress sync engine (docs/ARCHITECTURE.md → "Sync").
  * React-free; `account.ts` wraps it in a hook.
  *
- * Network policy: anonymous learners never hit the network. We remember a
- * signed-in session with a small hint in localStorage ("tangent.account":
- * account, last synced server version + fingerprint). Only when that hint
- * exists do we call GET /api/me on start-up. A session cookie without a hint
- * (someone cleared localStorage but not cookies) simply looks signed out;
- * signing in again fixes it. That trade keeps every anonymous page view free
- * of API calls.
+ * Network policy: anonymous learners send no progress and no identifier. The
+ * only API calls without an account are the anonymous counts in lib/stats
+ * (POST /api/stats, text/plain, no cookie), skipped under GPC, DNT or the
+ * Settings switch. We remember a signed-in session with a small hint in
+ * localStorage ("tangent.account": account, last synced server version +
+ * fingerprint). Only when that hint exists do we call GET /api/me on
+ * start-up. A session cookie without a hint (someone cleared localStorage but
+ * not cookies) simply looks signed out; signing in again fixes it. That trade
+ * keeps every anonymous page view free of account calls.
  *
  * While signed in:
  * - local changes are pushed 3 s after they stop (PUT with the last known

@@ -50,6 +50,11 @@ export const API_ORIGIN: string =
 export const FEATURES = {
   /** optional username + password account for syncing progress (needs the server: this origin's, or API_ORIGIN) */
   accounts: !STATIC_SITE || API_ORIGIN !== '',
+  /**
+   * anonymous counts (lib/stats → POST /api/stats; needs the server, like accounts). A build with
+   * VITE_STATS=0 sends nothing. The browser's GPC/DNT and the Settings switch are checked at send time.
+   */
+  stats: (!STATIC_SITE || API_ORIGIN !== '') && (typeof import.meta.env === 'undefined' || import.meta.env.VITE_STATS !== '0'),
   /** anonymous "Report a mistake" (needs the server) */
   reports: !STATIC_SITE,
   /** university courses are listed as "coming soon" until this flips */

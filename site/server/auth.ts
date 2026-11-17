@@ -1,14 +1,18 @@
 /**
  * Optional accounts: username + password, cookie session (tg_session).
  * Session tokens are 32 random bytes (base64url); only sha256(token) is stored.
+ * The sign-up and sign-in limits key on a daily-rotating HMAC of the IP (reports.ts
+ * createIpHasher), so no IP address is kept, not even in memory.
  */
 import express from 'express'
 import type { Request, RequestHandler, Response, Router } from 'express'
 import { createHash, randomBytes } from 'node:crypto'
+import type { ServerMetric } from '../src/lib/stats/contract.ts'
 import type { Db, UserRecord } from './db.ts'
 import { clientIp, sendError } from './http.ts'
 import { dummyVerify, hashPassword, verifyPassword, warmUpDummyHash } from './password.ts'
 import { RateLimiter } from './rateLimit.ts'
+import { createIpHasher } from './reports.ts'
 
 export const SESSION_COOKIE = 'tg_session'
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000
@@ -47,6 +51,11 @@ export interface AuthOptions {
   /** successful sign-ups allowed per hour from everyone together (a ceiling on storage growth during a flood) */
   signupGlobalLimitPerHour?: number
   now?: () => number
+  /**
+   * A sign-up, sign-in or failed sign-in happened (the anonymous counts, stats.ts). Carries no
+   * username or IP; anything it throws is ignored.
+   */
+  onEvent?: (metric: ServerMetric) => void
 }
 
 /** Default ceiling on sign-ups per hour across all IPs. */
@@ -97,6 +106,21 @@ export function createAuth(opts: AuthOptions): Auth {
   const signups = new RateLimiter({ limit: opts.signupLimitPerHour, windowMs: SIGNUP_WINDOW_MS, now })
   const allSignups = new RateLimiter({ limit: opts.signupGlobalLimitPerHour ?? DEFAULT_SIGNUP_GLOBAL_LIMIT, windowMs: SIGNUP_WINDOW_MS, now })
   const passwordChanges = new RateLimiter({ limit: PASSWORD_CHANGE_LIMIT, windowMs: PASSWORD_CHANGE_WINDOW_MS, now })
+  const ipHasher = createIpHasher(now)
+  const emit = (metric: ServerMetric) => {
+    try {
+      opts.onEvent?.(metric)
+    } catch {
+      // counting must never break a sign-in
+    }
+  }
+  /** Hits so far for `suffix` under today's and yesterday's IP key, and the key to record new hits under. */
+  const limiterKeys = (req: Request, suffix = '') => {
+    const { current, previous } = ipHasher.keys(clientIp(req))
+    return { current: current + suffix, previous: previous === undefined ? undefined : previous + suffix }
+  }
+  const usedBy = (limiter: RateLimiter, keys: { current: string; previous?: string }) =>
+    limiter.count(keys.current) + (keys.previous === undefined ? 0 : limiter.count(keys.previous))
 
   const cookieOptions = { httpOnly: true, sameSite: 'lax', secure: secureCookies, path: '/' } as const
   warmUpDummyHash()
@@ -164,19 +188,20 @@ export function createAuth(opts: AuthOptions): Auth {
     if (username === undefined || !isValidUsername(username)) return sendError(res, 400, 'invalid_username')
     if (password === undefined || !isValidPassword(password)) return sendError(res, 400, 'weak_password')
 
-    const ip = clientIp(req)
-    if (signups.isLimited(ip) || allSignups.isLimited(GLOBAL_KEY)) return sendError(res, 429, 'rate_limited')
+    const ipKeys = limiterKeys(req)
+    if (usedBy(signups, ipKeys) >= signups.limit || allSignups.isLimited(GLOBAL_KEY)) return sendError(res, 429, 'rate_limited')
     if (db.findUserByUsername(username)) return sendError(res, 409, 'username_taken')
 
     const { hash, salt } = await hashPassword(password)
     // ON CONFLICT DO NOTHING closes the race between the check above and this insert.
     const user = db.createUser(username, hash, salt, now())
     if (!user) return sendError(res, 409, 'username_taken')
-    signups.hit(ip)
+    signups.hit(ipKeys.current)
     allSignups.hit(GLOBAL_KEY)
 
     startSession(req, res, user)
     res.status(201).json({ account: account(user) })
+    emit('auth.signup')
   })
 
   router.post('/auth/login', json, async (req, res) => {
@@ -185,8 +210,8 @@ export function createAuth(opts: AuthOptions): Auth {
     if (username === undefined || password === undefined) return sendError(res, 400, 'invalid_body')
 
     // Valid usernames are <= 24 chars; the cap keeps junk keys small in memory.
-    const key = `${clientIp(req)}|${username.toLowerCase().slice(0, 64)}`
-    if (loginFailures.isLimited(key)) return sendError(res, 429, 'rate_limited')
+    const keys = limiterKeys(req, `|${username.toLowerCase().slice(0, 64)}`)
+    if (usedBy(loginFailures, keys) >= loginFailures.limit) return sendError(res, 429, 'rate_limited')
 
     const plausible = isValidUsername(username) && password.length <= PASSWORD_MAX * 2
     const user = plausible ? db.findUserByUsername(username) : undefined
@@ -195,12 +220,15 @@ export function createAuth(opts: AuthOptions): Auth {
     else await dummyVerify(password.slice(0, PASSWORD_MAX))
 
     if (!user || !ok) {
-      loginFailures.hit(key)
+      loginFailures.hit(keys.current)
+      emit('auth.login_fail')
       return sendError(res, 401, 'bad_credentials')
     }
-    loginFailures.reset(key)
+    loginFailures.reset(keys.current)
+    if (keys.previous !== undefined) loginFailures.reset(keys.previous)
     startSession(req, res, user)
     res.json({ account: account(user) })
+    emit('auth.login')
   })
 
   router.post('/auth/logout', json, (req, res) => {

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { ComingSoonLesson as ComingSoonLessonView } from '../components/course/ComingSoonLesson'
 import { adjacentReadyLessons, lessonLevels, lessonNumber, paths, questionCount, unitOf } from '../components/course/courseHelpers'
@@ -27,6 +27,7 @@ import type { Course, Lesson, Unit } from '../content/types'
 import { practiceStepFor } from '../lib/nextStep'
 import { mistakes } from '../lib/progress/selectors'
 import { useProgress } from '../lib/progress/store'
+import { statsVideoJump } from '../lib/stats'
 
 export default function LessonPage() {
   const { courseSlug = '', unitSlug = '', lessonSlug = '' } = useParams()
@@ -65,6 +66,10 @@ function ReadyLesson({ loc }: { loc: LessonLocation }) {
   const [params] = useSearchParams()
   const { pathname, search } = useLocation()
   const startAt = parseStart(params.get('t'))
+  // anonymous counts (lib/stats): the lesson was opened at a time (a Rewatch or shared link)
+  useEffect(() => {
+    if (startAt !== undefined) statsVideoJump(lesson.id)
+  }, [lesson.id, startAt])
   const levels = lessonLevels(progress, lesson)
   const mistakeCount = mistakes(progress, { lessonId: lesson.id }).length
   const { prev, next, nextAny } = adjacentReadyLessons(course, lesson.id)

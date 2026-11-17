@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useRouteError } from 'react-router-dom'
+import { statsRouteError } from '../../lib/stats'
 import { Button } from '../ui/Button'
 import { HomeIcon, RotateIcon } from '../ui/Icon'
 import { Container } from './Container'
@@ -16,6 +17,8 @@ export function RouteError() {
   useEffect(() => {
     // still visible to whoever is debugging, never to the learner
     console.error(error)
+    // anonymous counts: which kind of page crashed (never the error itself)
+    statsRouteError()
   }, [error])
   return (
     <Container className="py-14 sm:py-20">

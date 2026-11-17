@@ -1,6 +1,7 @@
 import type { ProblemRef } from '../../engine/api'
 import type { ProblemResult } from '../../engine/types'
-import type { Responses } from '../problem/responses'
+import { statsTimedProgress } from '../../lib/stats'
+import { isBlankResponse, type Responses } from '../problem/responses'
 
 /**
  * A timed assessment in progress (unit test, course exam) lives in
@@ -133,6 +134,11 @@ export function loadAssessment(key: string): AssessmentState | null {
   return read('session', key) ?? active
 }
 
+/** Questions with anything entered in at least one part. */
+export function answeredCount(responses: readonly Responses[]): number {
+  return responses.filter((r) => Object.values(r).some((v) => !isBlankResponse(v))).length
+}
+
 export function saveAssessment(state: AssessmentState): void {
   const area = areaFor(state)
   try {
@@ -142,6 +148,14 @@ export function saveAssessment(state: AssessmentState): void {
   }
   // never leave the other phase behind (e.g. a submitted test still "active" in localStorage)
   remove(area === 'local' ? 'session' : 'local', state.key)
+  // anonymous counts: how far into a running test or exam (0 started, then 25/50/75/100 % answered)
+  if (state.phase === 'active') {
+    try {
+      statsTimedProgress(state.key, answeredCount(state.responses), state.refs.length)
+    } catch {
+      // counting must never break the test
+    }
+  }
 }
 
 export function clearAssessment(key: string): void {

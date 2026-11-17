@@ -69,7 +69,12 @@ function SignedOut({ headingRef }: { headingRef: RefObject<HTMLHeadingElement | 
         <AccountForm onSuccess={(mode, username) => showToast(successMessage(mode, username))} />
       </div>
       <p className="mt-6 text-sm text-muted">
-        You don’t need an account to use Tangent. Without one, progress is saved in this browser only.{' '}
+        You don’t need an account to use Tangent. Without one, your progress stays in this browser. Tangent only counts anonymous totals, like how
+        many people finished each video.{' '}
+        <Link to="/privacy" className="font-semibold text-brand-ink underline-offset-2 hover:underline">
+          How Tangent uses data
+        </Link>{' '}
+        <span aria-hidden="true">·</span>{' '}
         <Link to="/progress" className="font-semibold text-brand-ink underline-offset-2 hover:underline">
           See your progress
         </Link>
@@ -111,7 +116,10 @@ function SignedIn({ acct, headingRef }: { acct: AccountApi; headingRef: RefObjec
         <h1 ref={headingRef} tabIndex={-1} className="text-4xl leading-[1.05] font-extrabold text-ink outline-none sm:text-5xl">
           Account
         </h1>
-        <p className="mt-3 text-lg leading-relaxed text-muted">Your progress is saved to your account and kept in sync on every device you sign in on.</p>
+        <p className="mt-3 text-lg leading-relaxed text-muted">
+          Your progress is saved to your account and kept in sync on every device you sign in on. It is also counted, without your username, in
+          site-wide totals.
+        </p>
       </header>
 
       <section aria-label="Account details" className={cx(cardClass, 'mt-8 p-5 sm:p-6')}>

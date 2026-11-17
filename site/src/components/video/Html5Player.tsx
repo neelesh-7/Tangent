@@ -12,6 +12,7 @@ import {
   type Ref,
 } from 'react'
 import type { LessonVideo } from '../../content/types'
+import { statsVideoError } from '../../lib/stats'
 import { cx } from '../ui/cx'
 import { formatClock, spokenDuration } from '../ui/format'
 import {
@@ -168,6 +169,14 @@ export function Html5Player({
   })
 
   useProgressReporter(el, lessonId, video.durationSec)
+
+  // anonymous counts (lib/stats): a video that fails to load, at most once per player
+  const errorCounted = useRef(false)
+  useEffect(() => {
+    if (!error || errorCounted.current) return
+    errorCounted.current = true
+    statsVideoError(lessonId)
+  }, [error, lessonId])
 
   const controlsShown = !playing || !idle || keepControls || ended || error
   const controlsShownRef = useRef(controlsShown)

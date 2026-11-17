@@ -63,6 +63,11 @@ export function SiteFooter() {
                 Settings
               </Link>
             </li>
+            <li>
+              <Link className={linkClass} to="/privacy">
+                Privacy
+              </Link>
+            </li>
             {FEATURES.reports ? (
               <li>
                 <ReportButton context={{ kind: 'site', path: pathname }} variant="link" className={linkClass} />

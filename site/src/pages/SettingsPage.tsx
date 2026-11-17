@@ -19,6 +19,7 @@ import { PLAYBACK_RATES, loadCaptions, loadQuality, loadRate, saveCaptions, save
 import type { QualityPref } from '../components/video/quality'
 import { useAccount } from '../lib/progress/account'
 import { setMotionPreference, setStreakHidden, useMotionPreference, useStreakHidden, type MotionPreference } from '../lib/progress/preferences'
+import { browserAsksNotToTrack, setStatsSwitch, useStatsSwitch } from '../lib/stats/consent'
 
 const PAGE_TITLE_ID = 'settings-title'
 
@@ -59,6 +60,8 @@ export default function SettingsPage() {
       <Section title="Your data" description="Progress is saved in this browser automatically.">
         <DataControls afterReset={() => document.getElementById(PAGE_TITLE_ID)} />
       </Section>
+
+      {FEATURES.stats ? <CountingSettings /> : null}
 
       {FEATURES.accounts ? <AccountSettings /> : null}
 
@@ -167,6 +170,64 @@ function ProgressSettings() {
           checked={!hidden}
           onChange={(on) => setStreakHidden(!on)}
         />
+      </div>
+    </Section>
+  )
+}
+
+/** The anonymous counts switch (lib/stats/consent.ts). Under GPC or Do Not Track it stays off and can't be turned on. */
+function CountingSettings() {
+  const on = useStatsSwitch()
+  const [optedOut] = useState(browserAsksNotToTrack)
+  const id = useId()
+  const checked = on && !optedOut
+  return (
+    <Section title="Anonymous counts">
+      <div className={cx(cardClass, 'p-5 sm:p-6')}>
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <label htmlFor={id} className={cx('text-sm font-semibold', optedOut ? 'text-muted' : 'text-ink')}>
+              Count this browser in Tangent’s anonymous totals
+            </label>
+            <p id={`${id}-desc`} className="mt-0.5 text-sm text-muted">
+              Tangent counts things like how many people watched each video or handed in a unit test. Counts carry no name, no account, no ID and
+              no cookie, and your answers are never sent. Turn this off and this browser sends nothing.
+            </p>
+            {optedOut ? (
+              <p id={`${id}-gpc`} className="mt-2 text-sm font-semibold text-ink">
+                Your browser asks sites not to track it, so this browser never sends counts.
+              </p>
+            ) : null}
+            <p className="mt-2 text-sm">
+              <Link to="/privacy" className="font-semibold text-brand-ink underline-offset-2 hover:underline">
+                How Tangent uses data
+              </Link>
+            </p>
+          </div>
+          <span className="relative inline-flex h-11 shrink-0 items-center">
+            <input
+              id={id}
+              type="checkbox"
+              role="switch"
+              checked={checked}
+              disabled={optedOut}
+              onChange={(e) => setStatsSwitch(e.target.checked)}
+              aria-describedby={optedOut ? `${id}-desc ${id}-gpc` : `${id}-desc`}
+              className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+            />
+            <span
+              aria-hidden="true"
+              className={cx(
+                'inline-flex h-7 w-12 items-center rounded-full p-0.5 transition-colors motion-reduce:transition-none',
+                'peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-500',
+                checked ? 'bg-brand-600' : 'bg-line-strong',
+                optedOut && 'opacity-50',
+              )}
+            >
+              <span className={cx('size-6 rounded-full bg-surface shadow-card transition-transform motion-reduce:transition-none', checked && 'translate-x-5')} />
+            </span>
+          </span>
+        </div>
       </div>
     </Section>
   )

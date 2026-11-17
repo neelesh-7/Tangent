@@ -270,6 +270,7 @@ All under `/api`. Session cookie `tg_session` (httpOnly, SameSite=Lax, Secure in
 | POST | `/api/auth/change-password` (alias `/api/auth/password`) | `{ currentPassword, newPassword }` (or `{ current, next }`) | `{ ok: true, account }`; signs out every other session and sets a fresh cookie. 401 `unauthenticated`, 400 `invalid_body` \| `weak_password`, 403 `bad_credentials` (wrong current password, deliberately not 401); tries are counted per session, not per account (another session can never lock the owner out): the 11th try in 10 minutes signs that session out, 401 `too_many_tries` |
 | POST | `/api/reports` | `{ kind, category, message?, context }` (whitelisted fields only; no email, name or IP is ever stored) | 201; 429 with `Retry-After` past 20 / IP / hour (2000 / hour overall) |
 | GET | `/api/reports` | header `x-admin-token` | 404 unless `ADMIN_TOKEN` (16+ chars) is set; 403 on a wrong token |
+| POST | `/api/stats` | `{ v: 1, e: [[metric, key, bucket, n?], …] }` as `text/plain` (or JSON), at most 60 counts and 8 KB, no cookie | 204 (also when counts were dropped, or under GPC/DNT); 400 `invalid_body`, 403 `cross_site_request`, 413, 415, 429 with `Retry-After`. See "Anonymous counts" below |
 
 Username: 3–24 chars `[a-zA-Z0-9_.-]`, case-insensitive unique. Password: ≥ 6 chars.
 Login rate limit: 10 failures / 10 min per IP+username. Sign-ups: 300 / IP / hour and 1000 / hour
@@ -297,8 +298,42 @@ for the mistakes log while there is room; correct answers beyond the newest 500 
 snapshots and typed answers. Sessions are capped at 2000 (folded ones go first). Imported or
 synced data is validated: records with times in the future (more than a day of clock skew) or
 before 1970 and ids that are Object.prototype names are dropped.
-Pull on window focus. Offline → `status: 'offline'`, retry later. Signed-out users never
-hit the network.
+Pull on window focus. Offline → `status: 'offline'`, retry later. Anonymous learners send no
+progress and no identifier. The only API calls without an account are the anonymous counts in
+lib/stats (POST /api/stats, text/plain, no cookie), skipped under GPC, DNT or the Settings switch.
+
+## Anonymous counts (lib/stats, server/stats.ts)
+
+The learner site counts usage without identifying anyone (the Privacy page says this in plain
+words). Wire format, metrics and the admin report shape: `src/lib/stats/contract.ts`.
+
+- **Client** (`src/lib/stats`): `startStats(router)` in App.tsx. `pages.ts` turns route changes
+  into page kinds (never addresses) and lesson/unit ids; `derive.ts` diffs this tab's own progress
+  changes (`subscribeChanges`, source `'local'`; sync merges and other tabs only move the baseline,
+  a reset clears the marks); `marks.ts` keeps what was already counted in `tangent.stats.v1` so
+  once-per-browser and once-per-day counts go out once; `queue.ts` merges and sends (30 counts,
+  60 s, or tab hidden; `fetch` with `text/plain`, `credentials: 'omit'`, no Referer, `keepalive`;
+  no retries; a 429 pauses counting for 10 min, and nothing is marked as counted during the
+  pause). Only what a change adds is counted: progress from before counting began is the
+  baseline, not sent. `consent.ts`: nothing under GPC, DNT, automation (unless
+  `tangent.stats.debug=1`), on /admin, or with the Settings switch off (`tangent.stats.off`).
+  The progress `deviceId` is never sent; there is no tab or session id.
+- **Server**: `POST /api/stats` is mounted after CORS and before the CSRF guard, cookieParser and
+  the session, so it never reads a cookie. Checks in order: POST only; `Sec-Fetch-Site:
+  cross-site` 403; Origin missing or not this server's / a CORS_ORIGINS one 403; `Sec-GPC: 1` or
+  `DNT: 1` 204 (body unread); bot user agents 204, curl included, so a smoke test needs a
+  browser user agent (`curl -A 'Mozilla/5.0 ...'`; `STATS_ALLOW_BOTS=1` lifts this outside
+  production for headless end-to-end runs); 6000 requests / IP / hour (daily-rotating HMAC
+  of the IP, never the IP) and 60000 / hour overall, 429 with `Retry-After`; `text/plain` or
+  `application/json` (415) up to 8 KB (413); a batch per `parseBatch` (400). Counts are added up
+  in memory and written once a minute, when 20,000 keys are pending and on shutdown, to
+  `stats_daily` and `stats_total` (`server/statsStore.ts`). Caps per Eastern day: 5000 new
+  (metric, key, bucket) and 20,000 new daily rows; 200,000 `stats_total` rows ever (a cap
+  reached is logged once a day, name and day only). `beat` (one per request) only feeds "on the
+  site now": beats in the last 120 s, kept per second in memory, never stored; the 15-minute
+  strip is that same count taken each minute. Daily rows older than 400 days are purged hourly.
+  Sign-ups, sign-ins and failed sign-ins are counted by the server (`auth.*`, exempt from the
+  caps), without the username.
 
 ## Design direction (D sets it; everyone follows)
 

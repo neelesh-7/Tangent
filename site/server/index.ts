@@ -6,6 +6,8 @@
  *
  * Either way it serves the built admin dashboard (dist-admin/) at /admin when it exists, and
  * /api/admin + /api/worker when ADMIN_USERNAMES / WORKER_TOKEN are set (admin.ts, worker.ts).
+ * POST /api/stats takes the anonymous usage counts (stats.ts); the admin analytics routes sit
+ * behind the admin gate (adminAnalytics.ts), fed by those counts and the account facts.
  *
  * See server/README.md for environment variables.
  */
@@ -16,7 +18,10 @@ import { existsSync, realpathSync } from 'node:fs'
 import type { Server } from 'node:http'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { STATS_PATH } from '../src/lib/stats/contract.ts'
+import { createAccountFacts } from './accountFacts.ts'
 import { adminDashboardStatic, createAdminRouter } from './admin.ts'
+import { createAdminAnalytics } from './adminAnalytics.ts'
 import { DEFAULT_SIGNUP_GLOBAL_LIMIT, createAuth } from './auth.ts'
 import { createCors } from './cors.ts'
 import { contentSecurityPolicy, parseOrigins } from './csp.ts'
@@ -25,6 +30,8 @@ import { apiNotFound, createCsrfGuard, errorHandler, noStore, securityHeaders, s
 import { createProgressRouter } from './progress.ts'
 import { ADMIN_TOKEN_MIN_LENGTH, DEFAULT_REPORTS_GLOBAL_LIMIT, DEFAULT_REPORTS_LIMIT, createReports } from './reports.ts'
 import { apiHostNoindex, mediaHandler, spaRouter } from './static.ts'
+import { DEFAULT_STATS_FLUSH_MS, DEFAULT_STATS_GLOBAL_PER_HOUR, DEFAULT_STATS_PER_IP_PER_HOUR, createStats } from './stats.ts'
+import { createStatsStore } from './statsStore.ts'
 import {
   DEFAULT_UPLOAD_CHUNK_BYTES,
   DEFAULT_UPLOAD_MAX_BYTES,
@@ -107,6 +114,19 @@ export interface CreateAppOptions {
   logInfo?: (msg: string) => void
   /** Startup warnings about the settings (counts only, never names or secrets). Default: console.warn. */
   logWarn?: (msg: string) => void
+  /** Anonymous counts (POST /api/stats) accepted per IP per hour. Default: env STATS_LIMIT_PER_HOUR or 6000. */
+  statsLimitPerHour?: number
+  /** Anonymous counts accepted per hour from everyone together. Default: env STATS_GLOBAL_LIMIT_PER_HOUR or 60000. */
+  statsGlobalLimitPerHour?: number
+  /** How often the counts held in memory are written. Default: 60 s; 0 writes only on shutdown (tests). */
+  statsFlushMs?: number
+  /**
+   * Count anonymous counts from headless browsers and scripts too, for local end-to-end runs.
+   * Ignored when `prod`. Default: env STATS_ALLOW_BOTS=1 (outside production only), else false.
+   */
+  statsAllowBots?: boolean
+  /** Clock for the counts and the account facts (tests move it). Default: Date.now. */
+  now?: () => number
 }
 
 /** The Express app plus `shutdown()`, which stops timers and closes the database. */
@@ -125,6 +145,8 @@ export function applyServerTimeouts(server: Pick<Server, 'requestTimeout'>): voi
 }
 
 const HOUR_MS = 60 * 60 * 1000
+/** The first analytics housekeeping (account-facts backfill, old counts purged) a minute after start. */
+const FIRST_HOUSEKEEPING_MS = 60 * 1000
 /** School networks put every student behind one IP, so a class signing up at once must fit comfortably. */
 export const DEFAULT_SIGNUP_LIMIT = 300
 
@@ -176,8 +198,42 @@ export function createApp(opts: CreateAppOptions): TangentApp {
   const logError = opts.logError ?? ((err: unknown) => console.error('[tangent] unhandled error', err))
   const logInfo = opts.logInfo ?? ((msg: string) => console.log(msg))
   const logWarn = opts.logWarn ?? ((msg: string) => console.warn(msg))
+  const now = opts.now ?? Date.now
   const db = openDb(opts.dbPath)
   let closed = false
+  const corsOrigins = opts.corsOrigins ?? parseOrigins(process.env.CORS_ORIGINS)
+
+  // Anonymous usage counts (stats.ts, statsStore.ts) and per-account summaries (accountFacts.ts)
+  const statsStore = createStatsStore(db)
+  const stats = createStats({
+    store: statsStore,
+    allowedOrigins: corsOrigins,
+    now,
+    flushMs: opts.statsFlushMs ?? DEFAULT_STATS_FLUSH_MS,
+    perIpPerHour: opts.statsLimitPerHour ?? parsePositiveInt(process.env.STATS_LIMIT_PER_HOUR, DEFAULT_STATS_PER_IP_PER_HOUR),
+    globalPerHour: opts.statsGlobalLimitPerHour ?? parsePositiveInt(process.env.STATS_GLOBAL_LIMIT_PER_HOUR, DEFAULT_STATS_GLOBAL_PER_HOUR),
+    allowBots: !opts.prod && (opts.statsAllowBots ?? parseBool(process.env.STATS_ALLOW_BOTS) === true),
+    logError,
+    logWarn,
+  })
+  if (opts.prod && (opts.statsAllowBots === true || parseBool(process.env.STATS_ALLOW_BOTS) === true)) {
+    logWarn('[tangent] STATS_ALLOW_BOTS is ignored in production')
+  }
+  const facts = createAccountFacts({ db, now })
+  /** Hourly (and once shortly after start): old daily counts out, missing account facts in. */
+  const housekeeping = () => {
+    if (closed) return
+    try {
+      stats.daily(now())
+    } catch (err) {
+      logError(err)
+    }
+    try {
+      facts.backfill()
+    } catch (err) {
+      logError(err)
+    }
+  }
 
   // Admin uploads and the pipeline worker (admin.ts, worker.ts, uploads.ts)
   const uploadDir = opts.uploadDir ?? envPath('UPLOAD_DIR', defaultPaths.uploadDir)
@@ -205,13 +261,18 @@ export function createApp(opts: CreateAppOptions): TangentApp {
 
   db.purgeExpiredSessions(Date.now())
   sweep()
-  // hourly: expired sessions, then unfinished uploads (48 h), confirmed raw files and old outputs (30 days)
+  // hourly: expired sessions, then unfinished uploads (48 h), confirmed raw files and old outputs (30 days),
+  // then the analytics housekeeping
   const purgeTimer = setInterval(() => {
     if (closed) return
     db.purgeExpiredSessions(Date.now())
     cleanUp()
+    housekeeping()
   }, HOUR_MS)
   purgeTimer.unref()
+  // the first account-facts pass shouldn't wait an hour after a deploy
+  const firstHousekeeping = setTimeout(housekeeping, FIRST_HOUSEKEEPING_MS)
+  firstHousekeeping.unref()
   // every 5 minutes: jobs whose worker stopped reporting for 30 minutes go back to the queue
   const sweepTimer = setInterval(sweep, SWEEP_INTERVAL_MS)
   sweepTimer.unref()
@@ -221,6 +282,7 @@ export function createApp(opts: CreateAppOptions): TangentApp {
     secureCookies: opts.secureCookies ?? opts.prod,
     signupLimitPerHour: opts.signupLimitPerHour ?? parsePositiveInt(process.env.SIGNUP_LIMIT_PER_HOUR, DEFAULT_SIGNUP_LIMIT),
     signupGlobalLimitPerHour: opts.signupGlobalLimitPerHour ?? parsePositiveInt(process.env.SIGNUP_GLOBAL_LIMIT_PER_HOUR, DEFAULT_SIGNUP_GLOBAL_LIMIT),
+    onEvent: stats.count,
   })
 
   const adminToken = opts.adminToken ?? process.env.ADMIN_TOKEN?.trim()
@@ -263,11 +325,12 @@ export function createApp(opts: CreateAppOptions): TangentApp {
     activity: uploadActivity,
     logInfo,
     logWarn,
+    // the analytics routes, behind the admin gate
+    mount: createAdminAnalytics({ db, store: statsStore, stats, facts, now }),
   })
   const adminDistDir = opts.adminDistDir ?? envPath('ADMIN_DIST_DIR', defaultPaths.adminDistDir)
 
   const serveSpa = opts.serveSpa ?? parseServeSpa(process.env.SERVE_SPA)
-  const corsOrigins = opts.corsOrigins ?? parseOrigins(process.env.CORS_ORIGINS)
 
   const app = express()
   app.disable('x-powered-by')
@@ -290,12 +353,15 @@ export function createApp(opts: CreateAppOptions): TangentApp {
   api.get('/health', (_req, res) => {
     res.json({ ok: db.ping() })
   })
+  // the anonymous counts: a text/plain simple request with no cookie, so before the CSRF guard (JSON
+  // only), cookieParser and the session; the router runs its own Origin, type and size checks
+  api.use(STATS_PATH.slice('/api'.length), stats.router)
   // writes are JSON only, except the upload chunk and worker output PUTs (application/octet-stream)
   api.use(createCsrfGuard({ allowedOrigins: corsOrigins, allowBinary: isBinaryUploadRoute }))
   api.use(cookieParser())
   api.use(auth.session)
   api.use(auth.router)
-  api.use('/progress', createProgressRouter(db, auth))
+  api.use('/progress', createProgressRouter(db, auth, Date.now, { onSaved: facts.onSaved }))
   api.use('/reports', reports.router)
   api.use('/admin', adminRouter)
   api.use('/worker', worker.router)
@@ -314,10 +380,15 @@ export function createApp(opts: CreateAppOptions): TangentApp {
       if (closed) return
       closed = true
       clearInterval(purgeTimer)
+      clearTimeout(firstHousekeeping)
       clearInterval(sweepTimer)
       auth.dispose()
       reports.dispose()
       worker.dispose()
+      // the counts still in memory go to the database before it closes
+      stats.flush()
+      stats.dispose()
+      facts.dispose()
       db.close()
     },
   })
