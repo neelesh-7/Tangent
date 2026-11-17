@@ -31,9 +31,11 @@ PIPELINE = HERE.parent
 sys.path.insert(0, str(PIPELINE))
 sys.path.insert(0, str(HERE))
 import make_lesson as ml  # noqa: E402
+import make_video_override as mvo  # noqa: E402
 import prep  # noqa: E402
 import worker  # noqa: E402
 from test_make_lesson import fake_repo, job_files  # noqa: E402
+from test_make_video_override import FILE_VIDEO, NEW_CHAPTERS  # noqa: E402
 
 TOKEN = 't' * 40 + '-test-token'
 JOB_ID = '0a1b2c3d-1111-4222-8333-444455556666'
@@ -57,6 +59,37 @@ def job(status: str = 'processing', **over: Any) -> dict[str, Any]:
         'outputs': [], 'report': None, 'result': None, 'lessonId': None, 'note': None,
     }
     j.update(over)
+    return j
+
+
+# a replacement of the quotient rule's video (docs/REUPLOAD.md)
+R_SLUG = 'quotient-rule'
+R_LESSON = 'mcv4u.u2.quotient-rule'
+VID = f'{R_SLUG}-{JOB_ID[:8]}'
+VID_URL = f'https://media.stayonthetangent.ca/videos/{VID}-720p.mp4'
+LIVE_VTT = ('WEBVTT\n\n00:00:00.000 --> 00:00:04.000\ntoday we take derivatives using the quotient rule for a function\n\n'
+            '00:00:07.800 --> 00:00:11.800\nhere is our example h of x equals two x plus one over x squared minus three\n')
+
+
+def rjob(status: str = 'processing', mode: str = 'final', captions: str = 'new', poster: str = 'new', **over: Any) -> dict[str, Any]:
+    j = job(status, slug=R_SLUG, unitId='mcv4u.u1', title='The Quotient Rule', summary='Differentiate a quotient.', answers=[],
+            lessonId=R_LESSON)
+    j['replaces'] = {
+        'lessonId': R_LESSON, 'mode': mode, 'captions': captions, 'poster': poster, 'mediaId': VID,
+        'base': {
+            'overrideJobId': None, 'durationSec': 188.9, 'srcSd': '/media/videos/quotient-rule-720p.mp4',
+            'live': {'src': '/media/videos/quotient-rule.mp4', 'poster': '/media/posters/quotient-rule.jpg',
+                     'captions': '/media/captions/quotient-rule.vtt', 'durationSec': 188.9, 'callouts': []},
+            'chapters': [{'t': c['t'], 'title': c['title']} for c in FILE_VIDEO['chapters']], 'chaptersLocked': True,
+            'moments': [{'kind': 'chapter', 'key': 'chapter:1', 'label': 'Example', 'base': 7.8, 'live': 7.8},
+                        {'kind': 'notes', 'key': 'notes:qr-ex-example', 'label': 'Example', 'base': 7.8, 'live': 7.8},
+                        {'kind': 'rewatch', 'key': 'rewatch:30.9', 'label': 'Identify f and g', 'base': 30.9, 'live': 30.9}],
+        },
+    }
+    j['extras'] = {'chapters': NEW_CHAPTERS, 'callouts': [{'t': 0.3, 'until': 7.7, 'kind': 'title', 'text': 'The Quotient Rule'}],
+                   'moments': [[7.8, 9.8], [30.9, None]], 'posterT': None}
+    for key, value in over.items():
+        (j['extras'] if key in ('posterT', 'moments') else j)[key] = value
     return j
 
 
@@ -214,6 +247,23 @@ class Helpers(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(worker.WorkerError):
                 worker.check_job(job(**bad), need_upload=True)
         worker.check_job(job(upload=None), need_upload=False)  # publishing needs no upload
+
+    def test_check_job_validates_a_replacement(self) -> None:
+        j = worker.check_job(rjob(), need_upload=True)
+        self.assertEqual((j['vid'], j['replaces']['mode'], j['replaces']['liveCaptions']), (VID, 'final', '/media/captions/quotient-rule.vtt'))
+        self.assertEqual(j['replaces']['moments'][2], {'key': 'rewatch:30.9', 'live': 30.9})
+        self.assertEqual(worker.check_job(job(), need_upload=True)['vid'], SLUG)
+        for change in ({'mediaId': R_SLUG}, {'mediaId': f'other-{JOB_ID[:8]}'}, {'mode': 'auto'}, {'captions': ''}, {'poster': None},
+                       {'lessonId': '../x'}):
+            bad = rjob()
+            bad['replaces'].update(change)
+            with self.subTest(change=change), self.assertRaises(worker.WorkerError):
+                worker.check_job(bad, need_upload=True)
+        for path in ('../../secret.vtt', '/media/captions/../../x.vtt', '/media/videos/x.mp4'):
+            bad = rjob()
+            bad['replaces']['base']['live']['captions'] = path
+            with self.subTest(path=path), self.assertRaises(worker.WorkerError):
+                worker.check_job(bad, need_upload=True)
 
     def test_parse_porcelain_and_staged(self) -> None:
         self.assertEqual(worker.parse_porcelain(' M site/a.ts\n?? media/edl/x.json\nR  old.ts -> new.ts\n'),
@@ -392,6 +442,8 @@ class FakeWorker(worker.Worker):
         self.on_publish: Callable[[list[str]], None] | None = None
         self.push_failures = 0  # the next N pushes fail as on a network drop
         self.publish_failures = 0  # the next N publish-committed.sh runs fail
+        self.render_duration = 98.76  # s, the render map's
+        self.render_vtt = 'WEBVTT\n'  # the render's captions
 
     def scripts(self) -> list[str]:
         return [Path(c[1]).name if c[0] == sys.executable and c[1] != '-c' else ('web720' if c[0] == sys.executable else Path(c[0]).name)
@@ -427,6 +479,9 @@ class FakeWorker(worker.Worker):
                 self.publish_failures -= 1
                 raise worker.WorkerError('bash publish-committed.sh exited with 1: fatal: unable to access the Pages repo')
             return 0, 'publishing 1234567 (dry run)\nStaged C:\\deploy\\site (123,456 bytes, 0.1 MiB; accounts on)\n'
+        if name.startswith('ffmpeg'):  # a poster frame (a replacement's posterT)
+            Path(args[-1]).write_bytes(b'\xff\xd8frame at ' + args[args.index('-ss') + 1].encode())
+            return 0, ''
         if args[0] == sys.executable and args[1] == '-c':  # web720's encode, pointed at the job folder
             src, out, slug = Path(args[4]), Path(args[5]), args[6]
             (out / f'{slug}-720p.mp4').write_bytes(b'720p video')
@@ -434,7 +489,7 @@ class FakeWorker(worker.Worker):
             return 0, ''
         if args[0] == sys.executable:
             script = Path(args[1]).stem
-            if script == 'make_lesson':
+            if script in ('make_lesson', 'make_video_override', 'retime'):
                 return super().run(args, cwd, ok, capture)
             code = getattr(self, f'fake_{script}')(args[2:])
             if code not in ok:
@@ -483,9 +538,9 @@ class FakeWorker(worker.Worker):
         vid = json.loads(edl.read_text(encoding='utf-8'))['id']
         out = self.opt(args, '--out-dir')
         out.mkdir(parents=True, exist_ok=True)
-        for ext, data in (('mp4', b'1080p'), ('jpg', b'\xff\xd8poster'), ('vtt', b'WEBVTT\n')):
+        for ext, data in (('mp4', b'1080p'), ('jpg', b'\xff\xd8poster'), ('vtt', self.render_vtt.encode())):
             (out / f'{vid}.{ext}').write_bytes(data)
-        edl.with_suffix('.render.json').write_text(json.dumps({'id': vid, 'duration': 98.76, 'encoder': 'h264_nvenc',
+        edl.with_suffix('.render.json').write_text(json.dumps({'id': vid, 'duration': self.render_duration, 'encoder': 'h264_nvenc',
                                                                'output': str(out / f'{vid}.mp4'), 'segments': []}), encoding='utf-8')
         return 0
 
@@ -523,7 +578,8 @@ class Processing(StubTest):
         self.assertEqual(last['result']['checks'], {'ok': True, 'pairs': 1, 'passed': 1, 'failed': 0})
         self.assertEqual(last['result']['durationSec'], 98.8)
         self.assertEqual(last['result']['renderedRatio'], 0.987)
-        self.assertEqual(sorted(self.stub.outputs), sorted(worker.OUTPUT_NAMES))
+        # retime.json is a replacement's only
+        self.assertEqual(sorted(self.stub.outputs), sorted(n for n in worker.OUTPUT_NAMES if n != 'retime.json'))
         self.assertEqual(self.stub.outputs['preview.mp4'], b'720p video')
         report = json.loads(self.stub.outputs['report.json'])
         self.assertEqual(set(report) - {'version', 'jobId', 'mediaId'}, {'autocut', 'verify', 'render', 'rendered', 'web720', 'checks'})
@@ -754,7 +810,9 @@ def git(repo: Path, *args: str) -> str:
     return subprocess.run(['git', *args], cwd=repo, capture_output=True, text=True, check=True).stdout
 
 
-class Publishing(StubTest):
+class PublishingBase(StubTest):
+    """A git repo with GitHub played by a local bare repo, and a job's processing outputs (no tests here)."""
+
     def setUp(self) -> None:
         super().setUp()
         self.repo = fake_repo(self.root / 'repo')
@@ -822,6 +880,8 @@ class Publishing(StubTest):
     def other_job(self) -> dict[str, Any]:
         return {**job('publishing'), 'id': 'bbbb0000-1111-4222-8333-444455556666', 'unitId': 'mcv4u.u1', 'slug': 'equations-of-tangents'}
 
+
+class Publishing(PublishingBase):
     def test_dry_run_builds_from_a_throwaway_branch_and_leaves_no_trace(self) -> None:
         seen: dict[str, str] = {}
 
@@ -1207,6 +1267,233 @@ class Publishing(StubTest):
         shutil.rmtree(self.w.job_dir(JOB_ID) / 'render')
         self.run_job()
         self.assertIn('not on this laptop', self.stub.last()['message'])
+
+
+# ---------------------------------------------------------------------------- replacing a live lesson's video
+
+
+def replace_repo(root: Path) -> Path:
+    """fake_repo with the (empty) video-overrides index and the quotient rule's current captions."""
+    repo = fake_repo(root)
+    mvo.reindex(repo)
+    (repo / 'site' / 'media' / 'captions' / 'quotient-rule.vtt').write_text(LIVE_VTT, encoding='utf-8')
+    return repo
+
+
+class ReplaceProcessing(StubTest):
+    def setUp(self) -> None:
+        super().setUp()
+        self.repo = replace_repo(self.root / 'repo')
+        cfg = worker.Config(api=self.stub.base, token=TOKEN, repo=self.repo, poll=0.05)
+        self.w = FakeWorker(cfg, self.api, self.root / 'work')
+        # the new video says the same, 2 s later
+        self.w.render_vtt = LIVE_VTT.replace('00:00:00.000 --> 00:00:04.000', '00:00:02.000 --> 00:00:06.000') \
+                                    .replace('00:00:07.800 --> 00:00:11.800', '00:00:09.800 --> 00:00:13.800')
+
+    def run_job(self, j: dict[str, Any]) -> None:
+        self.stub.jobs.append(j)
+        self.assertEqual(self.w.loop(once=True), 0)
+
+    def test_a_finished_video_is_used_as_uploaded(self) -> None:
+        self.run_job(rjob())
+        last = self.stub.last()
+        self.assertEqual(last['status'], 'ready_for_review', last)
+        self.assertEqual(self.stub.steps(), ['check', 'downloaded', 'probed', 'prepared', 'transcribed', 'snapped', 'verified', 'rendered',
+                                             'verified-render', 'web720', 'retimed', 'checked-answers', 'uploaded', 'ready'])
+        self.assertNotIn('autocut.py', self.w.scripts())
+        self.assertNotIn('check_answers.py', self.w.scripts())  # no board examples
+        jd = self.w.job_dir(JOB_ID)
+        edl = json.loads((jd / 'edl' / f'{VID}.json').read_text(encoding='utf-8'))
+        clip = prep.clip_id(self.repo / 'highschool calc videos' / 'uploads' / f'{JOB_ID}.mov')
+        self.assertEqual(edl, {'id': VID, 'title': 'The Quotient Rule', 'segments': [{'clip': clip, 'in': 0, 'out': 12.5, 'note': 'used as uploaded'}],
+                               'marks': [], 'poster_t': 4.17})
+        self.assertEqual(json.loads(self.stub.outputs['report.json'])['verify']['snapped'], 0)
+        # every output is named by the media id, never by the slug
+        self.assertTrue((jd / 'web' / f'{VID}-720p.mp4').exists())
+        self.assertFalse(any(R_SLUG + '.' in p.name or p.name == f'{R_SLUG}-720p.mp4' for p in jd.rglob('*')))
+        self.assertEqual(sorted(self.stub.outputs), sorted(worker.OUTPUT_NAMES))
+        report = json.loads(self.stub.outputs['report.json'])
+        self.assertEqual(report['mediaId'], VID)
+        retime = json.loads(self.stub.outputs['retime.json'])
+        self.assertEqual([m['key'] for m in retime['moments']], ['chapter:1', 'notes:qr-ex-example', 'rewatch:30.9'])
+        self.assertEqual(retime['moments'][0]['proposed'], 9.8)
+        self.assertEqual((retime['liveDurationSec'], retime['newDurationSec']), (188.9, 98.8))
+        self.assertEqual(last['result']['retime'], {'coverage': report['retime']['coverage'], 'sameTiming': False, 'moments': 3,
+                                                    'needLook': report['retime']['needLook']})
+        retime_run = next(c for c in self.w.calls if c[0] == sys.executable and c[1].endswith('retime.py'))
+        self.assertEqual(Path(retime_run[retime_run.index('--old') + 1]), self.repo / 'site' / 'media' / 'captions' / 'quotient-rule.vtt')
+
+    def test_a_raw_recording_is_cut_with_the_media_id(self) -> None:
+        self.run_job(rjob(mode='raw'))
+        self.assertEqual(self.stub.last()['status'], 'ready_for_review', self.stub.last())
+        autocut = next(c for c in self.w.calls if c[0] == sys.executable and c[1].endswith('autocut.py'))
+        self.assertEqual(autocut[autocut.index('--id') + 1], VID)
+        self.assertIn('autocut', self.stub.steps())
+        self.assertIn('retime.json', self.stub.outputs)
+
+    def test_keeping_the_captions_needs_a_video_of_the_same_length(self) -> None:
+        # a finished video's length is known at the probe: it fails before anything is rendered
+        self.run_job(rjob(captions='keep'))
+        last = self.stub.last()
+        self.assertEqual((last['status'], last['step']), ('failed', 'probe'))
+        self.assertIn("the new video is 176.4 s shorter, so the current captions can't be kept", last['message'])
+        self.assertNotIn('render.py', self.w.scripts())
+        # a raw recording's only after the render
+        self.stub.statuses.clear()
+        shutil.rmtree(self.w.job_dir(JOB_ID))
+        self.run_job(rjob(mode='raw', captions='keep'))
+        last = self.stub.last()
+        self.assertEqual((last['status'], last['step']), ('failed', 'retime'))
+        self.assertIn('the new video is 90.1 s shorter', last['message'])
+        # within a second it is fine
+        self.stub.statuses.clear()
+        shutil.rmtree(self.w.job_dir(JOB_ID))
+        self.w.duration = self.w.render_duration = 189.5
+        self.run_job(rjob(captions='keep'))
+        self.assertEqual(self.stub.last()['status'], 'ready_for_review', self.stub.last())
+
+    def test_a_replacement_that_no_longer_fits_the_lesson_fails_before_the_download(self) -> None:
+        stale = rjob()
+        stale['replaces']['base']['durationSec'] = 190.0
+        self.run_job(stale)
+        last = self.stub.last()
+        self.assertEqual((last['status'], last['step']), ('failed', 'check'))
+        self.assertIn("the lesson file's video is 188.9 s", last['message'])
+        self.assertFalse(any(r['path'].endswith('/raw') for r in self.stub.requests))
+
+    def test_missing_current_captions_fail_the_retime(self) -> None:
+        (self.repo / 'site' / 'media' / 'captions' / 'quotient-rule.vtt').unlink()
+        self.run_job(rjob())
+        last = self.stub.last()
+        self.assertEqual((last['status'], last['step']), ('failed', 'retime'))
+        self.assertIn('/media/captions/quotient-rule.vtt are not in this repo', last['message'])
+
+
+class ReplacePublishing(PublishingBase):
+    def setUp(self) -> None:
+        super().setUp()
+        # as replace_repo(): an (empty) video-overrides index and the current captions, committed and on GitHub
+        mvo.reindex(self.repo)
+        (self.repo / 'site' / 'media' / 'captions' / 'quotient-rule.vtt').write_text(LIVE_VTT, encoding='utf-8')
+        git(self.repo, 'add', '-A')
+        git(self.repo, 'commit', '-q', '-m', 'overrides index')
+        git(self.repo, 'push', '-q', 'origin', 'master:main')
+        self.start = self.master()
+        self.lesson = (self.repo / 'site/src/content/mcv4u/lessons/quotient-rule.ts').read_bytes()
+        jd = self.w.job_dir(JOB_ID)
+        (jd / 'edl' / f'{VID}.json').write_text(json.dumps({'id': VID, 'segments': []}), encoding='utf-8')
+        (jd / 'edl' / f'{VID}.render.json').write_text(json.dumps({'id': VID, 'duration': 192.37}), encoding='utf-8')
+        for ext, data in (('mp4', b'1080p'), ('jpg', b'\xff\xd8poster'), ('vtt', b'WEBVTT\n')):
+            (jd / 'render' / f'{VID}.{ext}').write_bytes(data)
+        (jd / 'web' / f'{VID}-720p.mp4').write_bytes(b'720p video')
+        self.stub.override[('POST', f'/api/worker/jobs/{JOB_ID}/publish-video')] = \
+            lambda req: Stub.json(200, {'ok': True, 'url': VID_URL})
+
+    def rels(self, poster: bool = True, captions: bool = True) -> list[str]:
+        return sorted(ml.rel(self.repo, p) for p in mvo.override_paths(self.repo, R_SLUG, VID, poster=poster, captions=captions).values())
+
+    def assert_tree_untouched(self) -> None:
+        super().assert_tree_untouched()
+        self.assertEqual(mvo.index_source([]), (mvo.overrides_dir(self.repo) / 'index.ts').read_text(encoding='utf-8'))
+        self.assertFalse((mvo.overrides_dir(self.repo) / f'{R_SLUG}.ts').exists())
+
+    def test_replacement_dry_run_writes_only_the_override_paths(self) -> None:
+        seen: dict[str, str] = {}
+
+        def on_publish(args: list[str]) -> None:
+            branch = args[-1]
+            seen['files'] = git(self.repo, 'show', '--name-only', '--format=', branch)
+            seen['override'] = git(self.repo, 'show', f'{branch}:site/src/content/mcv4u/lessons/video-overrides/{R_SLUG}.ts')
+            seen['index'] = git(self.repo, 'show', f'{branch}:site/src/content/mcv4u/lessons/video-overrides/index.ts')
+
+        self.w.on_publish = on_publish
+        self.run_job(j=rjob('publishing'))
+        last = self.stub.last()
+        self.assertEqual(last['status'], 'published', last)
+        self.assertEqual((last['result']['dryRun'], last['result']['lessonId'], last['result']['mediaUrl']), (True, R_LESSON, VID_URL))
+        self.assertEqual(last['result']['url'], 'https://stayonthetangent.ca/course/calculus-and-vectors/derivatives/quotient-rule')
+        self.assertEqual(sorted(seen['files'].split()), self.rels())
+        self.assertIn(f'"src": "{VID_URL}"', seen['override'])
+        self.assertIn(f"from './{R_SLUG}'", seen['index'])
+        self.assert_tree_untouched()
+        self.assertEqual((self.repo / 'site/src/content/mcv4u/lessons/quotient-rule.ts').read_bytes(), self.lesson)
+        self.assertEqual(git(self.repo, 'branch', '--list', 'dry-run/*'), '')
+        self.assertFalse(any(r['path'].endswith('/publish-video') for r in self.stub.requests))
+        reindex = [c for c in self.w.calls if c[0] == sys.executable and '--reindex' in c]
+        self.assertTrue(reindex and all(c[1].endswith('make_video_override.py') for c in reindex))
+
+    def test_replacement_live_commits_the_override_and_publishes_the_media_id_video(self) -> None:
+        w = self.live()
+        self.run_job(w, rjob('publishing', posterT=42.5))
+        last = self.stub.last()
+        self.assertEqual(last['status'], 'published', last)
+        self.assertEqual(last['result']['mediaUrl'], VID_URL)
+        sha = self.master()
+        self.assertEqual(git(self.repo, 'log', '-1', '--format=%s', sha).strip(), f'Replace the video of {R_LESSON} (admin job {JOB_ID})')
+        self.assertEqual(sorted(git(self.repo, 'show', '--name-only', '--format=', sha).split()), self.rels())
+        self.assertEqual(self.github_main(), sha)
+        self.assertTrue(any(r['path'] == f'/api/worker/jobs/{JOB_ID}/publish-video' for r in self.stub.requests))
+        # the poster is the frame at posterT, from the 1080p render
+        [frame] = [c for c in w.calls if Path(c[0]).name.lower().startswith('ffmpeg')]
+        self.assertEqual(frame[frame.index('-ss') + 1], '42.50')
+        self.assertEqual(Path(frame[frame.index('-i') + 1]).name, f'{VID}.mp4')
+        committed = subprocess.run(['git', 'cat-file', 'blob', f'{sha}:site/media/posters/{VID}.jpg'], cwd=self.repo,
+                                   capture_output=True, check=True).stdout
+        self.assertEqual(committed, b'\xff\xd8frame at 42.50')
+        self.assertEqual((self.repo / 'site/src/content/mcv4u/lessons/quotient-rule.ts').read_bytes(), self.lesson)
+        self.assertEqual(git(self.repo, 'status', '--porcelain', '--untracked-files=all'), '')
+
+    def test_a_poster_frame_at_the_very_end_is_taken_just_inside_the_render(self) -> None:
+        # the server allows a posterT up to the length rounded to 0.1 s; ffmpeg finds no frame at the end
+        self.run_job(j=rjob('publishing', posterT=192.4))
+        self.assertEqual(self.stub.last()['status'], 'published', self.stub.last())
+        [frame] = [c for c in self.w.calls if Path(c[0]).name.lower().startswith('ffmpeg')]
+        self.assertEqual(frame[frame.index('-ss') + 1], '192.27')  # the render map's 192.37 s, less 0.1 s
+        render_json = self.w.job_dir(JOB_ID) / 'edl' / f'{VID}.render.json'
+        self.assertEqual(worker.poster_time(42.5, render_json), 42.5)
+        self.assertEqual(worker.poster_time(-1.0, render_json), 0.0)
+        self.assertEqual(worker.poster_time(500.0, self.root / 'missing.render.json'), 500.0)  # make_video_override refuses it
+
+    def test_a_replacement_whose_site_build_gives_up_after_the_push_still_tells_the_server_it_is_live(self) -> None:
+        w = self.live()
+        w.pending_limit = 2
+        w.publish_failures = 100
+        self.stub.jobs.append(rjob('publishing'))
+        self.assertEqual(w.loop(once=True), 1)  # try 1: kept
+        self.assertEqual(w.loop(once=True), 0)  # try 2: given up
+        last = self.stub.last()
+        self.assertEqual((last['status'], last['step']), ('failed', 'publish-site'), last)
+        self.assertIn('is on GitHub main but the site was not rebuilt', last['message'])
+        sha = self.master()
+        self.assertEqual(self.github_main(), sha)  # the override ships with the next site publish
+        # the `pushed` step carried the commit, and nothing after it replaced that result
+        [pushed] = [s for s in self.stub.statuses if s.get('step') == 'pushed']
+        self.assertEqual(pushed['result'], {
+            'stage': 'publishing', 'dryRun': False, 'pushed': True, 'lessonId': R_LESSON, 'commit': sha, 'mediaUrl': VID_URL,
+            'url': 'https://stayonthetangent.ca/course/calculus-and-vectors/derivatives/quotient-rule'})
+        after = self.stub.statuses[self.stub.statuses.index(pushed) + 1:]
+        self.assertFalse(any('result' in s for s in after), after)
+
+    def test_kept_poster_and_captions_are_not_written(self) -> None:
+        self.run_job(j=rjob('publishing', poster='keep', captions='keep', posterT=10.0))
+        self.assertEqual(self.stub.last()['status'], 'published', self.stub.last())
+        self.assertFalse(any(Path(c[0]).name.lower().startswith('ffmpeg') for c in self.w.calls))
+        call = next(c for c in self.w.calls if c[0] == sys.executable and c[1].endswith('make_video_override.py') and '--job' in c)
+        self.assertNotIn('--poster', call)
+        self.assertNotIn('--captions', call)
+        self.assert_tree_untouched()
+
+    def test_a_stray_override_blocks_publishing(self) -> None:
+        stray = mvo.overrides_dir(self.repo) / 'power-rule.ts'
+        stray.write_text('// tangent-video-override {"jobId":"x","lessonId":"mcv4u.u2.power-rule"}\n', encoding='utf-8')
+        for j in (rjob('publishing'), job('publishing')):
+            with self.subTest(job=j['slug']):
+                self.stub.statuses.clear()
+                self.run_job(j=j)
+                last = self.stub.last()
+                self.assertEqual((last['status'], last['step']), ('failed', 'git-check'))
+                self.assertIn('lessons/video-overrides/power-rule.ts', last['message'])
+        self.assertEqual(self.master(), self.start)
 
 
 if __name__ == '__main__':

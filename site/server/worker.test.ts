@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { AddressInfo } from 'node:net'
 import { request, type Server } from 'node:http'
 import { createHash, randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -227,6 +227,45 @@ async function publishingJob(h: Harness, cookie: string, slug: string, preview: 
   const again = await claim(h)
   expect(again).toMatchObject({ id: jobId, status: 'publishing' })
   return jobId
+}
+
+/**
+ * A replacement of lesson mcv4u.u2.<slug>'s video (a finished video, nothing to re-time), taken all
+ * the way to publishing like publishingJob. `overrideJobId`: the replacement that is live now.
+ */
+async function publishingReplacement(h: Harness, cookie: string, slug: string, preview: Buffer, overrideJobId: string | null): Promise<string> {
+  const video = fakeVideo(150)
+  const replaces = {
+    lessonId: `mcv4u.u2.${slug}`,
+    mode: 'final',
+    captions: 'new',
+    poster: 'new',
+    base: {
+      overrideJobId,
+      durationSec: 553.7,
+      srcSd: `/media/videos/${slug}-720p.mp4`,
+      live: { src: `/media/videos/${slug}.mp4`, poster: `/media/posters/${slug}.jpg`, captions: `/media/captions/${slug}.vtt`, durationSec: 553.7, callouts: [] },
+      chapters: [{ t: 0, title: 'Intro' }],
+      chaptersLocked: false,
+      moments: [],
+    },
+  }
+  const res = await admin(h, cookie, '/api/admin/uploads', {
+    body: { filename: `${slug}.mov`, size: video.length, unitId: 'mcv4u.u1', slug, title: `Lesson ${slug}`, summary: 'A test lesson.', replaces },
+  })
+  if (res.status !== 201) throw new Error(`replace ${slug}: ${res.status} ${await res.text()}`)
+  const up = (await res.json()) as { uploadId: string; jobId: string; chunks: number }
+  for (let n = 0; n < up.chunks; n++) {
+    expect((await admin(h, cookie, `/api/admin/uploads/${up.uploadId}/chunks/${n}`, { method: 'PUT', raw: video.subarray(n * CHUNK, (n + 1) * CHUNK) })).status).toBe(200)
+  }
+  expect((await admin(h, cookie, `/api/admin/uploads/${up.uploadId}/complete`, { body: {} })).status).toBe(200)
+  expect((await claim(h))?.id).toBe(up.jobId)
+  expect((await putOutput(h, up.jobId, 'preview.mp4', preview)).status).toBe(200)
+  expect((await putOutput(h, up.jobId, 'retime.json', Buffer.from('{"version":1,"moments":[]}'))).status).toBe(200)
+  expect((await status(h, up.jobId, { status: 'ready_for_review', step: 'done' })).status).toBe(200)
+  expect((await admin(h, cookie, `/api/admin/jobs/${up.jobId}/approve`, { body: {} })).status).toBe(200)
+  expect(await claim(h)).toMatchObject({ id: up.jobId, status: 'publishing', replaces: { mediaId: `${slug}-${up.jobId.slice(0, 8)}` } })
+  return up.jobId
 }
 
 let h: Harness
@@ -662,6 +701,37 @@ describe('publishing', () => {
       const second = await publishingJob(p, cookie, 'chain-rule', fresh)
       expect((await call(p, `/api/worker/jobs/${second}/publish-video`, { body: {} })).status).toBe(200)
       expect(readFileSync(join(p.mediaDir, 'videos', 'chain-rule-720p.mp4')).equals(fresh)).toBe(true)
+    } finally {
+      await stop(p)
+    }
+  })
+
+  it('publishes a replacement as <slug>-<first 8 of the job id>-720p.mp4, never over <slug>-720p.mp4, and each replacement anew', async () => {
+    const p = await start({}, true)
+    try {
+      const cookie = p.teacher
+      // the lesson's own video, put on the media host by hand (no job owns it)
+      const videos = join(p.mediaDir, 'videos')
+      mkdirSync(videos, { recursive: true })
+      const own = randomBytes(300)
+      writeFileSync(join(videos, 'chain-rule-720p.mp4'), own)
+
+      const first = await publishingReplacement(p, cookie, 'chain-rule', randomBytes(800), null)
+      const firstName = `chain-rule-${first.slice(0, 8)}-720p.mp4`
+      const res = await call(p, `/api/worker/jobs/${first}/publish-video`, { body: {} })
+      expect(res.status).toBe(200)
+      expect(await res.json()).toEqual({ ok: true, url: `https://media.example.com/videos/${firstName}` })
+      expect((await adminJob(p, cookie, first)).log?.some((l) => l.endsWith(`video published as videos/${firstName}`))).toBe(true)
+      expect((await status(p, first, { status: 'published', result: { dryRun: false } })).status).toBe(200)
+
+      // the second replacement starts from the first: another new file, the first one stays for a rollback
+      const firstBytes = readFileSync(join(videos, firstName))
+      const second = await publishingReplacement(p, cookie, 'chain-rule', randomBytes(900), first)
+      const secondName = `chain-rule-${second.slice(0, 8)}-720p.mp4`
+      expect((await call(p, `/api/worker/jobs/${second}/publish-video`, { body: {} })).status).toBe(200)
+      expect(readdirSync(videos).sort()).toEqual(['chain-rule-720p.mp4', firstName, secondName].sort())
+      expect(readFileSync(join(videos, 'chain-rule-720p.mp4')).equals(own)).toBe(true)
+      expect(readFileSync(join(videos, firstName)).equals(firstBytes)).toBe(true)
     } finally {
       await stop(p)
     }

@@ -8,7 +8,17 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { openDb } from './db.ts'
 import { REQUEST_TIMEOUT_MS, applyServerTimeouts, createApp, type CreateAppOptions, type TangentApp } from './index.ts'
-import { ANSWERS_MAX, cleanAnswerPair, cleanExtras, cleanFilename, relistAdminName, uploadExtension } from './admin.ts'
+import {
+  ANSWERS_MAX,
+  cleanAnswerPair,
+  cleanCalloutText,
+  cleanExtras,
+  cleanFilename,
+  cleanMoments,
+  relistAdminName,
+  rollBackReplacement,
+  uploadExtension,
+} from './admin.ts'
 import {
   BodyTooLargeError,
   DISK_HEADROOM_BYTES,
@@ -215,11 +225,12 @@ interface JobJson {
   lessonId: string
   upload: { id: string; filename: string; ext: string; size: number; chunkSize: number; chunks: number; receivedCount: number; sha256: string | null } | null
   answers: unknown[]
-  extras: { chapters: unknown[]; callouts: unknown[] }
+  extras: { chapters: unknown[]; callouts: unknown[]; moments?: unknown[]; posterT?: number | null }
   outputs: string[]
   report: unknown
   result: unknown
   note: string | null
+  replaces?: { lessonId: string; mode: string; captions: string; poster: string; mediaId: string; base: Record<string, unknown> } | null
   log?: string[]
 }
 
@@ -901,10 +912,12 @@ describe('jobs', () => {
     const job = await getJob(h, owner, jobId)
     expect(Object.keys(job).sort()).toEqual(
       [
-        'answers', 'createdAt', 'extras', 'heartbeatAt', 'id', 'lessonId', 'log', 'note', 'outputs', 'report', 'result',
+        'answers', 'createdAt', 'extras', 'heartbeatAt', 'id', 'lessonId', 'log', 'note', 'outputs', 'replaces', 'report', 'result',
         'slug', 'status', 'step', 'summary', 'title', 'unitId', 'updatedAt', 'upload',
       ].sort(),
     )
+    expect(job.replaces).toBeNull()
+    expect(Object.keys(job.extras).sort()).toEqual(['callouts', 'chapters'])
     expect(job.log?.some((line) => line.endsWith('upload complete; queued for the worker'))).toBe(true)
     expect(job.log?.every((line) => /^\d{4}-\d{2}-\d{2}T/.test(line))).toBe(true)
     expect(job.outputs).toEqual([])
@@ -1096,6 +1109,413 @@ describe('jobs', () => {
     const job = await getJob(h, owner, id)
     expect(job.outputs).toEqual(['preview.mp4', 'poster.jpg', 'captions.vtt', 'report.json'])
     expect(job.report).toEqual({ autocut: { decisions: [{ kind: 'trim', reason: 'dead air' }] } })
+  })
+})
+
+describe('replacing a live lesson video', () => {
+  /** A replaceTypes.ts ReplaceStart for lesson `mcv4u.u2.<slug>`; `base` is merged into its base. */
+  function replaceStart(slug: string, over: Record<string, unknown> = {}, base: Record<string, unknown> = {}) {
+    return {
+      lessonId: `mcv4u.u2.${slug}`,
+      mode: 'final',
+      captions: 'new',
+      poster: 'new',
+      base: {
+        overrideJobId: null,
+        durationSec: 188.9,
+        srcSd: `/media/videos/${slug}-720p.mp4`,
+        live: {
+          src: `/media/videos/${slug}.mp4`,
+          poster: `/media/posters/${slug}.jpg`,
+          captions: `/media/captions/${slug}.vtt`,
+          durationSec: 188.9,
+          callouts: [{ t: 0.3, until: 7.7, kind: 'title', text: 'Derivatives Using the Quotient Rule' }],
+        },
+        chapters: [
+          { t: 0, title: 'Intro' },
+          { t: 7.8, title: 'Example' },
+        ],
+        chaptersLocked: true,
+        moments: [
+          { kind: 'chapter', key: 'chapter:1', label: 'Example', base: 7.8, live: 7.8 },
+          { kind: 'notes', key: 'notes:qr-ex-example', label: 'Example', base: 7.8, live: 7.8 },
+          { kind: 'rewatch', key: 'rewatch:30.9', label: 'Identify f and g', base: 30.9, live: 30.9 },
+          { kind: 'callout', key: 'callout:0', label: 'Title', base: 0.3, live: 0.3 },
+        ],
+        ...base,
+      },
+      ...over,
+    }
+  }
+
+  function replaceBody(slug: string, size: number, replaces: unknown) {
+    return uploadBody(slug, size, { unitId: 'mcv4u.u1', title: 'The Quotient Rule', summary: 'Differentiate a quotient.', replaces })
+  }
+
+  /** Uploads a replacement recording all the way, so its job is queued. */
+  async function replaceUpload(c: Harness, cookie: string, slug: string, replaces: unknown): Promise<NewUpload & { mediaId: string }> {
+    const video = fakeVideo(70)
+    const res = await call(c, '/api/admin/uploads', { cookie, body: replaceBody(slug, video.length, replaces) })
+    if (res.status !== 201) throw new Error(`replace ${slug}: ${res.status} ${await res.text()}`)
+    const up = (await res.json()) as NewUpload & { mediaId: string }
+    for (let n = 0; n < up.chunks; n++) expect((await putChunk(c, cookie, up.uploadId, n, chunkOf(video, n))).status).toBe(200)
+    expect((await call(c, `/api/admin/uploads/${up.uploadId}/complete`, { cookie, body: {} })).status).toBe(200)
+    return up
+  }
+
+  function putExtras(id: string, body: unknown) {
+    return call(h, `/api/admin/jobs/${id}/extras`, { method: 'PUT', cookie: teacher, body })
+  }
+
+  it('validates the replaces block, names the new files by <slug>-<first 8 of the job id> and keeps the lesson id', async () => {
+    const up = await replaceUpload(h, teacher, 'quotient-rule', replaceStart('quotient-rule'))
+    expect(up.mediaId).toBe(`quotient-rule-${up.jobId.slice(0, 8)}`)
+    const job = await getJob(h, teacher, up.jobId)
+    expect(job.lessonId).toBe('mcv4u.u2.quotient-rule')
+    expect(job.unitId).toBe('mcv4u.u1')
+    expect(job.replaces).toEqual({ ...replaceStart('quotient-rule'), mediaId: up.mediaId })
+    expect(job.extras).toEqual({ chapters: [], callouts: [], moments: [], posterT: null })
+    expect(job.log?.[0]).toMatch(/created \(replaces the video of mcv4u\.u2\.quotient-rule\)$/)
+
+    const bad: [string, unknown][] = [
+      ['a string', 'mcv4u.u2.x'],
+      ['no lesson id', replaceStart('x', { lessonId: undefined })],
+      ['a lesson id without a unit', replaceStart('x', { lessonId: 'power-rule' })],
+      ['a long lesson id', replaceStart('x', { lessonId: `mcv4u.u2.${'a'.repeat(95)}` })],
+      ['no mode', replaceStart('x', { mode: undefined })],
+      ['an unknown mode', replaceStart('x', { mode: 'auto' })],
+      ['an unknown captions choice', replaceStart('x', { captions: 'maybe' })],
+      ['an unknown poster choice', replaceStart('x', { poster: '' })],
+      ['no base', replaceStart('x', { base: undefined })],
+      ['a bad override job id', replaceStart('x', {}, { overrideJobId: 'abc' })],
+      ['no length', replaceStart('x', {}, { durationSec: 0 })],
+      ['a 720p path elsewhere', replaceStart('x', {}, { srcSd: '/media/../secret.mp4' })],
+      ['a live video that is not a video path', replaceStart('x', {}, { live: { ...replaceStart('x').base.live, src: 'javascript:alert(1)' } })],
+      ['a live video outside /media/videos', replaceStart('x', {}, { live: { ...replaceStart('x').base.live, src: '/media/posters/x.mp4' } })],
+      ['captions outside /media/captions', replaceStart('x', {}, { live: { ...replaceStart('x').base.live, captions: '/etc/passwd.vtt' } })],
+      ['an unknown live callout kind', replaceStart('x', {}, { live: { ...replaceStart('x').base.live, callouts: [{ t: 1, until: 2, kind: 'aside', text: 'x' }] } })],
+      ['chaptersLocked missing', replaceStart('x', {}, { chaptersLocked: undefined })],
+      ['an unknown moment kind', replaceStart('x', {}, { moments: [{ kind: 'quiz', key: 'q', label: 'x', base: 1, live: 1 }] })],
+      ['a moment key twice', replaceStart('x', {}, { moments: [{ kind: 'notes', key: 'k', label: 'a', base: 1, live: 1 }, { kind: 'rewatch', key: 'k', label: 'b', base: 2, live: 2 }] })],
+      ['a bad moment key', replaceStart('x', {}, { moments: [{ kind: 'notes', key: 'a b', label: 'a', base: 1, live: 1 }] })],
+      ['601 moments', replaceStart('x', {}, { moments: Array.from({ length: 601 }, (_, i) => ({ kind: 'rewatch', key: `r${i}`, label: 'r', base: i, live: i })) })],
+    ]
+    for (const [what, replaces] of bad) {
+      const res = await call(h, '/api/admin/uploads', { cookie: teacher, body: replaceBody('replace-invalid', 70, replaces) })
+      expect(res.status, what).toBe(400)
+      expect(await res.json(), what).toEqual({ error: 'invalid_replaces' })
+    }
+    // a base over 128 KB, in a body under the route's 160 KB
+    const label = 'x'.repeat(240)
+    const big = replaceStart('x', {}, { moments: Array.from({ length: 500 }, (_, i) => ({ kind: 'rewatch', key: `rewatch:${i}`, label, base: i, live: i })) })
+    const size = JSON.stringify(replaceBody('replace-invalid', 70, big)).length
+    expect(size).toBeGreaterThan(128 * 1024)
+    expect(size).toBeLessThan(160 * 1024)
+    const tooBig = await call(h, '/api/admin/uploads', { cookie: teacher, body: replaceBody('replace-invalid', 70, big) })
+    expect(tooBig.status).toBe(400)
+    expect(await tooBig.json()).toEqual({ error: 'invalid_replaces' })
+    // 600 moments with short labels are fine (and null is the same as no replaces)
+    const many = replaceStart('six-hundred', {}, { moments: Array.from({ length: 600 }, (_, i) => ({ kind: 'rewatch', key: `rewatch:${i}`, label: 'Rewatch', base: i / 4, live: i / 4 })) })
+    const ok = await call(h, '/api/admin/uploads', { cookie: teacher, body: replaceBody('six-hundred', 70, many) })
+    expect(ok.status).toBe(201)
+    const created = (await ok.json()) as NewUpload
+    expect((await call(h, `/api/admin/uploads/${created.uploadId}/cancel`, { cookie: teacher, body: {} })).status).toBe(200)
+    const plain = await call(h, '/api/admin/uploads', { cookie: teacher, body: replaceBody('plain-new', 70, null) })
+    expect(plain.status).toBe(201)
+    const plainUp = (await plain.json()) as NewUpload & { mediaId?: string }
+    expect(plainUp.mediaId).toBeUndefined()
+    expect((await getJob(h, teacher, plainUp.jobId)).replaces).toBeNull()
+    expect((await call(h, `/api/admin/uploads/${plainUp.uploadId}/cancel`, { cookie: teacher, body: {} })).status).toBe(200)
+    setJobColumns(h, up.jobId, { status: 'rejected' })
+  })
+
+  it('answers 409 stale_base unless the replacement starts from the one that is live now (dry runs do not count)', async () => {
+    const slug = 'stale-base'
+    const first = await replaceUpload(h, teacher, slug, replaceStart(slug))
+    // one active job per lesson: another replacement, or a new lesson with the slug, waits
+    const busy = await call(h, '/api/admin/uploads', { cookie: teacher, body: replaceBody(slug, 70, replaceStart(slug)) })
+    expect(busy.status).toBe(409)
+    expect(await busy.json()).toEqual({ error: 'job_exists' })
+    expect((await call(h, '/api/admin/uploads', { cookie: teacher, body: uploadBody(slug, 70) })).status).toBe(409)
+
+    setJobColumns(h, first.jobId, { status: 'published', step: 'published', result_json: JSON.stringify({ dryRun: false }) })
+    // the dashboard's bundle still plays the lesson file's own video: stale
+    const stale = await call(h, '/api/admin/uploads', { cookie: teacher, body: replaceBody(slug, 70, replaceStart(slug)) })
+    expect(stale.status).toBe(409)
+    expect(await stale.json()).toEqual({ error: 'stale_base' })
+    const wrong = replaceStart(slug, {}, { overrideJobId: randomUUID() })
+    expect((await call(h, '/api/admin/uploads', { cookie: teacher, body: replaceBody(slug, 70, wrong) })).status).toBe(409)
+
+    // from the live one it goes ahead; a dry run of it, published, doesn't make it live
+    const second = await replaceUpload(h, teacher, slug, replaceStart(slug, {}, { overrideJobId: first.jobId }))
+    expect(second.mediaId).not.toBe(first.mediaId)
+    setJobColumns(h, second.jobId, { status: 'published', step: 'dry-run', result_json: JSON.stringify({ dryRun: true }) })
+    const third = await replaceUpload(h, teacher, slug, replaceStart(slug, {}, { overrideJobId: first.jobId }))
+    setJobColumns(h, third.jobId, { status: 'published', step: 'published', result_json: JSON.stringify({ dryRun: false }) })
+    expect((await call(h, '/api/admin/uploads', { cookie: teacher, body: replaceBody(slug, 70, replaceStart(slug, {}, { overrideJobId: first.jobId })) })).status).toBe(409)
+    // its commit was reverted (docs/REUPLOAD.md): once rolled back, the first one counts as live again
+    const db = openDb(h.dbPath)
+    try {
+      expect(rollBackReplacement(db, third.jobId, Date.now())).toBe('rolled_back')
+      expect(rollBackReplacement(db, third.jobId, Date.now())).toBe('not_published')
+      expect(rollBackReplacement(db, randomUUID(), Date.now())).toBe('not_a_replacement')
+      expect(rollBackReplacement(db, 'nope', Date.now())).toBe('not_a_replacement')
+    } finally {
+      db.close()
+    }
+    const rolled = await getJob(h, teacher, third.jobId)
+    expect(rolled).toMatchObject({ status: 'rejected', step: 'rolled-back', note: 'Rolled back: its commit was reverted.' })
+    const again = await replaceUpload(h, teacher, slug, replaceStart(slug, {}, { overrideJobId: first.jobId }))
+    setJobColumns(h, again.jobId, { status: 'rejected' })
+    // another lesson is not affected
+    const other = await replaceUpload(h, teacher, 'stale-base-other', replaceStart('stale-base-other'))
+    setJobColumns(h, other.jobId, { status: 'rejected' })
+  })
+
+  it('counts a replacement that failed after its push as live: stale_base, reject and rollback follow it', async () => {
+    const slug = 'pushed-then-failed'
+    const from = (overrideJobId: string) =>
+      call(h, '/api/admin/uploads', { cookie: teacher, body: replaceBody(slug, 70, replaceStart(slug, {}, { overrideJobId })) })
+    const first = await replaceUpload(h, teacher, slug, replaceStart(slug))
+    setJobColumns(h, first.jobId, { status: 'published', step: 'published', result_json: JSON.stringify({ dryRun: false, commit: 'a1b2c3d' }) })
+    const second = await replaceUpload(h, teacher, slug, replaceStart(slug, {}, { overrideJobId: first.jobId }))
+    // the site build gave up after the push (worker.py later() at publish-site): its override is on GitHub
+    // main and goes out with the next site publish
+    setJobColumns(h, second.jobId, { status: 'failed', step: 'publish-site' })
+    expect(await (await from(first.jobId)).json()).toEqual({ error: 'stale_base' })
+    const reject = await call(h, `/api/admin/jobs/${second.jobId}/reject`, { cookie: owner, body: {} })
+    expect(reject.status).toBe(409)
+    expect(await reject.json()).toEqual({ error: 'already_live' })
+    expect((await getJob(h, owner, second.jobId)).status).toBe('failed')
+
+    // a failure before the push (a site check) is not live, and can be rejected
+    const third = await replaceUpload(h, teacher, slug, replaceStart(slug, {}, { overrideJobId: second.jobId }))
+    setJobColumns(h, third.jobId, { status: 'failed', step: 'check-vitest' })
+    expect((await call(h, `/api/admin/jobs/${third.jobId}/reject`, { cookie: owner, body: {} })).status).toBe(200)
+    // a failure at any later step, once the `pushed` step posted the commit, is live
+    const fourth = await replaceUpload(h, teacher, slug, replaceStart(slug, {}, { overrideJobId: second.jobId }))
+    const pushed = { stage: 'publishing', dryRun: false, pushed: true, commit: 'e4f5a6b' }
+    setJobColumns(h, fourth.jobId, { status: 'failed', step: 'published', result_json: JSON.stringify(pushed) })
+    expect(await (await from(second.jobId)).json()).toEqual({ error: 'stale_base' })
+    // an edit of the older failed job afterwards (failed jobs stay editable) doesn't make it the live one
+    expect((await putExtras(second.jobId, { chapters: [], callouts: [] })).status).toBe(200)
+    expect(await (await from(second.jobId)).json()).toEqual({ error: 'stale_base' })
+
+    const db = openDb(h.dbPath)
+    try {
+      expect(db.latestPublishedReplacement(`mcv4u.u2.${slug}`)?.id).toBe(fourth.jobId)
+      // its commit reverted: the rollback takes a job that failed after its push, not one that never got there
+      expect(rollBackReplacement(db, third.jobId, Date.now())).toBe('not_published')
+      expect(rollBackReplacement(db, fourth.jobId, Date.now())).toBe('rolled_back')
+      expect(db.latestPublishedReplacement(`mcv4u.u2.${slug}`)?.id).toBe(second.jobId)
+    } finally {
+      db.close()
+    }
+    const next = await replaceUpload(h, teacher, slug, replaceStart(slug, {}, { overrideJobId: second.jobId }))
+    setJobColumns(h, next.jobId, { status: 'rejected' })
+  })
+
+  it('leaves each replacement base out of the jobs list; the job itself keeps it', async () => {
+    const rep = await replaceUpload(h, teacher, 'list-shape', replaceStart('list-shape', { poster: 'keep' }))
+    const res = await call(h, '/api/admin/jobs', { cookie: owner })
+    const { jobs } = (await res.json()) as { jobs: JobJson[] }
+    const listed = jobs.find((j) => j.id === rep.jobId)
+    expect(listed?.replaces).toEqual({ lessonId: 'mcv4u.u2.list-shape', mode: 'final', captions: 'new', poster: 'keep', mediaId: rep.mediaId })
+    expect(listed?.extras).toEqual({ chapters: [], callouts: [], moments: [], posterT: null })
+    expect((await getJob(h, owner, rep.jobId)).replaces?.base).toEqual(replaceStart('list-shape').base)
+    setJobColumns(h, rep.jobId, { status: 'rejected' })
+  })
+
+  it('takes title callouts, moments and posterT for a replacement only; two-paragraph callouts for every job', async () => {
+    const rep = await replaceUpload(h, teacher, 'extras-replace', replaceStart('extras-replace'))
+    const fresh = await uploadAll(h, teacher, 'extras-new', fakeVideo(70))
+    const twoParagraphs = "Product rule: $(fg)' = f'g + fg'$\n\nQuotient rule: the same, with a minus"
+    const body = {
+      chapters: [{ t: 0, title: 'Intro' }],
+      callouts: [
+        { t: 23.4, until: 30.6, kind: 'key-step', text: `${twoParagraphs}  \r\n\r\n\r\n` },
+        { t: 0.3, until: 7.7, kind: 'title', text: 'Derivatives Using the Quotient Rule' },
+      ],
+      moments: [
+        [30.9, null],
+        [7.8, 9.8],
+      ],
+      posterT: 42.5,
+    }
+    const res = await putExtras(rep.jobId, body)
+    expect(res.status).toBe(200)
+    const { job } = (await res.json()) as { job: JobJson }
+    expect(job.extras).toEqual({
+      chapters: [{ t: 0, title: 'Intro' }],
+      callouts: [
+        { t: 0.3, until: 7.7, kind: 'title', text: 'Derivatives Using the Quotient Rule' },
+        { t: 23.4, until: 30.6, kind: 'key-step', text: twoParagraphs },
+      ],
+      moments: [
+        [7.8, 9.8],
+        [30.9, null],
+      ],
+      posterT: 42.5,
+    })
+    expect(job.log?.at(-1)).toMatch(/new times saved \(1 chapters, 2 callouts, 2 moments\)$/)
+    const badForReplace: unknown[] = [
+      { moments: [[7.8, 1], [7.8, 2]] },
+      { moments: [[7.8]] },
+      { moments: [['7.8', 1]] },
+      { moments: [[-1, 1]] },
+      { moments: Array.from({ length: 601 }, (_, i) => [i, i]) },
+      { posterT: -1 },
+      { posterT: '5' },
+      { callouts: [{ t: 1, until: 2, kind: 'key-step', text: 'one\n\ntwo\n\nthree' }] },
+    ]
+    for (const b of badForReplace) {
+      const r = await putExtras(rep.jobId, b)
+      expect(r.status, JSON.stringify(b).slice(0, 80)).toBe(400)
+      expect(await r.json()).toEqual({ error: 'invalid_extras' })
+    }
+    expect((await putExtras(rep.jobId, { moments: Array.from({ length: 600 }, (_, i) => [i, i]) })).status).toBe(200)
+
+    // a new lesson: two paragraphs yes, the rest no (generated lessons keep to correction and key-step)
+    const two = await putExtras(fresh.jobId, { callouts: [{ t: 1, until: 5, kind: 'correction', text: twoParagraphs }], moments: [], posterT: null })
+    expect(two.status).toBe(200)
+    const saved = ((await two.json()) as { job: JobJson }).job.extras
+    expect(saved).toEqual({ chapters: [], callouts: [{ t: 1, until: 5, kind: 'correction', text: twoParagraphs }] })
+    for (const b of [{ callouts: [{ t: 0.3, until: 7.7, kind: 'title', text: 'x' }] }, { moments: [[7.8, 9.8]] }, { posterT: 4 }, { moments: 'none' }]) {
+      const r = await putExtras(fresh.jobId, b)
+      expect(r.status, JSON.stringify(b)).toBe(400)
+      expect(await r.json()).toEqual({ error: 'invalid_extras' })
+    }
+    expect(cleanCalloutText('a\tb  \n\n\n\nc')).toBe('a b\n\nc')
+    expect(cleanCalloutText('one\n\ntwo\n\nthree')).toBeUndefined()
+    expect(cleanExtras({ moments: [[1, 2]] })).toBeUndefined()
+    expect(cleanExtras({ moments: [[2, null], [1, 2]] }, { replace: true })?.moments).toEqual([[1, 2], [2, null]])
+    expect(cleanMoments([[1, 2], [1, 3]])).toBeUndefined()
+    setJobColumns(h, rep.jobId, { status: 'rejected' })
+    setJobColumns(h, fresh.jobId, { status: 'rejected' })
+  })
+
+  it('refuses to approve a replacement until every notes and Rewatch moment has a new time (409 retime_incomplete)', async () => {
+    const rep = await replaceUpload(h, teacher, 'retime-gate', replaceStart('retime-gate'))
+    setJobColumns(h, rep.jobId, { status: 'ready_for_review' })
+    const approve = () => call(h, `/api/admin/jobs/${rep.jobId}/approve`, { cookie: owner, body: {} })
+    const expectIncomplete = async () => {
+      const res = await approve()
+      expect(res.status).toBe(409)
+      expect(await res.json()).toEqual({ error: 'retime_incomplete' })
+      expect((await getJob(h, owner, rep.jobId)).status).toBe('ready_for_review')
+    }
+    await expectIncomplete()
+    const chapters = [
+      { t: 0, title: 'Intro' },
+      { t: 9.8, title: 'Example' },
+    ]
+    // the notes example has its time; the Rewatch moment doesn't (chapter and callout moments aren't needed)
+    expect((await putExtras(rep.jobId, { chapters, moments: [[7.8, 9.8]] })).status).toBe(200)
+    await expectIncomplete()
+    // a key within 0.05 s counts, and "not in the new video" (null) is an answer
+    expect((await putExtras(rep.jobId, { chapters: [chapters[0]], moments: [[7.8, 9.8], [30.93, null]] })).status).toBe(200)
+    await expectIncomplete() // the notes follow the chapters: their count must stay
+    expect((await putExtras(rep.jobId, { chapters: [chapters[0], { t: 9.8, title: 'Example 1' }], moments: [[7.8, 9.8], [30.93, null]] })).status).toBe(200)
+    await expectIncomplete() // and their titles
+    expect((await putExtras(rep.jobId, { chapters, moments: [[7.8, 9.8], [30.93, null]] })).status).toBe(200)
+    const ok = await approve()
+    expect(ok.status).toBe(200)
+    expect(((await ok.json()) as { job: JobJson }).job.status).toBe('approved')
+
+    // unlocked chapters may change freely; a job not in review is invalid_state first
+    const free = await replaceUpload(h, teacher, 'retime-free', replaceStart('retime-free', {}, { chaptersLocked: false, moments: [] }))
+    const early = await call(h, `/api/admin/jobs/${free.jobId}/approve`, { cookie: owner, body: {} })
+    expect(early.status).toBe(409)
+    expect(await early.json()).toEqual({ error: 'invalid_state' })
+    setJobColumns(h, free.jobId, { status: 'ready_for_review' })
+    expect((await call(h, `/api/admin/jobs/${free.jobId}/approve`, { cookie: owner, body: {} })).status).toBe(200)
+    // a new lesson's job has no such gate
+    const plain = await uploadAll(h, teacher, 'retime-plain', fakeVideo(70))
+    setJobColumns(h, plain.jobId, { status: 'ready_for_review' })
+    expect((await call(h, `/api/admin/jobs/${plain.jobId}/approve`, { cookie: owner, body: {} })).status).toBe(200)
+  })
+
+  it('refuses to approve a replacement whose times fall outside the videos (409 retime_incomplete)', async () => {
+    const ready = async (slug: string, over: Record<string, unknown> = {}) => {
+      const rep = await replaceUpload(h, teacher, slug, replaceStart(slug, over, { chaptersLocked: false }))
+      // the worker's processing result: the new video is 120.4 s long (rounded to 0.1 s)
+      setJobColumns(h, rep.jobId, { status: 'ready_for_review', result_json: JSON.stringify({ stage: 'processing', durationSec: 120.4 }) })
+      return rep
+    }
+    const approve = (id: string) => call(h, `/api/admin/jobs/${id}/approve`, { cookie: owner, body: {} })
+    const good = {
+      chapters: [
+        { t: 0, title: 'Intro' },
+        { t: 9.8, title: 'Example' },
+      ],
+      callouts: [{ t: 0.3, until: 7.7, kind: 'title', text: 'The Quotient Rule' }],
+      moments: [
+        [7.8, 9.8],
+        [30.9, 33],
+      ],
+      posterT: 60,
+    }
+    const rep = await ready('retime-bounds')
+    // make_video_override.py takes times up to 1 s past the end (onto the end): 121.35 s here, at the least
+    const outside: [string, Record<string, unknown>][] = [
+      ['a new time past the end', { moments: [[7.8, 9.8], [30.9, 121.4]] }],
+      ['a chapter past the end', { chapters: [...good.chapters, { t: 121.4, title: 'Late' }] }],
+      ['a callout past the end', { callouts: [{ t: 121.36, until: 125, kind: 'key-step', text: 'Late' }] }],
+      ['a poster frame past the end', { posterT: 120.5 }],
+      ["a moment past the end of the lesson file's video", { moments: [[7.8, 9.8], [30.9, 33], [189, 100]] }],
+    ]
+    for (const [what, over] of outside) {
+      expect((await putExtras(rep.jobId, { ...good, ...over })).status, what).toBe(200)
+      const res = await approve(rep.jobId)
+      expect(res.status, what).toBe(409)
+      expect(await res.json(), what).toEqual({ error: 'retime_incomplete' })
+    }
+    const edge = { ...good, chapters: [...good.chapters, { t: 121.3, title: 'Last' }], moments: [[7.8, 9.8], [30.9, 121.3]], posterT: 120.4 }
+    expect((await putExtras(rep.jobId, edge)).status).toBe(200)
+    expect((await approve(rep.jobId)).status).toBe(200)
+
+    // a job that keeps the current poster doesn't use posterT
+    const keep = await ready('retime-bounds-keep', { poster: 'keep' })
+    expect((await putExtras(keep.jobId, { ...good, posterT: 500 })).status).toBe(200)
+    expect((await approve(keep.jobId)).status).toBe(200)
+  })
+
+  it('serves the proposed new times at /jobs/:id/retime', async () => {
+    const rep = await replaceUpload(h, teacher, 'retime-file', replaceStart('retime-file'))
+    const missing = await call(h, `/api/admin/jobs/${rep.jobId}/retime`, { cookie: owner })
+    expect(missing.status).toBe(404)
+    await missing.arrayBuffer()
+    const dir = join(h.uploadDir, 'outputs', rep.jobId)
+    mkdirSync(dir, { recursive: true })
+    const retime = { version: 1, liveDurationSec: 188.9, newDurationSec: 192.4, coverage: 0.91, sameTiming: false, moments: [] }
+    writeFileSync(join(dir, 'retime.json'), JSON.stringify(retime))
+    const res = await call(h, `/api/admin/jobs/${rep.jobId}/retime`, { cookie: owner })
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('application/json; charset=utf-8')
+    expect(res.headers.get('cache-control')).toBe('no-store')
+    expect(await res.json()).toEqual(retime)
+    expect((await call(h, `/api/admin/jobs/${rep.jobId}/retime`)).status).toBe(401)
+    expect((await call(h, `/api/admin/jobs/${rep.jobId}/retime`, { cookie: student })).status).toBe(403)
+    expect((await getJob(h, owner, rep.jobId)).outputs).toEqual(['retime.json'])
+    setJobColumns(h, rep.jobId, { status: 'rejected' })
+  })
+
+  it('hands the worker the replaces block and the replacement extras with the job', async () => {
+    const c = await start({}, { accounts: ['teacher'] })
+    try {
+      const cookie = cookieOf(c, 'teacher')
+      const rep = await replaceUpload(c, cookie, 'claimed', replaceStart('claimed', { mode: 'raw', captions: 'keep' }))
+      const extras = { chapters: [], callouts: [], moments: [[7.8, 8]], posterT: 3 }
+      expect((await call(c, `/api/admin/jobs/${rep.jobId}/extras`, { method: 'PUT', cookie, body: extras })).status).toBe(200)
+      const res = await call(c, '/api/worker/claim', { body: {}, headers: { Authorization: `Bearer ${WORKER_TOKEN}` } })
+      expect(res.status).toBe(200)
+      const claimed = (await res.json()) as JobJson
+      expect(claimed).toMatchObject({ id: rep.jobId, status: 'processing', slug: 'claimed', lessonId: 'mcv4u.u2.claimed' })
+      expect(claimed.replaces).toEqual({ ...replaceStart('claimed', { mode: 'raw', captions: 'keep' }), mediaId: rep.mediaId })
+      expect(claimed.extras).toEqual(extras)
+    } finally {
+      await stop(c)
+    }
   })
 })
 

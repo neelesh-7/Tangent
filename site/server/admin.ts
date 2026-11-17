@@ -25,6 +25,15 @@
  * PUT /uploads/:id/chunks/:n streams one chunk (exactly chunkSize bytes except the last) into
  * its place in UPLOAD_DIR/raw/<uuid><ext>; POST /uploads/:id/complete checks every chunk is in
  * and the size matches, hashes the file as a stream and queues the job.
+ *
+ * Replacing a live lesson's video (docs/REUPLOAD.md): POST /uploads with a `replaces` block makes a
+ * replacement job (job_replacements), refused with 409 stale_base unless it starts from the
+ * replacement that is live now; PUT /jobs/:id/extras then also takes `moments`, `posterT` and title
+ * callouts; GET /jobs/:id/retime serves the worker's proposed new times; approve answers 409
+ * retime_incomplete until every notes and Rewatch moment has a new time and every time fits the new
+ * video (retimeGaps); and reject answers 409 already_live for a replacement that failed after its
+ * commit reached GitHub main (db.ts replacementWentLive). The jobs list leaves out each replacement's
+ * `replaces.base`; GET /jobs/:id has it.
  */
 import express from 'express'
 import type { Request, RequestHandler, Response, Router } from 'express'
@@ -32,7 +41,7 @@ import { randomUUID } from 'node:crypto'
 import { open, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Auth } from './auth.ts'
-import type { Db, JobStatus, LessonJobRecord } from './db.ts'
+import { replacementWentLive, type Db, type JobStatus, type LessonJobRecord } from './db.ts'
 import { sendError } from './http.ts'
 import type { MountAdmin } from './statsTypes.ts'
 import {
@@ -52,12 +61,20 @@ import {
   isClientAbort,
   isOctetStream,
   jobOutputsDir,
+  parseExtras,
+  parseReplaceBase,
   rawFilePath,
+  replacementMediaId,
   sha256File,
   toJobJson,
   writeRequestBody,
   type AnswerPair,
+  type CalloutKind,
+  type JobCallout,
   type JobExtras,
+  type ReplaceBaseJson,
+  type ReplaceMomentJson,
+  type ReplaceMomentKind,
   type StatfsFn,
 } from './uploads.ts'
 
@@ -67,6 +84,32 @@ export const CHAPTERS_MAX = 50
 export const CALLOUTS_MAX = 50
 export const CHAPTER_TITLE_MAX = 120
 export const CALLOUT_TEXT_MAX = 300
+/** A callout is one or two paragraphs. */
+export const CALLOUT_PARAGRAPHS_MAX = 2
+/** Moments a replacement may re-time (the base's and the extras'). */
+export const MOMENTS_MAX = 600
+/** A replacement's stored ReplaceBase. */
+export const REPLACE_BASE_MAX_BYTES = 128 * 1024
+/** POST /uploads with a `replaces` block (up to 600 moments). */
+const UPLOAD_JSON_LIMIT = '160kb'
+/** 'mcv4u.u2.power-rule': the unit id (UNIT_ID_RE) and a slug. */
+export const LESSON_ID_RE = /^[a-z][a-z0-9]{0,15}\.u[1-9][0-9]?(?:-[0-9]+)?\.[a-z0-9]+(?:-[a-z0-9]+)*$/
+export const LESSON_ID_MAX = 100
+/** e.g. `notes:qr-ex-example` or `rewatch:30.9` */
+const MOMENT_KEY_RE = /^[A-Za-z0-9_.:-]{1,120}$/
+const MOMENT_LABEL_MAX = 300
+const MEDIA_PATH_MAX = 300
+/** A lesson file's 720p video: on the site (/media/videos/...) or on the media host (https://.../videos/...). */
+const VIDEO_PATH_RE = /^(?:\/media\/videos\/|https:\/\/[a-z0-9.-]+\/videos\/)[A-Za-z0-9][A-Za-z0-9._-]*\.mp4$/
+const POSTER_PATH_RE = /^\/media\/posters\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:jpg|jpeg|png|webp)$/
+/** The worker reads these captions from the repo (site/<path>), so only this shape. */
+const CAPTIONS_PATH_RE = /^\/media\/captions\/[A-Za-z0-9][A-Za-z0-9._-]*\.vtt$/
+/** A base second this close to a moment's key takes that moment (src/content/videoOverride.ts MOMENT_MATCH_SEC). */
+const MOMENT_MATCH_SEC = 0.05
+/** Times up to this far past the new video's end move onto its end (make_lesson.py END_SLACK). */
+const END_SLACK_SEC = 1
+/** The worker's result rounds the new video's length to 0.1 s (worker.py, `durationSec`). */
+const DURATION_ROUNDING_SEC = 0.05
 export const TITLE_MAX = 120
 export const SUMMARY_MAX = 500
 export const NOTE_MAX = 1000
@@ -136,6 +179,24 @@ export function adminListWarnings(db: Db, listedAt: ReadonlyMap<string, number>)
 export function relistAdminName(db: Db, name: string): 'relisted' | 'not_listed' | 'no_account' {
   if (!db.findUserByUsername(name)) return 'no_account'
   return db.forgetAdminName(name) ? 'relisted' : 'not_listed'
+}
+
+/**
+ * After a replacement's commit was reverted (docs/REUPLOAD.md, "Rolling back"): a job that went live
+ * (replacementWentLive: published, or failed after its push) goes to rejected, so the server no longer
+ * counts its video as the one that plays, and the next replacement of the lesson starts from the one
+ * before (or the lesson file's own video). A dry run, or a job that never reached GitHub, is
+ * 'not_published'.
+ */
+export function rollBackReplacement(db: Db, jobId: string, now: number): 'rolled_back' | 'not_a_replacement' | 'not_published' {
+  if (!UUID_RE.test(jobId) || !db.findReplacement(jobId)) return 'not_a_replacement'
+  const job = db.findJob(jobId)
+  if (!job || !replacementWentLive(job)) return 'not_published'
+  const updated = db.updateJob(jobId, { status: 'rejected', step: 'rolled-back', note: 'Rolled back: its commit was reverted.' }, now, {
+    expectStatus: [job.status],
+    log: ['rolled back: its commit was reverted, so the lesson plays the video it had before'],
+  })
+  return updated ? 'rolled_back' : 'not_published'
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -209,30 +270,246 @@ export function cleanAnswers(body: unknown): AnswerPair[] | undefined {
 
 const isSeconds = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= VIDEO_SECONDS_MAX
 
-/** Chapters and callouts in final-video seconds, sorted by time; undefined when anything is malformed. */
-export function cleanExtras(body: unknown): JobExtras | undefined {
-  if (!isRecord(body)) return undefined
-  const chapters = body.chapters ?? []
-  const callouts = body.callouts ?? []
-  if (!Array.isArray(chapters) || !Array.isArray(callouts)) return undefined
-  if (chapters.length > CHAPTERS_MAX || callouts.length > CALLOUTS_MAX) return undefined
-  const out: JobExtras = { chapters: [], callouts: [] }
-  for (const c of chapters) {
+/**
+ * Callout text: one or two paragraphs (a blank line between them, as the hand-built lessons write
+ * them), at most 300 characters. Tabs become spaces, line ends are trimmed and longer runs of blank
+ * lines become one. Undefined when empty, too long or more than two paragraphs.
+ */
+export function cleanCalloutText(raw: unknown): string | undefined {
+  const text = cleanText(raw, CALLOUT_TEXT_MAX, { multiline: true })
+  if (!text) return undefined
+  const tidy = text
+    .replace(/\t/g, ' ')
+    .split('\n')
+    .map((line) => line.trimEnd())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+  return tidy.split('\n\n').length > CALLOUT_PARAGRAPHS_MAX ? undefined : tidy
+}
+
+/** One callout {t, until, kind, text} of one of `kinds`, or undefined when malformed. */
+function cleanCallout(c: unknown, kinds: readonly CalloutKind[]): JobCallout | undefined {
+  if (!isRecord(c) || !isSeconds(c.t) || !isSeconds(c.until) || c.until <= c.t) return undefined
+  if (!kinds.includes(c.kind as CalloutKind)) return undefined
+  const text = cleanCalloutText(c.text)
+  if (!text) return undefined
+  return { t: c.t, until: c.until, kind: c.kind as CalloutKind, text }
+}
+
+function cleanChapters(raw: unknown): { t: number; title: string }[] | undefined {
+  if (!Array.isArray(raw) || raw.length > CHAPTERS_MAX) return undefined
+  const out: { t: number; title: string }[] = []
+  for (const c of raw) {
     if (!isRecord(c) || !isSeconds(c.t)) return undefined
     const title = cleanText(c.title, CHAPTER_TITLE_MAX)
     if (!title) return undefined
-    out.chapters.push({ t: c.t, title })
+    out.push({ t: c.t, title })
   }
+  return out
+}
+
+/**
+ * A replacement job's moments: [lesson-file seconds, new-video seconds or null (not in the new
+ * video)], at most 600, sorted by the first; undefined when malformed or a time is listed twice.
+ */
+export function cleanMoments(raw: unknown): [number, number | null][] | undefined {
+  if (!Array.isArray(raw) || raw.length > MOMENTS_MAX) return undefined
+  const out: [number, number | null][] = []
+  for (const m of raw) {
+    if (!Array.isArray(m) || m.length !== 2 || !isSeconds(m[0]) || !(m[1] === null || isSeconds(m[1]))) return undefined
+    out.push([m[0], m[1] as number | null])
+  }
+  out.sort((a, b) => a[0] - b[0])
+  for (let i = 1; i < out.length; i++) if (out[i][0] === out[i - 1][0]) return undefined
+  return out
+}
+
+const CALLOUT_KINDS_NEW: readonly CalloutKind[] = ['correction', 'key-step']
+const CALLOUT_KINDS_REPLACE: readonly CalloutKind[] = ['correction', 'key-step', 'title']
+
+/**
+ * Chapters and callouts in final-video seconds, sorted by time; undefined when anything is malformed.
+ * Callout text may have two paragraphs. A replacement job (`replace`) also takes `title` callouts,
+ * `moments` (cleanMoments) and `posterT` (seconds or null); a new lesson's job refuses those (an
+ * empty `moments` or a null `posterT` is ignored), so generated lessons keep to correction and key-step.
+ */
+export function cleanExtras(body: unknown, opts: { replace?: boolean } = {}): JobExtras | undefined {
+  if (!isRecord(body)) return undefined
+  const chapters = cleanChapters(body.chapters ?? [])
+  const callouts = body.callouts ?? []
+  if (!chapters || !Array.isArray(callouts) || callouts.length > CALLOUTS_MAX) return undefined
+  const kinds = opts.replace ? CALLOUT_KINDS_REPLACE : CALLOUT_KINDS_NEW
+  const out: JobExtras = { chapters, callouts: [] }
   for (const c of callouts) {
-    if (!isRecord(c) || !isSeconds(c.t) || !isSeconds(c.until) || c.until <= c.t) return undefined
-    if (c.kind !== 'correction' && c.kind !== 'key-step') return undefined
-    const text = cleanText(c.text, CALLOUT_TEXT_MAX)
-    if (!text) return undefined
-    out.callouts.push({ t: c.t, until: c.until, kind: c.kind, text })
+    const callout = cleanCallout(c, kinds)
+    if (!callout) return undefined
+    out.callouts.push(callout)
   }
   out.chapters.sort((a, b) => a.t - b.t)
   out.callouts.sort((a, b) => a.t - b.t)
+  const rawMoments = body.moments ?? []
+  const posterT = body.posterT ?? null
+  if (opts.replace) {
+    const moments = cleanMoments(rawMoments)
+    if (!moments || !(posterT === null || isSeconds(posterT))) return undefined
+    out.moments = moments
+    out.posterT = posterT
+  } else if (!Array.isArray(rawMoments) || rawMoments.length > 0 || posterT !== null) {
+    return undefined
+  }
   return out
+}
+
+// ---------------------------------------------------------------------------
+// Replacing a live lesson's video (POST /uploads `replaces`; src/admin/replaceTypes.ts)
+// ---------------------------------------------------------------------------
+
+const MOMENT_KINDS: readonly ReplaceMomentKind[] = ['chapter', 'notes', 'rewatch', 'callout']
+const isUuidOrNull = (v: unknown): v is string | null => v === null || (typeof v === 'string' && UUID_RE.test(v))
+const isLength = (v: unknown): v is number => isSeconds(v) && v > 0
+
+/** A path or URL from the dashboard's bundled course, checked against `re`; '' only when `optional`. */
+function mediaPath(raw: unknown, re: RegExp, optional = false): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  if (raw === '') return optional ? '' : undefined
+  return raw.length <= MEDIA_PATH_MAX && re.test(raw) ? raw : undefined
+}
+
+function cleanReplaceBase(raw: unknown): ReplaceBaseJson | undefined {
+  if (!isRecord(raw) || !isRecord(raw.live)) return undefined
+  const live = raw.live
+  if (!isUuidOrNull(raw.overrideJobId) || !isLength(raw.durationSec) || !isLength(live.durationSec)) return undefined
+  const srcSd = mediaPath(raw.srcSd, VIDEO_PATH_RE)
+  // what plays now: the lesson file's own video, or the live override's on the media host
+  const src = mediaPath(live.src, VIDEO_PATH_RE)
+  const poster = mediaPath(live.poster, POSTER_PATH_RE, true)
+  const captions = mediaPath(live.captions, CAPTIONS_PATH_RE, true)
+  if (srcSd === undefined || src === undefined || poster === undefined || captions === undefined) return undefined
+  if (!Array.isArray(live.callouts) || live.callouts.length > CALLOUTS_MAX) return undefined
+  const callouts: JobCallout[] = []
+  for (const c of live.callouts) {
+    const callout = cleanCallout(c, CALLOUT_KINDS_REPLACE)
+    if (!callout) return undefined
+    callouts.push(callout)
+  }
+  const chapters = cleanChapters(raw.chapters)
+  if (!chapters || typeof raw.chaptersLocked !== 'boolean') return undefined
+  if (!Array.isArray(raw.moments) || raw.moments.length > MOMENTS_MAX) return undefined
+  const moments: ReplaceMomentJson[] = []
+  const keys = new Set<string>()
+  for (const m of raw.moments) {
+    if (!isRecord(m) || !MOMENT_KINDS.includes(m.kind as ReplaceMomentKind)) return undefined
+    if (typeof m.key !== 'string' || !MOMENT_KEY_RE.test(m.key) || keys.has(m.key)) return undefined
+    const label = cleanText(m.label, MOMENT_LABEL_MAX)
+    if (label === undefined || !isSeconds(m.base) || !isSeconds(m.live)) return undefined
+    keys.add(m.key)
+    moments.push({ kind: m.kind as ReplaceMomentKind, key: m.key, label, base: m.base, live: m.live })
+  }
+  return {
+    overrideJobId: raw.overrideJobId,
+    durationSec: raw.durationSec,
+    srcSd,
+    live: { src, poster, captions, durationSec: live.durationSec, callouts },
+    chapters,
+    chaptersLocked: raw.chaptersLocked,
+    moments,
+  }
+}
+
+export interface CleanReplace {
+  lessonId: string
+  mode: 'final' | 'raw'
+  captions: 'new' | 'keep'
+  poster: 'new' | 'keep'
+  base: ReplaceBaseJson
+  /** `base` as stored (at most REPLACE_BASE_MAX_BYTES) */
+  baseJson: string
+}
+
+/**
+ * The `replaces` block of POST /uploads (replaceTypes.ts ReplaceStart), checked and normalised, or
+ * undefined (400 invalid_replaces). The upload's own unitId, slug, title and summary stay the
+ * lesson's current values; mode, captions and poster have no default.
+ */
+export function cleanReplace(raw: unknown): CleanReplace | undefined {
+  if (!isRecord(raw)) return undefined
+  const { lessonId, mode, captions, poster } = raw
+  if (typeof lessonId !== 'string' || lessonId.length > LESSON_ID_MAX || !LESSON_ID_RE.test(lessonId)) return undefined
+  if (mode !== 'final' && mode !== 'raw') return undefined
+  if (captions !== 'new' && captions !== 'keep') return undefined
+  if (poster !== 'new' && poster !== 'keep') return undefined
+  const base = cleanReplaceBase(raw.base)
+  if (!base) return undefined
+  const baseJson = JSON.stringify(base)
+  if (Buffer.byteLength(baseJson) > REPLACE_BASE_MAX_BYTES) return undefined
+  return { lessonId, mode, captions, poster, base, baseJson }
+}
+
+/**
+ * Why a replacement job can't be approved yet (empty: it can): every notes and Rewatch moment of the
+ * lesson needs a new time or "not in the new video" in `extras.moments` (matched by its lesson-file
+ * second, like mapVideoTime), and when the notes follow the chapters, the new video keeps their count
+ * and titles.
+ *
+ * With `newDurationSec` (the worker's processing result), every time must also fit the videos the way
+ * make_video_override.py checks them at publish, so a job it would refuse is caught here, while it can
+ * still be fixed: moment keys within the lesson file's video, new times, chapter starts and callout
+ * starts at most END_SLACK past the new video's end, and the poster frame (when the job makes a new
+ * poster) within it.
+ */
+export function retimeGaps(
+  base: ReplaceBaseJson,
+  extras: JobExtras,
+  opts: { newDurationSec?: number | null; poster?: 'new' | 'keep' } = {},
+): string[] {
+  const gaps: string[] = []
+  const moments = extras.moments ?? []
+  const keys = moments.map((m) => m[0])
+  const missing = (base.moments ?? []).filter(
+    (m) => (m.kind === 'notes' || m.kind === 'rewatch') && !keys.some((k) => Math.abs(k - m.base) <= MOMENT_MATCH_SEC + 1e-6),
+  )
+  if (missing.length > 0) gaps.push(`${missing.length} notes or Rewatch moment(s) have no new time`)
+  if (base.chaptersLocked) {
+    const want = (base.chapters ?? []).map((c) => c.title)
+    const got = extras.chapters.map((c) => c.title)
+    if (got.length !== want.length || want.some((title, i) => got[i] !== title)) {
+      gaps.push(`the notes follow the chapters, so the new video needs the same ${want.length} chapter titles`)
+    }
+  }
+  if (typeof base.durationSec === 'number') {
+    const outside = keys.filter((k) => k > base.durationSec + 1e-6).length
+    if (outside > 0) gaps.push(`${outside} moment(s) are past the end of the lesson file's ${base.durationSec} s video`)
+  }
+  const newDuration = opts.newDurationSec
+  if (typeof newDuration === 'number' && Number.isFinite(newDuration) && newDuration > 0) {
+    // the worker rounds the length to 0.1 s, so the real end may be up to 0.05 s earlier
+    const end = newDuration + END_SLACK_SEC - DURATION_ROUNDING_SEC
+    const late: [string, number][] = [
+      ['new moment time(s)', moments.filter(([, v]) => v !== null && v > end).length],
+      ['chapter start(s)', extras.chapters.filter((c) => c.t > end).length],
+      ['callout start(s)', extras.callouts.filter((c) => c.t >= end).length],
+    ]
+    for (const [what, n] of late) {
+      if (n > 0) gaps.push(`${n} ${what} past the end of the new ${newDuration} s video`)
+    }
+    const posterT = extras.posterT ?? null
+    if (opts.poster === 'new' && posterT !== null && posterT > newDuration) {
+      gaps.push(`the poster frame at ${posterT} s is past the end of the new ${newDuration} s video`)
+    }
+  }
+  return gaps
+}
+
+/** The new video's length in seconds from a job's processing result (worker.py), or null. */
+function processedDuration(job: LessonJobRecord): number | null {
+  if (job.resultJson === null) return null
+  try {
+    const result: unknown = JSON.parse(job.resultJson)
+    const d = isRecord(result) ? result.durationSec : undefined
+    return typeof d === 'number' && Number.isFinite(d) && d > 0 ? d : null
+  } catch {
+    return null
+  }
 }
 
 function param(req: Request, name: string): string {
@@ -276,6 +553,7 @@ export function createAdminRouter(opts: AdminOptions): Router {
   opts.mount?.(router, { listedAt })
 
   const smallJson = express.json({ limit: '16kb' })
+  const uploadJson = express.json({ limit: UPLOAD_JSON_LIMIT })
   const editJson = express.json({ limit: '256kb' })
 
   function findJob(req: Request, res: Response): LessonJobRecord | undefined {
@@ -290,7 +568,13 @@ export function createAdminRouter(opts: AdminOptions): Router {
     res.json({ username: user?.username ?? '', admin: true })
   })
 
-  router.post('/uploads', smallJson, async (req, res) => {
+  /**
+   * A new lesson's recording, or (with `replaces`) a new video for a live lesson. A replacement
+   * keeps the lesson's unitId, slug, title and summary in the usual fields, gets the media id
+   * <slug>-<first 8 of the job id>, and is refused with 409 stale_base unless it starts from the
+   * replacement that is live now (`base.overrideJobId`, null for the lesson's own video).
+   */
+  router.post('/uploads', uploadJson, async (req, res) => {
     const body: unknown = req.body
     if (!isRecord(body)) return sendError(res, 400, 'invalid_body')
     const filename = cleanFilename(body.filename)
@@ -312,12 +596,19 @@ export function createAdminRouter(opts: AdminOptions): Router {
     // make_lesson.py needs a summary for the lesson card, so an empty one is refused here
     const summary = cleanText(body.summary ?? '', SUMMARY_MAX)
     if (!summary) return sendError(res, 400, 'invalid_summary')
+    const replace = body.replaces === undefined || body.replaces === null ? undefined : cleanReplace(body.replaces)
+    if (replace === undefined && body.replaces !== undefined && body.replaces !== null) return sendError(res, 400, 'invalid_replaces')
 
     await ensureUploadDirs(uploadDir)
     const free = await freeBytes(statfs, uploadDir)
 
     // From here to createUploadJob nothing awaits, so two requests can't both take the last slot.
+    // One active job per slug, a new lesson's or a replacement's.
     if (db.findActiveJobBySlug(slug)) return sendError(res, 409, 'job_exists')
+    // the dashboard's bundled course must know the replacement that is live now (else redeploy it first)
+    if (replace && (db.latestPublishedReplacement(replace.lessonId)?.id ?? null) !== replace.base.overrideJobId) {
+      return sendError(res, 409, 'stale_base')
+    }
     const uploading = db.listUploadsByStatus('uploading')
     if (uploading.length >= MAX_CONCURRENT_UPLOADS) return sendError(res, 409, 'too_many_uploads')
     // space the other unfinished uploads will still take
@@ -326,12 +617,16 @@ export function createAdminRouter(opts: AdminOptions): Router {
 
     const uploadId = randomUUID()
     const jobId = randomUUID()
+    const mediaId = replace ? replacementMediaId(slug, jobId) : undefined
     const user = auth.currentUser(req)
     const t = now()
     db.createUploadJob(
       { id: uploadId, filename, ext, size, chunkSize: uploadChunkBytes, chunks, createdBy: user?.id ?? null },
-      { id: jobId, unitId, slug, title, summary, lessonId: `${unitId}.${slug}`, createdBy: user?.id ?? null },
+      { id: jobId, unitId, slug, title, summary, lessonId: replace ? replace.lessonId : `${unitId}.${slug}`, createdBy: user?.id ?? null },
       t,
+      replace && mediaId
+        ? { mediaId, mode: replace.mode, captions: replace.captions, poster: replace.poster, baseJson: replace.baseJson }
+        : undefined,
     )
     try {
       // the on-disk name is the upload's UUID; chunks are written into it in place
@@ -341,8 +636,8 @@ export function createAdminRouter(opts: AdminOptions): Router {
       db.updateJob(jobId, { status: 'failed', step: 'upload_failed' }, t, { log: ['the server could not create the upload file'] })
       throw err
     }
-    logInfo(`[tangent] job ${jobId}: upload started`)
-    res.status(201).json({ uploadId, jobId, chunkSize: uploadChunkBytes, chunks })
+    logInfo(`[tangent] job ${jobId}: upload started${replace ? ' (a replacement video)' : ''}`)
+    res.status(201).json({ uploadId, jobId, chunkSize: uploadChunkBytes, chunks, ...(mediaId ? { mediaId } : {}) })
   })
 
   router.put('/uploads/:id/chunks/:n', async (req, res) => {
@@ -480,9 +775,10 @@ export function createAdminRouter(opts: AdminOptions): Router {
     res.json({ ok: true })
   })
 
+  // the list leaves out each replacement's stored base (up to 128 KB a job; the dashboard polls this)
   router.get('/jobs', async (_req, res) => {
     const jobs = db.listJobs(JOBS_LIST_MAX)
-    res.json({ jobs: await Promise.all(jobs.map((job) => toJobJson(db, uploadDir, job))) })
+    res.json({ jobs: await Promise.all(jobs.map((job) => toJobJson(db, uploadDir, job, { base: false }))) })
   })
 
   router.get('/jobs/:id', async (req, res) => {
@@ -491,16 +787,14 @@ export function createAdminRouter(opts: AdminOptions): Router {
     res.json(await toJobJson(db, uploadDir, job, { log: true }))
   })
 
-  /** Applies an edit if the job is in one of `allowed`; answers 404 / 409 otherwise. */
+  /** Applies an edit if `job` is in one of `allowed`; answers 409 otherwise. */
   async function editJob(
-    req: Request,
     res: Response,
+    job: LessonJobRecord,
     allowed: readonly JobStatus[],
     patch: Parameters<Db['updateJob']>[1],
     log: string,
   ): Promise<void> {
-    const job = findJob(req, res)
-    if (!job) return
     const updated = db.updateJob(job.id, patch, now(), { expectStatus: allowed, log: [log] })
     if (!updated) return sendError(res, 409, 'invalid_state')
     res.json({ ok: true, job: await toJobJson(db, uploadDir, updated, { log: true }) })
@@ -509,18 +803,26 @@ export function createAdminRouter(opts: AdminOptions): Router {
   router.put('/jobs/:id/answers', editJson, async (req, res) => {
     const pairs = cleanAnswers(req.body)
     if (!pairs) return sendError(res, 400, 'invalid_answers')
-    await editJob(req, res, EDITABLE_STATUSES, { answersJson: JSON.stringify(pairs) }, `board examples saved (${pairs.length})`)
+    const job = findJob(req, res)
+    if (!job) return
+    await editJob(res, job, EDITABLE_STATUSES, { answersJson: JSON.stringify(pairs) }, `board examples saved (${pairs.length})`)
   })
 
   router.put('/jobs/:id/extras', editJson, async (req, res) => {
-    const extras = cleanExtras(req.body)
+    const job = findJob(req, res)
+    if (!job) return
+    const replace = db.findReplacement(job.id) !== undefined
+    const extras = cleanExtras(req.body, { replace })
     if (!extras) return sendError(res, 400, 'invalid_extras')
+    const what = `${extras.chapters.length} chapters, ${extras.callouts.length} callouts`
     await editJob(
-      req,
       res,
+      job,
       EDITABLE_STATUSES,
       { extrasJson: JSON.stringify(extras) },
-      `chapters and callouts saved (${extras.chapters.length} chapters, ${extras.callouts.length} callouts)`,
+      replace
+        ? `new times saved (${what}, ${extras.moments?.length ?? 0} moments)`
+        : `chapters and callouts saved (${what})`,
     )
   })
 
@@ -528,6 +830,8 @@ export function createAdminRouter(opts: AdminOptions): Router {
     ['preview', 'preview.mp4', 'video/mp4'],
     ['captions', 'captions.vtt', 'text/vtt; charset=utf-8'],
     ['poster', 'poster.jpg', 'image/jpeg'],
+    // a replacement job's proposed new times (media/pipeline/retime.py)
+    ['retime', 'retime.json', 'application/json; charset=utf-8'],
   ]
   for (const [route, name, type] of files) {
     router.get(`/jobs/:id/${route}`, (req, res, next) => {
@@ -549,6 +853,19 @@ export function createAdminRouter(opts: AdminOptions): Router {
       if (!isRecord(body) || note === undefined) return sendError(res, 400, 'invalid_note')
       const job = findJob(req, res)
       if (!job) return
+      const replacement = from.includes(job.status) ? db.findReplacement(job.id) : undefined
+      // a replacement goes live only once everything on the site that points into the video has its new
+      // time, inside the new video
+      if (to === 'approved' && replacement) {
+        const gaps = retimeGaps(parseReplaceBase(replacement.baseJson), parseExtras(job.extrasJson, true), {
+          newDurationSec: processedDuration(job),
+          poster: replacement.poster,
+        })
+        if (gaps.length > 0) return sendError(res, 409, 'retime_incomplete')
+      }
+      // a replacement that failed after its push is on GitHub main and goes out with the next site
+      // publish: rejecting it would make the server forget the video that plays (docs/REUPLOAD.md)
+      if (to === 'rejected' && replacement && replacementWentLive(job)) return sendError(res, 409, 'already_live')
       const updated = db.updateJob(job.id, { status: to, step: to, note: note === '' ? undefined : note }, now(), {
         expectStatus: from,
         log: [to === 'approved' ? 'approved for publishing' : 'rejected'],

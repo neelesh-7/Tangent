@@ -63,6 +63,18 @@ main after a `git fetch`, so nothing else goes live with the lesson):
   publishing, "trying again") and the worker tries again every 5 min. After about an hour it gives up:
   an unpushed commit is taken off master again (the main tree put back) and the job fails. A commit
   GitHub main can't take (main moved on) is taken off master at once.
+
+A replacement job (its `replaces` is set: a new video for a live lesson, docs/REUPLOAD.md) goes the same
+way with these differences. Every output is named by its media id <slug>-<first 8 of the job id>, never
+by the slug. The check uses make_video_override.py's rules instead (the lesson file and the live
+override must be what the replacement started from). Mode `final` (a finished video, used as is) skips
+autocut and snap: its EDL is the whole upload as one segment. Mode `raw` runs autocut as usual. After the
+720p copy, retime.py compares the current captions with the new ones and proposes a new time for every
+moment of the lesson (retime.json, uploaded with the other outputs); with "keep the current captions",
+a new video more than 1 s longer or shorter than the current one fails the job. Publishing runs
+make_video_override.py instead of make_lesson.py (the poster is the frame at the admin's posterT when
+one was picked), checks that nothing in lessons/video-overrides/ is uncommitted either, commits "Replace
+the video of <lessonId> (admin job <id>)", and the server publishes the video as <mediaId>-720p.mp4.
 """
 
 from __future__ import annotations
@@ -71,6 +83,7 @@ import argparse
 import hashlib
 import http.client
 import json
+import math
 import os
 import re
 import shutil
@@ -93,13 +106,17 @@ PIPELINE = Path(__file__).resolve().parent
 if str(PIPELINE) not in sys.path:
     sys.path.insert(0, str(PIPELINE))
 import make_lesson  # noqa: E402
+import make_video_override  # noqa: E402
 
 ROOT = PIPELINE.parents[1]
 DEFAULT_API = 'https://api.stayonthetangent.ca'
 PUBLISH_MODES = ('dry-run', 'live')
 ENCODERS = ('h264_nvenc', 'libx264')
 RAW_EXTS = ('.mov', '.mp4', '.m4v')
-OUTPUT_NAMES = ('preview.mp4', 'poster.jpg', 'captions.vtt', 'report.json', 'render.json')
+OUTPUT_NAMES = ('preview.mp4', 'poster.jpg', 'captions.vtt', 'report.json', 'render.json', 'retime.json')
+# a replacement's current captions, read from the repo as site/<path>
+LIVE_CAPTIONS_RE = re.compile(r'/media/captions/[A-Za-z0-9][A-Za-z0-9._-]*\.vtt')
+CAPTIONS_KEEP_SEC = 1.0  # s the new video may differ from the current one when its captions are kept
 SHA_RE = re.compile(r'[0-9a-f]{64}')
 HEARTBEAT_EVERY = 300.0  # s; the server puts a job back after 30 min without one
 MAX_MESSAGE = 600
@@ -365,6 +382,19 @@ def trim_result(result: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+POSTER_END_MARGIN = 0.1  # s: ffmpeg finds no frame at (or just before) a video's very end
+
+
+def poster_time(t: float, render_json: Path) -> float:
+    """The second to take a replacement's poster frame at: the admin's posterT, kept inside the render
+    (the server allows up to the length rounded to 0.1 s, so it can be a little past the last frame)."""
+    try:
+        duration = float(json.loads(render_json.read_text(encoding='utf-8'))['duration'])
+    except (OSError, ValueError, KeyError, TypeError):
+        return max(0.0, t)  # make_video_override.py refuses a broken render map
+    return max(0.0, min(t, duration - POSTER_END_MARGIN))
+
+
 def check_job(job: Any, need_upload: bool) -> dict[str, Any]:
     """The fields the worker relies on, validated (they become file names and paths)."""
     if not isinstance(job, dict):
@@ -380,6 +410,10 @@ def check_job(job: Any, need_upload: bool) -> dict[str, Any]:
     if not isinstance(title, str) or not title.strip():
         raise WorkerError('the job has no title')
     out = {'id': job_id, 'slug': slug, 'unitId': unit_id, 'title': ' '.join(title.split())[:200]}
+    replaces = job.get('replaces')
+    out['replaces'] = None if replaces is None else check_replaces(replaces, job_id, slug)
+    # what the job's files are named by: the slug, or a replacement's media id
+    out['vid'] = out['replaces']['mediaId'] if out['replaces'] else slug
     if need_upload:
         up = job.get('upload') or {}
         ext = str(up.get('ext') or '').lower()
@@ -390,6 +424,40 @@ def check_job(job: Any, need_upload: bool) -> dict[str, Any]:
             raise WorkerError('the upload has no sha256 yet')
         out.update(ext=ext, sha256=sha, size=int(up.get('size') or 0))
     return out
+
+
+def check_replaces(r: Any, job_id: str, slug: str) -> dict[str, Any]:
+    """A replacement job's `replaces` (src/admin/replaceTypes.ts JobReplace), as far as the worker uses it."""
+    if not isinstance(r, dict):
+        raise WorkerError('the job replaces nothing readable')
+    lesson_id = r.get('lessonId')
+    if not isinstance(lesson_id, str) or not make_video_override.LESSON_RE.fullmatch(lesson_id):
+        raise WorkerError('the replaced lesson id is not valid')
+    media_id = r.get('mediaId')
+    if media_id != f'{slug}-{job_id[:8]}':
+        raise WorkerError(f'the media id must be {slug}-{job_id[:8]}')
+    choices = {'mode': ('final', 'raw'), 'captions': ('new', 'keep'), 'poster': ('new', 'keep')}
+    for key, options in choices.items():
+        if r.get(key) not in options:
+            raise WorkerError(f'the replacement {key} must be one of {", ".join(options)}')
+    base = r.get('base')
+    live = base.get('live') if isinstance(base, dict) else None
+    if not isinstance(live, dict):
+        raise WorkerError('the replacement has no base')
+    captions = live.get('captions') or ''
+    if not isinstance(captions, str) or (captions and not LIVE_CAPTIONS_RE.fullmatch(captions)):
+        raise WorkerError('the current captions path is not valid')
+    live_duration = as_float(live.get('durationSec'))
+    if live_duration <= 0:
+        raise WorkerError("the current video's length is missing")
+    moments = []
+    for m in base.get('moments') or []:
+        if not isinstance(m, dict) or not isinstance(m.get('key'), str) or isinstance(m.get('live'), bool) \
+                or not isinstance(m.get('live'), (int, float)):
+            raise WorkerError('a moment to re-time is malformed')
+        moments.append({'key': m['key'], 'live': float(m['live'])})
+    return {'lessonId': lesson_id, 'mediaId': media_id, 'mode': r['mode'], 'captions': r['captions'], 'poster': r['poster'],
+            'liveCaptions': captions, 'liveDurationSec': live_duration, 'moments': moments}
 
 
 def parse_porcelain(text: str) -> list[str]:
@@ -849,13 +917,15 @@ class Worker:
         (jd / 'job.json').write_text(json.dumps(job, indent=1), encoding='utf-8')
         (jd / 'answers.json').write_text(json.dumps({'answers': job.get('answers') or []}, indent=1), encoding='utf-8')
         slug = j['slug']
+        rep = j['replaces']  # a replacement of a live lesson's video, or None
+        vid = j['vid']  # what the outputs are named by: the slug, or the replacement's media id
         raw = self.uploads_dir / f"{j['id']}{j['ext']}"
-        edl = jd / 'edl' / f'{slug}.json'
+        edl = jd / 'edl' / f'{vid}.json'
         render_json = edl.with_suffix('.render.json')
         render_dir, web_dir = jd / 'render', jd / 'web'
-        video, poster, vtt = render_dir / f'{slug}.mp4', render_dir / f'{slug}.jpg', render_dir / f'{slug}.vtt'
-        web = web_dir / f'{slug}-720p.mp4'
-        report: dict[str, Any] = {'version': 1, 'jobId': j['id'], 'mediaId': slug}
+        video, poster, vtt = render_dir / f'{vid}.mp4', render_dir / f'{vid}.jpg', render_dir / f'{vid}.vtt'
+        web = web_dir / f'{vid}-720p.mp4'
+        report: dict[str, Any] = {'version': 1, 'jobId': j['id'], 'mediaId': vid}
 
         def beat(**fields: Any) -> None:
             self.post(j['id'], soft=True, status='processing', **fields)
@@ -872,10 +942,13 @@ class Worker:
                 beat(step=name, message=message)
 
             step[0] = hb.step = 'check'
-            problems = make_lesson.conflicts(self.repo, make_lesson.validate_job({**job, 'extras': {}}))
+            if rep:
+                problems = make_video_override.conflicts(self.repo, make_video_override.validate_job({**job, 'extras': {}}))
+            else:
+                problems = make_lesson.conflicts(self.repo, make_lesson.validate_job({**job, 'extras': {}}))
             if problems:
                 raise WorkerError('; '.join(problems))
-            go('check', f"{j['unitId']}.{slug} can be published")
+            go('check', f"the video of {rep['lessonId']} can be replaced" if rep else f"{j['unitId']}.{slug} can be published")
 
             # download (the server deletes its copy once it hears `downloaded` with the right sha256)
             step[0] = hb.step = 'download'
@@ -911,6 +984,9 @@ class Worker:
             duration = as_float(probe.get('format', {}).get('duration'))
             audio = [s for s in streams if s.get('codec_type') == 'audio']
             audio_len = (as_float(audio[0].get('duration')) or duration) if audio else duration
+            if rep and rep['mode'] == 'final' and rep['captions'] == 'keep':
+                # a finished video is rendered as it is, so a length far from the current one fails now, not after the render
+                self.keep_captions_check(rep, duration, slack=0.5)
             go('probed', f'video, {duration / 60:.1f} min')
 
             import prep  # noqa: PLC0415 - only for its clip id rule
@@ -945,15 +1021,23 @@ class Worker:
             step[0] = hb.step = 'autocut'
             if not (st.done('snapped') and edl.exists()):
                 edl.parent.mkdir(parents=True, exist_ok=True)
-                self.python('autocut.py', clip, '--id', slug, '--title', j['title'], '--out', str(edl),
-                            '--report', str(jd / 'autocut.json'), '--force')
-                st.forget('snapped', 'verified', 'rendered', 'verified-render', 'web720')
-                autocut = json.loads((jd / 'autocut.json').read_text(encoding='utf-8'))
-                go('autocut', autocut.get('summary', 'first-draft edit written'))
-                step[0] = hb.step = 'snap'
-                self.python('verify_cuts.py', str(edl), '--snap', '--json', str(jd / 'snap.json'))
-                snapped = json.loads((jd / 'snap.json').read_text(encoding='utf-8'))
-                go('snapped', f"{snapped.get('snapped', 0)} cut(s) moved into pauses", snapped)
+                if rep and rep['mode'] == 'final':
+                    # a finished (hand-spliced) video: one segment, the whole upload, no cuts to snap
+                    length = max([duration, audio_len, *(as_float(s.get('duration')) for s in streams)])
+                    self.final_edl(edl, jd / 'autocut.json', vid, j['title'], clip, length)
+                    st.forget('verified', 'rendered', 'verified-render', 'web720')
+                    go('snapped', 'a finished video, used as uploaded: no cuts',
+                       {'segments': 1, 'boundaries': 2, 'clipped': 0, 'snapped': 0})
+                else:
+                    self.python('autocut.py', clip, '--id', vid, '--title', j['title'], '--out', str(edl),
+                                '--report', str(jd / 'autocut.json'), '--force')
+                    st.forget('snapped', 'verified', 'rendered', 'verified-render', 'web720')
+                    autocut = json.loads((jd / 'autocut.json').read_text(encoding='utf-8'))
+                    go('autocut', autocut.get('summary', 'first-draft edit written'))
+                    step[0] = hb.step = 'snap'
+                    self.python('verify_cuts.py', str(edl), '--snap', '--json', str(jd / 'snap.json'))
+                    snapped = json.loads((jd / 'snap.json').read_text(encoding='utf-8'))
+                    go('snapped', f"{snapped.get('snapped', 0)} cut(s) moved into pauses", snapped)
             report['autocut'] = json.loads((jd / 'autocut.json').read_text(encoding='utf-8'))
 
             step[0] = hb.step = 'verify'
@@ -989,10 +1073,19 @@ class Worker:
                 web_dir.mkdir(parents=True, exist_ok=True)
                 code = ('import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import web720; '
                         'web720.SRC = Path(sys.argv[2]); web720.OUT = Path(sys.argv[3]); web720.encode(sys.argv[4])')
-                self.run([sys.executable, '-c', code, str(PIPELINE), str(render_dir), str(web_dir), slug])
+                self.run([sys.executable, '-c', code, str(PIPELINE), str(render_dir), str(web_dir), vid])
                 (render_dir / web.name).unlink(missing_ok=True)  # web720 also copies it next to its source
             report['web720'] = {'bytes': web.stat().st_size}
             go('web720', f'720p copy: {web.stat().st_size / 1048576:.1f} MiB', {'bytes': web.stat().st_size})
+
+            if rep:
+                step[0] = hb.step = 'retime'
+                retime = self.retime(jd, rep, vtt, report['render']['durationSec'])
+                report['retime'] = {k: retime[k] for k in ('coverage', 'sameTiming')}
+                need = sum(m['confidence'] != 'high' for m in retime['moments'])
+                report['retime'].update(moments=len(retime['moments']), needLook=need)
+                go('retimed', f"matched {retime['coverage']:.0%} of the current captions; {need} of "
+                              f"{len(retime['moments'])} moment(s) need a look")
 
             step[0] = hb.step = 'check-answers'
             checks = self.check_answers(jd)
@@ -1001,10 +1094,13 @@ class Worker:
 
             step[0] = hb.step = 'upload'
             (jd / 'report.json').write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding='utf-8')
-            for name, path in (('preview.mp4', web), ('poster.jpg', poster), ('captions.vtt', vtt),
-                               ('report.json', jd / 'report.json'), ('render.json', render_json)):
+            uploads = [('preview.mp4', web), ('poster.jpg', poster), ('captions.vtt', vtt),
+                       ('report.json', jd / 'report.json'), ('render.json', render_json)]
+            if rep:
+                uploads.append(('retime.json', jd / 'retime.json'))
+            for name, path in uploads:
                 self.retrying(f'upload {name}', lambda name=name, path=path: self.api.put_output(j['id'], name, path))
-            go('uploaded', 'preview, poster, captions, report and render map uploaded')
+            go('uploaded', 'preview, poster, captions, report and render map uploaded' + (', with the proposed new times' if rep else ''))
 
             result = {
                 'stage': 'processing',
@@ -1015,9 +1111,47 @@ class Worker:
                 'renderedRatio': rendered.get('ratio'),
                 'checks': {k: checks[k] for k in ('ok', 'pairs', 'passed', 'failed')},
             }
+            if rep:
+                result['retime'] = report['retime']
             step[0] = 'ready'
             self.post(j['id'], status='ready_for_review', step='ready', message='ready for review', result=result)
             log(f"job {j['id']}: ready for review")
+
+    @staticmethod
+    def final_edl(edl: Path, report: Path, vid: str, title: str, clip: str, length: float) -> None:
+        """The EDL of a finished video (a replacement uploaded as "used as is"): the whole upload as one
+        segment, nothing cut; and an autocut-style report that says so."""
+        out = math.ceil(length * 1000) / 1000  # never short of the end: render.py stops at the end anyway
+        edl.write_text(json.dumps({'id': vid, 'title': title, 'segments': [{'clip': clip, 'in': 0, 'out': out, 'note': 'used as uploaded'}],
+                                   'marks': [], 'poster_t': round(min(20.0, out / 3), 2)}, indent=1), encoding='utf-8')
+        report.write_text(json.dumps({'summary': 'a finished video, used as uploaded (no cuts)', 'decisions': []}, indent=1),
+                          encoding='utf-8')
+
+    @staticmethod
+    def keep_captions_check(rep: dict[str, Any], new_duration: float, slack: float = 0.0) -> None:
+        """The current captions fit only a video of (nearly) the same length."""
+        diff = new_duration - rep['liveDurationSec']
+        if abs(diff) > CAPTIONS_KEEP_SEC + slack:
+            raise WorkerError(f"the new video is {abs(diff):.1f} s {'longer' if diff > 0 else 'shorter'}, "
+                              "so the current captions can't be kept")
+
+    def retime(self, jd: Path, rep: dict[str, Any], new_vtt: Path, new_duration: float) -> dict[str, Any]:
+        """retime.py: the proposed new time of every moment (jd/retime.json, uploaded as retime.json)."""
+        if rep['captions'] == 'keep':
+            self.keep_captions_check(rep, new_duration)
+        moments = jd / 'moments.json'
+        moments.write_text(json.dumps({'liveDurationSec': rep['liveDurationSec'], 'newDurationSec': new_duration,
+                                       'moments': rep['moments']}, indent=1), encoding='utf-8')
+        out = jd / 'retime.json'
+        out.unlink(missing_ok=True)
+        args = ['--new', str(new_vtt), '--moments', str(moments), '--out', str(out)]
+        if rep['liveCaptions']:
+            old = self.repo / 'site' / rep['liveCaptions'].lstrip('/')
+            if not old.is_file():
+                raise WorkerError(f"the current captions {rep['liveCaptions']} are not in this repo")
+            args = ['--old', str(old), *args]
+        self.python('retime.py', *args)
+        return json.loads(out.read_text(encoding='utf-8'))
 
     def check_answers(self, jd: Path) -> dict[str, Any]:
         """check_answers.py --job on the board examples. Exit 1 (a check failed) is a result; 2 or 3 fail the job."""
@@ -1042,9 +1176,11 @@ class Worker:
         j = check_job(job, need_upload=False)
         jd = self.job_dir(j['id'])
         slug = j['slug']
-        edl = jd / 'edl' / f'{slug}.json'
+        rep = j['replaces']  # a replacement of a live lesson's video, or None
+        vid = j['vid']
+        edl = jd / 'edl' / f'{vid}.json'
         render_dir = jd / 'render'
-        need = [edl, edl.with_suffix('.render.json'), render_dir / f'{slug}.jpg', render_dir / f'{slug}.vtt']
+        need = [edl, edl.with_suffix('.render.json'), render_dir / f'{vid}.jpg', render_dir / f'{vid}.vtt']
         if not all(p.is_file() for p in need):
             raise WorkerError('the processing outputs for this job are not on this laptop (media/work/jobs): process it here first')
         pub = jd / 'publish'
@@ -1053,9 +1189,12 @@ class Worker:
         # the board examples as they are now (the admin may have edited them since processing)
         (jd / 'answers.json').write_text(json.dumps({'answers': job.get('answers') or []}, indent=1), encoding='utf-8')
         st = State(pub / 'state.json')
-        rels = self.job_rels(slug)
-        # index.ts imports every lesson file in this folder, so nothing else may be uncommitted there
+        replace = make_video_override.validate_job(job) if rep else None
+        rels = self.replace_rels(replace) if replace else self.job_rels(slug)
+        # each index.ts imports every file in its folder (generated lessons, video overrides), so nothing
+        # else may be uncommitted there
         gen = make_lesson.rel(self.repo, make_lesson.generated_dir(self.repo))
+        overrides = make_lesson.rel(self.repo, make_video_override.overrides_dir(self.repo))
         snap = self.snapshot(j['id'])
         live = self.cfg.publish == 'live'
 
@@ -1064,12 +1203,12 @@ class Worker:
 
         with Heartbeat(self.api, j['id'], 'publishing') as hb:
 
-            def go(name: str, message: str) -> None:
+            def go(name: str, message: str, result: dict[str, Any] | None = None) -> None:
                 if hb.gone:
                     raise JobGone('a heartbeat was refused')
                 step[0] = hb.step = name
                 log(f"job {j['id']}: {name}: {message}")
-                beat(step=name, message=message)
+                beat(step=name, message=message, **({} if result is None else {'result': result}))
 
             if live:
                 done = self.committed(st)
@@ -1085,11 +1224,11 @@ class Worker:
                     log(f"job {j['id']}: put back {len(restored)} file(s) left by an interrupted run")
             step[0] = hb.step = 'git-check'
             base = self.check_master(st) if live else None
-            _, porcelain = self.git('status', '--porcelain', '--untracked-files=all', '--', *rels, gen)
+            _, porcelain = self.git('status', '--porcelain', '--untracked-files=all', '--', *rels, gen, overrides)
             dirty = sorted(set(parse_porcelain(porcelain)))
             if dirty:
                 raise WorkerError(f'uncommitted changes in {", ".join(dirty)}: commit, move or delete them first '
-                                  '(lessons/generated/index.ts lists every lesson file in its folder)')
+                                  '(lessons/generated/index.ts and lessons/video-overrides/index.ts list every file in their folder)')
             st.forget('pending')
             snap.take(rels)
             go('git-check', 'no uncommitted changes in the files this job writes'
@@ -1100,13 +1239,20 @@ class Worker:
                 step[0] = hb.step = 'lesson'
                 summary_path = pub / 'make_lesson.json'
                 summary_path.unlink(missing_ok=True)
-                self.python('make_lesson.py', '--repo', str(self.repo), '--job', str(pub / 'job.json'), '--edl', str(edl),
-                            '--poster', str(render_dir / f'{slug}.jpg'), '--captions', str(render_dir / f'{slug}.vtt'),
-                            '--summary', str(summary_path))
+                if replace:
+                    self.write_override(replace, jd, pub, edl, summary_path)
+                else:
+                    self.python('make_lesson.py', '--repo', str(self.repo), '--job', str(pub / 'job.json'), '--edl', str(edl),
+                                '--poster', str(render_dir / f'{slug}.jpg'), '--captions', str(render_dir / f'{slug}.vtt'),
+                                '--summary', str(summary_path))
                 snap.mark_written()
                 summary = json.loads(summary_path.read_text(encoding='utf-8'))
                 paths = [p for p in summary['paths'] if p in rels]
-                go('lesson-written', f"{summary['lessonId']} written ({len(summary['written'])} file(s) changed)")
+                if replace:
+                    go('lesson-written', f"the new video of {summary['lessonId']} written ({len(summary['written'])} file(s) changed; "
+                                         'the lesson file itself is unchanged)')
+                else:
+                    go('lesson-written', f"{summary['lessonId']} written ({len(summary['written'])} file(s) changed)")
 
                 for name, args in SITE_CHECKS:
                     step[0] = hb.step = f'check-{name}'
@@ -1118,7 +1264,7 @@ class Worker:
                 checks_brief = {k: checks[k] for k in ('ok', 'pairs', 'passed', 'failed')}
 
                 if not live:
-                    staged = self.dry_run(j['id'], paths, step, hb)
+                    staged = self.dry_run(j['id'], paths, step, hb, replace=replace is not None)
                     restored = snap.restore()
                     log(f"job {j['id']}: main tree put back as it was ({len(restored)} file(s))")
                     result = {'stage': 'publishing', 'dryRun': True, 'lessonId': summary['lessonId'], 'url': summary['url'],
@@ -1140,7 +1286,7 @@ class Worker:
                 answer = self.retrying('publish-video', lambda: self.api.publish_video(j['id']))
                 if answer.get('url') != summary['mediaUrl']:
                     raise WorkerError(f"the server published the video at {answer.get('url')}, but the lesson points at {summary['mediaUrl']}")
-                web = jd / 'web' / f'{slug}-720p.mp4'
+                web = jd / 'web' / f'{vid}-720p.mp4'
                 served = self.api.head_ok(summary['mediaUrl'])
                 if served is None or (web.is_file() and served not in (-1, web.stat().st_size)):
                     raise WorkerError(f"{summary['mediaUrl']} does not serve the video yet")
@@ -1153,7 +1299,9 @@ class Worker:
                 if changed:
                     raise WorkerError(f'{", ".join(changed)} changed while the checks ran: nothing was committed or published')
                 self.still_on(base)
-                new = self.commit_tree(base, paths, f"Publish lesson {summary['lessonId']} (admin job {j['id']})")
+                message = (f"Replace the video of {summary['lessonId']} (admin job {j['id']})" if replace
+                           else f"Publish lesson {summary['lessonId']} (admin job {j['id']})")
+                new = self.commit_tree(base, paths, message)
                 info = {'base': base, 'new': new, 'paths': paths, 'lessonId': summary['lessonId'], 'url': summary['url'],
                         'mediaUrl': summary['mediaUrl'], 'checks': checks_brief}
                 st.mark('committing', info)
@@ -1170,7 +1318,7 @@ class Worker:
             self.finish_live(j, st, info, step, hb, go)
 
     def finish_live(self, j: dict[str, Any], st: State, info: dict[str, Any], step: list[str], hb: Heartbeat,
-                    go: Callable[[str, str], None]) -> None:
+                    go: Callable[..., None]) -> None:
         """From the job's commit on master: the main tree's index, the push, the site, the published status.
         Every part is skipped when an earlier run finished it, so a job kept for later carries on here."""
         new, base = info['new'], info['base']
@@ -1186,7 +1334,12 @@ class Worker:
             step[0] = hb.step = 'push'
             self.push(st, info)
             st.mark('pushed', {'sha': new})
-            go('pushed', f'pushed {new[:7]} to GitHub main')
+            # the commit is on GitHub main from here, and the next site publish ships it whatever happens to
+            # this job: the result says so, so the server counts a replacement that fails after this point as
+            # live (db.ts replacementWentLive) and the next replacement of the lesson starts from it
+            go('pushed', f'pushed {new[:7]} to GitHub main',
+               result={'stage': 'publishing', 'dryRun': False, 'pushed': True, 'lessonId': info['lessonId'], 'url': info['url'],
+                       'mediaUrl': info['mediaUrl'], 'commit': new})
 
         if not st.done('site-published'):
             step[0] = hb.step = 'publish-site'
@@ -1211,6 +1364,36 @@ class Worker:
 
     def job_rels(self, slug: str) -> list[str]:
         return [make_lesson.rel(self.repo, p) for p in make_lesson.job_paths(self.repo, slug).values()]
+
+    def replace_rels(self, replace: dict[str, Any]) -> list[str]:
+        """The files a replacement job writes (make_video_override.job_paths), repo-relative."""
+        return [make_lesson.rel(self.repo, p) for p in make_video_override.job_paths(self.repo, replace).values()]
+
+    def write_override(self, replace: dict[str, Any], jd: Path, pub: Path, edl: Path, summary: Path) -> None:
+        """make_video_override.py for a replacement job. The poster is the frame at the admin's posterT
+        when one was picked (taken from the 1080p render, as render.py takes its own), else render.py's."""
+        r = replace['replaces']
+        vid = r['mediaId']
+        render_dir = jd / 'render'
+        args = ['--repo', str(self.repo), '--job', str(pub / 'job.json'), '--edl', str(edl), '--summary', str(summary)]
+        if r['poster'] == 'new':
+            poster = render_dir / f'{vid}.jpg'
+            if replace['posterT'] is not None:
+                frame = pub / 'poster.jpg'
+                frame.unlink(missing_ok=True)
+                source = render_dir / f'{vid}.mp4'
+                if not source.is_file():
+                    source = jd / 'web' / f'{vid}-720p.mp4'
+                at = poster_time(replace['posterT'], edl.with_suffix('.render.json'))
+                self.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-ss', f'{at:.2f}', '-i', str(source),
+                          '-frames:v', '1', '-vf', 'scale=1280:-2', '-q:v', '3', str(frame)])
+                if not frame.is_file():
+                    raise WorkerError(f'ffmpeg made no poster frame at {at:g} s')
+                poster = frame
+            args += ['--poster', str(poster)]
+        if r['captions'] == 'new':
+            args += ['--captions', str(render_dir / f'{vid}.vtt')]
+        self.python('make_video_override.py', *args)
 
     def snapshot(self, job_id: str) -> Snapshot:
         return Snapshot(self.repo, self.job_dir(job_id) / 'publish' / 'snapshot', head=lambda: self.rev('HEAD'))
@@ -1416,25 +1599,30 @@ class Worker:
                 log(f'job {job_id}: put back {len(restored)} file(s) left by an interrupted publish run')
         self.drop_branch(f'dry-run/{job_id}')
 
-    def dry_run(self, job_id: str, paths: list[str], step: list[str], hb: Heartbeat) -> int | None:
+    def dry_run(self, job_id: str, paths: list[str], step: list[str], hb: Heartbeat, replace: bool = False) -> int | None:
         """Commits the job's files on a throwaway branch of master and stages the site from it. Returns the staged bytes."""
         branch = f'dry-run/{job_id}'
         self.drop_branch(branch)
         tmp = Path(tempfile.mkdtemp(prefix='tangent-dry-run-'))
         wt = tmp / 'wt'
+        if replace:
+            index = make_lesson.rel(self.repo, make_video_override.overrides_dir(self.repo) / 'index.ts')
+            reindexer = 'make_video_override.py'
+        else:
+            index = make_lesson.rel(self.repo, make_lesson.job_paths(self.repo, 'x')['index'])
+            reindexer = 'make_lesson.py'
         try:
             step[0] = hb.step = 'dry-run-branch'
             self.git('worktree', 'add', '-q', '-b', branch, str(wt), 'master')
-            index = make_lesson.rel(self.repo, make_lesson.job_paths(self.repo, 'x')['index'])
             for p in paths:
                 if p == index:
                     continue
                 dest = wt / p
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(self.repo / p, dest)
-            # the index lists master's generated lessons plus this one: the main tree's copy may also
-            # list lessons that are only on the branch it is on
-            self.python('make_lesson.py', '--repo', str(wt), '--reindex')
+            # the index lists master's generated lessons (or video overrides) plus this one: the main
+            # tree's copy may also list ones that are only on the branch it is on
+            self.python(reindexer, '--repo', str(wt), '--reindex')
             self.git('add', '--', *paths, index, cwd=wt)
             code, _ = self.git('diff', '--cached', '--quiet', cwd=wt, ok=(0, 1))
             if code == 1:

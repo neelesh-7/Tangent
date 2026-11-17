@@ -226,7 +226,9 @@ def chapters_of(raw: Any, duration: float) -> list[dict[str, Any]]:
     return sorted(out, key=lambda c: c['t'])
 
 
-def callouts_of(raw: Any, duration: float) -> list[dict[str, Any]]:
+def callouts_of(raw: Any, duration: float, kinds: tuple[str, ...] = CALLOUT_KINDS) -> list[dict[str, Any]]:
+    """`kinds`: a new lesson's callouts are corrections and key steps; a replaced video's may also be
+    a title (make_video_override.py)."""
     if not isinstance(raw, list):
         raise Refused('callouts must be a list')
     if len(raw) > MAX_CALLOUTS:
@@ -244,8 +246,8 @@ def callouts_of(raw: Any, duration: float) -> list[dict[str, Any]]:
         if t >= duration:  # just past the end: show it for the video's last second instead
             t, until = max(0.0, duration - 1.0), duration
         kind = c.get('kind', 'correction')
-        if kind not in CALLOUT_KINDS:
-            raise Refused(f'callout {i + 1} kind must be one of {", ".join(CALLOUT_KINDS)}')
+        if kind not in kinds:
+            raise Refused(f'callout {i + 1} kind must be one of {", ".join(kinds)}')
         text = c.get('text')
         if not isinstance(text, str) or not text.strip() or len(text) > 300:
             raise Refused(f'callout {i + 1} text must be 1 to 300 characters')

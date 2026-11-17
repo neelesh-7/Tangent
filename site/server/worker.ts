@@ -9,7 +9,8 @@
  * - Never under CORS (cors.ts excludes /api/worker).
  *
  * Routes: POST /claim, GET /jobs/:id/raw, POST /jobs/:id/status, PUT /jobs/:id/outputs/:name,
- * POST /jobs/:id/publish-video. See server/README.md, "Admin dashboard and worker".
+ * POST /jobs/:id/publish-video. See server/README.md, "Admin dashboard and worker". A replacement
+ * job's video is published as videos/<mediaId>-720p.mp4 (docs/REUPLOAD.md).
  */
 import express from 'express'
 import type { Request, Response, Router } from 'express'
@@ -68,7 +69,7 @@ export interface WorkerOptions {
   /** shared secret; unset or shorter than WORKER_TOKEN_MIN_LENGTH turns the worker API off (404) */
   token?: string
   uploadDir: string
-  /** MEDIA_DIR: published videos go to <mediaDir>/videos/<slug>-720p.mp4 */
+  /** MEDIA_DIR: published videos go to <mediaDir>/videos/<slug>-720p.mp4 (or <mediaId>-720p.mp4 for a replacement) */
   mediaDir: string
   /** e.g. https://media.stayonthetangent.ca (no trailing slash) */
   mediaPublicOrigin: string
@@ -263,12 +264,15 @@ export function createWorker(opts: WorkerOptions): Worker {
     const job = findJob(req, res)
     if (!job) return
     if (job.status !== 'publishing') return sendError(res, 409, 'invalid_state')
-    if (!SLUG_RE.test(job.slug)) return sendError(res, 409, 'invalid_state')
+    // a replacement's video gets a name of its own (<slug>-<first 8 of the job id>), so it never
+    // overwrites the lesson's current file, and that file stays for a rollback
+    const mediaId = db.findReplacement(job.id)?.mediaId ?? job.slug
+    if (!SLUG_RE.test(job.slug) || !SLUG_RE.test(mediaId)) return sendError(res, 409, 'invalid_state')
     const source = join(jobOutputsDir(uploadDir, job.id), 'preview.mp4')
     const sourceSize = await fileSize(source)
     if (sourceSize === undefined) return sendError(res, 409, 'missing_output')
 
-    const name = publishedVideoName(job.slug)
+    const name = publishedVideoName(mediaId)
     const videosDir = join(mediaDir, 'videos')
     const target = join(videosDir, name)
     const targetSize = await fileSize(target)

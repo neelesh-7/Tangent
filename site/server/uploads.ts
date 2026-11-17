@@ -8,6 +8,8 @@
  *   outputs/<jobId>/<name>       what the worker sent back (preview.mp4, poster.jpg, ...)
  * and under MEDIA_DIR:
  *   videos/<slug>-720p.mp4       published lesson videos (https://media.stayonthetangent.ca/videos/...)
+ *   videos/<mediaId>-720p.mp4    a replaced lesson video, mediaId = <slug>-<first 8 of the job id>
+ *                                (a new name every time: nothing is overwritten, the old file stays)
  *
  * File names on disk are always server-made (UUIDs, fixed names, validated slugs); the
  * browser's file name is display text only. Logs name job ids only: never tokens, cookies,
@@ -29,7 +31,8 @@ export const DEFAULT_UPLOAD_CHUNK_BYTES = 33_554_432
 export const MAX_UPLOAD_CHUNK_BYTES = 100 * 1024 * 1024
 /** Worker outputs (the 720p preview is sized to stay under 90 MiB). */
 export const OUTPUT_MAX_BYTES = 100 * 1024 * 1024
-export const OUTPUT_NAMES = ['preview.mp4', 'poster.jpg', 'captions.vtt', 'report.json', 'render.json'] as const
+/** retime.json: a replacement job's proposed new times (media/pipeline/retime.py). */
+export const OUTPUT_NAMES = ['preview.mp4', 'poster.jpg', 'captions.vtt', 'report.json', 'render.json', 'retime.json'] as const
 export type OutputName = (typeof OUTPUT_NAMES)[number]
 /** Free space that must remain on the upload disk after a new upload: 1 GiB. */
 export const DISK_HEADROOM_BYTES = 1024 * 1024 * 1024
@@ -111,9 +114,17 @@ export function jobOutputsDir(uploadDir: string, jobId: string): string {
   return join(uploadDir, 'outputs', jobId)
 }
 
-/** MEDIA_DIR/videos/<this>: the published 720p video of a lesson. */
+/** MEDIA_DIR/videos/<this>: the published 720p video of a lesson (named by its slug, or a replacement's media id). */
 export function publishedVideoName(slug: string): string {
   return `${slug}-720p.mp4`
+}
+
+/**
+ * The media id of a replacement job: `<slug>-<first 8 characters of the job id>`. Computed by the
+ * server only; it passes SLUG_RE (a UUID is lower-case hex), so it is also a safe file name.
+ */
+export function replacementMediaId(slug: string, jobId: string): string {
+  return `${slug}-${jobId.slice(0, 8)}`
 }
 
 export function isOutputName(name: string): name is OutputName {
@@ -264,10 +275,67 @@ export interface AnswerPair {
   positive?: boolean
 }
 
+/** 'title' only on a replacement job: a new lesson's callouts are corrections and key steps. */
+export type CalloutKind = 'correction' | 'key-step' | 'title'
+
+export interface JobCallout {
+  t: number
+  until: number
+  kind: CalloutKind
+  /** one or two paragraphs (a blank line between them) */
+  text: string
+}
+
 export interface JobExtras {
   chapters: { t: number; title: string }[]
-  callouts: { t: number; until: number; kind: 'correction' | 'key-step'; text: string }[]
+  callouts: JobCallout[]
+  /** a replacement job only: [lesson-file seconds, new-video seconds or null (gone)], sorted, unique */
+  moments?: [number, number | null][]
+  /** a replacement job only: the new video's second to take the poster from, or null */
+  posterT?: number | null
 }
+
+// The shapes of src/admin/replaceTypes.ts, mirrored here (the server has no src/ imports for them).
+
+export type ReplaceMomentKind = 'chapter' | 'notes' | 'rewatch' | 'callout'
+
+/** A place in the video that something on the site points at (replaceTypes.ts ReplaceMoment). */
+export interface ReplaceMomentJson {
+  kind: ReplaceMomentKind
+  key: string
+  label: string
+  /** seconds in the lesson file's video */
+  base: number
+  /** seconds in the video that plays now */
+  live: number
+}
+
+/** The lesson as it stood when the replacement started (replaceTypes.ts ReplaceBase). */
+export interface ReplaceBaseJson {
+  overrideJobId: string | null
+  durationSec: number
+  srcSd: string
+  live: { src: string; poster: string; captions: string; durationSec: number; callouts: JobCallout[] }
+  chapters: { t: number; title: string }[]
+  chaptersLocked: boolean
+  moments: ReplaceMomentJson[]
+}
+
+/** A job's `replaces` (replaceTypes.ts JobReplace); null for a new lesson's job. */
+export interface JobReplaceJson {
+  lessonId: string
+  mode: 'final' | 'raw'
+  captions: 'new' | 'keep'
+  poster: 'new' | 'keep'
+  base: ReplaceBaseJson
+  mediaId: string
+}
+
+/**
+ * A job's `replaces` in the jobs list (GET /api/admin/jobs): the same without `base`, which may be
+ * 128 KB a job. Only GET /api/admin/jobs/:id and the worker's claim carry `base`.
+ */
+export type JobReplaceSummaryJson = Omit<JobReplaceJson, 'base'>
 
 export interface JobJson {
   id: string
@@ -297,6 +365,11 @@ export interface JobJson {
   result: Record<string, unknown> | null
   lessonId: string
   note: string | null
+  /**
+   * What a replacement job replaces (the lesson, the choices, the lesson as it stood); null for a new
+   * lesson. Without `base` in the jobs list (toJobJson `base: false`).
+   */
+  replaces: JobReplaceJson | JobReplaceSummaryJson | null
   log?: string[]
 }
 
@@ -334,10 +407,39 @@ async function readReport(uploadDir: string, jobId: string): Promise<Record<stri
   }
 }
 
-export async function toJobJson(db: Db, uploadDir: string, job: LessonJobRecord, opts: { log?: boolean } = {}): Promise<JobJson> {
+/** A stored job's extras: chapters and callouts, plus moments and posterT for a replacement job. */
+export function parseExtras(extrasJson: string, replacement: boolean): JobExtras {
+  const extras = parseJson(extrasJson)
+  const out: JobExtras = {
+    chapters: isRecord(extras) && Array.isArray(extras.chapters) ? (extras.chapters as JobExtras['chapters']) : [],
+    callouts: isRecord(extras) && Array.isArray(extras.callouts) ? (extras.callouts as JobExtras['callouts']) : [],
+  }
+  if (replacement) {
+    out.moments = isRecord(extras) && Array.isArray(extras.moments) ? (extras.moments as [number, number | null][]) : []
+    out.posterT = isRecord(extras) && typeof extras.posterT === 'number' ? extras.posterT : null
+  }
+  return out
+}
+
+/** The stored ReplaceBase of a replacement (validated when the job was made). */
+export function parseReplaceBase(baseJson: string): ReplaceBaseJson {
+  const base = parseJson(baseJson)
+  return (isRecord(base) ? base : {}) as unknown as ReplaceBaseJson
+}
+
+/**
+ * A job as the dashboard and the worker see it. `log`: with the last JOB_LOG_TAIL log lines.
+ * `base: false` (the jobs list): a replacement's `replaces` leaves out its stored ReplaceBase.
+ */
+export async function toJobJson(
+  db: Db,
+  uploadDir: string,
+  job: LessonJobRecord,
+  opts: { log?: boolean; base?: boolean } = {},
+): Promise<JobJson> {
   const upload = db.findUploadForJob(job.id)
+  const replacement = db.findReplacement(job.id)
   const answers = parseJson(job.answersJson)
-  const extras = parseJson(job.extrasJson)
   const result = parseJson(job.resultJson)
   const [outputs, report] = await Promise.all([listOutputs(uploadDir, job.id), readReport(uploadDir, job.id)])
   const out: JobJson = {
@@ -364,15 +466,22 @@ export async function toJobJson(db: Db, uploadDir: string, job: LessonJobRecord,
         }
       : null,
     answers: Array.isArray(answers) ? (answers as AnswerPair[]) : [],
-    extras: {
-      chapters: isRecord(extras) && Array.isArray(extras.chapters) ? (extras.chapters as JobExtras['chapters']) : [],
-      callouts: isRecord(extras) && Array.isArray(extras.callouts) ? (extras.callouts as JobExtras['callouts']) : [],
-    },
+    extras: parseExtras(job.extrasJson, replacement !== undefined),
     outputs,
     report,
     result: isRecord(result) ? result : null,
     lessonId: job.lessonId,
     note: job.note,
+    replaces: replacement
+      ? {
+          lessonId: job.lessonId,
+          mode: replacement.mode,
+          captions: replacement.captions,
+          poster: replacement.poster,
+          ...(opts.base === false ? {} : { base: parseReplaceBase(replacement.baseJson) }),
+          mediaId: replacement.mediaId,
+        }
+      : null,
   }
   if (opts.log) out.log = job.log === '' ? [] : job.log.split('\n').slice(-JOB_LOG_TAIL)
   return out

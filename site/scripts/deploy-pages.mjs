@@ -14,7 +14,9 @@
  * media are published, never the source code.
  *
  * Needs: ../deploy/web-videos/<id>-720p.mp4 for every lesson video (each under GitHub's
- * 100 MB file limit) and the GitHub CLI (`gh`) signed in.
+ * 100 MB file limit) and the GitHub CLI (`gh`) signed in. A lesson whose video was replaced from
+ * the admin dashboard (lessons/video-overrides/) plays from the media host, so its old 720p file is
+ * skipped ("skipped N replaced video(s)"; docs/REUPLOAD.md).
  */
 import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -109,7 +111,26 @@ for (const file of lessonFiles) {
   const src = readFileSync(join(lessonDir, file), 'utf8')
   for (const m of src.matchAll(/srcSd:\s*'\/media\/videos\/([^']+)'/g)) videos.set(m[1], file)
 }
-if (videos.size === 0) throw new Error('no lesson points at a 720p video')
+// A lesson whose video was replaced from the admin dashboard (lessons/video-overrides/, written by
+// media/pipeline/make_video_override.py) plays its new file from the media host, so the lesson
+// file's own 720p copy is no longer published here. Each override's first lines carry a JSON header.
+const overrideDir = join(lessonDir, 'video-overrides')
+const OVERRIDE_TAG = '// tangent-video-override '
+const overrideFiles = existsSync(overrideDir)
+  ? readdirSync(overrideDir).filter((f) => f.endsWith('.ts') && f !== 'index.ts' && !f.endsWith('.test.ts'))
+  : []
+let skipped = 0
+for (const file of overrideFiles) {
+  const line = readFileSync(join(overrideDir, file), 'utf8')
+    .split('\n', 5)
+    .find((l) => l.startsWith(OVERRIDE_TAG))
+  if (!line) throw new Error(`video-overrides/${file} has no "${OVERRIDE_TAG.trim()}" header line`)
+  const head = JSON.parse(line.slice(OVERRIDE_TAG.length))
+  const replaced = typeof head.replacesSrcSd === 'string' ? head.replacesSrcSd : ''
+  if (replaced.startsWith('/media/videos/') && videos.delete(replaced.slice('/media/videos/'.length))) skipped++
+}
+console.log(`skipped ${skipped} replaced video(s)`)
+if (videos.size === 0 && overrideFiles.length === 0) throw new Error('no lesson points at a 720p video')
 for (const [name, file] of videos) {
   if (!existsSync(join(WEB_VIDEOS, name))) throw new Error(`missing ${name} (needed by ${file}) — put it in ${WEB_VIDEOS}`)
   cpSync(join(WEB_VIDEOS, name), join(media('videos'), name))
@@ -148,7 +169,9 @@ walk(OUT)
 // the byte count from the Staged line)
 const accounts = API_ORIGIN ? `accounts on, API ${API_ORIGIN}` : 'accounts off'
 const sizeText = (bytes) => `${bytes.toLocaleString('en-US')} bytes, ${(bytes / 1048576).toFixed(1)} MiB`
-console.log(`\nStaged ${OUT} (${sizeText(total)}; ${accounts})`)
+// the skip count again here, since publish-committed.sh shows only this line of the log
+const replacedText = skipped > 0 ? `; skipped ${skipped} replaced video(s)` : ''
+console.log(`\nStaged ${OUT} (${sizeText(total)}; ${accounts}${replacedText})`)
 if (total > MAX_SITE_BYTES) {
   throw new Error(`the site is ${sizeText(total)}, over the ${sizeText(MAX_SITE_BYTES)} cap (GitHub Pages allows 1 GB): move videos to the media host`)
 }

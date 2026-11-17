@@ -101,11 +101,11 @@ export interface LessonJobRecord {
   log: string
   /** JSON array of board-example pairs (check_answers.py --job format) */
   answersJson: string
-  /** JSON { chapters, callouts } */
+  /** JSON { chapters, callouts }, plus { moments, posterT } for a replacement */
   extrasJson: string
   /** JSON object: the worker's last `result`, or null */
   resultJson: string | null
-  /** `${unitId}.${slug}` */
+  /** `${unitId}.${slug}` for a new lesson; the replaced lesson's own id for a replacement (job_replacements) */
   lessonId: string
   /** the admin's note on approve / reject */
   note: string | null
@@ -117,6 +117,28 @@ export interface LessonJobRecord {
   claimedAt: number | null
   heartbeatAt: number | null
 }
+
+/** How a replacement job (re-upload of a live lesson's video) was asked for. */
+export type ReplaceMode = 'final' | 'raw'
+export type ReplaceKeep = 'new' | 'keep'
+
+/**
+ * A job that replaces the video of a live lesson (src/admin/replaceTypes.ts, JobReplace). The
+ * lesson's id is the job's `lesson_id`; the rest of the request is kept here.
+ */
+export interface JobReplacementRecord {
+  jobId: string
+  /** `${slug}-${jobId.slice(0, 8)}`: the new files are named by it (videos/<mediaId>-720p.mp4) */
+  mediaId: string
+  mode: ReplaceMode
+  captions: ReplaceKeep
+  poster: ReplaceKeep
+  /** JSON text of the ReplaceBase the dashboard sent (at most 128 KB) */
+  baseJson: string
+  createdAt: number
+}
+
+export type NewJobReplacement = Omit<JobReplacementRecord, 'jobId' | 'createdAt'>
 
 export interface NewUpload {
   id: string
@@ -193,8 +215,19 @@ export interface Db {
   insertReport(report: NewReport): number
   /** Newest first. `beforeId` pages backwards (ids strictly below it). */
   listReports(opts: { limit: number; beforeId?: number }): ReportRecord[]
-  /** Creates an upload (status uploading) and its job (status uploading) together. */
-  createUploadJob(upload: NewUpload, job: NewLessonJob, now: number): void
+  /**
+   * Creates an upload (status uploading) and its job (status uploading) together, and for a
+   * replacement of a live lesson's video its job_replacements row, all in one transaction.
+   */
+  createUploadJob(upload: NewUpload, job: NewLessonJob, now: number, replacement?: NewJobReplacement): void
+  /** The replacement request of a job, or undefined for a new lesson's job. */
+  findReplacement(jobId: string): JobReplacementRecord | undefined
+  /**
+   * The replacement job of this lesson that went live most recently (replacementWentLive: published
+   * and not a dry run, or failed after its commit was pushed), or undefined when the lesson still
+   * plays its own video. Its id is the `overrideJobId` a new replacement must start from.
+   */
+  latestPublishedReplacement(lessonId: string): LessonJobRecord | undefined
   findUpload(id: string): UploadRecord | undefined
   findUploadForJob(jobId: string): UploadRecord | undefined
   listUploadsByStatus(status: UploadStatus): UploadRecord[]
@@ -316,6 +349,16 @@ CREATE TABLE IF NOT EXISTS lesson_jobs (
 );
 CREATE INDEX IF NOT EXISTS lesson_jobs_status ON lesson_jobs (status, created_at);
 CREATE INDEX IF NOT EXISTS lesson_jobs_created_at ON lesson_jobs (created_at);
+CREATE INDEX IF NOT EXISTS lesson_jobs_lesson_id ON lesson_jobs (lesson_id, status);
+CREATE TABLE IF NOT EXISTS job_replacements (
+  job_id TEXT PRIMARY KEY REFERENCES lesson_jobs(id) ON DELETE CASCADE,
+  media_id TEXT NOT NULL,
+  mode TEXT NOT NULL,
+  captions TEXT NOT NULL,
+  poster TEXT NOT NULL,
+  base_json TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS admin_names (
   name TEXT PRIMARY KEY COLLATE NOCASE,
   listed_at INTEGER NOT NULL
@@ -423,6 +466,52 @@ function toJob(row: Row): LessonJobRecord {
   }
 }
 
+function toReplacement(row: Row): JobReplacementRecord {
+  const mode = str(row.mode)
+  const captions = str(row.captions)
+  const poster = str(row.poster)
+  return {
+    jobId: str(row.job_id),
+    mediaId: str(row.media_id),
+    mode: mode === 'raw' ? 'raw' : 'final',
+    captions: captions === 'keep' ? 'keep' : 'new',
+    poster: poster === 'keep' ? 'keep' : 'new',
+    baseJson: str(row.base_json) || '{}',
+    createdAt: num(row.created_at),
+  }
+}
+
+/** A job's stored worker result as an object, or undefined. */
+function resultOf(job: LessonJobRecord): Record<string, unknown> | undefined {
+  if (job.resultJson === null) return undefined
+  try {
+    const result: unknown = JSON.parse(job.resultJson)
+    return typeof result === 'object' && result !== null && !Array.isArray(result) ? (result as Record<string, unknown>) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** A published job whose publish was a dry run (worker.py, WORKER_PUBLISH=dry-run): nothing went live. */
+function wasDryRun(job: LessonJobRecord): boolean {
+  return job.step === 'dry-run' || resultOf(job)?.dryRun === true
+}
+
+/**
+ * Whether a replacement job's commit reached GitHub main, so its override is what the site plays (or
+ * plays from the next site publish): published (a dry run never is), or failed after its push. The
+ * worker posts the pushed commit as the job's result with the `pushed` step, and a site build that
+ * keeps failing gives up at `publish-site`, which comes after the push; either one counts. A job
+ * rolled back after a revert (admin.ts rollBackReplacement) is rejected, so it no longer counts.
+ */
+export function replacementWentLive(job: LessonJobRecord): boolean {
+  if (job.status === 'published') return !wasDryRun(job)
+  if (job.status !== 'failed') return false
+  if (job.step === 'publish-site') return true
+  const result = resultOf(job)
+  return result?.dryRun === false && typeof result.commit === 'string' && result.commit !== ''
+}
+
 /** Appends timestamped lines (each trimmed to JOB_LOG_LINE_MAX characters) and keeps the last JOB_LOG_KEEP. */
 function appendLog(log: string, lines: readonly string[], now: number): string {
   if (lines.length === 0) return log
@@ -497,6 +586,19 @@ export function openDb(path: string): Db {
       `INSERT INTO lesson_jobs (id, unit_id, slug, title, summary, status, step, log, answers_json, extras_json, result_json, lesson_id,
                                 note, published_video, created_by, created_at, updated_at, claimed_at, heartbeat_at)
        VALUES (?, ?, ?, ?, ?, 'uploading', '', ?, '[]', '{"chapters":[],"callouts":[]}', NULL, ?, NULL, NULL, ?, ?, ?, NULL, NULL)`,
+    ),
+    insertReplacement: db.prepare(
+      `INSERT INTO job_replacements (job_id, media_id, mode, captions, poster, base_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ),
+    replacementByJob: db.prepare(
+      'SELECT job_id, media_id, mode, captions, poster, base_json, created_at FROM job_replacements WHERE job_id = ?',
+    ),
+    // Newest first, by when each was made: replacements of one lesson go one at a time (one active job
+    // per slug, and stale_base), so a later one that went live started from the one before. Not by
+    // updated_at: a failed job's extras can still be edited, which would move it ahead.
+    publishedReplacements: db.prepare(
+      `SELECT ${jobCols.split(',').map((c) => `j.${c.trim()}`).join(', ')} FROM lesson_jobs j JOIN job_replacements r ON r.job_id = j.id
+       WHERE j.lesson_id = ? AND j.status IN ('published', 'failed') ORDER BY j.created_at DESC, j.id DESC`,
     ),
     uploadById: db.prepare(`SELECT ${uploadCols} FROM uploads WHERE id = ?`),
     uploadByJob: db.prepare(`SELECT ${uploadCols} FROM uploads WHERE job_id = ? ORDER BY created_at DESC LIMIT 1`),
@@ -624,16 +726,32 @@ export function openDb(path: string): Db {
     listReports({ limit, beforeId }) {
       return q.listReports.all(beforeId ?? Number.MAX_SAFE_INTEGER, limit).map(toReport)
     },
-    createUploadJob(upload, job, now) {
+    createUploadJob(upload, job, now, replacement) {
       db.exec('BEGIN IMMEDIATE')
       try {
-        q.insertJob.run(job.id, job.unitId, job.slug, job.title, job.summary, appendLog('', ['created'], now), job.lessonId, job.createdBy, now, now)
+        const created = replacement ? `created (replaces the video of ${job.lessonId})` : 'created'
+        q.insertJob.run(job.id, job.unitId, job.slug, job.title, job.summary, appendLog('', [created], now), job.lessonId, job.createdBy, now, now)
         q.insertUpload.run(upload.id, job.id, upload.filename, upload.ext, upload.size, upload.chunkSize, upload.chunks, upload.createdBy, now, now)
+        if (replacement) {
+          const r = replacement
+          q.insertReplacement.run(job.id, r.mediaId, r.mode, r.captions, r.poster, r.baseJson, now)
+        }
         db.exec('COMMIT')
       } catch (err) {
         db.exec('ROLLBACK')
         throw err
       }
+    },
+    findReplacement(jobId) {
+      const row = q.replacementByJob.get(jobId)
+      return row ? toReplacement(row) : undefined
+    },
+    latestPublishedReplacement(lessonId) {
+      for (const row of q.publishedReplacements.all(lessonId)) {
+        const job = toJob(row)
+        if (replacementWentLive(job)) return job
+      }
+      return undefined
     },
     findUpload(id) {
       const row = q.uploadById.get(id)
