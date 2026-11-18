@@ -226,4 +226,18 @@ describe('parseAccount', () => {
     expect(parseAccount({ username: '' })).toBeNull()
     expect(parseAccount(null)).toBeNull()
   })
+
+  it('keeps admin only when it is exactly true, and leaves it out otherwise', () => {
+    expect(parseAccount({ username: 'a', createdAt: 10, admin: true })).toEqual({ username: 'a', createdAt: 10, admin: true })
+    for (const admin of [false, 'true', 1, null, undefined]) {
+      const account = parseAccount({ username: 'a', createdAt: 10, admin })
+      expect(account).toEqual({ username: 'a', createdAt: 10 })
+      expect(account && 'admin' in account).toBe(false)
+    }
+  })
+
+  it('GET /api/me carries the admin flag through', async () => {
+    stubFetch(() => json(200, { account: { username: 'neel', createdAt: 5, admin: true } }))
+    await expect(api.me()).resolves.toEqual({ username: 'neel', createdAt: 5, admin: true })
+  })
 })

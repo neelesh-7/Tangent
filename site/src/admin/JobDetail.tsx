@@ -13,7 +13,7 @@ import { buttonClass, cx, inputClass } from '../components/progress/styles'
 import { Badge } from '../components/ui/Badge'
 import { Spinner } from '../components/ui/Icon'
 import { ApiError } from '../lib/api'
-import { adminApi, errorText, jobMediaUrl } from './adminApi'
+import { MEDIA_CROSS_ORIGIN, adminApi, errorText, jobMediaUrl } from './adminApi'
 import { AnswersForm } from './AnswersForm'
 import { currentUpload } from './currentUpload'
 import { formatTime } from './edit'
@@ -200,6 +200,7 @@ export function JobDetail({ id, onAuthLost }: { id: string; onAuthLost: () => vo
                   controls
                   preload="metadata"
                   playsInline
+                  crossOrigin={MEDIA_CROSS_ORIGIN}
                   poster={has('poster.jpg') ? jobMediaUrl(job.id, 'poster') : undefined}
                   onLoadedMetadata={(e) => setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : undefined)}
                 >

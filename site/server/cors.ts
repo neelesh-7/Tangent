@@ -1,24 +1,27 @@
 /**
- * CORS for the learner API, so the static site (https://stayonthetangent.ca on GitHub Pages)
- * can call the API host (https://api.stayonthetangent.ca) with the session cookie.
+ * CORS for the API, so the static site (https://stayonthetangent.ca on GitHub Pages) can call the
+ * API host (https://api.stayonthetangent.ca) with the session cookie: the learner routes, and the
+ * admin dashboard's /api/admin/* (the dashboard is a page of the site, /admin).
  *
  * - Off unless CORS_ORIGINS lists origins (parsed with csp.ts parseOrigins; never `*`).
  * - Only a listed Origin is echoed back, with `Access-Control-Allow-Credentials: true`.
  * - Preflights (OPTIONS with Access-Control-Request-Method) from a listed origin are answered
  *   here with 204; anything else carries on to the API (the CSRF guard lets OPTIONS through).
- * - /api/admin/* (browser dashboard, same origin only) and /api/worker/* (the pipeline worker,
- *   no browser) never get CORS headers, whatever the Origin.
+ * - /api/admin/* gets the same treatment: the admin gate (admin.ts) still decides who gets in, and
+ *   the CSRF guard still checks every write's Origin.
+ * - /api/worker/* (the pipeline worker, no browser) never gets CORS headers, whatever the Origin.
  *
  * Mounted on the /api router, so `req.path` here is relative to /api.
  */
 import type { RequestHandler } from 'express'
 
+/** PUT covers progress saves, the dashboard's JSON edits and its application/octet-stream upload chunks. */
 export const CORS_ALLOW_METHODS = 'GET, POST, PUT'
 export const CORS_ALLOW_HEADERS = 'Content-Type, Accept'
 export const CORS_MAX_AGE_SECONDS = 600
 
 /** Routes under /api that are never shared cross-origin (Express routing ignores case, so this does too). */
-const PRIVATE_ROUTES = /^\/+(admin|worker)(\/|$)/i
+const PRIVATE_ROUTES = /^\/+worker(\/|$)/i
 
 export function isCorsExcludedPath(apiPath: string): boolean {
   return PRIVATE_ROUTES.test(apiPath)

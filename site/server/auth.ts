@@ -63,6 +63,13 @@ export interface AuthOptions {
    * dashboard by mistake or frees a listed name. Default: no name is an admin.
    */
   isAdminName?: (username: string) => boolean
+  /**
+   * True for an account that passes the admin gate (admin.ts AdminAccess.isAdmin: listed, and made
+   * before its name was first listed). Such an account's answers (GET /me, sign-in, change-password)
+   * carry `account.admin: true`, so the site can offer the dashboard; everyone else's leave `admin`
+   * out. Nothing about other accounts or the list is ever sent. Default: nobody.
+   */
+  isAdmin?: (user: { username: string; createdAt: number }) => boolean
 }
 
 /** Default ceiling on sign-ups per hour across all IPs. */
@@ -101,8 +108,11 @@ function field(body: unknown, key: string): string | undefined {
   return typeof value === 'string' ? value : undefined
 }
 
-function account(user: { username: string; createdAt: number }) {
-  return { username: user.username, createdAt: user.createdAt }
+export interface AccountJson {
+  username: string
+  createdAt: number
+  /** present (and true) only for an admin: AuthOptions.isAdmin */
+  admin?: true
 }
 
 export function createAuth(opts: AuthOptions): Auth {
@@ -115,6 +125,10 @@ export function createAuth(opts: AuthOptions): Auth {
   const passwordChanges = new RateLimiter({ limit: PASSWORD_CHANGE_LIMIT, windowMs: PASSWORD_CHANGE_WINDOW_MS, now })
   const ipHasher = createIpHasher(now)
   const isAdminName = opts.isAdminName ?? (() => false)
+  const isAdmin = opts.isAdmin ?? (() => false)
+  /** The account as every route answers it; `admin` only for an admin, so other answers stay as they were. */
+  const account = (user: { username: string; createdAt: number }): AccountJson =>
+    isAdmin(user) ? { username: user.username, createdAt: user.createdAt, admin: true } : { username: user.username, createdAt: user.createdAt }
   /**
    * One statement, and only while this session still exists: a session signed out meanwhile (a
    * password change elsewhere, a parallel delete) deletes nothing, and neither does a reused id.
@@ -327,6 +341,7 @@ export function createAuth(opts: AuthOptions): Auth {
     res.json({ ok: true })
   })
 
+  /** `{ account: { username, createdAt, admin? } }`: `admin: true` only for an admin (AuthOptions.isAdmin). */
   router.get('/me', (req, res) => {
     const user = users.get(req)
     if (!user) return sendError(res, 401, 'unauthenticated')

@@ -142,6 +142,10 @@ describe('the queue', () => {
     storage.set('tangent.stats.debug', '1')
     expect(statsAllowed({ ...base, navigator: { webdriver: true } })).toBe(true)
     expect(statsAllowed({ ...base, navigator: {}, pathname: '/admin/' })).toBe(false)
+    // the router shows the dashboard at any letter case and at an encoded address too
+    for (const pathname of ['/admin', '/ADMIN', '/Admin/', '/%61dmin', '/%41DMIN/x']) expect(statsAllowed({ ...base, navigator: {}, pathname }), pathname).toBe(false)
+    expect(statsAllowed({ ...base, navigator: {}, pathname: '/administrator' })).toBe(true)
+    expect(statsAllowed({ ...base, navigator: {}, pathname: '/%E0%A4%A' })).toBe(true)
     expect(statsAllowed({ ...base, navigator: {}, enabled: false })).toBe(false)
     storage.set('tangent.stats.off', '1')
     expect(statsAllowed({ ...base, navigator: {} })).toBe(false)

@@ -1010,8 +1010,8 @@ describe('CORS for the static site (CORS_ORIGINS)', () => {
     expect(res.status).toBe(403)
   })
 
-  it('never sends CORS headers for /api/admin or /api/worker', async () => {
-    for (const path of ['/api/admin/me', '/api/admin/uploads', '/api/ADMIN/jobs', '/api/worker/claim', '/api/worker']) {
+  it('never sends CORS headers for /api/worker', async () => {
+    for (const path of ['/api/worker/claim', '/api/WORKER/claim', '/api/worker']) {
       const pre = await preflight(api.base, path, SITE)
       expect(corsHeadersOf(pre), path).toEqual({})
       await pre.arrayBuffer()
@@ -1020,9 +1020,23 @@ describe('CORS for the static site (CORS_ORIGINS)', () => {
       await get.arrayBuffer()
     }
     // a lookalike prefix is an ordinary API path
-    const other = await fetch(`${api.base}/api/administrator`, { headers: { Origin: SITE } })
+    const other = await fetch(`${api.base}/api/workers`, { headers: { Origin: SITE } })
     expect(other.headers.get('access-control-allow-origin')).toBe(SITE)
     await other.arrayBuffer()
+  })
+
+  it('shares /api/admin with the site like the rest of /api (the dashboard is a page of the site)', async () => {
+    for (const path of ['/api/admin/me', '/api/admin/uploads', '/api/ADMIN/jobs']) {
+      const pre = await preflight(api.base, path, SITE)
+      expect(pre.status, path).toBe(204)
+      expect(corsHeadersOf(pre), path).toMatchObject({ 'access-control-allow-origin': SITE, 'access-control-allow-credentials': 'true' })
+      await pre.arrayBuffer()
+      // signed out (or admin off): refused, but in an answer the site can read
+      const get = await fetch(api.base + path, { headers: { Origin: SITE } })
+      expect(get.status, path).toBeGreaterThanOrEqual(400)
+      expect(get.headers.get('access-control-allow-origin'), path).toBe(SITE)
+      await get.arrayBuffer()
+    }
   })
 })
 

@@ -1,10 +1,12 @@
 # Tangent server
 
 Express 5 + `node:sqlite`. Serves `/api/*` (accounts, progress sync, "Report a mistake", the anonymous usage
-counts, and the admin dashboard's and the pipeline worker's APIs), the built admin dashboard at `/admin`, `/media/*`
+counts, and the admin dashboard's and the pipeline worker's APIs), `/media/*`
 (lesson videos, posters and captions, with HTTP Range support for seeking) and, in
 production, the built SPA from `dist/` with history-API fallback. With `SERVE_SPA=0` it is an
-API-only host for a site hosted elsewhere (the live setup: see "Live deployment").
+API-only host for a site hosted elsewhere (the live setup: see "Live deployment"). The admin dashboard is a page
+of the site (`/admin`); `/admin` on this server redirects there when `ADMIN_SITE_URL` is set, and otherwise
+(local dev) serves the separately built `dist-admin/` (see "The dashboard files").
 
 Requires **Node 22.5+** (`node:sqlite` is built in, so there is no native build step). Developed on Node 25.
 
@@ -44,8 +46,8 @@ shorthand (which turns `changeOrigin` on, so every sign-up, sign-in, progress sa
 | `REPORTS_LIMIT_PER_HOUR` | `20` | "Report a mistake" submissions accepted per IP per hour. |
 | `REPORTS_GLOBAL_LIMIT_PER_HOUR` | `2000` | Reports accepted per hour from everyone together, a ceiling on table growth during a flood. |
 | `ADMIN_TOKEN` | none (admin view off) | Turns on the read-only `GET /api/reports` view (see "Reports" below). Use a long random value (at least 16 characters, e.g. `openssl rand -base64 32`); shorter values are ignored with a warning. |
-| `CSP_MEDIA_ORIGINS` | none | Space- or comma-separated origins added to the CSP's `media-src` and `img-src`, e.g. `https://media.example.com` when videos and posters come from a CDN. The API host lists the site and the media host, so the dashboard can play the live and the new video of a lesson side by side. |
-| `CORS_ORIGINS` | none (CORS off) | Space- or comma-separated origins (exact `https://host[:port]`, no paths) that may call `/api` cross-origin with the session cookie, e.g. `https://stayonthetangent.ca` on the API host. Also the only foreign origins the CSRF guard accepts writes from. Never `*`; never applied to `/api/admin/*` or `/api/worker/*`. See "Cross-origin requests". |
+| `CSP_MEDIA_ORIGINS` | none | Space- or comma-separated origins added to the CSP's `media-src` and `img-src`, e.g. `https://media.example.com` when videos and posters come from a CDN. The API host lists the site and the media host, so a dashboard it serves itself (`dist-admin/`, only without `ADMIN_SITE_URL`) can play the live and the new video of a lesson side by side. |
+| `CORS_ORIGINS` | none (CORS off) | Space- or comma-separated origins (exact `https://host[:port]`, no paths) that may call `/api` cross-origin with the session cookie, e.g. `https://stayonthetangent.ca` on the API host. Also the only foreign origins the CSRF guard accepts writes from. Never `*`; applied to `/api/admin/*` too (the dashboard is a page of the site), never to `/api/worker/*`. See "Cross-origin requests". |
 | `SERVE_SPA` | on | `0` (or `false`) makes this an API-only host: no `dist/` site (and no warning when it is missing), `X-Robots-Tag: noindex` on every response and a `robots.txt` that disallows everything. `/api` and `/media` work as usual. |
 | `ADMIN_USERNAMES` | none (admin off) | Comma-separated usernames allowed into the admin dashboard and `/api/admin/*` (spaces trimmed, compared lower-cased). **Order matters:** each person first signs up with that username and a long password (16 or more characters) and signs in to check the account is theirs; only then is the name added here and the service restarted. An account made after its name was listed never gets admin rights (sign-up is open to everyone on the API host). Unset: every admin route is a 404. On the VM it lives in `/etc/tangent/tangent.env`. See "Who gets in". |
 | `WORKER_TOKEN` | none (worker off) | Shared secret the pipeline worker sends as `Authorization: Bearer <token>`. At least 32 characters (e.g. `openssl rand -base64 48`); unset or shorter (with a warning) makes every `/api/worker/*` route a 404. Only in `/etc/tangent/tangent.env` and the laptop's `TANGENT_WORKER_TOKEN`. |
@@ -53,7 +55,8 @@ shorthand (which turns `changeOrigin` on, so every sign-up, sign-in, progress sa
 | `UPLOAD_MAX_BYTES` | `2147483648` (2 GiB) | Largest recording accepted. The largest clip so far is 1,431,471,070 bytes. |
 | `UPLOAD_CHUNK_BYTES` | `33554432` (32 MiB) | Upload chunk size, at most 100 MiB (Caddy accepts request bodies up to 110 MB). |
 | `MEDIA_PUBLIC_ORIGIN` | `https://media.stayonthetangent.ca` | Public origin of `MEDIA_DIR`: the worker's publish-video call answers `<origin>/videos/<slug>-720p.mp4` (`<mediaId>-720p.mp4` for a replacement). |
-| `ADMIN_DIST_DIR` | `site/dist-admin` | The built dashboard (`npm run build:admin`), served at `/admin` when the folder exists when the server starts. |
+| `ADMIN_SITE_URL` | none | Where `/admin` (and everything under it) on this server redirects with a `302`, now that the dashboard is a page of the site: `https://stayonthetangent.ca/admin` on the API host. An absolute `http(s)` address; anything else is ignored with a warning. Its origin must be in `CORS_ORIGINS` (a warning says so otherwise). Unset (local dev): `/admin` serves `ADMIN_DIST_DIR`. |
+| `ADMIN_DIST_DIR` | `site/dist-admin` | The separately built dashboard (`npm run build:admin`), served at `/admin` when the folder exists when the server starts and `ADMIN_SITE_URL` is unset. |
 | `STATS_LIMIT_PER_HOUR` | `6000` | Usage-count requests (`POST /api/stats`) accepted per IP per hour. High because a whole class can sit behind one school IP. See "Usage counts". |
 | `STATS_GLOBAL_LIMIT_PER_HOUR` | `60000` | Usage-count requests accepted per hour from everyone together. |
 | `STATS_ALLOW_BOTS` | off | `1` also counts requests from headless browsers and scripts, for local end-to-end runs only. Ignored in production (`--prod` or `NODE_ENV=production`), with a startup warning. |
@@ -82,11 +85,19 @@ the site is built with `VITE_API_ORIGIN=https://api.stayonthetangent.ca` (`src/c
 - Preflights (`OPTIONS` with `Access-Control-Request-Method`) from a listed origin get `204` with
   `Access-Control-Allow-Methods: GET, POST, PUT`, `Access-Control-Allow-Headers: Content-Type, Accept` and
   `Access-Control-Max-Age: 600`. Any other origin gets no CORS headers at all, so the browser blocks it.
-- `/api/admin/*` and `/api/worker/*` never get CORS headers, whatever the origin.
+- `/api/admin/*` is shared the same way: the admin dashboard is a page of the site (`/admin`), so it calls the
+  admin API cross-origin with the cookie, preflights included (the JSON `POST`s and `PUT`s and the
+  `application/octet-stream` chunk `PUT`). The admin gate still decides who gets in (see "Who gets in").
+- `/api/worker/*` never gets CORS headers, whatever the origin.
 - The session cookie doesn't change: host-only on the API host, `SameSite=Lax`, `Secure` in production. The
   site and the API host share the registrable domain, so their requests are same-site and the browser sends
-  the cookie.
+  the cookie, also on the dashboard's plain `<video>` and `<img>` loads of a job's preview and poster.
 - Writes are still checked by the CSRF guard (`createCsrfGuard` in `http.ts`): see the next section.
+- **Security note:** the admin API now trusts requests from the site's origin, so anything that could run
+  script on `https://stayonthetangent.ca` could act as a signed-in admin. The site must stay free of injectable
+  HTML: it has no user-generated HTML today (lesson content is built from the repo, and nothing a learner or a
+  report sends is ever rendered as HTML). Keep it that way, and add an origin to `CORS_ORIGINS` only when it
+  meets the same bar.
 
 ## API notes for client code
 
@@ -124,6 +135,11 @@ the site is built with `VITE_API_ORIGIN=https://api.stayonthetangent.ca` (`src/c
   in"), `403 bad_credentials` (wrong password, as for change-password) and `429 rate_limited` with
   `Retry-After`: wrong passwords here count against the same per-session budget as change-password (10 in
   10 minutes across both routes), and once it is used up this route answers 429 without signing the session out.
+- `GET /api/me` answers `{ account: { username, createdAt } }` (401 when signed out). For an account that passes
+  the admin gate's rule exactly (see "Who gets in": listed, and made before its name was first listed) the
+  account also carries `admin: true`, and so do the account objects from sign-in and change-password; for
+  everyone else `admin` is left out. It says nothing about other accounts or the list. The site keeps it with
+  the account and shows "Admin dashboard" in the account menu; the admin routes still check every request.
 - `GET /api/progress` for a user with nothing saved returns `{ state: null, version: 0 }`. The first
   `PUT` uses `baseVersion: 0`. Only the fields the client reads are stored (`schemaVersion`, `deviceId`,
   `updatedAt`, `videos`, `attempts`, `sessions`, `skills`, `baseline`); anything else in the state is
@@ -309,7 +325,7 @@ processing → queued, publishing → approved                     (the sweep: 3
 uploading → failed                                             (left unfinished for 48 hours)
 ```
 
-Code: `admin.ts` (dashboard API and the `/admin` static files), `worker.ts` (worker API), `uploads.ts`
+Code: `admin.ts` (dashboard API, who is an admin, and the `/admin` redirect or static files), `worker.ts` (worker API), `uploads.ts`
 (paths, streaming, the Job JSON, housekeeping), tables `uploads`, `lesson_jobs` and `job_replacements` in `db.ts`.
 Tests: `admin.test.ts`, `worker.test.ts`. Replacing the video of a live lesson uses the same routes, with the
 changes in "Replacing a live lesson's video" below; the whole path is in
@@ -317,17 +333,21 @@ changes in "Replacing a live lesson's video" below; the whole path is in
 
 ### Who gets in
 
-- **Admin** (`/api/admin/*`, a browser on the API host itself): 404 for every route while `ADMIN_USERNAMES` is
-  unset; 403 `cross_site_request` when `Sec-Fetch-Site` is present and not `same-origin`; 401 `unauthenticated`
-  without a session; 403 `forbidden` unless the account's username, lower-cased, is in the list **and the account
-  was made before the name was first listed**. Every admin can upload, edit, approve and reject, and an approved
-  job ends up on the live site. The analytics routes (`/api/admin/analytics*`, see "Usage counts") sit behind the
-  same gate.
+- **Admin** (`/api/admin/*`, the dashboard page on the site, signed in with the site's own account): 404 for every
+  route while `ADMIN_USERNAMES` is unset; 403 `cross_site_request` when `Sec-Fetch-Site` is present and is neither
+  `same-origin` (the API host itself, as in local dev) nor `same-site` (the site: `stayonthetangent.ca`, `api.` and
+  `media.` are one registrable domain), so `cross-site` and `none` (a typed address) are refused; 401
+  `unauthenticated` without a session; 403 `forbidden` unless the account's username, lower-cased, is in the list
+  **and the account was made before the name was first listed** (`AdminAccess.isAdmin`, which also sets
+  `admin: true` on `GET /api/me`). Writes also pass the CSRF guard, so their `Origin` must be the API host's own or
+  in `CORS_ORIGINS`: a same-site page that is not listed (say on `media.`) can neither write nor read the answers.
+  Every admin can upload, edit, approve and reject, and an approved job ends up on the live site. The analytics
+  routes (`/api/admin/analytics*`, see "Usage counts") sit behind the same gate.
 - **Adding an admin, in this order:**
   1. The person signs up on the learner site (its account menu creates the account on the API host) with the
-     username and a long password (16 or more characters; the sign-up form itself only asks for 6), then signs in
-     at `https://api.stayonthetangent.ca/admin/` to check the account is theirs (it answers "Not an admin
-     account" for now).
+     username and a long password (16 or more characters; the sign-up form itself only asks for 6), then opens
+     `https://stayonthetangent.ca/admin` signed in, to check the account is theirs (it answers "This account isn't
+     an admin account" for now).
   2. The owner adds the name to `ADMIN_USERNAMES` in `/etc/tangent/tangent.env` and restarts the service
      (`sudo systemctl restart tangent`).
   Never list a name that has no account yet. Sign-up is open to everyone on the API host (learners sign up there),
@@ -349,8 +369,8 @@ changes in "Replacing a live lesson's video" below; the whole path is in
 - **Worker** (`/api/worker/*`, no cookies): `Authorization: Bearer <WORKER_TOKEN>`. 404 while the token is unset
   or under 32 characters; 403 `forbidden` for a missing or wrong token (sha256 of both compared with
   `timingSafeEqual`); 10 bad tokens from one IP in 10 minutes lock that IP out with 429 `rate_limited` (even
-  with the right token) until the window ends. The token is never read from the URL.
-- Neither ever gets CORS headers, whatever the `Origin` (`cors.ts`).
+  with the right token) until the window ends. The token is never read from the URL. It never gets CORS headers,
+  whatever the `Origin` (`cors.ts`).
 
 ### Uploading (admin)
 
@@ -403,7 +423,10 @@ changes in "Replacing a live lesson's video" below; the whole path is in
 - Answers and extras can change while the job is uploading, queued, processing, ready_for_review or failed
   (`409 invalid_state` otherwise). Both answer `{ ok, job }`.
 - `GET /api/admin/jobs/:id/preview | captions | poster`: the worker's `preview.mp4`, `captions.vtt` and
-  `poster.jpg` with fixed types (`video/mp4`, `text/vtt; charset=utf-8`, `image/jpeg`) and Range support.
+  `poster.jpg` with fixed types (`video/mp4`, `text/vtt; charset=utf-8`, `image/jpeg`) and Range support. From
+  the site, a `<track>` is fetched in CORS mode, so the `<video>` holding it needs `crossorigin="use-credentials"`
+  (the preview then loads in CORS mode too, which works); a plain `<video>` or `<img>` loads with the cookie as a
+  same-site request.
 - `POST /api/admin/jobs/:id/approve` `{ note? }` only from ready_for_review; `POST .../reject` `{ note? }` from
   queued (before the worker takes it: a wrong file), ready_for_review or failed. The note is at most 1,000
   characters. A reject also deletes the raw recording at once when the worker never took it (the upload is still
@@ -501,10 +524,22 @@ rolling back are in [`docs/REUPLOAD.md`](../../docs/REUPLOAD.md). What changes o
 
 ### The dashboard files
 
-`npm run build:admin` builds `dist-admin/` (`vite.admin.config.ts`, base `/admin/`). When `ADMIN_DIST_DIR` exists
-at startup the server serves it at `/admin` (`admin.html` for `/admin/` and for any path under it without a file
-extension, hashed `/admin/assets/*` cached for a year), with `X-Robots-Tag: noindex`, before the 404 handler. The
-dashboard calls `/api/auth/login` and `/api/admin/*` on the same origin.
+The dashboard (`src/admin/`) is a page of the site at `https://stayonthetangent.ca/admin`, built with the rest of
+the site (`scripts/deploy-pages.mjs`), so it can't drift from the course it shows. It uses the site's sign-in, and
+calls `/api/admin/*` on the API host cross-origin with the cookie (see "Cross-origin requests").
+
+On the API host, `ADMIN_SITE_URL=https://stayonthetangent.ca/admin` (in `ops/oracle-vm/tangent.service`) makes
+`/admin` and every path under it a `302` to that page (`Cache-Control: no-store`, `X-Robots-Tag: noindex`), so old
+bookmarks land on the site; the browser keeps a bookmark's `#/jobs/...` part across the redirect. `/api/admin/*`
+is not affected.
+
+Without `ADMIN_SITE_URL` (local dev), `npm run build:admin` builds `dist-admin/` (`vite.admin.config.ts`, base
+`/admin/`), and when `ADMIN_DIST_DIR` exists at startup the server serves it at `/admin` (`admin.html` for
+`/admin/` and for any path under it without a file extension, hashed `/admin/assets/*` cached for a year), with
+`X-Robots-Tag: noindex`, before the 404 handler. That copy calls `/api/admin/*` on its own origin.
+
+A production server that is the whole site (`npm start` with `SERVE_SPA` on) does neither: `/admin` goes to the
+SPA fallback like any other page, `ADMIN_SITE_URL` is ignored with a warning and `dist-admin/` is not served.
 
 ## Data
 
@@ -545,7 +580,8 @@ on a free Oracle Cloud VM** behind Caddy. The kit, with the day-to-day commands,
   `API_PORT=8787`, `TRUST_PROXY=loopback` (Caddy on the same machine: real client IPs for the rate limits, and
   `https` for the Origin check), `CORS_ORIGINS=https://stayonthetangent.ca`,
   `CSP_MEDIA_ORIGINS=https://stayonthetangent.ca,https://media.stayonthetangent.ca` (comma-separated: systemd splits
-  an unquoted value on spaces), `SERVE_SPA=0`. The usage-count limits keep their defaults.
+  an unquoted value on spaces), `SERVE_SPA=0`, `ADMIN_SITE_URL=https://stayonthetangent.ca/admin` (the old
+  dashboard address redirects to the site). The usage-count limits keep their defaults.
 - **Secrets** (`ADMIN_USERNAMES`, `WORKER_TOKEN`) only in `/etc/tangent/tangent.env` on the VM (root-owned,
   mode 600), written by the owner: never in the unit, the repo or a chat.
 - **Deploy:** `bash site/ops/oracle-vm/deploy.sh [<commit>]` from the repo root ships a committed `site/`, runs

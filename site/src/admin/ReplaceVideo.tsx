@@ -4,9 +4,10 @@
  * confirms each one on the job page (RetimePanel) before approving. Loaded lazily by AdminApp
  * (#/replace and #/replace/<lessonId>).
  *
- * Everything about the lesson comes from the course bundled with this dashboard (built when the
- * API host was last deployed). A replacement published since then makes that course stale: the
- * list says so, and the server refuses the upload (409 stale_base).
+ * Everything about the lesson comes from the course bundled with this dashboard (the site's build
+ * this tab loaded, or the API host's own build when it was last deployed). A replacement published
+ * since then makes that course stale: the list says so (STALE_BUILD_HINT), and the server refuses
+ * the upload (409 stale_base).
  *
  * The upload itself runs in currentUpload.ts, like a new lesson's: it carries on while other pages
  * are shown, and this page shows it in full while it belongs to this lesson.
@@ -20,7 +21,7 @@ import type { Lesson, Unit } from '../content/types'
 import type { VideoOverride } from '../content/videoOverride'
 import { collectVideoMoments, lessonFileOf, notesFollowChapters, type VideoMoments } from '../content/videoMoments'
 import { ApiError } from '../lib/api'
-import { adminApi, errorText } from './adminApi'
+import { STALE_BUILD_HINT, adminApi, errorText } from './adminApi'
 import { currentUpload, useCurrentUpload } from './currentUpload'
 import { usePolling } from './hooks'
 import { absoluteTime, formatBytes, routeHash } from './jobs'
@@ -47,8 +48,18 @@ export interface ReplaceVideoProps {
   onAuthLost: () => void
 }
 
-/** The commit this dashboard (and its course) was built from: deploy.sh sets it for build:admin. */
-const BUILD_COMMIT: string = typeof import.meta.env.TANGENT_ADMIN_BUILD_COMMIT === 'string' ? import.meta.env.TANGENT_ADMIN_BUILD_COMMIT.trim() : ''
+/**
+ * The commit this dashboard (and its course) was built from. The site's build (the dashboard is its
+ * /admin page) gets VITE_BUILD_COMMIT from scripts/deploy-pages.mjs; the API host's own build gets
+ * TANGENT_ADMIN_BUILD_COMMIT from deploy.sh. Each build exposes only its own name (envPrefix).
+ */
+const BUILD_COMMIT: string = buildCommit(import.meta.env.VITE_BUILD_COMMIT, import.meta.env.TANGENT_ADMIN_BUILD_COMMIT)
+
+/** The first non-empty commit of the two build variables, trimmed; '' for a local build. */
+function buildCommit(...values: unknown[]): string {
+  for (const v of values) if (typeof v === 'string' && v.trim() !== '') return v.trim()
+  return ''
+}
 
 const LIST_POLL_MS = 30_000
 
@@ -124,8 +135,9 @@ function Blocked({ availability }: { availability: ReplaceAvailability }) {
   ) : (
     <span>
       {availability.rolledBack
-        ? 'The replacement this dashboard knows was rolled back after it was built. Redeploy the API host first.'
-        : 'A newer replacement was published after this dashboard was built. Redeploy the API host first.'}{' '}
+        ? 'The replacement this dashboard knows was rolled back after it was built.'
+        : 'A newer replacement was published after this dashboard was built.'}{' '}
+      {STALE_BUILD_HINT}{' '}
       <a href={href} className="font-semibold text-brand-ink hover:underline">
         The job
       </a>

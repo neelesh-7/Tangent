@@ -90,8 +90,10 @@ describe('createCsrfGuard', () => {
 })
 
 describe('isCorsExcludedPath', () => {
-  it('covers /admin and /worker (any case, any depth) and nothing else', () => {
-    for (const p of ['/admin', '/admin/', '/admin/me', '/ADMIN/jobs/1', '/worker', '/worker/claim', '//admin/me']) expect(isCorsExcludedPath(p), p).toBe(true)
-    for (const p of ['/', '/auth/login', '/progress', '/reports', '/administrator', '/workers', '/me/admin']) expect(isCorsExcludedPath(p), p).toBe(false)
+  it('covers /worker (any case, any depth) and nothing else; the dashboard on the site needs /admin', () => {
+    for (const p of ['/worker', '/worker/', '/worker/claim', '/WORKER/jobs/1/status', '//worker/claim']) expect(isCorsExcludedPath(p), p).toBe(true)
+    for (const p of ['/', '/auth/login', '/progress', '/reports', '/admin', '/admin/me', '/ADMIN/jobs/1', '/workers', '/me/worker']) {
+      expect(isCorsExcludedPath(p), p).toBe(false)
+    }
   })
 })

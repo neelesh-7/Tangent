@@ -1,17 +1,22 @@
 /**
  * The admin dashboard's API (/api/admin/*): upload a recording in chunks, follow the
  * pipeline job, edit its board examples, chapters and callouts, watch the preview, and
- * approve or reject it. The dashboard itself (dist-admin/) is served at /admin by
- * `adminDashboardStatic`.
+ * approve or reject it. The dashboard is a page of the site (https://stayonthetangent.ca/admin,
+ * src/admin/), signed in with the site's own account. On the API host, /admin redirects there
+ * when ADMIN_SITE_URL is set (`adminDashboardRedirect`); without it (local dev) the built
+ * dist-admin/ is still served at /admin (`adminDashboardStatic`).
  *
  * Access (`gate`), in this order:
  * - 404 for every route unless ADMIN_USERNAMES lists someone;
- * - 403 `cross_site_request` when Sec-Fetch-Site is present and not same-origin (the dashboard
- *   is served by the API host itself, so its requests are always same-origin);
+ * - 403 `cross_site_request` when Sec-Fetch-Site is present and is neither same-origin nor
+ *   same-site (the site and the API host share the registrable domain, so the dashboard's calls
+ *   are same-site; another site's are cross-site, and a typed address is `none`);
  * - 401 `unauthenticated` without a session (the usual tg_session sign-in);
- * - 403 `forbidden` unless the username, lower-cased, is in ADMIN_USERNAMES and the account was
- *   made before the name was first listed.
- * Never under CORS (cors.ts excludes /api/admin).
+ * - 403 `forbidden` unless the account passes `AdminAccess.isAdmin`: the username, lower-cased,
+ *   is in ADMIN_USERNAMES and the account was made before the name was first listed.
+ * GET /api/me reports the same rule as `admin: true` (auth.ts), so the site can show the
+ * dashboard in the account menu. Under CORS for CORS_ORIGINS like the rest of /api (cors.ts), so
+ * the site can read the answers; every write still passes the CSRF guard's Origin check (http.ts).
  *
  * Why the second half: sign-up is open on the API host (learners sign up there), so a listed name
  * that has no account yet could be signed up by anyone. The time each name was first listed is
@@ -119,14 +124,25 @@ const JOBS_LIST_MAX = 100
 /** Chapter and callout times are final-video seconds; no lesson is anywhere near 4 hours. */
 const VIDEO_SECONDS_MAX = 4 * 60 * 60
 
+/**
+ * Sec-Fetch-Site values the gate lets through: the API host itself (dist-admin in local dev) and the
+ * site (stayonthetangent.ca, api.* and media.* are one registrable domain). Never cross-site or none.
+ */
+const ADMIN_FETCH_SITES: ReadonlySet<string> = new Set(['same-origin', 'same-site'])
+
 /** Answers and extras can change until the job is approved (and again after it fails). */
 export const EDITABLE_STATUSES: readonly JobStatus[] = ['uploading', 'queued', 'processing', 'ready_for_review', 'failed']
 
 export interface AdminOptions {
   db: Db
   auth: Auth
-  /** lower-cased usernames; empty turns every admin route into a 404 */
-  adminUsernames: readonly string[]
+  /**
+   * Who is an admin, made once at startup (createAdminAccess) and shared with auth for /api/me.
+   * Default: made here from `adminUsernames`.
+   */
+  access?: AdminAccess
+  /** lower-cased usernames, used only without `access`; empty turns every admin route into a 404 */
+  adminUsernames?: readonly string[]
   uploadDir: string
   uploadMaxBytes: number
   uploadChunkBytes: number
@@ -134,7 +150,7 @@ export interface AdminOptions {
   activity: UploadActivity
   now?: () => number
   logInfo?: (msg: string) => void
-  /** Startup warnings about the admin list (counts only, never names). */
+  /** Startup warnings about the admin list (counts only, never names), used only without `access`. */
   logWarn?: (msg: string) => void
   /** Extra admin routes (the analytics), mounted right behind the gate. */
   mount?: MountAdmin
@@ -169,6 +185,39 @@ export function adminListWarnings(db: Db, listedAt: ReadonlyMap<string, number>)
     )
   }
   return out
+}
+
+export interface AdminAccess {
+  /** name (lower-cased) → when it was first listed (`admin_names`); empty while ADMIN_USERNAMES is unset */
+  readonly listedAt: ReadonlyMap<string, number>
+  /**
+   * The admin gate's rule: the username, lower-cased, is listed and the account was made before the
+   * name was first listed. Also behind `admin: true` on GET /api/me (auth.ts).
+   */
+  isAdmin(user: { username: string; createdAt: number }): boolean
+}
+
+/**
+ * Syncs ADMIN_USERNAMES into `admin_names` (keeping when each name was first listed, forgetting
+ * names taken off the list) and logs the startup warnings (counts only). Once per app.
+ */
+export function createAdminAccess(opts: {
+  db: Db
+  adminUsernames: readonly string[]
+  now?: () => number
+  logWarn?: (msg: string) => void
+}): AdminAccess {
+  const now = opts.now ?? Date.now
+  const listedAt = opts.db.syncAdminNames(opts.adminUsernames, now())
+  for (const warning of adminListWarnings(opts.db, listedAt)) opts.logWarn?.(warning)
+  return {
+    listedAt,
+    isAdmin(user) {
+      const since = listedAt.get(user.username.toLowerCase())
+      // an account made after its name was listed may be someone else who took the name first
+      return since !== undefined && user.createdAt < since
+    },
+  }
 }
 
 /**
@@ -531,22 +580,18 @@ export function createAdminRouter(opts: AdminOptions): Router {
   const { db, auth, uploadDir, uploadMaxBytes, uploadChunkBytes, statfs, activity } = opts
   const now = opts.now ?? Date.now
   const logInfo = opts.logInfo ?? (() => {})
-  const logWarn = opts.logWarn ?? (() => {})
-  // name (lower-cased) → when it was first listed; also forgets names taken off the list
-  const listedAt = db.syncAdminNames(opts.adminUsernames, now())
-  for (const warning of adminListWarnings(db, listedAt)) logWarn(warning)
+  const access = opts.access ?? createAdminAccess({ db, adminUsernames: opts.adminUsernames ?? [], now, logWarn: opts.logWarn })
+  const { listedAt } = access
 
   const router = express.Router()
 
   const gate: RequestHandler = (req, res, next) => {
     if (listedAt.size === 0) return sendError(res, 404, 'not_found')
     const site = req.get('sec-fetch-site')
-    if (site !== undefined && site !== 'same-origin') return sendError(res, 403, 'cross_site_request')
+    if (site !== undefined && !ADMIN_FETCH_SITES.has(site)) return sendError(res, 403, 'cross_site_request')
     const user = auth.currentUser(req)
     if (!user) return sendError(res, 401, 'unauthenticated')
-    const since = listedAt.get(user.username.toLowerCase())
-    // an account made after its name was listed may be someone else who took the name first
-    if (since === undefined || user.createdAt >= since) return sendError(res, 403, 'forbidden')
+    if (!access.isAdmin(user)) return sendError(res, 403, 'forbidden')
     next()
   }
   router.use(gate)
@@ -890,9 +935,40 @@ export function createAdminRouter(opts: AdminOptions): Router {
 }
 
 /**
- * The built dashboard (vite.admin.config.ts → dist-admin/), mounted at /admin on the API host:
- * admin.html for /admin/ (and for any extension-less path under it, so a reload of a client
- * route works), hashed /admin/assets/* cached for a year, everything marked noindex.
+ * ADMIN_SITE_URL: where /admin on the API host sends browsers now that the dashboard is a page of
+ * the site, e.g. https://stayonthetangent.ca/admin. An absolute http(s) URL with no user name or
+ * password, else undefined (unset, empty or unusable: /admin keeps serving dist-admin).
+ */
+export function parseAdminSiteUrl(raw: string | undefined): string | undefined {
+  const v = raw?.trim() ?? ''
+  if (v === '') return undefined
+  let url: URL
+  try {
+    url = new URL(v)
+  } catch {
+    return undefined
+  }
+  if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.username !== '' || url.password !== '') return undefined
+  return url.href
+}
+
+/**
+ * /admin (and everything under it) on the API host once ADMIN_SITE_URL is set: a 302 to the
+ * dashboard on the site. The browser keeps an old bookmark's #/jobs/... fragment across the redirect.
+ */
+export function adminDashboardRedirect(siteUrl: string): RequestHandler {
+  return (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('X-Robots-Tag', 'noindex')
+    res.redirect(302, siteUrl)
+  }
+}
+
+/**
+ * The built dashboard (vite.admin.config.ts → dist-admin/), mounted at /admin on the API host when
+ * ADMIN_SITE_URL is unset (local dev): admin.html for /admin/ (and for any extension-less path
+ * under it, so a reload of a client route works), hashed /admin/assets/* cached for a year,
+ * everything marked noindex.
  */
 export function adminDashboardStatic(dir: string): Router {
   const router = express.Router()

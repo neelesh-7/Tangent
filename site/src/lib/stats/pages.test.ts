@@ -53,6 +53,12 @@ describe('pageEvents: every route in App.tsx', () => {
     for (const path of ['/courses', `/course/${course.slug}`, `/quiz/${lessonKey(lesson.id)}`, '/search']) expect(kindOf(path), path).toBeNull()
   })
 
+  it('never counts the admin dashboard, in any letter case or encoding', () => {
+    for (const path of ['/admin', '/admin/', '/ADMIN', '/Admin', '/%61dmin', '/admin/anything']) expect(pageEvents(path, '', NOW), path).toBeNull()
+    // a page whose name only starts with "admin" is not the dashboard
+    expect(kindOf('/administrator')).toBe('not-found')
+  })
+
   it('counts a lesson page: a view, the once and daily marks, the journey and its unit', () => {
     expect(extras(`/course/${course.slug}/${unit.slug}/${lesson.slug}`)).toEqual([
       ['lesson.view', lesson.id, 0, 1],

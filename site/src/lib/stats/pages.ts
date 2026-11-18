@@ -1,7 +1,8 @@
 /**
  * Page views as anonymous counts: the route's page kind (never the address), the Eastern-time
  * hour, and for lesson and print pages the lesson or unit id. Mirrors the route table in App.tsx;
- * redirects return null (the page they land on is counted instead). Ids that don't resolve to a
+ * redirects return null (the page they land on is counted instead), and so does the admin
+ * dashboard (/admin, never counted). Ids that don't resolve to a
  * published lesson, unit or skill are never sent.
  *
  * Also the two visit facts read from the browser and reduced to a class here, so nothing more
@@ -37,7 +38,7 @@ function view(kind: PageKind, id: string, now: number, extra: StatsTuple[] = [])
   return { kind, id: `${kind}|${id}`, events: [['page', kind, 0, 1], ['page.hour', '', torontoHour(now), 1], ...extra] }
 }
 
-/** The counts for a page view at `pathname` + `search`, at time `now`; null for a redirect. */
+/** The counts for a page view at `pathname` + `search`, at time `now`; null for a redirect or the admin dashboard. */
 export function pageEvents(pathname: string, search: string, now: number): PageView | null {
   const trimmed = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
   const parts = trimmed.split('/').filter(Boolean).map(decode)
@@ -46,6 +47,8 @@ export function pageEvents(pathname: string, search: string, now: number): PageV
   const n = parts.length
 
   if (n === 0) return view('home', '', now)
+  // the admin dashboard is never a counted page (consent.ts sends nothing there either)
+  if (head === 'admin') return null
   if (n === 1) {
     switch (head) {
       case 'units':

@@ -13,7 +13,7 @@ import { buttonClass, cx, inputClass } from '../components/progress/styles'
 import { Badge } from '../components/ui/Badge'
 import { Spinner } from '../components/ui/Icon'
 import { ApiError } from '../lib/api'
-import { adminApi, errorText, jobMediaUrl } from './adminApi'
+import { MEDIA_CROSS_ORIGIN, adminApi, errorText, jobMediaUrl } from './adminApi'
 import { parseTime } from './edit'
 import { ErrorList, Notice } from './parts'
 import {
@@ -515,6 +515,7 @@ export function RetimePanel({
                 controls
                 preload="metadata"
                 playsInline
+                crossOrigin={MEDIA_CROSS_ORIGIN}
                 poster={job.outputs.includes('poster.jpg') ? jobMediaUrl(job.id, 'poster') : undefined}
                 onLoadedMetadata={(e) => setPreviewDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : null)}
               >

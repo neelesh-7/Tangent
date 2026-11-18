@@ -11,8 +11,9 @@
  * - a `beat` every 2 minutes while the tab is visible ("on the site now", never stored);
  * - the few counts the pages report themselves (the functions below, called through index.ts).
  *
- * Nothing is sent when statsAllowed() says no (consent.ts: GPC, DNT, automation, the Settings
- * switch). No id of any kind is sent: not the progress deviceId, no session or tab id.
+ * Nothing is sent when statsAllowed() says no (consent.ts: GPC, DNT, automation, the admin
+ * dashboard, the Settings switch). No id of any kind is sent: not the progress deviceId, no
+ * session or tab id.
  */
 import { API_ORIGIN, FEATURES } from '../../config'
 import { courses, getLesson, getSkill } from '../../content'
@@ -111,7 +112,8 @@ export function pageView(loc: StatsLocation, now = Date.now()): void {
     rt.currentKind = view.kind
     if (view.id === rt.lastPageId) return
     rt.lastPageId = view.id
-    if (!statsAllowed()) return
+    // the view's own page (an early view is replayed later, from another page) and the page now
+    if (!statsAllowed({ pathname: loc.pathname }) || !statsAllowed()) return
     const storage = safeStorage()
     const visit = visitEvents(loadMarks(storage), torontoDay(now), {
       device: currentDevice(),

@@ -51,6 +51,8 @@ echo "npm ci (a few minutes on the small VM)"
 as_tangent npm ci --no-audit --no-fund --loglevel=error
 if grep -q '"build:admin"' package.json; then
   echo "building the admin dashboard"
+  # The live dashboard is a page of the site; with ADMIN_SITE_URL in the unit, /admin here redirects
+  # there and this copy is only a fallback (an older release, or the unit without ADMIN_SITE_URL).
   # Replace a video shows "Course as of commit <sha>": the course is bundled into the dashboard
   as_tangent TANGENT_ADMIN_BUILD_COMMIT="$SHA" npm run build:admin --silent
 fi

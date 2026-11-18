@@ -157,7 +157,7 @@ The machine is heavily loaded. Run anything that might take more than about 4 mi
 
 Sections 1 to 6 are the hand path. The admin dashboard is a second path for a lesson that needs no practice yet: an admin uploads one recording, the worker on the laptop edits and renders it, the admin reviews it, and on approval it becomes a ready lesson with its video, captions, chapters and callouts (no practice, skills or written notes; add those later by hand, see "Afterwards" below).
 
-### What the admin does (https://api.stayonthetangent.ca/admin)
+### What the admin does (https://stayonthetangent.ca/admin, "Admin dashboard" in the account menu)
 
 1. **New lesson:** pick the unit and the slot (a coming-soon lesson, or "add at the end of the unit"); check the title, summary and slug; choose the file (.mov, .mp4 or .m4v). It uploads in 32 MiB chunks; after a reload, pick the same file again and only the missing chunks are sent (a phone may hand over a fresh copy with another date: the page asks before using it). A wrong file can be rejected while the job is still queued, and the server deletes it.
 2. **Board examples** (optional, any time before approval): pairs in the `--job` format of section 1 (`{label, kind: derivative|equal|value, f, answer, var, at?}`, SymPy syntax). The worker checks them with `check_answers.py --job`.

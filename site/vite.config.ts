@@ -1,12 +1,33 @@
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 
 const API_PORT = Number(process.env.API_PORT ?? 8787)
 
+/**
+ * Dev only: /admin is a page of this app (src/pages/AdminPage.tsx), but Vite's dev server would
+ * answer /admin with admin.html (the API host's own dashboard build, vite.admin.config.ts), since
+ * it serves <path>.html when that file exists. Serve the app there instead, as the live site does.
+ */
+function adminRouteInDev(): Plugin {
+  return {
+    name: 'tangent-admin-route-in-dev',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        if (req.url && /^\/admin(?:[?#]|$)/.test(req.url)) req.url = `/${req.url.slice('/admin'.length)}`
+        next()
+      })
+    },
+  }
+}
+
 // https://vite.dev/config/
+// The build commit for the admin dashboard's "Course as of commit ..." line comes in as
+// VITE_BUILD_COMMIT (scripts/deploy-pages.mjs sets it; Vite exposes VITE_* variables as is).
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), adminRouteInDev()],
   server: {
     port: 5173,
     proxy: {

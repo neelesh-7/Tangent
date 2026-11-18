@@ -15,9 +15,9 @@ The admin dashboard can replace the video of a lesson that is already live: a ha
 **What changes:** the video, its captions and poster (unless kept), its chapters and callouts, and the time of every moment.
 **Limits:** one file per replacement (splice takes together before uploading). "Make new captions" means Whisper's captions, not hand-fixed ones. Printed worksheets and shared `?t=` links keep the old times. A clock time written inside notes or practice text ("at 10:49") needs a code edit; one in a callout can be fixed in the review.
 
-### What the admin does (https://api.stayonthetangent.ca/admin, "Replace a video")
+### What the admin does (https://stayonthetangent.ca/admin, "Admin dashboard" in the account menu, then "Replace a video")
 
-1. **Pick the lesson.** The page lists every ready lesson by unit, from the course bundled into the dashboard ("Course as of commit <sha>"). Replace is off while a job for that lesson is still active, and when a replacement newer than the bundle is live: redeploy the API host first, so the dashboard knows it.
+1. **Pick the lesson.** The page lists every ready lesson by unit, from the course bundled into the dashboard ("Course as of commit <sha>"). The dashboard is part of the site's build, so the worker's site publish on approval updates it. Replace is off while a job for that lesson is still active, and when a replacement newer than the bundle is live: reload the page (the tab was opened before that publish); if it still shows, publish the site.
 2. **Choose** (none has a default):
    - the file: "Finished video, used as is" (already edited; most videos are) or "Raw recording, cut automatically" (the first-draft autocut of `LESSON_BUILD.md` section 7);
    - the captions: "Make new captions", or "Keep the current captions" (keeps hand-fixed captions; only for a video within 1 s of the current one's length);
@@ -86,7 +86,7 @@ It refuses (exit 1, nothing written) a lesson that is neither hand-built nor gen
 The push puts the override on GitHub main, so the next site publish ships it whatever happens to the job. When `publish-committed.sh` then keeps failing, the worker gives up at `publish-site` and the job shows "failed", with a message that names the commit. The server still counts that replacement as the live one (above): the next replacement of the lesson starts from it, and Reject answers "already live".
 
 1. Publish the site by hand, as the message says: `bash site/scripts/publish-committed.sh <sha>` (main tree on master, master the same commit as GitHub main). The job stays "failed" in the dashboard; nothing else needs fixing.
-2. Redeploy the API host (`deploy.sh`), so the dashboard's bundled course has the new override.
+2. Reload any open dashboard tab: the site publish in step 1 already put the new override in its bundled course.
 3. To undo it instead, roll it back as below; its job is then rejected like a published one.
 
 ### Rolling back
@@ -96,6 +96,6 @@ Nothing is deleted when a video is replaced, so going back is a revert of the re
 1. Find it: `git log --oneline --grep "Replace the video of mcv4u.u2.quotient-rule"`.
 2. With the main tree on master and master the same commit as GitHub main: `git revert <sha>`, push it (`git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin master:main`) and run `bash site/scripts/publish-committed.sh <the revert's sha>`. The lesson then plays what it played before: the previous replacement's file (still on the media host) or the lesson file's own 720p copy (still in `deploy/web-videos/`, published again once nothing replaces it).
 3. Tell the server, on the API host: `cd /opt/tangent/current/site && sudo -u tangent DB_PATH=/var/lib/tangent/tangent.db node_modules/.bin/tsx scripts/replacement-rollback.ts <jobId>`. The job goes from published (or failed after its push) to rejected ("rolled back"), so the next replacement of that lesson starts from the video that plays again. Without it, uploads for that lesson answer "stale base".
-4. Redeploy the API host (`deploy.sh`), so the dashboard's bundled course is the reverted one.
+4. Reload any open dashboard tab: the site publish in step 2 already made its bundled course the reverted one.
 
 The old video also stays in the public GitHub Pages history (`deploy-pages.mjs` pushes the site's whole history). If a video is replaced because of what is in it, only a one-off history reset of the Pages repo removes it.

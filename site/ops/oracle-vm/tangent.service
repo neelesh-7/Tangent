@@ -23,6 +23,10 @@ Environment=CORS_ORIGINS=https://stayonthetangent.ca
 # an unquoted Environment= value on spaces, so a space would drop the second origin.
 Environment=CSP_MEDIA_ORIGINS=https://stayonthetangent.ca,https://media.stayonthetangent.ca
 Environment=SERVE_SPA=0
+# The admin dashboard is a page of the site now: /admin here (old bookmarks) redirects to it.
+# Its origin must stay in CORS_ORIGINS above, or the dashboard can't call /api/admin.
+Environment=ADMIN_SITE_URL=https://stayonthetangent.ca/admin
+# Served at /admin only when ADMIN_SITE_URL is unset (a rollback to an older unit).
 Environment=ADMIN_DIST_DIR=/opt/tangent/current/site/dist-admin
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
 EnvironmentFile=-/etc/tangent/tangent.env

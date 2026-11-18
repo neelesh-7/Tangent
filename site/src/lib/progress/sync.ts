@@ -6,8 +6,9 @@
  * only API calls without an account are the anonymous counts in lib/stats
  * (POST /api/stats, text/plain, no cookie), skipped under GPC, DNT or the
  * Settings switch. We remember a signed-in session with a small hint in
- * localStorage ("tangent.account": account, last synced server version +
- * fingerprint). Only when that hint exists do we call GET /api/me on
+ * localStorage ("tangent.account": account, with `admin: true` for an admin
+ * account so the account menu can offer the dashboard, last synced server
+ * version + fingerprint). Only when that hint exists do we call GET /api/me on
  * start-up. A session cookie without a hint (someone cleared localStorage but
  * not cookies) simply looks signed out; signing in again fixes it. That trade
  * keeps every anonymous page view free of account calls.
@@ -354,6 +355,9 @@ function onHintStorage(e: StorageEvent): void {
     epoch += 1
     clearTimers()
     update({ account: hint.account, status: 'synced', ready: true })
+  } else if (cur.account.admin !== hint.account.admin) {
+    // the same session, checked again in another tab (GET /api/me), and its admin flag changed
+    update({ account: hint.account })
   }
 }
 
@@ -524,4 +528,14 @@ export async function deleteAccount(password: string): Promise<void> {
 /** Pull + merge + push right now (the "Sync now" button). */
 export function syncNow(): Promise<void> {
   return runSync('pull')
+}
+
+/**
+ * Ask the server again whether the remembered session is still valid (GET /api/me), as on
+ * start-up: an ended session signs out here, a valid one refreshes the account (its admin flag)
+ * and pulls. The admin dashboard calls it when one of its own calls answers 401. No-op signed out.
+ */
+export function recheckSession(): Promise<void> {
+  if (!FEATURES.accounts || !readHint()) return Promise.resolve()
+  return verifySession()
 }

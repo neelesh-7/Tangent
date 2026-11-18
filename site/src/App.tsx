@@ -23,6 +23,8 @@ const UnitPrintPage = lazy(() => import('./pages/UnitPrintPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 const UnitsPage = lazy(() => import('./pages/UnitsPage'))
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'))
+// The admin dashboard (src/admin/): its own chunk, loaded only when /admin is opened.
+const AdminPage = lazy(() => import('./pages/AdminPage'))
 
 /** Lesson quizzes were removed; old links go to the lesson's practice. */
 function LegacyQuizRedirect() {
@@ -60,6 +62,8 @@ const router = createBrowserRouter([
           { path: '/progress', element: page(<ProgressPage />) },
           { path: '/account', element: page(<AccountPage />) },
           { path: '/privacy', element: page(<PrivacyPage />) },
+          // admins only (the page asks the API's admin gate); the account menu links here for them
+          { path: '/admin', element: page(<AdminPage />) },
           { path: '*', element: page(<NotFoundPage />) },
         ],
       },

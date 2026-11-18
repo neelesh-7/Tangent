@@ -87,11 +87,29 @@ function capture(cmd, args, opts = {}) {
 // 0. With --push, the API host must be up first: a host that is down fails here in seconds, not after the build.
 if (push && API_ORIGIN) await requireHealthyApi(API_ORIGIN)
 
+/**
+ * The commit this build is made from, for the admin dashboard's "Course as of commit ..." line
+ * (Replace a video bundles the course): `git rev-parse --short=12 HEAD`, the same form as
+ * ops/oracle-vm/deploy.sh. publish-committed.sh builds a clean worktree of the commit; a tree with
+ * changes under site/ (tracked or new) isn't that commit, so it records nothing ('').
+ */
+function buildCommit() {
+  try {
+    if (capture('git', ['status', '--porcelain', '--', '.'], { cwd: SITE }) !== '') return ''
+    return capture('git', ['rev-parse', '--short=12', 'HEAD'], { cwd: SITE })
+  } catch {
+    return ''
+  }
+}
+
 // 1. Type-check, then build the static site.
 run('npx', ['tsc', '-b'], { cwd: SITE })
+const COMMIT = buildCommit()
+console.log(COMMIT ? `building commit ${COMMIT}` : 'building a tree with uncommitted changes (no commit recorded)')
 run('npx', ['vite', 'build', '--outDir', BUILD, '--emptyOutDir'], {
   cwd: SITE,
-  env: { ...process.env, VITE_STATIC_SITE: '1', VITE_API_ORIGIN: API_ORIGIN },
+  // VITE_BUILD_COMMIT: the admin dashboard (/admin) shows it; Vite exposes VITE_* variables
+  env: { ...process.env, VITE_STATIC_SITE: '1', VITE_API_ORIGIN: API_ORIGIN, VITE_BUILD_COMMIT: COMMIT },
 })
 
 // 2. Replace the published folder's contents (but not its .git) with the new build.

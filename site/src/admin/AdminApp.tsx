@@ -1,48 +1,31 @@
 /**
- * Tangent admin dashboard (Phase C): sign in, upload a new lesson's raw recording, follow the
- * pipeline jobs and review one (preview, transcript, board examples with their SymPy results,
- * autocut decisions, chapters and callouts) before approving or rejecting it. Two more pages,
- * Replace a video and Analytics, are loaded only when opened, so the jobs pages stay light.
+ * The API host's own build of the admin dashboard (admin.html, vite.admin.config.ts), served at
+ * /admin/ on that host when the server has no ADMIN_SITE_URL (local dev). Live, the dashboard is a
+ * page of the site (https://stayonthetangent.ca/admin, src/pages/AdminPage.tsx) and the API host's
+ * /admin redirects there. Both show the same pages (Dashboard.tsx): upload a new lesson's raw
+ * recording, follow the pipeline jobs and review one (preview, transcript, board examples with
+ * their SymPy results, autocut decisions, chapters and callouts) before approving or rejecting it,
+ * replace a lesson's video, and the analytics.
  *
- * Served only by the API host at /admin/ (vite.admin.config.ts), so the session cookie and every
- * call are same-origin. Admins are the accounts named in the server's ADMIN_USERNAMES.
+ * This build has its own header and sign-in form, and every call is same-origin with the session
+ * cookie (API_ORIGIN is never set here). Admins are the accounts named in the server's
+ * ADMIN_USERNAMES.
  *
  * An upload belongs to the tab, not to a page (currentUpload.ts): it keeps going while another
  * page is shown, a strip under the header follows it, and only closing or reloading the tab (which
  * asks first) or signing out pauses it.
  */
-import { Suspense, lazy, useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react'
-import { Spinner } from '../components/ui/Icon'
-import { buttonClass, cx } from '../components/progress/styles'
+import { useCallback, useEffect, useState } from 'react'
+import { buttonClass } from '../components/progress/styles'
 import { ApiError, api } from '../lib/api'
 import { adminApi, errorText } from './adminApi'
-import { currentUpload, useUploadBusy } from './currentUpload'
-import { useHashRoute, useLeaveWarning } from './hooks'
-import { JobDetail } from './JobDetail'
-import { JobsList } from './JobsList'
-import { NewLesson } from './NewLesson'
+import { currentUpload } from './currentUpload'
+import { AdminGate, AdminNav, AdminView, PageLoading } from './Dashboard'
+import { useHashRoute } from './hooks'
 import { Notice } from './parts'
 import { SignIn } from './SignIn'
 import { UploadStrip } from './UploadViews'
 import { isBusyPhase } from './uploadSession'
-
-/**
- * A page loaded only when opened, so the jobs pages stay light. When its file doesn't load (most
- * often because the dashboard was deployed again since this tab opened, so the old file is gone)
- * the page says so and offers a reload, instead of the whole dashboard going blank with any
- * upload's strip and leave warning.
- */
-function lazyPage<P extends object>(load: () => Promise<ComponentType<P>>) {
-  return lazy<ComponentType<P>>(() =>
-    load().then(
-      (page) => ({ default: page }),
-      () => ({ default: PageLoadFailed }),
-    ),
-  )
-}
-
-const ReplaceVideo = lazyPage(() => import('./ReplaceVideo').then((m) => m.ReplaceVideo))
-const AnalyticsPage = lazyPage(() => import('./analytics/AnalyticsPage').then((m) => m.AnalyticsPage))
 
 type Auth =
   | { kind: 'checking' }
@@ -75,8 +58,6 @@ async function checkAuth(): Promise<Auth> {
 export function AdminApp() {
   const [auth, setAuth] = useState<Auth>({ kind: 'checking' })
   const [route] = useHashRoute()
-  const uploading = useUploadBusy()
-  useLeaveWarning(uploading)
 
   const recheck = useCallback(() => {
     setAuth({ kind: 'checking' })
@@ -119,22 +100,7 @@ export function AdminApp() {
           <a href="#/jobs" className="font-display text-lg font-bold tracking-tight text-ink">
             Tangent <span className="text-muted">admin</span>
           </a>
-          {username ? (
-            <nav aria-label="Admin" className="flex items-center gap-1">
-              <NavLink href="#/jobs" active={route.view === 'jobs' || route.view === 'job'}>
-                Jobs
-              </NavLink>
-              <NavLink href="#/new" active={route.view === 'new'}>
-                New lesson
-              </NavLink>
-              <NavLink href="#/replace" active={route.view === 'replace'}>
-                Replace a video
-              </NavLink>
-              <NavLink href="#/analytics" active={route.view === 'analytics'}>
-                Analytics
-              </NavLink>
-            </nav>
-          ) : null}
+          {username ? <AdminNav route={route} /> : null}
           {username ? (
             <div className="ml-auto flex items-center gap-3 text-sm text-muted">
               <span>
@@ -151,13 +117,11 @@ export function AdminApp() {
 
       <main className="mx-auto max-w-6xl px-4 py-6">
         {auth.kind === 'checking' ? (
-          <div className="flex items-center gap-2 text-muted">
-            <Spinner /> Checking your session…
-          </div>
+          <PageLoading>Checking your session…</PageLoading>
         ) : auth.kind === 'signed-out' ? (
           <SignIn onSignedIn={recheck} />
         ) : auth.kind === 'not-admin' ? (
-          <Gate title="Not an admin account">
+          <AdminGate title="Not an admin account">
             <p>
               You are signed in as <span className="font-semibold">{auth.username}</span>, which is not on the server's admin list
               (ADMIN_USERNAMES).
@@ -165,78 +129,22 @@ export function AdminApp() {
             <button type="button" className={buttonClass('secondary')} onClick={() => void signOut()}>
               Sign out and use another account
             </button>
-          </Gate>
+          </AdminGate>
         ) : auth.kind === 'off' ? (
-          <Gate title="The admin dashboard is turned off">
+          <AdminGate title="The admin dashboard is turned off">
             <p>This server has no admin accounts set up (ADMIN_USERNAMES is empty), so every admin route answers 404.</p>
-          </Gate>
+          </AdminGate>
         ) : auth.kind === 'error' ? (
-          <Gate title="Can't check your session">
+          <AdminGate title="Can't check your session">
             <Notice tone="error">{auth.message}</Notice>
             <button type="button" className={buttonClass('secondary')} onClick={recheck}>
               Try again
             </button>
-          </Gate>
-        ) : route.view === 'new' ? (
-          <NewLesson onAuthLost={onAuthLost} />
-        ) : route.view === 'replace' ? (
-          <Suspense fallback={<PageLoading />}>
-            <ReplaceVideo key={route.lessonId ?? ''} lessonId={route.lessonId} onAuthLost={onAuthLost} />
-          </Suspense>
-        ) : route.view === 'analytics' ? (
-          <Suspense fallback={<PageLoading />}>
-            <AnalyticsPage tab={route.tab} id={route.id} query={route.query} onAuthLost={onAuthLost} />
-          </Suspense>
-        ) : route.view === 'job' ? (
-          <JobDetail key={route.id} id={route.id} onAuthLost={onAuthLost} />
+          </AdminGate>
         ) : (
-          <JobsList onAuthLost={onAuthLost} />
+          <AdminView route={route} onAuthLost={onAuthLost} />
         )}
       </main>
-    </div>
-  )
-}
-
-function NavLink({ href, active, children }: { href: string; active: boolean; children: string }) {
-  return (
-    <a
-      href={href}
-      aria-current={active ? 'page' : undefined}
-      className={cx(
-        'rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors',
-        active ? 'bg-brand-50 text-brand-ink' : 'text-muted hover:bg-surface-2 hover:text-ink',
-      )}
-    >
-      {children}
-    </a>
-  )
-}
-
-function PageLoading() {
-  return (
-    <div className="flex items-center gap-2 text-muted">
-      <Spinner /> Loading…
-    </div>
-  )
-}
-
-/** What a lazily loaded page shows when its file didn't load. Reloading asks first while an upload runs. */
-function PageLoadFailed() {
-  return (
-    <Gate title="This page didn't load">
-      <p>The dashboard was probably updated since this tab was opened. Reload the page to get the new version.</p>
-      <button type="button" className={buttonClass('primary')} onClick={() => window.location.reload()}>
-        Reload the page
-      </button>
-    </Gate>
-  )
-}
-
-function Gate({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="mx-auto max-w-lg space-y-4 rounded-card border border-line bg-surface p-6 shadow-card">
-      <h1 className="font-display text-xl font-semibold">{title}</h1>
-      <div className="space-y-4 text-sm leading-relaxed text-muted">{children}</div>
     </div>
   )
 }

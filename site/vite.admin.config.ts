@@ -6,9 +6,12 @@ import { defineConfig } from 'vite'
 const API_PORT = Number(process.env.API_PORT ?? 8787)
 
 /**
- * The admin dashboard (admin.html + src/admin/), a separate build from the public site.
- * `npm run build:admin` writes site/dist-admin/ (gitignored). Only the API host serves it, at
- * /admin/ (ADMIN_DIST_DIR), so every API call is same-origin.
+ * The API host's own build of the admin dashboard (admin.html + src/admin/AdminApp.tsx). Live, the
+ * dashboard is a page of the site (https://stayonthetangent.ca/admin, src/pages/AdminPage.tsx, in
+ * the site's own build) and the API host redirects /admin there (ADMIN_SITE_URL). Without that
+ * setting (local dev) the API host serves this build at /admin/ (ADMIN_DIST_DIR), with its own
+ * header and sign-in, and every API call is same-origin. Both use the same pages (Dashboard.tsx).
+ * `npm run build:admin` writes site/dist-admin/ (gitignored).
  *
  * - No public/ folder: the site's media, fonts and manifest stay out of this build.
  * - No env: the public site's VITE_API_ORIGIN / VITE_STATIC_SITE must never reach this bundle

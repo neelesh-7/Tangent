@@ -157,6 +157,13 @@ export const MAX_ATTEMPTS = 3000
 export interface Account {
   username: string
   createdAt: number
+  /**
+   * True only for an account that passes the server's admin gate (GET /api/me, sign-in and
+   * change-password answer `account.admin: true`); absent for everyone else. Kept in the
+   * 'tangent.account' hint so the account menu shows "Admin dashboard" straight away, and refreshed
+   * from /api/me on start-up. Only a hint for the menu: the dashboard asks the admin API itself.
+   */
+  admin?: true
 }
 
 export type SyncStatus = 'local-only' | 'syncing' | 'synced' | 'offline' | 'error'

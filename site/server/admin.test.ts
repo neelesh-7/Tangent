@@ -15,6 +15,7 @@ import {
   cleanExtras,
   cleanFilename,
   cleanMoments,
+  parseAdminSiteUrl,
   relistAdminName,
   rollBackReplacement,
   uploadExtension,
@@ -109,6 +110,7 @@ async function start(opts: Partial<CreateAppOptions> = {}, w: StartWith = {}): P
     uploadChunkBytes: CHUNK,
     uploadMaxBytes: MAX_BYTES,
     adminDistDir: join(dir, 'dist-admin'),
+    adminSiteUrl: '',
     mediaPublicOrigin: 'https://media.example.com',
     statfs: async () => ({ bavail: BigInt(free.bytes), bsize: 1n }),
   }
@@ -499,43 +501,287 @@ describe('admin access', () => {
     expect(warnings).toEqual([])
   })
 
-  it('refuses requests whose Sec-Fetch-Site is present and not same-origin', async () => {
-    for (const site of ['same-site', 'cross-site', 'none']) {
+  it('lets same-origin and same-site requests in, and refuses cross-site, none and anything else', async () => {
+    // same-origin: dist-admin on the API host (local dev); same-site: the dashboard on the site
+    for (const site of ['same-origin', 'same-site']) {
       const res = await call(h, '/api/admin/me', { cookie: teacher, headers: { 'Sec-Fetch-Site': site } })
-      expect(res.status, site).toBe(403)
-      expect(await res.json()).toEqual({ error: 'cross_site_request' })
+      expect(res.status, site).toBe(200)
+      await res.arrayBuffer()
     }
-    const same = await call(h, '/api/admin/me', { cookie: teacher, headers: { 'Sec-Fetch-Site': 'same-origin' } })
-    expect(same.status).toBe(200)
+    // cross-site: another site; none: an address typed or opened from a bookmark
+    for (const site of ['cross-site', 'none', 'SAME-SITE', 'same-site, same-origin']) {
+      for (const [path, init] of [
+        ['/api/admin/me', { cookie: teacher }],
+        ['/api/admin/jobs', { cookie: teacher }],
+        ['/api/admin/uploads', { cookie: teacher, body: uploadBody('fetch-site', 100) }],
+      ] as [string, Call][]) {
+        const res = await call(h, path, { ...init, headers: { 'Sec-Fetch-Site': site } })
+        expect(res.status, `${site} ${path}`).toBe(403)
+        expect(await res.json()).toEqual({ error: 'cross_site_request' })
+      }
+    }
+  })
+})
+
+/** What a browser on the site sends to the API host: the site's Origin, and same-site (one registrable domain). */
+const FROM_SITE = { Origin: SITE, 'Sec-Fetch-Site': 'same-site' }
+
+function preflightFrom(h: Pick<Harness, 'base'>, path: string, origin: string, method: string, requestHeaders = 'content-type') {
+  return fetch(h.base + path, {
+    method: 'OPTIONS',
+    headers: { Origin: origin, 'Access-Control-Request-Method': method, 'Access-Control-Request-Headers': requestHeaders },
+  })
+}
+
+describe('the dashboard on the site (CORS_ORIGINS)', () => {
+  let site: Harness
+  let admin: string
+  let learner: string
+
+  beforeAll(async () => {
+    site = await start({ corsOrigins: [SITE] }, { accounts: ['teacher'] })
+    admin = cookieOf(site, 'teacher')
+    learner = await signup(site, 'learner-on-site')
+  }, 60_000)
+
+  afterAll(async () => {
+    await stop(site)
   })
 
-  it('never sends CORS headers on admin or worker routes, and refuses admin writes from the site', async () => {
-    const api = await start({ corsOrigins: [SITE] }, { accounts: ['teacher'] })
-    try {
-      const cookie = cookieOf(api, 'teacher')
-      const paths = ['/api/admin/me', '/api/admin/jobs', '/api/admin/uploads', '/api/worker/claim', '/api/worker/jobs/x/status']
-      for (const path of paths) {
-        const pre = await fetch(api.base + path, { method: 'OPTIONS', headers: { Origin: SITE, 'Access-Control-Request-Method': 'POST' } })
-        expect(corsHeadersOf(pre), path).toEqual({})
-        await pre.arrayBuffer()
-        const get = await call(api, path, { cookie, headers: { Origin: SITE } })
-        expect(corsHeadersOf(get), path).toEqual({})
-        await get.arrayBuffer()
+  it('answers a preflight from the site for every method and body type the dashboard sends', async () => {
+    const cases: [string, string, string][] = [
+      ['/api/admin/me', 'GET', 'accept'],
+      ['/api/admin/uploads', 'POST', 'accept, content-type'],
+      [`/api/admin/uploads/${randomUUID()}/complete`, 'POST', 'accept, content-type'],
+      [`/api/admin/jobs/${randomUUID()}/extras`, 'PUT', 'accept, content-type'],
+      [`/api/admin/jobs/${randomUUID()}/answers`, 'PUT', 'accept, content-type'],
+      // the chunk upload: application/octet-stream, through XMLHttpRequest with upload progress
+      [`/api/admin/uploads/${randomUUID()}/chunks/3`, 'PUT', 'content-type, accept'],
+      [`/api/admin/jobs/${randomUUID()}/approve`, 'POST', 'content-type'],
+    ]
+    for (const [path, method, headers] of cases) {
+      const pre = await preflightFrom(site, path, SITE, method, headers)
+      expect(pre.status, `${method} ${path}`).toBe(204)
+      expect(corsHeadersOf(pre), `${method} ${path}`).toEqual({
+        'access-control-allow-origin': SITE,
+        'access-control-allow-credentials': 'true',
+        'access-control-allow-methods': 'GET, POST, PUT',
+        'access-control-allow-headers': 'Content-Type, Accept',
+      })
+      expect(pre.headers.get('access-control-max-age')).toBe('600')
+      expect(pre.headers.get('vary') ?? '').toMatch(/\bOrigin\b/)
+      expect(await pre.text()).toBe('')
+    }
+  })
+
+  it('runs a whole upload from the site with the session cookie, every answer readable by the site', async () => {
+    const me = await call(site, '/api/admin/me', { cookie: admin, headers: FROM_SITE })
+    expect(me.status).toBe(200)
+    expect(corsHeadersOf(me)).toEqual({ 'access-control-allow-origin': SITE, 'access-control-allow-credentials': 'true' })
+    expect(await me.json()).toEqual({ username: 'teacher', admin: true })
+
+    const video = fakeVideo(CHUNK * 2 + 10)
+    const created = await call(site, '/api/admin/uploads', { cookie: admin, body: uploadBody('from-site', video.length), headers: FROM_SITE })
+    expect(created.status).toBe(201)
+    expect(created.headers.get('access-control-allow-origin')).toBe(SITE)
+    const up = (await created.json()) as NewUpload
+    for (let n = 0; n < up.chunks; n++) {
+      const put = await putChunk(site, admin, up.uploadId, n, chunkOf(video, n), FROM_SITE)
+      expect(put.status, `chunk ${n}`).toBe(200)
+      expect(put.headers.get('access-control-allow-origin')).toBe(SITE)
+      await put.arrayBuffer()
+    }
+    const done = await call(site, `/api/admin/uploads/${up.uploadId}/complete`, { cookie: admin, body: {}, headers: FROM_SITE })
+    expect(done.status).toBe(200)
+    expect(done.headers.get('access-control-allow-credentials')).toBe('true')
+    expect(await done.json()).toEqual({ ok: true, sha256: sha256(video) })
+
+    const edit = await call(site, `/api/admin/jobs/${up.jobId}/extras`, {
+      method: 'PUT',
+      cookie: admin,
+      body: { chapters: [{ t: 0, title: 'Start' }], callouts: [] },
+      headers: FROM_SITE,
+    })
+    expect(edit.status).toBe(200)
+    await edit.arrayBuffer()
+    const jobs = await call(site, '/api/admin/jobs', { cookie: admin, headers: FROM_SITE })
+    expect(jobs.status).toBe(200)
+    expect(jobs.headers.get('access-control-allow-origin')).toBe(SITE)
+    const { jobs: list } = (await jobs.json()) as { jobs: JobJson[] }
+    expect(list.find((j) => j.id === up.jobId)?.status).toBe('queued')
+    const reject = await call(site, `/api/admin/jobs/${up.jobId}/reject`, { cookie: admin, body: {}, headers: FROM_SITE })
+    expect(reject.status).toBe(200)
+    await reject.arrayBuffer()
+  })
+
+  it('lets the site read why it was refused: signed out, not an admin, cross-site', async () => {
+    const out = await call(site, '/api/admin/jobs', { headers: FROM_SITE })
+    expect(out.status).toBe(401)
+    expect(out.headers.get('access-control-allow-origin')).toBe(SITE)
+    expect(await out.json()).toEqual({ error: 'unauthenticated' })
+    const not = await call(site, '/api/admin/jobs', { cookie: learner, headers: FROM_SITE })
+    expect(not.status).toBe(403)
+    expect(not.headers.get('access-control-allow-origin')).toBe(SITE)
+    expect(await not.json()).toEqual({ error: 'forbidden' })
+    const notWrite = await call(site, '/api/admin/uploads', { cookie: learner, body: uploadBody('learner', 100), headers: FROM_SITE })
+    expect(notWrite.status).toBe(403)
+    await notWrite.arrayBuffer()
+    // what the browser marks cross-site, or a typed address, is refused even with the site's Origin
+    for (const fetchSite of ['cross-site', 'none']) {
+      const res = await call(site, '/api/admin/jobs', { cookie: admin, headers: { Origin: SITE, 'Sec-Fetch-Site': fetchSite } })
+      expect(res.status, fetchSite).toBe(403)
+      expect(await res.json()).toEqual({ error: 'cross_site_request' })
+      const write = await call(site, '/api/admin/uploads', { cookie: admin, body: uploadBody('cross', 100), headers: { Origin: SITE, 'Sec-Fetch-Site': fetchSite } })
+      expect(write.status, fetchSite).toBe(403)
+      await write.arrayBuffer()
+    }
+  })
+
+  it('shares nothing with another origin and refuses its writes, even a same-site one', async () => {
+    // media.* is same-site with the API host but not on CORS_ORIGINS; the others are foreign
+    const foreign: [string, string][] = [
+      ['https://media.stayonthetangent.ca', 'same-site'],
+      ['https://www.stayonthetangent.ca', 'same-site'],
+      ['http://stayonthetangent.ca', 'cross-site'],
+      ['https://evil.example', 'cross-site'],
+      ['null', 'cross-site'],
+    ]
+    for (const [origin, fetchSite] of foreign) {
+      const pre = await preflightFrom(site, '/api/admin/uploads', origin, 'POST')
+      expect(corsHeadersOf(pre), origin).toEqual({})
+      await pre.arrayBuffer()
+      const get = await call(site, '/api/admin/jobs', { cookie: admin, headers: { Origin: origin, 'Sec-Fetch-Site': fetchSite } })
+      expect(corsHeadersOf(get), origin).toEqual({})
+      await get.arrayBuffer()
+      for (const [path, init] of [
+        ['/api/admin/uploads', { cookie: admin, body: uploadBody('foreign', 100) }],
+        [`/api/admin/uploads/${randomUUID()}/chunks/0`, { cookie: admin, method: 'PUT', raw: fakeVideo(CHUNK) }],
+        [`/api/admin/jobs/${randomUUID()}/approve`, { cookie: admin, body: {} }],
+      ] as [string, Call][]) {
+        const res = await call(site, path, { ...init, headers: { Origin: origin, 'Sec-Fetch-Site': fetchSite } })
+        expect(res.status, `${origin} ${path}`).toBe(403)
+        expect(await res.json()).toEqual({ error: 'cross_site_request' })
+        expect(corsHeadersOf(res), `${origin} ${path}`).toEqual({})
       }
-      const me = await call(api, '/api/admin/me', { cookie, headers: { Origin: SITE } })
-      expect(me.status).toBe(200)
-      expect(corsHeadersOf(me)).toEqual({})
-      const claim = await call(api, '/api/worker/claim', { body: {}, headers: { Origin: SITE, Authorization: `Bearer ${WORKER_TOKEN}` } })
-      expect(corsHeadersOf(claim)).toEqual({})
-      await claim.arrayBuffer()
-      // from the learner site (same-site, so the cookie would go along): refused
-      const write = await call(api, '/api/admin/uploads', { cookie, body: uploadBody('cors', 100), headers: { Origin: SITE, 'Sec-Fetch-Site': 'same-site' } })
-      expect(write.status).toBe(403)
-      expect(corsHeadersOf(write)).toEqual({})
-      // the learner API still gets CORS
-      const health = await fetch(`${api.base}/api/health`, { headers: { Origin: SITE } })
-      expect(health.headers.get('access-control-allow-origin')).toBe(SITE)
-      await health.arrayBuffer()
+    }
+    const after = (await (await call(site, '/api/admin/jobs', { cookie: admin })).json()) as { jobs: JobJson[] }
+    expect(after.jobs.map((j) => j.slug)).not.toContain('foreign')
+  })
+
+  it('serves the preview, captions, poster and retime files to the site', async () => {
+    const up = await createUpload(site, admin, 'media-from-site', 100)
+    const outputs = join(site.uploadDir, 'outputs', up.jobId)
+    mkdirSync(outputs, { recursive: true })
+    const vtt = 'WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n'
+    writeFileSync(join(outputs, 'captions.vtt'), vtt)
+    writeFileSync(join(outputs, 'preview.mp4'), fakeVideo(500))
+    writeFileSync(join(outputs, 'poster.jpg'), Buffer.from([0xff, 0xd8, 0xff, 0xd9]))
+    writeFileSync(join(outputs, 'retime.json'), '{"moments":[]}')
+
+    // captions: <video crossorigin="use-credentials"> loads its <track> in CORS mode with the cookie
+    const captions = await call(site, `/api/admin/jobs/${up.jobId}/captions`, { cookie: admin, headers: FROM_SITE })
+    expect(captions.status).toBe(200)
+    expect(captions.headers.get('content-type')).toBe('text/vtt; charset=utf-8')
+    expect(corsHeadersOf(captions)).toEqual({ 'access-control-allow-origin': SITE, 'access-control-allow-credentials': 'true' })
+    expect(await captions.text()).toBe(vtt)
+
+    // the preview in that same CORS mode, seeking with Range
+    const ranged = await call(site, `/api/admin/jobs/${up.jobId}/preview`, { cookie: admin, headers: { ...FROM_SITE, Range: 'bytes=0-99' } })
+    expect(ranged.status).toBe(206)
+    expect(ranged.headers.get('content-type')).toBe('video/mp4')
+    expect(ranged.headers.get('access-control-allow-origin')).toBe(SITE)
+    expect((await ranged.arrayBuffer()).byteLength).toBe(100)
+
+    // a plain <video> or <img> (no crossorigin): no Origin header, same-site, the Lax cookie goes along
+    for (const name of ['preview', 'poster', 'retime']) {
+      const res = await call(site, `/api/admin/jobs/${up.jobId}/${name}`, { cookie: admin, headers: { 'Sec-Fetch-Site': 'same-site' } })
+      expect(res.status, name).toBe(200)
+      await res.arrayBuffer()
+    }
+    // and none of it for a learner, or without the cookie
+    for (const cookie of [learner, undefined]) {
+      const res = await call(site, `/api/admin/jobs/${up.jobId}/captions`, { cookie, headers: FROM_SITE })
+      expect(res.status).toBe(cookie ? 403 : 401)
+      await res.arrayBuffer()
+    }
+  })
+
+  it('leaves the worker routes without CORS, whatever the Origin', async () => {
+    // each request without the token counts as a bad one (10 lock the IP out), so 6 here
+    const cases: [string, string][] = [
+      ['/api/worker/claim', 'POST'],
+      ['/api/worker/jobs/x/status', 'POST'],
+      [`/api/worker/jobs/${randomUUID()}/outputs/preview.mp4`, 'PUT'],
+    ]
+    for (const [path, method] of cases) {
+      const pre = await preflightFrom(site, path, SITE, method)
+      expect(corsHeadersOf(pre), `${method} ${path}`).toEqual({})
+      expect(pre.headers.get('vary')).toBeNull()
+      await pre.arrayBuffer()
+      const get = await call(site, path, { headers: { Origin: SITE } })
+      expect(corsHeadersOf(get), path).toEqual({})
+      await get.arrayBuffer()
+    }
+    const claim = await call(site, '/api/worker/claim', { body: {}, headers: { Origin: SITE, Authorization: `Bearer ${WORKER_TOKEN}` } })
+    expect([200, 204]).toContain(claim.status)
+    expect(corsHeadersOf(claim)).toEqual({})
+    await claim.arrayBuffer()
+  })
+})
+
+describe('GET /api/me says who is an admin', () => {
+  interface MeJson {
+    account: { username: string; createdAt: number; admin?: boolean }
+  }
+  const meOf = async (target: Pick<Harness, 'base'>, cookie: string, headers?: Record<string, string>) => {
+    const res = await call(target, '/api/me', { cookie, headers })
+    expect(res.status).toBe(200)
+    return { res, body: (await res.json()) as MeJson }
+  }
+
+  it('adds admin: true for an account the admin gate lets in, and nothing for anyone else', async () => {
+    const t = await meOf(h, teacher)
+    expect(t.body.account).toEqual({ username: 'Teacher', createdAt: expect.any(Number), admin: true })
+    expect((await meOf(h, owner)).body.account.admin).toBe(true)
+    const s = await meOf(h, student)
+    expect(s.body).toEqual({ account: { username: 'student1', createdAt: expect.any(Number) } })
+    expect(JSON.stringify(s.body)).not.toMatch(/admin|teacher|owner/i)
+  })
+
+  it('carries the flag on sign-in too, so the site knows at once', async () => {
+    const res = await call(h, '/api/auth/login', { body: { username: 'teacher', password: 'secret-123' } })
+    expect(res.status).toBe(200)
+    expect(((await res.json()) as MeJson).account).toEqual({ username: 'Teacher', createdAt: expect.any(Number), admin: true })
+    const learner = await call(h, '/api/auth/login', { body: { username: 'student1', password: 'secret-123' } })
+    expect(((await learner.json()) as MeJson).account.admin).toBeUndefined()
+  })
+
+  it('follows the gate exactly: no flag for an account made after its name was listed, or with admin off', async () => {
+    const first = await start({}, { accounts: ['owner'] })
+    try {
+      const late = await signup(first, 'Teacher')
+      expect((await call(first, '/api/admin/me', { cookie: late })).status).toBe(403)
+      expect((await meOf(first, late)).body.account.admin).toBeUndefined()
+      const ok = cookieOf(first, 'owner')
+      expect((await call(first, '/api/admin/me', { cookie: ok })).status).toBe(200)
+      expect((await meOf(first, ok)).body.account.admin).toBe(true)
+    } finally {
+      await stop(first)
+    }
+    const off = await start({ adminUsernames: [] }, { dir: first.dir })
+    try {
+      expect((await meOf(off, cookieOf(first, 'owner'))).body.account.admin).toBeUndefined()
+    } finally {
+      await stop(off)
+    }
+  })
+
+  it('answers the site with the flag (CORS), the same as on the API host', async () => {
+    const api = await start({ corsOrigins: [SITE] }, { accounts: ['owner'] })
+    try {
+      const { res, body } = await meOf(api, cookieOf(api, 'owner'), FROM_SITE)
+      expect(res.headers.get('access-control-allow-origin')).toBe(SITE)
+      expect(body.account.admin).toBe(true)
     } finally {
       await stop(api)
     }
@@ -1633,5 +1879,101 @@ describe('the dashboard at /admin', () => {
     const res = await fetch(`${h.base}/admin/`)
     expect(res.status).toBe(404)
     expect(await res.json()).toEqual({ error: 'not_found' })
+  })
+
+  it('reads ADMIN_SITE_URL as an absolute http(s) address', () => {
+    expect(parseAdminSiteUrl(undefined)).toBeUndefined()
+    expect(parseAdminSiteUrl('  ')).toBeUndefined()
+    expect(parseAdminSiteUrl(' https://stayonthetangent.ca/admin ')).toBe('https://stayonthetangent.ca/admin')
+    expect(parseAdminSiteUrl('http://localhost:5180/admin')).toBe('http://localhost:5180/admin')
+    for (const bad of ['/admin', 'stayonthetangent.ca/admin', 'javascript:alert(1)', 'ftp://example.com/admin', 'https://user:pw@example.com/admin', 'not a url']) {
+      expect(parseAdminSiteUrl(bad), bad).toBeUndefined()
+    }
+  })
+
+  it('sends everything under /admin to the site with ADMIN_SITE_URL, built dashboard or not', async () => {
+    const target = 'https://stayonthetangent.ca/admin'
+    const dist = join(tmpRoot, 'dist-admin-redirect')
+    mkdirSync(join(dist, 'assets'), { recursive: true })
+    writeFileSync(join(dist, 'admin.html'), '<!doctype html><div id="admin"></div>')
+    writeFileSync(join(dist, 'assets', 'admin-abc123.js'), 'console.info(1)')
+    const warnings: string[] = []
+    const r = await start({ adminSiteUrl: target, adminDistDir: dist, corsOrigins: [SITE], adminUsernames: ['teacher'], logWarn: (msg) => void warnings.push(msg) }, { accounts: ['teacher'] })
+    try {
+      expect(warnings).toEqual([])
+      for (const path of ['/admin', '/admin/', '/admin/jobs/123', '/admin/assets/admin-abc123.js', '/admin/admin.html', '/ADMIN/', '/admin/?x=1']) {
+        for (const method of ['GET', 'HEAD']) {
+          const res = await fetch(r.base + path, { method, redirect: 'manual' })
+          expect(res.status, `${method} ${path}`).toBe(302)
+          expect(res.headers.get('location'), path).toBe(target)
+          expect(res.headers.get('cache-control'), path).toBe('no-store')
+          expect(res.headers.get('x-robots-tag'), path).toBe('noindex')
+          await res.arrayBuffer()
+        }
+      }
+      // only /admin itself: the admin API and a lookalike path are untouched
+      const api = await call(r, '/api/admin/me', { cookie: cookieOf(r, 'teacher') })
+      expect(api.status).toBe(200)
+      expect(await api.json()).toEqual({ username: 'teacher', admin: true })
+      const other = await fetch(`${r.base}/administrator`, { redirect: 'manual' })
+      expect(other.status).toBe(404)
+      await other.arrayBuffer()
+    } finally {
+      await stop(r)
+    }
+  })
+
+  it('keeps serving the built dashboard when ADMIN_SITE_URL is unusable, and says so', async () => {
+    const dist = join(tmpRoot, 'dist-admin-fallback')
+    mkdirSync(dist, { recursive: true })
+    writeFileSync(join(dist, 'admin.html'), '<!doctype html><div id="admin"></div>')
+    const warnings: string[] = []
+    const r = await start({ adminSiteUrl: 'stayonthetangent.ca/admin', adminDistDir: dist, adminUsernames: [], logWarn: (msg) => void warnings.push(msg) })
+    try {
+      expect(warnings).toEqual([expect.stringMatching(/^\[tangent\] ADMIN_SITE_URL is not an http\(s\) address/)])
+      const res = await fetch(`${r.base}/admin/`, { redirect: 'manual' })
+      expect(res.status).toBe(200)
+      expect(await res.text()).toContain('<div id="admin">')
+    } finally {
+      await stop(r)
+    }
+  })
+
+  it('leaves /admin to the site on a server that is the whole site (npm start)', async () => {
+    const dist = join(tmpRoot, 'dist-whole-site')
+    mkdirSync(dist, { recursive: true })
+    writeFileSync(join(dist, 'index.html'), '<!doctype html><title>Tangent</title><div id="root"></div>')
+    const adminDist = join(tmpRoot, 'dist-admin-whole-site')
+    mkdirSync(adminDist, { recursive: true })
+    writeFileSync(join(adminDist, 'admin.html'), '<!doctype html><div id="admin"></div>')
+    for (const adminSiteUrl of ['', 'https://stayonthetangent.ca/admin']) {
+      const warnings: string[] = []
+      const r = await start({
+        prod: true,
+        serveSpa: true,
+        distDir: dist,
+        adminDistDir: adminDist,
+        adminSiteUrl,
+        adminUsernames: [],
+        corsOrigins: [SITE],
+        logWarn: (msg) => void warnings.push(msg),
+      })
+      try {
+        for (const path of ['/admin', '/admin/jobs/1']) {
+          const res = await fetch(r.base + path, { redirect: 'manual' })
+          expect(res.status, `${adminSiteUrl} ${path}`).toBe(200)
+          expect(await res.text()).toContain('<div id="root">')
+        }
+        expect(warnings).toEqual(adminSiteUrl ? [expect.stringMatching(/^\[tangent\] ADMIN_SITE_URL is ignored: this server serves the site/)] : [])
+      } finally {
+        await stop(r)
+      }
+    }
+  })
+
+  it('warns when the site in ADMIN_SITE_URL is not on CORS_ORIGINS', async () => {
+    const warnings: string[] = []
+    await stop(await start({ adminSiteUrl: 'https://elsewhere.example/admin', corsOrigins: [SITE], adminUsernames: [], logWarn: (msg) => void warnings.push(msg) }))
+    expect(warnings).toEqual([expect.stringMatching(/^\[tangent\] ADMIN_SITE_URL's origin is not in CORS_ORIGINS/)])
   })
 })

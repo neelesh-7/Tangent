@@ -93,11 +93,16 @@ function ensureOk(r: RawResponse): RawResponse {
   return r
 }
 
-/** Validates `{ username, createdAt }` (createdAt may arrive as ms or an ISO string). */
+/**
+ * Validates `{ username, createdAt, admin? }` (createdAt may arrive as ms or an ISO string).
+ * `admin` is kept only when it is exactly `true` (an admin account); otherwise it is left out.
+ */
 export function parseAccount(v: unknown): Account | null {
   if (!isRecord(v) || typeof v.username !== 'string' || v.username === '') return null
   const created = typeof v.createdAt === 'number' ? v.createdAt : typeof v.createdAt === 'string' ? Date.parse(v.createdAt) : NaN
-  return { username: v.username, createdAt: Number.isFinite(created) ? created : 0 }
+  const account: Account = { username: v.username, createdAt: Number.isFinite(created) ? created : 0 }
+  if (v.admin === true) account.admin = true
+  return account
 }
 
 function accountFrom(r: RawResponse): Account {
@@ -142,7 +147,7 @@ export const api = {
     ensureOk(await send('POST', '/api/auth/logout'))
   },
 
-  /** The signed-in account, or null when there is no valid session. */
+  /** The signed-in account (`admin: true` for an admin account), or null when there is no valid session. */
   async me(timeoutMs = DEFAULT_TIMEOUT_MS): Promise<Account | null> {
     const r = await send('GET', '/api/me', undefined, timeoutMs)
     if (r.status === 401) return null

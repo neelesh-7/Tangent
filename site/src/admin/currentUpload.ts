@@ -34,3 +34,29 @@ const busyNow = () => isBusyPhase(currentUpload.getSnapshot().phase)
 export function useUploadBusy(): boolean {
   return useSyncExternalStore(currentUpload.subscribe, busyNow, busyNow)
 }
+
+let leaveWarningOn = false
+
+/**
+ * From the first call on, the browser asks before closing or reloading the tab while an upload
+ * runs. It lasts for the life of the tab, not of a page: on the site the upload carries on while
+ * other pages of the site are shown, and closing the tab would still pause it. Idempotent.
+ */
+export function keepLeaveWarning(): void {
+  if (leaveWarningOn || typeof window === 'undefined') return
+  leaveWarningOn = true
+  let listening = false
+  const onBeforeUnload = (e: BeforeUnloadEvent) => {
+    e.preventDefault()
+    e.returnValue = ''
+  }
+  const follow = () => {
+    const busy = busyNow()
+    if (busy === listening) return
+    listening = busy
+    if (busy) window.addEventListener('beforeunload', onBeforeUnload)
+    else window.removeEventListener('beforeunload', onBeforeUnload)
+  }
+  currentUpload.subscribe(follow)
+  follow()
+}

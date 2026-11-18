@@ -4,7 +4,7 @@ Tangent's static site stays on GitHub Pages. One free Oracle Cloud VM runs the r
 
 | Name | What | Served by |
 |---|---|---|
-| `api.stayonthetangent.ca` | accounts, progress sync, the admin dashboard and uploads | Caddy → Node on 127.0.0.1:8787 (`tangent.service`) |
+| `api.stayonthetangent.ca` | accounts, progress sync, the admin dashboard's API and uploads (the dashboard itself is a page of the site, `https://stayonthetangent.ca/admin`; `/admin` here redirects there) | Caddy → Node on 127.0.0.1:8787 (`tangent.service`) |
 | `media.stayonthetangent.ca` | new lesson videos | Caddy `file_server` over `/var/lib/tangent/media` |
 
 Both are Cloudflare A records, **DNS only (grey cloud)**, pointing at the VM. Caddy gets and renews the HTTPS certificates itself.
@@ -16,9 +16,9 @@ The VM: Oracle Cloud Always Free, Toronto, `VM.Standard.E2.1.Micro` (x86_64, 1 G
 | File | Runs on | Does |
 |---|---|---|
 | `setup.sh` | the VM (`sudo`) | Swap, Node 24 (checksum-checked), Caddy, the `tangent` user, folders, firewall, units. Safe to run again. |
-| `deploy.sh` | the laptop | Ships a **committed** `site/` (`git archive`), runs `npm ci` and `build:admin` on the VM, switches `/opt/tangent/current`, restarts, checks `/api/health`. Keeps 3 releases. |
+| `deploy.sh` | the laptop | Ships a **committed** `site/` (`git archive`), runs `npm ci` and `build:admin` on the VM (a fallback copy of the dashboard, served only without `ADMIN_SITE_URL`), switches `/opt/tangent/current`, restarts, checks `/api/health`. Keeps 3 releases. It does not reinstall `tangent.service`: after a change to the unit, deploy with `--setup`. |
 | `pull-backup.sh` | the laptop | Copies the newest nightly backup to `site/data/backups/` (gitignored). |
-| `tangent.service` | the VM | The API. Plain settings are in the unit; secrets come from `/etc/tangent/tangent.env`. |
+| `tangent.service` | the VM | The API. Plain settings are in the unit (among them `ADMIN_SITE_URL`, where `/admin` redirects); secrets come from `/etc/tangent/tangent.env`. Installed by `setup.sh`. |
 | `tangent-backup.service`, `.timer` | the VM | `scripts/backup-db.ts` at 3:30 am Toronto time: `VACUUM INTO`, keeps 14. |
 | `Caddyfile` | the VM | HTTPS for both names. |
 
@@ -40,6 +40,16 @@ ssh -i ~/.ssh/tangent_oracle ubuntu@40.233.105.205 'sudo systemctl start tangent
 ```
 
 Never delete or recreate the VM's boot volume: it holds the database. Schema changes are additive, so an older release still runs against a newer database.
+
+## The admin dashboard on the site
+
+The dashboard is a page of the site (`https://stayonthetangent.ca/admin`), signed in with the site's account menu; the admin's account menu shows "Admin dashboard". The API host shares `/api/admin/*` with the site (CORS for `CORS_ORIGINS`), and `ADMIN_SITE_URL` in `tangent.service` turns `https://api.stayonthetangent.ca/admin` into a redirect to it. The first release with this change goes out in this order, so the dashboard keeps working throughout:
+
+1. `bash site/ops/oracle-vm/deploy.sh` (no `--setup`): the API shares `/api/admin/*` with the site and `GET /api/me` says who is an admin. The unit on the VM is still the old one, so `/admin` here keeps serving the old dashboard.
+2. Publish the site (`site/scripts/publish-committed.sh`): the dashboard is now at `https://stayonthetangent.ca/admin`.
+3. `bash site/ops/oracle-vm/deploy.sh --setup`: installs the new unit, so `/admin` here redirects to the site.
+
+Check: `curl -sI https://api.stayonthetangent.ca/admin/` answers `302` with `location: https://stayonthetangent.ca/admin`.
 
 ## Free-tier caveats
 

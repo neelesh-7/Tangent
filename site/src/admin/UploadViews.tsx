@@ -233,15 +233,17 @@ export function OtherUploadNotice({ title, pending }: { title: string; pending: 
  * The upload, seen from any page other than the two that show it in full (its own page: New lesson,
  * or Replace a video for the lesson whose video it replaces; and the upload's job page): progress
  * while it runs, a reminder while it is paused or unfinished, and a link to the job once it is queued.
+ * A full-width bar under the header (the API host's own build), or `boxed`: a rounded box inside the
+ * page's column (the dashboard as a page of the site).
  */
-export function UploadStrip({ route }: { route: Route }) {
+export function UploadStrip({ route, boxed = false }: { route: Route; boxed?: boolean }) {
   const snap = useCurrentUpload()
   const { pending, phase, progress, eta } = snap
 
   if (phase.kind === 'done') {
     if (onUploadHome(route, phase.replaceLessonId) || (route.view === 'job' && route.id === phase.jobId)) return null
     return (
-      <Strip tone="success">
+      <Strip tone="success" boxed={boxed}>
         <span className="min-w-0">
           Uploaded {phase.replaceLessonId ? 'the new video of ' : ''}
           <span className="font-semibold">{phase.title || 'the recording'}</span>. It is queued for the pipeline.
@@ -265,7 +267,7 @@ export function UploadStrip({ route }: { route: Route }) {
 
   if (busy) {
     return (
-      <Strip tone="brand">
+      <Strip tone="brand" boxed={boxed}>
         <span className="min-w-0">
           {phase.kind === 'finishing' ? `Checking the upload of ${what}` : `Uploading ${what}`}
           <span className="font-semibold">{title}</span>
@@ -285,7 +287,7 @@ export function UploadStrip({ route }: { route: Route }) {
 
   const stopped = phase.kind === 'paused' && phase.message !== null
   return (
-    <Strip tone={stopped ? 'warning' : 'neutral'}>
+    <Strip tone={stopped ? 'warning' : 'neutral'} boxed={boxed}>
       <span className="min-w-0">
         {stopped ? 'Upload stopped: ' : 'Unfinished upload: '}
         {what}
@@ -299,7 +301,7 @@ export function UploadStrip({ route }: { route: Route }) {
   )
 }
 
-function Strip({ tone, children }: { tone: 'brand' | 'success' | 'warning' | 'neutral'; children: ReactNode }) {
+function Strip({ tone, boxed, children }: { tone: 'brand' | 'success' | 'warning' | 'neutral'; boxed: boolean; children: ReactNode }) {
   const tones = {
     brand: 'bg-brand-50',
     success: 'bg-success-soft',
@@ -307,8 +309,8 @@ function Strip({ tone, children }: { tone: 'brand' | 'success' | 'warning' | 'ne
     neutral: 'bg-surface-2',
   } as const
   return (
-    <div className={cx('border-b border-line text-sm text-ink', tones[tone])}>
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2">{children}</div>
+    <div className={cx('text-sm text-ink', boxed ? 'rounded-xl border border-line' : 'border-b border-line', tones[tone])}>
+      <div className={cx('flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2', !boxed && 'mx-auto max-w-6xl')}>{children}</div>
     </div>
   )
 }

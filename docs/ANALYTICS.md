@@ -1,6 +1,6 @@
 # Analytics: what is counted, where it comes from, and how long it is kept
 
-The admin dashboard has an **Analytics** page (`https://api.stayonthetangent.ca/admin/#/analytics`). It shows how many people use the site and what they do: visitors now, today, this week and this month, every lesson's video watch-through, practice sets question by question, unit tests and the exam, skills and mistakes, accounts, and the site's own health. This document lists every figure, where it comes from, what "browsers" means, which figures are hidden when they are small, and how long anything is kept.
+The admin dashboard has an **Analytics** page (`https://stayonthetangent.ca/admin#/analytics`, from "Admin dashboard" in the account menu). It shows how many people use the site and what they do: visitors now, today, this week and this month, every lesson's video watch-through, practice sets question by question, unit tests and the exam, skills and mistakes, accounts, and the site's own health. This document lists every figure, where it comes from, what "browsers" means, which figures are hidden when they are small, and how long anything is kept.
 
 The standing note at the top of the page says it in one line: *Counts are browsers, not people. Nothing here identifies a student. Turn off counting on your own devices in Settings.*
 
@@ -100,7 +100,7 @@ Addresses use slugs, never ids: `#/analytics/lesson/power-rule?range=7d&unit=der
 
 **Charts** are drawn by hand (no chart library): line charts with a crosshair tooltip (also by arrow keys), bars, a funnel, column histograms, reach curves and a mastery bar. Every chart has "Show as table". Colours come from the site's tokens, so dark mode follows.
 
-**Unknown ids.** Lessons are grouped by the unit that lists them in the bundled course, never by parsing ids (power-rule's id says `u2`, but it sits in Unit 1). A lesson or unit counted but not in the course bundled into the dashboard (published after the last API deploy) is listed last under "Not in this dashboard build", by the last part of its id. Redeploying the API host gives it its title.
+**Unknown ids.** Lessons are grouped by the unit that lists them in the bundled course, never by parsing ids (power-rule's id says `u2`, but it sits in Unit 1). A lesson or unit counted but not in the course bundled into the dashboard (published after the site build this dashboard came from) is listed last under "Not in this dashboard build", by the last part of its id. Reloading a tab opened before the last site publish gives it its title; if it still shows, publish the site.
 
 **Mistake labels** come from the bundled skills (a problem generated with that mistake as its target carries the label), or the id in words when a skill no longer makes it.
 

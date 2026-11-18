@@ -435,6 +435,29 @@ describe('loading the counting code after the page', () => {
     expect(out).not.toContain('error|home|0')
   })
 
+  it('never counts the admin dashboard, even when its view is handed over from another page', async () => {
+    const { stats } = await boot()
+    const r = router('/admin')
+    stats.startStats(r)
+    // the admin leaves the dashboard before the counting code loads (the tab is on /units now)
+    r.go('/units')
+    await ready(stats)
+    hide()
+    const out = names(allEvents())
+    expect(out).toContain('page|units|0')
+    expect(out.some((n) => n.startsWith('page|not-found'))).toBe(false)
+    expect(total('page|units|0')).toBe(1)
+  })
+
+  it('sends nothing on the dashboard at any letter case', async () => {
+    vi.stubGlobal('location', { pathname: '/ADMIN', hostname: 'site.example' })
+    const { stats } = await boot()
+    await start(stats, router('/ADMIN'))
+    hide()
+    vi.advanceTimersByTime(10 * 60_000)
+    expect(sent).toEqual([])
+  })
+
   it('keeps a bounded number of early calls, and still counts the page the tab is on', async () => {
     const { stats } = await boot()
     const r = router('/')

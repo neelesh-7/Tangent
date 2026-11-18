@@ -1,13 +1,22 @@
 /**
- * Client for the admin routes (server/admin.ts). The dashboard is served by the API host itself
- * (/admin/), so every call is same-origin with the session cookie; nothing here ever uses
- * API_ORIGIN. JSON writes send `Content-Type: application/json` (the CSRF guard rejects anything
- * else); only the chunk PUT sends application/octet-stream, which the server accepts on that
- * route alone.
+ * Client for the admin routes (server/admin.ts). Every call goes to API_ORIGIN (config.ts) with
+ * the session cookie:
+ *
+ * - The dashboard as a page of the site (https://stayonthetangent.ca/admin, src/pages/AdminPage.tsx)
+ *   is built with API_ORIGIN = https://api.stayonthetangent.ca: every URL is absolute and every
+ *   call sends the cookie cross-origin (fetch `credentials: 'include'`, XHR `withCredentials`).
+ *   The API host answers /api/admin/* with CORS for the site's origin, and its admin gate takes
+ *   same-site requests (the site, api. and media. share one registrable domain).
+ * - The API host's own build (vite.admin.config.ts, /admin/ on that host) and local dev leave
+ *   API_ORIGIN empty: paths stay relative and same-origin, as before.
+ *
+ * JSON writes send `Content-Type: application/json` (the CSRF guard rejects anything else); only
+ * the chunk PUT sends application/octet-stream, which the server accepts on that route alone.
  *
  * Errors are ApiError from src/lib/api.ts: the server's `{ error: '<code>' }`, or status 0 with
  * 'network' / 'timeout' when no answer arrived.
  */
+import { API_ORIGIN } from '../config'
 import { ApiError } from '../lib/api'
 import { isRecord, normalizeJob } from './jobs'
 import { normalizeReplace, normalizeReplaceExtras, normalizeRetime } from './replace'
@@ -23,14 +32,32 @@ const CHUNK_TIMEOUT_MS = 15 * 60_000
 
 export type Method = 'GET' | 'POST' | 'PUT'
 
+/** An admin route's URL: `/api/admin/...` on API_ORIGIN (absolute), or as it is when API_ORIGIN is empty. */
+export function adminUrl(path: string): string {
+  return API_ORIGIN + path
+}
+
+/** Sends the session cookie: cross-origin to API_ORIGIN when it is set, else same-origin only. */
+export const ADMIN_CREDENTIALS: RequestCredentials = API_ORIGIN ? 'include' : 'same-origin'
+
 /**
- * One same-origin JSON call: the parsed answer, or ApiError with the server's error code
+ * What to do when the course bundled into this dashboard is older than what is live (a newer or
+ * rolled-back replacement, a lesson published since). The site's /admin page is part of the site's
+ * build, which the worker publishes on approval: usually the tab was opened before that publish,
+ * and a reload is enough. The API host's own build (vite.admin.config.ts, base /admin/, only where
+ * the host doesn't redirect to the site) gets its course when the API host is deployed.
+ */
+export const STALE_BUILD_HINT: string =
+  import.meta.env.BASE_URL === '/admin/' ? 'Redeploy the API host first.' : 'Reload this page. If it still shows, publish the site again.'
+
+/**
+ * One JSON call to the API host: the parsed answer, or ApiError with the server's error code
  * (status 0 with 'network' or 'timeout' when no answer arrived). Shared with the pages that keep
- * their own calls (Replace a video, Analytics).
+ * their own calls (Replace a video, Analytics). `path` is the route (`/api/admin/...`).
  */
 export async function request(method: Method, path: string, body?: unknown, timeoutMs = TIMEOUT_MS): Promise<unknown> {
   const headers: Record<string, string> = { Accept: 'application/json' }
-  const init: RequestInit = { method, credentials: 'same-origin', headers, cache: 'no-store' }
+  const init: RequestInit = { method, credentials: ADMIN_CREDENTIALS, headers, cache: 'no-store' }
   if (method !== 'GET') {
     headers['Content-Type'] = 'application/json'
     init.body = JSON.stringify(body ?? {})
@@ -45,7 +72,7 @@ export async function request(method: Method, path: string, body?: unknown, time
   let res: Response
   let raw: string
   try {
-    res = await fetch(path, init)
+    res = await fetch(adminUrl(path), init)
     raw = await res.text()
   } catch {
     throw new ApiError(0, timedOut ? 'timeout' : 'network')
@@ -187,7 +214,7 @@ export const adminApi = {
   async captions(id: string, signal?: AbortSignal): Promise<string> {
     let res: Response
     try {
-      res = await fetch(`${job(id)}/captions`, { credentials: 'same-origin', cache: 'no-store', signal })
+      res = await fetch(adminUrl(`${job(id)}/captions`), { credentials: ADMIN_CREDENTIALS, cache: 'no-store', signal })
     } catch {
       throw new ApiError(0, 'network')
     }
@@ -196,10 +223,21 @@ export const adminApi = {
   },
 }
 
-/** URL of a job's preview video, captions or poster (sent with the session cookie, same-origin). */
+/**
+ * URL of a job's preview video, captions or poster on the API host (absolute when API_ORIGIN is
+ * set). From the site these are same-site requests, so the SameSite=Lax session cookie goes along.
+ */
 export function jobMediaUrl(id: string, name: 'preview' | 'captions' | 'poster'): string {
-  return `${job(id)}/${name}`
+  return adminUrl(`${job(id)}/${name}`)
 }
+
+/**
+ * The `crossOrigin` of a <video> that plays a job's preview with its captions <track>. A browser
+ * loads a <track> from another origin only when its <video> is crossorigin (the <track> has no
+ * attribute of its own), so with API_ORIGIN set the preview and its captions are CORS requests
+ * with the cookie (the API host answers /api/admin/* with CORS for the site). Same-origin: none.
+ */
+export const MEDIA_CROSS_ORIGIN: 'use-credentials' | undefined = API_ORIGIN ? 'use-credentials' : undefined
 
 /**
  * PUT one chunk as application/octet-stream, with upload progress (XMLHttpRequest: fetch has
@@ -214,7 +252,9 @@ export function putChunk(uploadId: string, n: number, body: Blob, onBytes: (load
       signal.removeEventListener('abort', onAbort)
       fn()
     }
-    xhr.open('PUT', `${upload(uploadId)}/chunks/${n}`)
+    xhr.open('PUT', adminUrl(`${upload(uploadId)}/chunks/${n}`))
+    // the session cookie goes along to API_ORIGIN too (a CORS preflight asks first: PUT, octet-stream)
+    xhr.withCredentials = ADMIN_CREDENTIALS === 'include'
     xhr.setRequestHeader('Content-Type', 'application/octet-stream')
     xhr.setRequestHeader('Accept', 'application/json')
     xhr.timeout = CHUNK_TIMEOUT_MS
@@ -252,7 +292,7 @@ export function errorText(err: unknown): string {
     rate_limited: 'Too many tries. Wait a few minutes.',
     payload_too_large: 'That is bigger than the server accepts.',
     unsupported_media_type: 'The server refused the file type.',
-    cross_site_request: 'The request was blocked as cross-site. Open the dashboard from its own address.',
+    cross_site_request: 'The server blocked this request as cross-site. Open the dashboard from the site itself.',
     insufficient_storage: 'The server is low on disk space.',
     invalid_unit: "The server doesn't accept that unit.",
     invalid_slug: "The server doesn't accept that slug.",
@@ -277,8 +317,7 @@ export function errorText(err: unknown): string {
     invalid_answers: 'The server refused the examples.',
     invalid_extras: 'The server refused the chapters or callouts.',
     invalid_note: 'The note is too long.',
-    stale_base:
-      "This lesson's video was replaced after this dashboard was built, so it doesn't know the current video. Redeploy the API host, reload this page and start again.",
+    stale_base: `This lesson's video was replaced after this dashboard was built, so it doesn't know the current video. ${STALE_BUILD_HINT} Then start again.`,
     retime_incomplete:
       'Some moments still need a time in the new video (or to be marked as not in it), a time is past the end of the new video, or the chapters no longer match the notes. Finish the re-timing first.',
     already_live:

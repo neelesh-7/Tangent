@@ -50,16 +50,3 @@ export function useNow(ms = 15_000): number {
   }, [ms])
   return now
 }
-
-/** Asks the browser to confirm leaving the page while `active` (an upload in progress). */
-export function useLeaveWarning(active: boolean): void {
-  useEffect(() => {
-    if (!active) return
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault()
-      e.returnValue = ''
-    }
-    window.addEventListener('beforeunload', onBeforeUnload)
-    return () => window.removeEventListener('beforeunload', onBeforeUnload)
-  }, [active])
-}

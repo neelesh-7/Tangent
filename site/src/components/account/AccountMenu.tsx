@@ -1,10 +1,11 @@
-// Header control: "Save progress" (signed out) or username + sync status (signed in).
+// Header control: "Save progress" (signed out) or username + sync status (signed in), whose menu
+// also links to the admin dashboard (/admin) for an admin account.
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import { useAccount } from '../../lib/progress/account'
 import { applyMotionPreference } from '../../lib/progress/preferences'
 import type { Account, SyncStatus } from '../../lib/progress/types'
-import { ChartIcon, ChevronDownIcon, CloudIcon, CogIcon, LogOutIcon, UserIcon } from '../progress/icons'
+import { ChartIcon, ChevronDownIcon, ClipboardIcon, CloudIcon, CogIcon, LogOutIcon, UserIcon } from '../progress/icons'
 import { cx } from '../progress/styles'
 import { AccountDialog } from './AccountDialog'
 import { SIGNED_OUT_MESSAGE } from './copy'
@@ -158,26 +159,53 @@ function UserMenu({ account, status, triggerRef, onSignedOut }: UserMenuProps) {
           </div>
           <div aria-hidden="true" className="my-1 h-px bg-line" />
           <div ref={menuRef} id={menuId} role="menu" aria-label={`Account: ${account.username}`} onKeyDown={onMenuKeyDown}>
-            <Link role="menuitem" to="/progress" onClick={() => close(false)} className={menuItemClass}>
-              <ChartIcon className="text-muted" />
-              My progress
-            </Link>
-            <Link role="menuitem" to="/account" onClick={() => close(false)} className={menuItemClass}>
-              <UserIcon className="text-muted" />
-              Account
-            </Link>
-            <Link role="menuitem" to="/settings" onClick={() => close(false)} className={menuItemClass}>
-              <CogIcon className="text-muted" />
-              Settings
-            </Link>
-            <button role="menuitem" type="button" onClick={onSignOut} disabled={signingOut} className={cx(menuItemClass, 'w-full')}>
-              <LogOutIcon className="text-muted" />
-              {signingOut ? 'Signing out…' : 'Sign out'}
-            </button>
+            <AccountMenuItems account={account} onNavigate={() => close(false)} onSignOut={onSignOut} signingOut={signingOut} />
           </div>
         </div>
       ) : null}
     </div>
+  )
+}
+
+interface AccountMenuItemsProps {
+  account: Account
+  /** a link was followed: close the menu */
+  onNavigate: () => void
+  onSignOut: () => void
+  signingOut: boolean
+}
+
+/**
+ * The menu's items. "Admin dashboard" (/admin) only for an admin account: `account.admin` comes
+ * from GET /api/me and sign-in and is kept in the account hint (lib/progress/sync.ts), so it shows
+ * straight away. It is only a link; the page asks the server's admin gate itself.
+ */
+export function AccountMenuItems({ account, onNavigate, onSignOut, signingOut }: AccountMenuItemsProps) {
+  return (
+    <>
+      <Link role="menuitem" to="/progress" onClick={onNavigate} className={menuItemClass}>
+        <ChartIcon className="text-muted" />
+        My progress
+      </Link>
+      <Link role="menuitem" to="/account" onClick={onNavigate} className={menuItemClass}>
+        <UserIcon className="text-muted" />
+        Account
+      </Link>
+      <Link role="menuitem" to="/settings" onClick={onNavigate} className={menuItemClass}>
+        <CogIcon className="text-muted" />
+        Settings
+      </Link>
+      {account.admin === true ? (
+        <Link role="menuitem" to="/admin" onClick={onNavigate} className={menuItemClass}>
+          <ClipboardIcon className="text-muted" />
+          Admin dashboard
+        </Link>
+      ) : null}
+      <button role="menuitem" type="button" onClick={onSignOut} disabled={signingOut} className={cx(menuItemClass, 'w-full')}>
+        <LogOutIcon className="text-muted" />
+        {signingOut ? 'Signing out…' : 'Sign out'}
+      </button>
+    </>
   )
 }
 

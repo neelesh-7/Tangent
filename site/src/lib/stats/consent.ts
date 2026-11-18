@@ -4,7 +4,7 @@
  * - the browser sends Global Privacy Control or Do Not Track;
  * - the browser is driven by automation (navigator.webdriver), unless `tangent.stats.debug` is
  *   "1" in localStorage (local end-to-end runs);
- * - the page is the admin dashboard (/admin);
+ * - the page is the admin dashboard (/admin, any letter case);
  * - the learner turned it off in Settings ("Anonymous counts").
  */
 import { useSyncExternalStore } from 'react'
@@ -58,6 +58,20 @@ function currentPath(): string {
   return typeof location === 'undefined' ? '' : location.pathname
 }
 
+/**
+ * True for the admin dashboard's address, in any letter case and percent-encoding: the router
+ * matches /ADMIN or /%61dmin to the same page (routes ignore case and match the decoded path).
+ */
+export function isAdminPath(pathname: string): boolean {
+  let p = pathname
+  try {
+    p = decodeURIComponent(p)
+  } catch {
+    // a malformed escape: test it as it is
+  }
+  return /^\/admin(\/|$)/i.test(p)
+}
+
 /** True when debugging is switched on in this browser (see STATS_DEBUG_KEY). */
 export function statsDebug(storage: SafeStorage = safeStorage()): boolean {
   return storage.get(STATS_DEBUG_KEY) === '1'
@@ -75,7 +89,7 @@ export function statsAllowed(env: Partial<ConsentEnv> = {}): boolean {
   if (asksNotToTrack(nav, 'windowDnt' in env ? env.windowDnt : windowDnt())) return false
   const storage = env.storage ?? safeStorage()
   if (nav?.webdriver === true && !statsDebug(storage)) return false
-  if (/^\/admin(\/|$)/.test(env.pathname ?? currentPath())) return false
+  if (isAdminPath(env.pathname ?? currentPath())) return false
   return statsSwitchOn(storage)
 }
 

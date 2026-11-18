@@ -4,6 +4,7 @@
  * listed; a lesson counted but not in this dashboard build is listed last.
  */
 import { cx } from '../../components/ui/cx'
+import { STALE_BUILD_HINT } from '../adminApi'
 import { Panel } from '../parts'
 import { ChartBlock, DataTable, LineChart } from './charts'
 import { EMPTY, fmtCount, fmtDay, fmtDuration, fmtPct } from './chartMath'
@@ -56,7 +57,7 @@ export function LessonsTab({ ctx }: { ctx: TabContext }) {
           {g.unitId && everyone ? <UnitSteps unitId={g.unitId} ctx={ctx} /> : null}
           {g.unitId === null ? (
             <p className="mb-3 text-sm text-muted">
-              Counted, but this dashboard was built before these lessons were published. Redeploy the API host to see their titles.
+              Counted, but this dashboard was built before these lessons were published, so it doesn't have their titles. {STALE_BUILD_HINT}
             </p>
           ) : null}
           <DataTable

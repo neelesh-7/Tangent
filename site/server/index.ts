@@ -4,8 +4,9 @@
  *   tsx server/index.ts          dev: /api + /media on :8787 (Vite proxies to it)
  *   tsx server/index.ts --prod   also serves dist/ with SPA history fallback (unless SERVE_SPA=0)
  *
- * Either way it serves the built admin dashboard (dist-admin/) at /admin when it exists, and
- * /api/admin + /api/worker when ADMIN_USERNAMES / WORKER_TOKEN are set (admin.ts, worker.ts).
+ * /api/admin + /api/worker run when ADMIN_USERNAMES / WORKER_TOKEN are set (admin.ts, worker.ts).
+ * The admin dashboard is a page of the site (/admin); on this host /admin redirects there when
+ * ADMIN_SITE_URL is set, and otherwise (local dev) serves the built dist-admin/ when it exists.
  * POST /api/stats takes the anonymous usage counts (stats.ts); the admin analytics routes sit
  * behind the admin gate (adminAnalytics.ts), fed by those counts and the account facts.
  *
@@ -20,7 +21,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { STATS_PATH } from '../src/lib/stats/contract.ts'
 import { createAccountFacts } from './accountFacts.ts'
-import { adminDashboardStatic, createAdminRouter } from './admin.ts'
+import { adminDashboardRedirect, adminDashboardStatic, createAdminAccess, createAdminRouter, parseAdminSiteUrl } from './admin.ts'
 import { createAdminAnalytics } from './adminAnalytics.ts'
 import { DEFAULT_SIGNUP_GLOBAL_LIMIT, createAuth } from './auth.ts'
 import { createCors } from './cors.ts'
@@ -102,8 +103,17 @@ export interface CreateAppOptions {
   uploadChunkBytes?: number
   /** Public origin of MEDIA_DIR (published lesson videos). Default: env MEDIA_PUBLIC_ORIGIN or https://media.stayonthetangent.ca. */
   mediaPublicOrigin?: string
-  /** Built dashboard served at /admin when the folder exists. Default: env ADMIN_DIST_DIR or site/dist-admin. */
+  /**
+   * Built dashboard served at /admin when the folder exists and `adminSiteUrl` is unset (local dev).
+   * Default: env ADMIN_DIST_DIR or site/dist-admin.
+   */
   adminDistDir?: string
+  /**
+   * Where /admin on this host redirects (302), now that the dashboard is a page of the site, e.g.
+   * https://stayonthetangent.ca/admin. Default: env ADMIN_SITE_URL. Unset, empty or not an http(s)
+   * URL: /admin serves `adminDistDir` instead.
+   */
+  adminSiteUrl?: string
   /** Free-space probe for the upload disk (tests replace it). Default: fs.promises.statfs. */
   statfs?: StatfsFn
   /** Largest worker output file in bytes (tests lower it). Default: 100 MiB. */
@@ -279,6 +289,8 @@ export function createApp(opts: CreateAppOptions): TangentApp {
 
   const adminUsernames = opts.adminUsernames ?? parseAdminUsernames(process.env.ADMIN_USERNAMES)
   const adminNames = new Set(adminUsernames.map((name) => name.trim().toLowerCase()))
+  // who passes the admin gate: shared by /api/admin and GET /api/me's `admin` flag
+  const adminAccess = createAdminAccess({ db, adminUsernames, logWarn })
   const auth = createAuth({
     db,
     secureCookies: opts.secureCookies ?? opts.prod,
@@ -287,6 +299,7 @@ export function createApp(opts: CreateAppOptions): TangentApp {
     onEvent: stats.count,
     // a listed account can't be deleted from the site until its name comes off ADMIN_USERNAMES
     isAdminName: (username) => adminNames.has(username.trim().toLowerCase()),
+    isAdmin: adminAccess.isAdmin,
   })
 
   const adminToken = opts.adminToken ?? process.env.ADMIN_TOKEN?.trim()
@@ -318,7 +331,7 @@ export function createApp(opts: CreateAppOptions): TangentApp {
   const adminRouter = createAdminRouter({
     db,
     auth,
-    adminUsernames,
+    access: adminAccess,
     uploadDir,
     uploadMaxBytes: opts.uploadMaxBytes ?? parsePositiveInt(process.env.UPLOAD_MAX_BYTES, DEFAULT_UPLOAD_MAX_BYTES),
     uploadChunkBytes: Math.min(
@@ -333,8 +346,19 @@ export function createApp(opts: CreateAppOptions): TangentApp {
     mount: createAdminAnalytics({ db, store: statsStore, stats, facts, now }),
   })
   const adminDistDir = opts.adminDistDir ?? envPath('ADMIN_DIST_DIR', defaultPaths.adminDistDir)
-
+  const adminSiteRaw = opts.adminSiteUrl ?? process.env.ADMIN_SITE_URL
+  const adminSiteUrl = parseAdminSiteUrl(adminSiteRaw)
+  if (adminSiteUrl === undefined && adminSiteRaw !== undefined && adminSiteRaw.trim() !== '') {
+    logWarn('[tangent] ADMIN_SITE_URL is not an http(s) address; /admin serves the built dashboard instead')
+  }
   const serveSpa = opts.serveSpa ?? parseServeSpa(process.env.SERVE_SPA)
+  // a production server that is the whole site has the dashboard in dist/ (the site's own /admin page)
+  const servesSite = opts.prod && serveSpa
+  if (servesSite && adminSiteUrl !== undefined) {
+    logWarn("[tangent] ADMIN_SITE_URL is ignored: this server serves the site, and /admin is the site's own page")
+  } else if (adminSiteUrl !== undefined && !corsOrigins.includes(new URL(adminSiteUrl).origin)) {
+    logWarn("[tangent] ADMIN_SITE_URL's origin is not in CORS_ORIGINS, so the dashboard there can't call /api/admin")
+  }
 
   const app = express()
   app.disable('x-powered-by')
@@ -343,7 +367,7 @@ export function createApp(opts: CreateAppOptions): TangentApp {
   app.use(
     contentSecurityPolicy({
       // the SPA is only served in production; its inline theme script is allowed by hash
-      indexFile: opts.prod && serveSpa ? join(opts.distDir, 'index.html') : undefined,
+      indexFile: servesSite ? join(opts.distDir, 'index.html') : undefined,
       mediaOrigins: opts.cspMediaOrigins ?? parseOrigins(process.env.CSP_MEDIA_ORIGINS),
     }),
   )
@@ -352,7 +376,8 @@ export function createApp(opts: CreateAppOptions): TangentApp {
 
   const api = express.Router()
   api.use(noStore)
-  // before the CSRF guard, which lets the OPTIONS preflight through; never for /api/admin or /api/worker
+  // before the CSRF guard, which lets the OPTIONS preflight through; /api/admin gets CORS for
+  // CORS_ORIGINS too (the dashboard is a page of the site), /api/worker never
   api.use(createCors({ allowedOrigins: corsOrigins }))
   api.get('/health', (_req, res) => {
     res.json({ ok: db.ping() })
@@ -373,9 +398,12 @@ export function createApp(opts: CreateAppOptions): TangentApp {
   app.use('/api', api)
 
   app.use('/media', mediaHandler(opts.mediaDir))
-  // the admin dashboard, when it has been built (npm run build:admin); before the SPA fallback and the 404
-  if (existsSync(adminDistDir)) app.use('/admin', adminDashboardStatic(adminDistDir))
-  if (opts.prod && serveSpa) app.use(spaRouter(opts.distDir))
+  // the old dashboard address on the API host: a redirect to the site's /admin (ADMIN_SITE_URL), or in
+  // local dev the built dashboard (npm run build:admin) when there is one; before the 404. A server
+  // that is the whole site leaves /admin to the SPA fallback, where the dashboard is a page.
+  if (!servesSite && adminSiteUrl !== undefined) app.use('/admin', adminDashboardRedirect(adminSiteUrl))
+  else if (!servesSite && existsSync(adminDistDir)) app.use('/admin', adminDashboardStatic(adminDistDir))
+  if (servesSite) app.use(spaRouter(opts.distDir))
   app.use((_req, res) => sendError(res, 404, 'not_found'))
   app.use(errorHandler(logError))
 
@@ -433,6 +461,8 @@ function main(): void {
   }
   const corsOrigins = parseOrigins(process.env.CORS_ORIGINS)
   if (corsOrigins.length > 0) console.log(`[tangent] CORS allowed for ${corsOrigins.join(', ')}`)
+  const adminSiteUrl = parseAdminSiteUrl(process.env.ADMIN_SITE_URL)
+  if (adminSiteUrl !== undefined && !(prod && serveSpa)) console.log(`[tangent] /admin redirects to ${adminSiteUrl}`)
 
   const app = createApp({
     dbPath: envPath('DB_PATH', defaultPaths.dbPath),

@@ -28,9 +28,11 @@ class FakeServer {
     this.calls.push(`${method} ${path}`)
     if (method !== 'GET' && headers['Content-Type'] !== 'application/json') return { status: 415, body: { error: 'unsupported_media_type' } }
     const b = (body ?? {}) as Record<string, unknown>
+    // like server/auth.ts: `admin: true` only for an admin, left out for everyone else
     const account = (key: string) => {
       const a = this.accounts.get(key)
-      return a ? { username: a.username, createdAt: a.createdAt } : null
+      if (!a) return null
+      return this.admins.has(key) ? { username: a.username, createdAt: a.createdAt, admin: true } : { username: a.username, createdAt: a.createdAt }
     }
     switch (`${method} ${path}`) {
       case 'POST /api/auth/signup': {
@@ -409,6 +411,74 @@ describe('start-up', () => {
     sync.startAccountSync()
     await vi.advanceTimersByTimeAsync(0)
     expect(sync.getAccountSnapshot()).toMatchObject({ account: null, status: 'local-only', ready: true })
+  })
+})
+
+describe('the admin flag (account menu: Admin dashboard)', () => {
+  const hintAccount = (sync: Sync) => (JSON.parse(storage.getItem(sync.ACCOUNT_HINT_KEY) ?? 'null') as { account?: unknown } | null)?.account
+
+  async function signedInAsAdmin() {
+    const ctx = await load()
+    server.accounts.set('neel', { username: 'Neel', password: 'secret1', createdAt: 1 })
+    server.admins.add('neel')
+    await ctx.sync.signIn('Neel', 'secret1')
+    server.calls = []
+    return ctx
+  }
+
+  it('signing in as an admin keeps admin: true with the account, in the hint too', async () => {
+    const { sync } = await signedInAsAdmin()
+    expect(sync.getAccountSnapshot().account).toEqual({ username: 'Neel', createdAt: 1, admin: true })
+    expect(hintAccount(sync)).toEqual({ username: 'Neel', createdAt: 1, admin: true })
+
+    // the next page load shows it straight away, before GET /api/me answers
+    const next = await load()
+    expect(next.sync.getAccountSnapshot()).toMatchObject({ account: { username: 'Neel', admin: true }, ready: false })
+  })
+
+  it('a learner has no flag at all', async () => {
+    const { sync } = await load()
+    server.accounts.set('sam', { username: 'sam', password: 'secret1', createdAt: 1 })
+    await sync.signIn('sam', 'secret1')
+    expect(sync.getAccountSnapshot().account).toEqual({ username: 'sam', createdAt: 1 })
+    expect(hintAccount(sync)).toEqual({ username: 'sam', createdAt: 1 })
+  })
+
+  it('GET /api/me on start-up refreshes it (taken off the list: the item goes)', async () => {
+    await signedInAsAdmin()
+    server.admins.delete('neel')
+    const { sync } = await load()
+    sync.startAccountSync()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(server.calls[0]).toBe('GET /api/me')
+    expect(sync.getAccountSnapshot()).toMatchObject({ ready: true })
+    expect(sync.getAccountSnapshot().account).toEqual({ username: 'Neel', createdAt: 1 })
+    expect(hintAccount(sync)).toEqual({ username: 'Neel', createdAt: 1 })
+  })
+
+  it('follows the flag when another tab refreshes the same session', async () => {
+    const { sync } = await signedInAsAdmin()
+    const hint = JSON.parse(storage.getItem(sync.ACCOUNT_HINT_KEY) ?? '{}') as Record<string, unknown>
+    storage.setItem(sync.ACCOUNT_HINT_KEY, JSON.stringify({ ...hint, account: { username: 'Neel', createdAt: 1 } }))
+    win.dispatchEvent(storageEvent(sync.ACCOUNT_HINT_KEY, storage.getItem(sync.ACCOUNT_HINT_KEY)))
+    expect(sync.getAccountSnapshot().account).toEqual({ username: 'Neel', createdAt: 1 })
+  })
+
+  it('recheckSession: a session that ended signs out here; a live one refreshes the account', async () => {
+    const { sync } = await signedInAsAdmin()
+    server.admins.delete('neel')
+    await sync.recheckSession()
+    expect(server.calls[0]).toBe('GET /api/me')
+    expect(sync.getAccountSnapshot().account).toEqual({ username: 'Neel', createdAt: 1 })
+
+    server.session = null
+    await sync.recheckSession()
+    expect(sync.getAccountSnapshot()).toMatchObject({ account: null, status: 'local-only', ready: true })
+
+    // signed out: nothing to check
+    server.calls = []
+    await sync.recheckSession()
+    expect(server.calls).toEqual([])
   })
 })
 
