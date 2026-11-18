@@ -18,6 +18,10 @@ class FakeServer {
   online = true
   /** false = a server without the change-password route (404) */
   passwordRoute = true
+  /** false = a server without the delete-account route (404) */
+  deleteRoute = true
+  /** lower-cased usernames on ADMIN_USERNAMES */
+  admins = new Set<string>()
   calls: string[] = []
 
   handle(method: string, path: string, headers: Record<string, string>, body: unknown): { status: number; body: unknown } {
@@ -52,6 +56,18 @@ class FakeServer {
         if (!acct || acct.password !== b.current) return { status: 403, body: { error: 'bad_credentials' } }
         if (String(b.next).length < 6) return { status: 400, body: { error: 'weak_password' } }
         acct.password = String(b.next)
+        return { status: 200, body: { ok: true } }
+      }
+      case 'POST /api/auth/delete-account': {
+        if (!this.deleteRoute) return { status: 404, body: { error: 'not_found' } }
+        if (!this.session) return { status: 401, body: { error: 'unauthenticated' } }
+        if (typeof b.password !== 'string') return { status: 400, body: { error: 'invalid_body' } }
+        const acct = this.accounts.get(this.session)
+        if (!acct || acct.password !== b.password) return { status: 403, body: { error: 'bad_credentials' } }
+        if (this.admins.has(this.session)) return { status: 409, body: { error: 'admin_account' } }
+        this.accounts.delete(this.session)
+        this.progress.delete(this.session)
+        this.session = null
         return { status: 200, body: { ok: true } }
       }
       case 'GET /api/me':
@@ -446,5 +462,172 @@ describe('changePassword', () => {
     server.session = null
     await expect(sync.changePassword('secret1', 'whatever1')).rejects.toMatchObject({ code: 'not_signed_in' })
     expect(sync.getAccountSnapshot().account).toBeNull()
+  })
+})
+
+describe('deleteAccount', () => {
+  /** Signed in as sam with one attempt saved on the server too. */
+  async function signedInWithProgress() {
+    const ctx = await load()
+    const a = answer(ctx.store, true)
+    await ctx.sync.signUp('sam', 'secret1')
+    expect(attemptIds(server.stored('sam').state)).toEqual([a.id])
+    server.calls = []
+    return { ...ctx, a }
+  }
+
+  /** The session is untouched: same account, hint kept, and a new answer still syncs. */
+  async function expectStillSignedIn({ store, sync }: { store: Store; sync: Sync }) {
+    expect(sync.getAccountSnapshot().account?.username).toBe('sam')
+    expect(storage.getItem(sync.ACCOUNT_HINT_KEY)).toContain('sam')
+    expect(server.accounts.has('sam')).toBe(true)
+    server.online = true
+    const b = answer(store, false)
+    await vi.advanceTimersByTimeAsync(sync.PUSH_DEBOUNCE_MS)
+    expect(attemptIds(server.stored('sam').state)).toContain(b.id)
+  }
+
+  it('deletes the account on the server, ends the session here and keeps this browser’s progress', async () => {
+    const { store, sync, a } = await signedInWithProgress()
+    // a change waiting for its push when the delete starts
+    const pending = answer(store, false)
+    await sync.deleteAccount('secret1')
+
+    expect(server.calls).toEqual(['POST /api/auth/delete-account'])
+    expect(server.accounts.has('sam')).toBe(false)
+    expect(server.progress.has('sam')).toBe(false)
+    expect(server.session).toBeNull()
+    expect(sync.getAccountSnapshot()).toMatchObject({ account: null, status: 'local-only', lastSyncedAt: null, ready: true })
+    expect(storage.getItem(sync.ACCOUNT_HINT_KEY)).toBeNull()
+    expect(storage.getItem(sync.PENDING_LOGOUT_KEY)).toBeNull()
+    expect(attemptIds(store.getProgress())).toEqual([a.id, pending.id].sort())
+
+    // the pending push was cancelled and nothing else is sent from now on
+    answer(store, true)
+    win.dispatchEvent(new Event('focus'))
+    win.dispatchEvent(new Event('online'))
+    await vi.advanceTimersByTimeAsync(sync.RETRY_MAX_MS)
+    expect(server.calls).toEqual(['POST /api/auth/delete-account'])
+    expect(store.getProgress().attempts).toHaveLength(3)
+  })
+
+  it('a wrong password leaves everything as it was', async () => {
+    const ctx = await signedInWithProgress()
+    const err = await ctx.sync.deleteAccount('nope-nope').catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(Error)
+    expect(err).toMatchObject({ name: 'AccountError', code: 'wrong_password', field: 'password', message: 'That password doesn’t match.' })
+    await expectStillSignedIn(ctx)
+  })
+
+  it('checks the password is filled in, and that someone is signed in, before calling the server', async () => {
+    const ctx = await signedInWithProgress()
+    await expect(ctx.sync.deleteAccount('')).rejects.toMatchObject({ code: 'missing_password', field: 'password', message: 'Enter your password.' })
+    expect(server.calls).toEqual([])
+    await expectStillSignedIn(ctx)
+
+    storage.clear()
+    const anon = await load()
+    server.calls = []
+    await expect(anon.sync.deleteAccount('secret1')).rejects.toMatchObject({ code: 'delete_not_signed_in' })
+    expect(server.calls).toEqual([])
+  })
+
+  it('refuses an admin account and keeps it signed in', async () => {
+    const ctx = await signedInWithProgress()
+    server.admins.add('sam')
+    await expect(ctx.sync.deleteAccount('secret1')).rejects.toMatchObject({
+      code: 'admin_account',
+      field: null,
+      message: 'This account is an admin account, so it can’t be deleted here.',
+    })
+    await expectStillSignedIn(ctx)
+  })
+
+  it('too many tries: says so and keeps the session', async () => {
+    const ctx = await signedInWithProgress()
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'rate_limited' }), { status: 429 })))
+    await expect(ctx.sync.deleteAccount('secret1')).rejects.toMatchObject({ code: 'rate_limited', message: 'Too many tries. Wait a few minutes.' })
+    expect(ctx.sync.getAccountSnapshot().account?.username).toBe('sam')
+    expect(storage.getItem(ctx.sync.ACCOUNT_HINT_KEY)).toContain('sam')
+  })
+
+  /** The fake server answers everything except the delete, which `onDelete` handles (`forward` sends it on). */
+  function interceptDelete(onDelete: (forward: () => Promise<Response>, init: RequestInit) => Promise<Response>) {
+    const routed = globalThis.fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((path: string, init: RequestInit) => (path === '/api/auth/delete-account' ? onDelete(() => routed(path, init), init) : routed(path, init))),
+    )
+  }
+
+  it('offline: says it couldn’t tell, without claiming either way, and keeps the session', async () => {
+    const ctx = await signedInWithProgress()
+    server.online = false
+    await expect(ctx.sync.deleteAccount('secret1')).rejects.toMatchObject({
+      code: 'delete_unknown',
+      field: null,
+      message: 'We couldn’t tell if your account was deleted. Check your connection and try again.',
+    })
+    expect(storage.getItem(ctx.sync.PENDING_LOGOUT_KEY)).toBeNull()
+    await expectStillSignedIn(ctx)
+  })
+
+  it('no answer while the session still exists: says it couldn’t tell and keeps the session', async () => {
+    const ctx = await signedInWithProgress()
+    // the connection drops before the server gets the request; the follow-up check still answers
+    interceptDelete(() => Promise.reject(new TypeError('Failed to fetch')))
+    await expect(ctx.sync.deleteAccount('secret1')).rejects.toMatchObject({ code: 'delete_unknown' })
+    expect(server.calls).toEqual(['GET /api/me'])
+    expect(storage.getItem(ctx.sync.PENDING_LOGOUT_KEY)).toBeNull()
+    await expectStillSignedIn(ctx)
+  })
+
+  it('a timeout after the server deleted the account: signs out here, keeps progress and doesn’t claim either way', async () => {
+    const { store, sync, a } = await signedInWithProgress()
+    const { DEFAULT_TIMEOUT_MS } = await import('../api')
+    interceptDelete(async (forward, init) => {
+      await forward() // the server deletes the account...
+      // ...but its answer never arrives
+      return new Promise<Response>((_, reject) => {
+        init.signal?.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')))
+      })
+    })
+    const result = sync.deleteAccount('secret1').catch((e: unknown) => e)
+    await vi.advanceTimersByTimeAsync(DEFAULT_TIMEOUT_MS)
+    expect(await result).toMatchObject({
+      code: 'delete_unknown_signed_out',
+      field: null,
+      message: 'You’re signed out on this device, and we couldn’t tell if your account was deleted. Sign in again to check.',
+    })
+    expect(server.accounts.has('sam')).toBe(false)
+    expect(server.calls).toEqual(['POST /api/auth/delete-account', 'GET /api/me'])
+    expect(sync.getAccountSnapshot()).toMatchObject({ account: null, status: 'local-only' })
+    expect(storage.getItem(sync.ACCOUNT_HINT_KEY)).toBeNull()
+    expect(attemptIds(store.getProgress())).toEqual([a.id])
+
+    // nothing more is sent, and trying again doesn't claim anything either
+    await expect(sync.deleteAccount('secret1')).rejects.toMatchObject({ code: 'delete_not_signed_in' })
+    await vi.advanceTimersByTimeAsync(sync.RETRY_MAX_MS)
+    expect(server.calls).toEqual(['POST /api/auth/delete-account', 'GET /api/me'])
+  })
+
+  it('a server without the route says it isn’t available yet and keeps the session', async () => {
+    const ctx = await signedInWithProgress()
+    server.deleteRoute = false
+    await expect(ctx.sync.deleteAccount('secret1')).rejects.toMatchObject({ code: 'delete_not_available' })
+    await expectStillSignedIn(ctx)
+  })
+
+  it('a session the server already ended (signed out, or deleted on another device) signs out here too, keeping progress', async () => {
+    const { store, sync, a } = await signedInWithProgress()
+    server.session = null
+    await expect(sync.deleteAccount('secret1')).rejects.toMatchObject({
+      code: 'delete_not_signed_in',
+      message: 'You’re signed out on this device. Sign in again if you still want to delete your account.',
+    })
+    expect(server.accounts.has('sam')).toBe(true)
+    expect(sync.getAccountSnapshot()).toMatchObject({ account: null, status: 'local-only' })
+    expect(storage.getItem(sync.ACCOUNT_HINT_KEY)).toBeNull()
+    expect(attemptIds(store.getProgress())).toEqual([a.id])
   })
 })

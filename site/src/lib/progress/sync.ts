@@ -44,6 +44,8 @@ export const RETRY_BASE_MS = 5_000
 export const RETRY_MAX_MS = 5 * 60_000
 /** How long sign-out waits for a final upload before giving up on it. */
 export const SIGN_OUT_FLUSH_MS = 4_000
+/** How long a delete that got no answer waits for GET /api/me to learn whether the session is gone. */
+export const DELETE_CHECK_TIMEOUT_MS = 5_000
 
 type SyncKind = 'push' | 'pull'
 
@@ -473,6 +475,50 @@ export async function changePassword(current: string, next: string): Promise<voi
     }
     throw toAccountError(e)
   }
+}
+
+/**
+ * Delete the signed-in account on the server (POST /api/auth/delete-account, needs the password).
+ * On success this browser ends the session exactly like signOut's local part (hint cleared, sync
+ * stopped, pending pushes cancelled) and KEEPS its progress; the server already cleared the cookie.
+ * On failure nothing changes, except when the server has no session any more: then neither do we.
+ * No answer at all (offline, a dropped connection, a timeout) can still mean the server deleted the
+ * account, so it says it couldn't tell; it asks GET /api/me and, if the session is gone, signs out
+ * here too (delete_unknown_signed_out). Throws AccountError: missing_password / wrong_password
+ * (field 'password'), rate_limited, admin_account, delete_unknown, delete_unknown_signed_out,
+ * delete_not_signed_in, delete_not_available, or another code.
+ */
+export async function deleteAccount(password: string): Promise<void> {
+  if (!getAccountSnapshot().account) throw new AccountError('delete_not_signed_in')
+  if (password === '') throw new AccountError('missing_password')
+  // A sign-in or sign-out (here or in another tab) while we wait has already replaced this session.
+  const myEpoch = epoch
+  try {
+    await api.deleteAccount(password)
+  } catch (e) {
+    if (e instanceof ApiError) {
+      if (e.isNetwork) {
+        // A deleted account takes its sessions with it, so a 401 here means it may be gone.
+        const sessionGone = await api.me(DELETE_CHECK_TIMEOUT_MS).then(
+          (account) => account === null,
+          () => false,
+        )
+        if (!sessionGone) throw new AccountError('delete_unknown')
+        if (myEpoch === epoch) endSessionLocally()
+        throw new AccountError('delete_unknown_signed_out')
+      }
+      if (e.code === 'bad_credentials') throw new AccountError('wrong_password')
+      if (e.code === 'admin_account') throw new AccountError('admin_account')
+      if (e.status === 429) throw new AccountError('rate_limited')
+      if (e.status === 404) throw new AccountError('delete_not_available')
+      if (e.status === 401) {
+        if (myEpoch === epoch) endSessionLocally()
+        throw new AccountError('delete_not_signed_in')
+      }
+    }
+    throw toAccountError(e)
+  }
+  if (myEpoch === epoch) endSessionLocally()
 }
 
 /** Pull + merge + push right now (the "Sync now" button). */

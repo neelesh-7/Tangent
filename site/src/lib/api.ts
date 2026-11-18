@@ -143,8 +143,8 @@ export const api = {
   },
 
   /** The signed-in account, or null when there is no valid session. */
-  async me(): Promise<Account | null> {
-    const r = await send('GET', '/api/me')
+  async me(timeoutMs = DEFAULT_TIMEOUT_MS): Promise<Account | null> {
+    const r = await send('GET', '/api/me', undefined, timeoutMs)
     if (r.status === 401) return null
     return accountFrom(ensureOk(r))
   },
@@ -164,6 +164,18 @@ export const api = {
    */
   async changePassword(current: string, next: string): Promise<void> {
     ensureOk(await send('POST', '/api/auth/password', { current, next }))
+  },
+
+  /**
+   * Delete the signed-in account (server/auth.ts): POST /api/auth/delete-account { password } →
+   * 200 { ok: true } (the account, its sessions and its saved progress are gone, and the session
+   * cookie is cleared); 403 { error: 'bad_credentials' } (wrong password), 409 { error: 'admin_account' }
+   * (the name is on ADMIN_USERNAMES), 401 { error: 'unauthenticated' } (no session),
+   * 400 { error: 'invalid_body' }, 429 { error: 'rate_limited' } (same per-session budget as change-password).
+   * An older server without the route answers 404.
+   */
+  async deleteAccount(password: string): Promise<void> {
+    ensureOk(await send('POST', '/api/auth/delete-account', { password }))
   },
 
   /** Uploads `state` if the server is still at `baseVersion`; otherwise returns the server's copy. */

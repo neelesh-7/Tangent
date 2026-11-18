@@ -32,6 +32,7 @@ const SIGNUP_WINDOW_MS = 60 * 60 * 1000
  * per account, so another session (a cookie left on a shared PC, or a stolen
  * one) can't lock the owner out of changing the password — the one way to
  * sign every other session out. A session that uses up its tries is signed out.
+ * Delete-account password tries count against the same per-session budget.
  */
 export const PASSWORD_CHANGE_LIMIT = 10
 const PASSWORD_CHANGE_WINDOW_MS = 10 * 60 * 1000
@@ -56,6 +57,12 @@ export interface AuthOptions {
    * username or IP; anything it throws is ignored.
    */
   onEvent?: (metric: ServerMetric) => void
+  /**
+   * True for a username on ADMIN_USERNAMES (compare lower-cased). Such an account can't be deleted
+   * from the site (409 admin_account): the name comes off the list first, so nobody locks the
+   * dashboard by mistake or frees a listed name. Default: no name is an admin.
+   */
+  isAdminName?: (username: string) => boolean
 }
 
 /** Default ceiling on sign-ups per hour across all IPs. */
@@ -65,7 +72,7 @@ const GLOBAL_KEY = '*'
 export interface Auth {
   /** Reads tg_session, attaches the signed-in user, slides the expiry. Mount before `router`. */
   session: RequestHandler
-  /** /auth/signup, /auth/login, /auth/logout, /auth/change-password, /me (mount under /api). */
+  /** /auth/signup, /auth/login, /auth/logout, /auth/change-password, /auth/delete-account, /me (mount under /api). */
   router: Router
   /** 401 unless signed in. */
   requireUser: RequestHandler
@@ -107,6 +114,14 @@ export function createAuth(opts: AuthOptions): Auth {
   const allSignups = new RateLimiter({ limit: opts.signupGlobalLimitPerHour ?? DEFAULT_SIGNUP_GLOBAL_LIMIT, windowMs: SIGNUP_WINDOW_MS, now })
   const passwordChanges = new RateLimiter({ limit: PASSWORD_CHANGE_LIMIT, windowMs: PASSWORD_CHANGE_WINDOW_MS, now })
   const ipHasher = createIpHasher(now)
+  const isAdminName = opts.isAdminName ?? (() => false)
+  /**
+   * One statement, and only while this session still exists: a session signed out meanwhile (a
+   * password change elsewhere, a parallel delete) deletes nothing, and neither does a reused id.
+   * PRAGMA foreign_keys is on, so sessions, progress and account_facts go with the row, and
+   * reports, uploads and lesson_jobs keep theirs with a NULL user (db.ts schema).
+   */
+  const deleteUserStmt = db.sqlite.prepare('DELETE FROM users WHERE id = ? AND id IN (SELECT user_id FROM sessions WHERE token_hash = ?)')
   const emit = (metric: ServerMetric) => {
     try {
       opts.onEvent?.(metric)
@@ -275,6 +290,41 @@ export function createAuth(opts: AuthOptions): Auth {
     db.deleteSessionsForUser(user.id)
     startSession(req, res, user)
     res.json({ ok: true, account: account(user) })
+  })
+
+  /**
+   * Signed-in users only. Body `{ password }`. Deletes the account (its sessions, saved progress and
+   * account facts go with it; reports and uploads it made stay, with no user) and clears the cookie
+   * like logout. Wrong passwords count against this session's change-password budget. Logs nothing.
+   */
+  router.post('/auth/delete-account', json, async (req, res) => {
+    const signedIn = users.get(req)
+    if (!signedIn) return sendError(res, 401, 'unauthenticated')
+    const password = field(req.body, 'password')
+    if (password === undefined) return sendError(res, 400, 'invalid_body')
+    // Before the password check, so an admin's session can't be used to guess the password here either.
+    if (isAdminName(signedIn.username.toLowerCase())) return sendError(res, 409, 'admin_account')
+
+    // Checked and counted before the await (so parallel guesses count too), per session (see PASSWORD_CHANGE_LIMIT).
+    const key = `session:${signedIn.tokenHash}`
+    if (passwordChanges.count(key) >= PASSWORD_CHANGE_LIMIT) {
+      res.setHeader('Retry-After', String(Math.max(1, Math.ceil(passwordChanges.resetIn(key) / 1000))))
+      return sendError(res, 429, 'rate_limited')
+    }
+    passwordChanges.hit(key)
+
+    const user = db.findUserById(signedIn.id)
+    if (!user) return sendError(res, 401, 'unauthenticated')
+    const ok = password.length <= PASSWORD_MAX * 2 && (await verifyPassword(password, { hash: user.passHash, salt: user.salt }))
+    // 403, as change-password: the session is fine, only the typed password is wrong.
+    if (!ok) return sendError(res, 403, 'bad_credentials')
+    passwordChanges.reset(key)
+
+    const deleted = Number(deleteUserStmt.run(user.id, signedIn.tokenHash).changes) > 0
+    clearSessionCookie(res)
+    // signed out while the password was being checked (another device changed it, or a double click)
+    if (!deleted) return sendError(res, 401, 'unauthenticated')
+    res.json({ ok: true })
   })
 
   router.get('/me', (req, res) => {

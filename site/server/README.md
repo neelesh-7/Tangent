@@ -104,8 +104,8 @@ the site is built with `VITE_API_ORIGIN=https://api.stayonthetangent.ca` (`src/c
 - Errors always look like `{ error: '<code>' }`: `invalid_username`, `weak_password` (also
   used for passwords over 200 characters), `username_taken`, `bad_credentials`, `rate_limited`,
   `unauthenticated` (401), `invalid_body`, `invalid_state`, `invalid_version`, `invalid_json`,
-  `payload_too_large` (413), `conflict` (409, with `state` and `version`), `not_found`, `server_error`,
-  and for reports `invalid_kind`, `invalid_category`, `invalid_message`, `invalid_context`, `forbidden` (403).
+  `payload_too_large` (413), `conflict` (409, with `state` and `version`), `admin_account` (409), `not_found`,
+  `server_error`, and for reports `invalid_kind`, `invalid_category`, `invalid_message`, `invalid_context`, `forbidden` (403).
 - `POST /api/auth/change-password { currentPassword, newPassword }` (signed in only; `/api/auth/password`
   with `{ current, next }` is an alias). `200 { ok: true, account }` with a fresh session cookie for this
   device; every other session of the account is signed out. Errors: `401 unauthenticated`,
@@ -113,6 +113,17 @@ the site is built with `VITE_API_ORIGIN=https://api.stayonthetangent.ca` (`src/c
   401, so clients don't mistake it for an expired session), `401 too_many_tries`: tries are counted per
   *session* (not per account, so a session left signed in elsewhere, or a stolen cookie, can never lock
   the owner out of the one way to sign other sessions out); the 11th try in 10 minutes ends that session.
+- `POST /api/auth/delete-account { password }` (signed in only): the owner deletes their own account.
+  `200 { ok: true }` deletes the `users` row in one statement, and only while this session still exists:
+  with foreign keys on, its sessions (every device), saved progress and `account_facts` row go with it, and
+  the reports, uploads and lesson jobs it made stay with a NULL user. The session cookie is cleared exactly
+  as logout clears it, and the username is free to sign up again. Nothing is logged. Errors:
+  `401 unauthenticated` (also when the session was signed out while the password was checked),
+  `400 invalid_body` (no `password` string), `409 admin_account` (the username, lower-cased, is on
+  `ADMIN_USERNAMES`; checked before the password; take the name off the list and restart first, see "Who gets
+  in"), `403 bad_credentials` (wrong password, as for change-password) and `429 rate_limited` with
+  `Retry-After`: wrong passwords here count against the same per-session budget as change-password (10 in
+  10 minutes across both routes), and once it is used up this route answers 429 without signing the session out.
 - `GET /api/progress` for a user with nothing saved returns `{ state: null, version: 0 }`. The first
   `PUT` uses `baseVersion: 0`. Only the fields the client reads are stored (`schemaVersion`, `deviceId`,
   `updatedAt`, `videos`, `attempts`, `sessions`, `skills`, `baseline`); anything else in the state is
@@ -319,10 +330,13 @@ changes in "Replacing a live lesson's video" below; the whole path is in
      account" for now).
   2. The owner adds the name to `ADMIN_USERNAMES` in `/etc/tangent/tangent.env` and restarts the service
      (`sudo systemctl restart tangent`).
-  Never list a name that has no account yet. Sign-up is open to everyone on the API host (learners sign up there)
-  and usernames can't be deleted, so anyone who guessed a listed name could take it first. To close that gap the
-  server keeps, in the database (`admin_names`), the time each name was first listed, and an account made at or
-  after that time gets 403 `forbidden`, across restarts too.
+  Never list a name that has no account yet. Sign-up is open to everyone on the API host (learners sign up there),
+  so anyone who guessed a listed name could take it first. To close that gap the server keeps, in the database
+  (`admin_names`), the time each name was first listed, and an account made at or after that time gets 403
+  `forbidden`, across restarts too.
+- **Deleting an admin account:** an account whose name is on `ADMIN_USERNAMES` can't be deleted from the site
+  (`409 admin_account` from `/api/auth/delete-account`), so nobody locks the dashboard by mistake or frees a listed
+  name. Take the name off the list and restart first; the account can then be deleted like any other.
 - **A name listed before its account existed** (on the live VM: `teacher-admin`): once the person has signed up and
   confirms they made that account (they sign in to it themselves; nobody else needs their password), run
   `scripts/admin-relist.ts <name>` against the live database and restart. It forgets when the name was first
@@ -498,7 +512,8 @@ SQLite in WAL mode (`tangent.db`, plus `-wal` and `-shm` files while running). K
 git. To back up a live database, run `scripts/backup-db.ts` (`VACUUM INTO`, safe while the server runs),
 or copy the files while the server is stopped. Expired sessions are purged at startup and every hour.
 The usage counts (`stats_daily`, `stats_total`) and the account facts (`account_facts`) live in the same database
-and are backed up with it; see "Usage counts".
+and are backed up with it; see "Usage counts". A deleted account (`POST /api/auth/delete-account`) is gone from
+the live database at once and from the nightly backups once they roll over (the VM keeps 14).
 Uploads and job outputs live in `UPLOAD_DIR` (default `data/uploads/`), which the backup doesn't copy: the
 worker keeps its own copy of each recording, and outputs can be made again.
 

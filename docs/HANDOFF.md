@@ -109,6 +109,7 @@ Never type passwords and never sign in for the owner.
 2. **The optional account is username + password only:** no email, no confirmation, no 2FA, no emails ever.
    - It is built (Express + SQLite server) and **live since Nov 16**: the static site signs in and syncs progress through the API host (5.8). "Report a mistake" is still off on the live site.
    - On Nov 5 the owner chose GitHub Pages knowing it had no server, so no accounts; the Nov 16 CV brief brought them back through the API host.
+   - **Accounts can now be deleted by their owner from the site (owner request, Nov 17).** With the password typed again, `POST /api/auth/delete-account` removes the account at once, with its sessions on every device, its synced progress and its account facts, and frees the username; reports and uploads it made stay, with no user. An account on `ADMIN_USERNAMES` is refused (`409 admin_account`) until its name comes off the list. The nightly backups roll it off within 14 days (`site/server/README.md`).
 3. **No teacher or class tools.** "Teach" in the founding brief was ambiguous; on Nov 4 he said of a teacher class view: "i dont think we need this".
 4. **Never put personal data in URLs, and never enter credentials.**
 5. **Anonymous counts and the Privacy page (owner request, Nov 17).** The owner asked for analytics on "every single" thing, starting with how many people are on the site. They are built as anonymous counts (`docs/ANALYTICS.md`):
@@ -116,7 +117,7 @@ Never type passwords and never sign in for the owner.
    - **Opting out:** nothing is sent under Global Privacy Control, Do Not Track or the Settings switch ("Anonymous counts").
    - **Accounts:** saved progress is counted in site-wide totals without the username; admins' own accounts are left out.
    - **The dashboard shows totals,** never names, usernames or a list of people, as the Privacy page says. Score, level and mastery spreads from fewer than 5 are hidden: when any group in a spread has fewer than 5, the server hides the whole spread before anything is sent, for anonymous counts and account holders alike. The series route refuses score and mastery metrics, and account ids are checked and capped (`docs/ANALYTICS.md` sections 2 and 7).
-   - **The Privacy page** (`/privacy`, linked in the footer) says what is kept, where and for how long. It ships in the same release as the counting; change both in the same commit. There is no "Delete account" button (nobody asked for one): the page says to contact us.
+   - **The Privacy page** (`/privacy`, linked in the footer) says what is kept, where and for how long. It ships in the same release as the counting; change both in the same commit.
 
 ### 2.4 Look, wording and layout
 

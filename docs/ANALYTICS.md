@@ -67,6 +67,8 @@ So the dashboard is for the owner and the teacher only (the accounts on `ADMIN_U
 | A built report | Server memory | 60 s, at most 8 date ranges and 8 MB in all (a report over 4 MB isn't kept) |
 | What a browser already counted | That browser's `localStorage` | Until the browser's site data is cleared, or Reset in Settings |
 
+An account its owner deletes from the site (`POST /api/auth/delete-account`) leaves the account-holder figures (S and F) at the next rebuild of the report (within 60 s, the cache); the anonymous counts it sent stay, since nothing ties them to it.
+
 Counts and reports are never written to the server log. The database (with these tables) is backed up nightly like the rest (`server/README.md`).
 
 ## 4. The admin API

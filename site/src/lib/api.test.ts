@@ -73,6 +73,36 @@ describe('changePassword', () => {
   })
 })
 
+describe('deleteAccount', () => {
+  it('POSTs the password as JSON to /api/auth/delete-account and resolves on 200', async () => {
+    const fetch = stubFetch(() => json(200, { ok: true }))
+    await expect(api.deleteAccount('secret1')).resolves.toBeUndefined()
+    const [path, init] = fetch.mock.calls[0] as FetchArgs
+    expect(path).toBe('/api/auth/delete-account')
+    expect(init.method).toBe('POST')
+    expect(init.credentials).toBe('same-origin')
+    expect(headersOf(init)['Content-Type']).toBe('application/json')
+    expect(JSON.parse(String(init.body))).toEqual({ password: 'secret1' })
+  })
+
+  it('surfaces each answer of the contract as an ApiError', async () => {
+    for (const [status, error] of [
+      [401, 'unauthenticated'],
+      [400, 'invalid_body'],
+      [403, 'bad_credentials'],
+      [409, 'admin_account'],
+      [429, 'rate_limited'],
+    ] as const) {
+      stubFetch(() => json(status, { error }))
+      await expect(api.deleteAccount('secret1')).rejects.toMatchObject({ status, code: error, isNetwork: false })
+    }
+    stubFetch(() => new Response('Not found', { status: 404 }))
+    await expect(api.deleteAccount('secret1')).rejects.toMatchObject({ status: 404, code: 'http_404' })
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))))
+    await expect(api.deleteAccount('secret1')).rejects.toMatchObject({ status: 0, code: 'network', isNetwork: true })
+  })
+})
+
 describe('responses', () => {
   it('maps server error codes onto ApiError', async () => {
     stubFetch(() => json(409, { error: 'username_taken' }))

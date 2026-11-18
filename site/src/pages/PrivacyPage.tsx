@@ -3,7 +3,9 @@
 // backups (server/README.md, scripts/backup-db.ts), the anonymous counts (lib/stats: what a count
 // can say is every key and bucket in contract.ts METRICS; the 2-minute "beat" is in server memory
 // only, server/stats.ts), account facts (server/accountFacts.ts: built from saved progress whatever
-// the switch or GPC say) and the hiding of small score and level spreads (adminAnalytics.ts MIN_CELL).
+// the switch or GPC say), the hiding of small score and level spreads (adminAnalytics.ts MIN_CELL) and
+// deleting an account (the button on /account; server/auth.ts /auth/delete-account, which leaves the
+// backups alone until they rotate out).
 import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Container } from '../components/layout/Container'
@@ -105,7 +107,12 @@ export default function PrivacyPage() {
             people. Score and level figures that cover fewer than 5 accounts are hidden.
           </p>
           <p>
-            To delete your account, <Contact>contact us</Contact>.
+            To delete your account, sign in and choose Delete account on your{' '}
+            <Link to="/account" className={linkClass}>
+              Account page
+            </Link>
+            . That deletes your username and saved progress from the server right away, and it can’t be undone. Progress in this browser stays.
+            The nightly backups made before then still have a copy until they are replaced.
           </p>
         </Section>
       ) : null}

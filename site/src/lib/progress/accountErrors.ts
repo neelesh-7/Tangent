@@ -22,6 +22,15 @@ const MESSAGES: Record<string, string> = {
   not_signed_in: 'You’ve been signed out. Sign in again, then change your password.',
   password_tries_signed_out: 'Too many wrong passwords, so you’ve been signed out on this device. Sign in again to change your password.',
   not_available: 'Changing your password isn’t available yet. Please try again later.',
+  // delete account
+  wrong_password: 'That password doesn’t match.',
+  admin_account: 'This account is an admin account, so it can’t be deleted here.',
+  // no answer came back, so the server may have deleted it anyway: don't claim either way
+  delete_unknown: 'We couldn’t tell if your account was deleted. Check your connection and try again.',
+  delete_unknown_signed_out: 'You’re signed out on this device, and we couldn’t tell if your account was deleted. Sign in again to check.',
+  // also what a retry hears after a delete that went through (here or on another device)
+  delete_not_signed_in: 'You’re signed out on this device. Sign in again if you still want to delete your account.',
+  delete_not_available: 'Deleting your account isn’t available yet. Please try again later.',
 }
 
 const FALLBACK = 'Something went wrong on our side. Please try again.'
@@ -33,12 +42,12 @@ export function friendlyMessage(code: string): string {
 /** Which form field an error code belongs to, for inline placement. */
 export function errorField(code: string): 'username' | 'password' | 'current' | null {
   if (code === 'username_taken' || code === 'invalid_username' || code === 'missing_username') return 'username'
-  if (code === 'weak_password' || code === 'missing_password' || code === 'same_password') return 'password'
+  if (code === 'weak_password' || code === 'missing_password' || code === 'same_password' || code === 'wrong_password') return 'password'
   if (code === 'wrong_current_password' || code === 'missing_current_password') return 'current'
   return null
 }
 
-/** Thrown by signUp / signIn. `message` is ready to show to the learner. */
+/** Thrown by signUp / signIn / changePassword / deleteAccount. `message` is ready to show to the learner. */
 export class AccountError extends Error {
   readonly code: string
   /** 'current' = the current-password box of the change-password form */

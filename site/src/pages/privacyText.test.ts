@@ -73,6 +73,17 @@ describe('the Privacy page', () => {
     expect(text).not.toContain('one person')
   })
 
+  it('points to the Delete account button instead of asking people to write in', () => {
+    expect(text).toContain('To delete your account, sign in and choose Delete account on your Account page')
+    expect(text).toContain('That deletes your username and saved progress from the server right away, and it can’t be undone.')
+    expect(text).toContain('Progress in this browser stays.')
+    // the backups are not touched by a delete, so the page must not promise they are
+    expect(text).toContain('The nightly backups made before then still have a copy until they are replaced.')
+    expect(text).not.toContain('To delete your account, contact us')
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(PrivacyPage)))
+    expect(html).toContain('href="/account"')
+  })
+
   it('states times that match the code', () => {
     expect(text).toContain(`every ${BEAT_MS / 60_000} minutes`)
     // 400 days is 13 months

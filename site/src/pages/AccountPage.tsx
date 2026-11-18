@@ -1,16 +1,17 @@
 // /account — create/sign in (signed out) or account details + sync (signed in). Owned by builder C.
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import { FEATURES, SITE_NAME } from '../config'
 import { AccountForm } from '../components/account/AccountForm'
-import { ACCOUNT_PITCH, SIGNED_OUT_MESSAGE, successMessage } from '../components/account/copy'
+import { ACCOUNT_DELETED_MESSAGE, ACCOUNT_PITCH, SIGNED_OUT_MESSAGE, successMessage } from '../components/account/copy'
+import { DeleteAccountPanel } from '../components/account/DeleteAccountPanel'
 import { SyncStatusBadge } from '../components/account/SyncStatusBadge'
 import { Toaster } from '../components/account/Toaster'
 import { showToast } from '../components/account/toast'
 import { Container } from '../components/layout/Container'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { formatFullDate, formatRelative } from '../components/progress/format'
-import { ArrowRightIcon, LogOutIcon, RefreshIcon } from '../components/progress/icons'
+import { ArrowRightIcon, CheckIcon, LogOutIcon, RefreshIcon } from '../components/progress/icons'
 import { buttonClass, cardClass, cx } from '../components/progress/styles'
 import { useAccount, type AccountApi } from '../lib/progress/account'
 
@@ -47,10 +48,26 @@ function AccountPageWithServer() {
     }
     headingRef.current?.focus()
   }, [signedIn])
+  // "Your account is deleted" stays on the signed-out view until someone signs in again.
+  const [deleted, setDeleted] = useState(false)
+  if (signedIn && deleted) setDeleted(false)
 
   return (
     <Container size="narrow" className="pt-8 pb-16 sm:pt-12">
-      {acct.account ? <SignedIn acct={acct} headingRef={headingRef} /> : <SignedOut headingRef={headingRef} />}
+      {/*
+        Always in the page and empty until a delete, so screen readers announce the notice when its
+        text arrives. The page swaps to the signed-out view (and focuses its heading) before
+        onDeleted runs, so a region mounted together with its text would often go unread.
+      */}
+      <div role="status" className="mx-auto max-w-md">
+        {deleted ? (
+          <p className="mb-6 flex items-start gap-2 rounded-xl bg-success-soft px-3 py-2.5 text-sm text-ink">
+            <CheckIcon size={16} className="mt-0.5 text-success" />
+            <span>{ACCOUNT_DELETED_MESSAGE}</span>
+          </p>
+        ) : null}
+      </div>
+      {acct.account ? <SignedIn acct={acct} headingRef={headingRef} onDeleted={() => setDeleted(true)} /> : <SignedOut headingRef={headingRef} />}
       <Toaster />
     </Container>
   )
@@ -83,10 +100,20 @@ function SignedOut({ headingRef }: { headingRef: RefObject<HTMLHeadingElement | 
   )
 }
 
-function SignedIn({ acct, headingRef }: { acct: AccountApi; headingRef: RefObject<HTMLHeadingElement | null> }) {
+function SignedIn({ acct, headingRef, onDeleted }: { acct: AccountApi; headingRef: RefObject<HTMLHeadingElement | null>; onDeleted: () => void }) {
   const { account, status, lastSyncedAt, signOut, syncNow } = acct
   const [syncing, setSyncing] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  // while the delete request runs, nothing may close the panel (its answer is shown there)
+  const [deleting, setDeleting] = useState(false)
+  const deletePanelId = useId()
+  // Escape or Cancel closes the panel: give focus back to "Delete account"
+  const deleteButtonRef = useRef<HTMLButtonElement>(null)
+  const closeDeletePanel = () => {
+    setConfirmingDelete(false)
+    deleteButtonRef.current?.focus()
+  }
   if (!account) return null
 
   async function onSync() {
@@ -159,12 +186,24 @@ function SignedIn({ acct, headingRef }: { acct: AccountApi; headingRef: RefObjec
             <RefreshIcon className={cx(busy && 'motion-safe:animate-spin')} />
             {busy ? 'Syncing…' : 'Sync now'}
           </button>
-          <button type="button" onClick={onSignOut} disabled={signingOut} className={buttonClass('secondary')}>
+          <button type="button" onClick={onSignOut} disabled={signingOut || deleting} className={buttonClass('secondary')}>
             <LogOutIcon />
             {signingOut ? 'Signing out…' : 'Sign out'}
           </button>
+          <button
+            ref={deleteButtonRef}
+            type="button"
+            onClick={() => (confirmingDelete ? closeDeletePanel() : setConfirmingDelete(true))}
+            disabled={signingOut || deleting}
+            aria-expanded={confirmingDelete}
+            aria-controls={confirmingDelete ? deletePanelId : undefined}
+            className={buttonClass('danger-outline', 'md', 'sm:ml-auto')}
+          >
+            Delete account
+          </button>
         </div>
         <p className="mt-3 text-xs text-muted">Signing out keeps your progress on this device.</p>
+        {confirmingDelete ? <DeleteAccountPanel id={deletePanelId} onCancel={closeDeletePanel} onDeleted={onDeleted} onBusyChange={setDeleting} /> : null}
       </section>
 
       <Link

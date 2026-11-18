@@ -277,12 +277,16 @@ export function createApp(opts: CreateAppOptions): TangentApp {
   const sweepTimer = setInterval(sweep, SWEEP_INTERVAL_MS)
   sweepTimer.unref()
 
+  const adminUsernames = opts.adminUsernames ?? parseAdminUsernames(process.env.ADMIN_USERNAMES)
+  const adminNames = new Set(adminUsernames.map((name) => name.trim().toLowerCase()))
   const auth = createAuth({
     db,
     secureCookies: opts.secureCookies ?? opts.prod,
     signupLimitPerHour: opts.signupLimitPerHour ?? parsePositiveInt(process.env.SIGNUP_LIMIT_PER_HOUR, DEFAULT_SIGNUP_LIMIT),
     signupGlobalLimitPerHour: opts.signupGlobalLimitPerHour ?? parsePositiveInt(process.env.SIGNUP_GLOBAL_LIMIT_PER_HOUR, DEFAULT_SIGNUP_GLOBAL_LIMIT),
     onEvent: stats.count,
+    // a listed account can't be deleted from the site until its name comes off ADMIN_USERNAMES
+    isAdminName: (username) => adminNames.has(username.trim().toLowerCase()),
   })
 
   const adminToken = opts.adminToken ?? process.env.ADMIN_TOKEN?.trim()
@@ -314,7 +318,7 @@ export function createApp(opts: CreateAppOptions): TangentApp {
   const adminRouter = createAdminRouter({
     db,
     auth,
-    adminUsernames: opts.adminUsernames ?? parseAdminUsernames(process.env.ADMIN_USERNAMES),
+    adminUsernames,
     uploadDir,
     uploadMaxBytes: opts.uploadMaxBytes ?? parsePositiveInt(process.env.UPLOAD_MAX_BYTES, DEFAULT_UPLOAD_MAX_BYTES),
     uploadChunkBytes: Math.min(
