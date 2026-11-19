@@ -123,8 +123,9 @@ export function Empty({ children }: { children: ReactNode }) {
 // Stat tiles
 // ---------------------------------------------------------------------------
 
+/** One tile a row on the narrowest phones (the dashboard's icon rail takes 4rem of them), then 2, 3, 4. */
 export function StatGrid({ children, className }: { children: ReactNode; className?: string }) {
-  return <dl className={cx('grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4', className)}>{children}</dl>
+  return <dl className={cx('grid grid-cols-1 gap-3 min-[22rem]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4', className)}>{children}</dl>
 }
 
 /** One headline number (StatCard), with an optional comparison line. */
@@ -424,8 +425,9 @@ export interface FunnelRow {
 /**
  * Steps as bars against the first step, with the share kept from the step before. The value column
  * has one fixed width, so every bar is drawn against the same track. In a box narrower than 32rem
- * (a phone, half of the page) each label sits on its own line above its bar, which then keeps
- * at least about 100 px at a 320 px screen.
+ * (a phone, half of the page) each label sits on its own line above its bar, and the value column
+ * narrows (its "of the step before" may wrap), so the bar keeps at least about 94 px on a 320 px
+ * screen beside the dashboard's icon rail.
  */
 export function Funnel({ steps, pct }: { steps: readonly FunnelRow[]; pct: (x: number | null) => string }) {
   const first = steps[0]?.value ?? 0
@@ -439,9 +441,9 @@ export function Funnel({ steps, pct }: { steps: readonly FunnelRow[]; pct: (x: n
             <span className="h-5 overflow-hidden rounded-md bg-surface-2" aria-hidden="true">
               <span className={cx('block h-full rounded-r-md', TONES[0].bg)} style={{ width: `${Math.min(100, (s.value / first) * 100)}%` }} />
             </span>
-            <span className="w-36 text-right tabular-nums text-muted">
+            <span className="w-24 text-right tabular-nums text-muted @lg:w-36">
               <span className="font-semibold text-ink">{fmtCount(s.value)}</span> <span className="text-xs">{pct(s.ofFirst)}</span>
-              {i > 0 && s.ofPrev !== null ? <span className="block text-[0.7rem] whitespace-nowrap text-faint">{pct(s.ofPrev)} of the step before</span> : null}
+              {i > 0 && s.ofPrev !== null ? <span className="block text-[0.7rem] text-faint @lg:whitespace-nowrap">{pct(s.ofPrev)} of the step before</span> : null}
             </span>
           </li>
         ))}

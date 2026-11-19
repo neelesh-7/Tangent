@@ -1,79 +1,80 @@
 // /admin: the admin dashboard as a page of the site (owner request, Nov 17). App.tsx loads it only
-// when opened, so learners never download it. It uses the site's own sign-in and account menu (no
-// separate admin sign-in, no sign-out of its own); GET /api/admin/me (the server's admin gate)
-// decides whether the signed-in account sees the dashboard. Every admin call goes to the API host
-// (API_ORIGIN, src/admin/adminApi.ts). Inside the page the dashboard keeps its hash routes
-// (#/jobs, #/new, #/replace/..., #/analytics/...), read from the router's location. Anonymous
-// counting never runs here (lib/stats/consent.ts skips /admin).
+// when opened, so learners never download it, and shows it full screen: no site header, footer or
+// tab bar, but the dashboard's own sidebar and header (src/admin/AdminShell.tsx). It uses the
+// site's own sign-in (no separate admin sign-in): the shell's account menu, and the not-an-admin
+// gate, sign out with the site's sign-out, and GET /api/admin/me (the server's admin gate) decides
+// whether the signed-in account sees the dashboard. Every admin call goes to the API host
+// (API_ORIGIN, src/admin/adminApi.ts). Inside the page the dashboard keeps its hash routes (#/,
+// #/jobs, #/new, #/replace/..., #/analytics/...), read from the router's location; View site moves
+// to the site's home through the router, so an upload carries on. Anonymous counting never runs
+// here (lib/stats/consent.ts skips /admin).
 import { useCallback, useEffect, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { adminPageState, checkAdminAccess, type AdminAccess } from '../admin/access'
 import { AdminGates } from '../admin/AdminGates'
+import { AdminGateFrame, AdminShell } from '../admin/AdminShell'
 import { currentUpload } from '../admin/currentUpload'
-import { AdminNav, AdminView } from '../admin/Dashboard'
-import { parseRoute, type Route } from '../admin/jobs'
-import { UploadStrip } from '../admin/UploadViews'
+import { isRouteHash, parseRoute, type Route } from '../admin/jobs'
+import { ADMIN_TITLE, documentTitle } from '../admin/shell'
 import { AccountDialog } from '../components/account/AccountDialog'
-import { Container } from '../components/layout/Container'
+import { Toaster } from '../components/account/Toaster'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { FEATURES } from '../config'
 import { useAccount } from '../lib/progress/account'
 import { recheckSession } from '../lib/progress/sync'
 
 export default function AdminPage() {
-  useDocumentTitle('Admin dashboard')
-  const { account, ready } = useAccount()
+  const { account, ready, signOut } = useAccount()
+  const routerNavigate = useNavigate()
+  const navigate = useCallback((href: string) => void routerNavigate(href), [routerNavigate])
   const route = useAdminRoute()
   const [access, retry, onAuthLost] = useAdminAccess(FEATURES.accounts && ready ? (account?.username ?? null) : null)
   const state = adminPageState({ accounts: FEATURES.accounts, account, ready, access })
   const [signInOpen, setSignInOpen] = useState(false)
+  useDocumentTitle(state.kind === 'ready' ? documentTitle(route) : ADMIN_TITLE)
 
   // an upload's chunk or state call answered 401: the session ended
   useEffect(() => currentUpload.onAuthLost(onAuthLost), [onAuthLost])
+  // opened from a scrolled page of the site: there is no layout here to restore the scroll. A block
+  // body on purpose: newer browsers return a Promise from scrollTo, and React would call it on leaving
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [])
 
   return (
-    <Container size="wide" className="pt-6 pb-16 sm:pt-8">
+    <>
       {state.kind === 'ready' ? (
-        <>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line pb-3">
-            <a href="#/jobs" className="font-display text-lg font-bold tracking-tight text-ink">
-              Admin dashboard
-            </a>
-            <AdminNav route={route} />
-          </div>
-          <div className="mt-4 empty:hidden">
-            <UploadStrip route={route} boxed />
-          </div>
-          <div className="mt-6">
-            <AdminView route={route} onAuthLost={onAuthLost} />
-          </div>
-        </>
+        <AdminShell route={route} username={state.username} onSignOut={signOut} onAuthLost={onAuthLost} siteHref="/" navigate={navigate} />
       ) : (
-        <div className="sm:pt-4">
-          <AdminGates state={state} onSignIn={() => setSignInOpen(true)} onRetry={retry} />
-        </div>
+        <AdminGateFrame siteHref="/" navigate={navigate}>
+          <AdminGates state={state} onSignIn={() => setSignInOpen(true)} onRetry={retry} onSignOut={signOut} />
+        </AdminGateFrame>
       )}
       {FEATURES.accounts ? (
-        <AccountDialog
-          open={signInOpen}
-          onClose={() => setSignInOpen(false)}
-          initialMode="signin"
-          finalFocus={() => document.getElementById('main')}
-        />
+        <>
+          <AccountDialog
+            open={signInOpen}
+            onClose={() => setSignInOpen(false)}
+            initialMode="signin"
+            finalFocus={() => document.getElementById('main')}
+          />
+          {/* the sign-in's confirmation: /admin has no site header, whose account menu draws toasts elsewhere */}
+          <Toaster />
+        </>
       ) : null}
-    </Container>
+    </>
   )
 }
 
 /**
  * The dashboard's route from the URL's hash (#/jobs, #/new, ...), through the router's location so
- * the menu's plain /admin link (no hash) shows the jobs too. Other hashes (the layout's "Skip to
- * content" link sets #main) keep the page that is showing.
+ * the menu's plain /admin link (no hash) shows the home. A hash that isn't a route keeps the page
+ * that is showing.
  */
 function useAdminRoute(): Route {
   const { hash } = useLocation()
   const [shown, setShown] = useState<{ hash: string; route: Route }>(() => ({ hash, route: parseRoute(hash) }))
-  if (shown.hash !== hash) setShown({ hash, route: hash === '' || hash.startsWith('#/') ? parseRoute(hash) : shown.route })
+  if (shown.hash !== hash) setShown({ hash, route: isRouteHash(hash) ? parseRoute(hash) : shown.route })
   return shown.route
 }
 

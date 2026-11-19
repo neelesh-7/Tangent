@@ -15,6 +15,9 @@ import type { Skill } from '../../engine/types'
 import { BANDS, CATEGORIES, MODE, PAGE_KINDS, type AnalyticsReport, type StatRow } from '../../lib/stats/contract'
 import { levelsOfBands, reachCurve, share, suppress } from './chartMath'
 
+/** What the counts are, and aren't: on the Analytics page, and under the dashboard home's quick stats. */
+export const STANDING_NOTE = 'Counts are browsers, not people. Nothing here identifies a student. Turn off counting on your own devices in Settings.'
+
 const DAY_MS = 86_400_000
 
 // ---------------------------------------------------------------------------

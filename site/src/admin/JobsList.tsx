@@ -1,48 +1,42 @@
-/** Every pipeline job, newest first, refreshed every 10 s. A new video for a live lesson is marked Replacement. */
-import { useCallback, useRef, useState } from 'react'
+/**
+ * Every pipeline job, newest first. A new video for a live lesson is marked Replacement. The list is
+ * the shell's (useJobsSummary.ts, every 10 s on this page), so the table, the Jobs badge and the
+ * bell always agree.
+ */
 import { buttonClass } from '../components/progress/styles'
 import { Badge } from '../components/ui/Badge'
 import { Spinner } from '../components/ui/Icon'
-import { ApiError } from '../lib/api'
-import { adminApi, errorText } from './adminApi'
-import { usePolling, useNow } from './hooks'
+import { useNow } from './hooks'
 import { absoluteTime, isWorking, relativeTime } from './jobs'
 import { Notice, Panel, StatusBadge } from './parts'
 import type { Job } from './types'
+import { JOBS_POLL_MS } from './useJobsSummary'
 
-export const JOBS_POLL_MS = 10_000
+export interface JobsListProps {
+  /** null until the first answer */
+  jobs: readonly Job[] | null
+  /** the last call's error, or null */
+  error: string | null
+  /** when the last answer arrived, or null */
+  checkedAt: number | null
+  /** asks the server again now */
+  onRefresh: () => void
+}
 
-export function JobsList({ onAuthLost }: { onAuthLost: () => void }) {
-  const [jobs, setJobs] = useState<Job[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [checkedAt, setCheckedAt] = useState<number | null>(null)
-  const inFlight = useRef(false)
+export function JobsList({ jobs, error, checkedAt, onRefresh }: JobsListProps) {
   const now = useNow()
-
-  const load = useCallback(async () => {
-    if (inFlight.current) return
-    inFlight.current = true
-    try {
-      setJobs(await adminApi.jobs())
-      setError(null)
-      setCheckedAt(Date.now())
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) return onAuthLost()
-      setError(errorText(err))
-    } finally {
-      inFlight.current = false
-    }
-  }, [onAuthLost])
-
-  usePolling(() => void load(), JOBS_POLL_MS)
 
   return (
     <Panel
       title="Jobs"
       actions={
         <>
-          {checkedAt ? <span className="text-xs text-faint">Updated {relativeTime(checkedAt, now)} · refreshes every 10 s</span> : null}
-          <button type="button" className={buttonClass('secondary', 'sm')} onClick={() => void load()}>
+          {checkedAt ? (
+            <span className="text-xs text-faint">
+              Updated {relativeTime(checkedAt, now)} · refreshes every {JOBS_POLL_MS / 1000} s
+            </span>
+          ) : null}
+          <button type="button" className={buttonClass('secondary', 'sm')} onClick={onRefresh}>
             Refresh
           </button>
           <a href="#/new" className={buttonClass('primary', 'sm')}>

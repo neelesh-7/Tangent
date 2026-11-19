@@ -95,8 +95,10 @@ describe('the funnel and the bars in a narrow box', () => {
     const { label, track, value } = cellClasses(html, 'ol')
     expect(label).toEqual(expect.arrayContaining(['col-span-2', '@lg:col-span-1', 'truncate']))
     expect(track).toContain('bg-surface-2')
-    // one fixed value width in every row, so every bar is drawn against the same track
-    expect(value).toContain('w-36')
+    // one fixed value width in every row, so every bar is drawn against the same track; narrower in
+    // a small box (beside the dashboard's icon rail on a phone), decided by the box, not the screen
+    expect(value).toEqual(expect.arrayContaining(['w-24', '@lg:w-36']))
+    expect(value?.some((c) => /^(sm|md|lg):w-/.test(c))).toBe(false)
     expect(html).toContain('Opened the account form')
     expect(html).toContain('25% of the step before')
   })

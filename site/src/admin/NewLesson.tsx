@@ -178,9 +178,10 @@ function NewLessonForm({ starting, onAuthLost }: { starting: boolean; onAuthLost
             htmlFor={`${id}-slug`}
             error={touched || slug !== '' ? slugCheck.error : null}
             hint={
-              <>
+              // the address has no spaces: it may break anywhere rather than widen a phone's page
+              <span className="[overflow-wrap:anywhere]">
                 Lesson id <code className="font-mono">{lessonIdFor(unitId, slug || '…')}</code> · address /course/{mcv4u.slug}/{unitSlug}/{slug || '…'}
-              </>
+              </span>
             }
           >
             <input

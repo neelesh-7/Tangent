@@ -158,6 +158,8 @@ export function formatBytes(bytes: number): string {
 }
 
 export type Route =
+  /** the dashboard's home (admin/home/HomePage.tsx): this week's figures and the latest jobs */
+  | { view: 'home' }
   | { view: 'jobs' }
   | { view: 'new' }
   | { view: 'job'; id: string }
@@ -175,11 +177,13 @@ const QUERY_RE = /^[A-Za-z0-9_.:~%&=+-]{0,400}$/
 export const ANALYTICS_DEFAULT_TAB = 'overview'
 
 /**
- * "#/jobs", "#/new", "#/jobs/<id>", "#/replace", "#/replace/<lessonId>", and
- * "#/analytics[/<tab>[/<id>]][?<query>]" (tab overview when left out); anything else is the jobs list.
+ * "#/" (the home), "#/jobs", "#/new", "#/jobs/<id>", "#/replace", "#/replace/<lessonId>", and
+ * "#/analytics[/<tab>[/<id>]][?<query>]" (tab overview when left out); anything else (no hash, '#',
+ * an unknown route) is the home.
  */
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, '')
+  if (path === 'jobs') return { view: 'jobs' }
   if (path === 'new') return { view: 'new' }
   const m = /^jobs\/([A-Za-z0-9_-]{1,100})$/.exec(path)
   if (m) return { view: 'job', id: m[1] }
@@ -193,10 +197,19 @@ export function parseRoute(hash: string): Route {
     if (a[2] !== undefined) route.id = a[2]
     return route
   }
-  return { view: 'jobs' }
+  return { view: 'home' }
+}
+
+/**
+ * Is `hash` one of the dashboard's routes (no hash, '#', or '#/...')? Other hashes are places in the
+ * page (the skip link's #main), and the page showing stays.
+ */
+export function isRouteHash(hash: string): boolean {
+  return hash === '' || hash === '#' || hash.startsWith('#/')
 }
 
 export function routeHash(route: Route): string {
+  if (route.view === 'home') return '#/'
   if (route.view === 'new') return '#/new'
   if (route.view === 'job') return `#/jobs/${route.id}`
   if (route.view === 'replace') return route.lessonId === null ? '#/replace' : `#/replace/${route.lessonId}`

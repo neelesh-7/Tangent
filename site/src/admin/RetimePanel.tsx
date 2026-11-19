@@ -286,7 +286,7 @@ export function RetimePanel({
                     ) : (
                       <input
                         aria-label={`Chapter ${i + 1} title`}
-                        className={cx(small, 'min-w-48 flex-1')}
+                        className={cx(small, 'min-w-[min(12rem,100%)] flex-1')}
                         value={c.title}
                         maxLength={CHAPTER_TITLE_MAX}
                         disabled={c.gone}
@@ -496,7 +496,8 @@ export function RetimePanel({
           ) : null}
         </fieldset>
 
-        <div className="space-y-4 lg:sticky lg:top-4 lg:self-start">
+        {/* top-24: below the dashboard's sticky header */}
+        <div className="space-y-4 lg:sticky lg:top-24 lg:self-start">
           <div className="space-y-1.5">
             <h3 className="text-sm font-semibold text-ink">On the site now</h3>
             {liveSrc ? (

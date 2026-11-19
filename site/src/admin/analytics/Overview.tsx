@@ -9,12 +9,10 @@ import type { LiveReport } from '../../lib/stats/contract'
 import { errorText } from '../adminApi'
 import { usePolling } from '../hooks'
 import { Notice, Panel } from '../parts'
-import { analyticsApi } from './analyticsApi'
+import { LIVE_POLL_MS, analyticsApi } from './analyticsApi'
 import { Bars, ChartBlock, Funnel, Histogram, LineChart, StatGrid, StatTile } from './charts'
 import { fmtCount, fmtDay, fmtPct, funnel, share } from './chartMath'
 import { RANK_MIN, RETURN_GAPS, journey, pageLabel, ranked, visitorMix, type Ranked, type TabContext } from './model'
-
-export const LIVE_POLL_MS = 30_000
 
 /** The fewest a lesson or skill needs before it is ranked, as ranked() in model.ts filters them. */
 const RANKED_MIN = {
@@ -79,7 +77,8 @@ export function Overview({ ctx }: { ctx: TabContext }) {
       </Panel>
 
       <Panel title="Needs a look">
-        <div className="grid gap-6 md:grid-cols-3">
+        {/* three columns from lg: at md the expanded sidebar leaves the page too narrow for them */}
+        <div className="grid gap-6 lg:grid-cols-3">
           <RankedList
             title="Biggest video drop-off"
             note="Share of browsers who started the video and didn't reach 90%."
@@ -208,7 +207,7 @@ function LiveTile({ onAuthLost }: { onAuthLost: () => void }) {
           <p className="text-sm text-muted">Checking…</p>
         )
       ) : (
-        <div className="grid gap-6 md:grid-cols-[auto_1fr_1fr] md:items-start">
+        <div className="grid gap-6 lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
           <div>
             <p className="font-display text-5xl font-semibold tracking-tight text-ink tabular-nums">{fmtCount(live.onlineNow)}</p>
             <p className="mt-1 text-sm text-muted">{live.onlineNow === 1 ? 'tab open' : 'tabs open'} in the last 2 minutes</p>

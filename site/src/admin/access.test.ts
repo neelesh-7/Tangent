@@ -18,7 +18,7 @@ const neel = { username: 'neel', createdAt: 1, admin: true as const }
 const checking: AdminAccess = { kind: 'checking' }
 
 function gate(state: Exclude<AdminPageState, { kind: 'ready' }>): string {
-  return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(AdminGates, { state, onSignIn: noop, onRetry: noop })))
+  return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(AdminGates, { state, onSignIn: noop, onRetry: noop, onSignOut: noop })))
 }
 
 const text = (html: string) =>
@@ -64,15 +64,22 @@ describe('AdminGates', () => {
     expect(html).toMatch(/<button[^>]*>Sign in<\/button>/)
     expect(html).toMatch(/<a [^>]*href="\/account"[^>]*>Account page<\/a>/)
     expect(text(html)).toContain('then open Admin dashboard from your account menu')
-    // the site's own sign out is the only one
+    // nobody to sign out
     expect(text(html)).not.toMatch(/sign out/i)
   })
 
-  it("not an admin: says so, with the account's name", () => {
+  it("not an admin: says so, with the account's name, and signs out here to use another account", () => {
     const html = gate({ kind: 'not-admin', username: 'sam' })
     expect(text(html)).toContain("This account isn't an admin account.")
     expect(html).toMatch(/You are signed in as <span[^>]*>sam<\/span>\./)
-    expect(text(html)).not.toMatch(/sign out/i)
+    // /admin has no site header (and so no account menu) around the gates
+    expect(html).toMatch(/<button type="button"[^>]*>Sign out and use another account<\/button>/)
+    expect(html).toMatch(/<a [^>]*href="\/"[^>]*>Back to the site<\/a>/)
+  })
+
+  it('only the not-an-admin gate signs out', () => {
+    const others: Exclude<AdminPageState, { kind: 'ready' }>[] = [{ kind: 'checking' }, { kind: 'off' }, { kind: 'session-ended' }, { kind: 'error', message: 'x' }, { kind: 'no-accounts' }]
+    for (const s of others) expect(text(gate(s))).not.toMatch(/sign out/i)
   })
 
   it('no em dashes in any state', () => {

@@ -63,11 +63,13 @@ export const FEATURES = {
   focusModeRoutes: ['/practice/', '/test/', '/exam/', '/challenge/'] as readonly string[],
 } as const
 
-/** Every localStorage key the shell and video player use, in one place. */
+/** Every localStorage key the shell, video player and admin dashboard use, in one place. */
 export const STORAGE_KEYS = {
   theme: 'tangent.theme',
   videoRate: 'tangent.video.rate',
   videoCaptions: 'tangent.video.captions',
   videoVolume: 'tangent.video.volume',
   videoQuality: 'tangent.video.quality',
+  /** the admin dashboard's sidebar at md and up: 'collapsed' or 'expanded' (src/admin/shell.ts) */
+  adminSidebar: 'tangent.admin.sidebar',
 } as const

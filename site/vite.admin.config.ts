@@ -10,7 +10,8 @@ const API_PORT = Number(process.env.API_PORT ?? 8787)
  * dashboard is a page of the site (https://stayonthetangent.ca/admin, src/pages/AdminPage.tsx, in
  * the site's own build) and the API host redirects /admin there (ADMIN_SITE_URL). Without that
  * setting (local dev) the API host serves this build at /admin/ (ADMIN_DIST_DIR), with its own
- * header and sign-in, and every API call is same-origin. Both use the same pages (Dashboard.tsx).
+ * sign-in, and every API call is same-origin. Both use the same shell and pages (AdminShell.tsx,
+ * Dashboard.tsx).
  * `npm run build:admin` writes site/dist-admin/ (gitignored).
  *
  * - No public/ folder: the site's media, fonts and manifest stay out of this build.

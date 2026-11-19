@@ -31,7 +31,8 @@ import type { Extras, Job, Pair } from './types'
 
 export const JOB_POLL_MS = 10_000
 
-export function JobDetail({ id, onAuthLost }: { id: string; onAuthLost: () => void }) {
+/** `onChanged`: after a write (approve, reject, a save), so the shell's jobs list, badge and bell catch up. */
+export function JobDetail({ id, onAuthLost, onChanged }: { id: string; onAuthLost: () => void; onChanged?: () => void }) {
   const [job, setJob] = useState<Job | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [missing, setMissing] = useState(false)
@@ -70,9 +71,10 @@ export function JobDetail({ id, onAuthLost }: { id: string; onAuthLost: () => vo
       } finally {
         // success or a 409 (the job moved on): either way show the server's current state
         void load()
+        onChanged?.()
       }
     },
-    [load, onAuthLost],
+    [load, onAuthLost, onChanged],
   )
 
   const getTime = useCallback(() => videoRef.current?.currentTime ?? null, [])
@@ -119,15 +121,16 @@ export function JobDetail({ id, onAuthLost }: { id: string; onAuthLost: () => vo
         <a href="#/jobs" className="text-sm font-semibold text-brand-ink hover:underline">
           ← All jobs
         </a>
+        {/* an h2: the shell's header holds the page's h1 (Jobs) */}
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="font-display text-2xl font-semibold">
+          <h2 className="min-w-0 font-display text-2xl font-semibold [overflow-wrap:anywhere]">
             {replaces ? <span className="text-muted">New video of </span> : null}
             {job.title || job.slug || 'Untitled'}
-          </h1>
+          </h2>
           <StatusBadge status={job.status} />
           {replaces ? <Badge tone="accent">Replacement</Badge> : null}
         </div>
-        <p className="mt-1 font-mono text-xs text-faint">
+        <p className="mt-1 font-mono text-xs text-faint [overflow-wrap:anywhere]">
           {job.lessonId ?? `${job.unitId}.${job.slug}`} · job {job.id}
           {replaces ? ` · ${replaceSummary(replaces)}` : ''}
         </p>
@@ -142,7 +145,8 @@ export function JobDetail({ id, onAuthLost }: { id: string; onAuthLost: () => vo
 
       {job.status === 'uploading' && job.upload ? <JobUploadPanel job={job} upload={job.upload} onChanged={refresh} onAuthLost={onAuthLost} /> : null}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      {/* grid-cols-1 (minmax(0, 1fr)): an open "Worker result" scrolls inside itself, not past the page */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Panel title="Status">
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
             <Row term="Step">{job.step || '-'}</Row>
@@ -192,7 +196,7 @@ export function JobDetail({ id, onAuthLost }: { id: string; onAuthLost: () => vo
       ) : (
         <Panel title="Preview">
           {has('preview.mp4') ? (
-            <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
               <div className="space-y-2">
                 <video
                   ref={videoRef}
@@ -324,7 +328,7 @@ function ResultView({ result }: { result: Record<string, unknown> | null }) {
     <div className="mt-4 space-y-2 border-t border-line pt-3 text-sm">
       {result.dryRun === true ? <p className="font-semibold text-warning">Dry run: nothing was published.</p> : null}
       {url ? (
-        <p>
+        <p className="[overflow-wrap:anywhere]">
           Lesson:{' '}
           <a href={url} target="_blank" rel="noreferrer" className="font-semibold text-brand-ink hover:underline">
             {url}

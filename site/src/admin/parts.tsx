@@ -30,7 +30,21 @@ export function Field({ label, htmlFor, hint, error, children }: { label: string
   )
 }
 
-export function Notice({ tone = 'info', children, className }: { tone?: 'info' | 'error' | 'warning' | 'success'; children: ReactNode; className?: string }) {
+/**
+ * A short message in a tinted box, announced to screen readers (an error as an alert). `announce`
+ * false leaves the role out, for a second copy of a message another Notice already announces.
+ */
+export function Notice({
+  tone = 'info',
+  announce = true,
+  children,
+  className,
+}: {
+  tone?: 'info' | 'error' | 'warning' | 'success'
+  announce?: boolean
+  children: ReactNode
+  className?: string
+}) {
   const tones = {
     info: 'bg-surface-2 text-ink',
     error: 'bg-danger-soft text-danger',
@@ -38,7 +52,10 @@ export function Notice({ tone = 'info', children, className }: { tone?: 'info' |
     success: 'bg-success-soft text-success',
   } as const
   return (
-    <div role={tone === 'error' ? 'alert' : 'status'} className={cx('flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm', tones[tone], className)}>
+    <div
+      role={announce ? (tone === 'error' ? 'alert' : 'status') : undefined}
+      className={cx('flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm', tones[tone], className)}
+    >
       {tone === 'info' ? <InfoIcon size={18} className="mt-px" /> : <AlertIcon size={18} className="mt-px" />}
       <div className="min-w-0 [overflow-wrap:anywhere]">{children}</div>
     </div>
@@ -74,7 +91,7 @@ export function ProgressBar({ value, label, thin = false }: { value: number; lab
       aria-valuenow={Math.round(pct)}
       className={cx('w-full overflow-hidden rounded-full bg-surface-2', thin ? 'h-1.5' : 'h-3')}
     >
-      <div className="h-full rounded-full bg-brand-600 transition-[width] duration-300 ease-out" style={{ width: `${pct}%` }} />
+      <div className="h-full rounded-full bg-brand-600 transition-[width] duration-300 ease-out dark:bg-brand-400" style={{ width: `${pct}%` }} />
     </div>
   )
 }

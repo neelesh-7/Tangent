@@ -95,7 +95,8 @@ export function ExtrasEditor({
         {draft.chapters.map((c, i) => (
           <div key={i} className="flex flex-wrap items-end gap-2 rounded-xl border border-line p-2.5">
             <TimeInput id={`${id}-ch-${i}-t`} label="Starts" value={c.t} onChange={(v) => setChapter(i, { t: v })} nowText={editable ? nowText : null} />
-            <div className="min-w-48 flex-1">
+            {/* at least 12rem (then it wraps under the time), but never wider than a phone's row */}
+            <div className="min-w-[min(12rem,100%)] flex-1">
               <label htmlFor={`${id}-ch-${i}-title`} className="mb-1 block text-xs font-semibold text-muted">
                 Title
               </label>

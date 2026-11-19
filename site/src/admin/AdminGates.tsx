@@ -1,11 +1,14 @@
 /**
- * What the site's /admin page shows instead of the dashboard (src/pages/AdminPage.tsx): checking,
- * signed out (sign in here, or on the Account page), not an admin account, and the rarer cases.
- * Signing out is the site's own (the account menu), so there is no sign-out button here.
+ * What the site's /admin page shows instead of the dashboard (src/pages/AdminPage.tsx), in
+ * AdminGateFrame: checking, signed out (sign in here, or on the Account page), not an admin
+ * account, and the rarer cases. /admin has no site header, so the not-an-admin gate signs out here
+ * (with the site's own sign-out) to use another account; the dashboard signs out from its account
+ * menu (AdminShell.tsx).
  */
 import { Link } from 'react-router-dom'
 import { buttonClass } from '../components/progress/styles'
 import type { AdminPageState } from './access'
+import { readyToSignOut } from './currentUpload'
 import { AdminGate, PageLoading } from './Dashboard'
 import { Notice } from './parts'
 
@@ -15,12 +18,14 @@ export interface AdminGatesProps {
   onSignIn: () => void
   /** asks the server again */
   onRetry: () => void
+  /** the site's sign-out */
+  onSignOut: () => Promise<void> | void
 }
 
-export function AdminGates({ state, onSignIn, onRetry }: AdminGatesProps) {
+export function AdminGates({ state, onSignIn, onRetry, onSignOut }: AdminGatesProps) {
   switch (state.kind) {
     case 'checking':
-      return <PageLoading>Checking your account…</PageLoading>
+      return <PageLoading className="justify-center">Checking your account…</PageLoading>
     case 'signed-out':
       return (
         <AdminGate title="Sign in to continue">
@@ -43,9 +48,21 @@ export function AdminGates({ state, onSignIn, onRetry }: AdminGatesProps) {
           <p>
             This account isn't an admin account. You are signed in as <span className="font-semibold text-ink">{state.username}</span>.
           </p>
-          <Link to="/" className={buttonClass('secondary')}>
-            Back to the site
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={buttonClass('secondary')}
+              onClick={() => {
+                // then the card turns into "Sign in to continue": its frame's <main> takes the focus
+                if (readyToSignOut()) void Promise.resolve(onSignOut()).then(() => requestAnimationFrame(() => document.getElementById('main')?.focus()))
+              }}
+            >
+              Sign out and use another account
+            </button>
+            <Link to="/" className={buttonClass('ghost')}>
+              Back to the site
+            </Link>
+          </div>
         </AdminGate>
       )
     case 'off':

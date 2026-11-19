@@ -6,9 +6,10 @@
  * - the API host's own build (AdminApp.tsx via admin.html, vite.admin.config.ts), served at
  *   /admin/ on that host when it doesn't redirect to the site (local dev).
  *
- * Each host checks the session and the admin gate itself, then shows AdminNav (Jobs, New lesson,
- * Replace a video, Analytics), UploadStrip and AdminView for the hash route (#/jobs, #/new, ...).
- * Replace a video and Analytics are loaded only when opened, so the jobs pages stay light.
+ * Each host checks the session and the admin gate itself, then shows AdminShell (the sidebar,
+ * header and upload strip, AdminShell.tsx) around AdminView, the page for the hash route (#/,
+ * #/jobs, #/new, ...). The home, Replace a video and Analytics are loaded only when opened, so the
+ * jobs pages stay light.
  */
 import { Suspense, lazy, useEffect, type ComponentType, type ReactNode } from 'react'
 import { buttonClass, cx } from '../components/progress/styles'
@@ -18,6 +19,8 @@ import type { Route } from './jobs'
 import { JobDetail } from './JobDetail'
 import { JobsList } from './JobsList'
 import { NewLesson } from './NewLesson'
+import { Panel } from './parts'
+import type { JobsSummary } from './useJobsSummary'
 
 /**
  * A page loaded only when opened. When its file doesn't load (most often because the dashboard was
@@ -33,50 +36,31 @@ function lazyPage<P extends object>(load: () => Promise<ComponentType<P>>) {
   )
 }
 
+const DashboardHome = lazyPage(() => import('./home/HomePage').then((m) => m.DashboardHome))
 const ReplaceVideo = lazyPage(() => import('./ReplaceVideo').then((m) => m.ReplaceVideo))
 const AnalyticsPage = lazyPage(() => import('./analytics/AnalyticsPage').then((m) => m.AnalyticsPage))
 
-/** The dashboard's sections. */
-export function AdminNav({ route, className }: { route: Route; className?: string }) {
-  return (
-    <nav aria-label="Admin" className={cx('flex flex-wrap items-center gap-1', className)}>
-      <NavLink href="#/jobs" active={route.view === 'jobs' || route.view === 'job'}>
-        Jobs
-      </NavLink>
-      <NavLink href="#/new" active={route.view === 'new'}>
-        New lesson
-      </NavLink>
-      <NavLink href="#/replace" active={route.view === 'replace'}>
-        Replace a video
-      </NavLink>
-      <NavLink href="#/analytics" active={route.view === 'analytics'}>
-        Analytics
-      </NavLink>
-    </nav>
-  )
-}
-
-function NavLink({ href, active, children }: { href: string; active: boolean; children: string }) {
-  return (
-    <a
-      href={href}
-      aria-current={active ? 'page' : undefined}
-      className={cx(
-        'rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors',
-        active ? 'bg-brand-50 text-brand-ink' : 'text-muted hover:bg-surface-2 hover:text-ink',
-      )}
-    >
-      {children}
-    </a>
-  )
+export interface AdminViewProps {
+  route: Route
+  /** an admin call answered 401 (the session ended) */
+  onAuthLost: () => void
+  /** the shell's jobs poll (useJobsSummary.ts), for the home and the Jobs pages */
+  summary: JobsSummary
 }
 
 /**
- * The page for the hash route. `onAuthLost`: an admin call answered 401 (the session ended). From
- * the first render on, closing the tab asks first while an upload runs (keepLeaveWarning).
+ * The page for the hash route. From the first render on, closing the tab asks first while an
+ * upload runs (keepLeaveWarning).
  */
-export function AdminView({ route, onAuthLost }: { route: Route; onAuthLost: () => void }) {
+export function AdminView({ route, onAuthLost, summary }: AdminViewProps) {
   useEffect(() => keepLeaveWarning(), [])
+  if (route.view === 'home') {
+    return (
+      <Suspense fallback={<PageLoading />}>
+        <DashboardHome jobs={summary.jobs} jobsError={summary.error} onAuthLost={onAuthLost} />
+      </Suspense>
+    )
+  }
   if (route.view === 'new') return <NewLesson onAuthLost={onAuthLost} />
   if (route.view === 'replace') {
     return (
@@ -92,31 +76,37 @@ export function AdminView({ route, onAuthLost }: { route: Route; onAuthLost: () 
       </Suspense>
     )
   }
-  if (route.view === 'job') return <JobDetail key={route.id} id={route.id} onAuthLost={onAuthLost} />
-  return <JobsList onAuthLost={onAuthLost} />
+  if (route.view === 'job') return <JobDetail key={route.id} id={route.id} onAuthLost={onAuthLost} onChanged={summary.refresh} />
+  return <JobsList jobs={summary.jobs} error={summary.error} checkedAt={summary.checkedAt} onRefresh={summary.refresh} />
 }
 
-export function PageLoading({ children = 'Loading…' }: { children?: ReactNode }) {
+/** A spinner and a short line, while a page or the session check loads. */
+export function PageLoading({ children = 'Loading…', className }: { children?: ReactNode; className?: string }) {
   return (
-    <div className="flex items-center gap-2 text-muted">
+    <div className={cx('flex items-center gap-2 text-muted', className)}>
       <Spinner /> {children}
     </div>
   )
 }
 
-/** What a lazily loaded page shows when its file didn't load. Reloading asks first while an upload runs. */
+/**
+ * What a lazily loaded page shows when its file didn't load, under the shell's header (so an h2,
+ * like every page's panels). Reloading asks first while an upload runs.
+ */
 function PageLoadFailed() {
   return (
-    <AdminGate title="This page didn't load">
-      <p>The dashboard was probably updated since this tab was opened. Reload the page to get the new version.</p>
-      <button type="button" className={buttonClass('primary')} onClick={() => window.location.reload()}>
-        Reload the page
-      </button>
-    </AdminGate>
+    <Panel title="This page didn't load" className="mx-auto max-w-lg">
+      <div className="space-y-4 text-sm leading-relaxed text-muted">
+        <p>The dashboard was probably updated since this tab was opened. Reload the page to get the new version.</p>
+        <button type="button" className={buttonClass('primary')} onClick={() => window.location.reload()}>
+          Reload the page
+        </button>
+      </div>
+    </Panel>
   )
 }
 
-/** A short card in place of the dashboard: signed out, not an admin, an error. */
+/** A short card in place of the dashboard (signed out, not an admin, an error), in AdminGateFrame. */
 export function AdminGate({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="mx-auto max-w-lg space-y-4 rounded-card border border-line bg-surface p-6 shadow-card">

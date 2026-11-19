@@ -35,6 +35,17 @@ export function useUploadBusy(): boolean {
   return useSyncExternalStore(currentUpload.subscribe, busyNow, busyNow)
 }
 
+/**
+ * Before signing out: while an upload runs, asks first and pauses it (it continues once signed in
+ * again). False: the admin chose to stay signed in.
+ */
+export function readyToSignOut(): boolean {
+  if (!busyNow()) return true
+  if (!window.confirm('Sign out? The upload pauses until you sign in again and continue it.')) return false
+  currentUpload.pause()
+  return true
+}
+
 let leaveWarningOn = false
 
 /**

@@ -1,6 +1,6 @@
 /**
  * Analytics: anonymous counts and account-holder figures for the site, in tabs (overview,
- * lessons, one lesson, tests, skills, accounts, site). Loaded lazily by AdminApp
+ * lessons, one lesson, tests, skills, accounts, site). Loaded lazily by AdminView (Dashboard.tsx)
  * (#/analytics/<tab>[/<lesson slug>][?range=&from=&to=&unit=&source=]).
  *
  * The report for the chosen days comes from GET /api/admin/analytics (cached 60 s by the server);
@@ -20,7 +20,7 @@ import { FilterBar } from './Filters'
 import { AccountsTab } from './AccountsTab'
 import { LessonDetail } from './LessonDetail'
 import { LessonsTab } from './LessonsTab'
-import { Counts, filtersQuery, outline, parseFilters, type Filters, type TabContext } from './model'
+import { Counts, STANDING_NOTE, filtersQuery, outline, parseFilters, type Filters, type TabContext } from './model'
 import { Overview } from './Overview'
 import { SiteTab } from './SiteTab'
 import { SkillsTab } from './SkillsTab'
@@ -48,8 +48,6 @@ const TABS = [
 
 /** Tabs whose tables can show account holders' exact figures instead of the anonymous counts. */
 const SOURCE_TABS = new Set(['lessons', 'lesson', 'tests'])
-
-export const STANDING_NOTE = 'Counts are browsers, not people. Nothing here identifies a student. Turn off counting on your own devices in Settings.'
 
 /** Today in Eastern time, refreshed every minute. */
 function useToday(): string {
@@ -138,11 +136,9 @@ export function AnalyticsPage({ tab, id, query, onAuthLost }: AnalyticsPageProps
 
   return (
     <div className="space-y-4">
+      {/* the shell's header holds the page's title ("Analytics") */}
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">Analytics</h1>
-          <p className="mt-1 max-w-3xl text-sm text-muted">{STANDING_NOTE}</p>
-        </div>
+        <p className="max-w-3xl text-sm text-muted">{STANDING_NOTE}</p>
         {loaded ? <p className="text-xs text-faint">{firstDay ? `Counting since ${fmtDay(firstDay, true)}` : 'Nothing counted yet'}</p> : null}
       </div>
 

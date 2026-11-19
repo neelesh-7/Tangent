@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { parseRoute, routeHash, type Route } from './jobs'
+import { isRouteHash, parseRoute, routeHash, type Route } from './jobs'
 
-/** The current hash route, and a way to go somewhere else. */
+/** The current hash route, and a way to go somewhere else. A hash that isn't a route (#main) keeps the page. */
 export function useHashRoute(): [Route, (r: Route) => void] {
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash))
   useEffect(() => {
-    const onChange = () => setRoute(parseRoute(window.location.hash))
+    const onChange = () => {
+      if (isRouteHash(window.location.hash)) setRoute(parseRoute(window.location.hash))
+    }
     window.addEventListener('hashchange', onChange)
     return () => window.removeEventListener('hashchange', onChange)
   }, [])

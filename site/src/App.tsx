@@ -62,8 +62,6 @@ const router = createBrowserRouter([
           { path: '/progress', element: page(<ProgressPage />) },
           { path: '/account', element: page(<AccountPage />) },
           { path: '/privacy', element: page(<PrivacyPage />) },
-          // admins only (the page asks the API's admin gate); the account menu links here for them
-          { path: '/admin', element: page(<AdminPage />) },
           { path: '*', element: page(<NotFoundPage />) },
         ],
       },
@@ -73,6 +71,9 @@ const router = createBrowserRouter([
   { path: '/worksheet/:lessonId', element: page(<WorksheetPage />), errorElement: <RouteError /> },
   { path: '/print/notes/:lessonId', element: page(<NotesPrintPage />), errorElement: <RouteError /> },
   { path: '/print/unit/:unitId', element: page(<UnitPrintPage />), errorElement: <RouteError /> },
+  // The admin dashboard, full screen in its own shell (sidebar, header). Admins only: the page asks
+  // the API's admin gate; the account menu links here for them.
+  { path: '/admin', element: page(<AdminPage />), errorElement: <RouteError /> },
 ])
 
 // Anonymous counts (lib/stats): page views from the router, progress from the store. Only a small

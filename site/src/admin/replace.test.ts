@@ -894,7 +894,7 @@ describe('the pages render', () => {
     expect(page).toContain('Callout 1')
     expect(page).toContain('Needs a look')
     expect(page).toContain('Not saved yet')
-    // the live video by its address on the site (the dashboard is on the API host), and the preview
+    // the live video by its full address on the site (any host's dashboard can show it), and the preview
     expect(html).toContain('src="https://stayonthetangent.ca/media/videos/quotient-rule-720p.mp4"')
     expect(html).toContain(`/api/admin/jobs/${JOB_2}/`)
     expect(page).toContain('Frame of the new video')

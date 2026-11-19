@@ -32,7 +32,7 @@ export const CALLOUT_TEXT_MAX = 300
 export const CALLOUT_PARAGRAPHS_MAX = 2
 /** "Keep the current captions" only when the new video is this close in length. */
 export const KEEP_CAPTIONS_MAX_DIFF_SEC = 1.0
-/** Where the live site serves /media/… (the dashboard is on the API host). */
+/** Where the live site serves /media/… (absolute, so the API host's own build and local dev show it too). */
 export const SITE_ORIGIN = 'https://stayonthetangent.ca'
 /** Marks a moment the current replacement left out (its "live" time is then only an estimate). */
 export const GONE_NOW_SUFFIX = ' (not in the video now)'

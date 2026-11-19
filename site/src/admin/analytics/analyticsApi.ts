@@ -11,6 +11,9 @@ import { isReport } from './model'
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const query = (params: Record<string, string>) => new URLSearchParams(params).toString()
 
+/** How often the Overview tab and the dashboard home ask who is on the site now (analyticsApi.live). */
+export const LIVE_POLL_MS = 30_000
+
 export const analyticsApi = {
   /**
    * The report for Eastern days `from` to `to`, inclusive (cached 60 s by the server). `fresh` asks

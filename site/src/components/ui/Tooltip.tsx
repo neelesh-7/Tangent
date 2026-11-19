@@ -5,8 +5,11 @@ export interface TooltipProps {
   content: ReactNode
   /** a single focusable element; it receives aria-describedby */
   children: ReactElement<{ 'aria-describedby'?: string }>
-  side?: 'top' | 'bottom'
+  /** 'right': beside the element, vertically centred (`align` is then ignored) */
+  side?: 'top' | 'bottom' | 'right'
   align?: 'center' | 'start' | 'end'
+  /** no tooltip for now; the element keeps its place in the tree (and its focus) */
+  disabled?: boolean
   className?: string
 }
 
@@ -15,7 +18,7 @@ export interface TooltipProps {
  * on keyboard focus; Esc dismisses it (WCAG 1.4.13). The tooltip text is a
  * description, not a name — icon-only buttons still need an aria-label.
  */
-export function Tooltip({ content, children, side = 'top', align = 'center', className }: TooltipProps) {
+export function Tooltip({ content, children, side = 'top', align = 'center', disabled = false, className }: TooltipProps) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const timer = useRef<number | undefined>(undefined)
@@ -52,21 +55,25 @@ export function Tooltip({ content, children, side = 'top', align = 'center', cla
       }}
       onBlur={hide}
     >
-      {cloneElement(children, { 'aria-describedby': id })}
-      <span
-        id={id}
-        role="tooltip"
-        className={cx(
-          'pointer-events-none absolute z-50 w-max max-w-64 rounded-lg bg-ink px-2.5 py-1.5 text-xs font-medium leading-snug text-canvas shadow-pop transition-[opacity,transform] duration-150',
-          side === 'top' ? 'bottom-full mb-2' : 'top-full mt-2',
-          align === 'center' && 'left-1/2 -translate-x-1/2',
-          align === 'start' && 'left-0',
-          align === 'end' && 'right-0',
-          open ? 'opacity-100' : 'invisible opacity-0',
-        )}
-      >
-        {content}
-      </span>
+      {disabled ? children : cloneElement(children, { 'aria-describedby': id })}
+      {disabled ? null : (
+        <span
+          id={id}
+          role="tooltip"
+          className={cx(
+            'pointer-events-none absolute z-50 w-max max-w-64 rounded-lg bg-ink px-2.5 py-1.5 text-xs font-medium leading-snug text-canvas shadow-pop transition-[opacity,transform] duration-150',
+            side === 'top' && 'bottom-full mb-2',
+            side === 'bottom' && 'top-full mt-2',
+            side === 'right' && 'top-1/2 left-full ml-2 -translate-y-1/2',
+            side !== 'right' && align === 'center' && 'left-1/2 -translate-x-1/2',
+            side !== 'right' && align === 'start' && 'left-0',
+            side !== 'right' && align === 'end' && 'right-0',
+            open ? 'opacity-100' : 'invisible opacity-0',
+          )}
+        >
+          {content}
+        </span>
+      )}
     </span>
   )
 }

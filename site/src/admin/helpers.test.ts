@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Course, Lesson } from '../content/types'
 import { draftFromExtras, draftFromPair, emptyPairDraft, extrasFromDraft, formatTime, pairsFromDrafts, parseTime, samePairs } from './edit'
-import { canApprove, canEditInputs, canReject, formatBytes, normalizeJob, parseRoute, relativeTime, routeHash, toMs } from './jobs'
+import { canApprove, canEditInputs, canReject, formatBytes, isRouteHash, normalizeJob, parseRoute, relativeTime, routeHash, toMs } from './jobs'
 import { autocutDecisions, jobChecks, renderMatch } from './report'
 import { END_OF_UNIT, checkSlug, slotOptions, slugify, unitNumberOf } from './slots'
 import { transcriptFromVtt } from './transcript'
@@ -225,21 +225,35 @@ describe('jobs', () => {
   })
 
   it('routes by hash', () => {
-    expect(parseRoute('')).toEqual({ view: 'jobs' })
+    expect(parseRoute('#/jobs')).toEqual({ view: 'jobs' })
+    expect(parseRoute('#jobs')).toEqual({ view: 'jobs' })
     expect(parseRoute('#/new')).toEqual({ view: 'new' })
     expect(parseRoute('#/jobs/0b6f-11aa')).toEqual({ view: 'job', id: '0b6f-11aa' })
-    expect(parseRoute('#/jobs/../x')).toEqual({ view: 'jobs' })
     expect(routeHash({ view: 'job', id: 'abc' })).toBe('#/jobs/abc')
+    expect(routeHash({ view: 'jobs' })).toBe('#/jobs')
+  })
+
+  it('shows the home for no hash, an empty route and anything unknown', () => {
+    for (const hash of ['', '#', '#/', '#/jobs/../x', '#/jobs/', '#/settings', '#/Jobs']) {
+      expect(parseRoute(hash)).toEqual({ view: 'home' })
+    }
+    expect(routeHash({ view: 'home' })).toBe('#/')
+    expect(routeHash(parseRoute(routeHash({ view: 'home' })))).toBe('#/')
+  })
+
+  it('tells the routes from places in the page', () => {
+    for (const hash of ['', '#', '#/', '#/jobs', '#/analytics/lessons?from=2026-11-01']) expect(isRouteHash(hash)).toBe(true)
+    for (const hash of ['#main', '#top']) expect(isRouteHash(hash)).toBe(false)
   })
 
   it('routes Replace a video by hash', () => {
     expect(parseRoute('#/replace')).toEqual({ view: 'replace', lessonId: null })
     expect(parseRoute('#/replace/mcv4u.u2.power-rule')).toEqual({ view: 'replace', lessonId: 'mcv4u.u2.power-rule' })
     expect(parseRoute('#/replace/mcv4u.u5-5.derivative-of-sine')).toEqual({ view: 'replace', lessonId: 'mcv4u.u5-5.derivative-of-sine' })
-    expect(parseRoute('#/replace/')).toEqual({ view: 'jobs' })
-    expect(parseRoute('#/replace/a/b')).toEqual({ view: 'jobs' })
-    expect(parseRoute('#/replace/<script>')).toEqual({ view: 'jobs' })
-    expect(parseRoute(`#/replace/${'a'.repeat(121)}`)).toEqual({ view: 'jobs' })
+    expect(parseRoute('#/replace/')).toEqual({ view: 'home' })
+    expect(parseRoute('#/replace/a/b')).toEqual({ view: 'home' })
+    expect(parseRoute('#/replace/<script>')).toEqual({ view: 'home' })
+    expect(parseRoute(`#/replace/${'a'.repeat(121)}`)).toEqual({ view: 'home' })
     expect(routeHash({ view: 'replace', lessonId: null })).toBe('#/replace')
     expect(routeHash({ view: 'replace', lessonId: 'mcv4u.u2.power-rule' })).toBe('#/replace/mcv4u.u2.power-rule')
   })
@@ -257,10 +271,10 @@ describe('jobs', () => {
     expect(parseRoute('#/analytics/tests?unit=mcv4u.u1&source=accounts')).toEqual({ view: 'analytics', tab: 'tests', query: 'unit=mcv4u.u1&source=accounts' })
     // a query with anything unexpected is dropped, the route kept
     expect(parseRoute('#/analytics/site?x=<b>')).toEqual({ view: 'analytics', tab: 'site', query: '' })
-    expect(parseRoute('#/analytics/Lessons')).toEqual({ view: 'jobs' })
-    expect(parseRoute('#/analytics/lesson/a/b')).toEqual({ view: 'jobs' })
-    expect(parseRoute('#/analyticsx')).toEqual({ view: 'jobs' })
-    expect(parseRoute('#/new?x=1')).toEqual({ view: 'jobs' })
+    expect(parseRoute('#/analytics/Lessons')).toEqual({ view: 'home' })
+    expect(parseRoute('#/analytics/lesson/a/b')).toEqual({ view: 'home' })
+    expect(parseRoute('#/analyticsx')).toEqual({ view: 'home' })
+    expect(parseRoute('#/new?x=1')).toEqual({ view: 'home' })
     expect(routeHash({ view: 'analytics', tab: 'overview', query: '' })).toBe('#/analytics/overview')
     expect(routeHash({ view: 'analytics', tab: 'lesson', id: 'mcv4u.u2.power-rule', query: 'from=2026-11-01' })).toBe(
       '#/analytics/lesson/mcv4u.u2.power-rule?from=2026-11-01',

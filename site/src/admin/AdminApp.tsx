@@ -2,12 +2,12 @@
  * The API host's own build of the admin dashboard (admin.html, vite.admin.config.ts), served at
  * /admin/ on that host when the server has no ADMIN_SITE_URL (local dev). Live, the dashboard is a
  * page of the site (https://stayonthetangent.ca/admin, src/pages/AdminPage.tsx) and the API host's
- * /admin redirects there. Both show the same pages (Dashboard.tsx): upload a new lesson's raw
- * recording, follow the pipeline jobs and review one (preview, transcript, board examples with
- * their SymPy results, autocut decisions, chapters and callouts) before approving or rejecting it,
- * replace a lesson's video, and the analytics.
+ * /admin redirects there. Both show the same shell and pages (AdminShell.tsx, Dashboard.tsx): the
+ * home, upload a new lesson's raw recording, follow the pipeline jobs and review one (preview,
+ * transcript, board examples with their SymPy results, autocut decisions, chapters and callouts)
+ * before approving or rejecting it, replace a lesson's video, and the analytics.
  *
- * This build has its own header and sign-in form, and every call is same-origin with the session
+ * This build has its own sign-in form and sign-out, and every call is same-origin with the session
  * cookie (API_ORIGIN is never set here). Admins are the accounts named in the server's
  * ADMIN_USERNAMES.
  *
@@ -17,15 +17,16 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { buttonClass } from '../components/progress/styles'
+import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { ApiError, api } from '../lib/api'
 import { adminApi, errorText } from './adminApi'
-import { currentUpload } from './currentUpload'
-import { AdminGate, AdminNav, AdminView, PageLoading } from './Dashboard'
+import { AdminGateFrame, AdminShell } from './AdminShell'
+import { currentUpload, readyToSignOut } from './currentUpload'
+import { AdminGate, PageLoading } from './Dashboard'
 import { useHashRoute } from './hooks'
 import { Notice } from './parts'
+import { ADMIN_TITLE, documentTitle } from './shell'
 import { SignIn } from './SignIn'
-import { UploadStrip } from './UploadViews'
-import { isBusyPhase } from './uploadSession'
 
 type Auth =
   | { kind: 'checking' }
@@ -58,6 +59,7 @@ async function checkAuth(): Promise<Auth> {
 export function AdminApp() {
   const [auth, setAuth] = useState<Auth>({ kind: 'checking' })
   const [route] = useHashRoute()
+  useDocumentTitle(auth.kind === 'ready' ? documentTitle(route) : ADMIN_TITLE)
 
   const recheck = useCallback(() => {
     setAuth({ kind: 'checking' })
@@ -74,11 +76,8 @@ export function AdminApp() {
     }
   }, [])
 
+  /** Signs out. The caller has asked first while an upload runs (readyToSignOut): the shell's menu does. */
   const signOut = useCallback(async () => {
-    if (isBusyPhase(currentUpload.getSnapshot().phase)) {
-      if (!window.confirm('Sign out? The upload pauses until you sign in again and continue it.')) return
-      currentUpload.pause()
-    }
     try {
       await api.logout()
     } catch {
@@ -91,60 +90,46 @@ export function AdminApp() {
   const onAuthLost = useCallback(() => setAuth({ kind: 'signed-out' }), [])
   useEffect(() => currentUpload.onAuthLost(onAuthLost), [onAuthLost])
 
-  const username = auth.kind === 'ready' ? auth.username : null
+  // siteHref null: this host isn't the site (its '/' is the API's 404, and this build reads no env
+  // to know the site's address), so the shell has no View site and the gates' mark no link
+  if (auth.kind === 'ready') {
+    return <AdminShell route={route} username={auth.username} onSignOut={signOut} onAuthLost={onAuthLost} siteHref={null} />
+  }
 
   return (
-    <div className="min-h-dvh bg-canvas text-ink">
-      <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <a href="#/jobs" className="font-display text-lg font-bold tracking-tight text-ink">
-            Tangent <span className="text-muted">admin</span>
-          </a>
-          {username ? <AdminNav route={route} /> : null}
-          {username ? (
-            <div className="ml-auto flex items-center gap-3 text-sm text-muted">
-              <span>
-                Signed in as <span className="font-semibold text-ink">{username}</span>
-              </span>
-              <button type="button" className={buttonClass('secondary', 'sm')} onClick={() => void signOut()}>
-                Sign out
-              </button>
-            </div>
-          ) : null}
-        </div>
-      </header>
-      {username ? <UploadStrip route={route} /> : null}
-
-      <main className="mx-auto max-w-6xl px-4 py-6">
-        {auth.kind === 'checking' ? (
-          <PageLoading>Checking your session…</PageLoading>
-        ) : auth.kind === 'signed-out' ? (
-          <SignIn onSignedIn={recheck} />
-        ) : auth.kind === 'not-admin' ? (
-          <AdminGate title="Not an admin account">
-            <p>
-              You are signed in as <span className="font-semibold">{auth.username}</span>, which is not on the server's admin list
-              (ADMIN_USERNAMES).
-            </p>
-            <button type="button" className={buttonClass('secondary')} onClick={() => void signOut()}>
-              Sign out and use another account
-            </button>
-          </AdminGate>
-        ) : auth.kind === 'off' ? (
-          <AdminGate title="The admin dashboard is turned off">
-            <p>This server has no admin accounts set up (ADMIN_USERNAMES is empty), so every admin route answers 404.</p>
-          </AdminGate>
-        ) : auth.kind === 'error' ? (
-          <AdminGate title="Can't check your session">
-            <Notice tone="error">{auth.message}</Notice>
-            <button type="button" className={buttonClass('secondary')} onClick={recheck}>
-              Try again
-            </button>
-          </AdminGate>
-        ) : (
-          <AdminView route={route} onAuthLost={onAuthLost} />
-        )}
-      </main>
-    </div>
+    <AdminGateFrame siteHref={null}>
+      {auth.kind === 'checking' ? (
+        <PageLoading className="justify-center">Checking your session…</PageLoading>
+      ) : auth.kind === 'signed-out' ? (
+        <SignIn onSignedIn={recheck} />
+      ) : auth.kind === 'not-admin' ? (
+        <AdminGate title="Not an admin account">
+          <p>
+            You are signed in as <span className="font-semibold">{auth.username}</span>, which is not on the server's admin list
+            (ADMIN_USERNAMES).
+          </p>
+          <button
+            type="button"
+            className={buttonClass('secondary')}
+            onClick={() => {
+              if (readyToSignOut()) void signOut()
+            }}
+          >
+            Sign out and use another account
+          </button>
+        </AdminGate>
+      ) : auth.kind === 'off' ? (
+        <AdminGate title="The admin dashboard is turned off">
+          <p>This server has no admin accounts set up (ADMIN_USERNAMES is empty), so every admin route answers 404.</p>
+        </AdminGate>
+      ) : (
+        <AdminGate title="Can't check your session">
+          <Notice tone="error">{auth.message}</Notice>
+          <button type="button" className={buttonClass('secondary')} onClick={recheck}>
+            Try again
+          </button>
+        </AdminGate>
+      )}
+    </AdminGateFrame>
   )
 }

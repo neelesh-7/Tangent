@@ -265,7 +265,7 @@ function ReplaceLesson({ lessonId, onAuthLost }: { lessonId: string; onAuthLost:
     return (
       <div className="mx-auto max-w-2xl">
         <Panel title="Lesson not found">
-          <p className="text-sm text-muted">
+          <p className="text-sm text-muted [overflow-wrap:anywhere]">
             No live lesson with a video has the id <code className="font-mono">{lessonId}</code> in this dashboard's course.{' '}
             <a href={routeHash({ view: 'replace', lessonId: null })} className="font-semibold text-brand-ink hover:underline">
               Back to the lessons
@@ -418,7 +418,7 @@ function ReplaceForm({ live, starting, onAuthLost }: { live: LiveLesson; startin
           }}
         >
           <div className="space-y-1.5 text-sm text-muted">
-            <p>
+            <p className="[overflow-wrap:anywhere]">
               Unit {unit.number}: {unit.title} · <span className="font-mono text-xs">{lesson.id}</span>
             </p>
             <p>
