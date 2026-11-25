@@ -910,10 +910,14 @@ New lessons made through the dashboard are served from `https://media.stayonthet
    - on a phone a correction card covered the big play button while paused: the button now steps aside while a correction or key-step card is up (unless it has keyboard focus); the control bar, always up while paused, has its own play button.
    Follow-ups from the live check of these, fixed in `6f1ff88`: f^{(3)}(x) is read "f third derivative of (x)" (it sounded like the "f cubed" distractor), and a big play button kept for keyboard focus is drawn above the card.
    Still open, ask the owner first: spoken powers never say where they end ("e to the power minus x plus x squared" could be e^(-x) + x² or e^(-x+x²)), and letters run together ("2xe to the power 2x"). (`deploy-pages.mjs` now also checks the total: done Nov 16.)
+8. **Finish the browser check of the Nov 19 dashboard (`f301995`).** The owner was first told that every section had been checked at 320 and 375 px and in both themes; that was more than was done. The `f301995` commit message says "nothing scrolls sideways at 320 px", which is as unproven for the pages listed here.
+   - **Seen in a browser:** sign-in, sign-out, the desktop collapse and its memory after a reload, the phone overlay (Escape and a link close it, focus returns), the bell and badge counts, View site without a reload, the 302, and the signed-out gate on the live site. No sideways overflow was measured at 375 px on the home page and Jobs, or at 320 px on Jobs, two job pages, New lesson and Replace a video. The page was hidden and content lagged, so some of those may have been measured before their data arrived.
+   - **Not seen:** the Analytics tabs at 320 px with their content shown (measured just after switching, so possibly the tab before); any page but the home and Jobs at 375 px; the light theme anywhere but the home at 1024 px and the signed-out gate; Quick stats and Top lessons with real figures (they were empty); the not-an-admin gate; a real upload carrying on through View site; a sign-out during an upload; the API host's own build (it has render tests only); the signed-in dashboard on the live site (the owner signs in).
+   - The rig is in section 8. Regenerate the test password in its `xo-env.json`: the old one was printed in a session log.
 
 ### 11.3 Waiting on the teacher (the owner relays)
 
-- **Admin account:** sign up on the site as `teacher-admin` with a 16+ character password and confirm it to the owner, who then runs the `admin-relist.ts` one-liner (`site/ops/oracle-vm/README.md`). Until then only `neelesh-admin` can use the dashboard. Once the dashboard is on the site, the teacher signs in from the site's account menu and finds "Admin dashboard" there (https://stayonthetangent.ca/admin).
+- **Admin account:** sign up on the site as `teacher-admin` with a 16+ character password and confirm it to the owner, who then runs the `admin-relist.ts` one-liner (`site/ops/oracle-vm/README.md`). Until then only `neelesh-admin` can use the dashboard. The dashboard has been on the site since Nov 19: after that, sign in on the site and pick "Admin dashboard" in the account menu (https://stayonthetangent.ca/admin).
 - **Product Rule Example 1 re-record.**
 - **The recordings in 6.5,** Equations of Tangents first, plus the class-test add-ons.
 - **No e or ln re-record is needed.** The owner may already have asked the teacher about IMG_7724 after Nov 6; tell him to call that off.
@@ -924,11 +928,11 @@ Nothing new is on Drive: no file created after 2026-11-06T02:36:25Z in the three
 
 ## 12. Where to start next (in order)
 
-1. **Verify** with the section 13 checklist. Start `check-committed.sh` on HEAD in the background.
-2. **Test length (11.1 #1).** The owner was asked again on Nov 15, with option (a) as the default, already applied in `1af67db`.
-   - If he says yes or "keep full coverage": publish HEAD with `bash site/scripts/publish-committed.sh`, check the Pages build, play both new videos on the live site, and confirm the staged size (about 900 MB) is under 1 GB. Then tell him they are live.
-   - If he picks (b) or (c): change `planAssessment` and the checks in `assessments.test.ts`, re-measure, commit, check, then publish.
-3. **Waiting on his OK:** search listing (11.1 #2), R2 video hosting (11.1 #3, before any Unit 4 lesson), cleanup of the zips and caches (11.1 #13).
+(Rewritten Nov 25. Nothing is half-built: the tree is clean, and the live site and API run `f301995`.)
+
+1. **Verify** with the section 13 checklist.
+2. **Finish the dashboard browser check** (11.2 #8), and fix what it finds. The owner's next request comes first if he makes one.
+3. **Waiting on the owner or others:** the first real dashboard lesson and the first real video replacement (each needs a recording uploaded and approved, with the laptop worker running in `WORKER_PUBLISH=live`); the second admin account (11.3); search listing (11.1 #2); cleanup of the zips and caches (11.1 #13). Test length (11.1 #1) and video hosting (11.1 #3) are settled.
 4. **The teacher's message** was drafted on Nov 15 from `docs/RESHOOT_LIST.md` (the Product Rule fix, the recording list in priority order, the class-test add-ons and the filming tips). The owner sends it.
 5. **New footage:** re-list the Drive folders (section 13). For any new clip: add it to `expected_clips.json`, ask the owner to download the folder zip, run `ingest.py` without `--once`, check `unzip -l` against the manifest, then build per `docs/LESSON_BUILD.md`.
 6. **Source backup** is the private GitHub repo (11.1 #4). Push after each commit.
@@ -945,8 +949,10 @@ git status --short; git log --oneline -5; git remote -v; git worktree list
 #   expect: clean, master tracking origin/main, origin = https://github.com/neelesh-7/Tangent.git, one worktree
 gh auth status                                   # neelesh-7
 gh api repos/neelesh-7/neelesh-7.github.io/pages/builds/latest --jq '.status + " " + .commit[0:7]'
-#   expect: built 02afc6e, or later if e and ln were published
+#   expect: built 064c560 (Nov 19), or a later deploy recorded in section 0
 curl -sI https://stayonthetangent.ca/ | head -3  # 200
+curl -s https://api.stayonthetangent.ca/api/health   # {"ok":true}
+curl -sI https://api.stayonthetangent.ca/admin/ | grep -i '^location'   # https://stayonthetangent.ca/admin
 curl -s https://stayonthetangent.ca/robots.txt   # Disallow: / (until the owner decides)
 curl -s -o /dev/null -w '%{http_code}\n' -r 0-1023 https://stayonthetangent.ca/media/videos/power-rule-720p.mp4   # 206
 curl -s https://stayonthetangent.ca/ | md5sum; md5sum deploy/site/index.html   # same hash = live matches local build
