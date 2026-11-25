@@ -312,10 +312,11 @@ function replaceSummary(r: NonNullable<Job['replaces']>): string {
   return `${mode} · captions ${r.captions === 'keep' ? 'kept' : 'new'} · poster ${r.poster === 'keep' ? 'kept' : 'new'}`
 }
 
-function Row({ term, children }: { term: string; children: ReactNode }) {
+/** `stack`: below sm the term sits above its value, for long unbreakable terms (report.json keys) */
+function Row({ term, stack = false, children }: { term: string; stack?: boolean; children: ReactNode }) {
   return (
     <>
-      <dt className="text-muted">{term}</dt>
+      <dt className={cx('text-muted', stack && '[overflow-wrap:anywhere] max-sm:not-first:mt-2')}>{term}</dt>
       <dd className="min-w-0 text-ink [overflow-wrap:anywhere]">{children}</dd>
     </>
   )
@@ -350,9 +351,10 @@ function ReportFacts({ report }: { report: Record<string, unknown> | null }) {
     <details className="mt-4 border-t border-line pt-3">
       <summary className="cursor-pointer text-xs font-semibold text-muted">Full report.json</summary>
       {facts.length > 0 ? (
-        <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
+        // one column below sm: keys like autocut.fastForwardedSeconds would leave the value column a sliver
+        <dl className="mt-2 grid grid-cols-1 gap-x-4 text-xs sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-y-1">
           {facts.map(([k, v]) => (
-            <Row key={k} term={k}>
+            <Row key={k} term={k} stack>
               <span className="font-mono">{v}</span>
             </Row>
           ))}

@@ -6,8 +6,9 @@
  * The report for the chosen days comes from GET /api/admin/analytics (cached 60 s by the server);
  * while a new range loads, the old figures stay on screen, dimmed. A 401 signs the page out.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Spinner } from '../../components/ui/Icon'
+import { prefersReducedMotion } from '../../components/ui/useMediaQuery'
 import { ApiError } from '../../lib/api'
 import { torontoDay, type AnalyticsReport } from '../../lib/stats/contract'
 import { errorText } from '../adminApi'
@@ -25,6 +26,7 @@ import { Overview } from './Overview'
 import { SiteTab } from './SiteTab'
 import { SkillsTab } from './SkillsTab'
 import { TestsTab } from './TestsTab'
+import { revealScrollLeft } from './tabStrip'
 
 export interface AnalyticsPageProps {
   /** 'overview', 'lessons', 'lesson', 'tests', 'skills', 'accounts' or 'site' (anything else: the page decides) */
@@ -49,6 +51,45 @@ const TABS = [
 /** Tabs whose tables can show account holders' exact figures instead of the anonymous counts. */
 const SOURCE_TABS = new Set(['lessons', 'lesson', 'tests'])
 
+/**
+ * Scrolls the tab strip, and only the strip (scrollIntoView could move the page too), so its
+ * current tab is in full view. Focus stays where it is.
+ */
+function revealCurrentTab(nav: HTMLElement, smooth: boolean) {
+  const tab = nav.querySelector<HTMLElement>('[aria-current="page"]')
+  if (!tab) return
+  const navBox = nav.getBoundingClientRect()
+  const tabBox = tab.getBoundingClientRect()
+  const left = revealScrollLeft(
+    { left: navBox.left + nav.clientLeft, scrollLeft: nav.scrollLeft, clientWidth: nav.clientWidth, scrollWidth: nav.scrollWidth },
+    { left: tabBox.left, width: tabBox.width },
+  )
+  if (left !== null) nav.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' })
+}
+
+/**
+ * At phone width the tabs overflow their strip: keep the current one in view on arrival (direct
+ * loads, links from the home page) and on every tab change. Arrival jumps straight there; a tab
+ * change glides unless the user prefers reduced motion.
+ */
+function useCurrentTabInView(nav: RefObject<HTMLElement | null>, current: string) {
+  const arrived = useRef(false)
+  useEffect(() => {
+    const strip = nav.current
+    if (!strip) return
+    revealCurrentTab(strip, arrived.current && !prefersReducedMotion())
+    arrived.current = true
+    // a direct load can lay the tabs out in the fallback font first: measure again once the web fonts are in
+    const gone = new AbortController()
+    const fonts = document.fonts as FontFaceSet | undefined
+    if (fonts && fonts.status !== 'loaded')
+      void fonts.ready.then(() => {
+        if (!gone.signal.aborted) revealCurrentTab(strip, false)
+      })
+    return () => gone.abort()
+  }, [nav, current])
+}
+
 /** Today in Eastern time, refreshed every minute. */
 function useToday(): string {
   const now = useNow(60_000)
@@ -66,6 +107,9 @@ export function AnalyticsPage({ tab, id, query, onAuthLost }: AnalyticsPageProps
   const now = useNow(30_000)
   const filters = useMemo(() => parseFilters(query, today, o), [query, today, o])
   const view = tab === 'lesson' || TABS.some((t) => t.id === tab) ? tab : 'overview'
+  const navRef = useRef<HTMLElement>(null)
+  // one lesson's page highlights the Lessons tab
+  useCurrentTabInView(navRef, view === 'lesson' ? 'lessons' : view)
 
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [failed, setFailed] = useState<{ key: string; message: string } | null>(null)
@@ -142,7 +186,7 @@ export function AnalyticsPage({ tab, id, query, onAuthLost }: AnalyticsPageProps
         {loaded ? <p className="text-xs text-faint">{firstDay ? `Counting since ${fmtDay(firstDay, true)}` : 'Nothing counted yet'}</p> : null}
       </div>
 
-      <nav aria-label="Analytics" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
+      <nav ref={navRef} aria-label="Analytics" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
         {TABS.map((t) => {
           const active = view === t.id || (t.id === 'lessons' && view === 'lesson')
           return (

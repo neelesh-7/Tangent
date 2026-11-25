@@ -78,7 +78,15 @@ export interface UploadSession {
   resume(file?: LocalFile): boolean
   /** Makes `p` the upload of this tab and sends what the server is missing. False while another upload runs. */
   continueUpload(p: PendingUpload, file: LocalFile): boolean
+  /** Stops sending. While the upload is still being created, it is saved once created and nothing is sent (paused). */
   pause(): void
+  /**
+   * Asks the server about the upload saved from before a reload, without its file (the dashboard
+   * calls it when it opens). One the server finished, or no longer has open, is forgotten instead of
+   * showing as unfinished; one with every chunk up gets its final check (the server joins a check
+   * still running). No answer, or any other, leaves it as it was.
+   */
+  checkSaved(): Promise<void>
   /**
    * Cancels an unfinished upload on the server (it deletes what was sent and frees the slug and
    * the upload slot), first stopping this tab's run when it is that upload. This tab forgets the
@@ -171,6 +179,9 @@ export function createUploadSession(deps: UploadSessionDeps): UploadSession {
   /** bumped whenever a run starts or the upload is forgotten; an older run then drops its results */
   let runId = 0
   let rate: { t: number; bytes: number } | null = null
+  /** Pause (or a sign-out) came while POST /api/admin/uploads was in flight, before there was a run to abort */
+  let pauseOnCreate = false
+  let checking = false
 
   const set = (patch: Partial<UploadSnapshot>) => {
     snap = { ...snap, ...patch }
@@ -292,6 +303,7 @@ export function createUploadSession(deps: UploadSessionDeps): UploadSession {
 
     async start(input, file) {
       if (busy()) throw new Error('An upload is already running in this tab. Wait for it to finish or pause it.')
+      pauseOnCreate = false
       set({ phase: { kind: 'starting' } })
       let created: NewUpload
       try {
@@ -313,6 +325,12 @@ export function createUploadSession(deps: UploadSessionDeps): UploadSession {
       }
       if (input.replaces) p.replaceLessonId = input.replaces.lessonId
       setPending(p, file)
+      if (pauseOnCreate) {
+        // paused (or signed out) while it was being created: keep it to continue later, send nothing
+        pauseOnCreate = false
+        set({ phase: { kind: 'paused', message: null } })
+        return
+      }
       await run(p, file, [])
     },
 
@@ -334,7 +352,53 @@ export function createUploadSession(deps: UploadSessionDeps): UploadSession {
     },
 
     pause() {
+      // no run to abort yet while starting: start() honours it once the upload exists
+      if (snap.phase.kind === 'starting') pauseOnCreate = true
       controller?.abort()
+    },
+
+    async checkSaved() {
+      const p = snap.pending
+      if (checking || !p || snap.phase.kind !== 'idle') return
+      checking = true
+      const my = runId
+      // the admin may have continued, discarded or replaced it meanwhile: then this answer is old
+      const untouched = () => my === runId && snap.pending === p && snap.phase.kind === 'idle'
+      try {
+        let state: UploadState
+        try {
+          state = await deps.uploadState(p.uploadId)
+        } catch (err) {
+          if (untouched() && err instanceof ApiError && err.status === 404 && err.code === 'not_found') setPending(null, null)
+          return
+        }
+        if (!untouched()) return
+        const allUp = missingChunks(p.chunks, state.received).length === 0
+        if (state.status === 'complete' && allUp) {
+          // the tab was reloaded during the final check, which went through: it is queued
+          setPending(null, null)
+          set({ phase: donePhase(p) })
+        } else if (state.status === 'downloaded' || state.status === 'deleted' || state.status === 'expired') {
+          // the worker has it, or the server closed it: nothing left to continue (Discard would only forget it)
+          setPending(null, null)
+        } else if ((state.status === 'uploading' || state.status === '') && allUp) {
+          // every chunk is up, so no file is needed: ask for the final check again (it joins one still running)
+          const mine = ++runId
+          set({ phase: { kind: 'finishing' } })
+          try {
+            await deps.completeUpload(p.uploadId)
+          } catch {
+            // left as it was: continuing it with the file runs the check again and says what went wrong
+            if (mine === runId) set({ phase: { kind: 'idle' } })
+            return
+          }
+          if (mine !== runId) return
+          setPending(null, null)
+          set({ phase: donePhase(p) })
+        }
+      } finally {
+        checking = false
+      }
     },
 
     async cancel(uploadId) {

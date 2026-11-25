@@ -480,6 +480,46 @@ describe('the admin flag (account menu: Admin dashboard)', () => {
     await sync.recheckSession()
     expect(server.calls).toEqual([])
   })
+
+  it("setAccountAdmin: the admin gate's answer sets the flag here and in the hint, with no request", async () => {
+    const { sync } = await signedInAsAdmin()
+    const hintBefore = JSON.parse(storage.getItem(sync.ACCOUNT_HINT_KEY) ?? '{}') as Record<string, unknown>
+    let notified = 0
+    const unsubscribe = sync.subscribeAccount(() => notified++)
+
+    // another account's answer changes nothing
+    sync.setAccountAdmin('sam', false)
+    expect(sync.getAccountSnapshot().account).toEqual({ username: 'Neel', createdAt: 1, admin: true })
+
+    // taken off the list while the tab was open: the menu item goes (usernames are case-insensitive)
+    sync.setAccountAdmin('neel', false)
+    expect(sync.getAccountSnapshot().account).toEqual({ username: 'Neel', createdAt: 1 })
+    expect(hintAccount(sync)).toEqual({ username: 'Neel', createdAt: 1 })
+    // the rest of the hint (the sync state) is kept
+    const hintAfter = JSON.parse(storage.getItem(sync.ACCOUNT_HINT_KEY) ?? '{}') as Record<string, unknown>
+    expect({ ...hintAfter, account: null }).toEqual({ ...hintBefore, account: null })
+
+    // a flag that already matches: nothing to tell anyone
+    sync.setAccountAdmin('Neel', false)
+    sync.setAccountAdmin('Neel', true)
+    expect(sync.getAccountSnapshot().account).toEqual({ username: 'Neel', createdAt: 1, admin: true })
+    expect(hintAccount(sync)).toEqual({ username: 'Neel', createdAt: 1, admin: true })
+    expect(notified).toBe(2)
+    expect(server.calls).toEqual([])
+    unsubscribe()
+
+    // the next page load starts from the saved flag
+    sync.setAccountAdmin('Neel', false)
+    const next = await load()
+    expect(next.sync.getAccountSnapshot().account).toEqual({ username: 'Neel', createdAt: 1 })
+  })
+
+  it('setAccountAdmin signed out: nothing', async () => {
+    const { sync } = await load()
+    sync.setAccountAdmin('neel', true)
+    expect(sync.getAccountSnapshot().account).toBeNull()
+    expect(storage.getItem(sync.ACCOUNT_HINT_KEY)).toBeNull()
+  })
 })
 
 function answerShape(): Attempt {

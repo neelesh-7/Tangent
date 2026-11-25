@@ -19,6 +19,7 @@ import { PLAYBACK_RATES, loadCaptions, loadQuality, loadRate, saveCaptions, save
 import type { QualityPref } from '../components/video/quality'
 import { useAccount } from '../lib/progress/account'
 import { setMotionPreference, setStreakHidden, useMotionPreference, useStreakHidden, type MotionPreference } from '../lib/progress/preferences'
+import { canSignOut } from '../lib/signOutGuard'
 import { browserAsksNotToTrack, setStatsSwitch, useStatsSwitch } from '../lib/stats/consent'
 
 const PAGE_TITLE_ID = 'settings-title'
@@ -286,6 +287,8 @@ function AccountSettings() {
   }
 
   async function onSignOut() {
+    // an admin upload still running in this tab asks first and pauses (lib/signOutGuard.ts)
+    if (!canSignOut()) return
     setSigningOut(true)
     try {
       await signOut()

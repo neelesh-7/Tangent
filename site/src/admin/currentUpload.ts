@@ -5,6 +5,7 @@
  */
 import { useSyncExternalStore } from 'react'
 import { readStorage, writeStorage } from '../components/ui/storage'
+import { addSignOutGuard } from '../lib/signOutGuard'
 import { adminApi, putChunk } from './adminApi'
 import { createUploadSession, isBusyPhase, type UploadSnapshot } from './uploadSession'
 import { PENDING_KEY, parsePending, serializePending, sleep } from './upload'
@@ -37,7 +38,8 @@ export function useUploadBusy(): boolean {
 
 /**
  * Before signing out: while an upload runs, asks first and pauses it (it continues once signed in
- * again). False: the admin chose to stay signed in.
+ * again). False: the admin chose to stay signed in. The dashboard's own sign-outs call it; the
+ * site's call it through the guard registered below, so each sign-out asks once.
  */
 export function readyToSignOut(): boolean {
   if (!busyNow()) return true
@@ -45,6 +47,9 @@ export function readyToSignOut(): boolean {
   currentUpload.pause()
   return true
 }
+
+// the upload outlives the dashboard (View site): the site's sign-out controls ask through this
+addSignOutGuard(readyToSignOut)
 
 let leaveWarningOn = false
 

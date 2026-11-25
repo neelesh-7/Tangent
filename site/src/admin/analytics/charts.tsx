@@ -7,22 +7,25 @@
  * Series colours (checked for colour-blind separation and contrast on both surfaces): the first
  * series is brand-600 (brand-400 in dark mode), the second accent-700.
  */
-import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { StatCard } from '../../components/progress/StatCard'
 import { ATTEMPTED_STRIPES, LEVEL_FILL, LEVEL_LABEL } from '../../components/progress/masteryLevels'
 import { cx } from '../../components/ui/cx'
 import type { MasteryLevel } from '../../lib/progress/types'
 import {
   EMPTY,
+  TICK_FONT,
   allHidden,
   areaPath,
+  fitTicks,
   fmtCount,
   hoverIndex,
   linePath,
   linePoints,
   nearestIndex,
   niceScale,
-  sparseTicks,
+  tickAlign,
+  tipLeft,
   type HoverPoint,
 } from './chartMath'
 
@@ -145,6 +148,29 @@ export interface LineSeries {
 const W = 1000
 const H = 300
 
+/**
+ * An element's layout width and font size in px, kept current by a ResizeObserver; null until it is
+ * measured (always on the server). Measured as the element mounts, so the first paint already uses it.
+ */
+function useMeasure<T extends HTMLElement>(): [(el: T | null) => (() => void) | undefined, { width: number; font: number } | null] {
+  const [box, setBox] = useState<{ width: number; font: number } | null>(null)
+  const ref = useCallback((el: T | null) => {
+    if (!el) return undefined
+    const measure = () => {
+      // fractional, not offsetWidth's whole px, so a tooltip placed from it can't end half a px past the edge
+      const width = el.getBoundingClientRect().width
+      const font = Number.parseFloat(getComputedStyle(el).fontSize) || TICK_FONT
+      setBox((b) => (b && b.width === width && b.font === font ? b : { width, font }))
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  return [ref, box]
+}
+
 export interface LineChartProps {
   /** one per point, shown on the axis and in the tooltip */
   labels: readonly string[]
@@ -192,9 +218,25 @@ export function LinePlot({
   const max = Math.max(0, ...series.flatMap((s) => s.values))
   const scale = top !== undefined ? { top, values: [0, top / 4, top / 2, (3 * top) / 4, top] } : niceScale(max)
   const axis = axisFormat ?? ((v: number) => fmtCount(v))
-  const ticks = sparseTicks(n, 7)
+  // The label row is exactly as wide as the plot: its measured width picks the axis labels (so
+  // they fit this chart, one column or two, not the screen) and keeps the tooltip inside the plot.
+  const [rowRef, row] = useMeasure<HTMLDivElement>()
+  const ticks = useMemo(() => fitTicks(labels, row?.width ?? null, { font: row?.font }), [labels, row])
   const pts = series.map((s) => linePoints(s.values, scale.top, W, H))
   const pos = (i: number) => (n <= 1 ? 50 : (i / (n - 1)) * 100)
+
+  // The tooltip's width follows its text (two series are wider), so it is measured whenever what
+  // it shows or the plot width (row, which caps it) changes; layout effects run before paint, so
+  // it never shows at a stale place.
+  const tipRef = useRef<HTMLDivElement>(null)
+  const [tipW, setTipW] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    // w-max keeps this width the same wherever the tooltip sits, so one measure places it; the
+    // updater skips a re-render when the width is unchanged
+    const w = tipRef.current?.getBoundingClientRect().width
+    if (w !== undefined) setTipW((p) => (p === w ? p : w))
+  }, [hover, labels, series, format, row])
+  const tipAt = hover !== null && row !== null && tipW !== null ? tipLeft((pos(hover) / 100) * row.width, tipW, row.width) : null
 
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -276,17 +318,20 @@ export function LinePlot({
                   <Dot key={s.label} left={pos(hover)} top={pts[i][hover][1] / H} tone={i} />
                 ))}
                 <div
+                  ref={tipRef}
                   className={cx(
-                    'pointer-events-none absolute top-0 z-10 min-w-32 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs shadow-card',
-                    pos(hover) > 55 ? '-translate-x-full -ml-2' : 'ml-2',
+                    // as wide as its text, but never wider than the plot (a long series name wraps instead)
+                    'pointer-events-none absolute top-0 z-10 w-max max-w-full min-w-[min(8rem,100%)] rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs shadow-card',
+                    // placed in px once the plot and the tooltip are measured; before that (the server render) beside the point
+                    tipAt === null && (pos(hover) > 55 ? '-translate-x-full -ml-2' : 'ml-2'),
                   )}
-                  style={{ left: `${pos(hover)}%` }}
+                  style={{ left: tipAt === null ? `${pos(hover)}%` : `${tipAt}px` }}
                 >
                   <div className="mb-0.5 font-medium text-muted">{labels[hover]}</div>
                   {series.map((s, i) => (
-                    <div key={s.label} className="flex items-center gap-1.5 whitespace-nowrap">
-                      <span aria-hidden="true" className={cx('inline-block h-0.5 w-3 rounded-full', TONES[i % TONES.length].bg)} />
-                      <span className="font-semibold tabular-nums text-ink">{format(s.values[hover] ?? 0, hover)}</span>
+                    <div key={s.label} className="flex items-center gap-1.5">
+                      <span aria-hidden="true" className={cx('inline-block h-0.5 w-3 shrink-0 rounded-full', TONES[i % TONES.length].bg)} />
+                      <span className="font-semibold whitespace-nowrap tabular-nums text-ink">{format(s.values[hover] ?? 0, hover)}</span>
                       {series.length > 1 ? <span className="text-muted">{s.label}</span> : null}
                     </div>
                   ))}
@@ -294,21 +339,19 @@ export function LinePlot({
               </>
             ) : null}
           </div>
-          <div className="relative mt-1 h-4 text-[0.7rem] text-faint" aria-hidden="true">
-            {ticks.map((i, t) => (
-              <span
-                key={i}
-                className={cx(
-                  'absolute whitespace-nowrap',
-                  i === 0 ? '' : i === n - 1 ? '-translate-x-full' : '-translate-x-1/2',
-                  // every other inner label only on wider screens, so phone labels don't collide
-                  t % 2 === 1 && i !== n - 1 && 'hidden sm:inline',
-                )}
-                style={{ left: `${pos(i)}%` }}
-              >
-                {labels[i]}
-              </span>
-            ))}
+          <div ref={rowRef} className="relative mt-1 h-4 text-[0.7rem] text-faint" aria-hidden="true">
+            {ticks.map((i) => {
+              const align = tickAlign(i, n)
+              return (
+                <span
+                  key={i}
+                  className={cx('absolute whitespace-nowrap', align === 'end' ? '-translate-x-full' : align === 'center' && '-translate-x-1/2')}
+                  style={{ left: `${pos(i)}%` }}
+                >
+                  {labels[i]}
+                </span>
+              )
+            })}
           </div>
         </div>
       </div>

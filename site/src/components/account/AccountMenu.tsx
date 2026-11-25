@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { useAccount } from '../../lib/progress/account'
 import { applyMotionPreference } from '../../lib/progress/preferences'
 import type { Account, SyncStatus } from '../../lib/progress/types'
+import { canSignOut } from '../../lib/signOutGuard'
 import { ChartIcon, ChevronDownIcon, ClipboardIcon, CloudIcon, CogIcon, LogOutIcon, UserIcon } from '../progress/icons'
 import { cx } from '../progress/styles'
 import { AccountDialog } from './AccountDialog'
@@ -112,6 +113,8 @@ function UserMenu({ account, status, triggerRef, onSignedOut }: UserMenuProps) {
   }
 
   async function onSignOut() {
+    // an admin upload still running in this tab asks first and pauses (lib/signOutGuard.ts)
+    if (!canSignOut()) return close(true)
     setSigningOut(true)
     try {
       await signOut()

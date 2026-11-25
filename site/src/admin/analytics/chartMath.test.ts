@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import {
   EMPTY,
+  TICK_FONT,
+  TICK_GAP,
   allHidden,
   areaPath,
+  fitTicks,
   fmtCount,
   fmtDay,
   fmtDuration,
   fmtHour,
   fmtPct,
   funnel,
+  labelWidth,
   levelsOfBands,
   linePath,
   linePoints,
@@ -19,6 +23,10 @@ import {
   share,
   sparseTicks,
   suppress,
+  tickAlign,
+  tickSpan,
+  ticksFit,
+  tipLeft,
 } from './chartMath'
 
 describe('scales and paths', () => {
@@ -66,6 +74,123 @@ describe('scales and paths', () => {
     for (let n = 2; n <= 120; n++) {
       const ticks = sparseTicks(n, 7)
       if (n > 7) expect((ticks.at(-1) ?? 0) - (ticks.at(-2) ?? 0), String(n)).toBeGreaterThan(1)
+    }
+  })
+})
+
+/** n calendar days from `from` (YYYY-MM-DD), as the axis shows them ("Nov 17"). */
+function dayLabels(from: string, n: number): string[] {
+  const start = Date.parse(`${from}T00:00:00Z`)
+  return Array.from({ length: n }, (_, i) => fmtDay(new Date(start + i * 86_400_000).toISOString().slice(0, 10)))
+}
+
+/**
+ * Where each shown label really lands on a row `width` px wide, worked out here apart from tickSpan:
+ * the first starts at its point, the last ends at its point, the rest are centred on theirs.
+ */
+function spans(ticks: readonly number[], labels: readonly string[], width: number): [number, number][] {
+  const n = labels.length
+  return ticks.map((i) => {
+    const w = labelWidth(labels[i])
+    const x = n === 1 ? width / 2 : (i / (n - 1)) * width
+    const left = n > 1 && i === 0 ? x : n > 1 && i === n - 1 ? x - w : x - w / 2
+    return [left, left + w]
+  })
+}
+
+describe('axis labels from the row width', () => {
+  // the dashboard's presets: 7, 30 and 90 days, a school year so far, a whole school year, and all time
+  const PRESETS = [7, 30, 90, 86, 300, 730]
+  const reach = [0, ...Array.from({ length: 10 }, (_, k) => k + 1), 100].map(reachLabel)
+  const tenths = Array.from({ length: 10 }, (_, k) => `${k * 10}%`)
+
+  it('labelWidth is a little over the measured width of a day label', () => {
+    // "Nov 25" measured about 33 to 35 px at 0.7rem
+    expect(labelWidth('Nov 25')).toBeGreaterThanOrEqual(35)
+    expect(labelWidth('Nov 25')).toBeLessThanOrEqual(40)
+    expect(labelWidth('Nov 25', 2 * TICK_FONT)).toBeGreaterThan(labelWidth('Nov 25'))
+    expect(labelWidth('')).toBe(0)
+  })
+
+  it('tickAlign and tickSpan: the first starts at its point, the last ends there, the rest are centred', () => {
+    expect([0, 1, 4].map((i) => tickAlign(i, 5))).toEqual(['start', 'center', 'end'])
+    expect(tickAlign(0, 1)).toBe('center')
+    expect(tickSpan(0, 5, 40, 200)).toEqual([0, 40])
+    expect(tickSpan(2, 5, 40, 200)).toEqual([80, 120])
+    expect(tickSpan(4, 5, 40, 200)).toEqual([160, 200])
+    expect(tickSpan(0, 1, 40, 200)).toEqual([80, 120])
+  })
+
+  it('ticksFit wants the gap between neighbours and every label inside the row', () => {
+    const w = () => 40
+    expect(ticksFit([0, 2, 4], 5, w, 200, 6)).toBe(true)
+    expect(ticksFit([0, 1, 4], 5, w, 200, 6)).toBe(false) // [0, 40] and [30, 70]
+    expect(ticksFit([0, 4], 5, w, 80, 6)).toBe(false) // the two touch
+    expect(ticksFit([0], 1, () => 300, 200, 6)).toBe(false) // wider than the row
+  })
+
+  it('the cases measured in the browser no longer overlap', () => {
+    const month = dayLabels('2026-10-27', 30) // Oct 27 to Nov 25
+    // two charts side by side at 1024 px (plot about 250 px): "Oct 27" ran into "Nov 1", "Nov 21" into "Nov 25"
+    expect(fitTicks(month, 250)).toEqual([0, 7, 14, 21, 29])
+    // the Overview's chart at 1024 px (about 370 px): "Nov 21" ran into "Nov 25"
+    expect(fitTicks(month, 370)).toEqual([0, 5, 10, 15, 20, 29])
+    // a 320 px screen (about 150 px)
+    expect(fitTicks(month, 150)).toEqual([0, 12, 29])
+  })
+
+  it('fitTicks never lets two labels touch, keeps the first and the last, and stays in the row', () => {
+    const sets = [...PRESETS.map((n) => dayLabels('2025-09-02', n)), reach, tenths]
+    for (const labels of sets) {
+      const n = labels.length
+      // from a 320 px screen's plot to a 1440 px one's, one column or two
+      for (let width = 140; width <= 1200; width += 7) {
+        const ticks = fitTicks(labels, width)
+        const at = `${n} points, ${width} px`
+        expect(ticks[0], at).toBe(0)
+        expect(ticks.at(-1), at).toBe(n - 1)
+        expect(ticks.length, at).toBeLessThanOrEqual(7)
+        expect(ticks.length, at).toBeGreaterThanOrEqual(Math.min(n, width >= 200 ? 3 : 2))
+        const s = spans(ticks, labels, width)
+        for (let k = 0; k < s.length; k++) {
+          expect(s[k][0], at).toBeGreaterThanOrEqual(-0.5)
+          expect(s[k][1], at).toBeLessThanOrEqual(width + 0.5)
+          if (k > 0) expect(s[k][0] - s[k - 1][1], at).toBeGreaterThanOrEqual(TICK_GAP)
+        }
+        for (let k = 1; k < ticks.length; k++) expect(ticks[k], at).toBeGreaterThan(ticks[k - 1])
+      }
+    }
+  })
+
+  it('fitTicks on the server (no width yet), and on rows too small for two labels', () => {
+    expect(fitTicks([], 300)).toEqual([])
+    expect(fitTicks(['Nov 17'], null)).toEqual([0])
+    expect(fitTicks(dayLabels('2026-11-01', 30), null)).toEqual([0, 29])
+    expect(fitTicks(['Nov 1', 'Nov 2'], 300)).toEqual([0, 1])
+    // a hidden chart measures 0 px: just the last until it shows
+    expect(fitTicks(dayLabels('2026-11-01', 30), 0)).toEqual([29])
+  })
+})
+
+describe('the tooltip beside the point', () => {
+  it('sits right of the point, flips left near the right edge, and slides back when neither fits', () => {
+    expect(tipLeft(10, 100, 300)).toBe(18)
+    expect(tipLeft(280, 100, 300)).toBe(172)
+    // a 320 px screen: a 128 px tooltip at 45% of a 150 px plot used to end about 54 px past its right edge
+    expect(tipLeft(0.45 * 150, 128, 150)).toBe(22)
+    expect(tipLeft(50, 200, 150)).toBe(0) // wider than the plot: against the left edge
+  })
+
+  it('never passes either edge of the plot', () => {
+    for (const plotW of [150, 205, 250, 370, 1000]) {
+      for (const tipW of [96, 128, 160, plotW]) {
+        if (tipW > plotW) continue
+        for (let x = 0; x <= plotW; x += 0.5) {
+          const left = tipLeft(x, tipW, plotW)
+          expect(left, `${plotW} ${tipW} ${x}`).toBeGreaterThanOrEqual(0)
+          expect(left + tipW, `${plotW} ${tipW} ${x}`).toBeLessThanOrEqual(plotW)
+        }
+      }
     }
   })
 })

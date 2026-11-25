@@ -25,6 +25,12 @@ import type { Extras, Job, NewUpload, NewUploadInput, Pair, UploadState } from '
 import { abortError } from './upload'
 
 const TIMEOUT_MS = 20_000
+/**
+ * GET /api/admin/me decides what /admin shows first, and runs alongside the site's own session
+ * check (GET /api/me, 15 s): giving up sooner keeps a host that doesn't answer to one wait before
+ * "Can't open the dashboard", and each Try again short. It is a tiny answer.
+ */
+export const ME_TIMEOUT_MS = 10_000
 /** The server reads the whole file to hash it (up to 2 GiB on a small VM). */
 const COMPLETE_TIMEOUT_MS = 20 * 60_000
 /** One 32 MiB chunk on a slow home connection. */
@@ -115,7 +121,7 @@ export function toJob(v: unknown): Job | null {
 export const adminApi = {
   /** 200 for an admin; ApiError 401 (signed out), 403 (not an admin) or 404 (admin turned off). */
   async me(): Promise<{ username: string }> {
-    const data = await request('GET', '/api/admin/me')
+    const data = await request('GET', '/api/admin/me', undefined, ME_TIMEOUT_MS)
     if (!isRecord(data) || typeof data.username !== 'string' || data.admin !== true) throw new ApiError(200, 'bad_response')
     return { username: data.username }
   },

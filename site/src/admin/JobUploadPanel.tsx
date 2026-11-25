@@ -111,7 +111,8 @@ export function JobUploadPanel({
             <UploadProgressView snap={snap} />
           </>
         ) : (
-          <p>
+          // a file name often has no spaces: let it break rather than run out of the panel
+          <p className="[overflow-wrap:anywhere]">
             {upload.receivedCount} of {upload.chunks} chunks of {upload.filename || 'the recording'} ({formatBytes(upload.size)}) are on the server.
             <span className="text-muted">
               {' '}

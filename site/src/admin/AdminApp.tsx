@@ -14,61 +14,52 @@
  * An upload belongs to the tab, not to a page (currentUpload.ts): it keeps going while another
  * page is shown, a strip under the header follows it, and only closing or reloading the tab (which
  * asks first) or signing out pauses it.
+ *
+ * When the session ends while the dashboard is in use (an admin call answers 401), the dashboard
+ * stays mounted, so nothing typed and not yet saved is lost, with the sign-in form over it
+ * (SessionEndedPrompt). The same admin signing in again carries on; another account, or one that
+ * is no longer an admin, gets the usual gates (heldOutcome).
  */
 import { useCallback, useEffect, useState } from 'react'
 import { buttonClass } from '../components/progress/styles'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
-import { ApiError, api } from '../lib/api'
-import { adminApi, errorText } from './adminApi'
+import { api } from '../lib/api'
+import { checkHostAuth, heldOutcome, type HostAuth } from './access'
 import { AdminGateFrame, AdminShell } from './AdminShell'
 import { currentUpload, readyToSignOut } from './currentUpload'
 import { AdminGate, PageLoading } from './Dashboard'
 import { useHashRoute } from './hooks'
 import { Notice } from './parts'
 import { ADMIN_TITLE, documentTitle } from './shell'
-import { SignIn } from './SignIn'
+import { SessionEndedPrompt, SignIn, SignInForm } from './SignIn'
 
-type Auth =
-  | { kind: 'checking' }
-  | { kind: 'signed-out' }
-  | { kind: 'not-admin'; username: string }
-  | { kind: 'off' }
-  | { kind: 'error'; message: string }
-  | { kind: 'ready'; username: string }
-
-async function checkAuth(): Promise<Auth> {
-  try {
-    const account = await api.me()
-    if (!account) return { kind: 'signed-out' }
-    try {
-      const me = await adminApi.me()
-      return { kind: 'ready', username: me.username }
-    } catch (err) {
-      if (err instanceof ApiError) {
-        if (err.status === 401) return { kind: 'signed-out' }
-        if (err.status === 404) return { kind: 'off' }
-        if (err.status === 403 && err.code !== 'cross_site_request') return { kind: 'not-admin', username: account.username }
-      }
-      return { kind: 'error', message: errorText(err) }
-    }
-  } catch (err) {
-    return { kind: 'error', message: errorText(err) }
-  }
+/** The session ended while the dashboard showed: it stays mounted under the sign-in prompt. */
+interface SessionEnded {
+  /** asking again after signing in from the prompt */
+  checking: boolean
+  /** what that check said when it didn't settle it */
+  error: string | null
 }
+
+type Auth = Exclude<HostAuth, { kind: 'ready' }> | { kind: 'ready'; username: string; ended?: SessionEnded }
 
 export function AdminApp() {
   const [auth, setAuth] = useState<Auth>({ kind: 'checking' })
   const [route] = useHashRoute()
+  const ended = auth.kind === 'ready' ? (auth.ended ?? null) : null
+  // closed, to read or copy what is on the page; it opens by itself again the next time
+  const [promptClosed, setPromptClosed] = useState(false)
+  if (ended === null && promptClosed) setPromptClosed(false)
   useDocumentTitle(auth.kind === 'ready' ? documentTitle(route) : ADMIN_TITLE)
 
   const recheck = useCallback(() => {
     setAuth({ kind: 'checking' })
-    void checkAuth().then(setAuth)
+    void checkHostAuth().then(setAuth)
   }, [])
 
   useEffect(() => {
     let live = true
-    void checkAuth().then((a) => {
+    void checkHostAuth().then((a) => {
       if (live) setAuth(a)
     })
     return () => {
@@ -86,14 +77,49 @@ export function AdminApp() {
     setAuth({ kind: 'signed-out' })
   }, [])
 
-  /** An admin call answered 401: the session ended (signed out elsewhere, or expired). */
-  const onAuthLost = useCallback(() => setAuth({ kind: 'signed-out' }), [])
+  /**
+   * An admin call answered 401: the session ended (signed out elsewhere, or expired). The dashboard
+   * stays under the prompt (its polls keep answering 401 meanwhile: one change is enough); a gate
+   * has nothing to keep, so it shows the sign-in form as before.
+   */
+  const onAuthLost = useCallback(
+    () => setAuth((a) => (a.kind !== 'ready' ? { kind: 'signed-out' } : a.ended ? a : { ...a, ended: { checking: false, error: null } })),
+    [],
+  )
   useEffect(() => currentUpload.onAuthLost(onAuthLost), [onAuthLost])
+
+  /** Signed in from the prompt: the same admin carries on; another account, or not an admin, gets the gates. */
+  const signedInAgain = useCallback((held: string) => {
+    const stillEnded = (patch: SessionEnded) => setAuth((a) => (a.kind === 'ready' && a.ended ? { ...a, ended: patch } : a))
+    stillEnded({ checking: true, error: null })
+    void checkHostAuth().then((next) => {
+      if (heldOutcome(next, 'username' in next ? next.username : null, held) !== 'prompt') return setAuth(next)
+      stillEnded({ checking: false, error: next.kind === 'error' ? next.message : 'You are still signed out. Sign in again.' })
+    })
+  }, [])
 
   // siteHref null: this host isn't the site (its '/' is the API's 404, and this build reads no env
   // to know the site's address), so the shell has no View site and the gates' mark no link
   if (auth.kind === 'ready') {
-    return <AdminShell route={route} username={auth.username} onSignOut={signOut} onAuthLost={onAuthLost} siteHref={null} />
+    const { username } = auth
+    return (
+      <>
+        {/* keyed by the admin: another admin signing in gets a fresh dashboard, never this one's drafts */}
+        <AdminShell key={username.toLowerCase()} route={route} username={username} onSignOut={signOut} onAuthLost={onAuthLost} siteHref={null} />
+        {ended ? (
+          <SessionEndedPrompt username={username} open={!promptClosed} onOpen={() => setPromptClosed(false)} onClose={() => setPromptClosed(true)}>
+            {ended.checking ? (
+              <PageLoading>Checking your session…</PageLoading>
+            ) : (
+              <div className="space-y-4">
+                {ended.error ? <Notice tone="error">{ended.error}</Notice> : null}
+                <SignInForm onSignedIn={() => signedInAgain(username)} autoFocus />
+              </div>
+            )}
+          </SessionEndedPrompt>
+        ) : null}
+      </>
+    )
   }
 
   return (

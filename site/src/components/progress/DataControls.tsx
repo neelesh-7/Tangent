@@ -3,6 +3,7 @@ import { useAccount } from '../../lib/progress/account'
 import { getProgress, resetProgress } from '../../lib/progress/store'
 import { IMPORT_PROBLEM_COPY, MAX_IMPORT_BYTES, importProgress, parseProgressFile, previewImport, type ImportSummary } from '../../lib/progress/transfer'
 import type { ProgressState } from '../../lib/progress/types'
+import { canSignOut } from '../../lib/signOutGuard'
 import { showToast } from '../account/toast'
 import { ConfirmDialog } from './ConfirmDialog'
 import { downloadProgressJson } from './exportProgress'
@@ -34,6 +35,8 @@ export function DataControls({ afterReset }: { afterReset?: () => HTMLElement | 
   const [importError, setImportError] = useState<string | null>(null)
 
   async function reset() {
+    // the reset signs out first: an admin upload still running in this tab asks and pauses (lib/signOutGuard.ts)
+    if (account && !canSignOut()) return setConfirmingReset(false)
     setBusy(true)
     try {
       // Signed in: sign out first so the account copy stays safe and doesn't refill this device.

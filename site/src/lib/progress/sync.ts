@@ -539,3 +539,19 @@ export function recheckSession(): Promise<void> {
   if (!FEATURES.accounts || !readHint()) return Promise.resolve()
   return verifySession()
 }
+
+/**
+ * The server's admin gate (GET /api/admin/me) answered for the signed-in `username`: the account's
+ * admin flag follows it here and in the saved hint, so the account menu's "Admin dashboard" item
+ * comes or goes without waiting for the next GET /api/me (a page load). No request; a no-op for
+ * another account, nobody signed in, or a flag that already matches.
+ */
+export function setAccountAdmin(username: string, admin: boolean): void {
+  const cur = getAccountSnapshot().account
+  if (!cur || cur.username.toLowerCase() !== username.toLowerCase() || (cur.admin === true) === admin) return
+  const account: Account = { username: cur.username, createdAt: cur.createdAt }
+  if (admin) account.admin = true
+  const hint = readHint()
+  if (hint && hint.account.username === cur.username) writeHint({ ...hint, account })
+  update({ account })
+}

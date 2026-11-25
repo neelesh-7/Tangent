@@ -786,8 +786,10 @@ export function createAdminRouter(opts: AdminOptions): Router {
     // a second request for the same upload waits for this one instead of hashing again
     const again = activity.completing.get(id)
     if (again) return res.json({ ok: true, sha256: await again })
-    // checked again after the await above; from here new chunk writes see `completing` and stop
+    // checked again after the await above; from here new chunk writes and cancels see `completing` and stop
     if (activity.isWriting(id)) return sendError(res, 409, 'upload_busy')
+    // a cancel may have landed during the stat; hashing on would answer "queued" for a rejected job
+    if (db.findUpload(id)?.status !== 'uploading') return sendError(res, 409, 'upload_closed')
     const work = finishUpload(id)
     activity.completing.set(id, work)
     try {
@@ -807,8 +809,9 @@ export function createAdminRouter(opts: AdminOptions): Router {
     const upload = UUID_RE.test(id) ? db.findUpload(id) : undefined
     if (!upload) return sendError(res, 404, 'not_found')
     if (upload.status !== 'uploading') return sendError(res, 409, 'upload_closed')
-    if (activity.isWriting(id)) return sendError(res, 409, 'upload_busy')
-    // no await between the checks above and this status change, so no chunk write can start in between
+    // has() covers the final hash too: cancelling then would reject a job that /complete reports as queued
+    if (activity.has(id)) return sendError(res, 409, 'upload_busy')
+    // no await between the checks above and this status change, so no chunk write or completion can start in between
     const t = now()
     if (!db.setUploadStatus(id, 'expired', t, { from: ['uploading'] })) return sendError(res, 409, 'upload_closed')
     db.updateJob(upload.jobId, { status: 'rejected', step: 'upload_cancelled' }, t, {

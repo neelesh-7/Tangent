@@ -18,8 +18,10 @@ const API_PORT = Number(process.env.API_PORT ?? 8787)
  * - No env: the public site's VITE_API_ORIGIN / VITE_STATIC_SITE must never reach this bundle
  *   (src/lib/api.ts would then call another origin), so .env files are not read and only a
  *   prefix nothing uses is exposed.
- * - Dev: `npx vite --config vite.admin.config.ts` serves http://localhost:5174/admin/ and
- *   proxies /api to the dev API server, like vite.config.ts.
+ * - Dev: `npx vite --config vite.admin.config.ts` serves this build at
+ *   http://localhost:5174/admin/admin.html and proxies /api to the dev API server, like
+ *   vite.config.ts. The dev server's HTML fallback ignores `input`, so plain /admin/ there is the
+ *   site's index.html (the site's /admin page), not this build.
  */
 export default defineConfig({
   plugins: [react(), tailwindcss()],

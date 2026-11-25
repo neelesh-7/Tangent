@@ -267,6 +267,156 @@ describe('pause, reload and continue', () => {
   })
 })
 
+describe('pause while the upload is being created', () => {
+  it('saves the upload once the server made it, sends nothing, and shows it paused to continue later', async () => {
+    const server = fakeServer()
+    const create = server.deps.createUpload
+    let answer = () => {}
+    server.deps.createUpload = (i) => new Promise((resolve) => (answer = () => resolve(create(i))))
+    const session = createUploadSession(server.deps)
+    const file = localFile(10)
+    const started = session.start(input, file)
+    expect(session.getSnapshot().phase.kind).toBe('starting')
+    // the admin signs out (readyToSignOut pauses) before POST /api/admin/uploads answers
+    session.pause()
+    answer()
+    await started
+    expect(server.puts()).toEqual([])
+    expect(session.getSnapshot()).toMatchObject({ phase: { kind: 'paused', message: null }, pending: { uploadId: 'u-1', jobId: 'j-1' }, file })
+    expect(server.state.saved?.uploadId).toBe('u-1')
+    // continued later: everything goes up
+    expect(session.resume()).toBe(true)
+    await settle()
+    expect(server.puts()).toEqual([0, 1, 2])
+    expect(session.getSnapshot().phase.kind).toBe('done')
+  })
+
+  it('drops the request when the server refuses to create it, so the next upload runs', async () => {
+    const server = fakeServer()
+    const create = server.deps.createUpload
+    let refuse = true
+    server.deps.createUpload = async (i) => {
+      if (refuse) {
+        refuse = false
+        throw new ApiError(409, 'job_exists')
+      }
+      return create(i)
+    }
+    const session = createUploadSession(server.deps)
+    const first = session.start(input, localFile(10))
+    session.pause()
+    await expect(first).rejects.toMatchObject({ code: 'job_exists' })
+    expect(session.getSnapshot()).toMatchObject({ pending: null, phase: { kind: 'idle' } })
+    await session.start(input, localFile(10))
+    expect(server.puts()).toEqual([0, 1, 2])
+    expect(session.getSnapshot().phase.kind).toBe('done')
+  })
+})
+
+describe('the saved upload, checked when the dashboard opens', () => {
+  it('clears one whose final check went through while the tab reloaded, and shows it queued', async () => {
+    const server = fakeServer({ saved: saved(), uploads: { 'u-1': { status: 'complete', received: [0, 1, 2] } } })
+    const session = createUploadSession(server.deps)
+    const checked = session.checkSaved()
+    // nothing waits on the answer: the page shows the saved upload meanwhile
+    expect(session.getSnapshot()).toMatchObject({ pending: { uploadId: 'u-1' }, phase: { kind: 'idle' } })
+    await checked
+    expect(server.calls).toEqual(['state u-1'])
+    expect(session.getSnapshot()).toMatchObject({ pending: null, phase: { kind: 'done', jobId: 'j-1', title: 'Quotient Rule' } })
+    expect(server.state.saved).toBeNull()
+  })
+
+  it('finishes one with every chunk up (the server was still checking it), without the file', async () => {
+    const server = fakeServer({ saved: saved(), uploads: { 'u-1': { status: 'uploading', received: [0, 1, 2] } } })
+    const complete = server.deps.completeUpload
+    let answer = () => {}
+    server.deps.completeUpload = (id) => new Promise((resolve) => (answer = () => resolve(complete(id))))
+    const session = createUploadSession(server.deps)
+    const checked = session.checkSaved()
+    await settle()
+    expect(session.getSnapshot().phase.kind).toBe('finishing')
+    answer()
+    await checked
+    expect(server.calls).toEqual(['state u-1', 'complete u-1'])
+    expect(server.puts()).toEqual([])
+    expect(session.getSnapshot()).toMatchObject({ pending: null, phase: { kind: 'done', jobId: 'j-1' } })
+    expect(server.state.saved).toBeNull()
+  })
+
+  it('leaves it as it was when that final check fails', async () => {
+    const server = fakeServer({ saved: saved(), uploads: { 'u-1': { status: 'uploading', received: [0, 1, 2] } } })
+    server.deps.completeUpload = async () => {
+      throw new ApiError(409, 'size_mismatch')
+    }
+    const session = createUploadSession(server.deps)
+    await session.checkSaved()
+    expect(session.getSnapshot()).toMatchObject({ pending: { uploadId: 'u-1' }, phase: { kind: 'idle' } })
+    expect(server.state.saved?.uploadId).toBe('u-1')
+  })
+
+  it('clears one the server no longer has, or no longer takes (the worker has it, or it was closed)', async () => {
+    const cases = [{ uploads: {} }, ...['downloaded', 'deleted', 'expired'].map((status) => ({ uploads: { 'u-1': { status, received: [0, 1, 2] } } }))]
+    for (const c of cases) {
+      const server = fakeServer({ saved: saved(), ...c })
+      const session = createUploadSession(server.deps)
+      await session.checkSaved()
+      expect(session.getSnapshot(), JSON.stringify(c)).toMatchObject({ pending: null, phase: { kind: 'idle' } })
+      expect(server.state.saved).toBeNull()
+      expect(server.calls).toEqual(['state u-1'])
+    }
+  })
+
+  it('keeps one that still waits for chunks, and one it could not ask about', async () => {
+    const unfinished = fakeServer({ saved: saved(), uploads: { 'u-1': { status: 'uploading', received: [0, 2] } } })
+    const s1 = createUploadSession(unfinished.deps)
+    await s1.checkSaved()
+    expect(s1.getSnapshot()).toMatchObject({ pending: { uploadId: 'u-1' }, phase: { kind: 'idle' } })
+    expect(unfinished.calls).toEqual(['state u-1'])
+
+    for (const err of [new ApiError(0, 'network'), new ApiError(401, 'unauthenticated'), new ApiError(500, 'http_500')]) {
+      const server = fakeServer({ saved: saved() })
+      server.deps.uploadState = async () => {
+        throw err
+      }
+      const session = createUploadSession(server.deps)
+      let authLost = 0
+      session.onAuthLost(() => authLost++)
+      await session.checkSaved()
+      expect(session.getSnapshot(), err.code).toMatchObject({ pending: { uploadId: 'u-1' }, phase: { kind: 'idle' } })
+      expect(server.state.saved?.uploadId).toBe('u-1')
+      // the page's own session check deals with a sign-out
+      expect(authLost).toBe(0)
+    }
+  })
+
+  it('drops a late answer when the upload was discarded meanwhile', async () => {
+    const server = fakeServer({ saved: saved(), uploads: { 'u-1': { status: 'complete', received: [0, 1, 2] } } })
+    const state = server.deps.uploadState
+    let answer = () => {}
+    server.deps.uploadState = (id) => new Promise((resolve) => (answer = () => resolve(state(id))))
+    const session = createUploadSession(server.deps)
+    const checked = session.checkSaved()
+    session.forget()
+    answer()
+    await checked
+    expect(session.getSnapshot()).toMatchObject({ pending: null, phase: { kind: 'idle' } })
+  })
+
+  it('asks nothing when there is no saved upload, or one is running', async () => {
+    const empty = fakeServer()
+    await createUploadSession(empty.deps).checkSaved()
+    expect(empty.calls).toEqual([])
+
+    const server = fakeServer()
+    server.state.hold = true
+    const session = createUploadSession(server.deps)
+    void session.start(input, localFile(10))
+    await settle()
+    await session.checkSaved()
+    expect(server.calls).toEqual(['create', 'put u-1 0'])
+  })
+})
+
 describe('cancel', () => {
   it('stops the chunk on the wire first, then has the server drop the upload, then forgets it', async () => {
     const server = fakeServer()

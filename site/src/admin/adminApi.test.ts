@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from '../lib/api'
-import { adminApi, errorText } from './adminApi'
+import { ApiError, DEFAULT_TIMEOUT_MS } from '../lib/api'
+import { ME_TIMEOUT_MS, adminApi, errorText } from './adminApi'
 
 /** Stubs fetch with one answer per call, and records what was asked. */
 function stubFetch(answers: { status: number; body: unknown }[]) {
@@ -26,6 +26,35 @@ function stubFetch(answers: { status: number; body: unknown }[]) {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+})
+
+describe('me', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("gives up after ME_TIMEOUT_MS, before the site's own session check (GET /api/me) would", async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init: RequestInit = {}) =>
+          new Promise<Response>((_, reject) => {
+            init.signal?.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')))
+          }),
+      ),
+    )
+    let settled: unknown = null
+    void adminApi.me().catch((e: unknown) => {
+      settled = e
+    })
+    await vi.advanceTimersByTimeAsync(ME_TIMEOUT_MS - 1)
+    expect(settled).toBeNull()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(settled).toBeInstanceOf(ApiError)
+    expect(settled).toMatchObject({ status: 0, code: 'timeout' })
+    expect(ME_TIMEOUT_MS).toBeLessThan(DEFAULT_TIMEOUT_MS)
+  })
 })
 
 describe('cancelUpload', () => {

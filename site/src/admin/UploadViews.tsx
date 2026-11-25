@@ -3,7 +3,7 @@
  * shows while it runs or once it is queued (New lesson for a new lesson's recording, Replace a video
  * for a lesson's new video), and the strip under the header that follows it on every other page.
  */
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { buttonClass, cx } from '../components/progress/styles'
 import { ApiError } from '../lib/api'
 import { errorText } from './adminApi'
@@ -131,7 +131,8 @@ export function PendingUploadPanel({ snap, pending, onAuthLost }: { snap: Upload
     <div className="mx-auto max-w-2xl space-y-4">
       <Panel title={busy ? 'Uploading' : 'Unfinished upload'}>
         <div className="space-y-4 text-sm">
-          <p>
+          {/* a file name often has no spaces: let it break rather than run out of the panel */}
+          <p className="[overflow-wrap:anywhere]">
             {replacement ? <span className="text-muted">New video of </span> : null}
             <span className="font-semibold">{pending.title || (replacement ? 'the lesson' : 'New lesson')}</span>
             <span className="text-muted">
@@ -238,6 +239,10 @@ export function OtherUploadNotice({ title, pending }: { title: string; pending: 
 export function UploadStrip({ route }: { route: Route }) {
   const snap = useCurrentUpload()
   const { pending, phase, progress, eta } = snap
+  // the shell (signed in) always shows this strip: check an upload saved before a reload is still unfinished
+  useEffect(() => {
+    void currentUpload.checkSaved()
+  }, [])
 
   if (phase.kind === 'done') {
     if (onUploadHome(route, phase.replaceLessonId) || (route.view === 'job' && route.id === phase.jobId)) return null

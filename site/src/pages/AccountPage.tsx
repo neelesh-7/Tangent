@@ -14,6 +14,7 @@ import { formatFullDate, formatRelative } from '../components/progress/format'
 import { ArrowRightIcon, CheckIcon, LogOutIcon, RefreshIcon } from '../components/progress/icons'
 import { buttonClass, cardClass, cx } from '../components/progress/styles'
 import { useAccount, type AccountApi } from '../lib/progress/account'
+import { canSignOut } from '../lib/signOutGuard'
 
 export default function AccountPage() {
   return FEATURES.accounts ? <AccountPageWithServer /> : <AccountsUnavailable />
@@ -126,6 +127,8 @@ function SignedIn({ acct, headingRef, onDeleted }: { acct: AccountApi; headingRe
   }
 
   async function onSignOut() {
+    // an admin upload still running in this tab asks first and pauses (lib/signOutGuard.ts)
+    if (!canSignOut()) return
     setSigningOut(true)
     try {
       await signOut()

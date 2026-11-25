@@ -190,3 +190,96 @@ export function sparseTicks(n: number, most = 6): number[] {
   out.push(n - 1)
   return out
 }
+
+// ---------------------------------------------------------------------------
+// Axis labels and tooltips, laid out in px from the plot's measured width
+// ---------------------------------------------------------------------------
+
+/** The axis labels' font size in px (0.7rem at the browser's usual 16 px), until it is measured. */
+export const TICK_FONT = 11.2
+/** The least room, in px, kept between two axis labels. */
+export const TICK_GAP = 6
+
+/**
+ * About how wide a label is, in px at `font` px, from its letters. The widths per letter are a
+ * little over the site's font (Figtree), so labels laid out with them keep at least their gap.
+ */
+export function labelWidth(text: string, font: number = TICK_FONT): number {
+  let em = 0
+  for (const ch of text) {
+    if (ch === ' ') em += 0.3
+    else if ("fijlrtI1.,:;'!|()".includes(ch)) em += 0.4
+    else if ('mwMW%@'.includes(ch)) em += 0.9
+    else if (ch >= 'A' && ch <= 'Z') em += 0.7
+    else em += 0.58
+  }
+  return Math.ceil(em * font)
+}
+
+/** How a label sits on its point: the first starts there, the last ends there, the rest (and a lone one) are centred. */
+export function tickAlign(i: number, n: number): 'start' | 'center' | 'end' {
+  if (n > 1 && i === 0) return 'start'
+  if (n > 1 && i === n - 1) return 'end'
+  return 'center'
+}
+
+/** The [left, right] px of a label `w` wide at point i of n, on a row `width` wide. */
+export function tickSpan(i: number, n: number, w: number, width: number): [number, number] {
+  const x = n <= 1 ? width / 2 : (i / (n - 1)) * width
+  const align = tickAlign(i, n)
+  const left = align === 'start' ? x : align === 'end' ? x - w : x - w / 2
+  return [left, left + w]
+}
+
+/** True when the labels at `ticks` (in order) all stay inside the row and keep `gap` px between neighbours. */
+export function ticksFit(ticks: readonly number[], n: number, widthOf: (i: number) => number, width: number, gap: number = TICK_GAP): boolean {
+  let prev = -Infinity
+  for (const i of ticks) {
+    const [left, right] = tickSpan(i, n, widthOf(i), width)
+    // half a px of slack for rounding at the two ends, which sit exactly on the row's edges
+    if (left < -0.5 || right > width + 0.5 || left < prev + gap) return false
+    prev = right
+  }
+  return true
+}
+
+/**
+ * The axis labels to show for `labels` on a row `width` px wide: every step-th point from the first,
+ * at the smallest step that shows no more than `most` and keeps `gap` px between labels, then the
+ * last (a label too close to it is dropped). The first label starts at the left edge and the last
+ * ends at the right edge, so each needs about one and a half labels of room from its neighbour, which
+ * a count picked from the screen size alone did not leave. Without a width (the server render, before
+ * the first measure) only the first and the last show; on a row too narrow for both, only the last.
+ */
+export function fitTicks(
+  labels: readonly string[],
+  width: number | null,
+  { most = 7, gap = TICK_GAP, font = TICK_FONT }: { most?: number; gap?: number; font?: number } = {},
+): number[] {
+  const n = labels.length
+  if (n === 0) return []
+  if (n === 1) return [0]
+  if (width === null) return [0, n - 1]
+  const widths = labels.map((l) => labelWidth(l, font))
+  const widthOf = (i: number) => widths[i]
+  for (let step = 1; step < n - 1; step++) {
+    const t: number[] = []
+    for (let i = 0; i < n - 1; i += step) t.push(i)
+    while (t.length > 1 && !ticksFit([t[t.length - 1], n - 1], n, widthOf, width, gap)) t.pop()
+    t.push(n - 1)
+    if (t.length <= most && ticksFit(t, n, widthOf, width, gap)) return t
+  }
+  return ticksFit([0, n - 1], n, widthOf, width, gap) ? [0, n - 1] : [n - 1]
+}
+
+/**
+ * The left edge, in px from the plot's left, of a tooltip `tipW` wide for the point at x on a plot
+ * `plotW` wide: `gap` px right of the point, or left of it when the right would pass the plot's edge,
+ * or, when neither side has room, slid back as far as it must to stay inside the plot (against the
+ * left edge when it is wider than the plot).
+ */
+export function tipLeft(x: number, tipW: number, plotW: number, gap = 8): number {
+  if (x + gap + tipW <= plotW) return x + gap
+  if (x - gap - tipW >= 0) return x - gap - tipW
+  return Math.max(0, plotW - tipW)
+}

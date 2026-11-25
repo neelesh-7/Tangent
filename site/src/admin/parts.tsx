@@ -25,7 +25,8 @@ export function Field({ label, htmlFor, hint, error, children }: { label: string
         {label}
       </label>
       {children}
-      {error ? <p className="mt-1.5 text-sm text-danger">{error}</p> : hint ? <p className="mt-1.5 text-xs text-muted">{hint}</p> : null}
+      {/* a hint may name a file, often with no spaces: it breaks anywhere rather than run out of the card */}
+      {error ? <p className="mt-1.5 text-sm text-danger">{error}</p> : hint ? <p className="mt-1.5 text-xs text-muted [overflow-wrap:anywhere]">{hint}</p> : null}
     </div>
   )
 }

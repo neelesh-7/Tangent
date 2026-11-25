@@ -351,7 +351,10 @@ export function RetimePanel({
                         {k === 'notes' ? 'Notes' : 'Rewatch'}
                       </Badge>
                     ))}
-                    <span className="min-w-0 flex-1 text-sm text-ink [overflow-wrap:anywhere]">{row.moments.map((x) => plain(x.label)).join(' · ')}</span>
+                    {/* below sm, when the badges leave it under 9rem, the label wraps to its own line instead of a sliver */}
+                    <span className="min-w-0 flex-1 text-sm text-ink [overflow-wrap:anywhere] max-sm:min-w-[min(9rem,100%)]">
+                      {row.moments.map((x) => plain(x.label)).join(' · ')}
+                    </span>
                   </div>
                   {row.goneNow && !m.gone ? (
                     <p className="text-xs text-muted">
@@ -566,8 +569,12 @@ function RowBox({ state, children }: { state: RowState | 'gone'; children: React
   const s = STATE_STYLE[state]
   return (
     <div className={cx('relative space-y-2 rounded-xl border p-2.5', s.border)}>
-      <div className="absolute top-2 right-2">{s.badge}</div>
-      <div className="space-y-2 pr-28">{children}</div>
+      {/* below sm the badge sits on its own line above the content, so a narrow row keeps its whole
+          width; from sm it sits in the corner, beside a gutter wider than it ("Not in the new video"
+          is wider than the others, so that state gets a wider gutter). sm:block makes the wrapper a
+          plain block again from sm, so the badge keeps its old baseline spot */}
+      <div className="flex justify-end sm:absolute sm:top-2 sm:right-2 sm:block">{s.badge}</div>
+      <div className={cx('space-y-2', state === 'gone' ? 'sm:pr-36' : 'sm:pr-28')}>{children}</div>
     </div>
   )
 }
@@ -661,7 +668,9 @@ function TimeLine({
         <label htmlFor={id} className="mb-1 block text-xs font-semibold text-muted">
           {label}
         </label>
-        <span className="inline-flex items-center gap-1">
+        {/* below sm only: on a narrow row the buttons go under the field instead of past the row;
+            from sm the group stays on one line as before */}
+        <span className="inline-flex items-center gap-1 max-sm:flex-wrap">
           <input
             id={id}
             className={cx(small, 'max-w-28 font-mono')}
@@ -754,7 +763,8 @@ function CalloutBox({
   return (
     <RowBox state={c.gone ? 'gone' : state}>
       <div className="flex flex-wrap items-end gap-2">
-        <div>
+        {/* below sm the kind takes the whole line, so the select isn't squeezed to its text */}
+        <div className="max-sm:w-full">
           <label htmlFor={`${id}-kind`} className="mb-1 block text-xs font-semibold text-muted">
             Callout {index + 1}
           </label>
@@ -809,7 +819,8 @@ function CalloutBox({
               <label htmlFor={`${id}-until`} className="mb-1 block text-xs font-semibold text-muted">
                 Until
               </label>
-              <span className="inline-flex items-center gap-1">
+              {/* wraps below sm only, like the time field above */}
+              <span className="inline-flex items-center gap-1 max-sm:flex-wrap">
                 <input
                   id={`${id}-until`}
                   className={cx(small, 'max-w-28 font-mono')}

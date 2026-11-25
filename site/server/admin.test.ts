@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AddressInfo } from 'node:net'
 import { createServer, request, type Server } from 'node:http'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
@@ -31,7 +31,14 @@ import {
   isClientAbort,
   parseAdminUsernames,
   parseMediaOrigin,
+  sha256File,
 } from './uploads.ts'
+
+// The real sha256File, wrapped so a test can hold one upload's final hash open (see completeHeldOpen).
+vi.mock('./uploads.ts', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./uploads.ts')>()
+  return { ...real, sha256File: vi.fn(real.sha256File) }
+})
 
 const tmpRoot = mkdtempSync(join(tmpdir(), 'tangent-admin-test-'))
 const SITE = 'https://stayonthetangent.ca'
@@ -216,6 +223,36 @@ async function uploadAll(h: Harness, cookie: string, slug: string, video: Buffer
   if (done.status !== 200) throw new Error(`complete: ${done.status} ${await done.text()}`)
   const { sha256: hash } = (await done.json()) as { sha256: string }
   return { ...up, sha256: hash }
+}
+
+/**
+ * Sends /complete for `uploadId` and holds it inside its final hash (the sha256File await, after the
+ * checks) while `meanwhile` runs, then lets the hash finish and returns the answer.
+ */
+async function completeHeldOpen(h: Harness, cookie: string, uploadId: string, meanwhile: () => Promise<void>): Promise<Response> {
+  const actual = await vi.importActual<typeof import('./uploads.ts')>('./uploads.ts')
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let entered = () => {}
+  const hashing = new Promise<void>((resolve) => {
+    entered = resolve
+  })
+  vi.mocked(sha256File).mockImplementationOnce(async (path) => {
+    entered()
+    await gate
+    return actual.sha256File(path)
+  })
+  const pending = call(h, `/api/admin/uploads/${uploadId}/complete`, { cookie, body: {} })
+  try {
+    const early = await Promise.race([hashing.then(() => null), pending])
+    if (early) throw new Error(`complete answered ${early.status} before it hashed the file`)
+    await meanwhile()
+  } finally {
+    release()
+  }
+  return pending
 }
 
 interface JobJson {
@@ -864,6 +901,39 @@ describe('upload validation', () => {
     // unknown ids and non-admins
     expect((await call(h, `/api/admin/uploads/${randomUUID()}/cancel`, { cookie: teacher, body: {} })).status).toBe(404)
     expect((await call(h, `/api/admin/uploads/${up.uploadId}/cancel`, { cookie: student, body: {} })).status).toBe(403)
+  })
+
+  it('answers upload_busy to a cancel while the upload completes, and leaves the job queued', async () => {
+    const a = await start({}, { accounts: ['teacher'] })
+    try {
+      const cookie = cookieOf(a, 'teacher')
+      const video = fakeVideo(CHUNK + 10)
+      const up = await createUpload(a, cookie, 'cancel-while-checking', video.length)
+      for (let n = 0; n < up.chunks; n++) expect((await putChunk(a, cookie, up.uploadId, n, chunkOf(video, n))).status).toBe(200)
+      const cancel = () => call(a, `/api/admin/uploads/${up.uploadId}/cancel`, { cookie, body: {} })
+
+      // a second tab's Cancel (or a stale Discard) while the server checks the whole file
+      const done = await completeHeldOpen(a, cookie, up.uploadId, async () => {
+        const busy = await cancel()
+        expect(busy.status).toBe(409)
+        expect(await busy.json()).toEqual({ error: 'upload_busy' })
+        expect((await getJob(a, cookie, up.jobId)).status).toBe('uploading')
+      })
+      expect(done.status).toBe(200)
+      expect(await done.json()).toEqual({ ok: true, sha256: sha256(video) })
+      const job = await getJob(a, cookie, up.jobId)
+      expect(job.status).toBe('queued')
+      expect(job.step).toBe('uploaded')
+      expect(existsSync(join(a.uploadDir, 'raw', `${up.uploadId}.mov`))).toBe(true)
+
+      // once it is complete there is nothing left to cancel, and the job stays queued
+      const late = await cancel()
+      expect(late.status).toBe(409)
+      expect(await late.json()).toEqual({ error: 'upload_closed' })
+      expect((await getJob(a, cookie, up.jobId)).status).toBe('queued')
+    } finally {
+      await stop(a)
+    }
   })
 
   it('answers 507 when the disk would keep less than 1 GiB free', async () => {
