@@ -229,7 +229,7 @@ function LessonCard({ course, unit, lesson, progress, step }: { course: Course; 
                   <p className="text-xs text-muted">{status?.practiceBest != null ? `Best ${Math.round(status.practiceBest)}%` : 'Instant feedback on every question'}</p>
                 </div>
                 <Button to={paths.practice(lesson.id)} size="sm" variant="secondary" leading={<PencilIcon size={15} />}>
-                  Practise<VisuallyHidden>: {lesson.title}</VisuallyHidden>
+                  Practice<VisuallyHidden>: {lesson.title}</VisuallyHidden>
                 </Button>
               </div>
             ) : (

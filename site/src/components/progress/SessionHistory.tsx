@@ -99,7 +99,7 @@ const KIND_LABEL: Partial<Record<SessionRecord['mode'], string>> = {
 
 /** The name under the kind label: the unit, course or lesson the session covered. */
 function coveredName(s: SessionRecord): string {
-  if (s.mode === 'challenge') return s.scope?.kind === 'course' ? courseTitle(s.scope.id) : 'Skills you’ve practised'
+  if (s.mode === 'challenge') return s.scope?.kind === 'course' ? courseTitle(s.scope.id) : 'Skills you’ve practiced'
   if (s.scope?.kind === 'unit') return unitTitle(s.scope.id)
   if (s.scope?.kind === 'course') return courseTitle(s.scope.id)
   return numberedLessonTitle(s.lessonId)

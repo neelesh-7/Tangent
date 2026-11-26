@@ -96,7 +96,7 @@ const units: Unit[] = [
       naturalLogarithm,
       derivativeOfBToTheX,
       derivativeOfLogB,
-      soon('3', 'exponential-logarithmic-recap', 'Exponential & Logarithmic Derivatives: Recap', 'Compare routes with and without log laws and practise the test’s application questions.', { extension: true }),
+      soon('3', 'exponential-logarithmic-recap', 'Exponential & Logarithmic Derivatives: Recap', 'Compare routes with and without log laws and practice the test’s application questions.', { extension: true }),
     ],
   },
   {

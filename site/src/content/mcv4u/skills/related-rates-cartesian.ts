@@ -21,7 +21,7 @@
  * times of the same size and Pythagorean-triple distances; and the sliding ladder (constant
  * length, so d(L²)/dt = 0; the top's rate comes out negative because the height shrinks). Their
  * own numbers are never asked (`isWorksheetCars`, `isWorksheetLadder`), nor is his example.
- * Not practised (the video doesn't teach them): objects moving toward each other or crossing the
+ * Not practiced (the video doesn't teach them): objects moving toward each other or crossing the
  * other's path (negative or signed rates), shadows and other similar-triangle movers.
  */
 import { Fraction } from '../../../engine/fmt'

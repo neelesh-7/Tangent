@@ -41,7 +41,7 @@ export function GoOverThese({ skills, className }: { skills: readonly MissedSkil
               {m.problem.video ? <RewatchLink video={m.problem.video} /> : null}
               {m.lessonId ? (
                 <Button to={paths.skillPractice(m.lessonId, m.skillId)} size="sm" variant="secondary" leading={<TargetIcon size={16} />}>
-                  Practise this skill
+                  Practice this skill
                 </Button>
               ) : null}
             </div>

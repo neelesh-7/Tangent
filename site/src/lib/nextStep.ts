@@ -1,7 +1,7 @@
 /**
  * CONTRACT (WP3): the single "Up next" step shown on home, course, unit and
  * lesson pages and at the end of sessions. Order: video → practice → next
- * lesson → unit test (when every ready lesson of the unit is practised) →
+ * lesson → unit test (when every ready lesson of the unit is practiced) →
  * exam. Returns null for brand-new visitors (no nagging).
  *
  * Rules (pure, no clock except for the optional challenge check):

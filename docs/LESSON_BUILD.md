@@ -115,7 +115,7 @@ Copy the structure of `skills/quotient-rule.ts`: seeded `Skill.generate`, diffic
 - If a handout uses another method, keep the problem *type* but solve it his way.
 
 **What to leave out:**
-- Practise only what this lesson's video teaches. Anything else stays out, and gets listed in your report.
+- Practice only what this lesson's video teaches. Anything else stays out, and gets listed in your report.
 
 **Correctness:**
 - Every answer must be mathematically right.

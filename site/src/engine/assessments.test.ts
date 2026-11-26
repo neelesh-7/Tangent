@@ -408,7 +408,7 @@ describe('mastery challenge', () => {
     }
   })
 
-  it('asks one question at the last practised difficulty and one a level higher (max 3)', () => {
+  it('asks one question at the last practiced difficulty and one a level higher (max 3)', () => {
     const s = unlockedState()
     const attempt = (skillId: string, difficulty: 1 | 2 | 3, i: number) => ({
       id: `a${i}`,

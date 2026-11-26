@@ -563,7 +563,7 @@ function lastDifficulty(progress: ProgressState, skillId: string): Difficulty {
 }
 
 /**
- * 6 questions on 3 skills (2 each: one at the last practised difficulty, one a
+ * 6 questions on 3 skills (2 each: one at the last practiced difficulty, one a
  * level higher, capped at 3; an open misconception is targeted on the first),
  * interleaved so a skill never comes twice in a row. [] when not unlocked.
  */

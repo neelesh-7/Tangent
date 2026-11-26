@@ -32,7 +32,7 @@ type Open = { kind: 'lesson'; unit: Unit; lesson: Lesson; skillId?: string } | {
 /**
  * Khan-style overview: one square per skill of every ready lesson, grouped by
  * lesson, one row per unit, with a star for the unit test. Each lesson group
- * is one 44 px button that opens a sheet listing its skills (with "Practise
+ * is one 44 px button that opens a sheet listing its skills (with "Practice
  * this skill" links), so touch targets stay large on phones.
  */
 export function SkillGrid({ course, progress, units = course.units, upNext, showTitles = true, className }: SkillGridProps) {
@@ -194,7 +194,7 @@ function LessonSkillsSheet({
         </>
       }
     >
-      <p className="text-sm text-muted">Practise one skill with 4 questions, or do the full practice set.</p>
+      <p className="text-sm text-muted">Practice one skill with 4 questions, or do the full practice set.</p>
       <ul className="mt-3 divide-y divide-line rounded-card border border-line">
         {lesson.skills.map((id) => {
           const level = skillLevel(progress, id)
@@ -212,11 +212,11 @@ function LessonSkillsSheet({
                 to={paths.skillPractice(lesson.id, id)}
                 size="sm"
                 variant="ghost"
-                aria-label={`Practise this skill: ${title} (4 questions). Now ${LEVEL_LABEL[level]}.`}
+                aria-label={`Practice this skill: ${title} (4 questions). Now ${LEVEL_LABEL[level]}.`}
                 trailing={<ArrowRightIcon size={15} />}
                 className="min-h-11"
               >
-                Practise
+                Practice
               </Button>
             </li>
           )

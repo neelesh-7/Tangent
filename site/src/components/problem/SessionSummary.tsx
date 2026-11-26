@@ -74,7 +74,7 @@ export function SessionSummary({ mode, sessionId, entries, results, times, lesso
     headingRef.current?.focus({ preventScroll: false })
   }, [])
 
-  const restartLabel = mode === 'review' ? 'New review set' : mode === 'unit-test' ? 'Retake with new questions' : 'Practise again'
+  const restartLabel = mode === 'review' ? 'New review set' : mode === 'unit-test' ? 'Retake with new questions' : 'Practice again'
 
   return (
     <div className="space-y-6 animate-rise motion-reduce:animate-none">
@@ -97,7 +97,7 @@ export function SessionSummary({ mode, sessionId, entries, results, times, lesso
                   : anyWrong
                     ? mode === 'review'
                       ? 'Anything you missed goes back into your review list, so it will come up again.'
-                      : 'Every mistake is saved, so you can practise them again with new numbers whenever you like.'
+                      : 'Every mistake is saved, so you can practice them again with new numbers whenever you like.'
                     : redeemed
                       ? 'Your skill levels below have been updated.'
                       : 'Every question right. Your skill levels below have been updated.'}
@@ -120,7 +120,7 @@ export function SessionSummary({ mode, sessionId, entries, results, times, lesso
               variant={step || untimedTest ? 'secondary' : 'primary'}
               leading={<TargetIcon size={18} />}
             >
-              Practise my mistakes
+              Practice my mistakes
             </Button>
           ) : null}
           {onRestart ? (
@@ -153,7 +153,7 @@ export function SessionSummary({ mode, sessionId, entries, results, times, lesso
       {missed.length > 0 && (mode === 'unit-test' || mode === 'challenge') ? (
         <Card padding="md">
           <h2 className="text-lg font-bold text-ink">Go over these</h2>
-          <p className="mt-0.5 text-sm text-muted">Rewatch the moment in the video, then practise the skill with 4 new questions.</p>
+          <p className="mt-0.5 text-sm text-muted">Rewatch the moment in the video, then practice the skill with 4 new questions.</p>
           <GoOverThese skills={missed} className="mt-1" />
         </Card>
       ) : null}

@@ -34,7 +34,7 @@ export function ExtensionBadge() {
 
 /**
  * One lesson in a course outline: status, title (stretched link), summary,
- * video length, skill mastery squares and quick Watch / Practise actions.
+ * video length, skill mastery squares and quick Watch / Practice actions.
  * Lessons without a recorded video are dimmed, labelled "Video coming soon"
  * and not clickable.
  */
@@ -117,7 +117,7 @@ export function LessonRow({ course, unit, lesson, progress, headingLevel = 3, up
           </Button>
           {lesson.practice ? (
             <Button to={paths.practice(lesson.id)} size="sm" variant="ghost" className="max-sm:px-2.5" leading={<PencilIcon size={15} />}>
-              Practise<VisuallyHidden>: {lesson.title}</VisuallyHidden>
+              Practice<VisuallyHidden>: {lesson.title}</VisuallyHidden>
             </Button>
           ) : null}
         </div>

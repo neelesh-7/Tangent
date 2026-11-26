@@ -7,7 +7,7 @@ import { lessonTitle, reviewHref, skillLessonId } from './names'
 import { SkillRow } from './SkillRow'
 import { buttonClass, cardClass, cx } from './styles'
 
-/** The learner's weakest skills, what keeps going wrong, and a way to practise each. */
+/** The learner's weakest skills, what keeps going wrong, and a way to practice each. */
 export function WeakSpots({ state, weak }: { state: ProgressState; weak: WeakSkill[] }) {
   if (weak.length === 0) {
     return (
@@ -35,7 +35,7 @@ export function WeakSpots({ state, weak }: { state: ProgressState; weak: WeakSki
               stats={stats}
               action={
                 <Link to={reviewHref(lessonId)} className={buttonClass('secondary', 'sm', 'w-full sm:w-auto')}>
-                  Practise this
+                  Practice this
                 </Link>
               }
             >

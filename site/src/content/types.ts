@@ -64,7 +64,7 @@ export interface Lesson {
   skills: string[]
   /**
    * Skills whose generators exist but that this lesson's video doesn't teach yet
-   * (e.g. evaluating f′(a), taught in "Equations of Tangents"). Never shown, practised
+   * (e.g. evaluating f′(a), taught in "Equations of Tangents"). Never shown, practiced
    * or tested until a video covers them — then move them into `skills`.
    */
   heldBackSkills?: string[]

@@ -197,7 +197,7 @@ export function ExamCard({ course, progress, primary = false, className, heading
         <Tile icon={GraduationIcon} tone="accent" />
         <div className="min-w-0 flex-1">
           <p className="text-xs font-bold uppercase tracking-[0.12em] text-accent-ink">Course exam</p>
-          <Heading className="mt-1 text-xl font-bold text-ink">Practise the final exam</Heading>
+          <Heading className="mt-1 text-xl font-bold text-ink">Practice the final exam</Heading>
           <p className="mt-1.5 text-sm leading-relaxed text-muted">
             One timed sitting with no pause. Every kind of question from the recorded lessons appears at least once. You’ll see your marks and every
             solution when you hand it in.
@@ -238,7 +238,7 @@ export function ChallengeCard({ course, progress, primary = false, className }: 
             <p className="text-sm leading-relaxed text-muted">
               {c.doneToday
                 ? 'Done today. Another one is ready whenever you are.'
-                : `${CHALLENGE_QUESTIONS} questions on 3 skills you’ve already practised. Get both right on a skill to move it up a level.`}
+                : `${CHALLENGE_QUESTIONS} questions on 3 skills you’ve already practiced. Get both right on a skill to move it up a level.`}
             </p>
             <p className="mt-0.5 text-xs font-medium text-muted">
               {CHALLENGE_QUESTIONS} questions · {challengeMinutesLabel(progress, course)} · untimed

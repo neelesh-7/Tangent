@@ -17,7 +17,7 @@
  * slicks, sphere volume for balloons, a square's area, given the radius or given the area or
  * volume so the radius comes first), numbers of the same size and units (cm/s, m/min), and the
  * wording "Determine the rate at which… at the instant when…". Their own numbers are rejected
- * (`isWorksheetCase`), and so is his example. Not practised (the video doesn't teach them):
+ * (`isWorksheetCase`), and so is his example. Not practiced (the video doesn't teach them):
  * shrinking quantities (negative rates), instants given by elapsed time (r = rate × time),
  * cylinders and prisms (the product rule with two changing dimensions).
  */

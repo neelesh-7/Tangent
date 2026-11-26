@@ -135,7 +135,7 @@ export function AssessmentResults({ state, entries, layout, noun, eyebrow, cours
               variant={step ? 'secondary' : 'primary'}
               leading={<TargetIcon size={18} />}
             >
-              Practise my mistakes ({total - correct})
+              Practice my mistakes ({total - correct})
             </Button>
           ) : null}
           <Button size="lg" variant="secondary" onClick={onRetake} leading={<RotateIcon size={18} />}>
@@ -189,7 +189,7 @@ export function AssessmentResults({ state, entries, layout, noun, eyebrow, cours
       {missed.length > 0 ? (
         <Card padding="md">
           <h2 className="text-lg font-bold text-ink">Go over these</h2>
-          <p className="mt-0.5 text-sm text-muted">Rewatch the moment in the video, then practise the skill with 4 new questions.</p>
+          <p className="mt-0.5 text-sm text-muted">Rewatch the moment in the video, then practice the skill with 4 new questions.</p>
           <GoOverThese skills={missed} className="mt-1" />
         </Card>
       ) : null}

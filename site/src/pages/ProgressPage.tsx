@@ -62,7 +62,7 @@ export default function ProgressPage() {
           <h1 id={PAGE_TITLE_ID} tabIndex={-1} className="text-4xl leading-[1.05] font-extrabold text-ink outline-none sm:text-5xl">
             My progress
           </h1>
-          <p className="mt-3 text-lg leading-relaxed text-muted">What you’ve watched, practised and tested, and what to work on next.</p>
+          <p className="mt-3 text-lg leading-relaxed text-muted">What you’ve watched, practiced and tested, and what to work on next.</p>
         </div>
         <Link to="/settings" className={buttonClass('ghost', 'sm', 'min-h-11 text-muted')}>
           <CogIcon size={18} />
@@ -155,7 +155,7 @@ function Overview({ state, openMistakes }: { state: ProgressState; openMistakes:
         <StatCard label="Questions answered" value={t.questions.toLocaleString('en-CA')} />
         <StatCard label="Accuracy" value={accuracy === null ? '–' : accuracy} unit={accuracy === null ? undefined : '%'} />
         <StatCard label="Minutes watched" value={t.minutesWatched.toLocaleString('en-CA')} unit="min" />
-        <StatCard label="Minutes practising" value={t.minutesPracticed.toLocaleString('en-CA')} unit="min" />
+        <StatCard label="Minutes practicing" value={t.minutesPracticed.toLocaleString('en-CA')} unit="min" />
         <StreakStat state={state} className="col-span-2 sm:col-span-1" />
       </dl>
 
@@ -189,7 +189,7 @@ function Overview({ state, openMistakes }: { state: ProgressState; openMistakes:
         <PracticeHistory sessions={practice} practiceSec={practiceSec} />
       </Section>
 
-      <Section title="Days active" description="Days you watched or practised, over the last 10 weeks.">
+      <Section title="Days active" description="Days you watched or practiced, over the last 10 weeks.">
         <div className={cx(cardClass, 'p-5 sm:p-6')}>
           <ActivityCalendar activity={activity} />
         </div>
@@ -236,13 +236,13 @@ function MistakesCta({ count }: { count: number }) {
         <TargetIcon size={24} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="font-display text-lg font-semibold text-ink">Practise my mistakes</p>
+        <p className="font-display text-lg font-semibold text-ink">Practice my mistakes</p>
         <p className="mt-0.5 text-sm text-muted">
           {plural(count, 'mistake')} still to fix. You’ll get fresh questions aimed at exactly what went wrong.
         </p>
       </div>
       <Link to={reviewHref()} className={buttonClass('primary', 'md', 'shrink-0')}>
-        Practise my mistakes
+        Practice my mistakes
         <ArrowRightIcon size={18} />
       </Link>
     </div>

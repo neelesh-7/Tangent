@@ -49,7 +49,7 @@ function session(over: Partial<SessionRecord>): SessionRecord {
   return { id: id('ses'), mode: 'practice', lessonId: null, startedAt: 1_000, finishedAt: 2_000, total: 10, correct: 10, attemptIds: [id('att')], ...over }
 }
 
-const practised = (lessonId: string, correct = 10, at = 2_000) => session({ lessonId, correct, startedAt: at - 500, finishedAt: at })
+const practiced = (lessonId: string, correct = 10, at = 2_000) => session({ lessonId, correct, startedAt: at - 500, finishedAt: at })
 const unitTest = (unitId: string, over: Partial<SessionRecord> = {}) => session({ mode: 'unit-test', scope: { kind: 'unit', id: unitId }, variant: 'timed', ...over })
 
 function skill(skillId: string, level: MasteryLevel, over: Partial<SkillProgress> = {}): SkillProgress {
@@ -94,20 +94,20 @@ describe('nextStep', () => {
   })
 
   it('does not send someone back to the video once they have finished a practice set', () => {
-    const s = state({ sessions: [practised('L1', 4)] })
+    const s = state({ sessions: [practiced('L1', 4)] })
     const step = nextStep(s, C)
     expect(step).toMatchObject({ kind: 'practice', lessonId: 'L1', action: 'Try again' })
     expect(step?.meta).toContain('Best 40%')
   })
 
   it('moves on after a second set even if it is still under 70%', () => {
-    const s = state({ sessions: [practised('L1', 4), practised('L1', 5, 3_000)] })
+    const s = state({ sessions: [practiced('L1', 4), practiced('L1', 5, 3_000)] })
     expect(isLessonDone(s, L1)).toBe(true)
     expect(nextStep(s, C)).toMatchObject({ kind: 'lesson', lessonId: 'L2', label: 'Lesson 1.3 · Title L2', action: 'Go' })
   })
 
   it('treats a lesson as done without the video when practice is 70% or better', () => {
-    const s = state({ sessions: [practised('L1', 7)] })
+    const s = state({ sessions: [practiced('L1', 7)] })
     expect(isLessonDone(s, L1)).toBe(true)
     expect(nextStep(s, C)?.lessonId).toBe('L2')
   })
@@ -118,26 +118,26 @@ describe('nextStep', () => {
     expect(nextStep(s, C)).toMatchObject({ kind: 'video', lessonId: 'L1' })
   })
 
-  it('recommends the unit test once every ready lesson in the unit is practised', () => {
-    const s = state({ sessions: [practised('L1'), practised('L2', 10, 3_000)] })
+  it('recommends the unit test once every ready lesson in the unit is practiced', () => {
+    const s = state({ sessions: [practiced('L1'), practiced('L2', 10, 3_000)] })
     const step = nextStep(s, C)
     expect(step).toMatchObject({ kind: 'unit-test', unitId: 'U1', href: '/test/U1', label: 'Unit 1 test', action: 'Start' })
     expect(step?.meta).toMatch(/questions/)
   })
 
   it('does not count the untimed practice version of the unit test', () => {
-    const s = state({ sessions: [practised('L1'), practised('L2', 10, 3_000), unitTest('U1', { variant: 'untimed' })] })
+    const s = state({ sessions: [practiced('L1'), practiced('L2', 10, 3_000), unitTest('U1', { variant: 'untimed' })] })
     expect(nextStep(s, C)?.kind).toBe('unit-test')
   })
 
   it('moves to the next unit after the unit test', () => {
-    const s = state({ sessions: [practised('L1'), practised('L2', 10, 3_000), unitTest('U1')] })
+    const s = state({ sessions: [practiced('L1'), practiced('L2', 10, 3_000), unitTest('U1')] })
     expect(nextStep(s, C)).toMatchObject({ kind: 'lesson', lessonId: 'L3', unitId: 'U2', label: 'Lesson 2.1 · Title L3' })
   })
 
   it('keeps recommending the unit test (Retake) while the best timed attempt is under Level 3 (70 %)', () => {
     const marks = (pct: number) => ({ earned: pct, possible: 100, byCategory: {} })
-    const base = [practised('L1'), practised('L2', 10, 3_000)]
+    const base = [practiced('L1'), practiced('L2', 10, 3_000)]
     for (const pct of [20, 65, 69]) {
       const s = state({ sessions: [...base, unitTest('U1', { marks: marks(pct), finishedAt: 5_000 })] })
       const step = nextStep(s, C)
@@ -190,29 +190,29 @@ describe('nextStep', () => {
   })
 
   it('goes back for a skipped lesson before the unit test', () => {
-    // practised L2 only: L1 (earlier in the unit) comes next, then the test
-    const s = state({ sessions: [practised('L2')] })
+    // practiced L2 only: L1 (earlier in the unit) comes next, then the test
+    const s = state({ sessions: [practiced('L2')] })
     expect(nextStep(s, C)).toMatchObject({ kind: 'lesson', lessonId: 'L1' })
   })
 
   it('recommends the course exam once every unit with ready lessons has a finished unit test', () => {
-    const s = state({ sessions: [practised('L1'), practised('L2'), practised('L3'), unitTest('U1'), unitTest('U2')] })
+    const s = state({ sessions: [practiced('L1'), practiced('L2'), practiced('L3'), unitTest('U1'), unitTest('U2')] })
     expect(nextStep(s, C)).toMatchObject({ kind: 'exam', href: '/exam/C', label: 'Course exam' })
   })
 
   it('skips units whose lessons are all coming soon (and units with no lessons)', () => {
-    const s = state({ sessions: [practised('L1'), practised('L2'), practised('L3'), unitTest('U1')] })
+    const s = state({ sessions: [practiced('L1'), practiced('L2'), practiced('L3'), unitTest('U1')] })
     expect(nextStep(s, C)).toMatchObject({ kind: 'unit-test', unitId: 'U2' })
   })
 
   it('returns null when everything is done and no challenge is unlocked', () => {
-    const s = state({ sessions: [practised('L1'), practised('L2'), practised('L3'), unitTest('U1'), unitTest('U2'), session({ mode: 'exam', scope: { kind: 'course', id: 'C' } })] })
+    const s = state({ sessions: [practiced('L1'), practiced('L2'), practiced('L3'), unitTest('U1'), unitTest('U2'), session({ mode: 'exam', scope: { kind: 'course', id: 'C' } })] })
     expect(nextStep(s, C, undefined, { now: 10_000 })).toBeNull()
   })
 
   it('offers a mastery challenge at the very end when it is unlocked', () => {
     const skills = { a: skill('a', 'familiar'), b: skill('b', 'familiar'), c: skill('c', 'proficient') }
-    const s = state({ skills, sessions: [practised('L1'), practised('L2'), practised('L3'), unitTest('U1'), unitTest('U2'), session({ mode: 'exam', scope: { kind: 'course', id: 'C' } })] })
+    const s = state({ skills, sessions: [practiced('L1'), practiced('L2'), practiced('L3'), unitTest('U1'), unitTest('U2'), session({ mode: 'exam', scope: { kind: 'course', id: 'C' } })] })
     expect(nextStep(s, C, undefined, { now: 10_000 })).toMatchObject({ kind: 'challenge', href: '/challenge/C' })
   })
 
@@ -240,7 +240,7 @@ describe('nextStep', () => {
   })
 
   it('on a lesson page, gives that lesson its own step even if it is untouched', () => {
-    const s = state({ sessions: [practised('L1')] })
+    const s = state({ sessions: [practiced('L1')] })
     expect(nextStep(s, C, { lessonId: 'L3' })).toMatchObject({ kind: 'video', lessonId: 'L3', action: 'Watch', meta: '10:00' })
     // done lesson → the next thing after it
     expect(nextStep(s, C, { lessonId: 'L1' })).toMatchObject({ kind: 'lesson', lessonId: 'L2' })
@@ -264,7 +264,7 @@ describe('nextStep', () => {
     const s = state({ videos: video(power.id, { maxWatchedSec: 30, durationSec: power.video!.durationSec }) })
     const step = nextStep(s, mcv4u)
     expect(step).toMatchObject({ kind: 'video', lessonId: power.id, unitId: 'mcv4u.u1', href: '/course/calculus-and-vectors/derivatives/power-rule' })
-    const after = nextStep(state({ sessions: [practised(power.id)] }), mcv4u)
+    const after = nextStep(state({ sessions: [practiced(power.id)] }), mcv4u)
     // first principles (1.1) was skipped: the walk goes forward to the next recorded lesson first, then wraps back
     expect(after).toMatchObject({ kind: 'lesson', label: 'Lesson 1.6 · The Product Rule' })
   })
