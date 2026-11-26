@@ -156,7 +156,12 @@ export function AnswersForm({
                 />
               </Cell>
               <label className="flex items-center gap-2 text-xs text-muted sm:col-span-12">
-                <input type="checkbox" checked={r.positive} onChange={(e) => update(i, { positive: e.target.checked })} />
+                <input
+                  type="checkbox"
+                  className="size-4 shrink-0 accent-brand-600 dark:accent-brand-400"
+                  checked={r.positive}
+                  onChange={(e) => update(i, { positive: e.target.checked })}
+                />
                 Treat {r.var.trim() || 'x'} as positive (for ln and roots)
               </label>
             </fieldset>

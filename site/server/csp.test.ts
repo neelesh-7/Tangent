@@ -1,8 +1,9 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { Request, Response } from 'express'
 import { buildCsp, contentSecurityPolicy, inlineScriptHashes, parseOrigins } from './csp.ts'
 
@@ -47,6 +48,14 @@ describe('inlineScriptHashes', () => {
 
   it('returns nothing for a page without inline scripts', () => {
     expect(inlineScriptHashes('<!doctype html><div id="root"></div>')).toEqual([])
+  })
+
+  it('finds the same one theme script in the site (index.html) and the dashboard build (admin.html)', () => {
+    // Vite keeps a classic inline script as written, so each build's CSP allows this hash
+    const page = (name: string) => inlineScriptHashes(readFileSync(fileURLToPath(new URL(`../${name}`, import.meta.url)), 'utf8'))
+    const site = page('index.html')
+    expect(site).toHaveLength(1)
+    expect(page('admin.html')).toEqual(site)
   })
 })
 

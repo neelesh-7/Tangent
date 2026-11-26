@@ -2,14 +2,18 @@
  * Content-Security-Policy for the app.
  *
  * - Scripts: same origin, plus the hash of every inline <script> in the built
- *   index.html (today: the tiny theme script that runs before first paint),
- *   computed from the file itself so it can never drift from the build.
+ *   page (today: the tiny theme script that runs before first paint), computed
+ *   from the file itself so it can never drift from the build. The page is the
+ *   site's index.html in production; the dashboard build that the API host
+ *   serves at /admin in local dev hashes its own admin.html (admin.ts).
  *   No 'unsafe-eval': the answer checker (src/engine/latex/) evaluates its own
  *   syntax tree and nothing in the bundle uses eval or `new Function`.
  * - Styles: same origin + Google Fonts CSS; 'unsafe-inline' because KaTeX and
  *   MathLive set inline styles (and MathLive injects <style> elements).
  * - Fonts: same origin (KaTeX/MathLive fonts are bundled) + Google Fonts files.
- * - Media and images: same origin, plus CSP_MEDIA_ORIGINS for a video CDN.
+ * - Media and images: same origin, plus CSP_MEDIA_ORIGINS for a video CDN (and,
+ *   for that /admin build only, the site and the media host its player loads
+ *   live lesson videos from: admin.ts DASHBOARD_MEDIA_ORIGINS).
  * - Frames: only the privacy-enhanced YouTube embed. Framing by others: no.
  */
 import { createHash } from 'node:crypto'
@@ -17,7 +21,7 @@ import { readFileSync, statSync } from 'node:fs'
 import type { RequestHandler } from 'express'
 
 export interface CspOptions {
-  /** built index.html whose inline scripts are allowed by hash (production only) */
+  /** built page whose inline scripts are allowed by hash: dist/index.html in production, dist-admin/admin.html for /admin in local dev */
   indexFile?: string
   /** extra origins for media-src/img-src, e.g. ['https://media.example.com'] */
   mediaOrigins?: string[]
@@ -25,7 +29,7 @@ export interface CspOptions {
   now?: () => number
 }
 
-/** How often (ms) to re-check index.html for a rebuild. */
+/** How often (ms) to re-check the built page for a rebuild. */
 const RECHECK_MS = 2_000
 
 const SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi
@@ -84,7 +88,7 @@ export function buildCsp(opts: { scriptHashes?: string[]; mediaOrigins?: string[
   return directives.map(([name, sources]) => `${name} ${sources.join(' ')}`).join('; ')
 }
 
-/** Sets Content-Security-Policy on every response (cheap: the header is cached and rebuilt only when index.html changes). */
+/** Sets Content-Security-Policy on every response (cheap: the header is cached and rebuilt only when the built page changes). */
 export function contentSecurityPolicy(opts: CspOptions = {}): RequestHandler {
   const now = opts.now ?? Date.now
   const mediaOrigins = opts.mediaOrigins ?? []

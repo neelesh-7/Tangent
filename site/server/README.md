@@ -46,7 +46,7 @@ shorthand (which turns `changeOrigin` on, so every sign-up, sign-in, progress sa
 | `REPORTS_LIMIT_PER_HOUR` | `20` | "Report a mistake" submissions accepted per IP per hour. |
 | `REPORTS_GLOBAL_LIMIT_PER_HOUR` | `2000` | Reports accepted per hour from everyone together, a ceiling on table growth during a flood. |
 | `ADMIN_TOKEN` | none (admin view off) | Turns on the read-only `GET /api/reports` view (see "Reports" below). Use a long random value (at least 16 characters, e.g. `openssl rand -base64 32`); shorter values are ignored with a warning. |
-| `CSP_MEDIA_ORIGINS` | none | Space- or comma-separated origins added to the CSP's `media-src` and `img-src`, e.g. `https://media.example.com` when videos and posters come from a CDN. The API host lists the site and the media host, so a dashboard it serves itself (`dist-admin/`, only without `ADMIN_SITE_URL`) can play the live and the new video of a lesson side by side. |
+| `CSP_MEDIA_ORIGINS` | none | Space- or comma-separated origins added to the CSP's `media-src` and `img-src`, e.g. `https://media.example.com` when videos and posters come from a CDN. The API host lists the site and the media host. It serves no pages of its own now, so this only matters for a rollback to an older build: the dashboard it serves itself (`dist-admin/`, only without `ADMIN_SITE_URL`) adds both origins on its own (see "Security headers"). |
 | `CORS_ORIGINS` | none (CORS off) | Space- or comma-separated origins (exact `https://host[:port]`, no paths) that may call `/api` cross-origin with the session cookie, e.g. `https://stayonthetangent.ca` on the API host. Also the only foreign origins the CSRF guard accepts writes from. Never `*`; applied to `/api/admin/*` too (the dashboard is a page of the site), never to `/api/worker/*`. See "Cross-origin requests". |
 | `SERVE_SPA` | on | `0` (or `false`) makes this an API-only host: no `dist/` site (and no warning when it is missing), `X-Robots-Tag: noindex` on every response and a `robots.txt` that disallows everything. `/api` and `/media` work as usual. |
 | `ADMIN_USERNAMES` | none (admin off) | Comma-separated usernames allowed into the admin dashboard and `/api/admin/*` (spaces trimmed, compared lower-cased). **Order matters:** each person first signs up with that username and a long password (16 or more characters) and signs in to check the account is theirs; only then is the name added here and the service restarted. An account made after its name was listed never gets admin rights (sign-up is open to everyone on the API host). Unset: every admin route is a 404. On the VM it lives in `/etc/tangent/tangent.env`. See "Who gets in". |
@@ -71,6 +71,13 @@ its own syntax tree, and nothing in the bundle uses `eval` or `new Function`. St
 come from this origin and `fonts.gstatic.com`; media and images from this origin (plus `CSP_MEDIA_ORIGINS`);
 the only frame allowed is `www.youtube-nocookie.com`. If you add an inline script to `index.html`, it is
 picked up automatically; inline scripts injected at runtime are blocked.
+
+The dashboard build this server serves at `/admin` itself (`dist-admin/`, only without `ADMIN_SITE_URL`) sets
+its own policy on every response from that router (`admin.ts` `adminDashboardStatic`): the hash of each inline
+script in the built `dist-admin/admin.html` (the same theme script) in place of `index.html`'s, and the site
+and the media host (`DASHBOARD_MEDIA_ORIGINS`) added to `media-src` and `img-src`, so its re-timing player can
+play a lesson's live video. An inline script added to `admin.html` is picked up the same way. Every other
+response keeps the policy above.
 
 ## Cross-origin requests
 
@@ -536,7 +543,7 @@ is not affected.
 Without `ADMIN_SITE_URL` (local dev), `npm run build:admin` builds `dist-admin/` (`vite.admin.config.ts`, base
 `/admin/`), and when `ADMIN_DIST_DIR` exists at startup the server serves it at `/admin` (`admin.html` for
 `/admin/` and for any path under it without a file extension, hashed `/admin/assets/*` cached for a year), with
-`X-Robots-Tag: noindex`, before the 404 handler. That copy calls `/api/admin/*` on its own origin.
+`X-Robots-Tag: noindex` and its own CSP (see "Security headers"), before the 404 handler. That copy calls `/api/admin/*` on its own origin.
 
 A production server that is the whole site (`npm start` with `SERVE_SPA` on) does neither: `/admin` goes to the
 SPA fallback like any other page, `ADMIN_SITE_URL` is ignored with a warning and `dist-admin/` is not served.

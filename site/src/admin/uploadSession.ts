@@ -40,8 +40,14 @@ export type UploadPhase =
   | { kind: 'paused'; message: string | null }
   /** all chunks sent; the server is hashing the file */
   | { kind: 'finishing' }
-  /** finished and queued; shown until dismissed (`replaceLessonId` when it replaces a live lesson's video) */
+  /** finished and queued; shown until dismissed or a sign-out (`replaceLessonId` when it replaces a live lesson's video) */
   | { kind: 'done'; jobId: string; title: string; replaceLessonId?: string }
+  /**
+   * finished and queued, but its final check was running when the account signed out: only a note
+   * that it is under Jobs, without its title or job, since someone else may have signed in since.
+   * Shown until dismissed or the next sign-out.
+   */
+  | { kind: 'queuedAfterSignOut' }
 
 export interface UploadSnapshot {
   readonly pending: PendingUpload | null
@@ -96,8 +102,17 @@ export interface UploadSession {
   cancel(uploadId: string): Promise<void>
   /** Stops and forgets the upload in this browser only (the server keeps it until it expires). */
   forget(): void
-  /** Clears the "Uploaded" state. */
+  /** Clears the "Uploaded" state, or the note left by one that finished after a sign-out. */
   dismissDone(): void
+  /**
+   * The account signed out (in this tab, or in another tab of the site). The "Uploaded" state goes,
+   * since someone else may sign in next in this tab; one that a call made before brings back later
+   * (the final check of an upload, which nothing can stop) shows only the "queuedAfterSignOut"
+   * note, so nobody is left wondering where the upload went. An unfinished upload stays, to
+   * continue once signed in again; pausing a running one is the caller's part (readyToSignOut asks
+   * first).
+   */
+  signedOut(): void
   /**
    * The job was rejected on the server (the recording is gone): forgets this tab's saved upload for it
    * and clears an "Uploaded" state that still names it.
@@ -182,6 +197,8 @@ export function createUploadSession(deps: UploadSessionDeps): UploadSession {
   /** Pause (or a sign-out) came while POST /api/admin/uploads was in flight, before there was a run to abort */
   let pauseOnCreate = false
   let checking = false
+  /** bumped by signedOut(): a call made before then shows only the neutral note when it answers */
+  let signOuts = 0
 
   const set = (patch: Partial<UploadSnapshot>) => {
     snap = { ...snap, ...patch }
@@ -191,6 +208,16 @@ export function createUploadSession(deps: UploadSessionDeps): UploadSession {
   const setPending = (p: PendingUpload | null, file: LocalFile | null) => {
     deps.savePending(p)
     set({ pending: p, file, progress: null, eta: null })
+  }
+
+  /**
+   * `p` is on the server and queued: nothing left to continue. Shown as "Uploaded", or only as the
+   * neutral note when the account signed out since the call that learned it was made (`since`, from
+   * signOuts): the job is in the Jobs list either way.
+   */
+  const finished = (p: PendingUpload, since: number) => {
+    setPending(null, null)
+    set({ phase: since === signOuts ? donePhase(p) : { kind: 'queuedAfterSignOut' } })
   }
 
   const busy = () => isBusyPhase(snap.phase)
@@ -211,6 +238,7 @@ export function createUploadSession(deps: UploadSessionDeps): UploadSession {
   /** Sends whatever the server is missing for `p`, then asks it to check the whole file. */
   const run = async (p: PendingUpload, file: LocalFile, known?: readonly number[]): Promise<void> => {
     const my = ++runId
+    const since = signOuts
     const ac = new AbortController()
     controller = ac
     rate = null
@@ -222,11 +250,10 @@ export function createUploadSession(deps: UploadSessionDeps): UploadSession {
         const state = await deps.uploadState(p.uploadId)
         if (stale()) return
         if (state.status !== 'uploading' && state.status !== '') {
-          const finished = state.status === 'complete' || state.status === 'downloaded'
-          if (finished && missingChunks(p.chunks, state.received).length === 0) {
+          const complete = state.status === 'complete' || state.status === 'downloaded'
+          if (complete && missingChunks(p.chunks, state.received).length === 0) {
             // already complete (a "complete" whose answer got lost): nothing left to send
-            setPending(null, null)
-            set({ phase: donePhase(p) })
+            finished(p, since)
             return
           }
           const closed = state.status === 'deleted' || state.status === 'expired'
@@ -253,10 +280,10 @@ export function createUploadSession(deps: UploadSessionDeps): UploadSession {
       )
       if (stale()) return
       set({ phase: { kind: 'finishing' } })
+      // Pause (a sign-out) can't stop this call, which takes no signal: it may still finish after one
       await deps.completeUpload(p.uploadId)
       if (stale()) return
-      setPending(null, null)
-      set({ phase: donePhase(p) })
+      finished(p, since)
     } catch (err) {
       if (stale()) return
       if (isAbort(err)) {
@@ -286,6 +313,10 @@ export function createUploadSession(deps: UploadSessionDeps): UploadSession {
     controller = null
     setPending(null, null)
     set({ phase: { kind: 'idle' } })
+  }
+
+  function dismissDone(): void {
+    if (snap.phase.kind === 'done' || snap.phase.kind === 'queuedAfterSignOut') set({ phase: { kind: 'idle' } })
   }
 
   return {
@@ -362,6 +393,7 @@ export function createUploadSession(deps: UploadSessionDeps): UploadSession {
       if (checking || !p || snap.phase.kind !== 'idle') return
       checking = true
       const my = runId
+      const since = signOuts
       // the admin may have continued, discarded or replaced it meanwhile: then this answer is old
       const untouched = () => my === runId && snap.pending === p && snap.phase.kind === 'idle'
       try {
@@ -376,8 +408,7 @@ export function createUploadSession(deps: UploadSessionDeps): UploadSession {
         const allUp = missingChunks(p.chunks, state.received).length === 0
         if (state.status === 'complete' && allUp) {
           // the tab was reloaded during the final check, which went through: it is queued
-          setPending(null, null)
-          set({ phase: donePhase(p) })
+          finished(p, since)
         } else if (state.status === 'downloaded' || state.status === 'deleted' || state.status === 'expired') {
           // the worker has it, or the server closed it: nothing left to continue (Discard would only forget it)
           setPending(null, null)
@@ -393,8 +424,7 @@ export function createUploadSession(deps: UploadSessionDeps): UploadSession {
             return
           }
           if (mine !== runId) return
-          setPending(null, null)
-          set({ phase: donePhase(p) })
+          finished(p, since)
         }
       } finally {
         checking = false
@@ -422,8 +452,11 @@ export function createUploadSession(deps: UploadSessionDeps): UploadSession {
 
     forget,
 
-    dismissDone() {
-      if (snap.phase.kind === 'done') set({ phase: { kind: 'idle' } })
+    dismissDone,
+
+    signedOut() {
+      signOuts++
+      dismissDone()
     },
 
     jobClosed(jobId) {

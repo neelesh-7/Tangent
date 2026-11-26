@@ -241,7 +241,7 @@ export function RetimePanel({
           {readyCount > 0 ? <span className="font-normal text-muted"> {readyCount} confident suggestions to accept.</span> : null}
         </p>
         <label className="inline-flex items-center gap-2 text-sm text-muted">
-          <input type="checkbox" className="size-4 accent-brand-600" checked={onlyNeeds} onChange={(e) => toggleNeeds(e.target.checked)} />
+          <input type="checkbox" className="size-4 shrink-0 accent-brand-600 dark:accent-brand-400" checked={onlyNeeds} onChange={(e) => toggleNeeds(e.target.checked)} />
           Needs a look
         </label>
         {editable && readyCount > 0 ? (
@@ -714,7 +714,7 @@ function TimeLine({
 function GoneBox({ id, checked, onChange }: { id: string; checked: boolean; onChange: (gone: boolean) => void }) {
   return (
     <label htmlFor={id} className="inline-flex items-center gap-2 text-xs text-muted">
-      <input id={id} type="checkbox" className="size-4 accent-brand-600" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input id={id} type="checkbox" className="size-4 shrink-0 accent-brand-600 dark:accent-brand-400" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       Not in the new video
     </label>
   )

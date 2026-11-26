@@ -27,7 +27,7 @@ import {
 } from './access'
 import { ME_TIMEOUT_MS } from './adminApi'
 import { AdminGates } from './AdminGates'
-import { SessionEndedPrompt, SignIn, SignInForm } from './SignIn'
+import { SessionEndedCard, SessionEndedPrompt, SignIn, SignInForm } from './SignIn'
 
 const EM_DASH = String.fromCharCode(0x2014)
 const noop = () => {}
@@ -275,10 +275,11 @@ describe('the session ends while the dashboard is in use', () => {
 
 describe('SessionEndedPrompt', () => {
   // the children go in as createElement's third argument, as JSX passes them
-  const props = (open: boolean) => ({ username: 'neel', open, onOpen: noop, onClose: noop }) as ComponentProps<typeof SessionEndedPrompt>
+  const props = (open: boolean) => ({ username: 'neel', open, onClose: noop }) as ComponentProps<typeof SessionEndedPrompt>
   function prompt(open: boolean) {
     return renderToStaticMarkup(createElement(SessionEndedPrompt, props(open), createElement('p', null, 'The sign-in form')))
   }
+  const card = () => renderToStaticMarkup(createElement(SessionEndedCard, { onOpen: noop }))
 
   it('open: a dialog over the dashboard that says the session ended and that unsaved changes are kept', () => {
     const html = prompt(true)
@@ -293,22 +294,26 @@ describe('SessionEndedPrompt', () => {
   })
 
   it('closed: the dashboard can be read, and a card opens the dialog again', () => {
+    // the dialog is left empty; the card is its own part, which the host puts in the shell (shell.test.ts)
     const html = prompt(false)
+    expect(html).toMatch(/^<dialog [^>]*><\/dialog>$/)
     expect(text(html)).not.toContain('The sign-in form')
-    expect(html).toMatch(/<section aria-label="Session ended"/)
-    expect(text(html)).toContain('Your session ended. Your unsaved changes are kept on this page.')
-    expect(html).toMatch(/<button type="button"[^>]*>Sign in again<\/button>/)
+    expect(html).not.toContain('aria-label="Session ended"')
+    const shown = card()
+    expect(shown).toMatch(/<section aria-label="Session ended"/)
+    expect(text(shown)).toContain('Your session ended. Your unsaved changes are kept on this page.')
+    expect(shown).toMatch(/<button type="button"[^>]*>Sign in again<\/button>/)
   })
 
   it('closed: the card sits under the phone sidebar scrim, and its spacer is phones only', () => {
-    const html = prompt(false)
-    const card = /<section aria-label="Session ended" class="([^"]*)"/.exec(html)?.[1].split(' ') ?? []
+    const html = card()
+    const classes = /<section aria-label="Session ended" class="([^"]*)"/.exec(html)?.[1].split(' ') ?? []
     // the scrim (AdminShell) is z-40 and comes earlier in the page: a z-40 card would paint above it, undimmed
-    expect(card).toContain('z-30')
-    expect(card).not.toContain('z-40')
-    // the spacer sits outside the shell: from md up it would push the sticky sidebar up at the page's end
+    expect(classes).toContain('z-30')
+    expect(classes).not.toContain('z-40')
+    // phones only: md:hidden keeps the md-up layout as it was (it does not mean the page end is clear of the card there)
     const spacer = /<div aria-hidden="true" class="([^"]*)"><\/div>/.exec(html)?.[1].split(' ') ?? []
-    expect(spacer).toEqual(expect.arrayContaining(['h-36', 'md:hidden']))
+    expect(spacer).toEqual(expect.arrayContaining(['h-40', 'md:hidden']))
   })
 
   it("the site's own sign-in form inside it, on its Sign in tab, focused when it opens", () => {
@@ -332,7 +337,7 @@ describe('SessionEndedPrompt', () => {
 
   it('no em dashes', () => {
     expect(prompt(true)).not.toContain(EM_DASH)
-    expect(prompt(false)).not.toContain(EM_DASH)
+    expect(card()).not.toContain(EM_DASH)
   })
 })
 

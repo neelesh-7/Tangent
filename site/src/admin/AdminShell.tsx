@@ -10,6 +10,7 @@
  * - The header: the section's title (the page's only h1) and subtitle, a bell while a job needs
  *   attention, the light/dark switch and the account menu (View site, Sign out).
  * - Under it, in <main id="main">: the upload strip (UploadViews.tsx) and the page (AdminView).
+ * - After <main>, in the same column: the host's `card` (the session-ended card), inert with it.
  * - The jobs list (useJobsSummary.ts), one poll for the badge, the bell, the home and the Jobs table.
  * - A new page (pageKey) starts at the top: the links are hash links, which never scroll by themselves.
  *
@@ -49,10 +50,16 @@ export interface AdminShellProps {
    * upload carries on. Left out, View site is a plain link.
    */
   navigate?: (href: string) => void
+  /**
+   * A card fixed at the bottom of the screen (SessionEndedCard, while the session-ended dialog is
+   * closed), drawn at the end of the content column so the open phone overlay makes it inert with
+   * the rest of the content. Never a dialog: an inert ancestor would leave it unusable.
+   */
+  card?: ReactNode
 }
 
 /** The signed-in dashboard: sidebar, header, upload strip and the page for `route`. */
-export function AdminShell({ route, username, onSignOut, onAuthLost, siteHref, navigate }: AdminShellProps) {
+export function AdminShell({ route, username, onSignOut, onAuthLost, siteHref, navigate, card }: AdminShellProps) {
   const summary = useJobsSummary(route, onAuthLost)
   const sidebarId = useId()
   const toggleRef = useRef<HTMLButtonElement>(null)
@@ -80,7 +87,7 @@ export function AdminShell({ route, username, onSignOut, onAuthLost, siteHref, n
           <div aria-hidden="true" className="fixed inset-0 z-40 bg-scrim motion-safe:animate-fade-in md:hidden" onClick={() => sidebar.close(true)} />
         ) : null}
         {/* below md the rail is fixed, so the column keeps its width free; under the open overlay it
-            is inert, so Tab and a screen reader stay in the sidebar */}
+            is inert, the host's card with it, so Tab and a screen reader stay in the sidebar */}
         <div className="flex min-w-0 flex-1 flex-col max-md:pl-16" inert={sidebar.overlay}>
           <AdminHeader route={route} username={username} siteHref={siteHref} navigate={navigate} attention={summary.attention} onSignOut={onSignOut} />
           {/* overflow-x-clip: nothing in a page can make the whole page scroll sideways (sticky still works) */}
@@ -92,6 +99,7 @@ export function AdminShell({ route, username, onSignOut, onAuthLost, siteHref, n
               <AdminView route={route} onAuthLost={onAuthLost} summary={summary} />
             </div>
           </main>
+          {card}
         </div>
       </div>
     </div>

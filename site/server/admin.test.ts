@@ -10,6 +10,7 @@ import { openDb } from './db.ts'
 import { REQUEST_TIMEOUT_MS, applyServerTimeouts, createApp, type CreateAppOptions, type TangentApp } from './index.ts'
 import {
   ANSWERS_MAX,
+  DASHBOARD_MEDIA_ORIGINS,
   cleanAnswerPair,
   cleanCalloutText,
   cleanExtras,
@@ -20,6 +21,7 @@ import {
   rollBackReplacement,
   uploadExtension,
 } from './admin.ts'
+import { buildCsp } from './csp.ts'
 import {
   BodyTooLargeError,
   DISK_HEADROOM_BYTES,
@@ -99,13 +101,14 @@ async function start(opts: Partial<CreateAppOptions> = {}, w: StartWith = {}): P
   const uploadDir = join(dir, 'uploads')
   const mediaDir = join(dir, 'media')
   const dbPath = join(dir, 'tangent.db')
-  // explicit, so ADMIN_USERNAMES, WORKER_TOKEN, UPLOAD_* or CORS_ORIGINS in the shell can't change the tests
+  // explicit, so ADMIN_USERNAMES, WORKER_TOKEN, UPLOAD_*, CORS_ORIGINS or CSP_MEDIA_ORIGINS in the shell can't change the tests
   const base: CreateAppOptions = {
     dbPath,
     mediaDir,
     distDir: join(dir, 'dist'),
     prod: false,
     corsOrigins: [],
+    cspMediaOrigins: [],
     serveSpa: true,
     trustProxy: false,
     logError: () => {},
@@ -1945,6 +1948,67 @@ describe('the dashboard at /admin', () => {
     }
   })
 
+  it("gives the built dashboard its own CSP (admin.html's theme script, the live player's origins) and leaves every other response alone", async () => {
+    const theme = "\n      try {\n        var t = localStorage.getItem('tangent.theme')\n      } catch (e) {}\n    "
+    const hash = `'sha256-${createHash('sha256').update(theme, 'utf8').digest('base64')}'`
+    const dist = join(tmpRoot, 'dist-admin-csp')
+    mkdirSync(join(dist, 'assets'), { recursive: true })
+    // a Windows checkout builds admin.html with CRLF line ends; the browser hashes the script with LF
+    writeFileSync(
+      join(dist, 'admin.html'),
+      `<!doctype html><head><script>${theme.replace(/\n/g, '\r\n')}</script>` +
+        '<script type="module" crossorigin src="/admin/assets/admin-abc123.js"></script></head><div id="admin"></div>',
+    )
+    writeFileSync(join(dist, 'assets', 'admin-abc123.js'), 'console.info(1)')
+    const cdn = 'https://cdn.example.com'
+    const d = await start({ adminDistDir: dist, cspMediaOrigins: [cdn] }, { accounts: ['teacher'] })
+    const directives = (csp: string) => new Map(csp.split('; ').map((part) => [part.split(' ')[0], part] as const))
+    try {
+      const appCsp = buildCsp({ mediaOrigins: [cdn] })
+      for (const path of ['/admin/', '/admin/jobs/123', '/admin/admin.html', '/admin/assets/admin-abc123.js']) {
+        const res = await fetch(d.base + path)
+        expect(res.status, path).toBe(200)
+        const csp = directives(res.headers.get('content-security-policy') ?? '')
+        expect(csp.get('script-src'), path).toBe(`script-src 'self' ${hash}`)
+        // spelled out, so a change to DASHBOARD_MEDIA_ORIGINS shows up here
+        expect(csp.get('media-src'), path).toBe(`media-src 'self' blob: ${cdn} https://stayonthetangent.ca https://media.stayonthetangent.ca`)
+        expect(csp.get('img-src'), path).toBe(`img-src 'self' data: blob: ${cdn} https://stayonthetangent.ca https://media.stayonthetangent.ca`)
+        // everything else as the app's policy has it
+        for (const [name, value] of directives(appCsp)) {
+          if (name !== 'script-src' && name !== 'media-src' && name !== 'img-src') expect(csp.get(name), `${path} ${name}`).toBe(value)
+        }
+        await res.arrayBuffer()
+      }
+
+      // the API, the media files, other paths and the 404s keep today's header exactly
+      const cookie = cookieOf(d, 'teacher')
+      const responses: [string, Response][] = [
+        ['/api/health', await fetch(`${d.base}/api/health`)],
+        ['/api/admin/me', await call(d, '/api/admin/me', { cookie })],
+        ['/api/admin/jobs', await call(d, '/api/admin/jobs')],
+        ['/api/nope', await fetch(`${d.base}/api/nope`)],
+        ['/media/videos/x-720p.mp4', await fetch(`${d.base}/media/videos/x-720p.mp4`)],
+        ['/administrator', await fetch(`${d.base}/administrator`)],
+        ['/nope', await fetch(`${d.base}/nope`)],
+      ]
+      for (const [path, res] of responses) {
+        expect(res.headers.get('content-security-policy'), path).toBe(appCsp)
+        await res.arrayBuffer()
+      }
+    } finally {
+      await stop(d)
+    }
+  })
+
+  it('lists the origins the dashboard bundle plays live lesson videos from', async () => {
+    // a computed specifier keeps these src files out of tsconfig.node.json's program (their own imports
+    // have no .ts extension); vitest loads them like any other module
+    const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ new URL(`../src/${path}`, import.meta.url).href)
+    const { SITE_ORIGIN } = (await load('admin/replace.ts')) as { SITE_ORIGIN: string }
+    const { MEDIA_VIDEOS_URL } = (await load('content/videoOverride.ts')) as { MEDIA_VIDEOS_URL: string }
+    expect(DASHBOARD_MEDIA_ORIGINS).toEqual([SITE_ORIGIN, new URL(MEDIA_VIDEOS_URL).origin])
+  })
+
   it('is a 404 when the dashboard has not been built', async () => {
     const res = await fetch(`${h.base}/admin/`)
     expect(res.status).toBe(404)
@@ -1978,6 +2042,8 @@ describe('the dashboard at /admin', () => {
           expect(res.headers.get('location'), path).toBe(target)
           expect(res.headers.get('cache-control'), path).toBe('no-store')
           expect(res.headers.get('x-robots-tag'), path).toBe('noindex')
+          // the app's own policy: the built dashboard's CSP is only for the dashboard this host serves itself
+          expect(res.headers.get('content-security-policy'), path).toBe(buildCsp({ mediaOrigins: [] }))
           await res.arrayBuffer()
         }
       }

@@ -382,15 +382,19 @@ function Empty({ children }: { children: ReactNode }) {
 // Recent activity
 // ---------------------------------------------------------------------------
 
-/** A job's status as a small dot, tinted like its status badge (the label beside it says the same). */
+/**
+ * A job's status as a small dot, tinted like its status badge (the label beside it says the same).
+ * Each one keeps 3:1 against the panel and the row's hover fill in both themes (contrast.test.ts),
+ * so the light theme takes the darker amber and the hollow ring takes muted, not line-strong.
+ */
 const DOT: Record<StatusTone, string> = {
   neutral: 'bg-faint',
   brand: 'bg-brand-600 dark:bg-brand-400',
-  accent: 'bg-accent-500',
+  accent: 'bg-accent-700 dark:bg-accent-500',
   success: 'bg-success',
   danger: 'bg-danger',
   warning: 'bg-warning',
-  outline: 'border-2 border-line-strong',
+  outline: 'border-2 border-muted',
 }
 
 function RecentList({ rows, now }: { rows: readonly ActivityRow[]; now: number }) {

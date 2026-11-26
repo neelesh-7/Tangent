@@ -31,7 +31,7 @@ import { AdminGate, PageLoading } from './Dashboard'
 import { useHashRoute } from './hooks'
 import { Notice } from './parts'
 import { ADMIN_TITLE, documentTitle } from './shell'
-import { SessionEndedPrompt, SignIn, SignInForm } from './SignIn'
+import { SessionEndedCard, SessionEndedPrompt, SignIn, SignInForm } from './SignIn'
 
 /** The session ended while the dashboard showed: it stays mounted under the sign-in prompt. */
 interface SessionEnded {
@@ -104,10 +104,19 @@ export function AdminApp() {
     const { username } = auth
     return (
       <>
-        {/* keyed by the admin: another admin signing in gets a fresh dashboard, never this one's drafts */}
-        <AdminShell key={username.toLowerCase()} route={route} username={username} onSignOut={signOut} onAuthLost={onAuthLost} siteHref={null} />
+        {/* keyed by the admin: another admin signing in gets a fresh dashboard, never this one's drafts.
+            The closed prompt's card goes in the shell (inert under the phone overlay), the dialog beside it */}
+        <AdminShell
+          key={username.toLowerCase()}
+          route={route}
+          username={username}
+          onSignOut={signOut}
+          onAuthLost={onAuthLost}
+          siteHref={null}
+          card={ended && promptClosed ? <SessionEndedCard onOpen={() => setPromptClosed(false)} /> : null}
+        />
         {ended ? (
-          <SessionEndedPrompt username={username} open={!promptClosed} onOpen={() => setPromptClosed(false)} onClose={() => setPromptClosed(true)}>
+          <SessionEndedPrompt username={username} open={!promptClosed} onClose={() => setPromptClosed(true)}>
             {ended.checking ? (
               <PageLoading>Checking your session…</PageLoading>
             ) : (

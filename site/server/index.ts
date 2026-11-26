@@ -360,6 +360,8 @@ export function createApp(opts: CreateAppOptions): TangentApp {
     logWarn("[tangent] ADMIN_SITE_URL's origin is not in CORS_ORIGINS, so the dashboard there can't call /api/admin")
   }
 
+  const cspMediaOrigins = opts.cspMediaOrigins ?? parseOrigins(process.env.CSP_MEDIA_ORIGINS)
+
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', opts.trustProxy ?? parseTrustProxy(process.env.TRUST_PROXY))
@@ -368,7 +370,7 @@ export function createApp(opts: CreateAppOptions): TangentApp {
     contentSecurityPolicy({
       // the SPA is only served in production; its inline theme script is allowed by hash
       indexFile: servesSite ? join(opts.distDir, 'index.html') : undefined,
-      mediaOrigins: opts.cspMediaOrigins ?? parseOrigins(process.env.CSP_MEDIA_ORIGINS),
+      mediaOrigins: cspMediaOrigins,
     }),
   )
   // the API host: noindex on every response, and its own robots.txt
@@ -400,9 +402,10 @@ export function createApp(opts: CreateAppOptions): TangentApp {
   app.use('/media', mediaHandler(opts.mediaDir))
   // the old dashboard address on the API host: a redirect to the site's /admin (ADMIN_SITE_URL), or in
   // local dev the built dashboard (npm run build:admin) when there is one; before the 404. A server
-  // that is the whole site leaves /admin to the SPA fallback, where the dashboard is a page.
+  // that is the whole site leaves /admin to the SPA fallback, where the dashboard is a page. The built
+  // dashboard sets its own CSP (admin.html's theme script, the live lesson player's origins).
   if (!servesSite && adminSiteUrl !== undefined) app.use('/admin', adminDashboardRedirect(adminSiteUrl))
-  else if (!servesSite && existsSync(adminDistDir)) app.use('/admin', adminDashboardStatic(adminDistDir))
+  else if (!servesSite && existsSync(adminDistDir)) app.use('/admin', adminDashboardStatic(adminDistDir, { mediaOrigins: cspMediaOrigins }))
   if (servesSite) app.use(spaRouter(opts.distDir))
   app.use((_req, res) => sendError(res, 404, 'not_found'))
   app.use(errorHandler(logError))

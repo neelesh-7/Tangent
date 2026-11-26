@@ -646,7 +646,7 @@ function ChoiceGroup<T extends string>({
               checked={value === o.value}
               disabled={o.disabled}
               onChange={() => onChange(o.value)}
-              className="mt-0.5 size-4 accent-brand-600"
+              className="mt-0.5 size-4 shrink-0 accent-brand-600 dark:accent-brand-400"
             />
             <span className="min-w-0">
               <span className="block font-semibold text-ink">{o.label}</span>

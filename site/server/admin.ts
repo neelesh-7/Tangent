@@ -46,6 +46,7 @@ import { randomUUID } from 'node:crypto'
 import { open, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Auth } from './auth.ts'
+import { contentSecurityPolicy } from './csp.ts'
 import { replacementWentLive, type Db, type JobStatus, type LessonJobRecord } from './db.ts'
 import { sendError } from './http.ts'
 import type { MountAdmin } from './statsTypes.ts'
@@ -53,6 +54,7 @@ import {
   DISK_HEADROOM_BYTES,
   MAX_CHUNKS,
   MAX_CONCURRENT_UPLOADS,
+  MEDIA_PUBLIC_ORIGIN_DEFAULT,
   SLUG_MAX,
   SLUG_RE,
   UNIT_ID_RE,
@@ -968,14 +970,32 @@ export function adminDashboardRedirect(siteUrl: string): RequestHandler {
 }
 
 /**
+ * Where the dashboard bundle's re-timing player loads a lesson's LIVE video from (RetimePanel.tsx,
+ * replace.ts liveMediaUrl): the site for a /media/... path (src/admin/replace.ts SITE_ORIGIN) and the
+ * media host for a replaced video (the origin of src/content/videoOverride.ts MEDIA_VIDEOS_URL, which
+ * is also the server's MEDIA_PUBLIC_ORIGIN_DEFAULT). The server can't import those two files: they
+ * import other src files without the .ts extension, which tsconfig.node.json's nodenext resolution
+ * refuses. So the site origin is written here once, and admin.test.ts checks both against the bundle.
+ */
+export const DASHBOARD_MEDIA_ORIGINS: readonly string[] = ['https://stayonthetangent.ca', MEDIA_PUBLIC_ORIGIN_DEFAULT]
+
+/**
  * The built dashboard (vite.admin.config.ts → dist-admin/), mounted at /admin on the API host when
  * ADMIN_SITE_URL is unset (local dev): admin.html for /admin/ (and for any extension-less path
  * under it, so a reload of a client route works), hashed /admin/assets/* cached for a year,
  * everything marked noindex.
+ *
+ * Its responses carry their own Content-Security-Policy in place of the app's: admin.html's inline
+ * theme script by hash (read from the built file and re-checked after a rebuild, like the site's
+ * index.html in production), and media-src/img-src for `mediaOrigins` (the app's CSP_MEDIA_ORIGINS)
+ * plus DASHBOARD_MEDIA_ORIGINS. Every other response keeps the app's header.
  */
-export function adminDashboardStatic(dir: string): Router {
+export function adminDashboardStatic(dir: string, opts: { mediaOrigins?: readonly string[] } = {}): Router {
   const router = express.Router()
   const indexFile = join(dir, 'admin.html')
+  const mediaOrigins = [...new Set([...(opts.mediaOrigins ?? []), ...DASHBOARD_MEDIA_ORIGINS])]
+  // replaces the header the app's middleware set: the document's policy governs its subresources
+  router.use(contentSecurityPolicy({ indexFile, mediaOrigins }))
   router.use((_req, res, next) => {
     res.setHeader('X-Robots-Tag', 'noindex')
     next()

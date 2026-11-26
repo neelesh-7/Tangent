@@ -23,7 +23,7 @@ import { PageLoading } from '../admin/Dashboard'
 import { isRouteHash, parseRoute, type Route } from '../admin/jobs'
 import { Notice } from '../admin/parts'
 import { ADMIN_TITLE, documentTitle } from '../admin/shell'
-import { SessionEndedPrompt } from '../admin/SignIn'
+import { SessionEndedCard, SessionEndedPrompt } from '../admin/SignIn'
 import { AccountDialog } from '../components/account/AccountDialog'
 import { AccountForm, type AccountMode } from '../components/account/AccountForm'
 import { successMessage } from '../components/account/copy'
@@ -84,7 +84,8 @@ export default function AdminPage() {
   return (
     <>
       {view.kind === 'dashboard' ? (
-        // keyed by the admin: another admin signing in gets a fresh dashboard, never this one's drafts
+        // keyed by the admin: another admin signing in gets a fresh dashboard, never this one's drafts.
+        // The closed prompt's card goes in the shell (inert under the phone overlay), the dialog beside it
         <AdminShell
           key={view.username.toLowerCase()}
           route={route}
@@ -93,6 +94,7 @@ export default function AdminPage() {
           onAuthLost={onAuthLost}
           siteHref="/"
           navigate={navigate}
+          card={prompt && promptClosed ? <SessionEndedCard onOpen={() => setPromptClosed(false)} /> : null}
         />
       ) : (
         <AdminGateFrame siteHref="/" navigate={navigate}>
@@ -100,7 +102,7 @@ export default function AdminPage() {
         </AdminGateFrame>
       )}
       {view.kind === 'dashboard' && prompt ? (
-        <SessionEndedPrompt username={view.username} open={!promptClosed} onOpen={() => setPromptClosed(false)} onClose={() => setPromptClosed(true)}>
+        <SessionEndedPrompt username={view.username} open={!promptClosed} onClose={() => setPromptClosed(true)}>
           {prompt.kind === 'checking' ? (
             <PageLoading>Checking your account…</PageLoading>
           ) : prompt.kind === 'error' ? (

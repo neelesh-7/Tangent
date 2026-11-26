@@ -2,12 +2,13 @@
  * The dashboard shell's rules (shell.ts), its sidebar (AdminSidebar.tsx), its header and the gates'
  * frame (AdminShell.tsx), rendered to static markup (the tests run without a DOM): the sidebar's
  * items in order, the current one, the Jobs count, the names and tooltips of the collapsed rail;
- * the header's one h1, the bell, the theme switch and the account button; the frame's <main>.
+ * the header's one h1, the bell, the theme switch and the account button; where the shell draws the
+ * host's session-ended card; the frame's <main>.
  */
-import { createElement, type ComponentProps } from 'react'
+import { createElement, type ComponentProps, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { AdminGateFrame, AdminHeader, type AdminHeaderProps } from './AdminShell'
+import { AdminGateFrame, AdminHeader, AdminShell, type AdminHeaderProps } from './AdminShell'
 import { AdminSidebar, type AdminSidebarProps } from './AdminSidebar'
 import { normalizeJob, parseRoute, type Route } from './jobs'
 import {
@@ -26,6 +27,7 @@ import {
   themeSwitch,
   type LinkClick,
 } from './shell'
+import { SessionEndedCard } from './SignIn'
 import type { Job } from './types'
 
 const job = (id: string, status: string): Job => {
@@ -312,6 +314,41 @@ describe('the header', () => {
     expect(attr(account, 'aria-label')).toBe('Account: admin-user')
     // the menu itself opens on a click
     expect(html).not.toContain('role="menu"')
+  })
+})
+
+describe('the shell’s card', () => {
+  const noop = () => {}
+  const shell = (card?: ReactNode) =>
+    renderToStaticMarkup(createElement(AdminShell, { route: { view: 'jobs' }, username: 'admin-user', onSignOut: noop, onAuthLost: noop, siteHref: '/', card }))
+  const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
+  /** The opening tag of the element holding the one that starts at `index`: a balanced walk back over the tags. */
+  function parentTag(html: string, index: number): string {
+    let depth = 0
+    for (const [tag, closing, name] of [...html.slice(0, index).matchAll(/<(\/?)([a-z][a-z0-9-]*)[^>]*>/g)].reverse()) {
+      if (tag.endsWith('/>') || VOID.has(name)) continue
+      if (closing) depth++
+      else if (depth === 0) return tag
+      else depth--
+    }
+    return ''
+  }
+
+  it('sits in the content column with <main>, which is inert while the phone sidebar is open over it', () => {
+    const html = shell(createElement(SessionEndedCard, { onOpen: noop }))
+    const card = html.indexOf('<section aria-label="Session ended"')
+    expect(card).toBeGreaterThan(html.indexOf('</main>'))
+    const column = parentTag(html, card)
+    // the column AdminShell marks inert={sidebar.overlay} (a static render has the overlay closed)
+    expect(column).toMatch(/^<div class="[^"]*\bflex-col\b[^"]*">$/)
+    expect(parentTag(html, html.indexOf('<main id="main"'))).toBe(column)
+    // the phone spacer ends the column too, under <main>
+    expect(parentTag(html, html.indexOf('<div aria-hidden="true" class="h-40 md:hidden">'))).toBe(column)
+  })
+
+  it('draws nothing without one, and never the dialog (an inert ancestor would leave it unusable)', () => {
+    expect(shell()).not.toContain('Session ended')
+    expect(shell(createElement(SessionEndedCard, { onOpen: noop }))).not.toContain('<dialog')
   })
 })
 

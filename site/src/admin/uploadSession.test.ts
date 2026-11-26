@@ -313,6 +313,113 @@ describe('pause while the upload is being created', () => {
   })
 })
 
+describe('signing out', () => {
+  it('clears the "Uploaded" state, so whoever signs in next in this tab never sees it', async () => {
+    const server = fakeServer()
+    const session = createUploadSession(server.deps)
+    await session.start(input, localFile(10))
+    expect(session.getSnapshot().phase).toMatchObject({ kind: 'done', jobId: 'j-1' })
+    session.signedOut()
+    expect(session.getSnapshot()).toMatchObject({ pending: null, phase: { kind: 'idle' } })
+  })
+
+  it('keeps a paused or unfinished upload, which continues once signed in again and then shows "Uploaded"', async () => {
+    const server = fakeServer()
+    server.state.hold = true
+    const session = createUploadSession(server.deps)
+    void session.start(input, localFile(10))
+    await settle()
+    // what the sign-out does while one runs (readyToSignOut, once the admin said yes)
+    session.pause()
+    session.signedOut()
+    await settle()
+    expect(session.getSnapshot()).toMatchObject({ phase: { kind: 'paused', message: null }, pending: { uploadId: 'u-1' } })
+    expect(server.state.saved?.uploadId).toBe('u-1')
+    // signed in again: Continue
+    server.state.hold = false
+    expect(session.resume()).toBe(true)
+    await settle()
+    expect(session.getSnapshot()).toMatchObject({ pending: null, phase: { kind: 'done', jobId: 'j-1' } })
+
+    // one saved from before a reload stays too
+    const reloaded = fakeServer({ saved: saved(), uploads: { 'u-1': { status: 'uploading', received: [0] } } })
+    const s2 = createUploadSession(reloaded.deps)
+    s2.signedOut()
+    expect(s2.getSnapshot()).toMatchObject({ pending: { uploadId: 'u-1' }, phase: { kind: 'idle' } })
+    expect(reloaded.state.saved?.uploadId).toBe('u-1')
+  })
+
+  it('shows only a note, not "Uploaded", when a final check running at the sign-out goes through afterwards', async () => {
+    const server = fakeServer()
+    const complete = server.deps.completeUpload
+    let answer = () => {}
+    server.deps.completeUpload = (id) => new Promise((resolve) => (answer = () => resolve(complete(id))))
+    const session = createUploadSession(server.deps)
+    const started = session.start(input, localFile(10))
+    await settle()
+    expect(session.getSnapshot().phase.kind).toBe('finishing')
+    session.pause()
+    session.signedOut()
+    // pause can't stop the check: it is still running, and the upload still shows as being checked
+    await settle()
+    expect(session.getSnapshot()).toMatchObject({ pending: { uploadId: 'u-1' }, phase: { kind: 'finishing' } })
+    answer()
+    await started
+    // queued on the server (the job is in the Jobs list), and nothing left to continue here; the
+    // note names neither the lesson nor the job
+    expect(server.calls.at(-1)).toBe('complete u-1')
+    expect(session.getSnapshot()).toMatchObject({ pending: null })
+    expect(session.getSnapshot().phase).toEqual({ kind: 'queuedAfterSignOut' })
+    expect(server.state.saved).toBeNull()
+    // Dismiss clears it
+    session.dismissDone()
+    expect(session.getSnapshot().phase).toEqual({ kind: 'idle' })
+  })
+
+  it('shows only a note when the check of a saved upload goes through after a sign-out', async () => {
+    const server = fakeServer({ saved: saved(), uploads: { 'u-1': { status: 'uploading', received: [0, 1, 2] } } })
+    const complete = server.deps.completeUpload
+    let answer = () => {}
+    server.deps.completeUpload = (id) => new Promise((resolve) => (answer = () => resolve(complete(id))))
+    const session = createUploadSession(server.deps)
+    const checked = session.checkSaved()
+    await settle()
+    expect(session.getSnapshot().phase.kind).toBe('finishing')
+    session.signedOut()
+    answer()
+    await checked
+    expect(session.getSnapshot()).toMatchObject({ pending: null, phase: { kind: 'queuedAfterSignOut' } })
+    expect(server.state.saved).toBeNull()
+  })
+
+  it('the next sign-out clears the note too, and a new upload starts from it', async () => {
+    const server = fakeServer()
+    const complete = server.deps.completeUpload
+    let answer = () => {}
+    server.deps.completeUpload = (id) => new Promise((resolve) => (answer = () => resolve(complete(id))))
+    const session = createUploadSession(server.deps)
+    const started = session.start(input, localFile(10))
+    await settle()
+    session.signedOut()
+    answer()
+    await started
+    expect(session.getSnapshot().phase.kind).toBe('queuedAfterSignOut')
+    session.signedOut()
+    expect(session.getSnapshot().phase).toEqual({ kind: 'idle' })
+
+    // left showing, the note doesn't stand in the way of the next upload, which shows "Uploaded" as usual
+    const again = session.start(input, localFile(10))
+    await settle()
+    session.signedOut()
+    answer()
+    await again
+    expect(session.getSnapshot().phase.kind).toBe('queuedAfterSignOut')
+    server.deps.completeUpload = complete
+    await session.start(input, localFile(10))
+    expect(session.getSnapshot()).toMatchObject({ pending: null, phase: { kind: 'done', jobId: 'j-1', title: 'Quotient Rule' } })
+  })
+})
+
 describe('the saved upload, checked when the dashboard opens', () => {
   it('clears one whose final check went through while the tab reloaded, and shows it queued', async () => {
     const server = fakeServer({ saved: saved(), uploads: { 'u-1': { status: 'complete', received: [0, 1, 2] } } })

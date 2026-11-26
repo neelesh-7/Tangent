@@ -233,8 +233,9 @@ export function OtherUploadNotice({ title, pending }: { title: string; pending: 
 /**
  * The upload, seen from any page other than the two that show it in full (its own page: New lesson,
  * or Replace a video for the lesson whose video it replaces; and the upload's job page): progress
- * while it runs, a reminder while it is paused or unfinished, and a link to the job once it is queued.
- * A rounded box at the top of the page's column, under the shell's header (AdminShell.tsx).
+ * while it runs, a reminder while it is paused or unfinished, and a link to the job once it is queued
+ * (to Jobs, on every page, when it was queued after a sign-out). A rounded box at the top of the
+ * page's column, under the shell's header (AdminShell.tsx).
  */
 export function UploadStrip({ route }: { route: Route }) {
   const snap = useCurrentUpload()
@@ -255,6 +256,24 @@ export function UploadStrip({ route }: { route: Route }) {
         <a href={routeHash({ view: 'job', id: phase.jobId })} className="font-semibold text-brand-ink underline-offset-2 hover:underline">
           Open the job
         </a>
+        <button type="button" className={buttonClass('ghost', 'sm')} onClick={() => currentUpload.dismissDone()}>
+          Dismiss
+        </button>
+      </Strip>
+    )
+  }
+
+  // its final check ran on through a sign-out: no title or job, since someone else may be signed in now.
+  // On every page, its own too, since that page has just gone from "checking" back to an empty form.
+  if (phase.kind === 'queuedAfterSignOut') {
+    return (
+      <Strip tone="success">
+        <span className="min-w-0">An upload that was being checked when the account signed out is now queued for the pipeline.</span>
+        {route.view === 'jobs' ? null : (
+          <a href={routeHash({ view: 'jobs' })} className="font-semibold text-brand-ink underline-offset-2 hover:underline">
+            Open Jobs
+          </a>
+        )}
         <button type="button" className={buttonClass('ghost', 'sm')} onClick={() => currentUpload.dismissDone()}>
           Dismiss
         </button>
