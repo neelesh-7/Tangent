@@ -2,18 +2,19 @@ import { useRef } from 'react'
 import { QUOTES_APPROVED } from '../../config'
 import { useStaggerIn } from '../../lib/motion'
 import { STAGE_PRESETS, useStageSection } from '../stage'
-import { DRAFT_LABEL, IS_DEV, QUOTES, quotesMode } from './quoteRule'
+import { DRAFT_LABEL, QUOTES, SHOW_DRAFTS, quotesMode } from './quoteRule'
 
 /**
  * Two large quotes with their signatures (imdday's large About copy). Renders nothing on the live
- * site until both people approve the words (quotesMode); in development they show with a label.
+ * site until both people approve the words (quotesMode); in development and in a review preview
+ * build (VITE_PREVIEW=1, scripts/publish-preview.sh) they show with a label.
  *
  * The first line gates on build-time constants only (no props, no helper call), so before approval
- * a production build folds it to `return null` and drops QuotesSection, QUOTES and DRAFT_LABEL:
- * the unapproved words never ship in the public JavaScript. The props only pick a mode in tests.
+ * the live site's build folds it to `return null` and drops QuotesSection, QUOTES and DRAFT_LABEL:
+ * the unapproved words never ship in its public JavaScript. The props only pick a mode in tests.
  */
-export function Quotes({ approved = QUOTES_APPROVED, dev = IS_DEV }: { approved?: boolean; dev?: boolean }) {
-  if (!QUOTES_APPROVED && !import.meta.env.DEV) return null
+export function Quotes({ approved = QUOTES_APPROVED, dev = SHOW_DRAFTS }: { approved?: boolean; dev?: boolean }) {
+  if (!QUOTES_APPROVED && !import.meta.env.DEV && import.meta.env.VITE_PREVIEW !== '1') return null
   const mode = quotesMode(approved, dev)
   if (mode === 'hidden') return null
   return <QuotesSection draft={mode === 'draft'} />

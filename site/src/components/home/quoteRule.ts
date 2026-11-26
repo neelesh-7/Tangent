@@ -37,5 +37,10 @@ export function quotesMode(approved: boolean, dev: boolean): 'live' | 'draft' | 
   return dev ? 'draft' : 'hidden'
 }
 
-/** True while running under Vite's dev server (false in a production build and outside Vite). */
-export const IS_DEV: boolean = typeof import.meta.env !== 'undefined' && import.meta.env.DEV === true
+/**
+ * True under Vite's dev server and in a review preview build (VITE_PREVIEW=1, made by
+ * scripts/publish-preview.sh for a separate address, never the live site); false in the live
+ * site's build and outside Vite.
+ */
+export const SHOW_DRAFTS: boolean =
+  typeof import.meta.env !== 'undefined' && (import.meta.env.DEV === true || import.meta.env.VITE_PREVIEW === '1')
