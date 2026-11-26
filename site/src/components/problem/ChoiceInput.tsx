@@ -67,7 +67,7 @@ export function ChoiceInput({ answer, response, onChange, onSubmit, locked, reve
               aria-hidden="true"
               className={cx(
                 'grid size-8 shrink-0 place-items-center rounded-lg border text-sm font-bold transition-colors',
-                state === 'selected' && 'border-brand-600 bg-brand-600 text-on-brand',
+                state === 'selected' && 'border-brand-600 bg-brand-600 text-on-brand dark:border-brand-400 dark:bg-brand-400 dark:text-canvas',
                 state === 'correct' && 'border-success bg-success text-surface',
                 state === 'wrong' && 'border-danger bg-danger text-surface',
                 (state === 'idle' || state === 'dim') && 'border-line-strong bg-surface-2 text-muted',

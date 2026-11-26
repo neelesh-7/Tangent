@@ -50,7 +50,7 @@ export default defineConfig({
     // registers the demo-lesson fixture skills (not part of the app's registry)
     setupFiles: ['src/test-setup.ts'],
     // vitest hands every other .css import over empty; src/formControls.test.ts reads the tokens and
-    // the global form-control rule from index.css itself (as ?raw, so nothing is compiled)
-    css: { include: [/[\\/]src[\\/]index\.css(?:\?|$)/] },
+    // form-control rules from these two files itself (as ?raw, so nothing is compiled)
+    css: { include: [/[\\/]src[\\/](?:index|components[\\/]math[\\/]math-input)\.css(?:\?|$)/] },
   },
 })

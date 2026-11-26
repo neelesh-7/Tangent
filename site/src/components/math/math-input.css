@@ -112,6 +112,17 @@ math-field.tg-math-field::part(content) {
   --keyboard-toolbar-text-active: var(--color-brand-600);
 }
 
+/*
+ * MathLive draws its dark keyboard (#151515) from the device setting, not the site's theme, so this
+ * follows the same media query. The selected tab's label in brand-600 is 2.6:1 there; brand-400 is
+ * 5.3:1. (On the light keyboard brand-400 would be too pale, so it stays out of the light case.)
+ */
+@media (prefers-color-scheme: dark) {
+  .ML__keyboard {
+    --keyboard-toolbar-text-active: var(--color-brand-400);
+  }
+}
+
 @media print {
   math-field.tg-math-field {
     border-color: black;

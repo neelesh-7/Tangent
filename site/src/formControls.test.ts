@@ -1,10 +1,12 @@
 /**
  * Checked checkboxes, radios and on/off switches on the student pages stay visible in both themes
  * (WCAG 1.4.11, 3:1). The native controls take their fill from the global rule in index.css; the
- * switches draw their own track. The dashboard's controls have their own test (admin/contrast.test.ts).
+ * switches, the multiple-choice letters and the Settings choices draw their own, and so does the
+ * on-screen math keyboard. The dashboard's controls have their own test (admin/contrast.test.ts).
  */
 import { describe, expect, it } from 'vitest'
-// vitest returns this file's real text only because vite.config.ts lists it under test.css.include
+// vitest returns these files' real text only because vite.config.ts lists them under test.css.include
+import mathCss from './components/math/math-input.css?raw'
 import css from './index.css?raw'
 
 function luminance(hex: string): number {
@@ -27,9 +29,11 @@ function block(opener: string): Record<string, string> {
   return Object.fromEntries([...body.matchAll(/--color-([\w-]+):\s*(#[0-9a-f]{6});/gi)].map((m) => [m[1], m[2].toLowerCase()]))
 }
 const LIGHT = block('@theme {')
+// dark mode is declared twice, once for the Dark setting and once for a dark device on System; test both
 const THEMES = [
   { name: 'light', dark: false, colours: LIGHT },
   { name: 'dark', dark: true, colours: { ...LIGHT, ...block(":root[data-theme='dark'] {") } },
+  { name: 'dark (device setting)', dark: true, colours: { ...LIGHT, ...block(":root:not([data-theme='light']) {") } },
 ]
 function colour(colours: Record<string, string>, name: string): string {
   const hex = colours[name]
@@ -89,5 +93,50 @@ describe('on/off switches', () => {
         expect(contrast(fill, thumb), `${theme.name}: thumb ${thumb} on the track`).toBeGreaterThanOrEqual(3)
       }
     }
+  })
+})
+
+describe('drawn stand-ins for hidden radios', () => {
+  const sources = import.meta.glob<string>(['./components/problem/ChoiceInput.tsx', './components/progress/SettingControls.tsx'], {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  })
+
+  it('fill the picked multiple-choice letter with the pair, and keep the letter readable on it', () => {
+    // practice, unit tests and the exam: the radio is sr-only and this letter badge shows the pick
+    expect(sources['./components/problem/ChoiceInput.tsx']).toContain(
+      `state === 'selected' && 'border-${FILL.light} bg-${FILL.light} text-on-brand dark:border-${FILL.dark} dark:bg-${FILL.dark} dark:text-canvas'`,
+    )
+    for (const theme of THEMES) {
+      const fill = colour(theme.colours, theme.dark ? FILL.dark : FILL.light)
+      // the picked answer's tinted box, and the card around it
+      for (const bg of ['brand-50', 'surface']) {
+        expect(contrast(fill, colour(theme.colours, bg)), `${theme.name}: badge on ${bg}`).toBeGreaterThanOrEqual(3)
+      }
+      // a 14px bold letter is normal-size text: 4.5:1 (white on brand-400 is only 3.5:1, hence text-canvas)
+      const letter = colour(theme.colours, theme.dark ? 'canvas' : 'on-brand')
+      expect(contrast(letter, fill), `${theme.name}: letter on the badge`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('ring the chosen Settings option in dark mode, where its fill is 1.1:1 against the group', () => {
+    expect(sources['./components/progress/SettingControls.tsx']).toContain(
+      `checked ? 'bg-surface text-ink shadow-card dark:ring-1 dark:ring-${FILL.dark}' : 'text-muted hover:text-ink'`,
+    )
+    for (const theme of THEMES.filter((t) => t.dark)) {
+      // the ring sits between the chosen option (surface) and the group's box (surface-2)
+      for (const bg of ['surface', 'surface-2']) {
+        expect(contrast(colour(theme.colours, FILL.dark), colour(theme.colours, bg)), `${theme.name}: ring on ${bg}`).toBeGreaterThanOrEqual(3)
+      }
+    }
+  })
+})
+
+describe('the on-screen math keyboard', () => {
+  it('labels the chosen tab in brand-400 on its dark keyboard, which follows the device setting', () => {
+    expect(mathCss).toMatch(/@media \(prefers-color-scheme: dark\) \{\s*\.ML__keyboard \{\s*--keyboard-toolbar-text-active: var\(--color-brand-400\);\s*\}/)
+    // MathLive's dark keyboard background is #151515; the label is text, so 4.5:1
+    expect(contrast(colour(LIGHT, 'brand-400'), '#151515')).toBeGreaterThanOrEqual(4.5)
   })
 })
