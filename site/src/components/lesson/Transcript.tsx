@@ -135,7 +135,7 @@ export const Transcript = memo(function Transcript({ rows, time, onSeek, active 
         >
           <span
             aria-hidden="true"
-            className={cx('relative h-5 w-9 rounded-full transition-colors', follow ? 'bg-brand-600' : 'bg-line-strong')}
+            className={cx('relative h-5 w-9 rounded-full transition-colors', follow ? 'bg-brand-600 dark:bg-brand-400' : 'bg-line-strong')}
           >
             <span className={cx('absolute top-0.5 size-4 rounded-full bg-white shadow transition-[left]', follow ? 'left-[1.125rem]' : 'left-0.5')} />
           </span>

@@ -267,11 +267,18 @@
     border-radius: 4px;
   }
 
-  /* Native form controls pick up the brand colour. */
+  /*
+   * Native form controls pick up the brand colour. brand-600 is too dark to see on the dark
+   * surfaces (about 2.5:1), so dark mode takes brand-400 (4.3:1 or more on every page and answer
+   * fill): the same pair as the on/off switches and the dashboard's checkboxes.
+   */
   input[type='checkbox'],
   input[type='radio'],
   progress {
     accent-color: var(--color-brand-600);
+    @variant dark {
+      accent-color: var(--color-brand-400);
+    }
   }
 }
 

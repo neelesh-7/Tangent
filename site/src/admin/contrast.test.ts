@@ -14,7 +14,8 @@ interface Theme {
   colours: Record<string, string>
 }
 
-// Copied from the tokens in index.css (vitest hands every .css import over empty, ?raw too).
+// Copied from the tokens in index.css. (src/formControls.test.ts reads that file itself, through
+// test.css.include in vite.config.ts; vitest hands every other .css import over empty.)
 // Only the colours these marks and their backgrounds use; a mark on any other token stops the test.
 const LIGHT: Theme = {
   name: 'light',

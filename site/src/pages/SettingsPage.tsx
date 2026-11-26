@@ -231,7 +231,7 @@ function CountingSettings() {
               className={cx(
                 'inline-flex h-7 w-12 items-center rounded-full p-0.5 transition-colors motion-reduce:transition-none',
                 'peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-500',
-                checked ? 'bg-brand-600' : 'bg-line-strong',
+                checked ? 'bg-brand-600 dark:bg-brand-400' : 'bg-line-strong',
                 optedOut && 'opacity-50',
               )}
             >
