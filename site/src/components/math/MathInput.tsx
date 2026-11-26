@@ -39,6 +39,44 @@ function textToLatex(text: string): string {
 }
 
 /**
+ * When a key that moves focus between controls last went down: Tab (either way), or Enter in an
+ * answer box (ProblemCard moves on to the next part's box). Not Enter on a button: "Next question"
+ * brings a new question into view itself, and its box takes focus on the way.
+ */
+let focusKeyAt = Number.NEGATIVE_INFINITY
+let watchingKeys = false
+function watchFocusKeys() {
+  if (watchingKeys || typeof document === 'undefined') return
+  watchingKeys = true
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key === 'Tab' || (e.key === 'Enter' && e.composedPath().some((n) => n instanceof Element && n.matches('math-field, input, textarea')))) {
+        focusKeyAt = performance.now()
+      }
+    },
+    true,
+  )
+}
+
+/**
+ * Brings a box into view the way MathLive does by default (nearest edge, then clear of its own
+ * on-screen keyboard), honouring the page's scroll padding and the box's scroll margin, so it stops
+ * clear of the header and of pinned bars. With the on-screen keyboard open, the pinned Check row
+ * rides on top of it (ActionBar), so the box goes above both.
+ */
+function revealField(mf: MathfieldElement) {
+  mf.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  // the keyboard stays in its default place, the body (MathLive checks that too)
+  const kbd = window.mathVirtualKeyboard
+  if (kbd?.visible) {
+    const pinned = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-pinned-h')) || 0
+    const overlap = mf.getBoundingClientRect().bottom - (kbd.boundingRect.top - pinned)
+    if (overlap > 0) document.scrollingElement?.scrollBy(0, overlap + 8)
+  }
+}
+
+/**
  * React wrapper around MathLive's <math-field>. MathLive is loaded lazily on
  * first mount; until then a same-sized placeholder keeps the layout stable.
  * If the library fails to load, a plain text input is used instead (the
@@ -114,6 +152,44 @@ export function MathInput({
     }
   }, [ready])
 
+  // Keeping the box on screen. MathLive scrolls its box into view after every keystroke, even the Tab
+  // that has just moved focus on to the next control (which it then pushed off screen): only while
+  // the box still has focus. And the browser never scrolls a box that is tabbed into (focus lands in
+  // MathLive's fixed-position keyboard sink), so a box below the fold stayed there: bring it into
+  // view when focus arrives from the keyboard (a click lands on a box already in view, and focus
+  // coming back with the window must not move the page).
+  useEffect(() => {
+    const mf = fieldRef.current
+    if (!ready || !mf) return
+    watchFocusKeys()
+    mf.onScrollIntoView = () => {
+      if (mf.hasFocus()) revealField(mf)
+    }
+    const onFocusIn = () => {
+      if (performance.now() - focusKeyAt < 500) revealField(mf)
+    }
+    // the on-screen keyboard opening (or changing size) under the box that has focus; it slides up,
+    // so look again once it is in place (300 ms, as MathLive does for its own toggle button)
+    const settle = { timer: 0 }
+    const onKeyboard = () => {
+      if (!mf.hasFocus()) return
+      revealField(mf)
+      window.clearTimeout(settle.timer)
+      settle.timer = window.setTimeout(() => mf.hasFocus() && revealField(mf), 300)
+    }
+    const kbd = window.mathVirtualKeyboard
+    mf.addEventListener('focusin', onFocusIn)
+    kbd?.addEventListener('geometrychange', onKeyboard)
+    kbd?.addEventListener('virtual-keyboard-toggle', onKeyboard)
+    return () => {
+      mf.onScrollIntoView = null
+      window.clearTimeout(settle.timer)
+      mf.removeEventListener('focusin', onFocusIn)
+      kbd?.removeEventListener('geometrychange', onKeyboard)
+      kbd?.removeEventListener('virtual-keyboard-toggle', onKeyboard)
+    }
+  }, [ready])
+
   useEffect(() => {
     const mf = fieldRef.current
     if (!ready || !mf) return
@@ -149,7 +225,9 @@ export function MathInput({
       autoComplete="off"
       autoCapitalize="off"
       spellCheck={false}
-      className="tg-math-fallback block min-h-12 w-full rounded-xl border-[1.5px] border-field bg-surface px-3 py-2 font-mono text-lg text-ink placeholder:text-faint focus:border-brand-500 focus:outline-none data-[locked=true]:bg-surface-2 data-[status=correct]:border-success data-[status=correct]:bg-success-soft data-[status=wrong]:border-danger data-[status=wrong]:bg-danger-soft"
+      // focus: the white border and a 2 px white outline around it (5:1 on the page and the panels);
+      // checked: the mark colours (the tick or cross beside the box says which, ProblemCard)
+      className="tg-math-fallback block min-h-12 w-full rounded-xl border-[1.5px] border-field bg-surface px-3 py-2 font-mono text-lg text-ink placeholder:text-faint focus:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-brand-500 data-[locked=true]:bg-surface-2 data-[status=correct]:border-success-mark data-[status=correct]:bg-success-soft data-[status=wrong]:border-danger-mark data-[status=wrong]:bg-danger-soft"
       value={value}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => {
@@ -191,13 +269,13 @@ export function MathInput({
   return (
     <div className={['flex w-full items-center gap-2', className].filter(Boolean).join(' ')}>
       {prefixLatex && (
-        <span className="shrink-0 text-lg text-ink" aria-hidden="true">
+        <span className="shrink-0 text-[clamp(1.125rem,1rem+0.45vw,1.4rem)] text-ink" aria-hidden="true">
           <Tex latex={prefixLatex} />
         </span>
       )}
       <div className="min-w-0 flex-1">{field}</div>
       {suffix && (
-        <span className="shrink-0 text-base text-muted" aria-hidden="true">
+        <span className="shrink-0 text-body text-muted" aria-hidden="true">
           {suffix}
         </span>
       )}

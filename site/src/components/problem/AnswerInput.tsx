@@ -68,7 +68,7 @@ export function AnswerInput({ part, response, onChange, onSubmit, locked, status
             describedBy={helperId}
             ariaLabel={`Answer, ${context}. Separate values with commas.`}
           />
-          <p id={helperId} className="text-sm text-muted">
+          <p id={helperId} className="text-body text-muted">
             Separate values with commas{a.values.length > 1 ? ` (${a.values.length} values)` : ''}.
           </p>
         </div>

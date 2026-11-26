@@ -64,6 +64,21 @@
   line-height: 1.5;
 }
 
+/* graphs on paper keep their pen colours (black, black, green, red, blue), not the screen's marks (graph/graph.css) */
+.tg-worksheet .tg-graph,
+.tg-sheet .tg-graph {
+  --graph-1: var(--color-brand-600);
+  --graph-2: var(--color-accent-500);
+  --graph-3: var(--color-success);
+  --graph-4: var(--color-danger);
+  --graph-5: var(--color-mastery-proficient);
+  --graph-label-1: var(--color-brand-600);
+  --graph-label-2: var(--color-accent-700);
+  --graph-label-3: var(--color-success);
+  --graph-label-4: var(--color-danger);
+  --graph-label-5: var(--color-mastery-proficient);
+}
+
 /* the page behind and around the sheet (overscroll, short pages) matches the paper's surround */
 html:has(.tg-worksheet),
 html:has(.tg-worksheet) body {

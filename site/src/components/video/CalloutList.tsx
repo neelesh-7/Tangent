@@ -53,8 +53,9 @@ export function CalloutList({ callouts, activeKeys = [], onSelect, className }: 
                 aria-describedby={textId}
                 aria-current={current ? 'true' : undefined}
                 className={cx(
-                  'mt-px w-12 shrink-0 rounded-md py-0.5 text-center font-mono text-xs font-semibold tabular-nums outline-none',
-                  "after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand-500",
+                  'mt-px w-12 shrink-0 rounded-md py-0.5 text-center font-mono text-xs font-semibold tabular-nums',
+                  // focus: the outline moves from the button to the row-sized ::after
+                  "outline-none after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand-500",
                   current ? 'bg-brand-600 text-on-brand' : 'bg-surface-2 text-muted',
                 )}
               >

@@ -41,14 +41,17 @@ export function ChoiceInput({ answer, response, onChange, onSubmit, locked, reve
           <label
             key={choice.id}
             className={cx(
-              'group relative flex min-h-14 min-w-0 items-center gap-3 rounded-xl border-[1.5px] px-3.5 py-3 text-lg leading-snug transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none',
+              'group relative flex min-h-14 min-w-0 items-center gap-3 rounded-card border-[1.5px] px-3.5 py-3 text-[clamp(1.0625rem,0.95rem+0.45vw,1.35rem)] leading-snug transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none',
               'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-500',
               locked ? 'cursor-default' : 'cursor-pointer',
               state === 'idle' && 'border-field bg-surface hover:border-brand-400 hover:bg-brand-50/60',
-              state === 'selected' && 'border-brand-500 bg-brand-50 shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-brand-500)_15%,transparent)]',
-              state === 'correct' && 'border-success bg-success-soft',
-              state === 'wrong' && 'border-danger bg-danger-soft',
-              state === 'dim' && 'border-line bg-surface opacity-70',
+              // the chosen option: a white border (5:1 on the page) and a ring just inside it
+              state === 'selected' && 'border-brand-500 bg-brand-50 shadow-[inset_0_0_0_1px_var(--color-brand-500)]',
+              // right and wrong: the mark colours (3:1 on the page and their own tint), with a tick or a cross on the letter
+              state === 'correct' && 'border-success-mark bg-success-soft',
+              state === 'wrong' && 'border-danger-mark bg-danger-soft',
+              // the options not chosen, after checking: quieter text, never a see-through card (4.5:1 still)
+              state === 'dim' && 'border-line bg-surface',
             )}
           >
             <input
@@ -66,16 +69,16 @@ export function ChoiceInput({ answer, response, onChange, onSubmit, locked, reve
             <span
               aria-hidden="true"
               className={cx(
-                'grid size-8 shrink-0 place-items-center rounded-lg border text-sm font-bold transition-colors',
+                'grid size-8 shrink-0 place-items-center rounded-full border text-sm font-semibold transition-colors',
                 state === 'selected' && 'border-brand-600 bg-brand-600 text-on-brand dark:border-brand-400 dark:bg-brand-400 dark:text-canvas',
-                state === 'correct' && 'border-success bg-success text-surface',
-                state === 'wrong' && 'border-danger bg-danger text-surface',
+                state === 'correct' && 'border-success-mark bg-success-mark text-on-mark',
+                state === 'wrong' && 'border-danger-mark bg-danger-mark text-on-mark',
                 (state === 'idle' || state === 'dim') && 'border-line-strong bg-surface-2 text-muted',
               )}
             >
               {state === 'correct' ? <CheckIcon size={16} strokeWidth={3} /> : state === 'wrong' ? <XIcon size={14} strokeWidth={3} /> : String.fromCharCode(65 + i)}
             </span>
-            <span className="tg-math-scroll flex-1 text-ink">
+            <span className={cx('tg-math-scroll flex-1', state === 'dim' ? 'text-muted' : 'text-ink')}>
               <MathText source={choice.label} displayStyle />
             </span>
             {state === 'correct' ? <span className="sr-only">(correct answer)</span> : null}

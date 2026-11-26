@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { Modal } from '../components/account/Modal'
 import { CloseIcon } from '../components/progress/icons'
 import { buttonClass, cx, inputClass } from '../components/progress/styles'
@@ -18,10 +18,10 @@ function signInError(err: unknown): string {
 /** Sign in with a site account (POST /api/auth/login, same as the site's account form). */
 export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   return (
-    <div className="mx-auto max-w-sm rounded-card border border-line bg-surface p-6 shadow-card">
-      <h1 className="font-display text-xl font-semibold">Sign in</h1>
-      <p className="mt-1 text-sm text-muted">Use an admin account.</p>
-      <SignInForm onSignedIn={onSignedIn} className="mt-5" />
+    <div className="mx-auto max-w-md rounded-card border border-line bg-surface p-6 sm:p-8">
+      <h1 className="text-medium text-ink">Sign in</h1>
+      <p className="mt-2 text-body text-muted">Use an admin account.</p>
+      <SignInForm onSignedIn={onSignedIn} className="mt-6" />
     </div>
   )
 }
@@ -113,11 +113,11 @@ export function SessionEndedPrompt({ username, open, onClose, children }: Sessio
     <Modal open={open} onClose={onClose} labelledBy={titleId} describedBy={descId} finalFocus={() => document.getElementById('main')}>
       <div className="mb-5 flex items-start gap-4">
         <div className="min-w-0 flex-1">
-          <h2 id={titleId} className="text-2xl font-semibold text-ink">
+          <h2 id={titleId} className="text-medium text-ink">
             Your session ended
           </h2>
-          <p id={descId} className="mt-1.5 text-sm text-muted">
-            Your unsaved changes are kept on this page. Sign in again as <span className="font-semibold text-ink">{username}</span> to carry on and
+          <p id={descId} className="mt-2 text-body text-muted">
+            Your unsaved changes are kept on this page. Sign in again as <span className="font-medium text-ink">{username}</span> to carry on and
             save them.
           </p>
         </div>
@@ -125,7 +125,7 @@ export function SessionEndedPrompt({ username, open, onClose, children }: Sessio
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-surface-2 hover:text-ink"
+          className="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-ink/10"
         >
           <CloseIcon />
         </button>
@@ -136,19 +136,44 @@ export function SessionEndedPrompt({ username, open, onClose, children }: Sessio
 }
 
 /**
+ * While the card is on screen, keeps --app-pinned-h at the room it takes at the bottom of the screen
+ * (its height and the 1rem gap under it, bottom-4), as the lesson's Up next bar does: index.css adds
+ * it to the page's scroll-padding-bottom, so a field that Tab or an in-page jump brings into view
+ * stops above the card instead of under it. Removed with the card.
+ */
+function usePinnedHeight(ref: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const root = document.documentElement
+    const set = () => root.style.setProperty('--app-pinned-h', `calc(${el.offsetHeight}px + 1rem)`)
+    set()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(set)
+    observer?.observe(el)
+    return () => {
+      observer?.disconnect()
+      root.style.removeProperty('--app-pinned-h')
+    }
+  }, [ref])
+}
+
+/**
  * The session-ended dialog closed: a card at the bottom of the screen that opens it again. The host
  * puts it in AdminShell's `card`, at the end of the content column, so while the phone sidebar is
  * open over the page the card is inert with the rest (Tab and a screen reader stay in the sidebar).
  */
 export function SessionEndedCard({ onOpen }: { onOpen: () => void }) {
+  const ref = useRef<HTMLElement>(null)
+  usePinnedHeight(ref)
   return (
     <>
       {/* clear of the sidebar: its phone rail (4rem) on the left, and from md up the card sits at the right.
           z-30, under the phone sidebar's scrim (z-40), so the open overlay dims it and a tap on it
           closes the sidebar; the sticky header (z-30) is at the top, so the two never meet. */}
       <section
+        ref={ref}
         aria-label="Session ended"
-        className="fixed right-4 bottom-4 z-30 flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-pop max-md:left-20 md:w-[26rem]"
+        className="fixed right-4 bottom-4 z-30 flex flex-wrap items-center gap-3 rounded-card border border-line-strong bg-surface p-4 shadow-pop max-md:left-20 md:w-[26rem]"
       >
         {/* min-w-40: on phones the button wraps under the text, instead of squeezing it to a few words a line */}
         <p className="min-w-40 flex-1 text-sm text-ink">Your session ended. Your unsaved changes are kept on this page.</p>

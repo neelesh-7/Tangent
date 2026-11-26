@@ -18,12 +18,17 @@ export function MarksTag({ possible, earned, className }: { possible: number; ea
   )
 }
 
+/**
+ * The level is in the words ("Level 3", "R"); the tint and its border only echo them. Tints take
+ * their text at 4.5:1 (ui/kit.test.ts checks the same pairs for Badge); the hue levels carry a
+ * border in their mark colour (3:1 on the page and the panels), so they read apart in grey too.
+ */
 const LEVEL_TONES: Record<OntarioLevel['tone'], string> = {
-  success: 'border-success/30 bg-success-soft text-success',
-  brand: 'border-brand-200 bg-brand-50 text-brand-ink',
-  accent: 'border-accent-500/40 bg-accent-soft text-accent-ink',
-  warning: 'border-warning/40 bg-warning-soft text-warning',
-  danger: 'border-danger/30 bg-danger-soft text-danger',
+  success: 'border-success-mark bg-success-soft text-success',
+  brand: 'border-brand-200 bg-brand-50 text-brand-ink dark:border-brand-100',
+  accent: 'border-line-strong bg-accent-soft text-accent-ink',
+  warning: 'border-warning-mark bg-warning-soft text-warning',
+  danger: 'border-danger-mark bg-danger-soft text-danger',
 }
 
 /** A category's full name, allowed to wrap after the slash ("Knowledge/" "Understanding") on narrow screens. */
@@ -43,10 +48,10 @@ export function LevelBadge({ level, size = 'md', className }: { level: OntarioLe
   return (
     <span
       className={cx(
-        'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full border font-bold leading-none',
-        size === 'lg' && 'h-9 px-4 text-base',
-        size === 'md' && 'h-7 px-3 text-sm',
-        size === 'sm' && 'h-6 px-2.5 text-xs',
+        'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full border font-medium leading-none',
+        size === 'lg' && 'h-10 px-4 text-body',
+        size === 'md' && 'h-8 px-3.5 text-sm',
+        size === 'sm' && 'h-7 px-3 text-sm',
         LEVEL_TONES[level.tone],
         className,
       )}
@@ -64,30 +69,30 @@ export function CategoryMarksTable({ marks, className }: { marks: QuizMarks; cla
   })
   if (rows.length === 0) return null
   return (
-    <table className={cx('w-full border-collapse text-left text-[0.98rem]', className)}>
+    <table className={cx('w-full border-collapse text-left text-body', className)}>
       <caption className="sr-only">Marks by achievement category</caption>
       <thead>
-        <tr className="border-b border-line text-xs font-bold uppercase tracking-wide text-muted">
-          <th scope="col" className="py-2 pr-3 font-bold">
+        <tr className="border-y border-line text-sm text-muted">
+          <th scope="col" className="py-2.5 pr-3 font-medium">
             Category
           </th>
-          <th scope="col" className="px-2 py-2 text-right font-bold">
+          <th scope="col" className="px-2 py-2.5 text-right font-medium">
             Marks
           </th>
-          <th scope="col" className="px-2 py-2 text-right font-bold">
+          <th scope="col" className="px-2 py-2.5 text-right font-medium">
             %
           </th>
-          <th scope="col" className="py-2 pl-2 text-right font-bold">
+          <th scope="col" className="py-2.5 pl-2 text-right font-medium">
             Level
           </th>
         </tr>
       </thead>
-      <tbody className="divide-y divide-line">
+      <tbody className="divide-y divide-line border-b border-line">
         {rows.map((r) => {
           const pct = marksPercent(r.earned, r.possible)
           return (
             <tr key={r.category}>
-              <th scope="row" className="py-3 pr-3 font-semibold text-ink">
+              <th scope="row" className="py-3.5 pr-3 font-medium text-ink">
                 <span className="max-sm:hidden">{CATEGORY_LABEL[r.category]}</span>
                 <abbr title={CATEGORY_LABEL[r.category]} className="no-underline sm:hidden">
                   {CATEGORY_SHORT[r.category]}

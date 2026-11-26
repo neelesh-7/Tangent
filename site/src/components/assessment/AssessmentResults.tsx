@@ -3,10 +3,9 @@ import type { Course } from '../../content/types'
 import { nextStep } from '../../lib/nextStep'
 import { useProgress } from '../../lib/progress/store'
 import { Button } from '../ui/Button'
-import { Card } from '../ui/Card'
 import { cx } from '../ui/cx'
 import { AlertIcon, ArrowLeftIcon, CheckIcon, ChevronDownIcon, RotateIcon, TargetIcon, XIcon } from '../ui/Icon'
-import { MinusIcon } from '../problem/icons'
+import { HalfIcon, MinusIcon } from '../problem/icons'
 import { formatClock } from '../problem/format'
 import { CategoryMarksTable, CategoryName, LevelBadge, MarksTag } from '../problem/Marks'
 import { awardedMarks, itemMarks, marksPercent, ontarioLevel } from '../problem/ontario'
@@ -17,7 +16,8 @@ import { ScoreHeader } from '../problem/ScoreHeader'
 import { SkillBreakdown } from '../problem/SkillBreakdown'
 import { assessmentMarks, type AssessmentLayout, type AssessmentSection } from './layout'
 import { missedSkills, reviewHref, skillRowsWithChanges } from './results'
-import { GoOverThese, UpNextButton } from './resultsParts'
+import { WIDE_COLUMN } from './introParts'
+import { GoOverThese, ResultsSection, UpNextButton } from './resultsParts'
 import type { AssessmentRef, AssessmentResultsState } from './storage'
 
 export interface AssessmentResultsProps {
@@ -84,8 +84,8 @@ export function AssessmentResults({ state, entries, layout, noun, eyebrow, cours
     const headingId = `review-section-${sec.letter}`
     return (
       <section key={sec.key} aria-labelledby={headingId} className="space-y-3">
-        <div className="flex items-end justify-between gap-3 border-b-2 border-ink/75 pb-1.5">
-          <h3 id={headingId} className="font-display text-lg font-bold leading-tight text-ink">
+        <div className="flex items-end justify-between gap-3 border-b border-line pb-2.5">
+          <h3 id={headingId} className="text-body font-medium text-ink">
             <span className="mr-2 text-muted">Section {sec.letter}</span>
             <CategoryName category={sec.category} />
           </h3>
@@ -101,16 +101,17 @@ export function AssessmentResults({ state, entries, layout, noun, eyebrow, cours
   }
 
   return (
-    <div className="space-y-6 animate-rise motion-reduce:animate-none">
+    <div className="animate-rise pt-[calc(var(--row-pad)*1.25)] motion-reduce:animate-none">
       {state.timedOut ? (
-        <div role="status" className="flex items-center gap-3 rounded-card border border-warning/40 bg-warning-soft px-4 py-3 text-[0.98rem] text-ink">
-          <AlertIcon size={20} className="shrink-0 text-warning" />
-          Time’s up. Your {Noun} was handed in automatically, and anything left blank received no marks.
+        <div role="status" className="mb-8 flex items-start gap-3 rounded-card border border-warning-mark bg-warning-soft px-4 py-3 text-body text-ink">
+          <AlertIcon size={20} className="mt-0.5 shrink-0 text-warning" />
+          <span className="min-w-0">Time’s up. Your {Noun} was handed in automatically, and anything left blank received no marks.</span>
         </div>
       ) : null}
 
-      <Card padding="lg">
-        <div ref={topRef} tabIndex={-1} className="outline-none">
+      <section>
+        {/* focus lands here when the results open (no outline-none: a keyboard user sees where it went) */}
+        <div ref={topRef} tabIndex={-1} className="rounded-card focus-visible:outline-offset-[10px]">
           <ScoreHeader
             eyebrow={eyebrow}
             correct={correct}
@@ -120,13 +121,13 @@ export function AssessmentResults({ state, entries, layout, noun, eyebrow, cours
             timeSec={usedSec}
             timeNote={<span className="text-faint">of {formatClock(state.timeLimitSec)}</span>}
           >
-            <p className="text-[0.98rem] font-medium text-ink">{level.explanation}</p>
-            <p className="text-[0.98rem] text-muted">
+            <p className="max-w-[62ch] text-body font-medium text-ink">{level.explanation}</p>
+            <p className="max-w-[62ch] text-body text-muted">
               {anyWrong ? 'Review the skills you missed below. Each question shows what went wrong and how to solve it.' : 'Full marks. Your skill levels are below.'}
             </p>
           </ScoreHeader>
         </div>
-        <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+        <div className={cx('mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center', WIDE_COLUMN)}>
           <UpNextButton step={step} />
           {anyWrong ? (
             <Button
@@ -145,90 +146,101 @@ export function AssessmentResults({ state, entries, layout, noun, eyebrow, cours
             {back.label}
           </Button>
         </div>
-      </Card>
+      </section>
 
       {partRows.length > 0 ? (
-        <Card padding="md">
-          <h2 className="text-lg font-bold text-ink">By part</h2>
-          <p className="mt-0.5 text-sm text-muted">One part per unit.</p>
-          <ul role="list" className="mt-2 divide-y divide-line">
+        <ResultsSection title="By part" lead="One part per unit.">
+          <ul role="list" className="mt-5 divide-y divide-line border-y border-line">
             {partRows.map((p) => (
-              <li key={p.id} className="flex items-center gap-3 py-3">
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-muted">Part {p.number}</span>
-                  <span className="block font-semibold text-ink">{p.title}</span>
+              <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
+                <span className="min-w-0 flex-1 basis-48">
+                  <span className="block text-body text-muted">Part {p.number}</span>
+                  <span className="block text-body font-medium text-ink">{p.title}</span>
                 </span>
-                <span className="tabular-nums text-ink">
-                  {p.earned}/{p.possible}
+                <span className="flex items-center gap-4">
+                  <span className="text-body tabular-nums text-ink">
+                    {p.earned}/{p.possible}
+                  </span>
+                  <span className="w-12 text-right text-body tabular-nums text-ink">{p.pct}%</span>
+                  <LevelBadge level={ontarioLevel(p.pct)} size="sm" />
                 </span>
-                <span className="w-12 text-right tabular-nums text-ink">{p.pct}%</span>
-                <LevelBadge level={ontarioLevel(p.pct)} size="sm" />
               </li>
             ))}
           </ul>
           {weakest && weakest.pct < 100 ? (
-            <p className="mt-3 text-[0.98rem] text-ink">
-              Your weakest part: <strong className="font-semibold">Part {weakest.number} · {weakest.title}</strong>. The skills to go over are listed below.
+            <p className="mt-4 max-w-[62ch] text-body text-ink">
+              Your weakest part: <strong className="font-medium">Part {weakest.number} · {weakest.title}</strong>. The skills to go over are listed below.
             </p>
           ) : null}
-        </Card>
+        </ResultsSection>
       ) : null}
 
-      <Card padding="md">
-        <h2 className="text-lg font-bold text-ink">By category</h2>
-        <p className="mt-0.5 text-sm text-muted">Marks in each part of the Ontario achievement chart, and the level they show.</p>
-        <CategoryMarksTable marks={marks} className="mt-2" />
-      </Card>
+      <ResultsSection title="By category" lead="Marks in each part of the Ontario achievement chart, and the level they show.">
+        <CategoryMarksTable marks={marks} className="mt-5" />
+      </ResultsSection>
 
-      <Card padding="md">
-        <h2 className="text-lg font-bold text-ink">Skills</h2>
-        <p className="mt-0.5 text-sm text-muted">Questions fully correct on each skill, and your level before → after this {Noun}.</p>
-        <SkillBreakdown rows={rows} className="mt-2" />
-      </Card>
+      <ResultsSection title="Skills" lead={`Questions fully correct on each skill, and your level before → after this ${Noun}.`}>
+        <SkillBreakdown rows={rows} className="mt-5" />
+      </ResultsSection>
 
       {missed.length > 0 ? (
-        <Card padding="md">
-          <h2 className="text-lg font-bold text-ink">Go over these</h2>
-          <p className="mt-0.5 text-sm text-muted">Rewatch the moment in the video, then practise the skill with 4 new questions.</p>
-          <GoOverThese skills={missed} className="mt-1" />
-        </Card>
+        <ResultsSection title="Go over these" lead="Rewatch the moment in the video, then practise the skill with 4 new questions.">
+          <GoOverThese skills={missed} className="mt-5" />
+        </ResultsSection>
       ) : null}
 
-      <section aria-labelledby="review-heading" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="review-heading" className="text-xl font-bold text-ink">
-            Question by question
-          </h2>
-          {anyWrong ? (
-            <div role="group" aria-label="Show" className="inline-flex rounded-xl border border-line bg-surface p-1">
+      <ResultsSection
+        title="Question by question"
+        headingId="review-heading"
+        aside={
+          anyWrong ? (
+            // the chosen filter is the white pill (5:1 on the page) with the page grey on it
+            <div role="group" aria-label="Show" className="inline-flex rounded-full border border-field p-1">
               {(['all', 'wrong'] as const).map((f) => (
                 <button
                   key={f}
                   type="button"
                   aria-pressed={filter === f}
                   onClick={() => setFilter(f)}
-                  className={cx('min-h-11 rounded-lg px-3 text-sm font-semibold transition-colors', filter === f ? 'bg-brand-600 text-on-brand' : 'text-muted hover:text-ink')}
+                  className={cx(
+                    'min-h-11 rounded-full px-4 text-body font-medium transition-colors',
+                    filter === f ? 'bg-brand-600 text-on-brand' : 'text-ink hover:bg-brand-50',
+                  )}
                 >
                   {f === 'all' ? `All (${total})` : `Missed (${total - correct})`}
                 </button>
               ))}
             </div>
-          ) : null}
+          ) : null
+        }
+      >
+        <div className="mt-6 space-y-8">
+          {layout.parts.length > 0
+            ? layout.parts.map((part) => (
+                <section key={part.id} aria-label={`Part ${part.number}: ${part.title}`} className="space-y-5">
+                  <h3 className="text-medium text-ink">
+                    Part {part.number} · {part.title}
+                  </h3>
+                  {part.sections.map(sectionBlock)}
+                </section>
+              ))
+            : layout.sections.map(sectionBlock)}
         </div>
-        {layout.parts.length > 0
-          ? layout.parts.map((part) => (
-              <section key={part.id} aria-label={`Part ${part.number}: ${part.title}`} className="space-y-4">
-                <h3 className="font-display text-xl font-extrabold text-ink">
-                  Part {part.number} · {part.title}
-                </h3>
-                {part.sections.map(sectionBlock)}
-              </section>
-            ))
-          : layout.sections.map(sectionBlock)}
-      </section>
+      </ResultsSection>
     </div>
   )
 }
+
+type QuestionStatus = 'correct' | 'partial' | 'wrong' | 'blank'
+
+/** The status dot: right, partly right and wrong on their mark colours with a near-black icon; blank a plain ring. */
+const STATUS_DOT: Record<QuestionStatus, string> = {
+  correct: 'bg-success-mark text-on-mark',
+  partial: 'bg-warning-mark text-on-mark',
+  wrong: 'bg-danger-mark text-on-mark',
+  blank: 'border-[1.5px] border-field text-ink',
+}
+const STATUS_TEXT: Record<QuestionStatus, string> = { correct: 'text-success', partial: 'text-warning', wrong: 'text-danger', blank: 'text-muted' }
 
 function QuestionReview({ index, entry, state }: { index: number; entry: ProblemEntry; state: AssessmentResultsState }) {
   const result = state.results[index]
@@ -236,46 +248,29 @@ function QuestionReview({ index, entry, state }: { index: number; entry: Problem
   const answered = isProblemStarted(entry.problem, responses)
   const possible = itemMarks(entry.problem)
   const earned = awardedMarks(entry.problem, result)
-  const status = result?.correct ? 'correct' : !answered ? 'blank' : earned > 0 || result?.parts.some((p) => p.correct) ? 'partial' : 'wrong'
+  const status: QuestionStatus = result?.correct ? 'correct' : !answered ? 'blank' : earned > 0 || result?.parts.some((p) => p.correct) ? 'partial' : 'wrong'
   const label = { correct: 'Correct', partial: 'Partly correct', wrong: 'Incorrect', blank: 'Not answered' }[status]
 
   return (
     <li>
-      <details open={status !== 'correct'} className="group/q rounded-card border border-line bg-surface shadow-card">
-        <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-card px-4 py-3 hover:bg-surface-2/60 sm:px-5 [&::-webkit-details-marker]:hidden">
-          <span
-            aria-hidden="true"
-            className={cx(
-              'grid size-7 shrink-0 place-items-center rounded-full text-surface',
-              status === 'correct' && 'bg-success',
-              status === 'partial' && 'bg-accent-500',
-              status === 'wrong' && 'bg-danger',
-              status === 'blank' && 'bg-faint',
-            )}
-          >
+      <details open={status !== 'correct'} className="group/q rounded-card border border-line bg-surface">
+        <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 rounded-card px-4 py-3 hover:bg-surface-2 sm:px-5 [&::-webkit-details-marker]:hidden">
+          <span aria-hidden="true" className={cx('grid size-7 shrink-0 place-items-center rounded-full', STATUS_DOT[status])}>
             {status === 'correct' ? (
               <CheckIcon size={15} strokeWidth={3} />
-            ) : status === 'wrong' || status === 'partial' ? (
+            ) : status === 'partial' ? (
+              <HalfIcon size={16} strokeWidth={2.4} />
+            ) : status === 'wrong' ? (
               <XIcon size={13} strokeWidth={3} />
             ) : (
               <MinusIcon size={14} strokeWidth={3} />
             )}
           </span>
-          <span className="flex-1 font-semibold text-ink">
+          <span className="flex-1 text-body font-medium text-ink">
             Question {index + 1} <MarksTag earned={earned} possible={possible} className="ml-1" />
           </span>
-          <span
-            className={cx(
-              'text-sm font-semibold',
-              status === 'correct' && 'text-success',
-              status === 'partial' && 'text-accent-ink',
-              status === 'wrong' && 'text-danger',
-              status === 'blank' && 'text-muted',
-            )}
-          >
-            {label}
-          </span>
-          <ChevronDownIcon size={18} className="text-muted transition-transform duration-200 group-open/q:rotate-180 motion-reduce:transition-none" />
+          <span className={cx('text-body font-medium', STATUS_TEXT[status])}>{label}</span>
+          <ChevronDownIcon size={18} className="shrink-0 text-ink transition-transform duration-200 group-open/q:rotate-180 motion-reduce:transition-none" />
         </summary>
         <div className="border-t border-line px-3.5 py-5 sm:px-6">
           {result ? <ProblemCard problem={entry.problem} responses={responses} result={result} hideInputs feedbackVariant="results" /> : null}

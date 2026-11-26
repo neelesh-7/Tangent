@@ -21,7 +21,7 @@ export function AccountsTab({ ctx }: { ctx: TabContext }) {
   ])
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <Panel title="Accounts">
         <StatGrid>
           <StatTile

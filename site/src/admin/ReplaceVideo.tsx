@@ -14,7 +14,7 @@
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { buttonClass, cx } from '../components/progress/styles'
-import { Spinner } from '../components/ui/Icon'
+import { AlertIcon, Spinner } from '../components/ui/Icon'
 import { videoOverrideFor } from '../content/index'
 import { mcv4u } from '../content/mcv4u/course'
 import type { Lesson, Unit } from '../content/types'
@@ -128,7 +128,7 @@ function Blocked({ availability }: { availability: ReplaceAvailability }) {
   return availability.kind === 'busy' ? (
     <span>
       A job is open for this lesson.{' '}
-      <a href={href} className="font-semibold text-brand-ink hover:underline">
+      <a href={href} className="font-medium text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2">
         Open it
       </a>
     </span>
@@ -138,7 +138,7 @@ function Blocked({ availability }: { availability: ReplaceAvailability }) {
         ? 'The replacement this dashboard knows was rolled back after it was built.'
         : 'A newer replacement was published after this dashboard was built.'}{' '}
       {STALE_BUILD_HINT}{' '}
-      <a href={href} className="font-semibold text-brand-ink hover:underline">
+      <a href={href} className="font-medium text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2">
         The job
       </a>
     </span>
@@ -175,7 +175,7 @@ function ReplaceList({ onAuthLost }: { onAuthLost: () => void }) {
         {units.length === 0 ? <p className="text-sm text-muted">No lesson has a video yet.</p> : null}
         {units.map(({ unit, rows }) => (
           <section key={unit.id} aria-labelledby={`unit-${unit.id}`}>
-            <h3 id={`unit-${unit.id}`} className="mb-2 text-sm font-semibold text-ink">
+            <h3 id={`unit-${unit.id}`} className="mb-2 text-body font-medium text-ink">
               Unit {unit.number}: {unit.title}
             </h3>
             {/*
@@ -187,17 +187,17 @@ function ReplaceList({ onAuthLost }: { onAuthLost: () => void }) {
             <div className="relative -mx-4 overflow-x-auto sm:mx-0">
               <table className="w-full border-collapse text-left text-sm sm:min-w-[40rem]">
                 <thead>
-                  <tr className="border-b border-line text-xs uppercase tracking-wide text-faint">
-                    <th scope="col" className="px-4 py-2 font-semibold sm:pl-0">
+                  <tr className="border-b border-line text-sm text-muted">
+                    <th scope="col" className="px-4 py-2 font-medium sm:pl-0">
                       Lesson
                     </th>
-                    <th scope="col" className="hidden px-3 py-2 font-semibold sm:table-cell">
+                    <th scope="col" className="hidden px-3 py-2 font-medium sm:table-cell">
                       Length
                     </th>
-                    <th scope="col" className="hidden px-3 py-2 font-semibold sm:table-cell">
+                    <th scope="col" className="hidden px-3 py-2 font-medium sm:table-cell">
                       Plays from
                     </th>
-                    <th scope="col" className="py-2 pr-4 pl-3 font-semibold sm:pr-3">
+                    <th scope="col" className="py-2 pr-4 pl-3 font-medium sm:pr-3">
                       <span className="sr-only">Replace</span>
                     </th>
                   </tr>
@@ -212,15 +212,18 @@ function ReplaceList({ onAuthLost }: { onAuthLost: () => void }) {
                     return (
                       <tr key={lesson.id} className="border-b border-line align-top last:border-b-0">
                         <td className="px-4 py-3 sm:pl-0">
-                          <div className="font-semibold text-ink">{lesson.title}</div>
-                          <div className="font-mono text-xs text-faint [overflow-wrap:anywhere]">{lesson.id}</div>
+                          <div className="text-body font-medium text-ink">{lesson.title}</div>
+                          <div className="font-mono text-xs text-muted [overflow-wrap:anywhere]">{lesson.id}</div>
                           <div className="mt-1 text-xs text-muted sm:hidden">
                             <span className="font-mono">{length}</span> · plays from {PLAYS_FROM_WORDS[playsFrom(video)]}
                             {replacedOn ? <div className="text-faint">{replacedOn}</div> : null}
                           </div>
                           {availability.kind !== 'ok' ? (
-                            <div className="mt-1 text-xs text-warning">
-                              <Blocked availability={availability} />
+                            <div className="mt-1 flex items-start gap-1 text-sm text-warning">
+                              <AlertIcon size={14} className="mt-[0.2rem] shrink-0" />
+                              <span className="min-w-0">
+                                <Blocked availability={availability} />
+                              </span>
                             </div>
                           ) : null}
                         </td>
@@ -263,11 +266,11 @@ function ReplaceLesson({ lessonId, onAuthLost }: { lessonId: string; onAuthLost:
 
   if (!found) {
     return (
-      <div className="mx-auto max-w-2xl">
+      <div className="max-w-2xl">
         <Panel title="Lesson not found">
           <p className="text-sm text-muted [overflow-wrap:anywhere]">
             No live lesson with a video has the id <code className="font-mono">{lessonId}</code> in this dashboard's course.{' '}
-            <a href={routeHash({ view: 'replace', lessonId: null })} className="font-semibold text-brand-ink hover:underline">
+            <a href={routeHash({ view: 'replace', lessonId: null })} className="font-medium text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2">
               Back to the lessons
             </a>
           </p>
@@ -404,8 +407,8 @@ function ReplaceForm({ live, starting, onAuthLost }: { live: LiveLesson; startin
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <a href={routeHash({ view: 'replace', lessonId: null })} className="text-sm font-semibold text-brand-ink hover:underline">
+    <div className="max-w-3xl space-y-4">
+      <a href={routeHash({ view: 'replace', lessonId: null })} className="inline-flex min-h-11 items-center text-body font-medium text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2">
         ← All lessons
       </a>
       <Panel title={`Replace the video of ${lesson.title}`}>
@@ -512,7 +515,7 @@ function ReplaceForm({ live, starting, onAuthLost }: { live: LiveLesson; startin
                 <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
                   {startError.blockers.map((j) => (
                     <li key={j.id}>
-                      <a href={routeHash({ view: 'job', id: j.id })} className="font-semibold underline underline-offset-2">
+                      <a href={routeHash({ view: 'job', id: j.id })} className="font-medium underline decoration-1 underline-offset-[0.2em] hover:decoration-2">
                         {j.title || j.slug || 'Untitled'}
                       </a>
                     </li>
@@ -580,7 +583,7 @@ export function WhatChanges({
                 const words = c.text.replace(/\$/g, '')
                 return (
                   <li key={i}>
-                    <span className="font-semibold">{c.where}</span> ({c.times.join(', ')}): {words.length > 160 ? `${words.slice(0, 159)}…` : words}
+                    <span className="font-medium">{c.where}</span> ({c.times.join(', ')}): {words.length > 160 ? `${words.slice(0, 159)}…` : words}
                   </li>
                 )
               })}
@@ -594,8 +597,8 @@ export function WhatChanges({
 
 function List({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="rounded-xl border border-line p-3">
-      <h3 className="mb-1.5 text-sm font-semibold text-ink">{title}</h3>
+    <div className="rounded-xl border border-line bg-surface-2 p-3 sm:p-4">
+      <h3 className="mb-1.5 text-body font-medium text-ink">{title}</h3>
       <ul className="list-disc space-y-1 pl-4 text-sm text-muted">{children}</ul>
     </div>
   )
@@ -628,7 +631,7 @@ function ChoiceGroup<T extends string>({
 }) {
   return (
     <fieldset disabled={disabled}>
-      <legend className="mb-1.5 text-sm font-semibold text-ink">{legend}</legend>
+      <legend className="mb-1.5 text-sm font-medium text-ink">{legend}</legend>
       <div className="space-y-2">
         {options.map((o) => (
           <label
@@ -649,13 +652,18 @@ function ChoiceGroup<T extends string>({
               className="mt-0.5 size-4 shrink-0 accent-brand-600 dark:accent-brand-400"
             />
             <span className="min-w-0">
-              <span className="block font-semibold text-ink">{o.label}</span>
-              {o.hint ? <span className="mt-0.5 block text-xs text-muted [overflow-wrap:anywhere]">{o.hint}</span> : null}
+              <span className="block font-medium text-ink">{o.label}</span>
+              {o.hint ? <span className="mt-0.5 block text-sm text-muted [overflow-wrap:anywhere]">{o.hint}</span> : null}
             </span>
           </label>
         ))}
       </div>
-      {error ? <p className="mt-1.5 text-sm text-danger">{error}</p> : null}
+      {error ? (
+        <p className="mt-1.5 flex items-start gap-1.5 text-sm text-danger">
+          <AlertIcon size={16} className="mt-0.5 shrink-0" />
+          <span className="min-w-0">{error}</span>
+        </p>
+      ) : null}
     </fieldset>
   )
 }

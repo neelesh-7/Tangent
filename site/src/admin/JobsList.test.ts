@@ -25,7 +25,7 @@ const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '
 function layouts(html: string) {
   const start = html.indexOf('<ul class="sm:hidden">')
   const end = html.indexOf('</ul>', start)
-  const table = html.indexOf('<div class="hidden overflow-x-auto sm:block"><table')
+  const table = html.indexOf('<div class="-mx-1 hidden overflow-x-auto px-1 sm:block"><table')
   if (start < 0 || end < 0 || table < 0) throw new Error('both layouts should be in the markup')
   return {
     items: html.slice(start, end).split('<li ').slice(1),
@@ -118,12 +118,28 @@ describe('the Jobs page', () => {
     expect(rows[2]).toContain(`title="${absoluteTime(NOW - 2 * 60 * MIN)}"`)
   })
 
+  it('gives every job link, in the list and in the table, a 44 by 44 px target', () => {
+    const { items, rows } = layouts(render({ jobs }))
+    for (const part of [...items, ...rows]) {
+      const link = /<a [^>]*class="([^"]*)"/.exec(part)?.[1].split(' ') ?? []
+      for (const c of ['inline-flex', 'min-h-11', 'min-w-11', 'items-center']) expect(link, part).toContain(c)
+    }
+  })
+
+  it('keeps room in the table’s scroll box for the focus outline of a link at its left edge', () => {
+    // the outline is 2 px wide and 2 px out (index.css); the first column has no left padding from sm
+    const html = render({ jobs })
+    const box = /<div class="([^"]*)"><table/.exec(html)?.[1].split(' ') ?? []
+    expect(box).toContain('overflow-x-auto')
+    expect(box).toEqual(expect.arrayContaining(['-mx-1', 'px-1']))
+  })
+
   it('renders each job twice (one layout displayed at a time) and no element id at all', () => {
     const html = render({ jobs })
     for (const job of jobs) expect(count(html, `href="#/jobs/${job.id}"`)).toBe(2)
     // the list is display:none from sm up and the table below it, so neither reaches a screen reader twice
     expect(html).toContain('<ul class="sm:hidden">')
-    expect(html).toContain('class="hidden overflow-x-auto sm:block"')
+    expect(html).toContain('class="-mx-1 hidden overflow-x-auto px-1 sm:block"')
     expect(html).not.toMatch(/\sid="/)
   })
 

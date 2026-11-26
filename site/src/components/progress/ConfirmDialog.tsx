@@ -22,13 +22,13 @@ export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel
   const bodyId = useId()
   return (
     <Modal open={open} onClose={busy ? () => {} : onCancel} labelledBy={titleId} describedBy={bodyId} finalFocus={finalFocus}>
-      <h2 id={titleId} className="text-xl font-bold text-ink">
+      <h2 id={titleId} className="text-medium text-ink">
         {title}
       </h2>
-      <div id={bodyId} className="mt-2 space-y-2 text-sm text-muted">
+      <div id={bodyId} className="mt-3 space-y-2 text-body text-muted">
         {children}
       </div>
-      <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <button type="button" data-autofocus className={buttonClass('secondary')} onClick={onCancel} disabled={busy}>
           {cancelLabel}
         </button>

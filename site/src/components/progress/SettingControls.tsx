@@ -1,5 +1,6 @@
-// Small form controls for the Settings page: a segmented single choice and an on/off switch row.
+// Small form controls for the Settings page: a single choice as a row of pills, and an on/off switch row.
 import { useId, type ReactNode } from 'react'
+import { CheckIcon } from './icons'
 import { cx } from './styles'
 
 export interface Choice<T extends string> {
@@ -8,8 +9,10 @@ export interface Choice<T extends string> {
 }
 
 /**
- * A labelled group of radio buttons shown as a segmented control. Native
- * radios, so arrow keys, labels and screen readers behave as expected.
+ * A labelled group of radio buttons shown as a row of pills, 44 px tall: the chosen one is a white
+ * pill (the site's button look) with a tick, so the choice shows by shape as well as colour; the
+ * others are outlined in the form-field colour (3:1 on the page). Native radios, so arrow keys,
+ * labels and screen readers behave as expected; the pill around a focused radio draws the outline.
  */
 export function ChoiceGroup<T extends string>({
   legend,
@@ -31,22 +34,24 @@ export function ChoiceGroup<T extends string>({
   const descId = `${group}-desc`
   return (
     <fieldset className="min-w-0" aria-describedby={description ? descId : undefined}>
-      <legend className="text-sm font-semibold text-ink">{legend}</legend>
+      {/* floated, so the legend sits inside the fieldset's padding like any first line (a plain
+          legend sits on the border, above a row's top padding) */}
+      <legend className="float-left w-full text-body font-medium text-ink">{legend}</legend>
       {description ? (
-        <p id={descId} className="mt-0.5 text-sm text-muted">
+        <p id={descId} className="clear-left max-w-[62ch] pt-1 text-body text-muted">
           {description}
         </p>
       ) : null}
-      <div className="mt-2.5 flex flex-wrap gap-1 rounded-xl border border-line bg-surface-2 p-1">
+      <div className="clear-left flex flex-wrap gap-2 pt-4">
         {choices.map((c) => {
           const checked = c.value === value
           return (
             <label
               key={c.value}
               className={cx(
-                'relative inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-lg px-3 text-center text-sm font-semibold whitespace-nowrap transition-colors',
-                'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-brand-500',
-                checked ? 'bg-surface text-ink shadow-card ring-1 ring-brand-600 dark:ring-brand-400' : 'text-muted hover:text-ink',
+                'relative inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border px-5 text-center text-body font-medium whitespace-nowrap transition-colors',
+                'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-500',
+                checked ? 'border-brand-600 bg-brand-600 text-on-brand' : 'border-field text-ink hover:bg-brand-50',
               )}
             >
               <input
@@ -57,6 +62,7 @@ export function ChoiceGroup<T extends string>({
                 onChange={() => onChange(c.value)}
                 className="absolute inset-0 cursor-pointer opacity-0"
               />
+              {checked ? <CheckIcon size={16} /> : null}
               {c.label}
             </label>
           )
@@ -66,17 +72,22 @@ export function ChoiceGroup<T extends string>({
   )
 }
 
-/** A row with a label, an explanation and an on/off switch (a native checkbox with role="switch"). */
+/**
+ * A row with a label, an explanation and an on/off switch (a native checkbox with role="switch").
+ * On: a filled track (white in grey, mid grey in graphite). Off: an outlined track in the
+ * form-field colour, so the switch's edge shows at 3:1 either way; the thumb carries the same
+ * outline so it shows on the empty track too.
+ */
 export function SwitchRow({ label, description, checked, onChange }: { label: string; description?: ReactNode; checked: boolean; onChange: (on: boolean) => void }) {
   const id = useId()
   return (
-    <div className="flex items-start justify-between gap-4">
+    <div className="flex items-start justify-between gap-6">
       <div className="min-w-0">
-        <label htmlFor={id} className="text-sm font-semibold text-ink">
+        <label htmlFor={id} className="text-body font-medium text-ink">
           {label}
         </label>
         {description ? (
-          <p id={`${id}-desc`} className="mt-0.5 text-sm text-muted">
+          <p id={`${id}-desc`} className="mt-1 max-w-[62ch] text-body text-muted">
             {description}
           </p>
         ) : null}
@@ -96,12 +107,15 @@ export function SwitchRow({ label, description, checked, onChange }: { label: st
           className={cx(
             'inline-flex h-7 w-12 items-center rounded-full p-0.5 transition-colors motion-reduce:transition-none',
             'peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-500',
-            checked ? 'bg-brand-600 dark:bg-brand-400' : 'bg-line-strong',
+            checked ? 'bg-brand-600 dark:bg-brand-400' : SWITCH_OFF,
           )}
         >
-          <span className={cx('size-6 rounded-full bg-surface shadow-card transition-transform motion-reduce:transition-none', checked && 'translate-x-5')} />
+          <span className={cx('size-6 rounded-full bg-surface shadow-card ring-1 ring-field transition-transform motion-reduce:transition-none', checked && 'translate-x-5')} />
         </span>
       </span>
     </div>
   )
 }
+
+/** The off track: no fill, a form-field outline (3:1 or more on the page and both panels). */
+export const SWITCH_OFF = 'bg-transparent ring-1 ring-field ring-inset'

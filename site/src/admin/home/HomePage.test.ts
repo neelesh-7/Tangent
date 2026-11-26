@@ -23,8 +23,8 @@ const render = (patch: Partial<HomeViewProps> = {}): string =>
   )
 
 const count = (html: string, text: string) => html.split(text).length - 1
-/** The four stat cards' headline numbers, in order. */
-const headlines = (html: string) => [...html.matchAll(/text-3xl[^"]*">([^<]*)<\/p>/g)].map((m) => m[1])
+/** The four stat cards' headline numbers (in the redesign's large size), in order. */
+const headlines = (html: string) => [...html.matchAll(/text-large[^"]*">([^<]*)<\/p>/g)].map((m) => m[1])
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 /** Every link with its href and its words (what a screen reader names it by, with no aria-label). */
 const links = (html: string) =>

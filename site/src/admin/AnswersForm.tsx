@@ -5,6 +5,7 @@
  */
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { buttonClass, cx, inputClass } from '../components/progress/styles'
+import { CheckIcon, XIcon } from '../components/ui/Icon'
 import { MAX_PAIRS, MAX_PAIR_STRING, draftFromPair, emptyPairDraft, pairsFromDrafts, samePairs, type PairDraft } from './edit'
 import { ErrorList, Notice } from './parts'
 import type { JobChecks } from './report'
@@ -16,7 +17,8 @@ const KINDS: { value: PairKind; label: string }[] = [
   { value: 'equal', label: 'Same expression as f' },
 ]
 
-const small = cx(inputClass, 'min-h-10 px-2.5 text-sm')
+// the kit's field (44 px tall, the white focus outline), a little tighter inside
+const small = cx(inputClass, 'px-2.5 text-sm')
 
 export function AnswersForm({
   initial,
@@ -65,7 +67,7 @@ export function AnswersForm({
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted">
+      <p className="text-body text-muted">
         One row per board answer, in SymPy syntax: <code className="font-mono">x**2</code> or <code className="font-mono">x^2</code>,{' '}
         <code className="font-mono">3*x</code>, <code className="font-mono">e**x</code>, <code className="font-mono">ln(x)</code>,{' '}
         <code className="font-mono">sqrt(x)</code>, <code className="font-mono">sin(x)</code>. Write <code className="font-mono">x*sin(x)</code>, not{' '}
@@ -76,7 +78,7 @@ export function AnswersForm({
 
       <ol className="space-y-3">
         {rows.map((r, i) => (
-          <li key={i} className="rounded-xl border border-line bg-surface-2/50 p-3">
+          <li key={i} className="rounded-xl border border-line bg-surface-2 p-3 sm:p-4">
             <fieldset disabled={!editable || busy} className="grid gap-2 sm:grid-cols-12">
               <legend className="sr-only">Example {i + 1}</legend>
               <Cell label="Label" id={`${id}-${i}-label`} className="sm:col-span-4">
@@ -155,7 +157,7 @@ export function AnswersForm({
                   onChange={(e) => update(i, { at: e.target.value })}
                 />
               </Cell>
-              <label className="flex items-center gap-2 text-xs text-muted sm:col-span-12">
+              <label className="flex min-h-11 items-center gap-2 text-sm text-ink sm:col-span-12">
                 <input
                   type="checkbox"
                   className="size-4 shrink-0 accent-brand-600 dark:accent-brand-400"
@@ -168,7 +170,7 @@ export function AnswersForm({
             {editable ? (
               <button
                 type="button"
-                className="mt-2 text-xs font-semibold text-danger hover:underline disabled:opacity-50"
+                className={buttonClass('danger-outline', 'sm', 'mt-2')}
                 disabled={busy}
                 onClick={() => setRows((rs) => (rs.length > 1 ? rs.filter((_, k) => k !== i) : [emptyPairDraft()]))}
               >
@@ -195,7 +197,7 @@ export function AnswersForm({
           <button type="button" className={buttonClass('primary', 'sm')} disabled={busy || !dirty} onClick={() => void save()}>
             {busy ? 'Saving…' : 'Save examples'}
           </button>
-          {dirty ? <span className="text-xs text-warning">Unsaved changes</span> : null}
+          {dirty ? <span className="text-sm text-warning">Unsaved changes</span> : null}
         </div>
       ) : null}
 
@@ -207,7 +209,7 @@ export function AnswersForm({
 function Cell({ label, id, className, children }: { label: string; id: string; className?: string; children: ReactNode }) {
   return (
     <div className={className}>
-      <label htmlFor={id} className="mb-1 block text-xs font-semibold text-muted">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-ink">
         {label}
       </label>
       {children}
@@ -216,10 +218,10 @@ function Cell({ label, id, className, children }: { label: string; id: string; c
 }
 
 function CheckResults({ checks }: { checks: JobChecks | null }) {
-  if (!checks) return <p className="text-sm text-muted">No SymPy results yet: they appear once the worker has processed the recording.</p>
+  if (!checks) return <p className="text-body text-muted">No SymPy results yet: they appear once the worker has processed the recording.</p>
   return (
     <div className="space-y-2">
-      <h3 className="text-sm font-semibold text-ink">
+      <h3 className="text-body font-medium text-ink">
         SymPy results from the last pipeline run: {checks.passed} passed, {checks.failed} failed
       </h3>
       {checks.error ? <Notice tone="error">The checker could not run: {checks.error}</Notice> : null}
@@ -227,17 +229,17 @@ function CheckResults({ checks }: { checks: JobChecks | null }) {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-line text-xs uppercase tracking-wide text-faint">
-                <th scope="col" className="py-1.5 pr-3 font-semibold">
+              <tr className="border-b border-line text-sm text-muted">
+                <th scope="col" className="py-2 pr-3 font-medium">
                   Example
                 </th>
-                <th scope="col" className="px-3 py-1.5 font-semibold">
+                <th scope="col" className="px-3 py-1.5 font-medium">
                   Result
                 </th>
-                <th scope="col" className="px-3 py-1.5 font-semibold">
+                <th scope="col" className="px-3 py-1.5 font-medium">
                   Board answer
                 </th>
-                <th scope="col" className="px-3 py-1.5 font-semibold">
+                <th scope="col" className="px-3 py-1.5 font-medium">
                   SymPy expects
                 </th>
               </tr>
@@ -245,13 +247,17 @@ function CheckResults({ checks }: { checks: JobChecks | null }) {
             <tbody>
               {checks.checks.map((c) => (
                 <tr key={c.index} className="border-b border-line align-top last:border-b-0">
-                  <td className="py-2 pr-3">{c.label}</td>
-                  <td className={cx('px-3 py-2 font-semibold', c.ok ? 'text-success' : 'text-danger')}>
-                    {c.ok ? 'Passed' : 'Failed'}
-                    {c.how ? <span className="block text-xs font-normal text-faint">{c.how}</span> : null}
+                  <td className="py-3 pr-3">{c.label}</td>
+                  <td className={cx('px-3 py-3 font-medium', c.ok ? 'text-success' : 'text-danger')}>
+                    {/* the word and its icon carry the result, not the colour alone */}
+                    <span className="inline-flex items-center gap-1">
+                      {c.ok ? <CheckIcon size={16} className="shrink-0" /> : <XIcon size={16} className="shrink-0" />}
+                      {c.ok ? 'Passed' : 'Failed'}
+                    </span>
+                    {c.how ? <span className="block text-xs font-normal text-muted">{c.how}</span> : null}
                   </td>
-                  <td className="px-3 py-2 font-mono text-xs">{c.answer ?? '-'}</td>
-                  <td className="px-3 py-2 font-mono text-xs">
+                  <td className="px-3 py-3 font-mono text-xs">{c.answer ?? '-'}</td>
+                  <td className="px-3 py-3 font-mono text-xs">
                     {c.expected ?? '-'}
                     {!c.ok && c.message ? <span className="mt-1 block font-sans text-danger">{c.message}</span> : null}
                   </td>

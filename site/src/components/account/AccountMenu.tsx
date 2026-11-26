@@ -157,8 +157,9 @@ function UserMenu({ account, status, triggerRef, onSignedOut }: UserMenuProps) {
         <ChevronDownIcon size={16} className={cx('text-ink transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
       </button>
 
+      {/* whitespace-normal: the header's group is nowrap, and the sync status must wrap in the 256 px panel */}
       {open ? (
-        <div className="absolute top-full right-0 z-40 mt-2 w-64 origin-top-right rounded-[1.25rem] border border-line-strong bg-surface p-2 shadow-pop motion-safe:animate-pop-in">
+        <div className="absolute top-full right-0 z-40 mt-2 w-64 origin-top-right whitespace-normal rounded-[1.25rem] border border-line-strong bg-surface p-2 shadow-pop motion-safe:animate-pop-in">
           <div className="px-3 pt-2 pb-2.5">
             <p className="truncate text-body font-medium text-ink">{account.username}</p>
             <SyncStatusBadge status={status} showLabel className="mt-1" />

@@ -136,7 +136,7 @@ export function SeekBar({ video, duration, chapters, onSeek }: SeekBarProps) {
       />
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-x-1 inset-y-0 rounded-md opacity-0 outline-2 outline-accent-400 group-has-[:focus-visible]/seek:opacity-100"
+        className="pointer-events-none absolute -inset-x-1 inset-y-0 rounded-md opacity-0 outline-2 outline-player-focus group-has-[:focus-visible]/seek:opacity-100"
       />
     </div>
   )

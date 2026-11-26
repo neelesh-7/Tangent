@@ -50,12 +50,13 @@ export function YouTubeEmbed({ lessonId, video, title, startAt, seekToken = 0 }:
         <button
           type="button"
           onClick={() => setClicked(true)}
-          className="group absolute inset-0 grid place-items-center text-white"
+          // the frame clips anything outside it, so the focus outline is drawn just inside its edge
+          className="group absolute inset-0 grid place-items-center text-white focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-player-focus"
           aria-label={`Play video: ${title} (loads YouTube)`}
         >
           {video.poster ? <img src={video.poster} alt="" className="absolute inset-0 h-full w-full object-cover opacity-80" /> : null}
           <span className="absolute inset-0 bg-linear-to-t from-black/70 via-black/10 to-black/20" aria-hidden="true" />
-          <span className="relative grid size-18 place-items-center rounded-full bg-brand-600 shadow-pop transition-transform duration-200 group-hover:scale-105">
+          <span className="relative grid size-18 place-items-center rounded-full bg-player-accent text-player-on-accent shadow-pop transition-transform duration-200 group-hover:scale-105">
             <PlayIcon size={30} className="ml-1" />
           </span>
           <span className="absolute bottom-3 left-4 right-4 text-left text-xs text-white/80">

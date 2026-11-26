@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { addDays, dayKey, startOfDay } from '../../lib/progress/dates'
+import { ACTIVITY_LEVELS, activityLevel } from './activityLevels'
 import { formatDay, plural } from './format'
 import { cx } from './styles'
 import { useToday } from './useToday'
@@ -18,25 +19,8 @@ export interface ActivityCalendarProps {
   className?: string
 }
 
-const INTENSITY = [
-  'bg-surface-2 ring-1 ring-line ring-inset',
-  'bg-brand-200 dark:bg-brand-900',
-  'bg-brand-400 dark:bg-brand-700',
-  'bg-brand-600 dark:bg-brand-500',
-  'bg-brand-800 dark:bg-brand-300',
-] as const
-
 const WEEKDAY_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', ''] as const
 const monthFmt = new Intl.DateTimeFormat('en-CA', { month: 'short' })
-
-function intensity(a: DayActivity | undefined): number {
-  if (!a) return 0
-  const q = a.questions
-  if (q >= 30) return 4
-  if (q >= 15) return 3
-  if (q >= 5) return 2
-  return q > 0 || a.videos > 0 ? 1 : 0
-}
 
 function describe(a: DayActivity | undefined): string {
   if (!a || (a.questions === 0 && a.videos === 0)) return 'no activity'
@@ -87,11 +71,11 @@ export function ActivityCalendar({ activity, weeks = 10, now, className }: Activ
 
   return (
     <figure className={cx('m-0', className)}>
-      <div role="img" aria-label={summary} className="w-full max-w-md">
-        <div className="grid gap-[3px]" style={{ gridTemplateColumns: `2rem repeat(${weeks}, minmax(0, 1fr))` }}>
+      <div role="img" aria-label={summary} className="w-full max-w-xl">
+        <div className="grid gap-1" style={{ gridTemplateColumns: `2.25rem repeat(${weeks}, minmax(0, 1fr))` }}>
           <span aria-hidden="true" />
           {months.map((m, i) => (
-            <span key={i} aria-hidden="true" className="truncate text-[0.7rem] leading-4 text-faint">
+            <span key={i} aria-hidden="true" className="truncate text-xs leading-5 text-muted">
               {m}
             </span>
           ))}
@@ -100,13 +84,13 @@ export function ActivityCalendar({ activity, weeks = 10, now, className }: Activ
           ))}
         </div>
       </div>
-      <figcaption className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+      <figcaption className="mt-4 flex max-w-xl flex-wrap items-center justify-between gap-x-6 gap-y-2 text-sm text-muted">
         {/* already the grid's accessible name */}
         <span aria-hidden="true">{summary}</span>
-        <span className="inline-flex items-center gap-1" aria-hidden="true">
+        <span className="inline-flex items-center gap-1.5" aria-hidden="true">
           Less
-          {INTENSITY.map((cls, i) => (
-            <span key={i} className={cx('inline-block size-2.5 rounded-[2px]', cls)} />
+          {ACTIVITY_LEVELS.map((cls, i) => (
+            <span key={i} className={cx('inline-block size-3.5 rounded-[3px]', cls)} />
           ))}
           More
         </span>
@@ -118,14 +102,14 @@ export function ActivityCalendar({ activity, weeks = 10, now, className }: Activ
 function Row({ label, cells }: { label: string; cells: Cell[] }) {
   return (
     <>
-      <span aria-hidden="true" className="self-center text-[0.7rem] leading-none text-faint">
+      <span aria-hidden="true" className="self-center text-xs leading-none text-muted">
         {label}
       </span>
       {cells.map((c) => (
         <span
           key={c.key}
           title={c.future ? undefined : `${formatDay(c.ts)}: ${describe(c.activity)}`}
-          className={cx('aspect-square w-full max-w-7 rounded-[3px]', c.future ? 'invisible' : INTENSITY[intensity(c.activity)])}
+          className={cx('aspect-square w-full max-w-8 rounded-[4px]', c.future ? 'invisible' : ACTIVITY_LEVELS[activityLevel(c.activity)])}
         />
       ))}
     </>

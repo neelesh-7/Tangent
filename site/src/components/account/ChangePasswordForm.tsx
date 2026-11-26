@@ -62,7 +62,7 @@ export function ChangePasswordForm({ onDone, autoFocus = false }: { onDone?: () 
     const describedBy = [error ? id(`${key}-error`) : null, hintId ?? null].filter(Boolean).join(' ') || undefined
     return (
       <div>
-        <label htmlFor={id(key)} className="mb-1.5 block text-sm font-semibold text-ink">
+        <label htmlFor={id(key)} className="mb-2 block font-medium text-ink">
           {isCurrent ? 'Current password' : 'New password'}
         </label>
         <input
@@ -84,13 +84,14 @@ export function ChangePasswordForm({ onDone, autoFocus = false }: { onDone?: () 
           className={inputClass}
         />
         {!isCurrent ? (
-          <p id={hintId} className="mt-1.5 text-xs text-muted">
+          <p id={hintId} className="mt-2 text-sm text-muted">
             At least {MIN_PASSWORD_LENGTH} characters. There’s no email reset, so pick one you’ll remember.
           </p>
         ) : null}
+        {/* an error says so in words, with an icon, not only with the field's pink border */}
         {error ? (
-          <p id={id(`${key}-error`)} className="mt-1.5 flex items-start gap-1.5 text-sm text-danger">
-            <AlertIcon size={16} className="mt-0.5" />
+          <p id={id(`${key}-error`)} className="mt-2 flex items-start gap-1.5 text-body text-danger">
+            <AlertIcon size={18} className="mt-0.5 text-danger-mark" />
             <span>{error}</span>
           </p>
         ) : null}
@@ -108,14 +109,14 @@ export function ChangePasswordForm({ onDone, autoFocus = false }: { onDone?: () 
         type="button"
         onClick={() => setShow((v) => !v)}
         aria-pressed={show}
-        className={cx(buttonClass('ghost', 'sm'), '-ml-2')}
+        className={cx(buttonClass('ghost', 'md'), '-ml-2.5')}
       >
         {show ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
         {show ? 'Hide passwords' : 'Show passwords'}
       </button>
       {errors.form ? (
-        <div role="alert" className="flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2.5 text-sm text-danger">
-          <AlertIcon className="mt-px" />
+        <div role="alert" className="flex items-start gap-2 rounded-card border border-danger-mark/70 bg-danger-soft px-4 py-3 text-body text-danger">
+          <AlertIcon className="mt-0.5 text-danger-mark" />
           <span>{errors.form}</span>
         </div>
       ) : null}

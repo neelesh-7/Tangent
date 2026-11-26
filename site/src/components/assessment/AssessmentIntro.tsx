@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { formatDuration } from '../course/assessmentInfo'
 import { Button } from '../ui/Button'
-import { Card } from '../ui/Card'
-import { AlertIcon, ArrowLeftIcon, BookIcon, ClockIcon, FileIcon, InfoIcon, ListIcon, PencilIcon, StopwatchIcon } from '../ui/Icon'
-import { formatMinutes, pluralise } from '../problem/format'
+import { PageHeader } from '../ui/PageHeader'
+import { ClockIcon, PencilIcon } from '../ui/Icon'
+import { pluralise } from '../problem/format'
 import { marksLabel, TEST_INSTRUCTIONS } from '../problem/ontario'
+import { keepSeparator, keepTogether } from './copy'
+import { BackLink, IntroActions, IntroBlock, IntroError, IntroFacts, IntroLinks, IntroList, IntroNotice, WIDE_COLUMN, WIDE_COLUMN_EDGE, type IntroFact } from './introParts'
 
 export interface IntroSectionRow {
   key: string
@@ -47,16 +49,11 @@ export interface AssessmentIntroProps {
   children?: ReactNode
 }
 
-function Tile({ icon, children }: { icon: ReactNode; children: ReactNode }) {
-  return (
-    <li className="flex items-center gap-3 rounded-xl bg-surface-2 px-4 py-3 max-sm:flex-col max-sm:items-start max-sm:gap-1.5 max-sm:px-3 max-sm:text-[0.95rem]">
-      {icon}
-      <span>{children}</span>
-    </li>
-  )
-}
-
-/** Landing card for a unit test, the exam or a mastery challenge: what it covers, how long, how it's marked, then Start. */
+/**
+ * Start screen for a unit test, the exam or a mastery challenge (focus mode, no scroll effects):
+ * the title, the facts as rows (time, questions, marks and, on a timed test, the instructions
+ * printed at the top of an Ontario test), what it covers, its sections, the rules, then Start.
+ */
 export function AssessmentIntro({
   back,
   eyebrow,
@@ -78,141 +75,78 @@ export function AssessmentIntro({
   children,
 }: AssessmentIntroProps) {
   const timed = minutes !== null
-  const tiles = [
-    <Tile key="q" icon={<ListIcon size={20} className="text-brand-ink" />}>
-      <strong className="font-semibold">{questions}</strong> questions
-    </Tile>,
-    marks ? (
-      <Tile key="m" icon={<FileIcon size={20} className="text-brand-ink" />}>
-        <strong className="font-semibold">{marks}</strong> marks
-      </Tile>
-    ) : null,
-    <Tile key="t" icon={timed ? <StopwatchIcon size={20} className="text-brand-ink" /> : <ClockIcon size={20} className="text-brand-ink" />}>
-      {timed ? (
-        <>
-          <strong className="font-semibold">{formatMinutes(minutes)}</strong> time limit
-        </>
-      ) : (
-        <>
-          {aboutMinutes ? (
-            <>
-              About <strong className="font-semibold">{formatMinutes(aboutMinutes)}</strong>,{' '}
-            </>
-          ) : null}
-          untimed
-        </>
-      )}
-    </Tile>,
-  ].filter(Boolean)
+  const facts: IntroFact[] = [
+    timed
+      ? { key: 't', label: keepTogether(formatDuration(minutes)), title: 'Time limit' }
+      : { key: 't', label: aboutMinutes ? keepTogether(`About ${formatDuration(aboutMinutes)}`) : undefined, title: 'Untimed' },
+    { key: 'q', label: String(questions), title: questions === 1 ? 'Question' : 'Questions' },
+    ...(marks ? [{ key: 'm', label: String(marks), title: 'Marks' }] : []),
+    // the header of an Ontario test: how to work, and (in words, for the record) the limit and the total
+    ...(timed
+      ? [
+          {
+            key: 'i',
+            label: <PencilIcon size={24} className="size-[max(1.125rem,0.8em)]" />,
+            title: TEST_INSTRUCTIONS,
+            meta: (
+              <>
+                Time limit: {formatDuration(minutes)}
+                {marks ? <> · Total: {marksLabel(marks)}</> : null}
+              </>
+            ),
+          },
+        ]
+      : []),
+  ]
 
   return (
     <>
-      {back ? (
-        <Link to={back.to} className="mb-4 inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-semibold text-muted hover:text-ink">
-          <ArrowLeftIcon size={16} />
-          {back.label}
-        </Link>
+      {back ? <BackLink to={back.to} className="mt-4">{back.label}</BackLink> : null}
+      {notice ? <IntroNotice className="mt-4">{notice}</IntroNotice> : null}
+      <PageHeader eyebrow={keepSeparator(eyebrow)} title={title} description={lead} reveal={false} />
+
+      <IntroFacts facts={facts} label={`${eyebrow}: at a glance`} />
+
+      {coverage && coverage.lessons.length ? (
+        <IntroBlock heading={coverage.heading}>
+          <IntroLinks items={coverage.lessons.map((l) => ({ key: l.id, title: l.title, href: l.href }))} />
+          {coverage.note ? <p className="mt-3 max-w-[62ch] text-body text-muted">{coverage.note}</p> : null}
+        </IntroBlock>
       ) : null}
-      {notice ? (
-        <p role="status" className="mb-4 flex items-center gap-3 rounded-card border border-brand-100 bg-brand-50 px-4 py-3 text-[0.98rem] text-ink">
-          <InfoIcon size={20} className="shrink-0 text-brand-ink" />
-          {notice}
-        </p>
+
+      {sections && sections.length ? (
+        <IntroBlock heading={sectionsHeading}>
+          <ol role="list" className="mt-5 border-t border-line">
+            {sections.map((sec) => (
+              <li key={sec.key} className={`flex items-baseline gap-3 border-b border-line py-3.5 text-body sm:gap-4 ${sec.nested ? 'pl-6 sm:pl-10' : ''}`}>
+                {sec.letter ? (
+                  <span aria-hidden="true" className="w-5 shrink-0 font-medium text-muted">
+                    {sec.letter}
+                  </span>
+                ) : null}
+                <span className={`min-w-0 flex-1 text-ink ${sec.nested ? '' : 'font-medium'}`}>{sec.title}</span>
+                <span className="shrink-0 text-muted max-sm:hidden">{pluralise(sec.questions, 'question')}</span>
+                <span className="w-24 shrink-0 text-right font-medium tabular-nums text-ink">{marksLabel(sec.marks)}</span>
+              </li>
+            ))}
+          </ol>
+        </IntroBlock>
       ) : null}
-      <Card padding="lg" className="animate-rise motion-reduce:animate-none">
-        <p className="text-sm font-bold uppercase tracking-[0.08em] text-brand-ink">{eyebrow}</p>
-        <h1 className="mt-2 text-[1.75rem] leading-[1.15] font-extrabold text-ink sm:text-4xl">{title}</h1>
-        {lead ? <div className="mt-3 max-w-prose text-[1.05rem] leading-relaxed text-muted">{lead}</div> : null}
 
-        {timed ? (
-          // the header of an Ontario test
-          <div className="mt-6 rounded-xl border-2 border-ink/75 px-4 py-3.5 sm:px-5">
-            <p className="flex items-start gap-2.5 text-[1.05rem] font-semibold text-ink">
-              <PencilIcon size={19} className="mt-1 shrink-0 text-brand-ink" />
-              {TEST_INSTRUCTIONS}
-            </p>
-            <p className="mt-1 pl-[1.85rem] text-[0.98rem] text-muted">
-              Time limit: <strong className="font-semibold text-ink">{formatMinutes(minutes)}</strong>
-              {marks ? (
-                <>
-                  {' · '}Total: <strong className="font-semibold text-ink">{marksLabel(marks)}</strong>
-                </>
-              ) : null}
-            </p>
-          </div>
-        ) : null}
+      {children ? <div className={WIDE_COLUMN}>{children}</div> : null}
 
-        <ul role="list" className={`mt-4 grid gap-2 text-[1.02rem] text-ink sm:gap-3 ${tiles.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-          {tiles}
-        </ul>
+      <IntroBlock heading="Before you start">
+        <IntroList items={rules.map((rule) => ({ key: rule, content: rule }))} />
+      </IntroBlock>
 
-        {coverage && coverage.lessons.length ? (
-          <div className="mt-6">
-            <h2 className="font-sans text-base font-bold text-ink">{coverage.heading}</h2>
-            <ul role="list" className="mt-2 space-y-1.5">
-              {coverage.lessons.map((l) => (
-                <li key={l.id} className="flex items-start gap-2.5 text-[0.98rem] text-ink">
-                  <BookIcon size={17} className="mt-1 shrink-0 text-brand-ink" />
-                  {l.href ? (
-                    <Link to={l.href} className="font-medium underline-offset-4 hover:underline">
-                      {l.title}
-                    </Link>
-                  ) : (
-                    <span className="font-medium">{l.title}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-            {coverage.note ? <p className="mt-2 text-sm text-muted">{coverage.note}</p> : null}
-          </div>
-        ) : null}
+      {error ? <IntroError className={`mt-8 ${WIDE_COLUMN_EDGE}`}>{error}</IntroError> : null}
 
-        {sections && sections.length ? (
-          <div className="mt-6">
-            <h2 className="font-sans text-base font-bold text-ink">{sectionsHeading}</h2>
-            <ol role="list" className="mt-3 divide-y divide-line overflow-hidden rounded-xl border border-line">
-              {sections.map((sec) => (
-                <li key={sec.key} className={`flex items-center gap-3 py-2.5 pr-4 text-[0.98rem] ${sec.nested ? 'pl-8' : 'pl-4'}`}>
-                  {sec.letter ? (
-                    <span aria-hidden="true" className="w-5 shrink-0 font-bold text-muted">
-                      {sec.letter}
-                    </span>
-                  ) : null}
-                  <span className={`min-w-0 flex-1 text-ink ${sec.nested ? '' : 'font-semibold'}`}>{sec.title}</span>
-                  <span className="shrink-0 text-sm text-muted max-sm:hidden">{pluralise(sec.questions, 'question')}</span>
-                  <span className="w-20 shrink-0 text-right font-semibold tabular-nums text-ink">{marksLabel(sec.marks)}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        ) : null}
-
-        {children}
-
-        <h2 className="mt-7 font-sans text-base font-bold text-ink">Before you start</h2>
-        <ul role="list" className="mt-3 space-y-2.5 text-[1.02rem] leading-relaxed text-muted">
-          {rules.map((rule) => (
-            <li key={rule} className="flex gap-3">
-              <span aria-hidden="true" className="mt-2.5 size-1.5 shrink-0 rounded-full bg-brand-500" />
-              <span>{rule}</span>
-            </li>
-          ))}
-        </ul>
-
-        {error ? (
-          <p role="alert" className="mt-6 flex items-center gap-2 rounded-xl bg-danger-soft px-4 py-3 text-sm font-medium text-danger">
-            <AlertIcon size={18} />
-            {error}
-          </p>
-        ) : null}
-
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-          <Button size="lg" onClick={onStart} leading={timed ? <ClockIcon size={18} /> : undefined}>
-            {startLabel}
-          </Button>
-          {secondary}
-        </div>
-      </Card>
+      <IntroActions>
+        <Button size="lg" onClick={onStart} leading={timed ? <ClockIcon size={18} /> : undefined}>
+          {startLabel}
+        </Button>
+        {secondary}
+      </IntroActions>
     </>
   )
 }

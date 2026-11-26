@@ -5,6 +5,7 @@ import { getLesson, lessonPath, type LessonLocation } from '../content/index'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { defaultSetNumber, parseSeed } from '../components/lesson/sheetSeed'
 import { LessonUnavailable } from '../components/problem/LessonUnavailable'
+import { PaperSheet, PrintFrame } from '../components/print/PaperSheet'
 import { worksheetHref } from '../components/print/printPaths'
 import { PrintToolbar } from '../components/print/PrintToolbar'
 import { useLightPaper } from '../components/print/useLightPaper'
@@ -32,7 +33,7 @@ export default function WorksheetPage() {
 
   const ready = loc && loc.lesson.status === 'ready' && loc.lesson.practice?.items.length
   return (
-    <div className="tg-worksheet min-h-dvh bg-canvas text-ink">
+    <PrintFrame>
       {ready ? (
         <Worksheet key={loc.lesson.id} loc={loc} />
       ) : (
@@ -40,7 +41,7 @@ export default function WorksheetPage() {
           <LessonUnavailable loc={loc} what="worksheet" />
         </main>
       )}
-    </div>
+    </PrintFrame>
   )
 }
 
@@ -91,9 +92,9 @@ export function Worksheet({ loc }: { loc: LessonLocation }) {
           </Button>
         }
       />
-      <main className="tg-sheet mx-auto my-6 max-w-[52rem] rounded-card border border-line bg-surface px-6 py-8 shadow-card sm:my-10 sm:px-12 sm:py-12">
+      <PaperSheet className="px-6 py-8 sm:px-12 sm:py-12">
         <WorksheetSheet loc={loc} seed={seed} variant={variant} />
-      </main>
+      </PaperSheet>
     </>
   )
 }

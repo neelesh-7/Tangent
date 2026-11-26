@@ -77,8 +77,10 @@ export function Modal({ open, onClose, labelledBy, describedBy, children, classN
         onClose()
       }}
       onClose={() => {
-        // the browser may close the dialog itself (e.g. a repeated Esc); keep React in step
-        if (openRef.current) onCloseRef.current()
+        // the browser may close the dialog itself (e.g. a repeated Esc); keep React in step. The close
+        // event comes later than close(): if the dialog has been shown again since (React's StrictMode
+        // runs the open effect twice in development), this one is stale and must not close it.
+        if (openRef.current && !ref.current?.open) onCloseRef.current()
       }}
       onKeyDown={onKeyDown}
       onClick={(e) => {
@@ -86,12 +88,13 @@ export function Modal({ open, onClose, labelledBy, describedBy, children, classN
         if (e.target === e.currentTarget) onClose()
       }}
       className={
-        'm-auto max-h-[calc(100dvh-2rem)] w-[min(28rem,calc(100vw-2rem))] max-w-none overflow-visible rounded-card border border-line bg-surface p-0 text-ink shadow-pop ' +
+        'm-auto max-h-[calc(100dvh-2rem)] w-[min(30rem,calc(100vw-2rem))] max-w-none overflow-visible rounded-card border border-line bg-surface p-0 text-ink shadow-pop ' +
         'backdrop:bg-scrim backdrop:backdrop-blur-[2px] motion-safe:open:animate-pop-in ' +
         (className ?? '')
       }
     >
-      {open ? <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 sm:p-6">{children}</div> : null}
+      {/* a flat panel (the kit's Card): 1 px line, the card radius; the shadow only lifts it off the scrim */}
+      {open ? <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 sm:p-7">{children}</div> : null}
     </dialog>
   )
 }

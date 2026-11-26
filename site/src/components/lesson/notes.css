@@ -3,13 +3,22 @@
  * Colours come from the design tokens, so dark mode follows automatically.
  */
 
-/* A fill-in word on screen: reads normally, with a soft marigold underline. */
+/*
+ * A fill-in word on screen (a blank on the printable blank notes): it reads normally, on a slightly
+ * darker wash, with a thick underline in its own colour. The underline is the mark, and being the
+ * text colour it keeps the text's own contrast against the page (4.5:1 or more, so well over 3:1) in
+ * both themes. The wash is black at 20 percent, so it only darkens what is behind the word and the
+ * text stays above 4.5:1 on it (grey: white on the canvas darkened to #585858 is 7.1:1, on the
+ * darkest box, accent-soft, 10:1; graphite: 19:1). The old marigold band (accent-400 at 36 percent)
+ * was about 1:1 on the grey page, so the fill-in words did not show at all.
+ */
 .tg-fill {
-  background-image: linear-gradient(
-    to top,
-    color-mix(in oklab, var(--color-accent-400) 36%, transparent) 0.34em,
-    transparent 0.34em
-  );
+  background-color: rgb(0 0 0 / 0.2);
+  text-decoration-line: underline;
+  text-decoration-color: currentColor;
+  text-decoration-thickness: max(2px, 0.1em);
+  text-underline-offset: 0.2em;
+  text-decoration-skip-ink: none;
   border-radius: 2px;
   padding-inline: 0.06em;
   -webkit-box-decoration-break: clone;

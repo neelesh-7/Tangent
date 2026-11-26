@@ -9,7 +9,8 @@ import { CALLOUT_TEXT_MAX, CHAPTER_TITLE_MAX, draftFromExtras, extrasFromDraft, 
 import { ErrorList, Notice } from './parts'
 import type { CalloutKind, Extras } from './types'
 
-const small = cx(inputClass, 'min-h-10 px-2.5 text-sm')
+// the kit's field (44 px tall, the white focus outline), a little tighter inside
+const small = cx(inputClass, 'px-2.5 text-sm')
 
 export function ExtrasEditor({
   initial,
@@ -75,7 +76,7 @@ export function ExtrasEditor({
   const goButton = (value: string) => {
     const t = parseTime(value)
     return t === null ? null : (
-      <button type="button" className="text-xs font-semibold text-brand-ink hover:underline" onClick={() => seek(t)}>
+      <button type="button" className={buttonClass('ghost', 'sm')} onClick={() => seek(t)}>
         Play from {formatTime(t)}
       </button>
     )
@@ -83,21 +84,21 @@ export function ExtrasEditor({
 
   return (
     <div className="space-y-5">
-      <p className="text-sm text-muted">
+      <p className="text-body text-muted">
         Times are in the final video (the preview): type <code className="font-mono">1:23</code> or <code className="font-mono">83</code>, or press Now while
         the preview is paused at the right moment.
       </p>
       {!editable ? <Notice>This job is past review, so its chapters and callouts can't change.</Notice> : null}
 
       <fieldset disabled={!editable || busy} className="space-y-2">
-        <legend className="mb-2 text-sm font-semibold text-ink">Chapters</legend>
-        {draft.chapters.length === 0 ? <p className="text-sm text-faint">No chapters yet.</p> : null}
+        <legend className="mb-2 text-body font-medium text-ink">Chapters</legend>
+        {draft.chapters.length === 0 ? <p className="text-sm text-muted">No chapters yet.</p> : null}
         {draft.chapters.map((c, i) => (
-          <div key={i} className="flex flex-wrap items-end gap-2 rounded-xl border border-line p-2.5">
+          <div key={i} className="flex flex-wrap items-end gap-2 rounded-xl border border-line bg-surface-2 p-3">
             <TimeInput id={`${id}-ch-${i}-t`} label="Starts" value={c.t} onChange={(v) => setChapter(i, { t: v })} nowText={editable ? nowText : null} />
             {/* at least 12rem (then it wraps under the time), but never wider than a phone's row */}
             <div className="min-w-[min(12rem,100%)] flex-1">
-              <label htmlFor={`${id}-ch-${i}-title`} className="mb-1 block text-xs font-semibold text-muted">
+              <label htmlFor={`${id}-ch-${i}-title`} className="mb-1.5 block text-sm font-medium text-ink">
                 Title
               </label>
               <input
@@ -108,12 +109,12 @@ export function ExtrasEditor({
                 onChange={(e) => setChapter(i, { title: e.target.value })}
               />
             </div>
-            <div className="flex items-center gap-3 pb-2">
+            <div className="flex items-center gap-2">
               {goButton(c.t)}
               {editable ? (
                 <button
                   type="button"
-                  className="text-xs font-semibold text-danger hover:underline"
+                  className={buttonClass('danger-outline', 'sm')}
                   onClick={() => setDraft((d) => ({ ...d, chapters: d.chapters.filter((_, k) => k !== i) }))}
                 >
                   Remove
@@ -134,14 +135,14 @@ export function ExtrasEditor({
       </fieldset>
 
       <fieldset disabled={!editable || busy} className="space-y-2">
-        <legend className="mb-2 text-sm font-semibold text-ink">Callouts</legend>
-        <p className="text-xs text-muted">
+        <legend className="mb-2 text-body font-medium text-ink">Callouts</legend>
+        <p className="text-sm text-muted">
           A correction shows over the video when the board or the narration has a slip; a key step typesets a line that is hard to read. Markdown with
           $latex$, one or two short paragraphs (a blank line starts the second).
         </p>
-        {draft.callouts.length === 0 ? <p className="text-sm text-faint">No callouts yet.</p> : null}
+        {draft.callouts.length === 0 ? <p className="text-sm text-muted">No callouts yet.</p> : null}
         {draft.callouts.map((c, i) => (
-          <div key={i} className="space-y-2 rounded-xl border border-line p-2.5">
+          <div key={i} className="space-y-2 rounded-xl border border-line bg-surface-2 p-3">
             <div className="flex flex-wrap items-end gap-2">
               <TimeInput id={`${id}-co-${i}-t`} label="From" value={c.t} onChange={(v) => setCallout(i, { t: v })} nowText={editable ? nowText : null} />
               <TimeInput
@@ -152,7 +153,7 @@ export function ExtrasEditor({
                 nowText={editable ? nowText : null}
               />
               <div>
-                <label htmlFor={`${id}-co-${i}-kind`} className="mb-1 block text-xs font-semibold text-muted">
+                <label htmlFor={`${id}-co-${i}-kind`} className="mb-1.5 block text-sm font-medium text-ink">
                   Kind
                 </label>
                 <select
@@ -165,12 +166,12 @@ export function ExtrasEditor({
                   <option value="key-step">Key step</option>
                 </select>
               </div>
-              <div className="flex items-center gap-3 pb-2">
+              <div className="flex items-center gap-2">
                 {goButton(c.t)}
                 {editable ? (
                   <button
                     type="button"
-                    className="text-xs font-semibold text-danger hover:underline"
+                    className={buttonClass('danger-outline', 'sm')}
                     onClick={() => setDraft((d) => ({ ...d, callouts: d.callouts.filter((_, k) => k !== i) }))}
                   >
                     Remove
@@ -179,7 +180,7 @@ export function ExtrasEditor({
               </div>
             </div>
             <div>
-              <label htmlFor={`${id}-co-${i}-text`} className="mb-1 block text-xs font-semibold text-muted">
+              <label htmlFor={`${id}-co-${i}-text`} className="mb-1.5 block text-sm font-medium text-ink">
                 Text
               </label>
               <textarea
@@ -218,7 +219,7 @@ export function ExtrasEditor({
           <button type="button" className={buttonClass('primary', 'sm')} disabled={busy || !dirty} onClick={() => void save()}>
             {busy ? 'Saving…' : 'Save chapters and callouts'}
           </button>
-          {dirty ? <span className="text-xs text-warning">Unsaved changes</span> : null}
+          {dirty ? <span className="text-sm text-warning">Unsaved changes</span> : null}
         </div>
       ) : null}
     </div>
@@ -242,7 +243,7 @@ function TimeInput({
   const bad = value.trim() !== '' && parseTime(value) === null
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-xs font-semibold text-muted">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-ink">
         {label}
       </label>
       <div className="flex items-center gap-1">
@@ -272,7 +273,7 @@ function TimeInput({
 
 function NowButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" className={buttonClass('ghost', 'sm', 'px-2 text-xs')} onClick={onClick} title="Use the preview's current time">
+    <button type="button" className={buttonClass('ghost', 'sm')} onClick={onClick} title="Use the preview's current time">
       {children}
     </button>
   )

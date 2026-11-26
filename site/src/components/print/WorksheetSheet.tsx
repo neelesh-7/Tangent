@@ -138,13 +138,15 @@ export function WorksheetSheet({
 
 function AnswerLine({ part }: { part: ProblemPart }) {
   const a = part.answer
-  // narrower minimum on a phone screen so "Answer: h′(x) = ____" fits 375 px; paper (and sm+) keeps the long line
+  // narrower minimum on a phone screen so "Answer: h′(x) = ____" fits 375 px; paper (and sm+) keeps the long line.
+  // Below 640 px the row may wrap, so a long prefix on a 320 px phone puts the line under it instead of
+  // pushing the page sideways; paper is wider than that, so it prints on one row as before.
   const line = <span className="inline-block h-7 min-w-24 flex-1 border-b border-ink align-bottom sm:min-w-40 sm:max-w-72" aria-hidden="true" />
   if (a.kind === 'choice') return null
   if (a.kind === 'tuple') {
     const [open, close] = a.style === 'vector' ? ['[', ']'] : ['(', ')']
     return (
-      <p className="flex items-end gap-1.5 text-lg text-ink">
+      <p className="flex flex-wrap items-end gap-1.5 text-lg text-ink sm:flex-nowrap">
         <span className="font-semibold text-muted">Answer:</span>
         <span>{open}</span>
         {a.values.map((_, j) => (
@@ -160,7 +162,7 @@ function AnswerLine({ part }: { part: ProblemPart }) {
   const prefix = a.kind === 'expression' || a.kind === 'set' ? a.prefixLatex : undefined
   const unit = a.kind === 'numeric' ? a.unit : undefined
   return (
-    <p className="flex items-end gap-2 text-lg text-ink">
+    <p className="flex flex-wrap items-end gap-2 text-lg text-ink sm:flex-nowrap">
       <span className="font-semibold text-muted">Answer:</span>
       {prefix ? <Tex latex={prefix} /> : null}
       {line}

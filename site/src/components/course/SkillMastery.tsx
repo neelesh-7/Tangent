@@ -16,7 +16,8 @@ export interface SkillMasteryProps {
 
 /**
  * "5 of 19 skills Proficient or higher · 26%" with a bar split by level
- * (mastered, proficient, familiar, attempted). Used on course and unit headers.
+ * (mastered, proficient, familiar, attempted). "md" (body size, the type scale of
+ * docs/REDESIGN.md) heads the unit page's skills panel.
  */
 export function SkillMastery({ progress, scope, size = 'md', className }: SkillMasteryProps) {
   const stats = skillStats(progress, scope)
@@ -28,18 +29,18 @@ export function SkillMastery({ progress, scope, size = 'md', className }: SkillM
     .join(', ')
 
   if (stats.total === 0) {
-    return <p className={cx('text-sm text-muted', className)}>Skills appear here when the first lesson is recorded.</p>
+    return <p className={cx(size === 'md' ? 'text-body text-muted' : 'text-sm text-muted', className)}>Skills appear here when the first lesson is recorded.</p>
   }
   // no-nagging rule: no "0 of 19 · 0%" before the first checked answer in this scope
   if (!hasSkillActivity(progress, scope)) return null
 
   return (
     <div className={className}>
-      <p className={cx('flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5', size === 'md' ? 'text-sm' : 'text-xs')}>
-        <span className={cx(size === 'md' ? 'font-semibold text-ink' : 'font-medium text-muted')}>{line}</span>
-        <span className={cx('tabular-nums', size === 'md' ? 'font-bold text-ink' : 'font-semibold text-muted')}>{stats.pct}%</span>
+      <p className={cx('flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5', size === 'md' ? 'text-body' : 'text-xs')}>
+        <span className={cx(size === 'md' ? 'font-medium text-ink' : 'font-medium text-muted')}>{line}</span>
+        <span className={cx('tabular-nums', size === 'md' ? 'font-medium text-ink' : 'font-semibold text-muted')}>{stats.pct}%</span>
       </p>
-      <LevelBar levels={levels} label={`${line} (${stats.pct}%). ${detail}.`} className={size === 'md' ? 'mt-2 h-2.5' : 'mt-1.5 h-1.5'} />
+      <LevelBar levels={levels} label={`${line} (${stats.pct}%). ${detail}.`} className={size === 'md' ? 'mt-3 h-2.5' : 'mt-1.5 h-1.5'} />
     </div>
   )
 }

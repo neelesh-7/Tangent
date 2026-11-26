@@ -95,7 +95,7 @@ function NotesSection({
   return (
     <section aria-labelledby={headingId} id={`notes-${section.id}`} className="scroll-mt-[calc(var(--app-header-h)+1rem)]">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line pb-3">
-        <Heading id={headingId} className="min-w-0 text-xl font-bold leading-snug text-ink sm:text-[1.4rem]">
+        <Heading id={headingId} className="min-w-0 text-[1.375rem] font-medium leading-snug text-ink sm:text-[1.75rem] sm:leading-tight">
           {section.title}
         </Heading>
         {t !== null && onSeek ? <WatchButton t={t} onSeek={onSeek} label="Watch this part" playing={playing} /> : null}
@@ -105,24 +105,26 @@ function NotesSection({
   )
 }
 
-/** "▶ Watch this part 2:26" — jumps the lesson video there and plays. */
+/**
+ * "▶ Watch this part 2:26" — jumps the lesson video there and plays. An outline pill (its border at
+ * 3:1 on the page and the panels); while the video plays this part it says so ("Video is here") and
+ * takes the selected tint.
+ */
 function WatchButton({ t, onSeek, label, playing = false }: { t: number; onSeek: (t: number) => void; label: string; playing?: boolean }) {
   return (
     <button
       type="button"
       onClick={() => onSeek(t)}
       className={cx(
-        'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border py-1 pl-1.5 pr-3.5 text-sm font-semibold transition-colors',
-        playing
-          ? 'border-brand-400 bg-brand-50 text-brand-ink'
-          : 'border-line-strong bg-surface text-ink hover:border-brand-400 hover:bg-brand-50 hover:text-brand-ink',
+        'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border py-1 pl-1.5 pr-3.5 text-sm font-medium text-ink transition-colors',
+        playing ? 'border-ink bg-brand-50' : 'border-field hover:border-ink hover:bg-brand-50',
       )}
     >
       <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-brand-600 text-on-brand">
         <PlayIcon size={12} className="ml-0.5" />
       </span>
       {playing ? 'Video is here' : label}
-      <span className="font-mono text-xs font-semibold tabular-nums text-muted">
+      <span className="font-mono text-xs font-medium tabular-nums text-muted">
         <span className="sr-only">, from </span>
         {formatClock(t)}
       </span>
@@ -135,7 +137,7 @@ function Block({ block, section, lessonId, onSeek }: { block: NotesBlock; sectio
     case 'section':
       return null
     case 'text':
-      return <NotesMarkdown source={block.md} className="prose-notes text-[1.03rem] text-ink" />
+      return <NotesMarkdown source={block.md} className="prose-notes text-body text-ink" />
     case 'rule':
       return <RuleBox title={block.title} md={block.md} />
     case 'remember':
@@ -149,24 +151,25 @@ function Block({ block, section, lessonId, onSeek }: { block: NotesBlock; sectio
   }
 }
 
-const eyebrow = 'text-xs font-bold uppercase tracking-[0.1em]'
+const eyebrow = 'text-sm font-medium uppercase tracking-[0.1em]'
 
 function RuleBox({ title, md }: { title: string; md: string }) {
   return (
-    <div role="note" aria-label={title} className="rounded-xl border-2 border-brand-200 bg-brand-50/60 px-4 py-3.5 sm:px-5 dark:border-brand-800">
+    // a flat panel with a form-field border (3:1 on the page), so a rule stands apart from the other boxes
+    <div role="note" aria-label={title} className="rounded-card border border-field bg-surface px-4 py-4 sm:px-5">
       <p className={cx(eyebrow, 'text-brand-ink')}>{title}</p>
-      <NotesMarkdown source={md} className="mt-1.5 text-[1.03rem] leading-relaxed text-ink" />
+      <NotesMarkdown source={md} className="mt-2 text-body leading-relaxed text-ink" />
     </div>
   )
 }
 
 function RememberBox({ md }: { md: string }) {
   return (
-    <div role="note" aria-label="Remember" className="flex gap-3 rounded-xl border border-accent-400/50 bg-accent-soft px-4 py-3">
+    <div role="note" aria-label="Remember" className="flex gap-3 rounded-card border border-line bg-accent-soft px-4 py-3.5 sm:px-5">
       <SparkleIcon size={18} className="mt-0.5 text-accent-ink" />
       <div className="min-w-0 flex-1">
         <p className={cx(eyebrow, 'text-accent-ink')}>Remember</p>
-        <NotesMarkdown source={md} className="mt-0.5 leading-relaxed text-ink" />
+        <NotesMarkdown source={md} className="mt-1 text-body leading-relaxed text-ink" />
       </div>
     </div>
   )
@@ -244,17 +247,17 @@ function Example({ block, section, onSeek }: { block: ExampleBlock; section: Sec
 
   const hasT = typeof block.t === 'number' && Number.isFinite(block.t)
   return (
-    <div role="group" aria-labelledby={labelId} className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
+    <div role="group" aria-labelledby={labelId} className="overflow-hidden rounded-card border border-line bg-surface">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 pt-4 sm:px-5 sm:pt-5">
         <div className="min-w-0">
           <p id={labelId} className={cx(eyebrow, 'text-accent-ink')}>
             Worked example{title ? <span className="sr-only">: {title}</span> : null}
           </p>
-          {title ? <p className="mt-0.5 font-semibold text-ink">{title}</p> : null}
+          {title ? <p className="mt-1 text-[1.125rem] font-medium leading-snug text-ink">{title}</p> : null}
         </div>
         {hasT && onSeek ? <WatchButton t={block.t as number} onSeek={onSeek} label="Watch it" /> : null}
       </div>
-      <NotesMarkdown source={block.prompt} className="px-4 pt-2 text-[1.03rem] font-medium leading-relaxed text-ink sm:px-5" />
+      <NotesMarkdown source={block.prompt} className="px-4 pt-2 text-body font-medium leading-relaxed text-ink sm:px-5" />
 
       {shown > 0 ? (
         <ol ref={listRef} className="tg-steps mx-4 mt-4 border-t border-line sm:mx-5" aria-label="Steps">
@@ -266,7 +269,9 @@ function Example({ block, section, onSeek }: { block: ExampleBlock; section: Sec
               }}
               tabIndex={-1}
               className={cx(
-                'tg-step rounded-sm py-2.5 outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-500',
+                // focus lands here when a step is revealed. No outline-none: with it, Tailwind's
+                // focus-visible:outline-2 draws in the "none" style that outline-none sets, so nothing shows
+                'tg-step rounded-sm py-2.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-500',
                 i >= fresh && fresh >= 0 && 'tg-step-new',
                 wide.has(i) && 'tg-step-wide',
               )}
@@ -275,7 +280,7 @@ function Example({ block, section, onSeek }: { block: ExampleBlock; section: Sec
                 Step {i + 1} of {total}:{' '}
               </span>
               <Tex latex={s.math} display className="tg-tex-left text-ink" />
-              <NotesMarkdown source={s.why} className="text-sm leading-relaxed text-muted sm:text-[0.92rem]" />
+              <NotesMarkdown source={s.why} className="text-sm leading-relaxed text-muted sm:text-[0.95rem]" />
             </li>
           ))}
         </ol>
@@ -285,9 +290,12 @@ function Example({ block, section, onSeek }: { block: ExampleBlock; section: Sec
         <div
           ref={answerRef}
           tabIndex={-1}
-          className="mx-4 mt-4 rounded-xl border border-success/40 bg-success-soft px-4 py-2.5 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 sm:mx-5"
+          className="mx-4 mt-4 rounded-xl border border-success-mark/50 bg-success-soft px-4 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 sm:mx-5"
         >
-          <p className={cx(eyebrow, 'text-success')}>Answer</p>
+          <p className={cx(eyebrow, 'flex items-center gap-1.5 text-success')}>
+            <CheckIcon size={14} />
+            Answer
+          </p>
           <Tex latex={block.answer} display className="tg-tex-left text-ink" />
         </div>
       ) : null}
@@ -313,7 +321,7 @@ function Example({ block, section, onSeek }: { block: ExampleBlock; section: Sec
             Hide the solution
           </Button>
         ) : null}
-        <span className="ml-auto text-xs font-semibold tabular-nums text-muted" aria-live="polite">
+        <span className="ml-auto text-sm tabular-nums text-muted" aria-live="polite">
           {shown > 0 ? `Step ${shown} of ${total}` : `${total} ${total === 1 ? 'step' : 'steps'} · try it first`}
         </span>
       </div>
@@ -358,7 +366,7 @@ function Check({ block, lessonId }: { block: CheckBlock; lessonId: string }) {
         <CheckIcon size={14} />
         Quick check
       </p>
-      <div id={promptId} className="mt-1.5 font-semibold leading-relaxed text-ink">
+      <div id={promptId} className="mt-2 text-[1.125rem] font-medium leading-relaxed text-ink">
         <NotesMarkdown source={block.prompt} />
       </div>
       <div ref={groupRef} role="radiogroup" aria-labelledby={promptId} className="mt-3 space-y-2">
@@ -370,13 +378,15 @@ function Check({ block, lessonId }: { block: CheckBlock; lessonId: string }) {
               key={c.id}
               className={cx(
                 'flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-500',
+                // answer choices take the form-field border (3:1 on the panel, index.css); a checked choice
+                // also gets an icon, so right and not quite never rest on the tint alone
                 result === 'right'
-                  ? 'border-success/50 bg-success-soft'
+                  ? 'border-success-mark bg-success-soft'
                   : result === 'wrong'
-                    ? 'border-warning/50 bg-warning-soft'
+                    ? 'border-warning-mark bg-warning-soft'
                     : isPicked
                       ? 'border-brand-500 bg-brand-50'
-                      : 'border-line hover:border-brand-400 hover:bg-surface-2',
+                      : 'border-field hover:border-brand-500 hover:bg-surface-2',
               )}
             >
               <input
@@ -390,13 +400,14 @@ function Check({ block, lessonId }: { block: CheckBlock; lessonId: string }) {
               />
               <NotesMarkdown block={false} source={c.label} className="min-w-0 flex-1 leading-relaxed text-ink" />
               {result === 'right' ? <CheckIcon size={18} className="mt-0.5 text-success" title="Right" /> : null}
+              {result === 'wrong' ? <AlertIcon size={18} className="mt-0.5 text-warning" title="Not quite" /> : null}
             </label>
           )
         })}
       </div>
       <div aria-live="polite">
         {chosen ? (
-          <div className={cx('mt-3 flex gap-2.5 rounded-xl px-3.5 py-3 text-[0.95rem]', chosen.correct ? 'bg-success-soft' : 'bg-warning-soft')}>
+          <div className={cx('mt-3 flex gap-2.5 rounded-xl px-3.5 py-3 text-body', chosen.correct ? 'bg-success-soft' : 'bg-warning-soft')}>
             {chosen.correct ? <CheckIcon size={18} className="mt-0.5 text-success" /> : <AlertIcon size={18} className="mt-0.5 text-warning" />}
             <NotesMarkdown source={chosen.why} className="min-w-0 flex-1 leading-relaxed text-ink" />
           </div>
@@ -412,7 +423,7 @@ function Check({ block, lessonId }: { block: CheckBlock; lessonId: string }) {
             Check
           </Button>
         )}
-        <span className="text-xs text-muted">Not marked. Your answer stays on this device.</span>
+        <span className="text-sm text-muted">Not marked. Your answer stays on this device.</span>
       </div>
     </div>
   )
@@ -444,7 +455,7 @@ function Ponder({ lessonId, id, prompt, reveal }: { lessonId: string; id: string
         <InfoIcon size={14} />
         Pause and think
       </p>
-      <NotesMarkdown source={prompt} className="mt-1.5 leading-relaxed text-ink" />
+      <NotesMarkdown source={prompt} className="mt-2 text-[1.125rem] leading-relaxed text-ink" />
       <label htmlFor={inputId} className="sr-only">
         Your thinking (stays on this device)
       </label>
@@ -455,13 +466,13 @@ function Ponder({ lessonId, id, prompt, reveal }: { lessonId: string; id: string
         maxLength={PONDER_MAX}
         onChange={(e) => setText(e.target.value)}
         placeholder="Think it through first. Notes here stay on this device."
-        className="mt-3 block w-full resize-y rounded-xl border border-field bg-surface px-3.5 py-2.5 text-base leading-relaxed text-ink placeholder:text-faint focus:border-brand-500 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500"
+        className="mt-3 block w-full resize-y rounded-xl border border-field bg-surface px-3.5 py-2.5 text-base leading-relaxed text-ink placeholder:text-faint focus:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500"
       />
       <Button size="sm" variant="secondary" className="mt-3" aria-expanded={open} aria-controls={revealId} onClick={() => setOpen((o) => !o)}>
         {open ? 'Hide' : 'Reveal'}
       </Button>
       <div id={revealId} hidden={!open} className="mt-3 rounded-xl border border-line bg-surface px-3.5 py-3">
-        {open ? <NotesMarkdown source={reveal} className="leading-relaxed text-ink" /> : null}
+        {open ? <NotesMarkdown source={reveal} className="text-body leading-relaxed text-ink" /> : null}
       </div>
     </div>
   )

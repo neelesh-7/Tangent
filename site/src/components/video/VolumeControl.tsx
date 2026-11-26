@@ -25,11 +25,11 @@ export function VolumeControl({ muted, volume, onToggleMute, onVolume, buttonCla
       </Tooltip>
       <div className="relative hidden h-8 w-20 items-center pointer-fine:flex">
         <div className="relative h-1 w-full overflow-hidden rounded-full bg-white/25" aria-hidden="true">
-          <div className="absolute inset-y-0 left-0 bg-white" style={{ width: `${level * 100}%` }} />
+          <div className="absolute inset-y-0 left-0 bg-player-accent" style={{ width: `${level * 100}%` }} />
         </div>
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white"
+          className="pointer-events-none absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-player-accent"
           style={{ left: `${level * 100}%` }}
         />
         <input
@@ -48,7 +48,7 @@ export function VolumeControl({ muted, volume, onToggleMute, onVolume, buttonCla
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-x-1.5 inset-y-0 rounded-md opacity-0 outline-2 outline-accent-400 peer-focus-visible:opacity-100"
+          className="pointer-events-none absolute -inset-x-1.5 inset-y-0 rounded-md opacity-0 outline-2 outline-player-focus peer-focus-visible:opacity-100"
         />
       </div>
     </div>

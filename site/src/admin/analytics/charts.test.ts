@@ -11,12 +11,14 @@
  *   bars used to shrink to nothing next to a fixed label and value column).
  * - The Overview's ranked lists name the minimum ranked() really uses, in the note and in the
  *   empty state (they used to say 20 and 5 for the same list).
+ * - The table's scroll box keeps room for the focus outline of a link in its first column (the
+ *   Lessons tab's lesson links sat on the box's edge and lost the left side of their outline).
  */
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { AnalyticsReport, StatRow } from '../../lib/stats/contract'
-import { Bars, Funnel, LinePlot, type LineChartProps } from './charts'
+import { Bars, DataTable, Funnel, LinePlot, TableDetails, type LineChartProps } from './charts'
 import { fmtPct, funnel, hoverIndex } from './chartMath'
 import { Counts, RANK_MIN, outline, ranked, type TabContext } from './model'
 import { Overview } from './Overview'
@@ -32,8 +34,8 @@ const props = (n: number): LineChartProps => ({
   table: false,
 })
 const draw = (n: number, hover: number | null) => renderToStaticMarkup(createElement(LinePlot, { ...props(n), hover, onHover: () => {} }))
-/** the crosshair line, drawn only while a point is hovered */
-const CROSSHAIR = 'bg-line-strong'
+/** the crosshair line (the form-field grey, 3:1 on the panel), drawn only while a point is hovered */
+const CROSSHAIR = 'w-px bg-field'
 /** The axis labels under the plot: their text and class lists. */
 function axisLabels(html: string): { text: string; cls: string[] }[] {
   const start = html.indexOf('<div class="relative mt-1 h-4')
@@ -196,5 +198,25 @@ describe('the ranked lists on the Overview', () => {
     expect(page).toContain(`Not enough counted yet: a skill needs at least ${accuracy} first tries.`)
     expect(page).toContain(`Not enough counted yet: a video needs at least ${dropOff} starts.`)
     expect(page).toContain(`Not enough counted yet: a set needs at least ${abandoned} starts.`)
+  })
+})
+
+describe('the data table', () => {
+  const box = (html: string) => /^<div class="([^"]*)"><table/.exec(html)?.[1].split(' ') ?? []
+  const link = createElement('a', { href: '#/analytics/lessons/l1', className: 'inline-flex min-h-11 min-w-11 items-center' }, 'Lesson one')
+
+  it('keeps room in its scroll box for the focus outline of a link at its left edge', () => {
+    // the outline is 2 px wide and 2 px out (index.css); the first column has no left padding
+    const html = renderToStaticMarkup(createElement(DataTable, { head: ['Lesson', 'Views'], rows: [[link, '12']] }))
+    const first = /<th scope="row" class="([^"]*)"><a /.exec(html)?.[1].split(' ') ?? []
+    expect(first).toContain('pl-0')
+    expect(box(html)).toContain('overflow-x-auto')
+    expect(box(html)).toEqual(expect.arrayContaining(['-mx-1', 'px-1']))
+  })
+
+  it('keeps that room under a chart too, beside the classes it is given', () => {
+    const html = renderToStaticMarkup(createElement(TableDetails, { head: ['Lesson', 'Views'], rows: [[link, '12']] }))
+    const table = html.slice(html.indexOf('<div class='))
+    expect(box(table)).toEqual(expect.arrayContaining(['-mx-1', 'overflow-x-auto', 'px-1', 'mt-2']))
   })
 })

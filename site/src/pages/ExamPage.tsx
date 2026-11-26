@@ -6,13 +6,14 @@ import type { Course } from '../content/types'
 import { buildExam, courseReadyLessons, examBlueprint } from '../engine/assessments'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { paths, unitOf } from '../components/course/courseHelpers'
+import { Container } from '../components/layout/Container'
 import { AssessmentIntro, type IntroSectionRow } from '../components/assessment/AssessmentIntro'
+import { StateScreen } from '../components/assessment/introParts'
 import { coverageHeading, examConventions, timedRules, timeNote } from '../components/assessment/copy'
 import { assessmentKeys } from '../components/assessment/storage'
 import { TimedAssessment, type IntroRenderProps } from '../components/assessment/TimedAssessment'
 import { CategoryName } from '../components/problem/Marks'
 import { Button } from '../components/ui/Button'
-import { EmptyState } from '../components/ui/EmptyState'
 import { BookIcon, ClockIcon } from '../components/ui/Icon'
 
 /**
@@ -27,32 +28,39 @@ export default function ExamPage() {
   const course = getCourse(courseId)
   useDocumentTitle(course ? `${course.code || course.title} exam` : 'Course exam')
 
+  // focus mode, on the site's grid; the running exam brings its own page column (its status bar spans the screen)
   return (
-    <div className="mx-auto w-full max-w-[760px] px-4 pb-10 pt-5 sm:px-6 sm:pt-8">
+    <div className="pb-[calc(3rem+4vw)]">
       {!course ? (
-        <EmptyState level={1}
-          icon={<BookIcon size={22} />}
-          title="We couldn’t find that course exam"
-          actions={
-            <Button to={paths.units()} variant="primary">
-              All units
-            </Button>
-          }
-        >
-          The link may be old or mistyped. Start again from the Units page.
-        </EmptyState>
+        <Container>
+          <StateScreen
+            level={1}
+            icon={<BookIcon size={22} />}
+            title="We couldn’t find that course exam"
+            actions={
+              <Button to={paths.units()} variant="primary">
+                All units
+              </Button>
+            }
+          >
+            The link may be old or mistyped. Start again from the Units page.
+          </StateScreen>
+        </Container>
       ) : courseReadyLessons(course).length === 0 ? (
-        <EmptyState level={1}
-          icon={<ClockIcon size={22} />}
-          title="The exam unlocks when lessons are recorded"
-          actions={
-            <Button to={paths.course(course)} variant="primary">
-              {course.code || course.title} lessons
-            </Button>
-          }
-        >
-          No lesson in {course.title} has a video yet. The exam will cover each lesson once its video is recorded.
-        </EmptyState>
+        <Container>
+          <StateScreen
+            level={1}
+            icon={<ClockIcon size={22} />}
+            title="The exam unlocks when lessons are recorded"
+            actions={
+              <Button to={paths.course(course)} variant="primary">
+                {course.code || course.title} lessons
+              </Button>
+            }
+          >
+            No lesson in {course.title} has a video yet. The exam will cover each lesson once its video is recorded.
+          </StateScreen>
+        </Container>
       ) : (
         <CourseExam key={course.id} course={course} />
       )}
@@ -107,7 +115,7 @@ function CourseExam({ course }: { course: Course }) {
         onStart={onStart}
         error={startError}
       >
-        {note ? <p className="mt-5 text-[0.98rem] text-muted">{note}</p> : null}
+        {note ? <p className="mt-8 max-w-[62ch] text-body text-muted">{note}</p> : null}
       </AssessmentIntro>
     )
   }

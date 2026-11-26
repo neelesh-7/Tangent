@@ -202,7 +202,8 @@ export const TICK_GAP = 6
 
 /**
  * About how wide a label is, in px at `font` px, from its letters. The widths per letter are a
- * little over the site's font (Figtree), so labels laid out with them keep at least their gap.
+ * little over the site's font (Inter Tight, narrower than these per-letter guesses), so labels laid
+ * out with them keep at least their gap.
  */
 export function labelWidth(text: string, font: number = TICK_FONT): number {
   let em = 0

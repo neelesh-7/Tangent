@@ -1,0 +1,26 @@
+/*
+ * The Unit page over the 3D ring (pages/UnitPage.tsx, with components/home/home.css for the shared
+ * text shadow and side padding).
+ *
+ * A lesson's opened details have no background: their text sits straight on the ring like the rest
+ * of the page, so it keeps the page's soft shadow. They carry data-stage-ignore (the pointer never
+ * picks a cover through them, so moving to the Practise button never pulls a card forward), and
+ * home.css drops the shadow inside such panels; this puts it back (inherit: the same shadow).
+ */
+.tg-ring-text .tg-unit-details {
+  text-shadow: inherit;
+}
+
+/*
+ * A lesson title link is at least 44 px tall (the owner's touch-target rule, for a mouse too): a
+ * one-line title in text-medium is 1.05em tall, 25 px on a phone and 36 px at 1024, so the link
+ * grows by the difference above and below, and a negative margin keeps the layout as it was.
+ */
+.tg-unit-lesson-link {
+  --tg-grow: max(0px, calc((2.75rem - 1.05em) / 2));
+  display: inline-block;
+  padding-block: var(--tg-grow);
+  margin-block: calc(-1 * var(--tg-grow));
+  /* the line box rounds down a hair (43.97 px); this keeps the target a full 44 */
+  min-height: 2.75rem;
+}

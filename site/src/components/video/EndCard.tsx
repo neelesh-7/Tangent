@@ -23,6 +23,10 @@ export interface EndCardProps {
  * with Practice, then the unit test (or the next lesson when the unit test
  * isn't available), plus Replay. Sized with container queries so it fits a
  * phone-width player as well as fullscreen.
+ *
+ * Its controls always sit on the end screen's black/75 scrim (Html5Player), a mid-to-dark grey over
+ * the last frame, so their focus outline is white (10:1 or more there), not player-focus (#767676,
+ * under 3:1 on that grey).
  */
 export function EndCard({ practice, unitTest, next, onReplay }: EndCardProps) {
   return (
@@ -46,7 +50,7 @@ export function EndCard({ practice, unitTest, next, onReplay }: EndCardProps) {
           type="button"
           onClick={onReplay}
           aria-label="Replay video"
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-white/90 ring-1 ring-white/20 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-400 @3xl:px-4 @3xl:text-base"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-white/90 ring-1 ring-white/20 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white @3xl:px-4 @3xl:text-base"
         >
           <RotateIcon size={17} />
           <span className="hidden @md:inline">Replay</span>
@@ -61,19 +65,20 @@ function Tile({ to, icon, title, meta, primary }: { to: string; icon: ReactNode;
     <Link
       to={to}
       className={cx(
-        'group flex min-h-11 min-w-0 flex-1 basis-28 items-center gap-2.5 rounded-xl px-2.5 py-1.5 @md:px-3 text-left transition-[background-color,transform] duration-150 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-400 @md:max-w-64 @md:py-2 @3xl:max-w-72 @3xl:gap-3 @3xl:px-4 @3xl:py-3',
-        primary ? 'bg-player-accent text-player-on-accent hover:bg-accent-100' : 'bg-black/60 text-white ring-1 ring-inset ring-white/40 hover:bg-black/75',
+        'group flex min-h-11 min-w-0 flex-1 basis-28 items-center gap-2.5 rounded-xl px-2.5 py-1.5 @md:px-3 text-left transition-[background-color,transform] duration-150 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white @md:max-w-64 @md:py-2 @3xl:max-w-72 @3xl:gap-3 @3xl:px-4 @3xl:py-3',
+        primary ? 'bg-player-accent text-player-on-accent hover:bg-player-accent/85' : 'bg-black/60 text-white ring-1 ring-inset ring-white/40 hover:bg-black/75',
       )}
     >
       <span
         aria-hidden="true"
-        className={cx('hidden size-8 shrink-0 place-items-center rounded-lg @md:grid @3xl:size-10', primary ? 'bg-black/[0.06]' : 'bg-white/15')}
+        className={cx('hidden size-8 shrink-0 place-items-center rounded-lg @md:grid @3xl:size-10', primary ? 'bg-black/[0.08]' : 'bg-white/15')}
       >
         {icon}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-bold leading-tight @3xl:text-base">{title}</span>
-        <span className={cx('block text-[0.7rem] font-medium leading-tight @md:truncate @md:text-xs @3xl:text-sm', primary ? 'text-white/80' : 'text-black/60')}>
+        {/* black at 70 percent on the white tile (#4d4d4d, 8:1), white at 80 percent on the dark one (8:1 or more) */}
+        <span className={cx('block text-[0.7rem] font-medium leading-tight @md:truncate @md:text-xs @3xl:text-sm', primary ? 'text-player-on-accent/70' : 'text-white/80')}>
           {meta}
         </span>
       </span>

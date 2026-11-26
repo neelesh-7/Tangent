@@ -137,9 +137,11 @@ export function SettingsMenu({ quality, rate, onRate, buttonClassName }: Setting
           close(true)
         }}
         className={cx(
-          'h-9 shrink-0 whitespace-nowrap rounded-lg px-1.5 text-[0.8rem] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-400',
+          // focus: a ring in the player's focus colour (the outline is off; the ring replaces it);
+          // 36 px with a mouse, the 44 px touch target on a touch screen
+          'h-9 pointer-coarse:h-11 pointer-coarse:min-w-11 shrink-0 whitespace-nowrap rounded-lg px-1.5 text-[0.8rem] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-player-focus',
           it.group === 'speed' && 'min-w-9 font-mono tabular-nums',
-          it.checked ? 'bg-white text-black' : 'text-white/85 hover:bg-white/12 hover:text-white focus-visible:bg-white/12',
+          it.checked ? 'bg-player-accent text-player-on-accent' : 'text-white/85 hover:bg-white/12 hover:text-white focus-visible:bg-white/12',
         )}
       >
         {it.label}
@@ -173,7 +175,7 @@ export function SettingsMenu({ quality, rate, onRate, buttonClassName }: Setting
         {quality?.playing === 'hd' ? (
           <span
             aria-hidden="true"
-            className="absolute right-1 top-1.5 rounded-[3px] bg-accent-400 px-[3px] text-[0.55rem] font-extrabold leading-[0.8rem] text-black"
+            className="absolute right-1 top-1.5 rounded-[3px] bg-player-accent px-[3px] text-[0.55rem] font-extrabold leading-[0.8rem] text-player-on-accent"
           >
             HD
           </span>
@@ -189,6 +191,9 @@ export function SettingsMenu({ quality, rate, onRate, buttonClassName }: Setting
             'absolute right-2 z-50 w-max max-w-[calc(100%-1rem)] animate-pop-in space-y-2.5 rounded-xl border border-white/10 bg-black/88 p-2.5 text-white shadow-pop backdrop-blur-md',
             // small players: cover the control row instead of rising off the top of the video
             'bottom-1 @md:bottom-[3.75rem] sm:@md:bottom-[4rem]',
+            // ...and scroll inside the picture (56.25cqw is the 16:9 player's height; in fullscreen the
+            // screen's) when the 44 px touch rows are taller than a phone-width player
+            'max-h-[calc(56.25cqw-0.5rem)] overflow-y-auto overscroll-contain @md:max-h-none [:fullscreen_&]:max-h-[calc(100dvh-0.5rem)]',
           )}
         >
           {qualityItems.length > 0 ? (

@@ -29,7 +29,7 @@ export function SiteTab({ ctx }: { ctx: TabContext }) {
   ] as const
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <Panel title="Pages">
         <div className="grid gap-6 lg:grid-cols-2">
           <ChartBlock title="Page views per day">
@@ -87,13 +87,13 @@ export function SiteTab({ ctx }: { ctx: TabContext }) {
       </Panel>
 
       <Panel title="Problems">
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
           <ChartBlock title="Pages that crashed" note="The error page was shown.">
             <Bars items={errors} empty="No crashes counted." />
           </ChartBlock>
           <ChartBlock title="Page not found">
-            <p className="font-display text-3xl font-semibold tabular-nums text-ink">{fmtCount(counts.get('page', 'not-found'))}</p>
-            <p className="text-xs text-muted">views of the not-found page</p>
+            <p className="text-large text-ink tabular-nums">{fmtCount(counts.get('page', 'not-found'))}</p>
+            <p className="mt-2 text-sm text-muted">views of the not-found page</p>
           </ChartBlock>
           <ChartBlock title="Videos that didn't load">
             <Bars items={videoErrors} empty="No video errors counted." />

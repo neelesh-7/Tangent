@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { unitIdFromKey } from '../content'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { courses } from '../content/index'
@@ -9,8 +9,10 @@ import { useProgress } from '../lib/progress/store'
 import { ontarioLevel, sessionScorePct } from '../lib/progress/selectors'
 import type { ProgressState } from '../lib/progress/types'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
+import { Container } from '../components/layout/Container'
 import { paths } from '../components/course/courseHelpers'
 import { AssessmentIntro, type IntroSectionRow } from '../components/assessment/AssessmentIntro'
+import { StateScreen } from '../components/assessment/introParts'
 import { calculatorRule, coverageHeading, shortDate, timedRules, timeNote } from '../components/assessment/copy'
 import { assessmentKeys } from '../components/assessment/storage'
 import { TimedAssessment, type IntroRenderProps } from '../components/assessment/TimedAssessment'
@@ -18,7 +20,6 @@ import { CategoryName } from '../components/problem/Marks'
 import { PracticeRunner } from '../components/problem/PracticeRunner'
 import { warmUp } from '../components/problem/warmUp'
 import { Button } from '../components/ui/Button'
-import { EmptyState } from '../components/ui/EmptyState'
 import { BookIcon, ClockIcon, StopwatchIcon } from '../components/ui/Icon'
 
 function findUnit(unitId: string): { course: Course; unit: Unit } | undefined {
@@ -43,44 +44,58 @@ export default function UnitTestPage() {
   const untimed = params.get('mode') === 'untimed'
   useDocumentTitle(found ? `Unit ${found.unit.number} test${untimed ? ' (practice)' : ''}` : 'Unit test')
 
+  // focus mode, on the site's grid; the timed test brings its own page column (its status bar spans the screen)
   return (
-    <div className="mx-auto w-full max-w-[760px] px-4 pb-10 pt-5 sm:px-6 sm:pt-8">
+    <div className="pb-[calc(3rem+4vw)]">
       {!found ? (
-        <EmptyState level={1}
-          icon={<BookIcon size={22} />}
-          title="We couldn’t find that unit test"
-          actions={
-            <Button to={paths.units()} variant="primary">
-              All units
-            </Button>
-          }
-        >
-          The link may be old or mistyped. Open the unit from the Units page instead.
-        </EmptyState>
+        <Missing>
+          <StateScreen
+            level={1}
+            icon={<BookIcon size={22} />}
+            title="We couldn’t find that unit test"
+            actions={
+              <Button to={paths.units()} variant="primary">
+                All units
+              </Button>
+            }
+          >
+            The link may be old or mistyped. Open the unit from the Units page instead.
+          </StateScreen>
+        </Missing>
       ) : readyLessonsOf(found.unit).length === 0 ? (
-        <EmptyState level={1}
-          icon={<ClockIcon size={22} />}
-          title="Unit test unlocks when lessons are recorded"
-          actions={
-            <>
-              <Button to={paths.unit(found.course, found.unit)} variant="primary">
-                Go to Unit {found.unit.number}
-              </Button>
-              <Button to={paths.course(found.course)} variant="secondary">
-                {found.course.code || found.course.title} lessons
-              </Button>
-            </>
-          }
-        >
-          None of the lessons in Unit {found.unit.number}: {found.unit.title} has a video yet. The test will cover each lesson once its video is recorded.
-        </EmptyState>
+        <Missing>
+          <StateScreen
+            level={1}
+            icon={<ClockIcon size={22} />}
+            title="Unit test unlocks when lessons are recorded"
+            actions={
+              <>
+                <Button to={paths.unit(found.course, found.unit)} variant="primary">
+                  Go to Unit {found.unit.number}
+                </Button>
+                <Button to={paths.course(found.course)} variant="secondary">
+                  {found.course.code || found.course.title} lessons
+                </Button>
+              </>
+            }
+          >
+            None of the lessons in Unit {found.unit.number}: {found.unit.title} has a video yet. The test will cover each lesson once its video is recorded.
+          </StateScreen>
+        </Missing>
       ) : untimed ? (
-        <UntimedUnitTest key={`${found.unit.id}|untimed`} course={found.course} unit={found.unit} />
+        <Container>
+          <UntimedUnitTest key={`${found.unit.id}|untimed`} course={found.course} unit={found.unit} />
+        </Container>
       ) : (
         <TimedUnitTest key={found.unit.id} course={found.course} unit={found.unit} />
       )}
     </div>
   )
+}
+
+/** A not-found or not-yet state on the page's grid (StateScreen keeps its text at a reading width). */
+function Missing({ children }: { children: ReactNode }) {
+  return <Container>{children}</Container>
 }
 
 function coverage(course: Course, unit: Unit) {
@@ -144,7 +159,7 @@ function TimedUnitTest({ course, unit }: { course: Course; unit: Unit }) {
         }
       >
         {note || best ? (
-          <div className="mt-5 space-y-1.5 text-[0.98rem]">
+          <div className="mt-8 max-w-[62ch] space-y-2 text-body">
             {note ? <p className="text-muted">{note}</p> : null}
             {best ? (
               <p className="font-medium text-ink">

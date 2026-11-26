@@ -1,5 +1,6 @@
-// /account — create/sign in (signed out) or account details + sync (signed in). Owned by builder C.
-import { useEffect, useId, useRef, useState, type RefObject } from 'react'
+// /account: create/sign in (signed out) or account details + sync (signed in). Owned by builder C.
+// The new look (docs/REDESIGN.md section 6): a huge title, then the details as rows on the imdday grid.
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FEATURES, SITE_NAME } from '../config'
 import { AccountForm } from '../components/account/AccountForm'
@@ -11,10 +12,15 @@ import { showToast } from '../components/account/toast'
 import { Container } from '../components/layout/Container'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { formatFullDate, formatRelative } from '../components/progress/format'
-import { ArrowRightIcon, CheckIcon, LogOutIcon, RefreshIcon } from '../components/progress/icons'
+import { AlertIcon, CheckIcon, LogOutIcon, RefreshIcon } from '../components/progress/icons'
+import { focusableTitle, lineLinkClass } from '../components/progress/pageStyles'
 import { buttonClass, cardClass, cx } from '../components/progress/styles'
+import { PageHeader } from '../components/ui/PageHeader'
+import { Row, RowList } from '../components/ui/Rows'
 import { useAccount, type AccountApi } from '../lib/progress/account'
 import { canSignOut } from '../lib/signOutGuard'
+
+const PAGE_TITLE_ID = 'account-title'
 
 export default function AccountPage() {
   return FEATURES.accounts ? <AccountPageWithServer /> : <AccountsUnavailable />
@@ -24,12 +30,16 @@ export default function AccountPage() {
 function AccountsUnavailable() {
   useDocumentTitle('Your progress')
   return (
-    <Container size="narrow" className="pt-8 pb-16 sm:pt-12">
-      <h1 className="text-3xl font-extrabold leading-tight text-ink sm:text-4xl">Your progress is saved in this browser</h1>
-      <p className="mt-3 text-lg leading-relaxed text-muted">There are no accounts on this version of {SITE_NAME}.</p>
-      <Link to="/progress" className={buttonClass('primary', 'md', 'mt-6')}>
-        See my progress
-      </Link>
+    <Container className="pb-[calc(3rem+4vw)]">
+      <PageHeader
+        title="Your progress is saved in this browser"
+        description={`There are no accounts on this version of ${SITE_NAME}.`}
+        actions={
+          <Link to="/progress" className={buttonClass('primary')}>
+            See my progress
+          </Link>
+        }
+      />
     </Container>
   )
 }
@@ -39,69 +49,66 @@ function AccountPageWithServer() {
   useDocumentTitle(acct.account ? 'Account' : 'Save your progress')
   // Signing up, in or out swaps the whole page and the button that was pressed disappears:
   // move focus to the new page's heading instead of losing it.
-  const headingRef = useRef<HTMLHeadingElement>(null)
+  // Only on a change: comparing with the last value (not "skip the first run") also holds when
+  // StrictMode runs the effect twice on mount, which used to focus the title on a plain page load.
   const signedIn = acct.account !== null
-  const firstRender = useRef(true)
+  const lastSignedIn = useRef(signedIn)
   useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false
-      return
-    }
-    headingRef.current?.focus()
+    if (lastSignedIn.current === signedIn) return
+    lastSignedIn.current = signedIn
+    focusableTitle(PAGE_TITLE_ID)?.focus()
   }, [signedIn])
   // "Your account is deleted" stays on the signed-out view until someone signs in again.
   const [deleted, setDeleted] = useState(false)
   if (signedIn && deleted) setDeleted(false)
 
   return (
-    <Container size="narrow" className="pt-8 pb-16 sm:pt-12">
+    <Container className="pb-[calc(3rem+4vw)]">
       {/*
         Always in the page and empty until a delete, so screen readers announce the notice when its
         text arrives. The page swaps to the signed-out view (and focuses its heading) before
         onDeleted runs, so a region mounted together with its text would often go unread.
       */}
-      <div role="status" className="mx-auto max-w-md">
+      <div role="status" className="max-w-2xl">
         {deleted ? (
-          <p className="mb-6 flex items-start gap-2 rounded-xl bg-success-soft px-3 py-2.5 text-sm text-ink">
-            <CheckIcon size={16} className="mt-0.5 text-success" />
+          <p className="mt-6 flex items-start gap-2.5 rounded-card border border-success-mark/60 bg-success-soft px-4 py-3 text-body text-ink">
+            <CheckIcon size={18} className="mt-0.5 text-success-mark" />
             <span>{ACCOUNT_DELETED_MESSAGE}</span>
           </p>
         ) : null}
       </div>
-      {acct.account ? <SignedIn acct={acct} headingRef={headingRef} onDeleted={() => setDeleted(true)} /> : <SignedOut headingRef={headingRef} />}
+      {acct.account ? <SignedIn acct={acct} onDeleted={() => setDeleted(true)} /> : <SignedOut />}
       <Toaster />
     </Container>
   )
 }
 
-function SignedOut({ headingRef }: { headingRef: RefObject<HTMLHeadingElement | null> }) {
+function SignedOut() {
   return (
-    <div className="mx-auto max-w-md">
-      <header className="motion-safe:animate-rise">
-        <h1 ref={headingRef} tabIndex={-1} className="text-4xl leading-[1.05] font-extrabold text-ink outline-none sm:text-5xl">
-          Save your progress
-        </h1>
-        <p className="mt-3 text-lg leading-relaxed text-muted">{ACCOUNT_PITCH}</p>
-      </header>
-      <div className={cx(cardClass, 'mt-8 p-5 sm:p-6')}>
+    <>
+      <PageHeader title="Save your progress" titleId={PAGE_TITLE_ID} description={ACCOUNT_PITCH} />
+      {/* the form in a flat panel at the content edge, under the title and its line */}
+      <div className={cx(cardClass, 'mt-2 max-w-md p-5 sm:p-7')}>
         <AccountForm onSuccess={(mode, username) => showToast(successMessage(mode, username))} />
       </div>
-      <p className="mt-6 text-sm text-muted">
+      <p className="mt-8 max-w-[62ch] text-body text-muted">
         You don’t need an account to use Tangent. Without one, your progress stays in this browser. Tangent only counts anonymous totals, like how
-        many people finished each video.{' '}
-        <Link to="/privacy" className="font-semibold text-brand-ink underline-offset-2 hover:underline">
+        many people finished each video.
+      </p>
+      <p className="mt-1 flex flex-wrap items-center gap-x-3 text-body text-muted">
+        <Link to="/privacy" className={lineLinkClass}>
           How Tangent uses data
         </Link>{' '}
         <span aria-hidden="true">·</span>{' '}
-        <Link to="/progress" className="font-semibold text-brand-ink underline-offset-2 hover:underline">
+        <Link to="/progress" className={lineLinkClass}>
           See your progress
         </Link>
       </p>
-    </div>
+    </>
   )
 }
 
-function SignedIn({ acct, headingRef, onDeleted }: { acct: AccountApi; headingRef: RefObject<HTMLHeadingElement | null>; onDeleted: () => void }) {
+function SignedIn({ acct, onDeleted }: { acct: AccountApi; onDeleted: () => void }) {
   const { account, status, lastSyncedAt, signOut, syncNow } = acct
   const [syncing, setSyncing] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
@@ -142,80 +149,82 @@ function SignedIn({ acct, headingRef, onDeleted }: { acct: AccountApi; headingRe
 
   return (
     <>
-      <header className="motion-safe:animate-rise">
-        <h1 ref={headingRef} tabIndex={-1} className="text-4xl leading-[1.05] font-extrabold text-ink outline-none sm:text-5xl">
-          Account
-        </h1>
-        <p className="mt-3 text-lg leading-relaxed text-muted">
-          Your progress is saved to your account and kept in sync on every device you sign in on. It is also counted, without your username, in
-          site-wide totals.
-        </p>
-      </header>
+      <PageHeader
+        title="Account"
+        titleId={PAGE_TITLE_ID}
+        description="Your progress is saved to your account and kept in sync on every device you sign in on. It is also counted, without your username, in site-wide totals."
+      />
 
-      <section aria-label="Account details" className={cx(cardClass, 'mt-8 p-5 sm:p-6')}>
-        <div className="flex items-center gap-4">
-          <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-2xl bg-brand-100 font-display text-2xl font-semibold text-brand-ink">
-            {account.username.slice(0, 1).toUpperCase()}
-          </span>
-          <div className="min-w-0">
-            <p className="truncate font-display text-2xl font-semibold text-ink">{account.username}</p>
-            {account.createdAt > 0 ? <p className="text-sm text-muted">Member since {formatFullDate(account.createdAt)}</p> : null}
+      {/* the account as one row: its initial in the label column, the name, sync and actions beside it */}
+      <section
+        aria-label="Account details"
+        className="mt-2 grid grid-cols-1 gap-y-5 border-t border-line py-row-pad md:grid-cols-[var(--left-col)_minmax(0,1fr)] md:gap-x-col-gap"
+      >
+        <span aria-hidden="true" className="grid size-14 place-items-center rounded-full bg-brand-100 text-medium text-brand-ink md:size-16">
+          {account.username.slice(0, 1).toUpperCase()}
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-medium text-ink">{account.username}</p>
+          {account.createdAt > 0 ? <p className="mt-1 text-body text-muted">Member since {formatFullDate(account.createdAt)}</p> : null}
+
+          <dl className="mt-8 grid max-w-3xl grid-cols-1 gap-x-col-gap gap-y-6 sm:grid-cols-2">
+            <div className="border-t border-line pt-4">
+              <dt className="text-body text-muted">Sync</dt>
+              <dd className="mt-2" aria-live="polite">
+                <SyncStatusBadge status={status} showLabel />
+              </dd>
+            </div>
+            <div className="border-t border-line pt-4">
+              <dt className="text-body text-muted">Last synced</dt>
+              <dd className="mt-2 text-body text-ink">{lastSyncedAt ? formatRelative(lastSyncedAt) : 'Not yet this visit'}</dd>
+            </div>
+          </dl>
+
+          {status === 'offline' ? (
+            <p className="mt-6 flex max-w-3xl items-start gap-2.5 rounded-card border border-warning-mark bg-warning-soft px-4 py-3 text-body text-ink">
+              <AlertIcon size={18} className="mt-0.5 text-warning-mark" />
+              <span>You’re offline. Keep going: everything is saved on this device and will sync when you reconnect.</span>
+            </p>
+          ) : status === 'error' ? (
+            <p className="mt-6 flex max-w-3xl items-start gap-2.5 rounded-card border border-danger-mark bg-danger-soft px-4 py-3 text-body text-ink">
+              <AlertIcon size={18} className="mt-0.5 text-danger-mark" />
+              <span>We couldn’t reach your account just now. Your progress is safe on this device and we’ll keep trying.</span>
+            </p>
+          ) : null}
+
+          <div className="mt-8 flex max-w-3xl flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <button type="button" onClick={onSync} disabled={busy || signingOut} aria-busy={busy || undefined} className={buttonClass('primary')}>
+              <RefreshIcon className={cx(busy && 'motion-safe:animate-spin')} />
+              {busy ? 'Syncing…' : 'Sync now'}
+            </button>
+            <button type="button" onClick={onSignOut} disabled={signingOut || deleting} className={buttonClass('secondary')}>
+              <LogOutIcon />
+              {signingOut ? 'Signing out…' : 'Sign out'}
+            </button>
+            <button
+              ref={deleteButtonRef}
+              type="button"
+              onClick={() => (confirmingDelete ? closeDeletePanel() : setConfirmingDelete(true))}
+              disabled={signingOut || deleting}
+              aria-expanded={confirmingDelete}
+              aria-controls={confirmingDelete ? deletePanelId : undefined}
+              className={buttonClass('danger-outline', 'md', 'sm:ml-auto')}
+            >
+              Delete account
+            </button>
           </div>
+          <p className="mt-4 text-body text-muted">Signing out keeps your progress on this device.</p>
+          {confirmingDelete ? (
+            <div className="max-w-3xl">
+              <DeleteAccountPanel id={deletePanelId} onCancel={closeDeletePanel} onDeleted={onDeleted} onBusyChange={setDeleting} />
+            </div>
+          ) : null}
         </div>
-
-        <dl className="mt-6 grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
-          <div>
-            <dt className="text-xs font-semibold tracking-wide text-muted uppercase">Sync</dt>
-            <dd className="mt-1" aria-live="polite">
-              <SyncStatusBadge status={status} showLabel />
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-semibold tracking-wide text-muted uppercase">Last synced</dt>
-            <dd className="mt-1 text-sm text-ink">{lastSyncedAt ? formatRelative(lastSyncedAt) : 'Not yet this visit'}</dd>
-          </div>
-        </dl>
-
-        {status === 'offline' ? (
-          <p className="mt-4 rounded-xl bg-warning-soft px-3 py-2.5 text-sm text-ink">
-            You’re offline. Keep going: everything is saved on this device and will sync when you reconnect.
-          </p>
-        ) : status === 'error' ? (
-          <p className="mt-4 rounded-xl bg-danger-soft px-3 py-2.5 text-sm text-ink">We couldn’t reach your account just now. Your progress is safe on this device and we’ll keep trying.</p>
-        ) : null}
-
-        <div className="mt-6 flex flex-col gap-2 sm:flex-row">
-          <button type="button" onClick={onSync} disabled={busy || signingOut} aria-busy={busy || undefined} className={buttonClass('primary')}>
-            <RefreshIcon className={cx(busy && 'motion-safe:animate-spin')} />
-            {busy ? 'Syncing…' : 'Sync now'}
-          </button>
-          <button type="button" onClick={onSignOut} disabled={signingOut || deleting} className={buttonClass('secondary')}>
-            <LogOutIcon />
-            {signingOut ? 'Signing out…' : 'Sign out'}
-          </button>
-          <button
-            ref={deleteButtonRef}
-            type="button"
-            onClick={() => (confirmingDelete ? closeDeletePanel() : setConfirmingDelete(true))}
-            disabled={signingOut || deleting}
-            aria-expanded={confirmingDelete}
-            aria-controls={confirmingDelete ? deletePanelId : undefined}
-            className={buttonClass('danger-outline', 'md', 'sm:ml-auto')}
-          >
-            Delete account
-          </button>
-        </div>
-        <p className="mt-3 text-xs text-muted">Signing out keeps your progress on this device.</p>
-        {confirmingDelete ? <DeleteAccountPanel id={deletePanelId} onCancel={closeDeletePanel} onDeleted={onDeleted} onBusyChange={setDeleting} /> : null}
       </section>
 
-      <Link
-        to="/progress"
-        className={cx(cardClass, 'mt-4 flex min-h-16 items-center justify-between gap-3 px-5 py-4 font-semibold text-ink transition-colors hover:border-brand-400 hover:bg-brand-50')}
-      >
-        See my progress
-        <ArrowRightIcon className="text-brand-ink" />
-      </Link>
+      <RowList as="ul">
+        <Row title="See my progress" titleAs="p" to="/progress" stretch />
+      </RowList>
     </>
   )
 }

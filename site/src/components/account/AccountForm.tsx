@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { AccountError, checkPassword, checkUsername, friendlyMessage, getAccountSnapshot, useAccount } from '../../lib/progress/account'
 import { statsAccountForm } from '../../lib/stats'
 import { AlertIcon, EyeIcon, EyeOffIcon } from '../progress/icons'
+import { inlineLinkClass } from '../progress/pageStyles'
 import { buttonClass, cx, inputClass } from '../progress/styles'
 import { ACCOUNT_DATA_LINE } from './copy'
 
@@ -105,7 +106,8 @@ export function AccountForm({ initialMode = 'signup', onSuccess, autoFocus = fal
 
   return (
     <div onFocus={onFirstFocus}>
-      <div role="tablist" aria-label="Account" className="grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1">
+      {/* two pills in an outlined group: the chosen one white (the site's button look) */}
+      <div role="tablist" aria-label="Account" className="grid grid-cols-2 gap-1 rounded-full border border-field p-1">
         {MODES.map((m) => (
           <button
             key={m}
@@ -121,8 +123,8 @@ export function AccountForm({ initialMode = 'signup', onSuccess, autoFocus = fal
             onClick={() => switchMode(m)}
             onKeyDown={onTabKeyDown}
             className={cx(
-              'min-h-10 rounded-lg px-3 text-sm font-semibold transition-colors',
-              mode === m ? 'bg-surface text-ink shadow-card ring-1 ring-brand-600 dark:ring-brand-400' : 'text-muted hover:text-ink',
+              'min-h-11 rounded-full px-3 text-body font-medium transition-colors focus-visible:outline-offset-2',
+              mode === m ? 'bg-brand-600 text-on-brand' : 'text-ink hover:bg-brand-50',
             )}
           >
             {TAB_LABEL[m]}
@@ -133,7 +135,7 @@ export function AccountForm({ initialMode = 'signup', onSuccess, autoFocus = fal
       <div role="tabpanel" id={id('panel')} aria-labelledby={id(`tab-${mode}`)} className="mt-5">
         <form noValidate onSubmit={onSubmit} className="space-y-4" aria-busy={busy || undefined}>
           <div>
-            <label htmlFor={id('user')} className="mb-1.5 block text-sm font-semibold text-ink">
+            <label htmlFor={id('user')} className="mb-2 block font-medium text-ink">
               Username
             </label>
             <input
@@ -158,7 +160,7 @@ export function AccountForm({ initialMode = 'signup', onSuccess, autoFocus = fal
               className={inputClass}
             />
             {mode === 'signup' && !errors.username ? (
-              <p id={id('user-hint')} className="mt-1.5 text-xs text-muted">
+              <p id={id('user-hint')} className="mt-2 text-sm text-muted">
                 3–24 letters, numbers, dots, dashes or underscores.
               </p>
             ) : null}
@@ -166,7 +168,7 @@ export function AccountForm({ initialMode = 'signup', onSuccess, autoFocus = fal
           </div>
 
           <div>
-            <label htmlFor={id('pass')} className="mb-1.5 block text-sm font-semibold text-ink">
+            <label htmlFor={id('pass')} className="mb-2 block font-medium text-ink">
               Password
             </label>
             <div className="relative">
@@ -194,13 +196,13 @@ export function AccountForm({ initialMode = 'signup', onSuccess, autoFocus = fal
                 aria-pressed={showPassword}
                 aria-controls={id('pass')}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-xl text-muted hover:text-ink"
+                className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-lg text-ink hover:bg-brand-50 focus-visible:outline-offset-[-2px]"
               >
                 {showPassword ? <EyeOffIcon /> : <EyeIcon />}
               </button>
             </div>
             {mode === 'signup' ? (
-              <p id={id('pass-hint')} className="mt-1.5 text-xs text-muted">
+              <p id={id('pass-hint')} className="mt-2 text-sm text-muted">
                 At least 6 characters. There’s no email reset, so pick one you’ll remember.
               </p>
             ) : null}
@@ -208,10 +210,10 @@ export function AccountForm({ initialMode = 'signup', onSuccess, autoFocus = fal
           </div>
 
           {mode === 'signup' ? (
-            <p className="text-xs leading-relaxed text-muted">
+            <p className="text-sm text-muted">
               {ACCOUNT_DATA_LINE}{' '}
               {/* a new tab keeps what was typed in the form (and the dialog) */}
-              <Link to="/privacy" target="_blank" rel="noopener" className="font-semibold text-brand-ink underline-offset-2 hover:underline">
+              <Link to="/privacy" target="_blank" rel="noopener" className={inlineLinkClass}>
                 Privacy
                 <span className="sr-only"> (opens in a new tab)</span>
               </Link>
@@ -219,8 +221,8 @@ export function AccountForm({ initialMode = 'signup', onSuccess, autoFocus = fal
           ) : null}
 
           {errors.form ? (
-            <div role="alert" className="flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2.5 text-sm text-danger">
-              <AlertIcon className="mt-px" />
+            <div role="alert" className="flex items-start gap-2 rounded-card border border-danger-mark/70 bg-danger-soft px-4 py-3 text-body text-danger">
+              <AlertIcon className="mt-0.5 text-danger-mark" />
               <span>{errors.form}</span>
             </div>
           ) : null}
@@ -229,13 +231,9 @@ export function AccountForm({ initialMode = 'signup', onSuccess, autoFocus = fal
             {busy ? (mode === 'signup' ? 'Creating your account…' : 'Signing in…') : TAB_LABEL[mode]}
           </button>
 
-          <p className="text-center text-sm text-muted">
+          <p className="text-center text-body text-muted">
             {mode === 'signup' ? 'Already have an account? ' : 'New here? '}
-            <button
-              type="button"
-              onClick={() => switchMode(mode === 'signup' ? 'signin' : 'signup')}
-              className="font-semibold text-brand-ink underline-offset-2 hover:underline"
-            >
+            <button type="button" onClick={() => switchMode(mode === 'signup' ? 'signin' : 'signup')} className={cx(inlineLinkClass, 'min-h-11')}>
               {mode === 'signup' ? 'Sign in' : 'Create an account'}
             </button>
           </p>
@@ -247,8 +245,8 @@ export function AccountForm({ initialMode = 'signup', onSuccess, autoFocus = fal
 
 function FieldError({ id, message }: { id: string; message: string }) {
   return (
-    <p id={id} className="mt-1.5 flex items-start gap-1.5 text-sm text-danger">
-      <AlertIcon size={16} className="mt-0.5" />
+    <p id={id} className="mt-2 flex items-start gap-1.5 text-body text-danger">
+      <AlertIcon size={18} className="mt-0.5 text-danger-mark" />
       <span>{message}</span>
     </p>
   )

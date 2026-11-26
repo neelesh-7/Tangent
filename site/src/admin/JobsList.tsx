@@ -6,10 +6,10 @@
  */
 import { buttonClass } from '../components/progress/styles'
 import { Badge } from '../components/ui/Badge'
-import { Spinner } from '../components/ui/Icon'
+import { AlertIcon, Spinner } from '../components/ui/Icon'
 import { useNow } from './hooks'
 import { absoluteTime, isWorking, relativeTime } from './jobs'
-import { Notice, Panel, StatusBadge } from './parts'
+import { Notice, Panel, StatusBadge, linkClass, thClass, theadRowClass } from './parts'
 import type { Job } from './types'
 import { JOBS_POLL_MS } from './useJobsSummary'
 
@@ -35,6 +35,16 @@ function quietMinutes(job: Job, now: number): number | null {
   return isWorking(job.status) && job.heartbeatAt !== null && now - job.heartbeatAt > 10 * 60_000 ? Math.round((now - job.heartbeatAt) / 60_000) : null
 }
 
+/** A working job whose worker has gone quiet: an icon and the words, not just the warning colour. */
+function QuietWarning({ minutes }: { minutes: number }) {
+  return (
+    <div className="mt-0.5 flex items-center gap-1 text-sm text-warning">
+      <AlertIcon size={14} className="shrink-0" />
+      no heartbeat for {minutes} min
+    </div>
+  )
+}
+
 export function JobsList({ jobs, error, checkedAt, onRefresh }: JobsListProps) {
   const now = useNow()
 
@@ -44,7 +54,7 @@ export function JobsList({ jobs, error, checkedAt, onRefresh }: JobsListProps) {
       actions={
         <>
           {checkedAt ? (
-            <span className="text-xs text-faint">
+            <span className="text-sm text-muted">
               Updated {relativeTime(checkedAt, now)} · refreshes every {JOBS_POLL_MS / 1000} s
             </span>
           ) : null}
@@ -65,8 +75,12 @@ export function JobsList({ jobs, error, checkedAt, onRefresh }: JobsListProps) {
           </div>
         )
       ) : jobs.length === 0 ? (
-        <p className="text-sm text-muted">
-          No jobs yet. <a href="#/new" className="font-semibold text-brand-ink hover:underline">Upload a new lesson</a> to start one.
+        <p className="text-body text-muted">
+          No jobs yet.{' '}
+          <a href="#/new" className={linkClass}>
+            Upload a new lesson
+          </a>{' '}
+          to start one.
         </p>
       ) : (
         <>
@@ -79,10 +93,10 @@ export function JobsList({ jobs, error, checkedAt, onRefresh }: JobsListProps) {
             {jobs.map((job) => {
               const quiet = quietMinutes(job, now)
               return (
-                <li key={job.id} className="border-b border-line py-3 first:pt-0 last:border-b-0 last:pb-0">
+                <li key={job.id} className="border-t border-line py-3 last:border-b">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    {/* py-0.5: a 24 px tall target to tap */}
-                    <a href={`#/jobs/${job.id}`} className="min-w-0 py-0.5 text-sm font-semibold text-ink [overflow-wrap:anywhere] hover:text-brand-ink hover:underline">
+                    {/* min-h-11 min-w-11: a target at least 44 by 44 px to tap */}
+                    <a href={`#/jobs/${job.id}`} className={`inline-flex min-h-11 min-w-11 items-center text-body [overflow-wrap:anywhere] ${linkClass}`}>
                       {jobName(job)}
                     </a>
                     {job.replaces ? (
@@ -91,38 +105,39 @@ export function JobsList({ jobs, error, checkedAt, onRefresh }: JobsListProps) {
                       </Badge>
                     ) : null}
                   </div>
-                  <div className="font-mono text-xs text-faint [overflow-wrap:anywhere]">{jobRef(job)}</div>
-                  <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                  <div className="font-mono text-xs text-muted [overflow-wrap:anywhere]">{jobRef(job)}</div>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
                     <StatusBadge status={job.status} />
                     <span className="tabular-nums" title={absoluteTime(job.updatedAt)}>
                       Updated {relativeTime(job.updatedAt, now)}
                     </span>
                   </div>
                   {job.step || quiet !== null ? (
-                    <div className="mt-1 text-xs text-muted [overflow-wrap:anywhere]">
+                    <div className="mt-1 text-sm text-muted [overflow-wrap:anywhere]">
                       {job.step ? <div>Step: {job.step}</div> : null}
-                      {quiet !== null ? <div className="text-warning">no heartbeat for {quiet} min</div> : null}
+                      {quiet !== null ? <QuietWarning minutes={quiet} /> : null}
                     </div>
                   ) : null}
                 </li>
               )
             })}
           </ul>
-          {/* From sm up: the table */}
-          <div className="hidden overflow-x-auto sm:block">
+          {/* From sm up: the table. -mx-1 px-1: 4 px of room inside the scroll box on each side, so
+              it never clips the focus outline (2 px, 2 px out) of a link flush with the column's edge */}
+          <div className="-mx-1 hidden overflow-x-auto px-1 sm:block">
             <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-line text-xs uppercase tracking-wide text-faint">
-                  <th scope="col" className="px-4 py-2 font-semibold sm:pl-0">
+                <tr className={theadRowClass}>
+                  <th scope="col" className={`px-4 py-2 sm:pl-0 ${thClass}`}>
                     Lesson
                   </th>
-                  <th scope="col" className="px-3 py-2 font-semibold">
+                  <th scope="col" className={`px-3 py-2 ${thClass}`}>
                     Status
                   </th>
-                  <th scope="col" className="px-3 py-2 font-semibold">
+                  <th scope="col" className={`px-3 py-2 ${thClass}`}>
                     Step
                   </th>
-                  <th scope="col" className="px-3 py-2 font-semibold">
+                  <th scope="col" className={`px-3 py-2 ${thClass}`}>
                     Updated
                   </th>
                 </tr>
@@ -132,9 +147,10 @@ export function JobsList({ jobs, error, checkedAt, onRefresh }: JobsListProps) {
                   const quiet = quietMinutes(job, now)
                   return (
                     <tr key={job.id} className="border-b border-line last:border-b-0 hover:bg-surface-2">
-                      <td className="px-4 py-3 align-top sm:pl-0">
+                      <td className="px-4 py-3.5 align-top sm:pl-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <a href={`#/jobs/${job.id}`} className="font-semibold text-ink hover:text-brand-ink hover:underline">
+                          {/* the phone list's 44 by 44 px target: a tablet shows this table to a finger too */}
+                          <a href={`#/jobs/${job.id}`} className={`inline-flex min-h-11 min-w-11 items-center text-body ${linkClass}`}>
                             {jobName(job)}
                           </a>
                           {job.replaces ? (
@@ -143,16 +159,16 @@ export function JobsList({ jobs, error, checkedAt, onRefresh }: JobsListProps) {
                             </Badge>
                           ) : null}
                         </div>
-                        <div className="font-mono text-xs text-faint">{jobRef(job)}</div>
+                        <div className="mt-0.5 font-mono text-xs text-muted">{jobRef(job)}</div>
                       </td>
-                      <td className="px-3 py-3 align-top">
+                      <td className="px-3 py-3.5 align-top">
                         <StatusBadge status={job.status} />
                       </td>
-                      <td className="px-3 py-3 align-top text-muted">
+                      <td className="px-3 py-3.5 align-top text-muted">
                         {job.step || '-'}
-                        {quiet !== null ? <div className="text-xs text-warning">no heartbeat for {quiet} min</div> : null}
+                        {quiet !== null ? <QuietWarning minutes={quiet} /> : null}
                       </td>
-                      <td className="px-3 py-3 align-top text-muted" title={absoluteTime(job.updatedAt)}>
+                      <td className="px-3 py-3.5 align-top text-muted" title={absoluteTime(job.updatedAt)}>
                         {relativeTime(job.updatedAt, now)}
                       </td>
                     </tr>

@@ -1,62 +1,85 @@
-import { useId } from 'react'
+import { useId, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { lessonPath } from '../../content'
 import type { Course, Lesson, Unit } from '../../content/types'
-import { paths } from '../course/courseHelpers'
+import { useStaggerIn } from '../../lib/motion'
 import { courseMastery, lessonStatus, quizResult, skillLevel, unitMastery } from '../../lib/progress/selectors'
 import type { ProgressState } from '../../lib/progress/types'
+import { lessonNumber, paths, unitLabel } from '../course/courseHelpers'
+import { RowArrow, RowList } from '../ui/Rows'
 import { plural } from './format'
 import { ArrowRightIcon, CheckIcon } from './icons'
 import { MasteryBar } from './MasteryBar'
 import { MasterySquares } from './MasterySquares'
-import { numberedLessonTitle, skillTitle } from './names'
+import { skillTitle } from './names'
 import { OntarioLevelBadge } from './OntarioLevelBadge'
-import { cardClass, cx } from './styles'
+import { buttonClass } from './styles'
 
-/** Overall course mastery with a per-unit breakdown (and best unit test) and per-lesson skill squares. */
+/**
+ * Overall course mastery, then one row per unit (imdday's lineup: the unit number in the label
+ * column, its title, mastery bar and best unit test) with its lessons under it, each a row whose
+ * whole area is the lesson link (48 px or more), with the skill squares and the Proficient count.
+ */
 export function CourseMasteryCard({ course, state }: { course: Course; state: ProgressState }) {
   const titleId = useId()
+  const listRef = useRef<HTMLElement>(null)
   const units = course.units.filter((u) => u.lessons.some((l) => l.status === 'ready'))
   const comingSoon = course.units.length - units.length
+  const eyebrow = [course.code, course.level].filter(Boolean).join(' · ')
+  useStaggerIn(listRef, { deps: [units.length] })
 
   return (
-    <section aria-labelledby={titleId} className={cx(cardClass, 'p-5 sm:p-6')}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section aria-labelledby={titleId}>
+      <div className="grid grid-cols-1 gap-y-2 md:grid-cols-[var(--left-col)_minmax(0,1fr)] md:gap-x-col-gap">
+        <p className="text-body text-muted md:pt-[0.35em]">{eyebrow}</p>
         <div className="min-w-0">
-          <p className="text-xs font-semibold tracking-wide text-muted uppercase">{[course.code, course.level].filter(Boolean).join(' · ')}</p>
-          <h3 id={titleId} className="mt-1 text-2xl font-semibold text-ink">
-            {course.title}
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+            <h3 id={titleId} className="min-w-0 text-medium text-ink">
+              {course.title}
+            </h3>
+            <Link to={paths.units()} className={buttonClass('ghost', 'md', '-mr-2.5')}>
+              All units
+              <ArrowRightIcon size={16} />
+            </Link>
+          </div>
+          <MasteryBar summary={courseMastery(state, course)} label="Course mastery" showLegend className="mt-6 max-w-3xl" />
         </div>
-        <Link
-          to={paths.units()}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-brand-ink hover:bg-brand-50"
-        >
-          All units
-          <ArrowRightIcon size={16} />
-        </Link>
       </div>
 
-      <MasteryBar summary={courseMastery(state, course)} label="Course mastery" showLegend className="mt-5" />
-
-      <ul className="mt-7 space-y-6">
+      <RowList ref={listRef} as="ul" className="mt-[calc(1.5rem+2vw)]">
         {units.map((unit) => (
-          <li key={unit.id}>
-            <MasteryBar summary={unitMastery(state, unit)} label={`Unit ${unit.number}: ${unit.title}`} size="sm" />
-            <BestUnitTest unit={unit} state={state} />
-            <ul className="mt-2 divide-y divide-line rounded-xl border border-line">
-              {unit.lessons
-                .filter((l) => l.status === 'ready')
-                .map((lesson) => (
-                  <LessonRow key={lesson.id} lesson={lesson} state={state} />
-                ))}
-            </ul>
-          </li>
+          <UnitMastery key={unit.id} unit={unit} state={state} />
         ))}
-      </ul>
+      </RowList>
 
-      {comingSoon > 0 ? <p className="mt-5 text-sm text-muted">{plural(comingSoon, 'more unit')} coming later.</p> : null}
+      {comingSoon > 0 ? <p className="mt-5 text-body text-muted">{plural(comingSoon, 'more unit')} coming later.</p> : null}
     </section>
+  )
+}
+
+function UnitMastery({ unit, state }: { unit: Unit; state: ProgressState }) {
+  const label = unitLabel(unit)
+  const lessons = unit.lessons.filter((l) => l.status === 'ready')
+  return (
+    <li className="border-b border-line">
+      <div className="grid-row-cols items-start pt-row-pad pb-3">
+        <span className="pt-[0.12em] text-label text-ink">{label}</span>
+        <div className="min-w-0">
+          <h4 className="text-medium text-ink">
+            <span className="sr-only">{label}: </span>
+            {unit.title}
+          </h4>
+          <MasteryBar summary={unitMastery(state, unit)} label={`${label}: ${unit.title}`} showLabel={false} size="sm" className="mt-4 max-w-3xl" />
+          <BestUnitTest unit={unit} state={state} />
+        </div>
+        <span aria-hidden="true" />
+      </div>
+      <ol aria-label={`Lessons in ${label}`} className="pb-[calc(var(--row-pad)*0.6)]">
+        {lessons.map((lesson) => (
+          <LessonRow key={lesson.id} unit={unit} lesson={lesson} state={state} />
+        ))}
+      </ol>
+    </li>
   )
 }
 
@@ -70,16 +93,25 @@ function BestUnitTest({ unit, state }: { unit: Unit; state: ProgressState }) {
   }
   if (!best) return null
   return (
-    <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted">
+    <p className="mt-3 flex flex-wrap items-center gap-2 text-body text-muted">
       <span>
-        Unit test best: <span className="font-semibold text-ink tabular-nums">{best.earned}/{best.possible}</span> ({best.pct}%)
+        Unit test best:{' '}
+        <span className="font-medium text-ink tabular-nums">
+          {best.earned}/{best.possible}
+        </span>{' '}
+        ({best.pct}%)
       </span>
       <OntarioLevelBadge level={best.level} size="sm" />
     </p>
   )
 }
 
-function LessonRow({ lesson, state }: { lesson: Lesson; state: ProgressState }) {
+/**
+ * A lesson under its unit: the number in the label column, the title (a link whose click area is
+ * the whole row) with what was watched and practised, then the skill squares and the count. The
+ * squares sit above the link so their names still show on hover.
+ */
+function LessonRow({ unit, lesson, state }: { unit: Unit; lesson: Lesson; state: ProgressState }) {
   const st = lessonStatus(state, lesson)
   const parts: string[] = []
   if (lesson.video) parts.push(st.videoCompleted ? 'Video watched' : st.videoPct > 0 ? `Video ${st.videoPct}%` : 'Video not started')
@@ -87,25 +119,34 @@ function LessonRow({ lesson, state }: { lesson: Lesson; state: ProgressState }) 
   const levels = lesson.skills.map((id) => skillLevel(state, id))
 
   return (
-    <li className="flex flex-col gap-2 px-3.5 py-3 sm:flex-row sm:items-center sm:gap-4">
-      <div className="min-w-0 flex-1">
-        <Link to={lessonPath(lesson.id)} className="font-semibold text-ink underline-offset-2 hover:text-brand-ink hover:underline">
-          {numberedLessonTitle(lesson.id)}
-        </Link>
-        <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
-          {st.videoCompleted ? <CheckIcon size={14} className="text-success" /> : null}
-          {parts.join(' · ')}
-        </p>
+    <li className="group/lesson relative grid-row-cols min-h-12 items-start py-3">
+      <span className="pt-px text-body text-ink tabular-nums">{lessonNumber(unit, lesson)}</span>
+      <div className="min-w-0 lg:flex lg:items-start lg:justify-between lg:gap-x-8">
+        <div className="min-w-0">
+          <Link
+            to={lessonPath(lesson.id)}
+            className="rounded-sm font-medium text-ink underline-offset-[0.15em] after:absolute after:inset-0 after:content-[''] hover:underline"
+          >
+            {lesson.title}
+          </Link>
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
+            {st.videoCompleted ? <CheckIcon size={14} className="shrink-0 text-success" /> : null}
+            {parts.join(' · ')}
+          </p>
+        </div>
+        <div className="relative z-10 mt-2.5 flex w-fit flex-wrap items-center gap-x-3 gap-y-1.5 lg:mt-0.5 lg:shrink-0 lg:justify-end">
+          <MasterySquares levels={levels} labels={lesson.skills.map(skillTitle)} size="md" />
+          <span className="text-sm text-muted tabular-nums">
+            <span className="font-medium text-ink">
+              {st.proficientOrHigher} of {st.totalSkills}
+            </span>{' '}
+            {st.totalSkills === 1 ? 'skill' : 'skills'} Proficient or higher
+          </span>
+        </div>
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:flex-nowrap">
-        <MasterySquares levels={levels} labels={lesson.skills.map(skillTitle)} size="md" />
-        <span className="text-xs whitespace-nowrap text-muted tabular-nums sm:text-right">
-          <span className="font-semibold text-ink">
-            {st.proficientOrHigher} of {st.totalSkills}
-          </span>{' '}
-          {st.totalSkills === 1 ? 'skill' : 'skills'} Proficient or higher
-        </span>
-      </div>
+      <span aria-hidden="true" className="grid min-h-6 place-items-center text-body text-ink">
+        <RowArrow className="group-hover/lesson:-rotate-45" />
+      </span>
     </li>
   )
 }

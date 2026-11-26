@@ -48,7 +48,7 @@ export function TupleInput({ answer, response, onChange, onSubmit, locked, statu
             ) : null}
             <div className="min-w-0 flex-1">
               {label ? (
-                <span className="mb-1 block text-center text-sm font-semibold text-muted" aria-hidden="true">
+                <span className="mb-1 block text-center text-sm font-medium text-muted" aria-hidden="true">
                   <SlotLabel label={label} />
                 </span>
               ) : null}

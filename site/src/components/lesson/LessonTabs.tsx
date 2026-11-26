@@ -11,9 +11,10 @@ export interface LessonTab<T extends string> {
 
 /**
  * WAI-ARIA tabs (automatic activation; ←/→, Home/End) for the lesson's
- * Notes · Transcript · Chapters · Corrections. Unlike the UI kit's Tabs, every
- * panel stays mounted (hidden), so a revealed example, a check or the
- * transcript's scroll position survive switching tabs.
+ * Notes · Transcript. They look like the UI kit's Tabs in its line variant (a
+ * white underline under the chosen tab), but every panel stays mounted (hidden),
+ * so a revealed example, a check or the transcript's scroll position survive
+ * switching tabs (the kit's Tabs renders only the open panel).
  */
 export function LessonTabs<T extends string>({
   tabs,
@@ -47,34 +48,40 @@ export function LessonTabs<T extends string>({
 
   return (
     <div className={className}>
-      <div role="tablist" aria-label={label} className="no-scrollbar flex gap-5 overflow-x-auto border-b border-line sm:gap-7">
-        {tabs.map((tab, i) => {
-          const selected = tab.id === active
-          return (
-            <button
-              key={tab.id}
-              ref={(el) => {
-                if (el) refs.current.set(tab.id, el)
-                else refs.current.delete(tab.id)
-              }}
-              id={`${baseId}-tab-${tab.id}`}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              aria-controls={`${baseId}-panel-${tab.id}`}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => onChange(tab.id)}
-              onKeyDown={(e) => onKeyDown(e, i)}
-              className={cx(
-                '-mb-px inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-0.5 pb-1 text-[0.95rem] font-semibold transition-colors',
-                selected ? 'border-brand-600 text-ink' : 'border-transparent text-muted hover:text-ink',
-              )}
-            >
-              {tab.label}
-              {tab.count !== undefined ? <span className="hidden text-xs font-semibold tabular-nums text-faint sm:inline">{tab.count}</span> : null}
-            </button>
-          )
-        })}
+      {/* the list scrolls inside a wrapper with 4 px of room on every side (the negative margin keeps the
+          layout): a scroll box clips at its padding edge, which would cut the focus outline and the half
+          of the chosen tab's underline that sits on the list's own line (as in ui/Tabs) */}
+      <div className="no-scrollbar -m-1 overflow-x-auto p-1">
+        <div role="tablist" aria-label={label} className="flex w-max min-w-full gap-6 border-b border-line">
+          {tabs.map((tab, i) => {
+            const selected = tab.id === active
+            return (
+              <button
+                key={tab.id}
+                ref={(el) => {
+                  if (el) refs.current.set(tab.id, el)
+                  else refs.current.delete(tab.id)
+                }}
+                id={`${baseId}-tab-${tab.id}`}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-controls={`${baseId}-panel-${tab.id}`}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => onChange(tab.id)}
+                onKeyDown={(e) => onKeyDown(e, i)}
+                className={cx(
+                  // 44 px tall; the chosen tab shows its state with a white underline (ui/Tabs, line variant)
+                  '-mb-px inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-0.5 pb-2 pt-1 text-base font-medium transition-colors',
+                  selected ? 'border-brand-600 text-ink' : 'border-transparent text-muted hover:border-line-strong hover:text-ink',
+                )}
+              >
+                {tab.label}
+                {tab.count !== undefined ? <span className="hidden text-xs font-medium tabular-nums text-faint sm:inline">{tab.count}</span> : null}
+              </button>
+            )
+          })}
+        </div>
       </div>
       {tabs.map((tab) => (
         <div
@@ -83,7 +90,7 @@ export function LessonTabs<T extends string>({
           role="tabpanel"
           aria-labelledby={`${baseId}-tab-${tab.id}`}
           hidden={tab.id !== active}
-          className="mt-5"
+          className="mt-6"
         >
           {tab.panel}
         </div>

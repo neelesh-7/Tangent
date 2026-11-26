@@ -53,8 +53,17 @@ export function TranscriptPanel({ jobId, videoRef, seek }: { jobId: string; vide
   return (
     <ol ref={listRef} className="relative max-h-[28rem] space-y-0.5 overflow-y-auto pr-1 text-sm leading-relaxed">
       {rows.map((r, i) => (
-        <li key={i} data-row={i} className={cx('flex gap-3 rounded-lg px-2 py-1', i === current && 'bg-brand-50')}>
-          <button type="button" className="shrink-0 font-mono text-xs text-brand-ink hover:underline" onClick={() => seek(r.t)}>
+        // the cue playing now: a white bar down its left edge as well as the tint (a tint alone is
+        // too close to the panel to see); every row keeps the 2 px border so the text never moves
+        <li key={i} data-row={i} className={cx('flex gap-3 px-2 py-1', i === current ? 'border-l-2 border-l-brand-600 bg-brand-50' : 'border-l-2 border-l-transparent')}>
+          {/* a 44 by 44 px target: -my-1 pt-1 stretches it over the row's padding (so a one-line cue
+              stays 44 px tall) while the time still lines up with the cue's first line; the focus
+              outline sits inside it, so the list's scroll box never clips it */}
+          <button
+            type="button"
+            className="-my-1 inline-flex min-h-11 min-w-11 shrink-0 items-start px-1 pt-1 font-mono text-xs text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2 focus-visible:-outline-offset-2"
+            onClick={() => seek(r.t)}
+          >
             {formatTime(Math.floor(r.t))}
           </button>
           <span className="text-ink">{r.text}</span>

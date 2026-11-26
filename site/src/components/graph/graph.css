@@ -1,0 +1,23 @@
+/*
+ * The curve colours of Graph.tsx, in order. On screen: white, then the mark colours (3:1 or more
+ * against the plot's surface in the grey and graphite themes; the success and danger text tints are
+ * near-white in grey, so curves in them read as more white ones). Labels take the matching text
+ * colours (4.5:1 on the surface they sit on, over their surface-coloured halo). Curves are told apart
+ * by their labels and dashes as well, never by colour alone. problem/assessColours.test.ts checks
+ * every pair.
+ *
+ * They are declared on the graph itself, so a printable sheet's paper tokens (problem/worksheet.css)
+ * resolve here too; the sheets pin their own pen colours (black, black, green, red, blue).
+ */
+.tg-graph {
+  --graph-1: var(--color-brand-600);
+  --graph-2: var(--color-success-mark);
+  --graph-3: var(--color-danger-mark);
+  --graph-4: var(--color-warning-mark);
+  --graph-5: var(--color-mastery-proficient);
+  --graph-label-1: var(--color-brand-600);
+  --graph-label-2: var(--color-success);
+  --graph-label-3: var(--color-danger);
+  --graph-label-4: var(--color-warning);
+  --graph-label-5: var(--color-ink);
+}

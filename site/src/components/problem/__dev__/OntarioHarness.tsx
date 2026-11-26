@@ -9,6 +9,7 @@ import { assessmentKeys } from '../../assessment/storage'
 import { TimedAssessment } from '../../assessment/TimedAssessment'
 import { ReviewScreen } from '../../../pages/ReviewPage'
 import { Worksheet } from '../../../pages/WorksheetPage'
+import { Container } from '../../layout/Container'
 import { Tex } from '../../math/MathText'
 import { Button } from '../../ui/Button'
 import { FIXTURE_LESSON_ID, ontarioFixtureCourse, ontarioFixtureLocation, ontarioFixtureSkills, ontarioFixtureUnit } from '../__fixtures__/ontarioQuiz'
@@ -137,9 +138,10 @@ export function OntarioHarness({ view }: { view: string }) {
       </div>
     )
   }
+  // the views sit on the site's grid as on the real pages (the timed test brings its own Container)
   return (
     <div className="min-h-dvh bg-canvas pb-24" style={{ ['--app-header-h' as string]: '0px' }}>
-      <div className="mx-auto w-full max-w-[760px] px-4 pb-10 pt-5 sm:px-6 sm:pt-8">
+      <Container className="pt-5 sm:pt-8">
         <div className="mb-4 flex flex-wrap gap-2" data-print-hide>
           {['test', 'practice', 'worksheet', 'review'].map((v) => (
             <Button key={v} size="sm" variant={v === view ? 'primary' : 'secondary'} href={`?view=${v}`}>
@@ -164,14 +166,12 @@ export function OntarioHarness({ view }: { view: string }) {
             Reset all
           </Button>
         </div>
-        {view === 'test' ? (
-          <TestView />
-        ) : view === 'practice' ? (
-          <PracticeView />
-        ) : (
-          <ReviewScreen lessonId={undefined} loc={undefined} />
-        )}
-      </div>
+      </Container>
+      {view === 'test' ? (
+        <TestView />
+      ) : (
+        <Container className="pb-10">{view === 'practice' ? <PracticeView /> : <ReviewScreen lessonId={undefined} loc={undefined} />}</Container>
+      )}
     </div>
   )
 }

@@ -4,11 +4,12 @@ import type { SessionRecord } from '../../lib/progress/types'
 import { getCourse, getLesson, lessonPath } from '../../content/index'
 import { nextStep } from '../../lib/nextStep'
 import { useProgress } from '../../lib/progress/store'
+import { WIDE_COLUMN } from '../assessment/introParts'
 import { courseOfSkills, missedSkills, reviewHref, skillRowsWithChanges } from '../assessment/results'
-import { GoOverThese, UpNextButton } from '../assessment/resultsParts'
+import { GoOverThese, ResultsSection, UpNextButton } from '../assessment/resultsParts'
 import { paths } from '../course/courseHelpers'
 import { Button } from '../ui/Button'
-import { Card } from '../ui/Card'
+import { cx } from '../ui/cx'
 import { ArrowLeftIcon, BoltIcon, RotateIcon, StopwatchIcon, TargetIcon } from '../ui/Icon'
 import type { ProblemEntry } from './problemSet'
 import type { RunnerMode } from './PracticeRunner'
@@ -77,19 +78,20 @@ export function SessionSummary({ mode, sessionId, entries, results, times, lesso
   const restartLabel = mode === 'review' ? 'New review set' : mode === 'unit-test' ? 'Retake with new questions' : 'Practise again'
 
   return (
-    <div className="space-y-6 animate-rise motion-reduce:animate-none">
-      <Card padding="lg">
-        <div ref={headingRef} tabIndex={-1} className="outline-none">
+    <div className="animate-rise pt-[calc(var(--row-pad)*1.25)] motion-reduce:animate-none">
+      <section>
+        {/* focus lands here when the set ends (no outline-none: a keyboard user sees where it went) */}
+        <div ref={headingRef} tabIndex={-1} className="rounded-card focus-visible:outline-offset-[10px]">
           <ScoreHeader eyebrow={eyebrowFor(mode, scope)} correct={correct} total={checked.length} timeSec={totalTime}>
             {bonus ? (
-              <p className="flex items-start gap-2 text-[0.98rem] font-medium text-ink">
-                <BoltIcon size={18} className="mt-0.5 shrink-0 text-accent-ink" />
+              <p className="flex items-start gap-2 text-body font-medium text-ink">
+                <BoltIcon size={18} className="mt-1 shrink-0" />
                 {redeemed
                   ? `You missed question ${bonus.missedIndex + 1}, then answered the bonus question correctly, so this counts as a perfect set.`
                   : 'The bonus question didn’t go your way this time, so your score stays as it was.'}
               </p>
             ) : null}
-            <p className="text-[0.98rem] text-muted">
+            <p className="max-w-[62ch] text-body text-muted">
               {untimedTest
                 ? 'This was the practice version, so your levels stay as they were. Take the timed test when you’re ready.'
                 : mode === 'challenge'
@@ -105,7 +107,7 @@ export function SessionSummary({ mode, sessionId, entries, results, times, lesso
           </ScoreHeader>
         </div>
 
-        <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+        <div className={cx('mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center', WIDE_COLUMN)}>
           {untimedTest && unitId ? (
             <Button to={paths.unitTest(unitId)} size="lg" leading={<StopwatchIcon size={18} />}>
               Take the timed test
@@ -142,20 +144,16 @@ export function SessionSummary({ mode, sessionId, entries, results, times, lesso
             </Button>
           )}
         </div>
-      </Card>
+      </section>
 
-      <Card padding="md">
-        <h2 className="text-lg font-bold text-ink">By skill</h2>
-        <p className="mt-0.5 text-sm text-muted">Your score on each skill in this set, and your level before → after.</p>
-        <SkillBreakdown rows={rows} className="mt-2" />
-      </Card>
+      <ResultsSection title="By skill" lead="Your score on each skill in this set, and your level before → after.">
+        <SkillBreakdown rows={rows} className="mt-5" />
+      </ResultsSection>
 
       {missed.length > 0 && (mode === 'unit-test' || mode === 'challenge') ? (
-        <Card padding="md">
-          <h2 className="text-lg font-bold text-ink">Go over these</h2>
-          <p className="mt-0.5 text-sm text-muted">Rewatch the moment in the video, then practise the skill with 4 new questions.</p>
-          <GoOverThese skills={missed} className="mt-1" />
-        </Card>
+        <ResultsSection title="Go over these" lead="Rewatch the moment in the video, then practise the skill with 4 new questions.">
+          <GoOverThese skills={missed} className="mt-5" />
+        </ResultsSection>
       ) : null}
     </div>
   )

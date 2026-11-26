@@ -14,7 +14,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { buttonClass, cardClass, cx } from '../../components/progress/styles'
-import { ActivityIcon, ArrowRightIcon, ClockIcon, EyeIcon, PlusIcon, UsersIcon, type IconComponent } from '../../components/ui/Icon'
+import { ActivityIcon, ClockIcon, EyeIcon, PlusIcon, UsersIcon, type IconComponent } from '../../components/ui/Icon'
 import { Skeleton } from '../../components/ui/Skeleton'
 import { ApiError } from '../../lib/api'
 import { torontoDay, type AnalyticsReport, type LiveReport } from '../../lib/stats/contract'
@@ -24,7 +24,7 @@ import { EMPTY, fmtCount, fmtPct } from '../analytics/chartMath'
 import { Counts, STANDING_NOTE, outline } from '../analytics/model'
 import { useNow, usePolling } from '../hooks'
 import { relativeTime, routeHash, type StatusTone } from '../jobs'
-import { Notice } from '../parts'
+import { Arrow, Notice, panelTitleClass } from '../parts'
 import type { Job } from '../types'
 import {
   accountsFigure,
@@ -149,7 +149,7 @@ export function HomeView({ jobs, jobsError, report, reportError, live, liveError
   const recent = useMemo(() => (jobs ? recentActivity(jobs, o) : null), [jobs, o])
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 lg:space-y-8">
       <section aria-labelledby="home-glance">
         <h2 id="home-glance" className="sr-only">
           At a glance
@@ -188,13 +188,13 @@ export function HomeView({ jobs, jobsError, report, reportError, live, liveError
         </div>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 lg:gap-8 xl:grid-cols-3">
         <HomePanel
           id="home-recent"
           title="Recent activity"
           subtitle="Jobs, latest change first"
           action={<PanelLink href={routeHash({ view: 'jobs' })}>All jobs</PanelLink>}
-          className="lg:col-span-2"
+          className="xl:col-span-2"
         >
           {jobsError ? (
             <Notice tone="error" className="mb-3">
@@ -223,9 +223,9 @@ export function HomeView({ jobs, jobsError, report, reportError, live, liveError
               <QuickSkeleton />
             )
           ) : (
-            <ul className="-mx-2 space-y-1">
+            <ul className="border-t border-line">
               {quick.map((s) => (
-                <li key={s.key}>
+                <li key={s.key} className="border-b border-line">
                   <QuickStatRow stat={s} href={weekHref(today, s.tab)} />
                 </li>
               ))}
@@ -290,19 +290,18 @@ function StatCard({
       href={href}
       className={cx(
         cardClass,
-        'flex min-w-0 flex-col gap-3 p-5 transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-line-strong hover:shadow-lift',
+        // the kit's interactive card: it answers the pointer with its border and a tint, never by lifting
+        'flex min-w-0 flex-col gap-4 p-5 transition-[background-color,border-color] duration-200 ease-out hover:border-field hover:bg-surface-2 sm:p-6',
       )}
     >
       <div className="flex items-start justify-between gap-3">
-        <span className="pt-1 text-sm font-medium text-muted">{label}</span>
-        <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-ink">
-          <Icon size={20} />
-        </span>
+        <span className="text-body font-medium text-ink">{label}</span>
+        <Icon size={22} aria-hidden="true" className="mt-0.5 shrink-0 text-ink" />
       </div>
       {figure ? (
         <div className="min-w-0">
-          <p className="font-display text-3xl font-semibold tracking-tight text-ink tabular-nums">{fmtCount(figure.value)}</p>
-          <p className="mt-1 text-xs text-muted">{figure.comparison}</p>
+          <p className="text-large text-ink tabular-nums">{fmtCount(figure.value)}</p>
+          <p className="mt-2 text-sm text-muted">{figure.comparison}</p>
           {error ? (
             <Notice tone="error" announce={announce} className="mt-2">
               Not updated: {error}
@@ -311,7 +310,7 @@ function StatCard({
         </div>
       ) : error ? (
         <div className="min-w-0">
-          <p className="font-display text-3xl font-semibold tracking-tight text-faint">{EMPTY}</p>
+          <p className="text-large text-faint">{EMPTY}</p>
           <Notice tone="error" announce={announce} className="mt-2">
             {error}
           </Notice>
@@ -319,7 +318,7 @@ function StatCard({
       ) : (
         <div>
           <span className="sr-only">Loading</span>
-          <Skeleton className="h-9 w-20" />
+          <Skeleton className="h-[clamp(2rem,1.1rem+4.2vw,5rem)] w-24" />
           <Skeleton shape="text" className="mt-2 w-36 max-w-full" />
         </div>
       )}
@@ -349,33 +348,36 @@ function HomePanel({
   children: ReactNode
 }) {
   return (
-    <section aria-labelledby={id} className={cx(cardClass, 'flex min-w-0 flex-col p-4 sm:p-5', className)}>
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+    <section aria-labelledby={id} className={cx(cardClass, 'flex min-w-0 flex-col p-4 sm:p-6', className)}>
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
-          <h2 id={id} className="font-display text-lg font-semibold tracking-tight text-ink">
+          <h2 id={id} className={panelTitleClass}>
             {title}
           </h2>
-          <p className="text-sm text-muted">{subtitle}</p>
+          <p className="mt-2 text-body text-muted">{subtitle}</p>
         </div>
         {action}
       </div>
       {children}
-      {footer ? <p className="mt-auto pt-5 text-xs text-faint">{footer}</p> : null}
+      {footer ? <p className="mt-auto pt-6 text-sm text-muted">{footer}</p> : null}
     </section>
   )
 }
 
 function PanelLink({ href, children }: { href: string; children: string }) {
   return (
-    <a href={href} className="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand-ink hover:underline pointer-coarse:min-h-11">
+    <a
+      href={href}
+      className="group/link inline-flex min-h-11 items-center gap-2 text-body font-medium text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2"
+    >
       {children}
-      <ArrowRightIcon size={16} />
+      <Arrow className="group-hover/link:-rotate-45" />
     </a>
   )
 }
 
 function Empty({ children }: { children: ReactNode }) {
-  return <div className="rounded-xl bg-surface-2 px-4 py-6 text-center text-sm text-muted">{children}</div>
+  return <div className="rounded-xl border border-line bg-surface-2 px-4 py-6 text-center text-body text-muted">{children}</div>
 }
 
 // ---------------------------------------------------------------------------
@@ -399,21 +401,21 @@ const DOT: Record<StatusTone, string> = {
 
 function RecentList({ rows, now }: { rows: readonly ActivityRow[]; now: number }) {
   return (
-    <ul className="-mx-2 space-y-0.5">
+    <ul className="border-t border-line">
       {rows.map((row) => {
         const when = row.at !== null ? relativeTime(row.at, now) : null
         return (
-          <li key={row.id}>
-            <a href={row.href} className="flex min-h-11 items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-surface-2">
+          <li key={row.id} className="border-b border-line">
+            <a href={row.href} className={cx(rowLinkClass, 'flex min-h-12 items-center gap-3')}>
               <span aria-hidden="true" className={cx('size-2.5 shrink-0 rounded-full', DOT[row.tone])} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-ink">{row.title}</span>
-                <span className="block text-xs text-muted">
+                <span className="block truncate text-body font-medium text-ink">{row.title}</span>
+                <span className="block text-sm text-muted">
                   {row.statusLabel}
                   {when ? <span className="sm:hidden"> · {when}</span> : null}
                 </span>
               </span>
-              {when ? <span className="hidden shrink-0 text-xs text-faint tabular-nums sm:block">{when}</span> : null}
+              {when ? <span className="hidden shrink-0 text-sm text-muted tabular-nums sm:block">{when}</span> : null}
             </a>
           </li>
         )
@@ -439,7 +441,7 @@ function RecentSkeleton() {
     <div>
       <span className="sr-only">Loading jobs</span>
       {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="flex items-center gap-3 py-2.5">
+        <div key={i} className="flex items-center gap-3 border-b border-line py-3">
           <Skeleton shape="circle" className="size-2.5 shrink-0" />
           <div className="min-w-0 flex-1 space-y-1.5">
             <Skeleton shape="text" className="w-2/3" />
@@ -455,8 +457,11 @@ function RecentSkeleton() {
 // Quick stats
 // ---------------------------------------------------------------------------
 
-/** A row of Quick stats or Top lessons, the whole row one link (at least 44 px tall to tap). */
-const rowLinkClass = 'block rounded-xl px-2 py-2 transition-colors hover:bg-surface-2'
+/**
+ * A row of Recent activity, Quick stats or Top lessons, the whole row one link (at least 44 px tall
+ * to tap): rows divided by 1 px lines, a tint under the pointer, the focus outline just inside.
+ */
+const rowLinkClass = '-mx-2 block px-2 py-3 transition-colors hover:bg-surface-2 focus-visible:-outline-offset-2'
 
 /**
  * A thin bar for a share, 0 to 1 (null: an empty track). Drawn only: the row's text says the same,
@@ -464,7 +469,7 @@ const rowLinkClass = 'block rounded-xl px-2 py-2 transition-colors hover:bg-surf
  */
 function MeterBar({ value, className }: { value: number | null; className?: string }) {
   return (
-    <span aria-hidden="true" className={cx('block h-1.5 overflow-hidden rounded-full bg-surface-2', className)}>
+    <span aria-hidden="true" className={cx('block h-1.5 overflow-hidden rounded-full bg-surface-2 ring-1 ring-line ring-inset', className)}>
       {value === null ? null : (
         <span className="block h-full rounded-full bg-brand-600 dark:bg-brand-400" style={{ width: `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%` }} />
       )}
@@ -475,22 +480,22 @@ function MeterBar({ value, className }: { value: number | null; className?: stri
 function QuickStatRow({ stat, href }: { stat: QuickStat; href: string }) {
   return (
     <a href={href} className={rowLinkClass}>
-      <span className="flex items-baseline justify-between gap-3 text-sm">
+      <span className="flex items-baseline justify-between gap-3 text-body">
         <span className="min-w-0 font-medium text-ink">{stat.label}</span>
-        <span className="shrink-0 font-semibold text-ink tabular-nums">{fmtPct(stat.rate)}</span>
+        <span className="shrink-0 font-medium text-ink tabular-nums">{fmtPct(stat.rate)}</span>
       </span>
       <MeterBar value={stat.rate} className="mt-2" />
-      <span className="mt-1.5 block text-xs text-muted tabular-nums">{stat.rate === null ? 'Nothing started yet' : `of ${fmtCount(stat.started)} started`}</span>
+      <span className="mt-1.5 block text-sm text-muted tabular-nums">{stat.rate === null ? 'Nothing started yet' : `of ${fmtCount(stat.started)} started`}</span>
     </a>
   )
 }
 
 function QuickSkeleton() {
   return (
-    <div className="space-y-5">
+    <div>
       <span className="sr-only">Loading the figures</span>
       {[0, 1, 2].map((i) => (
-        <div key={i} className="space-y-2">
+        <div key={i} className="space-y-2 border-b border-line py-3">
           <Skeleton shape="text" className="w-1/2" />
           {/* a pill the size of the bar */}
           <Skeleton shape="circle" className="h-1.5 w-full" />
@@ -508,27 +513,27 @@ function QuickSkeleton() {
 /** The lessons, each row a link to its lesson page for the same days (a lesson this build doesn't know has none). */
 function TopList({ lessons, today }: { lessons: readonly TopLesson[]; today: string }) {
   return (
-    <ol className="-mx-2 space-y-0.5">
+    <ol className="border-t border-line">
       {lessons.map((l) => {
         const row = (
           <>
-            <span className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="flex items-baseline justify-between gap-3 text-body">
               <span className="min-w-0 truncate font-medium text-ink">{l.name}</span>
-              <span className="shrink-0 text-muted tabular-nums">
-                <span className="font-semibold text-ink">{fmtCount(l.opens)}</span> {l.opens === 1 ? 'open' : 'opens'}
+              <span className="shrink-0 text-sm text-muted tabular-nums">
+                <span className="text-body font-medium text-ink">{fmtCount(l.opens)}</span> {l.opens === 1 ? 'open' : 'opens'}
               </span>
             </span>
-            <MeterBar value={l.ofTop} className="mt-1.5" />
+            <MeterBar value={l.ofTop} className="mt-2" />
           </>
         )
         return (
-          <li key={l.id}>
+          <li key={l.id} className="border-b border-line">
             {l.slug ? (
               <a href={weekHref(today, 'lesson', l.slug)} className={rowLinkClass}>
                 {row}
               </a>
             ) : (
-              <div className="px-2 py-2">{row}</div>
+              <div className="py-3">{row}</div>
             )}
           </li>
         )
@@ -539,10 +544,10 @@ function TopList({ lessons, today }: { lessons: readonly TopLesson[]; today: str
 
 function TopSkeleton() {
   return (
-    <div className="space-y-4">
+    <div>
       <span className="sr-only">Loading the lessons</span>
       {[0, 1, 2, 3, 4].map((i) => (
-        <div key={i} className="space-y-2">
+        <div key={i} className="space-y-2 border-b border-line py-3">
           <Skeleton shape="text" className="w-2/5" />
           <Skeleton shape="circle" className="h-1.5 w-full" />
         </div>

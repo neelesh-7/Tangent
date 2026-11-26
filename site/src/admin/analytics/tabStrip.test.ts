@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import pageSource from './AnalyticsPage.tsx?raw'
 import { TAB_MARGIN, revealScrollLeft, type StripBox, type TabBox } from './tabStrip'
 
 /** The strip measured in a browser at 320 px: 240 px wide from x = 72, about 458 px of tabs. */
@@ -53,5 +54,16 @@ describe('revealScrollLeft', () => {
     // already at the end (fractional scrollLeft from a zoomed page): no further move
     const atEnd = { ...PHONE, scrollLeft: 217.6 }
     expect(revealScrollLeft(atEnd, { left: 454 - 217.6, width: 44 })).toBeNull()
+  })
+})
+
+describe('the strip', () => {
+  it('wraps instead of scrolling below lg, where a tablet column is about as wide as the six tabs', () => {
+    // measured at 768 px beside the expanded sidebar: 464 px of column, 472 px of tabs at gap-6, so a
+    // strip that scrolled there cut Overview or Site with nothing to say so (no-scrollbar)
+    const nav = /<nav\s[^>]*className="([^"]*)"/.exec(pageSource)?.[1].split(' ') ?? []
+    expect(nav).toContain('no-scrollbar')
+    expect(nav).toEqual(expect.arrayContaining(['max-lg:flex-wrap', 'max-lg:overflow-visible']))
+    expect(nav.filter((c) => c.startsWith('max-sm:') || c.startsWith('max-md:'))).toEqual([])
   })
 })

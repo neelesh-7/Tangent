@@ -11,11 +11,12 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { buttonClass, cx, inputClass } from '../components/progress/styles'
 import { Badge } from '../components/ui/Badge'
+import { buttonClasses } from '../components/ui/buttonClasses'
 import { Spinner } from '../components/ui/Icon'
 import { ApiError } from '../lib/api'
 import { MEDIA_CROSS_ORIGIN, adminApi, errorText, jobMediaUrl } from './adminApi'
 import { parseTime } from './edit'
-import { ErrorList, Notice } from './parts'
+import { ErrorList, Notice, summaryClass } from './parts'
 import {
   CALLOUT_KIND_WORDS,
   CALLOUT_MAX_SEC,
@@ -49,7 +50,8 @@ import type { JobReplace, LessonCallout, ReplaceExtras, RetimeJson } from './rep
 import { TranscriptPanel } from './TranscriptPanel'
 import type { Job } from './types'
 
-const small = cx(inputClass, 'min-h-10 px-2.5 text-sm')
+// the kit's field (44 px tall, the white focus outline), a little tighter inside
+const small = cx(inputClass, 'px-2.5 text-sm')
 const round1 = (t: number) => Math.round(t * 10) / 10
 /** Labels come from the lesson's markdown: drop the $ around math so they read as text. */
 const plain = (s: string) => s.replace(/\$/g, '')
@@ -229,18 +231,18 @@ export function RetimePanel({
   return (
     <div className="space-y-4">
       <Notice>
-        This job replaces the video of <span className="font-semibold">{job.title || replaces.lessonId}</span>. Below is everything on the site that points
+        This job replaces the video of <span className="font-medium">{job.title || replaces.lessonId}</span>. Below is everything on the site that points
         into the video, with its time in the video on the site now. Give each one its time in the new video, or mark it not in the new video, then save and
         approve. Unlisted moments follow the chapters.
       </Notice>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-        <p className="font-semibold text-ink">
+        <p className="font-medium text-ink">
           {retime ? `Matched ${Math.round(retime.coverage * 100)}%. ` : ''}
           {needs === 0 ? 'Nothing needs you.' : `${needs} ${needs === 1 ? 'moment needs' : 'moments need'} you.`}
           {readyCount > 0 ? <span className="font-normal text-muted"> {readyCount} confident suggestions to accept.</span> : null}
         </p>
-        <label className="inline-flex items-center gap-2 text-sm text-muted">
+        <label className="inline-flex min-h-11 items-center gap-2 text-sm text-ink">
           <input type="checkbox" className="size-4 shrink-0 accent-brand-600 dark:accent-brand-400" checked={onlyNeeds} onChange={(e) => toggleNeeds(e.target.checked)} />
           Needs a look
         </label>
@@ -282,7 +284,7 @@ export function RetimePanel({
                 <RowBox key={i} state={c.gone ? 'gone' : state}>
                   <div className="flex flex-wrap items-center gap-2">
                     {base.chaptersLocked ? (
-                      <span className="font-semibold text-ink">{c.title}</span>
+                      <span className="font-medium text-ink">{c.title}</span>
                     ) : (
                       <input
                         aria-label={`Chapter ${i + 1} title`}
@@ -294,7 +296,7 @@ export function RetimePanel({
                       />
                     )}
                     {!base.chaptersLocked && editable ? (
-                      <button type="button" className="text-xs font-semibold text-danger hover:underline" onClick={() => setChapter(i, { gone: !c.gone })}>
+                      <button type="button" className={buttonClass('danger-outline', 'sm')} onClick={() => setChapter(i, { gone: !c.gone })}>
                         {c.gone ? 'Keep it' : 'Remove'}
                       </button>
                     ) : null}
@@ -452,7 +454,7 @@ export function RetimePanel({
               <div className="space-y-2">
                 <div className="flex flex-wrap items-end gap-2">
                   <div>
-                    <label htmlFor={`${id}-poster`} className="mb-1 block text-xs font-semibold text-muted">
+                    <label htmlFor={`${id}-poster`} className="mb-1.5 block text-sm font-medium text-ink">
                       Frame of the new video
                     </label>
                     <input
@@ -494,7 +496,7 @@ export function RetimePanel({
               <button type="button" className={buttonClass('primary', 'sm')} disabled={busy || (!dirty && saved !== null)} onClick={() => void save()}>
                 {busy ? 'Saving…' : 'Save the new times'}
               </button>
-              {dirty ? <span className="text-xs text-warning">{saved ? 'Unsaved changes' : 'Not saved yet'}</span> : null}
+              {dirty ? <span className="text-sm text-warning">{saved ? 'Unsaved changes' : 'Not saved yet'}</span> : null}
             </div>
           ) : null}
         </fieldset>
@@ -502,20 +504,20 @@ export function RetimePanel({
         {/* top-24: below the dashboard's sticky header */}
         <div className="space-y-4 lg:sticky lg:top-24 lg:self-start">
           <div className="space-y-1.5">
-            <h3 className="text-sm font-semibold text-ink">On the site now</h3>
+            <h3 className="text-body font-medium text-ink">On the site now</h3>
             {liveSrc ? (
-              <video ref={liveRef} className="aspect-video w-full rounded-xl bg-black" controls preload="metadata" playsInline src={liveSrc} />
+              <video ref={liveRef} className="aspect-video w-full rounded-card bg-black" controls preload="metadata" playsInline src={liveSrc} />
             ) : (
               <p className="text-sm text-muted">No live video address.</p>
             )}
             <p className="text-xs text-muted">{clockText(base.live.durationSec)} long. The "old" times play here.</p>
           </div>
           <div className="space-y-1.5">
-            <h3 className="text-sm font-semibold text-ink">New video</h3>
+            <h3 className="text-body font-medium text-ink">New video</h3>
             {hasPreview ? (
               <video
                 ref={newRef}
-                className="aspect-video w-full rounded-xl bg-black"
+                className="aspect-video w-full rounded-card bg-black"
                 controls
                 preload="metadata"
                 playsInline
@@ -527,7 +529,7 @@ export function RetimePanel({
                 {job.outputs.includes('captions.vtt') ? <track kind="captions" src={jobMediaUrl(job.id, 'captions')} srcLang="en" label="English" /> : null}
               </video>
             ) : (
-              <p className="rounded-xl bg-surface-2 p-4 text-sm text-muted">No preview yet. The worker uploads it when processing finishes.</p>
+              <p className="rounded-card border border-line bg-surface-2 p-4 text-sm text-muted">No preview yet. The worker uploads it when processing finishes.</p>
             )}
             <p className="text-xs text-muted">
               {newDurationSec !== null ? `${clockText(newDurationSec)} long. ` : ''}"Use preview time" copies where this video is paused.
@@ -535,7 +537,7 @@ export function RetimePanel({
           </div>
           {job.outputs.includes('captions.vtt') && hasPreview ? (
             <details>
-              <summary className="cursor-pointer text-sm font-semibold text-muted">Transcript of the new video</summary>
+              <summary className={summaryClass}>Transcript of the new video</summary>
               <div className="mt-2">
                 <TranscriptPanel jobId={job.id} videoRef={newRef} seek={(t) => seek(newRef, t)} />
               </div>
@@ -550,7 +552,7 @@ export function RetimePanel({
 function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
     <section className="space-y-2">
-      <h3 className="text-sm font-semibold text-ink">{title}</h3>
+      <h3 className="text-body font-medium text-ink">{title}</h3>
       {note ? <p className="text-xs text-muted">{note}</p> : null}
       <div className="space-y-2">{children}</div>
     </section>
@@ -559,16 +561,16 @@ function Section({ title, note, children }: { title: string; note?: string; chil
 
 const STATE_STYLE: Record<RowState | 'gone', { border: string; badge: ReactNode }> = {
   done: { border: 'border-line', badge: <Badge tone="success" size="sm">Set</Badge> },
-  ready: { border: 'border-brand-100', badge: <Badge tone="brand" size="sm">Suggested</Badge> },
-  needs: { border: 'border-warning/50', badge: <Badge tone="warning" size="sm">Needs you</Badge> },
-  error: { border: 'border-danger/50', badge: <Badge tone="danger" size="sm">Check the time</Badge> },
+  ready: { border: 'border-brand-200', badge: <Badge tone="brand" size="sm">Suggested</Badge> },
+  needs: { border: 'border-warning-mark/60', badge: <Badge tone="warning" size="sm">Needs you</Badge> },
+  error: { border: 'border-danger-mark/60', badge: <Badge tone="danger" size="sm">Check the time</Badge> },
   gone: { border: 'border-line border-dashed', badge: <Badge tone="outline" size="sm">Not in the new video</Badge> },
 }
 
 function RowBox({ state, children }: { state: RowState | 'gone'; children: ReactNode }) {
   const s = STATE_STYLE[state]
   return (
-    <div className={cx('relative space-y-2 rounded-xl border p-2.5', s.border)}>
+    <div className={cx('relative space-y-2 rounded-xl border bg-surface-2 p-3', s.border)}>
       {/* below sm the badge sits on its own line above the content, so a narrow row keeps its whole
           width; from sm it sits in the corner, beside a gutter wider than it ("Not in the new video"
           is wider than the others, so that state gets a wider gutter). sm:block makes the wrapper a
@@ -581,7 +583,7 @@ function RowBox({ state, children }: { state: RowState | 'gone'; children: React
 
 function PlayButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" className={buttonClass('ghost', 'sm', 'px-2 text-xs')} onClick={onClick} aria-label={label} title={label}>
+    <button type="button" className={buttonClasses({ variant: 'ghost', size: 'icon-sm' })} onClick={onClick} aria-label={label} title={label}>
       ▶
     </button>
   )
@@ -624,7 +626,7 @@ function TimeLine({
   return (
     <div className="flex flex-wrap items-end gap-x-4 gap-y-2 text-sm">
       <div>
-        <span className="mb-1 block text-xs font-semibold text-muted">Old</span>
+        <span className="mb-1.5 block text-sm font-medium text-ink">Old</span>
         {row ? (
           <span className="inline-flex items-center gap-1 font-mono">
             {clockText(row.live)}
@@ -635,7 +637,7 @@ function TimeLine({
         )}
       </div>
       <div>
-        <span className="mb-1 block text-xs font-semibold text-muted">Suggested</span>
+        <span className="mb-1.5 block text-sm font-medium text-ink">Suggested</span>
         {p && p.proposed !== null ? (
           <span className="inline-flex flex-wrap items-center gap-1.5">
             <span className="font-mono">{clockText(p.proposed)}</span>
@@ -643,7 +645,11 @@ function TimeLine({
               {CONFIDENCE_WORDS[p.confidence].text}
             </Badge>
             {editable ? (
-              <button type="button" className="text-xs font-semibold text-brand-ink hover:underline" onClick={() => onValue(clockText(p.proposed ?? 0))}>
+              <button
+                type="button"
+                className="inline-flex min-h-11 min-w-11 items-center text-sm font-medium text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2"
+                onClick={() => onValue(clockText(p.proposed ?? 0))}
+              >
                 Use suggestion
               </button>
             ) : null}
@@ -655,7 +661,11 @@ function TimeLine({
               from the chapters
             </Badge>
             {editable ? (
-              <button type="button" className="text-xs font-semibold text-brand-ink hover:underline" onClick={() => onValue(clockText(follow))}>
+              <button
+                type="button"
+                className="inline-flex min-h-11 min-w-11 items-center text-sm font-medium text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2"
+                onClick={() => onValue(clockText(follow))}
+              >
                 Use it
               </button>
             ) : null}
@@ -665,7 +675,7 @@ function TimeLine({
         )}
       </div>
       <div>
-        <label htmlFor={id} className="mb-1 block text-xs font-semibold text-muted">
+        <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-ink">
           {label}
         </label>
         {/* below sm only: on a narrow row the buttons go under the field instead of past the row;
@@ -683,7 +693,7 @@ function TimeLine({
           {editable ? (
             <button
               type="button"
-              className={buttonClass('ghost', 'sm', 'px-2 text-xs')}
+              className={buttonClass('ghost', 'sm')}
               title="Copy where the new video is paused"
               onClick={() => {
                 const now = previewTime()
@@ -698,7 +708,7 @@ function TimeLine({
       </div>
       {p && p.confidence !== 'high' && (p.oldText || p.newText) ? (
         <details className="w-full text-xs text-muted">
-          <summary className="cursor-pointer font-semibold">What was compared</summary>
+          <summary className={summaryClass}>What was compared</summary>
           <p className="mt-1">
             Old words: <q>{p.oldText || '(none)'}</q>
           </p>
@@ -713,7 +723,7 @@ function TimeLine({
 
 function GoneBox({ id, checked, onChange }: { id: string; checked: boolean; onChange: (gone: boolean) => void }) {
   return (
-    <label htmlFor={id} className="inline-flex items-center gap-2 text-xs text-muted">
+    <label htmlFor={id} className="inline-flex min-h-11 items-center gap-2 text-sm text-ink">
       <input id={id} type="checkbox" className="size-4 shrink-0 accent-brand-600 dark:accent-brand-400" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       Not in the new video
     </label>
@@ -765,7 +775,7 @@ function CalloutBox({
       <div className="flex flex-wrap items-end gap-2">
         {/* below sm the kind takes the whole line, so the select isn't squeezed to its text */}
         <div className="max-sm:w-full">
-          <label htmlFor={`${id}-kind`} className="mb-1 block text-xs font-semibold text-muted">
+          <label htmlFor={`${id}-kind`} className="mb-1.5 block text-sm font-medium text-ink">
             Callout {index + 1}
           </label>
           <select id={`${id}-kind`} className={small} value={c.kind} disabled={c.gone} onChange={(e) => onChange({ kind: e.target.value as LessonCallout['kind'] })}>
@@ -781,7 +791,7 @@ function CalloutBox({
             On the site now: {clockText(old.t)} to {clockText(old.until)}
           </span>
         ) : editable ? (
-          <button type="button" className="pb-2 text-xs font-semibold text-danger hover:underline" onClick={onRemove}>
+          <button type="button" className={buttonClass('danger-outline', 'sm')} onClick={onRemove}>
             Remove
           </button>
         ) : null}
@@ -791,7 +801,7 @@ function CalloutBox({
       ) : (
         <>
           <div>
-            <label htmlFor={`${id}-text`} className="mb-1 block text-xs font-semibold text-muted">
+            <label htmlFor={`${id}-text`} className="mb-1.5 block text-sm font-medium text-ink">
               Text (markdown with $latex$; a blank line starts the second paragraph)
             </label>
             <textarea
@@ -816,7 +826,7 @@ function CalloutBox({
           />
           <div className="flex flex-wrap items-end gap-2 text-sm">
             <div>
-              <label htmlFor={`${id}-until`} className="mb-1 block text-xs font-semibold text-muted">
+              <label htmlFor={`${id}-until`} className="mb-1.5 block text-sm font-medium text-ink">
                 Until
               </label>
               {/* wraps below sm only, like the time field above */}
@@ -833,7 +843,7 @@ function CalloutBox({
                 {editable ? (
                   <button
                     type="button"
-                    className={buttonClass('ghost', 'sm', 'px-2 text-xs')}
+                    className={buttonClass('ghost', 'sm')}
                     onClick={() => {
                       const now = previewTime()
                       if (now !== null) onChange({ until: clockText(now) })
@@ -848,7 +858,7 @@ function CalloutBox({
               <span
                 className={cx(
                   'pb-2 text-xs',
-                  length > maxSec || length <= 0 ? 'font-semibold text-danger' : length > CALLOUT_MAX_SEC ? 'font-semibold text-warning' : 'text-muted',
+                  length > maxSec || length <= 0 ? 'font-medium text-danger' : length > CALLOUT_MAX_SEC ? 'font-medium text-warning' : 'text-muted',
                 )}
               >
                 {length} s on screen
@@ -860,7 +870,7 @@ function CalloutBox({
               </span>
             ) : null}
           </div>
-          {problem && !(length !== null && length > maxSec) ? <p className="text-xs text-danger">This callout: {problem}.</p> : null}
+          {problem && !(length !== null && length > maxSec) ? <p className="text-sm text-danger">This callout: {problem}.</p> : null}
         </>
       )}
       {old ? <GoneBox id={`${id}-gone`} checked={c.gone} onChange={(gone) => onChange({ gone })} /> : null}

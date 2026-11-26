@@ -16,8 +16,8 @@ import { QuizTimer } from '../problem/QuizTimer'
 import { useCountdown } from '../problem/useCountdown'
 import { buildAttempt, isProblemAnswered, isProblemStarted, normaliseResponses, type Responses } from '../problem/responses'
 import { warmUp } from '../problem/warmUp'
+import { Container } from '../layout/Container'
 import { Button } from '../ui/Button'
-import { Card } from '../ui/Card'
 import { cx } from '../ui/cx'
 import { Dialog } from '../ui/Dialog'
 import { ChevronLeftIcon, ChevronRightIcon, FlagIcon } from '../ui/Icon'
@@ -174,9 +174,10 @@ export function TimedAssessment(props: TimedAssessmentProps) {
     })
   }
 
+  // each phase brings its own page column (Container), so the running test's status bar can span the screen
   if (state?.phase === 'results' && entries.length) {
     return (
-      <>
+      <Container>
         <h1 className="sr-only">
           {label} results: {title}
         </h1>
@@ -191,7 +192,7 @@ export function TimedAssessment(props: TimedAssessmentProps) {
           onRetake={() => toIntro()}
           back={back}
         />
-      </>
+      </Container>
     )
   }
 
@@ -213,7 +214,7 @@ export function TimedAssessment(props: TimedAssessmentProps) {
     )
   }
 
-  return <>{renderIntro({ draft, layout: draftLayout, minutes: limitFor(minutes, draft), marks: marksOf(draft), onStart: start, startError, notice })}</>
+  return <Container>{renderIntro({ draft, layout: draftLayout, minutes: limitFor(minutes, draft), marks: marksOf(draft), onStart: start, startError, notice })}</Container>
 }
 
 // ---------------------------------------------------------------------------
@@ -251,16 +252,38 @@ function ActiveRun({
   const keepWorkingRef = useRef<HTMLButtonElement>(null)
   const questionTopRef = useRef<HTMLDivElement>(null)
   const questionRef = useRef<HTMLDivElement>(null)
+  const runRef = useRef<HTMLDivElement>(null)
+  const statusRef = useRef<HTMLDivElement>(null)
   const n = entries.length
 
   // Start was pressed, perhaps far down the intro: the clock is running, so show question 1 at once
-  // (top of the page, timer bar in view) and put focus in it instead of on the vanished button.
+  // (top of the page, timer bar in view) and put focus in it instead of on the vanished button. When
+  // the navigator above it is long (the exam's on a phone), question 1 would start near the bottom of
+  // the screen or below it: then scroll to the question itself (its anchor's scroll margin keeps it
+  // under the status bar).
   useEffect(() => {
     if (!focusOnMount) return
     window.scrollTo({ top: 0, behavior: 'auto' })
+    const group = questionRef.current
+    const room = window.innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-pinned-h')) || 0) - 160
+    if (group && group.getBoundingClientRect().top > room) questionTopRef.current?.scrollIntoView({ block: 'start', behavior: 'auto' })
     // a math input may already have taken focus (desktop): leave it there
-    if (!questionRef.current?.contains(document.activeElement)) questionRef.current?.focus({ preventScroll: true })
+    if (!group?.contains(document.activeElement)) group?.focus({ preventScroll: true })
   }, [focusOnMount])
+
+  // The sticky status bar covers the page under the header, and the page's scroll padding counts the
+  // header only: give whatever takes focus in the run a scroll margin of the bar's height, so keyboard
+  // focus (and a math box scrolled into view) stops below the bar instead of under it.
+  useEffect(() => {
+    const bar = statusRef.current
+    const run = runRef.current
+    if (!bar || !run) return
+    const set = () => run.style.setProperty('--tg-status-h', `${bar.offsetHeight}px`)
+    set()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(set) : null
+    ro?.observe(bar)
+    return () => ro?.disconnect()
+  }, [])
   const current = state.current
   const entry = entries[current] as ProblemEntry
 
@@ -419,8 +442,8 @@ function ActiveRun({
           goTo(i)
         }}
         className={cx(
-          'grid size-11 place-items-center rounded-lg border text-sm font-bold',
-          tone === 'flag' ? 'border-accent-500 bg-accent-soft text-accent-ink' : 'border-line-strong text-ink hover:border-brand-400',
+          'grid size-11 place-items-center rounded-full border text-body font-medium tabular-nums transition-colors',
+          tone === 'flag' ? 'border-brand-600 bg-brand-600 text-on-brand hover:bg-brand-700' : 'border-field text-ink hover:bg-brand-50',
         )}
         aria-label={tone === 'flag' ? `Go to flagged question ${i + 1}` : `Go to question ${i + 1}`}
       >
@@ -429,109 +452,115 @@ function ActiveRun({
     ))
 
   return (
-    <>
+    // --tg-status-h: the status bar's height (set above), the scroll margin of whatever has focus
+    <div ref={runRef} className="[&_:focus]:scroll-mt-(--tg-status-h)">
       <h1 className="sr-only">
         {label}: {title}
       </h1>
 
-      {/* sticky status bar: what this is, timer, hand in */}
-      <div className="sticky top-(--app-header-h) z-20 -mx-4 mb-5 border-b border-line bg-canvas/90 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:px-6">
-        <div className="flex items-center gap-3">
+      {/* sticky status bar across the screen: what this is, the timer, hand in */}
+      <div ref={statusRef} className="sticky top-(--app-header-h) z-20 border-b border-line bg-canvas/95 backdrop-blur-md">
+        <Container className="flex min-h-16 items-center gap-3 py-2.5">
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold uppercase tracking-[0.08em] text-muted">{label}</p>
-            <p className="truncate text-sm font-semibold text-ink">{title}</p>
+            <p className="truncate text-sm text-muted">{label}</p>
+            <p className="truncate text-body font-medium text-ink">{title}</p>
           </div>
           <QuizTimer remainingSec={remaining} limitSec={state.timeLimitSec} />
-          <Button size="sm" variant="secondary" onClick={() => setConfirmOpen(true)} className="h-11">
+          <Button variant="secondary" onClick={() => setConfirmOpen(true)} className="shrink-0">
             Hand in
           </Button>
-        </div>
+        </Container>
       </div>
 
-      <div className="space-y-5">
-        <QuizNavigator count={n} current={current} answered={answered} partial={partly} flagged={state.flags} onSelect={goTo} sections={navSections} />
+      <Container className="pt-6 sm:pt-8">
+        <div className="max-w-[48rem] space-y-6">
+          <QuizNavigator count={n} current={current} answered={answered} partial={partly} flagged={state.flags} onSelect={goTo} sections={navSections} />
 
-        <div ref={questionTopRef} className="scroll-mt-[calc(var(--app-header-h,3.5rem)+5rem)]" />
-        {part && layout.parts.length > 0 ? (
-          <p className="text-sm font-bold uppercase tracking-[0.08em] text-brand-ink">
-            Part {part.number} · {part.title}
-            {firstInPart ? null : <span className="sr-only">, continued</span>}
-          </p>
-        ) : null}
-        {section ? (
-          <div className="flex items-end justify-between gap-3 border-b-2 border-ink/75 pb-2">
-            <h2 className="min-w-0 font-display text-lg font-bold leading-tight text-ink sm:text-xl">
-              <span className="mr-2 text-muted">Section {section.letter}</span>
-              <CategoryName category={section.category} />
-            </h2>
-            <p className="shrink-0 text-sm font-semibold tabular-nums text-muted">
-              {section.marks} mark{section.marks === 1 ? '' : 's'}
-              {firstInSection ? null : <span className="sr-only">, continued</span>}
-            </p>
+          <div ref={questionTopRef} className="scroll-mt-[calc(var(--app-header-h,3.5rem)+5rem)]" />
+          <div className="space-y-2">
+            {part && layout.parts.length > 0 ? (
+              <p className="text-body font-medium text-muted">
+                Part {part.number} · {part.title}
+                {firstInPart ? null : <span className="sr-only">, continued</span>}
+              </p>
+            ) : null}
+            {section ? (
+              <div className="flex items-end justify-between gap-3 border-b border-line pb-3">
+                <h2 className="min-w-0 text-medium text-ink">
+                  <span className="mr-2 text-muted">Section {section.letter}</span>
+                  <CategoryName category={section.category} />
+                </h2>
+                <p className="shrink-0 pb-[0.15em] text-body tabular-nums text-muted">
+                  {section.marks} mark{section.marks === 1 ? '' : 's'}
+                  {firstInSection ? null : <span className="sr-only">, continued</span>}
+                </p>
+              </div>
+            ) : null}
           </div>
-        ) : null}
-        <div ref={questionRef} tabIndex={-1} role="group" aria-label={`Question ${current + 1} of ${n}`} className="rounded-card outline-none">
-          <Card padding="none" key={current} className="animate-fade-in p-4 motion-reduce:animate-none sm:p-8">
-            <ProblemCard
-              problem={entry.problem}
-              responses={state.responses[current] ?? {}}
-              onResponseChange={setResponse}
-              onSubmit={() => (isLast ? setConfirmOpen(true) : goTo(current + 1))}
-              label={
-                <>
-                  Question {current + 1} of {n} <MarksTag possible={marks} className="ml-1 normal-case tracking-normal" />
-                </>
-              }
-              headerAside={
-                <button
-                  type="button"
-                  onClick={toggleFlag}
-                  aria-pressed={flagged}
-                  className={cx(
-                    'inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold transition-colors',
-                    flagged ? 'border-accent-500 bg-accent-soft text-accent-ink' : 'border-line bg-surface text-muted hover:text-ink',
-                  )}
-                >
-                  <FlagIcon size={16} />
-                  {flagged ? (
-                    'Flagged'
-                  ) : (
-                    <>
-                      Flag<span className="max-sm:hidden"> for review</span>
-                    </>
-                  )}
-                </button>
-              }
-              autoFocus
-            />
-          </Card>
+          {/* focus lands here when the question changes (no outline-none: a keyboard user sees where it went) */}
+          <div ref={questionRef} tabIndex={-1} role="group" aria-label={`Question ${current + 1} of ${n}`} className="rounded-card focus-visible:outline-offset-[10px]">
+            <div key={current} className="animate-fade-in motion-reduce:animate-none">
+              <ProblemCard
+                problem={entry.problem}
+                responses={state.responses[current] ?? {}}
+                onResponseChange={setResponse}
+                onSubmit={() => (isLast ? setConfirmOpen(true) : goTo(current + 1))}
+                label={
+                  <>
+                    Question {current + 1} of {n} <MarksTag possible={marks} className="ml-1" />
+                  </>
+                }
+                headerAside={
+                  <button
+                    type="button"
+                    onClick={toggleFlag}
+                    aria-pressed={flagged}
+                    className={cx(
+                      'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-body font-medium transition-colors',
+                      flagged ? 'border-brand-600 bg-brand-600 text-on-brand hover:bg-brand-700' : 'border-field text-ink hover:bg-brand-50',
+                    )}
+                  >
+                    <FlagIcon size={16} />
+                    {flagged ? (
+                      'Flagged'
+                    ) : (
+                      <>
+                        Flag<span className="max-sm:hidden"> for review</span>
+                      </>
+                    )}
+                  </button>
+                }
+                autoFocus
+              />
+            </div>
+          </div>
         </div>
-      </div>
 
-      <ActionBar className="sm:mt-5">
-        <Button
-          variant="secondary"
-          size="lg"
-          onClick={() => goTo(current - 1)}
-          disabled={current === 0}
-          leading={<ChevronLeftIcon size={18} />}
-          className="px-3 sm:px-4"
-        >
-          <span className="max-sm:sr-only">Previous</span>
-        </Button>
-        <span className="flex-1 text-center text-sm text-muted">
-          {n - unanswered} of {n} answered
-        </span>
-        {isLast ? (
-          <Button size="lg" onClick={() => setConfirmOpen(true)}>
-            Review &amp; hand in
+        <ActionBar className="sm:mt-8">
+          <Button
+            variant="secondary"
+            size="lg"
+            onClick={() => goTo(current - 1)}
+            disabled={current === 0}
+            leading={<ChevronLeftIcon size={18} />}
+            className="px-3 sm:px-5"
+          >
+            <span className="max-sm:sr-only">Previous</span>
           </Button>
-        ) : (
-          <Button size="lg" onClick={() => goTo(current + 1)} trailing={<ChevronRightIcon size={18} />}>
-            Next
-          </Button>
-        )}
-      </ActionBar>
+          <span className="flex-1 text-center text-body text-muted">
+            {n - unanswered} of {n} answered
+          </span>
+          {isLast ? (
+            <Button size="lg" onClick={() => setConfirmOpen(true)}>
+              Review &amp; hand in
+            </Button>
+          ) : (
+            <Button size="lg" onClick={() => goTo(current + 1)} trailing={<ChevronRightIcon size={18} />}>
+              Next
+            </Button>
+          )}
+        </ActionBar>
+      </Container>
 
       <Dialog
         open={confirmOpen && remaining > 0}
@@ -550,22 +579,22 @@ function ActiveRun({
       >
         <div className="space-y-4">
           {unanswered > 0 || flaggedCount > 0 ? (
-            <ul role="list" className="space-y-2 text-[0.98rem] text-ink">
+            <ul role="list" className="space-y-2 text-body text-ink">
               {blankIndices.length > 0 ? (
                 <li className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">Not answered:</span>
+                  <span className="font-medium">Not answered:</span>
                   {jumpList(blankIndices, 'plain')}
                 </li>
               ) : null}
               {partlyIndices.length > 0 ? (
                 <li className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">Parts left blank:</span>
+                  <span className="font-medium">Parts left blank:</span>
                   {jumpList(partlyIndices, 'plain')}
                 </li>
               ) : null}
               {flaggedCount > 0 ? (
                 <li className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">Flagged:</span>
+                  <span className="font-medium">Flagged:</span>
                   {jumpList(
                     state.flags.flatMap((f, i) => (f ? [i] : [])),
                     'flag',
@@ -574,9 +603,9 @@ function ActiveRun({
               ) : null}
             </ul>
           ) : null}
-          <p className="text-sm text-muted">After you hand it in you’ll see your marks and level, the right answers and a full solution for each question.</p>
+          <p className="text-body text-muted">After you hand it in you’ll see your marks and level, the right answers and a full solution for each question.</p>
         </div>
       </Dialog>
-    </>
+    </div>
   )
 }

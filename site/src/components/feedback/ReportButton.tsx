@@ -40,9 +40,11 @@ const linkClass =
   'inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-medium text-muted underline-offset-4 transition-colors ' +
   'hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500'
 
+// no focus:outline-none: in Tailwind v4 outline-2 draws in the --tw-outline-style that outline-none sets
+// to none, so the pair showed no focus outline at all
 const textareaClass =
   'block w-full resize-y rounded-xl border border-field bg-surface px-3.5 py-3 text-base leading-relaxed text-ink placeholder:text-faint ' +
-  'transition-colors focus:border-brand-500 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500'
+  'transition-colors focus:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500'
 
 const currentUsername = (): string | null => getAccountSnapshot().account?.username ?? null
 
@@ -200,7 +202,7 @@ function ReportButtonWithDialog({ context, variant = 'link', className }: { cont
                       className={cx(
                         'inline-flex min-h-11 cursor-pointer select-none items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition-colors',
                         'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-500',
-                        checked ? 'border-brand-500 bg-brand-50 text-brand-ink' : 'border-line-strong bg-surface text-ink hover:border-brand-400',
+                        checked ? 'border-brand-500 bg-brand-50 text-brand-ink' : 'border-field bg-surface text-ink hover:border-brand-500',
                       )}
                     >
                       <input

@@ -18,7 +18,7 @@ export function LessonsTab({ ctx }: { ctx: TabContext }) {
   const slugOf = (id: string) => o.lessons.get(id)?.slug
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {everyone ? (
         <Panel title="Lessons per day">
           <div className="grid gap-6 lg:grid-cols-2">
@@ -94,7 +94,8 @@ export function LessonsTab({ ctx }: { ctx: TabContext }) {
 
 function LessonLink({ l, to }: { l: LessonStats; to: string | undefined }) {
   return to ? (
-    <a href={to} className="font-medium text-ink hover:text-brand-ink hover:underline">
+    // inline-flex min-h-11 min-w-11: a 44 by 44 px target, however narrow the cell squeezes the name
+    <a href={to} className="inline-flex min-h-11 min-w-11 items-center font-medium text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2">
       {l.name}
     </a>
   ) : (
@@ -106,7 +107,7 @@ function LessonLink({ l, to }: { l: LessonStats; to: string | undefined }) {
 function RateCell({ rate }: { rate: number | null }) {
   return (
     <span className="inline-flex items-center justify-end gap-2">
-      <span className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-surface-2 sm:inline-block" aria-hidden="true">
+      <span className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-surface-2 ring-1 ring-line ring-inset sm:inline-block" aria-hidden="true">
         {rate !== null ? (
           <span className={cx('block h-full rounded-full bg-brand-600 dark:bg-brand-400')} style={{ width: `${Math.round(rate * 100)}%` }} />
         ) : null}
@@ -121,11 +122,11 @@ function UnitSteps({ unitId, ctx }: { unitId: string; ctx: TabContext }) {
   const values = UNIT_STEPS.map((_, i) => ctx.counts.get('unit.reach', unitId, i))
   if (values.every((v) => v === 0)) return null
   return (
-    <dl className="mb-4 grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl bg-surface-2 p-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
+    <dl className="mb-4 grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl border border-line bg-surface-2 p-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
       {UNIT_STEPS.map((label, i) => (
         <div key={label}>
-          <dt className="text-xs text-muted">{label}</dt>
-          <dd className="font-semibold tabular-nums text-ink">{fmtCount(values[i])}</dd>
+          <dt className="text-sm text-muted">{label}</dt>
+          <dd className="font-medium tabular-nums text-ink">{fmtCount(values[i])}</dd>
         </div>
       ))}
     </dl>

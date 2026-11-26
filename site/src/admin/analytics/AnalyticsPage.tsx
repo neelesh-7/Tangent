@@ -7,6 +7,7 @@
  * while a new range loads, the old figures stay on screen, dimmed. A 401 signs the page out.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { cx } from '../../components/ui/cx'
 import { Spinner } from '../../components/ui/Icon'
 import { prefersReducedMotion } from '../../components/ui/useMediaQuery'
 import { ApiError } from '../../lib/api'
@@ -68,9 +69,10 @@ function revealCurrentTab(nav: HTMLElement, smooth: boolean) {
 }
 
 /**
- * At phone width the tabs overflow their strip: keep the current one in view on arrival (direct
- * loads, links from the home page) and on every tab change. Arrival jumps straight there; a tab
- * change glides unless the user prefers reduced motion.
+ * If the tabs ever overflow their strip (below lg they wrap instead, so this finds nothing to do
+ * there), keep the current one in view on arrival (direct loads, links from the home page) and on
+ * every tab change. Arrival jumps straight there; a tab change glides unless the user prefers
+ * reduced motion.
  */
 function useCurrentTabInView(nav: RefObject<HTMLElement | null>, current: string) {
   const arrived = useRef(false)
@@ -86,7 +88,23 @@ function useCurrentTabInView(nav: RefObject<HTMLElement | null>, current: string
       void fonts.ready.then(() => {
         if (!gone.signal.aborted) revealCurrentTab(strip, false)
       })
-    return () => gone.abort()
+    // the strip can narrow after arrival (the page's scrollbar appears once the figures load, the
+    // window is resized): measure again whenever its width changes
+    // (the observer also reports the width it starts with: that one changes nothing, so a glide to the new tab runs on)
+    const seen = { width: strip.clientWidth }
+    const resized =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            if (strip.clientWidth === seen.width) return
+            seen.width = strip.clientWidth
+            revealCurrentTab(strip, false)
+          })
+    resized?.observe(strip)
+    return () => {
+      gone.abort()
+      resized?.disconnect()
+    }
   }, [nav, current])
 }
 
@@ -179,14 +197,25 @@ export function AnalyticsPage({ tab, id, query, onAuthLost }: AnalyticsPageProps
   const updated = builtAt !== null ? `Updated ${relativeTime(builtAt, Math.max(now, builtAt))}` : null
 
   return (
-    <div className="space-y-4">
-      {/* the shell's header holds the page's title ("Analytics") */}
+    <div className="space-y-6">
+      {/* the page's title ("Analytics") is the section's, above this */}
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <p className="max-w-3xl text-sm text-muted">{STANDING_NOTE}</p>
-        {loaded ? <p className="text-xs text-faint">{firstDay ? `Counting since ${fmtDay(firstDay, true)}` : 'Nothing counted yet'}</p> : null}
+        <p className="max-w-3xl text-body text-muted">{STANDING_NOTE}</p>
+        {loaded ? <p className="text-sm text-muted">{firstDay ? `Counting since ${fmtDay(firstDay, true)}` : 'Nothing counted yet'}</p> : null}
       </div>
 
-      <nav ref={navRef} aria-label="Analytics" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
+      {/* the kit's line tabs: the current one has a white underline (a shape, not only a colour, since
+          in grey the muted text is near white too) and aria-current. Every tab is at least 44 by 44 px
+          and the underline spans its whole width. Below lg the tabs wrap onto a second line, so all six
+          are always in view (a strip scrolled sideways can hide whole tabs, or cut one, with nothing to
+          say so: a tablet's column, beside the expanded sidebar, is about as wide as the six); from lg
+          the strip scrolls sideways if it ever runs out of room. The focus outline sits just inside
+          each tab, so the scroll box never clips it */}
+      <nav
+        ref={navRef}
+        aria-label="Analytics"
+        className="no-scrollbar flex gap-6 overflow-x-auto border-b border-line max-lg:flex-wrap max-lg:gap-x-5 max-lg:gap-y-0 max-lg:overflow-visible"
+      >
         {TABS.map((t) => {
           const active = view === t.id || (t.id === 'lessons' && view === 'lesson')
           return (
@@ -194,10 +223,10 @@ export function AnalyticsPage({ tab, id, query, onAuthLost }: AnalyticsPageProps
               key={t.id}
               href={routeHash({ view: 'analytics', tab: t.id, query: filtersQuery(filters, o) })}
               aria-current={active ? 'page' : undefined}
-              className={
-                'shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ' +
-                (active ? 'bg-ink text-canvas' : 'text-muted hover:bg-surface-2 hover:text-ink')
-              }
+              className={cx(
+                'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center px-0.5 text-body font-medium transition-colors focus-visible:-outline-offset-2',
+                active ? 'border-b-2 border-brand-600 text-ink' : 'border-b-2 border-transparent text-muted hover:border-line-strong hover:text-ink',
+              )}
             >
               {t.label}
             </a>

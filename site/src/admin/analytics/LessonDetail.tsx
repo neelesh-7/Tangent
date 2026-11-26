@@ -19,7 +19,7 @@ export function LessonDetail({ ctx, lessonKey }: { ctx: TabContext; lessonKey: s
       <Panel title="Lesson not found">
         <Notice tone="warning">
           This dashboard doesn't know that lesson. It may have been published after the dashboard was built.{' '}
-          <a href={href('lessons')} className="font-semibold underline">
+          <a href={href('lessons')} className="font-medium underline">
             See every lesson
           </a>
         </Notice>
@@ -43,13 +43,13 @@ function LessonView({ ctx: c, lessonId }: { ctx: TabContext; lessonId: string })
   const nobody = everyone ? 'Nobody started in these dates.' : 'No account has started yet.'
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <div>
-        <a href={href('lessons')} className="text-sm font-semibold text-brand-ink hover:underline">
+        <a href={href('lessons')} className="inline-flex min-h-11 items-center text-body font-medium text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2">
           ← Every lesson
         </a>
-        <h2 className="mt-1 font-display text-xl font-semibold text-ink">{l.name}</h2>
-        {unit ? <p className="text-sm text-muted">{unit}</p> : null}
+        <h2 className="mt-3 text-large text-ink [overflow-wrap:anywhere]">{l.name}</h2>
+        {unit ? <p className="mt-3 text-body text-muted">{unit}</p> : null}
         {everyone ? null : (
           <p className="mt-1 text-xs text-faint">
             Account holders: exact figures over everything they have done, not only the dates above. Admins are left out.
@@ -153,11 +153,11 @@ export function ScoreSpread({ scores }: { scores: Spread }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div>
-        <p className="mb-1 text-xs font-medium text-muted">Score (%)</p>
+        <p className="mb-1 text-sm font-medium text-muted">Score (%)</p>
         <Histogram bins={BANDS.map((_, i) => ({ label: BAND_LABELS[i], value: scores.bands[i] ?? null }))} height={90} empty="Nothing finished yet." />
       </div>
       <div>
-        <p className="mb-1 text-xs font-medium text-muted">Level</p>
+        <p className="mb-1 text-sm font-medium text-muted">Level</p>
         <Histogram
           bins={LEVEL_LABELS.map((label, i) => ({ label: label.replace('Level ', ''), value: scores.levels[i] ?? null }))}
           height={90}

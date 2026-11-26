@@ -52,7 +52,7 @@ export function SkillsTab({ ctx }: { ctx: TabContext }) {
   const mistakesF = mistakeRows(counts, report, 'accounts', { o, limit: 20, keep })
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <Panel title="Answers">
         <div className="grid gap-6 lg:grid-cols-2">
           <ChartBlock title="First tries per day" note="Every question answered for the first time, in any mode.">
@@ -172,7 +172,7 @@ function OtherModes({ ctx }: { ctx: TabContext }) {
       {rows.map((r) =>
         r.started > 0 || r.done > 0 ? (
           <div key={r.area} className="mt-6 border-t border-line pt-4">
-            <h3 className="text-sm font-semibold text-ink">{r.label}</h3>
+            <h3 className="text-body font-medium text-ink">{r.label}</h3>
             <div className="mt-3 grid gap-6 lg:grid-cols-2">
               <ChartBlock
                 title="Question by question"

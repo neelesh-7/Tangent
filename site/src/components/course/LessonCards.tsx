@@ -1,13 +1,14 @@
-import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { useRef, type ReactNode } from 'react'
 import type { Course, Lesson, Unit } from '../../content/types'
 import { getSkill } from '../../content'
+import { useStaggerIn } from '../../lib/motion'
 import type { LessonStatus } from '../../lib/progress/selectors'
 import type { MasteryLevel } from '../../lib/progress/types'
 import { MasterySquares } from '../progress/MasterySquares'
 import { Button } from '../ui/Button'
 import { cx } from '../ui/cx'
-import { ArrowLeftIcon, ArrowRightIcon, PencilIcon, StopwatchIcon, TargetIcon } from '../ui/Icon'
+import { ArrowRightIcon, PencilIcon, StopwatchIcon, TargetIcon } from '../ui/Icon'
+import { Row, RowArrow, RowList } from '../ui/Rows'
 import { partialCoverage, type BestUnitTest, type UnitTestInfo } from '../lesson/unitTest'
 import { lessonNumber, paths, questionCount } from './courseHelpers'
 
@@ -129,19 +130,17 @@ export function UnitTestCard({ unit, info, best }: { unit: Unit; info: UnitTestI
   )
 }
 
+/** Under the lesson video once a learner has mistakes here: a flat panel in the accent tint, like Up next. */
 export function ReviewCard({ lessonId, count }: { lessonId: string; count: number }) {
   return (
-    <section
-      aria-label="Review your mistakes"
-      className="relative overflow-hidden rounded-card border border-accent-400/50 bg-accent-soft p-5"
-    >
-      <div className="flex items-start gap-3.5">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-400 text-ink dark:text-canvas">
+    <section aria-label="Review your mistakes" className="relative overflow-hidden rounded-card border border-line bg-accent-soft p-3.5 sm:p-5">
+      <div className="flex items-start gap-3 sm:gap-4">
+        <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-400 text-ink sm:size-11 dark:text-canvas">
           <TargetIcon size={22} />
         </span>
         <div className="min-w-0">
-          <h2 className="font-sans text-lg font-bold tracking-normal text-ink">Review your mistakes from this lesson</h2>
-          <p className="mt-0.5 text-sm leading-relaxed text-ink/75">
+          <h2 className="font-sans font-medium leading-snug tracking-normal text-ink sm:text-lg">Review your mistakes from this lesson</h2>
+          <p className="mt-1 text-sm leading-relaxed text-ink/80">
             {count} {count === 1 ? 'question' : 'questions'} to learn from. We’ll build a fresh set aimed at exactly those mistakes.
           </p>
           <Button to={paths.review(lessonId)} size="sm" variant="accent" className="mt-3" trailing={<ArrowRightIcon size={16} />}>
@@ -183,54 +182,80 @@ export function SkillsCard({ lesson, levels }: { lesson: Lesson; levels: Mastery
   )
 }
 
-/** Previous / next ready lesson, with a "coming soon" teaser when the next lesson isn't out yet. */
+/** The arrow column of a pager row: back for the previous lesson, on for the next; it tilts on hover. */
+function PagerArrow({ back = false }: { back?: boolean }) {
+  return (
+    <span aria-hidden="true" className="grid min-h-11 place-items-center text-label text-ink">
+      <RowArrow className={back ? 'rotate-180 group-hover/row:rotate-[225deg]' : 'group-hover/row:-rotate-45'} />
+    </span>
+  )
+}
+
+/**
+ * Previous / next ready lesson as the site's rows (docs/REDESIGN.md section 3): the lesson number in
+ * the left column, the title (the whole row is its link), "Previous" or "Next" under it and an arrow;
+ * a "coming soon" teaser row when the next lesson isn't out yet. The rows rise in as they scroll into view.
+ */
 export function LessonPager({
   course,
   prev,
   next,
   upcoming,
+  className,
 }: {
   course: Course
   prev?: { unit: Unit; lesson: Lesson }
   next?: { unit: Unit; lesson: Lesson }
   upcoming?: { unit: Unit; lesson: Lesson }
+  className?: string
 }) {
+  const listRef = useRef<HTMLElement>(null)
+  useStaggerIn(listRef, { deps: [prev?.lesson.id, next?.lesson.id, upcoming?.lesson.id] })
   if (!prev && !next && !upcoming) return null
   return (
-    <nav aria-label="Lessons" className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
-      {prev ? (
-        <Link
-          to={paths.lesson(course, prev.unit, prev.lesson)}
-          className="group flex min-h-20 items-center gap-3 rounded-card border border-line bg-surface p-4 transition-colors hover:border-brand-400"
-        >
-          <ArrowLeftIcon size={20} className="text-muted transition-transform group-hover:-translate-x-0.5" />
-          <span className="min-w-0">
-            <span className="block text-xs font-semibold text-muted">Previous · {lessonNumber(prev.unit, prev.lesson)}</span>
-            <span className="block truncate font-semibold text-ink">{prev.lesson.title}</span>
-          </span>
-        </Link>
-      ) : (
-        <span className="hidden sm:block" />
-      )}
-      {next ? (
-        <Link
-          to={paths.lesson(course, next.unit, next.lesson)}
-          className="group flex min-h-20 items-center justify-end gap-3 rounded-card border border-line bg-surface p-4 text-right transition-colors hover:border-brand-400"
-        >
-          <span className="min-w-0">
-            <span className="block text-xs font-semibold text-muted">Next · {lessonNumber(next.unit, next.lesson)}</span>
-            <span className="block truncate font-semibold text-ink">{next.lesson.title}</span>
-          </span>
-          <ArrowRightIcon size={20} className="text-muted transition-transform group-hover:translate-x-0.5" />
-        </Link>
-      ) : upcoming ? (
-        <div className="flex min-h-20 items-center justify-end gap-3 rounded-card border border-dashed border-line-strong p-4 text-right">
-          <span className="min-w-0">
-            <span className="block text-xs font-semibold text-muted">Up next · coming soon</span>
-            <span className="block truncate font-semibold text-muted">{upcoming.lesson.title}</span>
-          </span>
-        </div>
-      ) : null}
+    <nav aria-label="Lessons" className={className}>
+      <RowList as="ul" ref={listRef}>
+        {prev ? (
+          <Row
+            label={lessonNumber(prev.unit, prev.lesson)}
+            title={
+              <>
+                <span className="sr-only">Previous lesson: </span>
+                {prev.lesson.title}
+              </>
+            }
+            titleAs="p"
+            to={paths.lesson(course, prev.unit, prev.lesson)}
+            stretch
+            meta={<span aria-hidden="true">Previous</span>}
+            aside={<PagerArrow back />}
+          />
+        ) : null}
+        {next ? (
+          <Row
+            label={lessonNumber(next.unit, next.lesson)}
+            title={
+              <>
+                <span className="sr-only">Next lesson: </span>
+                {next.lesson.title}
+              </>
+            }
+            titleAs="p"
+            to={paths.lesson(course, next.unit, next.lesson)}
+            stretch
+            meta={<span aria-hidden="true">Next</span>}
+            aside={<PagerArrow />}
+          />
+        ) : upcoming ? (
+          <Row
+            label={lessonNumber(upcoming.unit, upcoming.lesson)}
+            title={upcoming.lesson.title}
+            titleAs="p"
+            titleClassName="text-medium text-muted"
+            meta="Up next · coming soon"
+          />
+        ) : null}
+      </RowList>
     </nav>
   )
 }

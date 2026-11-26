@@ -2,7 +2,8 @@
  * Printable lesson notes and unit packages. They share the paper root
  * (.tg-worksheet / .tg-sheet, see ../problem/worksheet.css) with the worksheet:
  * paper on screen, plain black on white in print. The paper colours are pinned
- * there, so the site's grey and graphite themes never reach a sheet.
+ * there, so the site's grey and graphite themes never reach a sheet (only the
+ * frame around it, below).
  *
  * Filled-in content (blanks, example steps, answers) uses a dark red "pen"
  * colour, like a teacher's filled-in note; it stays legible in greyscale.
@@ -26,7 +27,56 @@
   border-top: 1px dashed var(--color-line);
 }
 
+/*
+ * The screen around a sheet (PaperSheet.tsx: PrintFrame): the toolbar and the "desk" the sheet lies
+ * on take the site's own page colours (the grey theme; useLightPaper keeps print pages in it), so the
+ * white sheet reads like a print preview. worksheet.css paints the page behind a sheet paper grey; on
+ * screen the frame's pages take the site canvas instead (two :has() for a selector that outranks it
+ * whatever order the stylesheets load in). In print the page is white (below).
+ */
+@media screen {
+  html:has(.tg-print-frame):has(.tg-worksheet),
+  html:has(.tg-print-frame):has(.tg-worksheet) body {
+    background: var(--color-canvas);
+  }
+}
+
 @media print {
+  /*
+   * The frame is the site's page on screen: on paper it is white and adds nothing around the sheet.
+   * The page under it is white too, as worksheet.css makes it under a sheet: a frame with only a
+   * message in it (the "couldn't find that lesson" and "coming soon" panels) has no .tg-worksheet,
+   * and the grey canvas would otherwise print around it with background graphics on.
+   * The frame's own content prints in the sheet's paper ink (worksheet.css, @media print: black,
+   * dimgray, gray, white tints), never the grey theme's white text, which would print light grey on
+   * white. The sheet pins its own copy of these, so it is unchanged.
+   */
+  html:has(.tg-print-frame),
+  html:has(.tg-print-frame) body {
+    background: white !important;
+  }
+
+  .tg-print-frame {
+    color-scheme: light;
+    --color-canvas: white;
+    --color-surface: white;
+    --color-surface-2: white;
+    --color-ink: black;
+    --color-muted: dimgray;
+    --color-faint: gray;
+    --color-line: silver;
+    --color-line-strong: gray;
+    --color-field: #858585;
+    --color-brand-50: white;
+    --color-brand-ink: black;
+    --color-brand-500: #141414;
+    --color-brand-600: #141414;
+    --color-brand-700: #333333;
+    --color-on-brand: #ffffff;
+    background: white !important;
+    color: black;
+  }
+
   /* lesson notes and unit packages: 18 mm margins (the worksheet keeps its own) */
   @page tg-notes {
     margin: 18mm;

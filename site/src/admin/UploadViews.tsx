@@ -9,7 +9,7 @@ import { ApiError } from '../lib/api'
 import { errorText } from './adminApi'
 import { currentUpload, useCurrentUpload } from './currentUpload'
 import { formatBytes, routeHash, type Route } from './jobs'
-import { Field, FileInput, Notice, Panel, ProgressBar } from './parts'
+import { Field, FileInput, Notice, Panel, ProgressBar, actionLinkClass } from './parts'
 import { DATE_MISMATCH_QUESTION, MAX_CHUNK_RETRIES, fileMatchesPending, pendingFileMatch, type PendingUpload } from './upload'
 import { isBusyPhase, type UploadSnapshot } from './uploadSession'
 
@@ -56,12 +56,12 @@ export function UploadProgressView({ snap }: { snap: UploadSnapshot }) {
 /** The upload is on the server and queued. */
 export function UploadedPanel({ jobId, title, replacement }: { jobId: string; title: string; replacement: boolean }) {
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
+    <div className="max-w-2xl space-y-4">
       <Panel title="Uploaded">
         <div className="space-y-4 text-sm">
           <Notice tone="success">
             {replacement ? 'The new video of ' : ''}
-            {title ? <span className="font-semibold">{title}</span> : 'The recording'} is on the server and queued for the pipeline.
+            {title ? <span className="font-medium">{title}</span> : 'The recording'} is on the server and queued for the pipeline.
           </Notice>
           <p className="text-muted">
             {replacement
@@ -128,13 +128,13 @@ export function PendingUploadPanel({ snap, pending, onAuthLost }: { snap: Upload
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
+    <div className="max-w-2xl space-y-4">
       <Panel title={busy ? 'Uploading' : 'Unfinished upload'}>
         <div className="space-y-4 text-sm">
           {/* a file name often has no spaces: let it break rather than run out of the panel */}
           <p className="[overflow-wrap:anywhere]">
             {replacement ? <span className="text-muted">New video of </span> : null}
-            <span className="font-semibold">{pending.title || (replacement ? 'the lesson' : 'New lesson')}</span>
+            <span className="font-medium">{pending.title || (replacement ? 'the lesson' : 'New lesson')}</span>
             <span className="text-muted">
               {' '}
               · {pending.filename} · {formatBytes(pending.size)} · {pending.chunks} chunks of {formatBytes(pending.chunkSize)}
@@ -157,7 +157,7 @@ export function PendingUploadPanel({ snap, pending, onAuthLost }: { snap: Upload
                   '. '
                 ) : (
                   <>
-                    <a href={jobHref} className="font-semibold text-brand-ink underline-offset-2 hover:underline">
+                    <a href={jobHref} className="font-medium text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2">
                       its job page
                     </a>{' '}
                     meanwhile.{' '}
@@ -198,7 +198,7 @@ export function PendingUploadPanel({ snap, pending, onAuthLost }: { snap: Upload
                     Forget it in this browser only
                   </button>
                 ) : null}
-                <a href={jobHref} className="text-sm font-semibold text-brand-ink underline-offset-2 hover:underline">
+                <a href={jobHref} className={cx('text-sm', actionLinkClass)}>
                   Open its job
                 </a>
               </div>
@@ -214,12 +214,12 @@ export function PendingUploadPanel({ snap, pending, onAuthLost }: { snap: Upload
 export function OtherUploadNotice({ title, pending }: { title: string; pending: PendingUpload }) {
   const replacement = pending.replaceLessonId !== undefined
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="max-w-2xl">
       <Panel title={title}>
         <div className="space-y-3 text-sm">
           <Notice>
             This tab already has an upload: {replacement ? 'the new video of ' : ''}
-            <span className="font-semibold">{pending.title || pending.filename}</span>. One upload runs at a time per tab, so finish or discard it first.
+            <span className="font-medium">{pending.title || pending.filename}</span>. One upload runs at a time per tab, so finish or discard it first.
           </Notice>
           <a href={uploadHome(pending.replaceLessonId)} className={buttonClass('primary')}>
             Go to that upload
@@ -251,9 +251,9 @@ export function UploadStrip({ route }: { route: Route }) {
       <Strip tone="success">
         <span className="min-w-0">
           Uploaded {phase.replaceLessonId ? 'the new video of ' : ''}
-          <span className="font-semibold">{phase.title || 'the recording'}</span>. It is queued for the pipeline.
+          <span className="font-medium">{phase.title || 'the recording'}</span>. It is queued for the pipeline.
         </span>
-        <a href={routeHash({ view: 'job', id: phase.jobId })} className="font-semibold text-brand-ink underline-offset-2 hover:underline">
+        <a href={routeHash({ view: 'job', id: phase.jobId })} className={actionLinkClass}>
           Open the job
         </a>
         <button type="button" className={buttonClass('ghost', 'sm')} onClick={() => currentUpload.dismissDone()}>
@@ -270,7 +270,7 @@ export function UploadStrip({ route }: { route: Route }) {
       <Strip tone="success">
         <span className="min-w-0">An upload that was being checked when the account signed out is now queued for the pipeline.</span>
         {route.view === 'jobs' ? null : (
-          <a href={routeHash({ view: 'jobs' })} className="font-semibold text-brand-ink underline-offset-2 hover:underline">
+          <a href={routeHash({ view: 'jobs' })} className={actionLinkClass}>
             Open Jobs
           </a>
         )}
@@ -293,7 +293,7 @@ export function UploadStrip({ route }: { route: Route }) {
       <Strip tone="brand">
         <span className="min-w-0">
           {phase.kind === 'finishing' ? `Checking the upload of ${what}` : `Uploading ${what}`}
-          <span className="font-semibold">{title}</span>
+          <span className="font-medium">{title}</span>
           {phase.kind === 'uploading' && pct !== null ? `: ${Math.floor(pct * 100)}%${eta ? ` · ${eta}` : ''}` : ''}
         </span>
         {pct !== null ? (
@@ -301,7 +301,7 @@ export function UploadStrip({ route }: { route: Route }) {
             <ProgressBar value={pct} label="Upload progress" thin />
           </span>
         ) : null}
-        <a href={home} className="font-semibold text-brand-ink underline-offset-2 hover:underline">
+        <a href={home} className={actionLinkClass}>
           Details
         </a>
       </Strip>
@@ -314,10 +314,10 @@ export function UploadStrip({ route }: { route: Route }) {
       <span className="min-w-0">
         {stopped ? 'Upload stopped: ' : 'Unfinished upload: '}
         {what}
-        <span className="font-semibold">{title}</span>
+        <span className="font-medium">{title}</span>
         {pct !== null ? ` (${Math.floor(pct * 100)}%)` : ''}
       </span>
-      <a href={home} className="font-semibold text-brand-ink underline-offset-2 hover:underline">
+      <a href={home} className={actionLinkClass}>
         {stopped ? 'See why' : 'Continue it'}
       </a>
     </Strip>
@@ -326,14 +326,14 @@ export function UploadStrip({ route }: { route: Route }) {
 
 function Strip({ tone, children }: { tone: 'brand' | 'success' | 'warning' | 'neutral'; children: ReactNode }) {
   const tones = {
-    brand: 'bg-brand-50',
-    success: 'bg-success-soft',
-    warning: 'bg-warning-soft',
-    neutral: 'bg-surface-2',
+    brand: 'border-line bg-brand-50',
+    success: 'border-success-mark/50 bg-success-soft',
+    warning: 'border-warning-mark/50 bg-warning-soft',
+    neutral: 'border-line bg-surface-2',
   } as const
   return (
-    <div className={cx('rounded-xl border border-line text-sm text-ink', tones[tone])}>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2">{children}</div>
+    <div className={cx('rounded-card border text-sm text-ink', tones[tone])}>
+      <div className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2.5">{children}</div>
     </div>
   )
 }

@@ -1,5 +1,6 @@
-// "My progress" dashboard (owned by WP4): Overview · Activity · Mistakes.
-import { useId, useMemo, useState, type ReactNode } from 'react'
+// "My progress" (docs/REDESIGN.md section 6): a huge title, the numbers as columns, then the
+// Overview, Activity and Mistakes tabs, each a list of imdday rows. No ring here: students read.
+import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FEATURES } from '../config'
 import { AccountDialog } from '../components/account/AccountDialog'
@@ -14,15 +15,20 @@ import { plural } from '../components/progress/format'
 import { AlertIcon, ArrowRightIcon, ChartIcon, CloudIcon, CogIcon, TargetIcon } from '../components/progress/icons'
 import { MistakesLog } from '../components/progress/MistakesLog'
 import { reviewHref } from '../components/progress/names'
+import { ActionRow, PageSection } from '../components/progress/PageSections'
+import { focusableTitle } from '../components/progress/pageStyles'
 import { ReviewDueCard } from '../components/progress/ReviewDue'
 import { PracticeHistory, TestsHistory } from '../components/progress/SessionHistory'
 import { StatCard } from '../components/progress/StatCard'
-import { buttonClass, cardClass, cx, sectionTitleClass, tintedCardClass } from '../components/progress/styles'
+import { buttonClass, cx } from '../components/progress/styles'
 import { useVisibleStreak } from '../components/progress/streak'
 import { StreakStat } from '../components/progress/WeeklyStreak'
 import { WeakSpots } from '../components/progress/WeakSpots'
+import { PageHeader } from '../components/ui/PageHeader'
+import { Row, RowList } from '../components/ui/Rows'
 import { Tabs } from '../components/ui/Tabs'
 import { courses, lessonPath } from '../content'
+import { useStaggerIn } from '../lib/motion'
 import { useAccount } from '../lib/progress/account'
 import { PREF_KEYS, readPref, writePref } from '../lib/progress/preferences'
 import {
@@ -40,6 +46,8 @@ import { isProgressPersistent, useProgress } from '../lib/progress/store'
 import type { ProgressState } from '../lib/progress/types'
 
 const PAGE_TITLE_ID = 'progress-title'
+/** Rows of one list: a 1 px line above, between and below them, never two lines together. */
+const ROWS = 'divide-y divide-line border-y border-line'
 
 type TabId = 'overview' | 'activity' | 'mistakes'
 const TAB_IDS: readonly TabId[] = ['overview', 'activity', 'mistakes']
@@ -54,50 +62,43 @@ export default function ProgressPage() {
   const state = useProgress()
   const { account } = useAccount()
   const [dialogOpen, setDialogOpen] = useState(false)
+  const active = hasActivity(state)
+  const accountStrip = account === null && FEATURES.accounts ? <SignedOutBanner onCreate={() => setDialogOpen(true)} /> : null
+  const emptyState = active ? null : <EmptyState state={state} />
 
   return (
-    <Container className="pt-8 pb-16 sm:pt-12">
-      <header className="flex flex-wrap items-start justify-between gap-4 motion-safe:animate-rise">
-        <div className="max-w-2xl">
-          <h1 id={PAGE_TITLE_ID} tabIndex={-1} className="text-4xl leading-[1.05] font-extrabold text-ink outline-none sm:text-5xl">
-            My progress
-          </h1>
-          <p className="mt-3 text-lg leading-relaxed text-muted">What you’ve watched, practised and tested, and what to work on next.</p>
-        </div>
-        <Link to="/settings" className={buttonClass('ghost', 'sm', 'min-h-11 text-muted')}>
-          <CogIcon size={18} />
-          Settings
-        </Link>
-      </header>
+    <Container size="wide" className="pb-[calc(3rem+4vw)]">
+      <PageHeader
+        title="My progress"
+        titleId={PAGE_TITLE_ID}
+        description="What you’ve watched, practised and tested, and what to work on next."
+        actions={
+          <Link to="/settings" className={buttonClass('ghost', 'md', '-ml-2.5')}>
+            <CogIcon size={18} />
+            Settings
+          </Link>
+        }
+      />
 
-      <div className="mt-6 space-y-3 empty:hidden">
+      <div className="mt-2 space-y-4 empty:hidden">
         {!isProgressPersistent() ? <StorageWarning signedIn={account !== null} /> : null}
-        {account === null && FEATURES.accounts ? <SignedOutBanner onCreate={() => setDialogOpen(true)} /> : null}
+        {/* the account strip and, for a new student, where to start: rows of one list, one line between them */}
+        {accountStrip ? (
+          <div className={ROWS}>
+            {accountStrip}
+            {emptyState}
+          </div>
+        ) : null}
       </div>
 
-      {hasActivity(state) ? <Dashboard state={state} /> : <EmptyState state={state} />}
+      {active ? <Dashboard state={state} /> : accountStrip ? null : <div className={cx(ROWS, 'mt-[calc(1.5rem+2vw)]')}>{emptyState}</div>}
 
-      {FEATURES.accounts ? <AccountDialog open={dialogOpen} onClose={() => setDialogOpen(false)} /> : null}
+      {/* signing up or in removes the banner whose button opened the dialog: focus goes to the title */}
+      {FEATURES.accounts ? (
+        <AccountDialog open={dialogOpen} onClose={() => setDialogOpen(false)} finalFocus={() => focusableTitle(PAGE_TITLE_ID)} />
+      ) : null}
       <Toaster />
     </Container>
-  )
-}
-
-function Section({ title, description, action, children }: { title: string; description?: ReactNode; action?: ReactNode; children: ReactNode }) {
-  const id = useId()
-  return (
-    <section aria-labelledby={id} className="mt-12">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h2 id={id} className={sectionTitleClass}>
-            {title}
-          </h2>
-          {description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}
-        </div>
-        {action}
-      </div>
-      {children}
-    </section>
   )
 }
 
@@ -109,7 +110,7 @@ function Dashboard({ state }: { state: ProgressState }) {
     <Tabs<TabId>
       label="Progress views"
       variant="underline"
-      className="mt-8"
+      className="mt-[calc(1.5rem+2vw)]"
       value={tab}
       onValueChange={(t) => {
         setTab(t)
@@ -148,73 +149,76 @@ function Overview({ state, openMistakes }: { state: ProgressState; openMistakes:
   }, [state])
   const streak = useVisibleStreak(state)
   const accuracy = t.questions > 0 ? Math.round((t.correct / t.questions) * 100) : null
+  // the numbers come in one after another (once, as they scroll in; at once with motion reduced)
+  const statsRef = useRef<HTMLDListElement>(null)
+  useStaggerIn(statsRef, { deps: [streak !== null] })
 
   return (
     <>
-      <dl className={cx('grid grid-cols-2 gap-3 sm:grid-cols-3', streak ? 'lg:grid-cols-5' : 'lg:grid-cols-4')}>
-        <StatCard label="Questions answered" value={t.questions.toLocaleString('en-CA')} />
-        <StatCard label="Accuracy" value={accuracy === null ? '–' : accuracy} unit={accuracy === null ? undefined : '%'} />
-        <StatCard label="Minutes watched" value={t.minutesWatched.toLocaleString('en-CA')} unit="min" />
-        <StatCard label="Minutes practising" value={t.minutesPracticed.toLocaleString('en-CA')} unit="min" />
+      {/* the numbers as imdday columns: a line above each, the label, the number */}
+      <dl ref={statsRef} className={cx('mt-4 grid grid-cols-2 gap-x-col-gap gap-y-8 sm:grid-cols-3', streak ? 'lg:grid-cols-5' : 'lg:grid-cols-4')}>
+        <StatCard variant="column" label="Questions answered" value={t.questions.toLocaleString('en-CA')} />
+        <StatCard variant="column" label="Accuracy" value={accuracy === null ? '–' : accuracy} unit={accuracy === null ? undefined : '%'} />
+        <StatCard variant="column" label="Minutes watched" value={t.minutesWatched.toLocaleString('en-CA')} unit="min" />
+        <StatCard variant="column" label="Minutes practising" value={t.minutesPracticed.toLocaleString('en-CA')} unit="min" />
         <StreakStat state={state} className="col-span-2 sm:col-span-1" />
       </dl>
 
-      <div className="mt-6 space-y-3 empty:hidden">
+      {/* what to do next: the spaced review and the mistakes to fix, as rows */}
+      <div className="mt-[calc(2rem+2vw)] divide-y divide-line border-y border-line empty:hidden">
         <ReviewDueCard state={state} />
         {openMistakes > 0 ? <MistakesCta count={openMistakes} /> : null}
       </div>
 
       {started.length > 0 ? (
-        <Section
+        <PageSection
           title="Course mastery"
           description="One square per skill. Practice can take a skill to Proficient; unit tests, the course exam and mastery challenges take it to Mastered."
         >
-          <div className="space-y-4">
+          <div className="space-y-[calc(2.5rem+3vw)]">
             {started.map((c) => (
               <CourseMasteryCard key={c.id} course={c} state={state} />
             ))}
           </div>
-        </Section>
+        </PageSection>
       ) : null}
 
-      <Section title="Your weak spots" description="Skills where recent answers keep going wrong, and the mistakes behind them.">
+      <PageSection title="Your weak spots" description="Skills where recent answers keep going wrong, and the mistakes behind them.">
         <WeakSpots state={state} weak={weak} />
-      </Section>
+      </PageSection>
 
-      <Section title="Tests & exams" description="Unit tests, the course exam and mastery challenges: marks, Ontario level, and which skills moved. Open one for the breakdown.">
+      <PageSection title="Tests & exams" description="Unit tests, the course exam and mastery challenges: marks, Ontario level, and which skills moved. Open one for the breakdown.">
         <TestsHistory sessions={tests} state={state} />
-      </Section>
+      </PageSection>
 
-      <Section title="Practice history">
+      <PageSection title="Practice history">
         <PracticeHistory sessions={practice} practiceSec={practiceSec} />
-      </Section>
+      </PageSection>
 
-      <Section title="Days active" description="Days you watched or practised, over the last 10 weeks.">
-        <div className={cx(cardClass, 'p-5 sm:p-6')}>
-          <ActivityCalendar activity={activity} />
-        </div>
-      </Section>
+      <PageSection title="Days active" description="Days you watched or practised, over the last 10 weeks.">
+        <ActivityCalendar activity={activity} />
+      </PageSection>
 
-      <Section title="Your data">
-        <Link
-          to="/settings"
-          className={cx(cardClass, 'flex min-h-16 items-center justify-between gap-3 px-5 py-4 transition-colors hover:border-brand-400 hover:bg-brand-50')}
-        >
-          <span className="min-w-0">
-            <span className="block font-semibold text-ink">Download, import or reset your progress</span>
-            <span className="mt-0.5 block text-sm text-muted">In Settings. Progress is saved in this browser automatically.</span>
-          </span>
-          <ArrowRightIcon className="shrink-0 text-brand-ink" />
-        </Link>
-      </Section>
+      <PageSection title="Your data">
+        <RowList as="ul">
+          <Row
+            title="Download, import or reset your progress"
+            titleAs="h3"
+            titleClassName="text-medium text-ink"
+            to="/settings"
+            stretch
+            meta="In Settings. Progress is saved in this browser automatically."
+          />
+        </RowList>
+      </PageSection>
     </>
   )
 }
 
 function ActivityPanel({ state }: { state: ProgressState }) {
   return (
-    <section aria-label="Activity log" className="mt-2">
-      <p className="mb-4 text-sm text-muted">Everything you finished, newest first. Open a test or practice set to see which skills moved.</p>
+    <section aria-label="Activity log" className="mt-4">
+      <p className="mb-6 max-w-[62ch] text-body text-muted">Everything you finished, newest first. Open a test or practice set to see which skills moved.</p>
       <ActivityLog state={state} />
     </section>
   )
@@ -222,8 +226,8 @@ function ActivityPanel({ state }: { state: ProgressState }) {
 
 function MistakesPanel({ state }: { state: ProgressState }) {
   return (
-    <section aria-label="Mistakes log" className="mt-2">
-      <p className="mb-4 text-sm text-muted">Every question you got wrong, with why and how to do it.</p>
+    <section aria-label="Mistakes log" className="mt-4">
+      <p className="mb-6 max-w-[62ch] text-body text-muted">Every question you got wrong, with why and how to do it.</p>
       <MistakesLog state={state} />
     </section>
   )
@@ -231,45 +235,45 @@ function MistakesPanel({ state }: { state: ProgressState }) {
 
 function MistakesCta({ count }: { count: number }) {
   return (
-    <div className={cx(tintedCardClass('brand'), 'flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:p-6')}>
-      <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-600 text-on-brand">
-        <TargetIcon size={24} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="font-display text-lg font-semibold text-ink">Practise my mistakes</p>
-        <p className="mt-0.5 text-sm text-muted">
-          {plural(count, 'mistake')} still to fix. You’ll get fresh questions aimed at exactly what went wrong.
-        </p>
-      </div>
-      <Link to={reviewHref()} className={buttonClass('primary', 'md', 'shrink-0')}>
-        Practise my mistakes
-        <ArrowRightIcon size={18} />
-      </Link>
-    </div>
+    <ActionRow
+      icon={<TargetIcon size={20} />}
+      title="Practise my mistakes"
+      action={
+        <Link to={reviewHref()} className={buttonClass('primary', 'md', 'shrink-0')}>
+          Practise my mistakes
+          <ArrowRightIcon size={18} />
+        </Link>
+      }
+    >
+      <p>{plural(count, 'mistake')} still to fix. You’ll get fresh questions aimed at exactly what went wrong.</p>
+    </ActionRow>
   )
 }
 
 function SignedOutBanner({ onCreate }: { onCreate: () => void }) {
   return (
-    <div className="flex flex-col gap-3 rounded-card border border-line bg-surface-2 p-4 sm:flex-row sm:items-center sm:gap-4">
-      <CloudIcon size={22} className="hidden text-muted sm:block" />
-      <p className="min-w-0 flex-1 text-sm text-ink">
-        <span className="font-semibold">Your progress is saved on this device.</span>{' '}
+    <ActionRow
+      icon={<CloudIcon size={20} />}
+      action={
+        <button type="button" onClick={onCreate} className={buttonClass('secondary', 'md', 'shrink-0')}>
+          Create a free account
+        </button>
+      }
+    >
+      <p className="text-ink">
+        <span className="font-medium">Your progress is saved on this device.</span>{' '}
         <span className="text-muted">Create a free account (no email) to keep it on every device.</span>
       </p>
-      <button type="button" onClick={onCreate} className={buttonClass('secondary', 'sm', 'shrink-0 self-start sm:self-auto')}>
-        Create a free account
-      </button>
-    </div>
+    </ActionRow>
   )
 }
 
 function StorageWarning({ signedIn }: { signedIn: boolean }) {
   return (
-    <div role="status" className="flex items-start gap-3 rounded-card border border-warning/40 bg-warning-soft p-4 text-sm text-ink">
-      <AlertIcon className="mt-0.5 text-warning" />
+    <div role="status" className="flex items-start gap-3 rounded-card border border-warning-mark bg-warning-soft p-4 text-body text-ink sm:p-5">
+      <AlertIcon size={20} className="mt-0.5 text-warning-mark" />
       <p>
-        <span className="font-semibold">This browser isn’t letting us save progress</span> (private browsing or blocked storage).{' '}
+        <span className="font-medium">This browser isn’t letting us save progress</span> (private browsing or blocked storage).{' '}
         {signedIn
           ? 'Your account still syncs while this tab is open.'
           : FEATURES.accounts
@@ -280,19 +284,14 @@ function StorageWarning({ signedIn }: { signedIn: boolean }) {
   )
 }
 
+/** A new visitor: one row that says what will show here, and where to start (its lines come from the list it is in). */
 function EmptyState({ state }: { state: ProgressState }) {
   const course = courses.find((c) => c.status === 'ready')
   const next = course ? continueLesson(state, course) : null
   return (
-    <div className={cx(cardClass, 'mt-8 px-6 py-10 text-center sm:py-14')}>
-      <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-brand-50 text-brand-ink">
-        <ChartIcon size={28} />
-      </span>
-      <h2 className="mt-4 text-2xl font-semibold text-ink">Your progress shows up here</h2>
-      <p className="mx-auto mt-2 max-w-md text-muted">
-        Watch a lesson and try the practice questions. Skill levels, test results and a log of your mistakes build up as you go.
-      </p>
-      <div className="mt-6 flex flex-wrap justify-center gap-2">
+    <ActionRow icon={<ChartIcon size={20} />} title="Your progress shows up here" titleAs="h2">
+      <p>Watch a lesson and try the practice questions. Skill levels, test results and a log of your mistakes build up as you go.</p>
+      <div className="mt-6 flex flex-wrap gap-3">
         {next ? (
           <Link to={lessonPath(next.id)} className={buttonClass('primary')}>
             Start with {next.title}
@@ -305,6 +304,6 @@ function EmptyState({ state }: { state: ProgressState }) {
           </Link>
         ) : null}
       </div>
-    </div>
+    </ActionRow>
   )
 }

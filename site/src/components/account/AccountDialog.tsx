@@ -23,10 +23,10 @@ export function AccountDialog({ open, onClose, initialMode = 'signup', onSuccess
     <Modal open={open} onClose={onClose} labelledBy={titleId} describedBy={descId} finalFocus={finalFocus}>
       <div className="mb-5 flex items-start gap-4">
         <div className="min-w-0 flex-1">
-          <h2 id={titleId} className="text-2xl font-semibold text-ink">
+          <h2 id={titleId} className="text-medium text-ink">
             Save your progress
           </h2>
-          <p id={descId} className="mt-1.5 text-sm text-muted">
+          <p id={descId} className="mt-2 text-body text-muted">
             {ACCOUNT_PITCH}
           </p>
         </div>
@@ -34,7 +34,7 @@ export function AccountDialog({ open, onClose, initialMode = 'signup', onSuccess
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-surface-2 hover:text-ink"
+          className="-mt-1.5 -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-ink hover:bg-brand-50"
         >
           <CloseIcon />
         </button>

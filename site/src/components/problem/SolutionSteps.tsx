@@ -11,6 +11,8 @@ export interface SolutionStepsProps {
 export function SolutionSteps({ steps, className }: SolutionStepsProps) {
   if (steps.length === 0) return null
   return (
+    // the printable worksheet shows these too (print/WorksheetSheet.tsx): its paper is laid out for
+    // these exact sizes, so the screen restyle leaves them alone
     <ol role="list" className={cx('space-y-4', className)}>
       {steps.map((step, i) => (
         <li key={i} className="flex gap-2.5 sm:gap-3">

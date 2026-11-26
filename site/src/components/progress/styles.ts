@@ -40,6 +40,8 @@ export const cardClass = 'rounded-card border border-line bg-surface'
 /**
  * A tinted card. `cx` doesn't merge Tailwind classes, so adding a background
  * to `cardClass` loses to its bg-surface; use this instead.
+ * Kept on purpose for the dev kit gallery (ui/__dev__/KitGallery.tsx) and ui/kit.test.ts: since the
+ * redesign no page uses it.
  */
 export function tintedCardClass(tone: 'brand' | 'accent'): string {
   return tone === 'brand' ? 'rounded-card border border-brand-200 bg-brand-50 dark:border-brand-100' : 'rounded-card border border-line-strong bg-accent-soft'
@@ -55,4 +57,7 @@ export const inputClass =
   'transition-colors focus:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-solid focus-visible:outline-brand-500 ' +
   'aria-invalid:border-danger-mark'
 
+// The old section title. Kept on purpose for the dev kit gallery (ui/__dev__/KitGallery.tsx) and
+// ui/kit.test.ts: since the redesign the pages title their sections with PageSection and SideSection
+// (PageSections.tsx).
 export const sectionTitleClass = 'font-display text-[clamp(1.375rem,1.1rem+0.8vw,1.75rem)] leading-[1.1] font-medium tracking-[-0.01em] text-ink'

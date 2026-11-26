@@ -28,38 +28,48 @@ export interface ScoreHeaderProps {
   className?: string
 }
 
-/** Big score ring + headline + score (questions correct, or marks) and time used. */
+/**
+ * The results header in the page grammar: the eyebrow in the left column and the score ring under it
+ * from 768 px (stacked on phones), the headline in the large size, then the score (questions correct,
+ * or marks) and the time used.
+ */
 export function ScoreHeader({ eyebrow, correct, total, timeSec, timeNote, marks, badge, children, className }: ScoreHeaderProps) {
   const pct = marks ? percent(marks.earned, marks.possible) : percent(correct, total)
+  // the arc keeps 3:1 against its line-strong track in every theme, in SkillBreakdown's bar colours:
+  // the success mark from 70%, the warning mark from 40%, white below (the accent tone is near-black
+  // in grey, 2.1:1 on the track)
+  const tone = pct >= 70 ? 'success' : pct >= 40 ? 'warning' : 'brand'
   return (
-    <div className={cx('flex flex-col items-center gap-5 text-center sm:flex-row sm:items-center sm:gap-7 sm:text-left', className)}>
-      <ProgressRing
-        value={pct}
-        size={132}
-        thickness={10}
-        tone={pct >= 70 ? 'success' : pct >= 40 ? 'accent' : 'brand'}
-        label={`Score ${pct}%`}
-        className="animate-pop-in motion-reduce:animate-none"
-      >
-        <span className="font-display text-4xl font-extrabold tabular-nums text-ink">
-          {pct}
-          <span className="text-xl font-bold text-muted">%</span>
-        </span>
-      </ProgressRing>
-      <div className="min-w-0 space-y-2">
-        <p className="text-sm font-bold uppercase tracking-[0.08em] text-muted">{eyebrow}</p>
-        <h2 className="text-3xl font-extrabold text-ink sm:text-4xl">{scoreHeadline(pct)}</h2>
+    <div className={cx('grid grid-cols-1 gap-x-col-gap gap-y-5 md:grid-cols-[var(--left-col)_minmax(0,1fr)]', className)}>
+      <div className="flex items-center gap-5 md:flex-col md:items-start">
+        <ProgressRing
+          value={pct}
+          size={112}
+          thickness={8}
+          tone={tone}
+          label={`Score ${pct}%`}
+          className="animate-pop-in motion-reduce:animate-none md:order-2"
+        >
+          <span className="text-[2rem] leading-none font-medium tabular-nums text-ink">
+            {pct}
+            <span className="text-lg text-muted">%</span>
+          </span>
+        </ProgressRing>
+        <p className="text-body font-medium text-muted md:order-1">{eyebrow}</p>
+      </div>
+      <div className="min-w-0 space-y-3">
+        <h2 className="text-large text-ink">{scoreHeadline(pct)}</h2>
         {marks ? (
-          <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 sm:justify-start">
-            <span className="font-display text-2xl font-extrabold tabular-nums text-ink">
-              {marks.earned}/{marks.possible} <span className="text-lg font-bold text-muted">({pct}%)</span>
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span className="text-medium tabular-nums text-ink">
+              {marks.earned}/{marks.possible} <span className="text-muted">({pct}%)</span>
             </span>
             {badge}
           </p>
         ) : null}
-        <p className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-base text-muted sm:justify-start">
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-muted">
           <span>
-            <strong className="font-semibold text-ink tabular-nums">
+            <strong className="font-medium text-ink tabular-nums">
               {correct} of {total}
             </strong>{' '}
             {marks ? `question${total === 1 ? '' : 's'} fully correct` : 'correct'}

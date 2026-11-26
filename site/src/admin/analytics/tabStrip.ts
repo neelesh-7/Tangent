@@ -1,6 +1,7 @@
 /**
- * Pure helper for the analytics tab strip (AnalyticsPage.tsx): at phone width the six tabs are
- * wider than the strip, so the current one can sit off to the right. No React, no DOM.
+ * Pure helper for the analytics tab strip (AnalyticsPage.tsx): if the six tabs are ever wider
+ * than the strip (below lg they wrap instead), the current one can sit off to the right. No
+ * React, no DOM.
  */
 
 /** The strip as measured: its left edge on screen (inside any border) and its scroll box. */

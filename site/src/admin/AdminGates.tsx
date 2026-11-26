@@ -10,7 +10,7 @@ import { buttonClass } from '../components/progress/styles'
 import type { AdminPageState } from './access'
 import { readyToSignOut } from './currentUpload'
 import { AdminGate, PageLoading } from './Dashboard'
-import { Notice } from './parts'
+import { Notice, linkClass } from './parts'
 
 export interface AdminGatesProps {
   state: Exclude<AdminPageState, { kind: 'ready' }>
@@ -35,7 +35,7 @@ export function AdminGates({ state, onSignIn, onRetry, onSignOut }: AdminGatesPr
           </button>
           <p>
             You can also sign in on the{' '}
-            <Link to="/account" className="font-semibold text-brand-ink underline-offset-2 hover:underline">
+            <Link to="/account" className={linkClass}>
               Account page
             </Link>
             , then open Admin dashboard from your account menu.
@@ -46,9 +46,9 @@ export function AdminGates({ state, onSignIn, onRetry, onSignOut }: AdminGatesPr
       return (
         <AdminGate title="Not an admin account">
           <p>
-            This account isn't an admin account. You are signed in as <span className="font-semibold text-ink">{state.username}</span>.
+            This account isn't an admin account. You are signed in as <span className="font-medium text-ink">{state.username}</span>.
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-3">
             <button
               type="button"
               className={buttonClass('secondary')}

@@ -140,7 +140,7 @@ export function AdminApp() {
       ) : auth.kind === 'not-admin' ? (
         <AdminGate title="Not an admin account">
           <p>
-            You are signed in as <span className="font-semibold">{auth.username}</span>, which is not on the server's admin list
+            You are signed in as <span className="font-medium text-ink">{auth.username}</span>, which is not on the server's admin list
             (ADMIN_USERNAMES).
           </p>
           <button

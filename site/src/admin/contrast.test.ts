@@ -1,13 +1,15 @@
 /**
  * Non-text contrast (WCAG 1.4.11, 3:1) for the admin's small colour marks in both themes: the home
- * page's status dots, the fill of every checked checkbox and radio, and what shows the current page
- * in the sidebar and the chosen filter.
+ * page's status dots, the fill of every checked checkbox and radio, what shows the current page in
+ * the sidebar, the current analytics tab, the transcript's current cue and the chosen filter, the
+ * analytics charts' series marks on the redesign's surfaces, and the text on a chosen filter's pill.
  */
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 // vitest returns the stylesheet's real text only because vite.config.ts lists it under test.css.include
 import css from '../index.css?raw'
+import { TONES } from './analytics/chartTones'
 import { FIXTURE_DAY, makeJob } from './home/fixtures'
 import { HomeView } from './home/HomePage'
 
@@ -32,6 +34,7 @@ const LIGHT: Theme = {
     'brand-200': '#8a8a8a',
     'brand-400': '#c8c8c8',
     'brand-600': '#ffffff',
+    'on-brand': '#6e6e6e',
     'accent-500': '#0a0a0a',
     'accent-700': '#f1f1f1',
     success: '#c6ffde',
@@ -55,6 +58,7 @@ const DARK: Theme = {
     muted: '#b8b8b8',
     'brand-200': '#4f4f4f',
     'brand-400': '#8f8f8f',
+    'on-brand': '#141414',
     'accent-500': '#c2c2c2',
     success: '#3fcf8e',
     danger: '#ff6b72',
@@ -248,14 +252,21 @@ function chosenMark(literal: string, dark: boolean): { kind: 'ring' | 'border' |
   return fill ? { kind: 'fill', colour: fill, fill } : null
 }
 
-describe('the current page in the sidebar and the chosen filter', () => {
-  // The sidebar's current page and the analytics filters' chosen range and source are a brand-50 tint
-  // on the surface panel: 1.26:1 in grey and 1.2:1 in graphite, with near-white text either way. So
-  // the item needs a ring, border or fill of its own at 3:1 against the item and the panel, in both
-  // themes (WCAG 1.4.11 counts states).
-  const sources = import.meta.glob<string>(['./AdminSidebar.tsx', './analytics/Filters.tsx'], { query: '?raw', import: 'default', eager: true })
+describe('the current page in the sidebar, the current tab and cue, and the chosen filter', () => {
+  // A tint alone can't show a state here: brand-50 and surface-2 sit 1.1 to 1.4:1 from the panels and
+  // the page in both themes, with near-white text either way. So the item needs a ring, border or
+  // fill of its own at 3:1 against the item and what it sits on, in both themes (WCAG 1.4.11 counts
+  // states): the sidebar's left bar (on the page colour), the tab's underline (on the page), the
+  // transcript cue's left bar (on a panel) and the filters' white pills (on the filter panel).
+  const sources = import.meta.glob<string>(['./AdminSidebar.tsx', './analytics/Filters.tsx', './analytics/AnalyticsPage.tsx', './TranscriptPanel.tsx'], {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  })
   const CHOSEN = [
-    { what: 'the current page', file: './AdminSidebar.tsx', chosen: /current \? '([^']*)'/, panel: 'surface' },
+    { what: 'the current page', file: './AdminSidebar.tsx', chosen: /current \? '([^']*)'/, panel: 'canvas' },
+    { what: 'the current analytics tab', file: './analytics/AnalyticsPage.tsx', chosen: /^\s+active \? '([^']*)'/m, panel: 'canvas' },
+    { what: 'the cue playing now', file: './TranscriptPanel.tsx', chosen: /i === current \? '([^']*)'/, panel: 'surface' },
     { what: 'the chosen date range', file: './analytics/Filters.tsx', chosen: /active \? '([^']*)'/, panel: 'surface' },
     { what: 'the chosen source', file: './analytics/Filters.tsx', chosen: /filters\.source === value \? '([^']*)'/, panel: 'surface' },
   ]
@@ -278,5 +289,62 @@ describe('the current page in the sidebar and the chosen filter', () => {
       }
     }
     expect(low).toEqual([])
+  })
+})
+
+describe('the chosen filter pill', () => {
+  const filters = import.meta.glob<string>('./analytics/Filters.tsx', { query: '?raw', import: 'default', eager: true })['./analytics/Filters.tsx'] ?? ''
+
+  it('takes the page grey on its white fill, at 4.5:1 or more in both themes', () => {
+    const literals = [/active \? '([^']*)'/, /filters\.source === value \? '([^']*)'/].map((re) => re.exec(filters)?.[1] ?? '')
+    for (const literal of literals) {
+      const fill = /(?:^|\s)bg-([a-z][\w-]*)/.exec(literal)?.[1]
+      const text = /(?:^|\s)text-([a-z][\w-]*)/.exec(literal)?.[1]
+      expect(fill, literal).toBe('brand-600')
+      expect(text, literal).toBe('on-brand')
+      for (const theme of THEMES) expect(contrast(colour(theme, text ?? ''), colour(theme, fill ?? '')), `${theme.name}: ${literal}`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+})
+
+describe('the analytics charts on the redesign surfaces', () => {
+  /** The token a utility names in a theme (a dark: class wins in dark mode), e.g. bg-brand-600. */
+  function token(classes: string, prefix: 'bg' | 'stroke', theme: Theme): string {
+    const utility = prefix === 'bg' ? /^(dark:)?bg-([a-z][\w-]*?)(?:\/\d+)?$/ : /^(dark:)?stroke-([a-z][\w-]*?)(?:\/\d+)?$/
+    const hits = classes
+      .split(' ')
+      .map((c) => utility.exec(c))
+      .filter((m): m is RegExpExecArray => m !== null)
+    const pick = (theme.dark ? hits.find((m) => m[1]) : undefined) ?? hits.find((m) => !m[1])
+    if (!pick) throw new Error(`no ${prefix}- class in "${classes}"`)
+    return pick[2]
+  }
+
+  it('draws every series mark at 3:1 against the panel, a bar track (surface-2) and the page, in both themes', () => {
+    const low: string[] = []
+    for (const theme of THEMES) {
+      for (const [i, tone] of TONES.entries()) {
+        const fill = token(tone.bg, 'bg', theme)
+        // the line is drawn in the same colour as the legend, the point and the bars
+        expect(token(tone.stroke, 'stroke', theme), `series ${i + 1}`).toBe(fill)
+        for (const bg of ['surface', 'surface-2', 'canvas']) {
+          const ratio = contrast(colour(theme, fill), colour(theme, bg))
+          if (ratio < 3) low.push(`${theme.name}: series ${i + 1} (${fill}) on ${bg} is ${ratio.toFixed(2)}:1`)
+        }
+      }
+    }
+    expect(low).toEqual([])
+  })
+
+  it('tells the second series from the first by its dash and its point, not by colour alone', () => {
+    expect(TONES.length).toBeGreaterThanOrEqual(2)
+    const [first, second] = TONES
+    expect(first.dash).toBeUndefined()
+    expect(second.dash).toMatch(/^\d+ \d+$/)
+    expect(second.point).not.toBe(first.point)
+    // and by colour too, in both themes
+    for (const theme of THEMES) {
+      expect(token(first.bg, 'bg', theme), theme.name).not.toBe(token(second.bg, 'bg', theme))
+    }
   })
 })

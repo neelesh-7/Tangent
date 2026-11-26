@@ -226,3 +226,51 @@ describe('a sign-out in another tab of the site', () => {
     expect(currentUpload.getSnapshot()).toMatchObject({ phase: { kind: 'paused', message: null }, pending: { uploadId: 'u-1' } })
   })
 })
+
+describe("the upload's links", () => {
+  /** Every link in the markup: its words and its classes. */
+  const links = (html: string) =>
+    [...html.matchAll(/<a [^>]*class="([^"]*)"[^>]*>(.*?)<\/a>/g)].map(([, cls, inner]) => ({ text: inner.replace(/<[^>]+>/g, ''), classes: cls.split(' ') }))
+
+  it('stand beside the words, each a target 44 px tall to tap, in every state of the strip and the unfinished upload', async () => {
+    const { currentUpload, readyToSignOut, UploadStrip } = await load()
+    const { PendingUploadPanel } = await import('./UploadViews')
+    const strip = () => links(renderToStaticMarkup(createElement(UploadStrip, { route: { view: 'home' } })))
+    const seen: string[] = []
+    const check = (found: ReturnType<typeof links>) => {
+      for (const { text, classes } of found) {
+        seen.push(text)
+        expect(classes, text).toEqual(expect.arrayContaining(['inline-flex', 'min-h-11', 'items-center']))
+      }
+    }
+
+    // running: Details
+    server.hold = true
+    void currentUpload.start(input, localFile(10))
+    await settle()
+    check(strip())
+    // paused: Continue it, and the unfinished upload's own Open its job
+    expect(readyToSignOut()).toBe(true)
+    await settle()
+    check(strip())
+    const snap = currentUpload.getSnapshot()
+    if (!snap.pending) throw new Error('the paused upload should be kept')
+    check(links(renderToStaticMarkup(createElement(PendingUploadPanel, { snap, pending: snap.pending, onAuthLost: () => {} }))))
+    // continued to the end: Open the job
+    server.hold = false
+    expect(currentUpload.resume()).toBe(true)
+    await settle()
+    check(strip())
+    // a final check that ran on through a sign-out: Open Jobs
+    currentUpload.dismissDone()
+    server.holdCheck = true
+    const started = currentUpload.start(input, localFile(10))
+    await settle()
+    expect(readyToSignOut()).toBe(true)
+    server.checks.shift()?.()
+    await started
+    check(strip())
+
+    expect(seen).toEqual(['Details', 'Continue it', 'Open its job', 'Open the job', 'Open Jobs'])
+  })
+})

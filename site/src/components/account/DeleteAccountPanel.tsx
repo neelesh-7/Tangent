@@ -83,18 +83,19 @@ export function DeleteAccountPanel({ id, onCancel, onDeleted, onBusyChange }: De
   const describedBy = [ids.warning, fieldError ? ids.error : null].filter(Boolean).join(' ')
 
   return (
-    <div id={id} role="group" aria-labelledby={ids.title} onKeyDown={onKeyDown} className="mt-5 rounded-2xl border border-danger/40 p-4 sm:p-5">
-      <h2 id={ids.title} className="font-sans text-base font-semibold tracking-normal text-ink">
+    <div id={id} role="group" aria-labelledby={ids.title} onKeyDown={onKeyDown} className="mt-6 rounded-card border border-danger-mark p-5 sm:p-6">
+      <h2 id={ids.title} className="flex items-center gap-2 font-sans text-medium tracking-normal text-ink">
+        <AlertIcon size={22} className="text-danger-mark" />
         Delete your account?
       </h2>
-      <p id={ids.warning} className="mt-1 text-sm leading-relaxed text-ink">
+      <p id={ids.warning} className="mt-3 max-w-[62ch] text-body text-ink">
         {DELETE_ACCOUNT_WARNING}
       </p>
       <form noValidate onSubmit={onSubmit} className="mt-4 space-y-4" aria-busy={busy || undefined}>
         {/* lets password managers fill the password for the right username */}
         <input type="text" name="username" autoComplete="username" value={account?.username ?? ''} readOnly tabIndex={-1} aria-hidden="true" className="sr-only" />
         <div>
-          <label htmlFor={ids.input} className="mb-1.5 block text-sm font-semibold text-ink">
+          <label htmlFor={ids.input} className="mb-2 block font-medium text-ink">
             Type your password to confirm
           </label>
           <input
@@ -117,19 +118,19 @@ export function DeleteAccountPanel({ id, onCancel, onDeleted, onBusyChange }: De
             className={inputClass}
           />
           {fieldError ? (
-            <p id={ids.error} className="mt-1.5 flex items-start gap-1.5 text-sm text-danger">
-              <AlertIcon size={16} className="mt-0.5" />
+            <p id={ids.error} className="mt-2 flex items-start gap-1.5 text-body text-danger">
+              <AlertIcon size={18} className="mt-0.5 text-danger-mark" />
               <span>{fieldError}</span>
             </p>
           ) : null}
         </div>
         {formError ? (
-          <div role="alert" className="flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2.5 text-sm text-danger">
-            <AlertIcon className="mt-px" />
+          <div role="alert" className="flex items-start gap-2 rounded-card border border-danger-mark/70 bg-danger-soft px-4 py-3 text-body text-danger">
+            <AlertIcon className="mt-0.5 text-danger-mark" />
             <span>{formError}</span>
           </div>
         ) : null}
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex flex-col gap-3 sm:flex-row">
           {/* aria-disabled, not disabled, so focus stays on the button while it works */}
           <button type="submit" aria-disabled={busy || undefined} aria-busy={busy || undefined} className={cx(buttonClass('danger'), busy && 'cursor-progress')}>
             {busy ? 'Deleting…' : 'Delete my account'}

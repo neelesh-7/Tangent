@@ -1,23 +1,25 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { lessonIdFromKey } from '../content'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { buildReviewSet, type ReviewReason, type ReviewRef } from '../engine/api'
 import { getLesson, getSkill, lessonPath, type LessonLocation } from '../content/index'
 import { getProgress } from '../lib/progress/store'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
+import { Container } from '../components/layout/Container'
 import { paths } from '../components/course/courseHelpers'
+import { BackLink, IntroActions, IntroBlock, StateScreen } from '../components/assessment/introParts'
 import { MathText } from '../components/math/MathText'
 import { PracticeRunner } from '../components/problem/PracticeRunner'
 import { generateEntries } from '../components/problem/problemSet'
 import { warmUp } from '../components/problem/warmUp'
 import { Button } from '../components/ui/Button'
-import { Card } from '../components/ui/Card'
-import { EmptyState } from '../components/ui/EmptyState'
-import { ArrowLeftIcon, RotateIcon, SparkleIcon, TargetIcon } from '../components/ui/Icon'
+import { PageHeader } from '../components/ui/PageHeader'
+import { RotateIcon, SparkleIcon, TargetIcon } from '../components/ui/Icon'
 
 /**
  * /review (optional ?lessonId=) — a personalised set built from the learner's own mistakes, plus skills due for spaced review.
  * ?focus=due (the "Review due" card and chip) builds a spaced review of the due skills only.
+ * Like practice: on the site's grid, no scroll effects.
  */
 export default function ReviewPage() {
   const [params] = useSearchParams()
@@ -28,19 +30,15 @@ export default function ReviewPage() {
   useDocumentTitle(loc ? `Review: ${loc.lesson.title}` : 'Review your mistakes')
 
   return (
-    <div className="mx-auto w-full max-w-[760px] px-4 pb-10 pt-5 sm:px-6 sm:pt-8">
+    <Container className="pb-[calc(3rem+4vw)]">
       {loc ? (
-        <Link
-          to={lessonPath(loc.lesson.id)}
-          className="mb-4 inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-semibold text-muted hover:text-ink"
-        >
-          <ArrowLeftIcon size={16} />
+        <BackLink to={lessonPath(loc.lesson.id)} className="mt-4">
           {loc.lesson.title}
-        </Link>
+        </BackLink>
       ) : null}
       {/* a new ?lessonId= means a different set */}
       <ReviewScreen key={`${lessonId ?? 'all'}|${focus ?? ''}`} lessonId={loc ? loc.lesson.id : undefined} loc={loc} focus={focus} />
-    </div>
+    </Container>
   )
 }
 
@@ -67,7 +65,7 @@ export function ReviewScreen({ lessonId, loc, focus }: { lessonId: string | unde
   if (run.refs.length === 0) {
     const cleared = run.id > 1
     return (
-      <EmptyState
+      <StateScreen
         level={1}
         icon={<TargetIcon size={22} />}
         title={cleared ? 'You’re all caught up' : loc ? 'Nothing to review in this lesson yet' : 'Nothing to review yet'}
@@ -87,7 +85,7 @@ export function ReviewScreen({ lessonId, loc, focus }: { lessonId: string | unde
         {cleared
           ? 'You fixed every mistake on your list and nothing is due for review. Keep it that way with a practice set or a unit test.'
           : 'Your review set is built from your own mistakes, so every learner gets a different one. Do some practice or a unit test, and the questions you miss will show up here with fresh numbers. Skills you’ve learned come back here too when they’re due for a quick review.'}
-      </EmptyState>
+      </StateScreen>
     )
   }
 
@@ -113,28 +111,31 @@ export function ReviewScreen({ lessonId, loc, focus }: { lessonId: string | unde
       : 'Practise your mistakes'
 
   return (
-    <Card padding="lg" className="animate-rise motion-reduce:animate-none">
-      <p className="flex items-center gap-2 text-sm font-bold uppercase tracking-[0.08em] text-accent-ink">
-        <TargetIcon size={16} />
-        Personalised review
-      </p>
-      <h1 className="mt-2 text-[1.75rem] leading-[1.15] font-extrabold text-ink sm:text-4xl">{title}</h1>
-      <p className="mt-4 max-w-prose text-[1.05rem] leading-relaxed text-muted">
-        This set of {n} question{n === 1 ? '' : 's'} was built from <em>your</em> answers: the same skills with new numbers.
-        {mistake.count ? ' The first ones aim at the exact mistakes you made: get one right and that mistake comes off your list.' : ''}
-        {due.count ? ` ${mistake.count || weak.count ? 'Then' : 'It’s'} a quick check on skills you got right a while ago, so they stick.` : ''}
-      </p>
+    <>
+      <PageHeader
+        // a long word in the narrow label column breaks with a hyphen instead of running into the title
+        eyebrow={<span className="hyphens-auto">Personalised review</span>}
+        title={title}
+        description={
+          <p>
+            This set of {n} question{n === 1 ? '' : 's'} was built from <em>your</em> answers: the same skills with new numbers.
+            {mistake.count ? ' The first ones aim at the exact mistakes you made: get one right and that mistake comes off your list.' : ''}
+            {due.count ? ` ${mistake.count || weak.count ? 'Then' : 'It’s'} a quick check on skills you got right a while ago, so they stick.` : ''}
+          </p>
+        }
+        reveal={false}
+      />
 
       {mistake.count || weak.count ? (
         <ReasonGroup reason="mistake" title={mistake.count ? 'From your mistakes' : 'Skills that need another look'} count={mistake.count + weak.count}>
           {mistake.targets.length ? (
-            <ul role="list" className="mt-3 space-y-2">
+            <ul role="list" className="mt-5 border-t border-line">
               {mistake.targets.map((t) => (
-                <li key={t.key} className="flex gap-3 rounded-xl border-l-4 border-accent-500 bg-accent-soft/60 px-4 py-2.5 text-[0.98rem] text-ink">
-                  <span className="min-w-0 flex-1">
+                <li key={t.key} className="border-b border-line py-3.5 text-body text-ink">
+                  <span className="block max-w-[62ch] font-medium">
                     <MathText source={t.label} />
-                    {t.skillTitle ? <span className="block text-sm text-muted">{t.skillTitle}</span> : null}
                   </span>
+                  {t.skillTitle ? <span className="block text-muted">{t.skillTitle}</span> : null}
                 </li>
               ))}
             </ul>
@@ -144,44 +145,56 @@ export function ReviewScreen({ lessonId, loc, focus }: { lessonId: string | unde
       ) : null}
 
       {due.count ? (
-        <ReasonGroup reason="due" title="Due for review" count={due.count}>
-          <p className="mt-1.5 text-[0.98rem] text-muted">You got these right before. Answering them again now, spaced out over days, is what makes them stick.</p>
+        <ReasonGroup
+          reason="due"
+          title="Due for review"
+          count={due.count}
+          lead="You got these right before. Answering them again now, spaced out over days, is what makes them stick."
+        >
           <SkillChips skills={due.skills} />
         </ReasonGroup>
       ) : null}
 
-      <div className="mt-8">
+      <IntroActions>
         <Button size="lg" onClick={() => setStarted(true)} leading={<SparkleIcon size={18} />}>
           Start review
         </Button>
-      </div>
-    </Card>
+      </IntroActions>
+    </>
   )
 }
 
-function ReasonGroup({ reason, title, count, children }: { reason: ReviewReason; title: string; count: number; children: ReactNode }) {
+/** One reason the set was built (mistakes, due for review): a medium heading with its icon and question count, in the wide column. */
+function ReasonGroup({ reason, title, count, lead, children }: { reason: ReviewReason; title: string; count: number; lead?: ReactNode; children: ReactNode }) {
   const Icon = reason === 'due' ? RotateIcon : TargetIcon
   return (
-    <section className="mt-6">
-      <h2 className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-sans text-sm font-bold text-ink">
-        <Icon size={16} className={reason === 'due' ? 'text-brand-ink' : 'text-accent-ink'} />
-        {title}
-        <span className="font-normal text-muted">
-          · {count} question{count === 1 ? '' : 's'}
+    <IntroBlock
+      icon={<Icon size={24} />}
+      // one run of text, with a no-break space before the " · ", so a wrapped line never starts with the dot
+      heading={
+        <span>
+          {title}
+          {' '}
+          <span className="text-muted">
+            · {count} question{count === 1 ? '' : 's'}
+          </span>
         </span>
-      </h2>
+      }
+      lead={lead}
+    >
       {children}
-    </section>
+    </IntroBlock>
   )
 }
 
+/** The skills in a group, as outline chips (labels, not links). */
 function SkillChips({ skills }: { skills: string[] }) {
   const unique = [...new Set(skills)]
   if (unique.length === 0) return null
   return (
-    <ul role="list" className="mt-2.5 flex flex-wrap gap-2">
+    <ul role="list" className="mt-5 flex flex-wrap gap-2">
       {unique.map((s) => (
-        <li key={s} className="rounded-full border border-line bg-surface px-3 py-1 text-sm text-muted">
+        <li key={s} className="rounded-full border border-field px-3.5 py-1.5 text-body text-ink">
           {s}
         </li>
       ))}

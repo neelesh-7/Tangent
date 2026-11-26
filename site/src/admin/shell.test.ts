@@ -8,7 +8,7 @@
 import { createElement, type ComponentProps, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { AdminGateFrame, AdminHeader, AdminShell, type AdminHeaderProps } from './AdminShell'
+import { AdminGateFrame, AdminHeader, AdminShell, AdminTitle, type AdminHeaderProps } from './AdminShell'
 import { AdminSidebar, type AdminSidebarProps } from './AdminSidebar'
 import { normalizeJob, parseRoute, type Route } from './jobs'
 import {
@@ -28,6 +28,9 @@ import {
   type LinkClick,
 } from './shell'
 import { SessionEndedCard } from './SignIn'
+import signInSource from './SignIn.tsx?raw'
+import shellSource from './AdminShell.tsx?raw'
+import css from '../index.css?raw'
 import type { Job } from './types'
 
 const job = (id: string, status: string): Job => {
@@ -276,26 +279,77 @@ describe('the sidebar', () => {
       const html = render({ siteHref: null, collapsed })
       expect(links(html).map((l) => l.href)).toEqual(NAV_ITEMS.map((i) => i.href))
       expect(html).not.toContain('View site')
-      // nor the line above it
-      expect(html).not.toContain('my-2 h-px bg-line')
+      // nor the gap row above it
+      expect(html).not.toContain('<li aria-hidden="true" class="h-6')
     }
+    // on the site's own host the gap row is there, between the sections and View site
+    const site = render({})
+    expect(site.indexOf('<li aria-hidden="true" class="h-6')).toBeGreaterThan(site.indexOf('href="#/analytics"'))
+    expect(site.indexOf('<li aria-hidden="true" class="h-6')).toBeLessThan(site.indexOf('View site'))
+  })
+
+  it('marks the current section by shape as well as tint: a left bar and, expanded, an arrow', () => {
+    const anchors = (html: string) => [...html.matchAll(/<a ([^>]*)>(.*?)<\/a>/g)].map(([, attrs, inner]) => ({ attrs, inner }))
+    for (const collapsed of [false, true]) {
+      for (const { attrs, inner } of anchors(render({ route: { view: 'new' }, collapsed }))) {
+        const classes = (attr(attrs, 'class') ?? '').split(' ')
+        // every row keeps the 4 px bar's room, so labels line up; only the current one fills it
+        expect(classes).toContain('border-l-4')
+        const current = attr(attrs, 'aria-current') === 'page'
+        expect(classes.includes('border-l-brand-600'), attrs).toBe(current)
+        // the arrow (an svg with only a path) shows on the expanded current row only
+        expect(inner.includes('M4 12h16M14 6l6 6-6 6'), attrs).toBe(current && !collapsed)
+      }
+    }
+  })
+
+  it('collapsed, centres each icon on the rail, under the logo: 4 px on the right balance the bar', () => {
+    const html = render({ route: { view: 'new' }, collapsed: true })
+    const rows = [...[...html.matchAll(/<a ([^>]*)>/g)].map(([, attrs]) => attrs), toggle(html)]
+    expect(rows.length).toBeGreaterThan(4)
+    for (const attrs of rows) {
+      const classes = (attr(attrs, 'class') ?? '').split(' ')
+      expect(classes, attrs).toEqual(expect.arrayContaining(['border-l-4', 'justify-center', 'pr-1']))
+      expect(classes.some((c) => /^(?:pl|px)-/.test(c)), attrs).toBe(false)
+    }
+  })
+})
+
+describe('the section title', () => {
+  const render = (route: Route) => renderToStaticMarkup(createElement(AdminTitle, { route }))
+
+  it('is the page’s only h1, in the huge size: the section’s title, with its subtitle', () => {
+    const html = render({ view: 'jobs' })
+    expect([...html.matchAll(/<h1[^>]*>(.*?)<\/h1>/g)].map((m) => m[1])).toEqual(['Jobs'])
+    expect(html).toMatch(/<h1 class="[^"]*\btext-huge\b/)
+    expect(html).toMatch(/<p [^>]*>Uploads and lessons waiting for review<\/p>/)
+    // a job's page: the title only, the page says which job
+    const job = render({ view: 'job', id: 'abc' })
+    expect([...job.matchAll(/<h1[^>]*>(.*?)<\/h1>/g)].map((m) => m[1])).toEqual(['Jobs'])
+    expect(job).not.toContain('<p ')
+  })
+
+  it('sits at the top of <main>, and the whole dashboard has no other h1', () => {
+    const noop = () => {}
+    const html = renderToStaticMarkup(createElement(AdminShell, { route: { view: 'new' }, username: 'admin-user', onSignOut: noop, onAuthLost: noop, siteHref: '/' }))
+    expect([...html.matchAll(/<h1[^>]*>(.*?)<\/h1>/g)].map((m) => m[1])).toEqual(['New lesson'])
+    const main = html.indexOf('<main id="main"')
+    expect(main).toBeGreaterThan(html.indexOf('</header>'))
+    expect(html.indexOf('<h1')).toBeGreaterThan(main)
+    expect(html.indexOf('<h1')).toBeLessThan(html.indexOf('</main>'))
   })
 })
 
 describe('the header', () => {
   const render = (props: Partial<AdminHeaderProps>) =>
-    renderToStaticMarkup(createElement(AdminHeader, { route: { view: 'home' }, username: 'admin-user', siteHref: '/', attention: 0, onSignOut: () => {}, ...props }))
+    renderToStaticMarkup(createElement(AdminHeader, { username: 'admin-user', siteHref: '/', attention: 0, onSignOut: () => {}, ...props }))
   const tag = (html: string, re: RegExp) => re.exec(html)?.[0] ?? ''
   const attr = (t: string, name: string) => new RegExp(`${name}="([^"]*)"`).exec(t)?.[1]
 
-  it('holds the page’s only h1: the section’s title, with its subtitle', () => {
-    const html = render({ route: { view: 'jobs' } })
-    expect([...html.matchAll(/<h1[^>]*>(.*?)<\/h1>/g)].map((m) => m[1])).toEqual(['Jobs'])
-    expect(html).toMatch(/<p [^>]*>Uploads and lessons waiting for review<\/p>/)
-    // a job's page: the title only, the page says which job
-    const job = render({ route: { view: 'job', id: 'abc' } })
-    expect([...job.matchAll(/<h1[^>]*>(.*?)<\/h1>/g)].map((m) => m[1])).toEqual(['Jobs'])
-    expect(job).not.toContain('<p ')
+  it('holds the controls only: no heading (the title is in <main>)', () => {
+    const html = render({})
+    expect(html).toMatch(/^<header /)
+    expect(html).not.toMatch(/<h[1-6]/)
   })
 
   it('shows the bell only while a job needs attention, linking to the jobs', () => {
@@ -314,6 +368,28 @@ describe('the header', () => {
     expect(attr(account, 'aria-label')).toBe('Account: admin-user')
     // the menu itself opens on a click
     expect(html).not.toContain('role="menu"')
+  })
+
+  it('keeps the open account menu clear of the phone rail, down to 320 px', () => {
+    // the menu opens on a click, so its classes are read from the source: the panel is right-aligned
+    // to the account button at the header's right gutter, and below md the fixed 64 px rail (z-50)
+    // covers the column's left edge; a 256 px panel at 320 px started at 48 px, under the rail
+    const panel = /<div className="([^"]*origin-top-right[^"]*)">/.exec(shellSource)?.[1].split(' ') ?? []
+    expect(panel).toEqual(expect.arrayContaining(['absolute', 'right-0', 'w-64']))
+    const cap = panel.find((c) => c.startsWith('max-w-'))
+    expect(cap).toBe('max-w-[calc(100vw-6rem)]')
+    expect(shellSource).toContain('max-md:pl-16')
+    const row = tag(render({}), /<div class="[^"]*justify-end[^"]*">/)
+    expect(attr(row, 'class')?.split(' ')).toContain('px-4')
+    const RAIL = 64
+    const GUTTER = 16
+    for (const vw of [320, 340, 375]) {
+      const width = Math.min(256, vw - 96)
+      const left = vw - GUTTER - width
+      expect(left, `${vw} px`).toBeGreaterThanOrEqual(RAIL + GUTTER)
+    }
+    // from 352 px up the cap no longer bites
+    expect(Math.min(256, 352 - 96)).toBe(256)
   })
 })
 
@@ -344,6 +420,16 @@ describe('the shell’s card', () => {
     expect(parentTag(html, html.indexOf('<main id="main"'))).toBe(column)
     // the phone spacer ends the column too, under <main>
     expect(parentTag(html, html.indexOf('<div aria-hidden="true" class="h-40 md:hidden">'))).toBe(column)
+  })
+
+  it('keeps a field that Tab brings into view above the card, not under it', () => {
+    // the page's scroll padding at the bottom counts --app-pinned-h (index.css; the lesson's Up next bar sets it too)
+    expect(css).toMatch(/scroll-padding-bottom:[^;]*var\(--app-pinned-h\b/)
+    // the card sets it to the room it takes, its height and the 1rem under it (bottom-4), while it is mounted
+    expect(shell(createElement(SessionEndedCard, { onOpen: noop }))).toMatch(/<section aria-label="Session ended" class="fixed [^"]*\bbottom-4\b/)
+    expect(signInSource).toContain("root.style.setProperty('--app-pinned-h', `calc(${el.offsetHeight}px + 1rem)`)")
+    expect(signInSource).toContain('new ResizeObserver(set)')
+    expect(signInSource).toContain("root.style.removeProperty('--app-pinned-h')")
   })
 
   it('draws nothing without one, and never the dialog (an inert ancestor would leave it unusable)', () => {

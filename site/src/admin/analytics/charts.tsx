@@ -4,8 +4,11 @@
  * stat tiles. Colours come from the site's tokens, so dark mode follows; marks carry colour and
  * text stays in ink tokens. Every chart has a "Show as table" with the same numbers.
  *
- * Series colours (checked for colour-blind separation and contrast on both surfaces): the first
- * series is brand-600 (brand-400 in dark mode), the second accent-700.
+ * Series marks (chartTones.ts; docs/REDESIGN.md section 6, rechecked on the redesign's surfaces by
+ * admin/contrast.test.ts: 3:1 or more against the panel, the muted panel under a bar and the page,
+ * in both themes): the first series is white (brand-600), solid; the second is accent-500 (near
+ * black on grey, a light grey on graphite) and dashed, with a diamond for its point, so the two
+ * differ by line and shape as well as by colour.
  */
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { StatCard } from '../../components/progress/StatCard'
@@ -28,11 +31,18 @@ import {
   tipLeft,
   type HoverPoint,
 } from './chartMath'
+import { summaryClass } from '../parts'
+import { TONES } from './chartTones'
 
-const TONES = [
-  { stroke: 'stroke-brand-600 dark:stroke-brand-400', fill: 'fill-brand-600/10 dark:fill-brand-400/15', bg: 'bg-brand-600 dark:bg-brand-400' },
-  { stroke: 'stroke-accent-700', fill: 'fill-accent-700/10', bg: 'bg-accent-700' },
-] as const
+/** A series' swatch for a legend or the tooltip: a short stroke in its colour and its dash. */
+function Swatch({ tone, width = 18 }: { tone: number; width?: number }) {
+  const t = TONES[tone % TONES.length]
+  return (
+    <svg aria-hidden="true" width={width} height={4} viewBox={`0 0 ${width} 4`} className="shrink-0 overflow-visible">
+      <line x1={0} x2={width} y1={2} y2={2} className={t.stroke} strokeWidth={2} strokeDasharray={t.dash === undefined ? undefined : '4 3'} />
+    </svg>
+  )
+}
 
 /** The words for a hidden cell (a spread built from fewer than 5). */
 export const HIDDEN = 'Hidden'
@@ -56,12 +66,14 @@ const isGroup = (row: ReactNode[] | GroupRow): row is GroupRow => !Array.isArray
 
 export function DataTable({ head, rows, className }: TableData & { className?: string }) {
   return (
-    <div className={cx('overflow-x-auto', className)}>
+    // -mx-1 px-1: 4 px of room inside the scroll box on each side, so the focus outline (2 px wide,
+    // 2 px out) of a link in the first column, which has no left padding, is not clipped (as JobsList)
+    <div className={cx('-mx-1 overflow-x-auto px-1', className)}>
       <table className="w-full border-collapse text-left text-sm">
         <thead>
-          <tr className="border-b border-line text-xs uppercase tracking-wide text-faint">
+          <tr className="border-b border-line text-sm text-muted">
             {head.map((h, i) => (
-              <th key={i} scope="col" className={cx('px-2 py-1.5 font-semibold first:pl-0', i > 0 && 'text-right')}>
+              <th key={i} scope="col" className={cx('px-2 py-1.5 font-medium first:pl-0', i > 0 && 'text-right')}>
                 {h}
               </th>
             ))}
@@ -71,7 +83,7 @@ export function DataTable({ head, rows, className }: TableData & { className?: s
           {rows.map((row, r) =>
             isGroup(row) ? (
               <tr key={r} className="border-b border-line">
-                <th scope="colgroup" colSpan={head.length} className="px-0 pt-4 pb-1.5 text-xs font-semibold tracking-wide text-faint uppercase">
+                <th scope="colgroup" colSpan={head.length} className="px-0 pt-5 pb-2 text-sm font-medium text-ink">
                   {row.group}
                 </th>
               </tr>
@@ -79,11 +91,11 @@ export function DataTable({ head, rows, className }: TableData & { className?: s
               <tr key={r} className="border-b border-line last:border-b-0">
                 {row.map((cell, i) =>
                   i === 0 ? (
-                    <th key={i} scope="row" className="px-2 py-1.5 pl-0 font-medium text-ink">
+                    <th key={i} scope="row" className="px-2 py-2 pl-0 font-medium text-ink">
                       {cell}
                     </th>
                   ) : (
-                    <td key={i} className="px-2 py-1.5 text-right tabular-nums text-muted">
+                    <td key={i} className="px-2 py-2 text-right tabular-nums text-muted">
                       {cell}
                     </td>
                   ),
@@ -100,8 +112,8 @@ export function DataTable({ head, rows, className }: TableData & { className?: s
 /** "Show as table" under a chart. */
 export function TableDetails(props: TableData) {
   return (
-    <details className="mt-3 text-sm">
-      <summary className="cursor-pointer text-xs font-semibold text-muted select-none hover:text-ink">Show as table</summary>
+    <details className="mt-2 text-sm">
+      <summary className={summaryClass}>Show as table</summary>
       <DataTable {...props} className="mt-2" />
     </details>
   )
@@ -111,15 +123,15 @@ export function TableDetails(props: TableData) {
 export function ChartBlock({ title, note, children, className }: { title: ReactNode; note?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <div className={cx('min-w-0', className)}>
-      <h3 className="text-sm font-semibold text-ink">{title}</h3>
-      {note ? <p className="mt-0.5 text-xs text-muted">{note}</p> : null}
-      <div className="mt-3">{children}</div>
+      <h3 className="text-body font-medium text-ink">{title}</h3>
+      {note ? <p className="mt-1 text-sm text-muted">{note}</p> : null}
+      <div className="mt-4">{children}</div>
     </div>
   )
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="rounded-xl bg-surface-2 px-3 py-4 text-center text-sm text-muted">{children}</p>
+  return <p className="rounded-xl border border-line bg-surface-2 px-3 py-4 text-center text-sm text-muted">{children}</p>
 }
 
 // ---------------------------------------------------------------------------
@@ -253,10 +265,10 @@ export function LinePlot({
   return (
     <div>
       {series.length > 1 ? (
-        <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+        <ul className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
           {series.map((s, i) => (
-            <li key={s.label} className="flex items-center gap-1.5">
-              <span aria-hidden="true" className={cx('inline-block h-0.5 w-4 rounded-full', TONES[i % TONES.length].bg)} />
+            <li key={s.label} className="flex items-center gap-2">
+              <Swatch tone={i} />
               {s.label}
             </li>
           ))}
@@ -275,7 +287,7 @@ export function LinePlot({
             role="img"
             aria-label={ariaLabel}
             tabIndex={0}
-            className="relative rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+            className="relative rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-brand-500"
             style={{ height }}
             onPointerMove={onMove}
             onPointerLeave={() => onHover(null)}
@@ -303,6 +315,7 @@ export function LinePlot({
                   d={linePath(p)}
                   fill="none"
                   className={TONES[i % TONES.length].stroke}
+                  strokeDasharray={TONES[i % TONES.length].dash}
                   strokeWidth={2}
                   strokeLinejoin="round"
                   strokeLinecap="round"
@@ -313,7 +326,7 @@ export function LinePlot({
             {n === 1 ? series.map((s, i) => <Dot key={s.label} left={50} top={pts[i][0][1] / H} tone={i} />) : null}
             {hover !== null ? (
               <>
-                <div className="pointer-events-none absolute inset-y-0 w-px bg-line-strong" style={{ left: `${pos(hover)}%` }} />
+                <div className="pointer-events-none absolute inset-y-0 w-px bg-field" style={{ left: `${pos(hover)}%` }} />
                 {series.map((s, i) => (
                   <Dot key={s.label} left={pos(hover)} top={pts[i][hover][1] / H} tone={i} />
                 ))}
@@ -321,7 +334,7 @@ export function LinePlot({
                   ref={tipRef}
                   className={cx(
                     // as wide as its text, but never wider than the plot (a long series name wraps instead)
-                    'pointer-events-none absolute top-0 z-10 w-max max-w-full min-w-[min(8rem,100%)] rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs shadow-card',
+                    'pointer-events-none absolute top-0 z-10 w-max max-w-full min-w-[min(8rem,100%)] rounded-xl border border-line-strong bg-surface px-3 py-2 text-xs shadow-pop',
                     // placed in px once the plot and the tooltip are measured; before that (the server render) beside the point
                     tipAt === null && (pos(hover) > 55 ? '-translate-x-full -ml-2' : 'ml-2'),
                   )}
@@ -330,8 +343,8 @@ export function LinePlot({
                   <div className="mb-0.5 font-medium text-muted">{labels[hover]}</div>
                   {series.map((s, i) => (
                     <div key={s.label} className="flex items-center gap-1.5">
-                      <span aria-hidden="true" className={cx('inline-block h-0.5 w-3 shrink-0 rounded-full', TONES[i % TONES.length].bg)} />
-                      <span className="font-semibold whitespace-nowrap tabular-nums text-ink">{format(s.values[hover] ?? 0, hover)}</span>
+                      <Swatch tone={i} width={14} />
+                      <span className="font-medium whitespace-nowrap tabular-nums text-ink">{format(s.values[hover] ?? 0, hover)}</span>
                       {series.length > 1 ? <span className="text-muted">{s.label}</span> : null}
                     </div>
                   ))}
@@ -366,7 +379,7 @@ function Dot({ left, top, tone }: { left: number; top: number; tone: number }) {
   return (
     <span
       aria-hidden="true"
-      className={cx('pointer-events-none absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface', TONES[tone % TONES.length].bg)}
+      className={cx('pointer-events-none absolute size-2 -translate-x-1/2 -translate-y-1/2 ring-2 ring-surface', TONES[tone % TONES.length].point, TONES[tone % TONES.length].bg)}
       style={{ left: `${left}%`, top: `${top * 100}%` }}
     />
   )
@@ -434,20 +447,20 @@ export function Bars({
           >
             <span className="col-span-2 truncate text-ink @sm:col-span-1" title={typeof item.label === 'string' ? item.label : undefined}>
               {item.href ? (
-                <a href={item.href} className="hover:text-brand-ink hover:underline">
+                <a href={item.href} className="underline decoration-1 underline-offset-[0.2em] hover:decoration-2">
                   {item.label}
                 </a>
               ) : (
                 item.label
               )}
             </span>
-            <span className="h-2.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+            <span className="h-2.5 overflow-hidden rounded-full bg-surface-2 ring-1 ring-line ring-inset" aria-hidden="true">
               {item.value !== null ? (
                 <span className={cx('block h-full rounded-r-full', TONES[0].bg)} style={{ width: `${Math.min(100, (item.value / top) * 100)}%` }} />
               ) : null}
             </span>
             <span className="text-right tabular-nums text-muted">
-              <span className="font-semibold text-ink">{item.value === null ? HIDDEN : format(item.value)}</span>
+              <span className="font-medium text-ink">{item.value === null ? HIDDEN : format(item.value)}</span>
               {item.note ? <span className="ml-1 text-xs">{item.note}</span> : null}
             </span>
           </li>
@@ -481,11 +494,11 @@ export function Funnel({ steps, pct }: { steps: readonly FunnelRow[]; pct: (x: n
         {steps.map((s, i) => (
           <li key={s.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 text-sm @lg:grid-cols-[minmax(0,12rem)_1fr_auto]">
             <span className="col-span-2 truncate text-ink @lg:col-span-1">{s.label}</span>
-            <span className="h-5 overflow-hidden rounded-md bg-surface-2" aria-hidden="true">
-              <span className={cx('block h-full rounded-r-md', TONES[0].bg)} style={{ width: `${Math.min(100, (s.value / first) * 100)}%` }} />
+            <span className="h-5 overflow-hidden rounded-full bg-surface-2 ring-1 ring-line ring-inset" aria-hidden="true">
+              <span className={cx('block h-full rounded-full', TONES[0].bg)} style={{ width: `${Math.min(100, (s.value / first) * 100)}%` }} />
             </span>
             <span className="w-24 text-right tabular-nums text-muted @lg:w-36">
-              <span className="font-semibold text-ink">{fmtCount(s.value)}</span> <span className="text-xs">{pct(s.ofFirst)}</span>
+              <span className="font-medium text-ink">{fmtCount(s.value)}</span> <span className="text-xs">{pct(s.ofFirst)}</span>
               {i > 0 && s.ofPrev !== null ? <span className="block text-[0.7rem] text-faint @lg:whitespace-nowrap">{pct(s.ofPrev)} of the step before</span> : null}
             </span>
           </li>
@@ -536,12 +549,12 @@ export function Histogram({
             title={`${b.label}: ${b.value === null ? HIDDEN : format(b.value)}`}
           >
             {!many || hover === i ? (
-              <span className={cx('mb-0.5 text-[0.7rem] tabular-nums', hover === i ? 'font-semibold text-ink' : 'text-muted')}>
+              <span className={cx('mb-0.5 text-[0.7rem] tabular-nums', hover === i ? 'font-medium text-ink' : 'text-muted')}>
                 {b.value === null ? HIDDEN : format(b.value)}
               </span>
             ) : null}
             {b.value === null ? (
-              <span aria-hidden="true" className="block h-3 w-full max-w-6 rounded-t border border-dashed border-line-strong" />
+              <span aria-hidden="true" className="block h-3 w-full max-w-6 rounded-t border border-dashed border-field" />
             ) : (
               <span
                 aria-hidden="true"

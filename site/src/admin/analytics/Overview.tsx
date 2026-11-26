@@ -32,7 +32,7 @@ export function Overview({ ctx }: { ctx: TabContext }) {
   const lessonSlug = (id: string) => ctx.o.lessons.get(id)?.slug
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <LiveTile onAuthLost={ctx.onAuthLost} />
 
       <Panel title="Visitors">
@@ -78,7 +78,7 @@ export function Overview({ ctx }: { ctx: TabContext }) {
 
       <Panel title="Needs a look">
         {/* three columns from lg: at md the expanded sidebar leaves the page too narrow for them */}
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
           <RankedList
             title="Biggest video drop-off"
             note="Share of browsers who started the video and didn't reach 90%."
@@ -139,20 +139,20 @@ function RankedList({
           Not enough counted yet: a {need.thing} needs at least {need.min} {need.per}.
         </p>
       ) : (
-        <ol className="space-y-2 text-sm">
+        <ol className="border-t border-line text-sm">
           {items.map((r) => {
             const to = link(r)
             return (
-              <li key={r.id} className="flex items-baseline justify-between gap-3">
+              <li key={r.id} className="flex items-baseline justify-between gap-3 border-b border-line">
                 {to ? (
-                  <a href={to} className="min-w-0 truncate text-ink hover:text-brand-ink hover:underline">
+                  <a href={to} className="min-w-0 truncate py-3 text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2">
                     {r.name}
                   </a>
                 ) : (
-                  <span className="min-w-0 truncate text-ink">{r.name}</span>
+                  <span className="min-w-0 truncate py-3 text-ink">{r.name}</span>
                 )}
                 <span className="shrink-0 tabular-nums text-muted">
-                  <span className="font-semibold text-ink">{fmtPct(r.rate)}</span>{' '}
+                  <span className="font-medium text-ink">{fmtPct(r.rate)}</span>{' '}
                   <span className="text-xs">
                     of {fmtCount(r.base)} {base}
                   </span>
@@ -196,7 +196,7 @@ function LiveTile({ onAuthLost }: { onAuthLost: () => void }) {
   const minutes = live?.perMinute ?? []
 
   return (
-    <Panel title="On the site now" actions={<span className="text-xs text-faint">Refreshes every 30 s</span>}>
+    <Panel title="On the site now" actions={<span className="text-sm text-muted">Refreshes every 30 s</span>}>
       {error ? (
         <Notice tone="error" className="mb-3">
           {error}
@@ -209,8 +209,8 @@ function LiveTile({ onAuthLost }: { onAuthLost: () => void }) {
       ) : (
         <div className="grid gap-6 lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
           <div>
-            <p className="font-display text-5xl font-semibold tracking-tight text-ink tabular-nums">{fmtCount(live.onlineNow)}</p>
-            <p className="mt-1 text-sm text-muted">{live.onlineNow === 1 ? 'tab open' : 'tabs open'} in the last 2 minutes</p>
+            <p className="text-large text-ink tabular-nums">{fmtCount(live.onlineNow)}</p>
+            <p className="mt-2 text-sm text-muted">{live.onlineNow === 1 ? 'tab open' : 'tabs open'} in the last 2 minutes</p>
           </div>
           <ChartBlock title="Where they are">
             <Bars items={pages} empty="Nobody right now." />

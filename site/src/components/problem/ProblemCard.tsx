@@ -43,6 +43,21 @@ export interface ProblemCardProps {
   className?: string
 }
 
+/** Right or wrong after checking: a tick or a cross on the success or danger mark, named for screen readers. */
+function StatusMark({ correct, className }: { correct: boolean; className?: string }) {
+  return (
+    <span
+      className={cx(
+        'grid size-7 shrink-0 place-items-center rounded-full text-on-mark',
+        correct ? 'bg-success-mark' : 'bg-danger-mark',
+        className,
+      )}
+    >
+      {correct ? <CheckIcon size={16} strokeWidth={3} title="Correct" /> : <XIcon size={14} strokeWidth={3} title="Incorrect" />}
+    </span>
+  )
+}
+
 /**
  * One problem: stem, optional graph, each part's prompt + answer input, an
  * optional hint and (after checking) the feedback panel. Purely presentational:
@@ -78,6 +93,13 @@ export function ProblemCard({
   const sections = useRef<(HTMLElement | null)[]>([])
   /** when Enter last moved focus to the next part: that same keystroke must not also submit from there */
   const advancedAt = useRef(0)
+  /** "Show a hint" was just pressed: the button is gone, so its hint box takes focus when it appears */
+  const hintAsked = useRef(false)
+  const focusHint = (el: HTMLDivElement | null) => {
+    if (!el || !hintAsked.current) return
+    hintAsked.current = false
+    el.focus({ preventScroll: true })
+  }
 
   const submitFromPart = (i: number) => {
     if (performance.now() - advancedAt.current < 400) return
@@ -102,9 +124,9 @@ export function ProblemCard({
           {label}
         </h2>
       ) : label || headerAside ? (
-        <header className="flex min-h-11 items-center justify-between gap-3">
+        <header className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
           {label ? (
-            <h2 id={headingId} className={labelHidden ? 'sr-only' : 'font-sans text-sm font-bold uppercase tracking-[0.08em] text-muted'}>
+            <h2 id={headingId} className={labelHidden ? 'sr-only' : 'text-body font-medium text-muted'}>
               {label}
             </h2>
           ) : null}
@@ -113,50 +135,57 @@ export function ProblemCard({
         </header>
       ) : null}
 
-      {problem.stem ? <MathText block source={problem.stem} className="text-lg leading-relaxed text-ink sm:text-xl sm:leading-relaxed" /> : null}
+      {problem.stem ? <MathText block source={problem.stem} className="text-[clamp(1.15rem,0.95rem+0.7vw,1.6rem)] leading-[1.45] text-ink" /> : null}
 
       {problem.figure ? (
-        <figure className="mx-auto w-full max-w-md overflow-hidden rounded-xl border border-line bg-surface p-2">
+        <figure className="w-full max-w-md overflow-hidden rounded-card border border-line bg-surface p-2">
           <Graph spec={problem.figure} />
         </figure>
       ) : null}
 
-      <div className="space-y-7">
+      <div className="space-y-8">
         {problem.parts.map((part, i) => {
           const promptId = `${uid}-prompt-${part.id}`
           const pr = result?.parts.find((r) => r.partId === part.id)
           const status = pr ? (pr.correct ? 'correct' : 'wrong') : undefined
           const context = multi ? `part ${partLetter(i)}` : 'this question'
+          const promptLine = Boolean(part.prompt || multi)
+          // a checked answer box says right or wrong with a mark beside it, not with its border colour
+          // alone (choices mark their own options)
+          const markByInput = Boolean(pr) && !promptLine && !hideInputs && part.answer.kind !== 'choice'
           return (
             <section
               key={part.id}
               ref={(el) => {
                 sections.current[i] = el
               }}
-              aria-labelledby={part.prompt || multi ? promptId : undefined} className="space-y-3">
-              {part.prompt || multi ? (
-                <div id={promptId} className="flex gap-2.5 text-lg leading-relaxed text-ink">
-                  {multi ? <span className="shrink-0 font-semibold text-muted">{partLetter(i)}</span> : null}
+              aria-labelledby={promptLine ? promptId : undefined}
+              className="space-y-3"
+            >
+              {promptLine ? (
+                <div id={promptId} className="flex gap-3 text-[clamp(1.0625rem,0.95rem+0.45vw,1.35rem)] leading-[1.45] text-ink">
+                  {multi ? <span className="shrink-0 font-medium text-muted">{partLetter(i)}</span> : null}
                   <div className="min-w-0 flex-1">{part.prompt ? <MathText block source={part.prompt} /> : null}</div>
-                  {pr ? (
-                    <span className={cx('mt-1 shrink-0', pr.correct ? 'text-success' : 'text-danger')}>
-                      {pr.correct ? <CheckIcon size={20} strokeWidth={2.6} title="Correct" /> : <XIcon size={20} strokeWidth={2.6} title="Incorrect" />}
-                    </span>
-                  ) : null}
+                  {pr ? <StatusMark correct={pr.correct} className="mt-0.5" /> : null}
                 </div>
               ) : null}
               {hideInputs ? null : (
-                <AnswerInput
-                  part={part}
-                  response={responses[part.id]}
-                  onChange={(r) => onResponseChange?.(part.id, r)}
-                  onSubmit={() => submitFromPart(i)}
-                  locked={locked}
-                  status={status}
-                  labelledBy={part.prompt || multi ? promptId : label ? headingId : undefined}
-                  context={context}
-                  autoFocus={autoFocus && i === 0}
-                />
+                <div className={markByInput ? 'flex items-center gap-3' : undefined}>
+                  <div className={markByInput ? 'min-w-0 flex-1' : undefined}>
+                    <AnswerInput
+                      part={part}
+                      response={responses[part.id]}
+                      onChange={(r) => onResponseChange?.(part.id, r)}
+                      onSubmit={() => submitFromPart(i)}
+                      locked={locked}
+                      status={status}
+                      labelledBy={promptLine ? promptId : label ? headingId : undefined}
+                      context={context}
+                      autoFocus={autoFocus && i === 0}
+                    />
+                  </div>
+                  {markByInput && pr ? <StatusMark correct={pr.correct} /> : null}
+                </div>
               )}
             </section>
           )
@@ -166,10 +195,15 @@ export function ProblemCard({
       {allowHint && problem.hint && !checked ? (
         <div>
           {hintOpen ? (
-            <div className="flex gap-3 rounded-xl border border-brand-100 bg-brand-50 px-4 py-3 text-[0.98rem] leading-relaxed text-ink animate-fade-in motion-reduce:animate-none">
-              <SparkleIcon size={20} className="mt-0.5 text-brand-ink" />
+            // takes focus from the button it replaces (focusHint), so a keyboard user stays here and hears the hint
+            <div
+              ref={focusHint}
+              tabIndex={-1}
+              className="flex gap-3 rounded-card border border-field bg-surface px-4 py-3.5 text-body text-ink animate-fade-in motion-reduce:animate-none"
+            >
+              <SparkleIcon size={20} className="mt-0.5 shrink-0" />
               <div className="min-w-0">
-                <p className="mb-1 text-sm font-bold text-brand-ink">Hint</p>
+                <p className="mb-1 font-medium">Hint</p>
                 <MathText block source={problem.hint} />
               </div>
             </div>
@@ -177,10 +211,11 @@ export function ProblemCard({
             <button
               type="button"
               onClick={() => {
+                hintAsked.current = true
                 setHintOpen(true)
                 onHintShown?.()
               }}
-              className="-ml-3 inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-[0.95rem] font-semibold text-brand-ink hover:bg-brand-50"
+              className="-ml-1 inline-flex min-h-11 items-center gap-2 rounded-sm px-1 text-body font-medium text-ink underline decoration-1 underline-offset-[0.22em] hover:decoration-2"
             >
               <SparkleIcon size={18} />
               Show a hint

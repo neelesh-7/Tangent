@@ -8,6 +8,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import type { Account } from '../../lib/progress/types'
 import { AccountMenuItems } from './AccountMenu'
+import menuSource from './AccountMenu.tsx?raw'
 
 const noop = () => {}
 
@@ -24,6 +25,11 @@ describe('account menu', () => {
     const html = render({ username: 'neel', createdAt: 1, admin: true })
     expect(items(html)).toEqual(['My progress', 'Account', 'Settings', 'Admin dashboard', 'Sign out'])
     expect(html).toMatch(/<a [^>]*href="\/admin"[^>]*>.*Admin dashboard<\/a>/)
+  })
+
+  it('lets the sync status wrap inside the 256 px panel (the header around it is nowrap)', () => {
+    const panel = /<div className="([^"]*\bw-64\b[^"]*)"/.exec(menuSource)?.[1] ?? ''
+    expect(panel.split(' ')).toEqual(expect.arrayContaining(['absolute', 'w-64', 'whitespace-normal']))
   })
 
   it('leaves it out for everyone else', () => {

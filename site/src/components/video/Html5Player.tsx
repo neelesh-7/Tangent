@@ -88,8 +88,16 @@ export interface Html5PlayerProps {
 }
 
 const HIDE_AFTER_MS = 2600
+/**
+ * A control-bar button. Focus outlines in the player: player-focus (#767676, 4.5:1 on black and on
+ * white) where one side of the outline is always black or white, as on the control bar's black
+ * gradient and the white pills; white on the end screen's black/75 scrim (a mid grey over the last
+ * frame, where player-focus is under 3:1); and on the big Play buttons, which sit straight on the
+ * frame (any colour), a white outline inside a black halo, so the ring reads on a white board and
+ * on a dark one alike.
+ */
 const ctrlBtn =
-  'grid size-11 shrink-0 place-items-center rounded-lg text-white/90 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent-400'
+  'grid size-11 shrink-0 place-items-center rounded-lg text-white/90 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-player-focus'
 
 const rateLabel = (r: number) => (r === 1 ? 'Normal' : `${r}×`)
 
@@ -637,9 +645,10 @@ export function Html5Player({
         </div>
       ) : null}
 
-      {/* poster: play (or resume) plus the video's length and chapter count */}
+      {/* poster: play (or resume) plus the video's length and chapter count. On a touch phone the resume
+          pills grow to 44 px, so the column sits a little higher to stay clear of the seek bar. */}
       {showPoster ? (
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-linear-to-t from-black/60 via-black/10 to-black/5 px-3 pb-10 sm:gap-3.5 sm:pb-14">
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-linear-to-t from-black/60 via-black/10 to-black/5 px-3 pb-10 sm:gap-3.5 sm:pb-14 max-sm:pointer-coarse:pb-12">
           {resumeOffer !== null ? (
             <div className="pointer-events-auto flex animate-pop-in items-center gap-1 rounded-full bg-black/80 p-1 text-sm shadow-pop backdrop-blur">
               <button
@@ -648,7 +657,7 @@ export function Html5Player({
                   play()
                   focusControls()
                 }}
-                className="h-9 rounded-full bg-white px-3.5 font-semibold text-black transition-colors hover:bg-accent-100 focus-visible:outline-2 focus-visible:outline-accent-400"
+                className="h-9 pointer-coarse:h-11 rounded-full bg-player-accent px-3.5 font-semibold text-player-on-accent transition-colors hover:bg-player-accent/85 focus-visible:outline-2 focus-visible:outline-player-focus"
               >
                 Resume from {formatClock(resumeOffer)}
               </button>
@@ -658,7 +667,7 @@ export function Html5Player({
                   seek(0, true)
                   focusControls()
                 }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 font-semibold text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-accent-400"
+                className="inline-flex h-9 pointer-coarse:h-11 items-center gap-1.5 rounded-full px-3 font-semibold text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-player-focus"
               >
                 <RotateIcon size={15} />
                 Start over
@@ -673,7 +682,7 @@ export function Html5Player({
                 focusControls()
               }}
               aria-label={`Play video (${spokenDuration(duration)}${chapterText ? `, ${chapterText}` : ''})`}
-              className="pointer-events-auto grid size-14 place-items-center rounded-full bg-player-accent text-player-on-accent shadow-pop ring-4 ring-white/15 transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-400 sm:size-20 @5xl:size-24"
+              className="pointer-events-auto grid size-14 place-items-center rounded-full bg-player-accent text-player-on-accent shadow-pop ring-4 ring-white/15 transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white focus-visible:shadow-[0_0_0_8px_#000] sm:size-20 @5xl:size-24"
             >
               <PlayIcon size={30} className="ml-1" />
             </button>
@@ -707,7 +716,7 @@ export function Html5Player({
               focusControls()
             }}
             aria-label="Play"
-            className="pointer-events-auto grid size-14 place-items-center rounded-full bg-player-accent text-player-on-accent shadow-pop ring-4 ring-white/15 transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-400 sm:size-20 @5xl:size-24"
+            className="pointer-events-auto grid size-14 place-items-center rounded-full bg-player-accent text-player-on-accent shadow-pop ring-4 ring-white/15 transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white focus-visible:shadow-[0_0_0_8px_#000] sm:size-20 @5xl:size-24"
           >
             <PlayIcon size={30} className="ml-1" />
           </button>
@@ -734,7 +743,7 @@ export function Html5Player({
               <button
                 type="button"
                 onClick={replay}
-                className="inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-accent-400"
+                className="inline-flex h-10 pointer-coarse:h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
               >
                 <RotateIcon size={16} />
                 Replay
@@ -757,7 +766,7 @@ export function Html5Player({
                 setError(false)
                 videoRef.current?.load()
               }}
-              className="mt-4 inline-flex h-10 items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-black hover:bg-accent-100"
+              className="mt-4 inline-flex h-10 pointer-coarse:h-11 items-center gap-2 rounded-full bg-player-accent px-4 text-sm font-semibold text-player-on-accent hover:bg-player-accent/85 focus-visible:outline-2 focus-visible:outline-player-focus"
             >
               <RotateIcon size={16} />
               Try again

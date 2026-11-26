@@ -13,12 +13,14 @@ import {
   type ActivityType,
 } from '../../lib/progress/selectors'
 import type { ProgressState } from '../../lib/progress/types'
+import { RowArrow, RowList } from '../ui/Rows'
 import { formatDay, formatTime, plural } from './format'
-import { BoltIcon, ChevronDownIcon, ClipboardIcon, PencilIcon, PlayCircleIcon, RefreshIcon } from './icons'
+import { BoltIcon, ClipboardIcon, PencilIcon, PlayCircleIcon, RefreshIcon } from './icons'
 import { LevelChangeList } from './LevelChangeList'
 import { activityNames } from './names'
 import { OntarioLevelBadge } from './OntarioLevelBadge'
-import { buttonClass, cardClass, cx, inputClass } from './styles'
+import { panelIndentClass, rowButtonClass } from './pageStyles'
+import { buttonClass, cx, inputClass } from './styles'
 import { useMinuteClock } from './useMinuteClock'
 
 export type ActivityRange = 'today' | 'week' | '30d' | 'all'
@@ -85,8 +87,8 @@ export function ActivityLog({ state }: { state: ProgressState }) {
   return (
     <div>
       <div className="grid max-w-xl grid-cols-2 gap-3">
-        <div>
-          <label htmlFor={rangeId} className="mb-1.5 block text-sm font-semibold text-ink">
+        <div className="min-w-0">
+          <label htmlFor={rangeId} className="mb-2 block font-medium text-ink">
             Date
           </label>
           <select
@@ -106,8 +108,8 @@ export function ActivityLog({ state }: { state: ProgressState }) {
             ))}
           </select>
         </div>
-        <div>
-          <label htmlFor={typeId} className="mb-1.5 block text-sm font-semibold text-ink">
+        <div className="min-w-0">
+          <label htmlFor={typeId} className="mb-2 block font-medium text-ink">
             Type
           </label>
           <select
@@ -129,12 +131,12 @@ export function ActivityLog({ state }: { state: ProgressState }) {
         </div>
       </div>
 
-      <p id={statusId} aria-live="polite" className="mt-4 text-sm text-muted">
+      <p id={statusId} aria-live="polite" className="mt-5 text-body text-muted">
         {rows.length > 0 ? (
           <>
-            <span className="font-semibold text-ink">{wholeMinutes(totals.practiceSec, 'practice')}</span>
+            <span className="font-medium text-ink">{wholeMinutes(totals.practiceSec, 'practice')}</span>
             {' · '}
-            <span className="font-semibold text-ink">{wholeMinutes(totals.totalSec, 'total learning')}</span>
+            <span className="font-medium text-ink">{wholeMinutes(totals.totalSec, 'total learning')}</span>
             {' · '}
             {plural(rows.length, 'item')}
           </>
@@ -142,21 +144,21 @@ export function ActivityLog({ state }: { state: ProgressState }) {
       </p>
 
       {rows.length === 0 ? (
-        <p className={cx(cardClass, 'mt-3 p-5 text-sm text-muted')}>
+        <p className="mt-4 border-y border-line py-row-pad text-body text-muted">
           Nothing in this range yet. Practice, tests and videos show up here as soon as you finish them.
         </p>
       ) : (
-        <ul className={cx(cardClass, 'mt-3 divide-y divide-line overflow-hidden')}>
+        <RowList as="ul" className="mt-4">
           {visible.map((r) => (
-            <li key={r.id}>
+            <li key={r.id} className="border-b border-line">
               <Row row={r} state={state} />
             </li>
           ))}
-        </ul>
+        </RowList>
       )}
 
       {rows.length > visible.length ? (
-        <button type="button" onClick={() => setShown((n) => n + PAGE)} className={buttonClass('secondary', 'sm', 'mt-4')}>
+        <button type="button" onClick={() => setShown((n) => n + PAGE)} className={buttonClass('secondary', 'md', 'mt-5')}>
           Show {Math.min(PAGE, rows.length - visible.length)} more
         </button>
       ) : null}
@@ -169,15 +171,20 @@ function ScoreBits({ row }: { row: ActivityRow }) {
   if (!s) return null
   return (
     <span className="shrink-0 text-right">
-      <span className="block text-sm font-semibold text-ink tabular-nums">
+      <span className="block font-medium text-ink tabular-nums">
         {s.marks ? `${s.marks.earned}/${s.marks.possible}` : `${s.correct}/${s.total}`}
         <span className="sr-only">{s.marks ? ' marks' : ' right'}</span>
       </span>
-      {s.pct !== null ? <span className="block text-xs text-muted tabular-nums">{s.pct}%</span> : null}
+      {s.pct !== null ? <span className="block text-sm text-muted tabular-nums">{s.pct}%</span> : null}
     </span>
   )
 }
 
+/**
+ * One thing done, as a row: its kind's icon in the label column, the title with when and how it
+ * went, the score in the arrow column. A finished set that moved skills is one button that opens
+ * the skills before → after and a way to go again.
+ */
 function Row({ row, state }: { row: ActivityRow; state: ProgressState }) {
   const [open, setOpen] = useState(false)
   const panelId = useId()
@@ -195,43 +202,45 @@ function Row({ row, state }: { row: ActivityRow; state: ProgressState }) {
 
   const head = (
     <>
-      <span className={cx('grid size-9 shrink-0 place-items-center rounded-lg', row.type === 'video' ? 'bg-surface-2 text-muted' : 'bg-brand-50 text-brand-ink')}>
-        <Icon size={18} />
+      <span className="pt-0.5">
+        <span className={cx('grid size-10 place-items-center rounded-full border', row.type === 'video' ? 'border-line-strong text-muted' : 'border-field text-ink')}>
+          <Icon size={18} />
+        </span>
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold leading-snug text-ink">{row.title}</span>
-        <span className="mt-0.5 block text-xs text-muted">
+      <span className="min-w-0 self-center">
+        <span className={cx('block font-medium text-ink', expandable && 'decoration-1 underline-offset-[0.15em] group-hover/row:underline')}>{row.title}</span>
+        <span className="mt-0.5 block text-sm text-muted">
           <time dateTime={new Date(row.ts).toISOString()}>{meta[0]}</time>
           {meta.slice(1).map((m) => (
             <span key={m}> · {m}</span>
           ))}
         </span>
       </span>
-      <ScoreBits row={row} />
-      {row.score?.level ? <OntarioLevelBadge level={row.score.level} size="sm" className="hidden sm:inline-flex" /> : null}
+      <span className="flex items-center gap-3 self-center">
+        <ScoreBits row={row} />
+        {row.score?.level ? <OntarioLevelBadge level={row.score.level} size="sm" className="hidden sm:inline-flex" /> : null}
+        {expandable ? (
+          <span aria-hidden="true" className="grid min-h-11 place-items-center text-medium text-ink">
+            <RowArrow className={open ? 'rotate-90' : undefined} />
+          </span>
+        ) : null}
+      </span>
     </>
   )
 
   if (!expandable) {
-    return <div className="flex min-h-14 items-center gap-3 px-4 py-3">{head}</div>
+    return <div className="grid-row-cols min-h-16 items-start py-4">{head}</div>
   }
   return (
     <>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((v) => !v)}
-        className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2 focus-visible:outline-offset-[-2px]"
-      >
+      <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((v) => !v)} className={cx(rowButtonClass, 'min-h-16 py-4')}>
         {head}
-        <ChevronDownIcon className={cx('shrink-0 text-muted transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
       </button>
       {open ? (
-        <div id={panelId} className="space-y-3 border-t border-line bg-surface-2/50 px-4 pt-2 pb-4">
-          <LevelChangeList changes={changes} title="Skills, before → after" />
+        <div id={panelId} className={cx('space-y-5 pb-6', panelIndentClass)}>
+          <LevelChangeList changes={changes} title="Skills, before → after" className="max-w-3xl" />
           {row.href ? (
-            <Link to={row.href} className={buttonClass('secondary', 'sm')}>
+            <Link to={row.href} className={buttonClass('secondary', 'md')}>
               {row.type === 'unit-test' || row.type === 'exam' ? 'Retake with new questions' : row.type === 'challenge' ? 'Another challenge' : 'Practise again'}
             </Link>
           ) : null}

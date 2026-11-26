@@ -22,7 +22,7 @@ export function TestsTab({ ctx }: { ctx: TabContext }) {
   const who = everyone ? 'browsers' : 'accounts'
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {everyone ? (
         <Panel title="Tests per day">
           <LineChart
@@ -103,7 +103,7 @@ function Timed({ t, who }: { t: TimedStats; who: string }) {
           <StatTile label="Never handed in" value={fmtCount(t.abandoned)} hint="accounts that started it" />
         )}
       </StatGrid>
-      <div className="mt-5 grid gap-6 lg:grid-cols-3">
+      <div className="mt-5 grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
         {t.running ? (
           <ChartBlock title="How far in while the clock ran" note="Browsers that started and answered at least this share of the questions.">
             <Bars

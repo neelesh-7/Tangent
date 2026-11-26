@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
 import type { FigureSpec } from '../../engine/types'
 import { compileExpression, describeExpression, formatTick, niceTicks, sampleFunction, type Point } from './plot'
+import './graph.css'
 
 export interface GraphProps {
   spec: FigureSpec
@@ -11,9 +12,9 @@ export interface GraphProps {
   className?: string
 }
 
-/** Curve colours, in order (design tokens). */
-const SERIES = ['stroke-brand-600', 'stroke-accent-500', 'stroke-success', 'stroke-danger', 'stroke-mastery-proficient']
-const SERIES_TEXT = ['fill-brand-600', 'fill-accent-700', 'fill-success', 'fill-danger', 'fill-mastery-proficient']
+/** Curve and label colours, in order (graph.css: white then the mark colours on screen, pen colours on paper). */
+const SERIES = ['stroke-(--graph-1)', 'stroke-(--graph-2)', 'stroke-(--graph-3)', 'stroke-(--graph-4)', 'stroke-(--graph-5)']
+const SERIES_TEXT = ['fill-(--graph-label-1)', 'fill-(--graph-label-2)', 'fill-(--graph-label-3)', 'fill-(--graph-label-4)', 'fill-(--graph-label-5)']
 
 /** Text halo so labels stay legible over gridlines and curves. */
 const HALO = '[paint-order:stroke] stroke-surface [stroke-width:3px] [stroke-linejoin:round]'
@@ -96,7 +97,7 @@ export function Graph({ spec, title, description, className }: GraphProps) {
   const descId = `graph-desc-${uid}`
 
   return (
-    <div ref={containerRef} className={['w-full', className].filter(Boolean).join(' ')}>
+    <div ref={containerRef} className={['tg-graph w-full', className].filter(Boolean).join(' ')}>
       <svg
         width={width}
         height={height}

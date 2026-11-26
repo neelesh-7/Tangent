@@ -4,10 +4,10 @@ import type { Problem, ProblemResult, StudentResponse } from '../../engine/types
 import type { SessionRecord } from '../../lib/progress/types'
 import { getSkill } from '../../content/index'
 import { finishSession, recordAttempt, startSession } from '../../lib/progress/store'
+import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
-import { Card } from '../ui/Card'
 import { EmptyState } from '../ui/EmptyState'
-import { AlertIcon, ArrowRightIcon, BoltIcon, CheckIcon, RotateIcon, SparkleIcon } from '../ui/Icon'
+import { AlertIcon, ArrowRightIcon, BoltIcon, CheckIcon, RotateIcon, SparkleIcon, TargetIcon } from '../ui/Icon'
 import { ActionBar } from './ActionBar'
 import { estimatedSeconds, generateEntries, type ProblemEntry } from './problemSet'
 import { ProblemCard } from './ProblemCard'
@@ -173,17 +173,50 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
     }
   }, [index, finished, bonusOffer, entries.length, stopwatch, focusOnStart])
 
+  // How the last check was asked for: from `sm` up the action row sits under the feedback, often below
+  // the fold, so a keyboard user is shown the button focus moves to (a mouse user keeps the feedback's
+  // top in view; on phones the row is pinned on screen anyway).
+  const viaKeyboard = useRef(false)
+  useEffect(() => {
+    const key = () => {
+      viaKeyboard.current = true
+    }
+    const pointer = () => {
+      viaKeyboard.current = false
+    }
+    document.addEventListener('keydown', key, true)
+    document.addEventListener('pointerdown', pointer, true)
+    return () => {
+      document.removeEventListener('keydown', key, true)
+      document.removeEventListener('pointerdown', pointer, true)
+    }
+  }, [])
+
   // After checking: show the feedback and move focus to the next action (Try again or Next).
   useEffect(() => {
-    if (stage === 'hint') {
-      feedbackRef.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
-      tryAgainRef.current?.focus({ preventScroll: true })
-    } else if (stage === 'done') {
-      feedbackRef.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
-      nextRef.current?.focus({ preventScroll: true })
-    } else if (stage === 'retry') {
+    const focusNext = (button: HTMLButtonElement | null) => {
+      button?.focus({ preventScroll: true })
+      if (!viaKeyboard.current) {
+        feedbackRef.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
+        return
+      }
+      // keyboard: the feedback (at once, so where that leaves the button can be measured), then the
+      // button if it is still off screen, which puts it just above the bottom edge with as much of
+      // the feedback above it as fits
+      feedbackRef.current?.scrollIntoView({ block: 'nearest' })
+      const r = button?.getBoundingClientRect()
+      if (button && r && (r.bottom > window.innerHeight || r.top < 0)) button.scrollIntoView({ block: 'nearest' })
+    }
+    if (stage === 'hint') focusNext(tryAgainRef.current)
+    else if (stage === 'done') focusNext(nextRef.current)
+    else if (stage === 'retry') {
       const input = questionRef.current?.querySelector<HTMLElement>('math-field, input:not([type="radio"]), input[type="radio"]:checked, input[type="radio"], textarea')
       input?.focus({ preventScroll: true })
+      // the first answer box may be above the fold by now (Try again sits under the feedback): show it
+      // to a keyboard user (a hidden radio is drawn by its label)
+      const box = input?.closest('label') ?? input
+      const r = box?.getBoundingClientRect()
+      if (box && r && viaKeyboard.current && (r.bottom > window.innerHeight || r.top < 0)) box.scrollIntoView({ block: 'nearest' })
     }
   }, [stage])
 
@@ -368,25 +401,26 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
     const missed = entries[bonusOffer]
     const skillTitle = missed ? getSkill(missed.problem.skillId)?.title : undefined
     return (
-      <Card padding="lg" className="animate-rise motion-reduce:animate-none">
-        <div ref={offerRef} tabIndex={-1} className="outline-none">
-          <p className="flex items-center gap-2 text-sm font-bold uppercase tracking-[0.08em] text-accent-ink">
-            <BoltIcon size={16} />
+      <div className="max-w-[48rem] animate-rise pt-[calc(var(--row-pad)*1.25)] motion-reduce:animate-none">
+        {/* focus lands here when the offer appears (no outline-none: a keyboard user sees where it went) */}
+        <div ref={offerRef} tabIndex={-1} className="rounded-card focus-visible:outline-offset-[10px]">
+          <p className="flex items-center gap-2 text-body font-medium text-muted">
+            <BoltIcon size={18} />
             Bonus question
           </p>
-          <h2 className="mt-2 text-2xl font-extrabold text-ink sm:text-3xl">Get it right and it counts as a perfect set</h2>
-          <p className="mt-3 max-w-prose text-[1.05rem] leading-relaxed text-muted">
+          <h2 className="mt-3 text-large text-ink">Get it right and it counts as a perfect set</h2>
+          <p className="mt-5 max-w-[62ch] text-body text-muted">
             You got every question but one. Here’s one more on the same skill
             {skillTitle ? (
               <>
                 {' '}
-                (<strong className="font-semibold text-ink">{skillTitle}</strong>)
+                (<strong className="font-medium text-ink">{skillTitle}</strong>)
               </>
             ) : null}
             , at the same difficulty as question {bonusOffer + 1}, with new numbers. Answer it correctly and your missed question is forgiven.
           </p>
         </div>
-        <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
           <Button size="lg" onClick={startBonus} leading={<SparkleIcon size={18} />}>
             Try the bonus question
           </Button>
@@ -394,7 +428,7 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
             No thanks, see my results
           </Button>
         </div>
-      </Card>
+      </div>
     )
   }
 
@@ -411,18 +445,17 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
   const reason = mode === 'review' ? reasonOf(entry.ref) : undefined
   const badgeText = reason ? REASON_BADGE[reason] : mode === 'review' && entry.ref.targetMisconception ? 'From your mistakes' : undefined
   let aside: ReactNode = null
-  if (isBonus) aside = <span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent-ink">Bonus</span>
+  if (isBonus)
+    aside = (
+      <Badge tone="outline" icon={<BoltIcon size={14} />}>
+        Bonus
+      </Badge>
+    )
   else if (badgeText)
     aside = (
-      <span
-        className={
-          reason === 'due'
-            ? 'rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-ink'
-            : 'rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent-ink'
-        }
-      >
+      <Badge tone="outline" icon={reason === 'due' ? <RotateIcon size={14} /> : <TargetIcon size={14} />}>
         {badgeText}
-      </span>
+      </Badge>
     )
 
   // what the card shows: the first result (hint), nothing while retrying, then the final result
@@ -436,17 +469,17 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
   const finalCorrect = Boolean((retryResult ?? result)?.correct)
 
   return (
-    <div className="space-y-5">
+    <div className="max-w-[48rem] space-y-6 pt-6 sm:pt-8">
       {/* always rendered, so each new result is announced (empty between questions) */}
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {stage === 'answer' || stage === 'retry' ? '' : announcement}
       </p>
-      <div ref={topRef} className="scroll-mt-[calc(var(--app-header-h,3.5rem)+1rem)]">
+      <div ref={topRef} className="scroll-mt-[calc(var(--app-header-h,3.5rem)+1rem)] border-b border-line pb-5">
         {isBonus ? (
-          <div className="flex items-center gap-3 rounded-card border border-accent-500/40 bg-accent-soft/60 px-4 py-3 text-[0.98rem] text-ink" aria-live="polite">
-            <BoltIcon size={18} className="shrink-0 text-accent-ink" />
+          <div className="flex items-start gap-3 rounded-card border border-field px-4 py-3 text-body text-ink" aria-live="polite">
+            <BoltIcon size={18} className="mt-1 shrink-0" />
             <span>
-              <strong className="font-semibold">Bonus question.</strong> Get it right and it counts as a perfect set.
+              <strong className="font-medium">Bonus question.</strong> Get it right and it counts as a perfect set.
             </span>
           </div>
         ) : (
@@ -454,8 +487,9 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
         )}
       </div>
 
-      <div ref={questionRef} tabIndex={-1} key={index} className="rounded-card outline-none">
-        <Card padding="none" className="animate-fade-in p-4 motion-reduce:animate-none sm:p-8">
+      {/* focus lands here on each new question (no outline-none: a keyboard user sees where it went) */}
+      <div ref={questionRef} tabIndex={-1} key={index} className="rounded-card focus-visible:outline-offset-[10px]">
+        <div className="animate-fade-in motion-reduce:animate-none">
           <ProblemCard
             problem={entry.problem}
             responses={responses}
@@ -473,22 +507,24 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
             feedbackRef={feedbackRef}
           />
           {stage === 'retry' ? (
-            <p role="status" className="mt-4 flex items-center gap-2 text-sm font-medium text-muted">
-              <RotateIcon size={16} className="shrink-0 text-brand-ink" />
+            <p role="status" className="mt-5 flex items-center gap-2 text-body font-medium text-muted">
+              <RotateIcon size={18} className="shrink-0" />
               Second try. Fix your answer and check it again.
             </p>
           ) : null}
-          <p role="status" aria-live="polite" className={nudge ? 'mt-4 text-sm font-medium text-warning' : 'sr-only'}>
+          {/* the nudge carries a warning sign and words, not only the warning colour */}
+          <p role="status" aria-live="polite" className={nudge ? 'mt-5 flex items-start gap-2 text-body font-medium text-warning' : 'sr-only'}>
+            {nudge ? <AlertIcon size={18} className="mt-0.5 shrink-0" /> : null}
             {nudge ? 'Enter an answer first, or choose “Show me how” to see the solution.' : ''}
           </p>
-        </Card>
+        </div>
       </div>
 
-      <ActionBar>
+      <ActionBar className="sm:pt-2">
         {stage === 'done' ? (
           <>
-            <span className="hidden flex-1 items-center gap-2 text-sm text-muted sm:flex">
-              {finalCorrect ? <CheckIcon size={16} className="text-success" /> : null}
+            <span className="hidden flex-1 items-center gap-2 text-body text-muted sm:flex">
+              {finalCorrect ? <CheckIcon size={18} className="shrink-0 text-success" /> : null}
               {isBonus
                 ? result?.correct
                   ? 'Bonus earned. This counts as a perfect set.'
@@ -505,7 +541,7 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
           </>
         ) : stage === 'hint' ? (
           <>
-            <Button variant="ghost" size="lg" onClick={() => setStage('done')} className="shrink-0 px-3 text-muted sm:px-4">
+            <Button variant="ghost" size="lg" onClick={() => setStage('done')} className="-ml-3 shrink-0">
               Show me how
             </Button>
             <span className="hidden flex-1 sm:block" />
@@ -519,7 +555,7 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
               variant="ghost"
               size="lg"
               onClick={() => (stage === 'retry' ? submitRetry(true) : submitFirst(true))}
-              className="shrink-0 px-3 text-muted sm:px-4"
+              className="-ml-3 shrink-0"
             >
               Show me how
             </Button>

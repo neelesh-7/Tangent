@@ -6,25 +6,31 @@
 // the switch or GPC say), the hiding of small score and level spreads (adminAnalytics.ts MIN_CELL) and
 // deleting an account (the button on /account; server/auth.ts /auth/delete-account, which leaves the
 // backups alone until they rotate out).
-import { useId, type ReactNode } from 'react'
+//
+// The new look (docs/REDESIGN.md section 6): a huge title over the 3D ring (the quiet preset, dimmed
+// so white text keeps 4.5:1 over every cover, stageContrast.test.ts), then each part as a row with
+// its heading in the left column and the text beside it in a reading measure. All text here is white
+// (text-ink): the dark theme's muted grey is not checked against the covers.
+import { useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import '../components/home/home.css'
 import { Container } from '../components/layout/Container'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
-import { sectionTitleClass } from '../components/progress/styles'
+import { SideSection } from '../components/progress/PageSections'
+import { inlineLinkClass } from '../components/progress/pageStyles'
+import { STAGE_PRESETS, useStagePage } from '../components/stage'
+import { PageHeader } from '../components/ui/PageHeader'
 import { CONTACT, FEATURES } from '../config'
+import { useStaggerIn } from '../lib/motion'
 
 const PAGE_TITLE_ID = 'privacy-title'
-const linkClass = 'font-semibold text-brand-ink underline-offset-2 hover:underline'
+const linkClass = inlineLinkClass
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
-  const id = useId()
   return (
-    <section aria-labelledby={id} className="mt-10">
-      <h2 id={id} className={sectionTitleClass}>
-        {title}
-      </h2>
-      <div className="mt-3 space-y-3 text-base leading-relaxed text-ink">{children}</div>
-    </section>
+    <SideSection title={title} bodyClassName="max-w-[65ch] space-y-4 text-body leading-[1.55] text-ink">
+      {children}
+    </SideSection>
   )
 }
 
@@ -40,22 +46,34 @@ function Contact({ children }: { children: ReactNode }) {
 
 export default function PrivacyPage() {
   useDocumentTitle('Privacy')
+  useStagePage(STAGE_PRESETS.quiet)
+  // the parts come in one after another as they scroll in (at once with motion reduced)
+  const partsRef = useRef<HTMLDivElement>(null)
+  useStaggerIn(partsRef)
   const settings = (
     <Link to="/settings" className={linkClass}>
       Settings
     </Link>
   )
   return (
-    <Container size="narrow" className="pt-8 pb-16 sm:pt-12">
-      <header className="motion-safe:animate-rise">
-        <h1 id={PAGE_TITLE_ID} tabIndex={-1} className="text-4xl leading-[1.05] font-extrabold text-ink outline-none sm:text-5xl">
-          Privacy
-        </h1>
-        <p className="mt-3 text-lg leading-relaxed text-muted">
-          Tangent is free and works without an account. This page says what is kept, where, and for how long.
-        </p>
-      </header>
+    <Container className="tg-ring-text pb-[calc(3rem+4vw)]">
+      <PageHeader
+        title="Privacy"
+        titleId={PAGE_TITLE_ID}
+        description={<p className="text-ink">Tangent is free and works without an account. This page says what is kept, where, and for how long.</p>}
+      />
 
+      <div ref={partsRef} className="mt-[calc(1rem+1vw)] border-b border-line">
+        <Parts settings={settings} />
+      </div>
+    </Container>
+  )
+}
+
+/** The parts of the page, in order, each a row (the stagger above brings them in one by one). */
+function Parts({ settings }: { settings: ReactNode }) {
+  return (
+    <>
       <Section title="In this browser">
         <p>Your progress, notes and settings are saved in this browser. Reset in {settings} deletes them.</p>
       </Section>
@@ -138,6 +156,6 @@ export default function PrivacyPage() {
           </p>
         </Section>
       ) : null}
-    </Container>
+    </>
   )
 }

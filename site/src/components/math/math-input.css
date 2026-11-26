@@ -1,8 +1,10 @@
 /*
  * MathLive <math-field> skin. The field uses only design tokens (CSS variables
  * from src/index.css), so it follows the app theme: white caret and focus ring,
- * the selected tint behind selected maths, field-grey border. The on-screen
- * keyboard is the exception (see below).
+ * the selected tint behind selected maths, field-grey border (3:1 on the page and
+ * the panels). Checked answers take the mark colours, and ProblemCard puts a tick
+ * or a cross beside the box, so right and wrong never rest on the border alone.
+ * The on-screen keyboard is the exception (see below).
  */
 math-field.tg-math-field {
   display: block;
@@ -36,14 +38,17 @@ math-field.tg-math-field:hover:not([data-locked='true']) {
   border-color: var(--color-faint);
 }
 
-math-field.tg-math-field:focus-within {
-  border-color: var(--color-brand-500);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-brand-500) 18%, transparent);
-}
-
-/* the global :focus-visible outline would double up with the ring above */
+/*
+ * Focus: the white border and the site's focus ring, a 2 px white outline 2 px out (5:1 on the grey
+ * and graphite pages and panels; the border alone, white for field-grey, was too small a change to
+ * see). It is drawn on :focus-within because the editable part lives in MathLive's shadow root;
+ * the element's own :focus-visible draws the same ring, once.
+ */
+math-field.tg-math-field:focus-within,
 math-field.tg-math-field:focus-visible {
-  outline: none;
+  border-color: var(--color-brand-500);
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
 }
 
 math-field.tg-math-field[data-locked='true'] {
@@ -52,12 +57,12 @@ math-field.tg-math-field[data-locked='true'] {
 }
 
 math-field.tg-math-field[data-status='correct'] {
-  border-color: var(--color-success);
+  border-color: var(--color-success-mark);
   background: var(--color-success-soft);
 }
 
 math-field.tg-math-field[data-status='wrong'] {
-  border-color: var(--color-danger);
+  border-color: var(--color-danger-mark);
   background: var(--color-danger-soft);
 }
 

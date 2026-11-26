@@ -29,13 +29,13 @@ export function LevelChangeList({ changes, className, title = 'Skills' }: { chan
   if (changes.length === 0) return null
   return (
     <div className={className}>
-      {title ? <p className="mb-1.5 text-xs font-semibold tracking-wide text-muted uppercase">{title}</p> : null}
-      <ul className="divide-y divide-line">
+      {title ? <p className="mb-2 font-medium text-ink">{title}</p> : null}
+      <ul className="divide-y divide-line border-y border-line">
         {changes.map((c) => {
           const tag = TAG[changeDirection(c.before, c.after)]
           const moved = c.before !== c.after
           return (
-            <li key={c.skillId} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
+            <li key={c.skillId} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-body">
               <span className="w-full min-w-0 font-medium text-ink sm:w-auto sm:flex-1">{skillTitle(c.skillId)}</span>
               <span className="inline-flex flex-1 items-center gap-1.5 text-muted sm:flex-none">
                 <Swatch level={c.before} />
@@ -50,7 +50,7 @@ export function LevelChangeList({ changes, className, title = 'Skills' }: { chan
                   </>
                 ) : null}
               </span>
-              <span className={cx('rounded-full px-2 py-0.5 text-xs font-semibold', tag.className)}>{tag.text}</span>
+              <span className={cx('rounded-full px-2.5 py-0.5 text-sm font-medium', tag.className)}>{tag.text}</span>
             </li>
           )
         })}

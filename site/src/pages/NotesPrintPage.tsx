@@ -6,6 +6,7 @@ import { lessonNumber, paths } from '../components/course/courseHelpers'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import type { NotesVariant } from '../components/lesson/notesText'
 import { NotesSheet } from '../components/print/NotesSheet'
+import { PaperSheet, PrintFrame } from '../components/print/PaperSheet'
 import { notesPrintHref } from '../components/print/printPaths'
 import { PrintToolbar } from '../components/print/PrintToolbar'
 import { useLightPaper } from '../components/print/useLightPaper'
@@ -17,7 +18,8 @@ import '../components/print/print.css'
 
 /**
  * /print/notes/:lessonId?v=blank|filled — a lesson's written notes on paper
- * (no app chrome): blank to fill in while watching, or filled in.
+ * (no app chrome): blank to fill in while watching, or filled in. On screen the
+ * sheet lies on the site's grey page under the toolbar; only the sheet prints.
  */
 export default function NotesPrintPage() {
   const { lessonId: lessonParam = '' } = useParams()
@@ -30,7 +32,7 @@ export default function NotesPrintPage() {
   useLightPaper()
 
   return (
-    <div className="tg-worksheet tg-notes-print min-h-dvh bg-canvas text-ink">
+    <PrintFrame notes>
       {loc && ready ? (
         <>
           <PrintToolbar
@@ -42,7 +44,7 @@ export default function NotesPrintPage() {
               { label: 'Filled in', to: notesPrintHref(loc.lesson.id, 'filled'), current: variant === 'filled' },
             ]}
           />
-          <main className="tg-sheet mx-auto my-6 max-w-[52rem] rounded-card border border-line bg-surface px-5 py-7 shadow-card sm:my-10 sm:px-12 sm:py-12">
+          <PaperSheet notes className="px-5 py-7 sm:px-12 sm:py-12">
             <NotesSheet loc={loc} variant={variant} />
             <footer className="mt-12 border-t border-line pt-3 text-xs text-muted">
               <p>
@@ -51,7 +53,7 @@ export default function NotesPrintPage() {
                 <span className="break-all">{typeof window !== 'undefined' ? `${window.location.origin}${lessonPath(loc.lesson.id)}` : lessonPath(loc.lesson.id)}</span>
               </p>
             </footer>
-          </main>
+          </PaperSheet>
         </>
       ) : (
         <main className="mx-auto max-w-2xl px-4 py-16">
@@ -78,6 +80,6 @@ export default function NotesPrintPage() {
           </EmptyState>
         </main>
       )}
-    </div>
+    </PrintFrame>
   )
 }

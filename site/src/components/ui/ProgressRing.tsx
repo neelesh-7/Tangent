@@ -8,7 +8,7 @@ export interface ProgressRingProps {
   size?: number
   /** stroke width in px; default 4 */
   thickness?: number
-  tone?: 'brand' | 'success' | 'accent'
+  tone?: 'brand' | 'success' | 'accent' | 'warning'
   /** accessible label, e.g. "Video watched" */
   label: string
   /** content in the centre (e.g. a percentage or an icon) */
@@ -18,7 +18,7 @@ export interface ProgressRingProps {
 
 // marks at 3:1 on the page and both panels; success takes its mark colour (the success text tint is
 // a near-white in grey, so a green ring would read as one more white one)
-const toneClass = { brand: 'text-brand-500', success: 'text-success-mark', accent: 'text-accent-500' } as const
+const toneClass = { brand: 'text-brand-500', success: 'text-success-mark', accent: 'text-accent-500', warning: 'text-warning-mark' } as const
 
 /** Circular progress indicator (role="progressbar"). */
 export function ProgressRing({ value, size = 40, thickness = 4, tone = 'brand', label, children, className }: ProgressRingProps) {

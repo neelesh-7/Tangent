@@ -3,7 +3,8 @@
  * (WP3), with a single button. On phones, once the bar has scrolled off the
  * top of the screen it pins itself to the bottom (above the tab bar) so the
  * next step stays one tap away while reading the notes. It unpins when the
- * end of the lesson is in view, while the on-screen keyboard is likely open
+ * end of the lesson is in view or scrolled past (so it never sits over the
+ * footer), while the on-screen keyboard is likely open
  * (a text field has focus), and on short screens (a phone on its side, or
  * zoomed in) where the header and tab bar already take much of the height.
  * While pinned it publishes its height as --app-pinned-h, so the page keeps
@@ -85,14 +86,15 @@ export function UpNextBar({ step, onWatch, endRef, className }: UpNextBarProps) 
     return () => io.disconnect()
   }, [phone])
 
-  // Is the end of the lesson on screen?
+  // Is the end of the lesson on screen, or above it (the footer is in view)? The root reaches far
+  // above the screen, so "above" counts as in view and a jump back up past it still reports a change.
   useEffect(() => {
     const end = endRef?.current
     if (!end || !phone || typeof IntersectionObserver === 'undefined') {
       setEndVisible(false)
       return
     }
-    const io = new IntersectionObserver(([e]) => setEndVisible(e.isIntersecting), { threshold: 0 })
+    const io = new IntersectionObserver(([e]) => setEndVisible(e.isIntersecting), { threshold: 0, rootMargin: '1000000px 0px 0px 0px' })
     io.observe(end)
     return () => io.disconnect()
   }, [phone, endRef])
@@ -140,26 +142,31 @@ export function UpNextBar({ step, onWatch, endRef, className }: UpNextBarProps) 
         aria-label="Up next"
         data-print-hide
         className={cx(
+          // in the page: a flat panel like the home page's Up next card (a line, no shadow); pinned: a
+          // bar on the page's side padding, above the phone's tab bar
           pinned
-            ? 'fixed inset-x-0 bottom-(--app-tabbar-h) z-30 animate-sheet-up border-t border-line bg-surface/95 px-4 py-2.5 shadow-pop backdrop-blur-md'
-            : 'rounded-card border border-line bg-surface px-3.5 py-3 shadow-card sm:px-4',
+            ? 'fixed inset-x-0 bottom-(--app-tabbar-h) z-30 animate-sheet-up border-t border-line bg-surface/95 px-pad py-2.5 shadow-pop backdrop-blur-md'
+            : 'rounded-card border border-line bg-surface p-3.5 sm:p-5',
         )}
       >
-        <div className="mx-auto flex w-full max-w-7xl items-center gap-3">
-          <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-ink">
+        <div className={cx('flex w-full items-center', pinned ? 'gap-3' : 'gap-3 sm:gap-4')}>
+          <span
+            aria-hidden="true"
+            className={cx('grid shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-ink', pinned ? 'size-10' : 'size-10 sm:size-11')}
+          >
             {ICONS[step.kind]}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[0.68rem] font-bold uppercase tracking-[0.12em] text-muted">Up next</p>
-            <p className="truncate font-semibold leading-snug text-ink">{label}</p>
-            {step.meta ? <p className="truncate text-xs text-muted">{step.meta}</p> : null}
+            <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">Up next</p>
+            <p className={cx('truncate font-medium leading-snug text-ink', !pinned && 'sm:text-lg')}>{label}</p>
+            {step.meta ? <p className="truncate text-xs text-muted sm:text-sm">{step.meta}</p> : null}
           </div>
           {playHere ? (
-            <Button size="sm" onClick={onWatch} leading={<PlayIcon size={14} />}>
+            <Button size={pinned ? 'sm' : 'md'} onClick={onWatch} leading={<PlayIcon size={14} />}>
               {action}
             </Button>
           ) : (
-            <Button size="sm" to={step.href} trailing={<ArrowRightIcon size={16} />}>
+            <Button size={pinned ? 'sm' : 'md'} to={step.href} trailing={<ArrowRightIcon size={16} />}>
               {action}
             </Button>
           )}

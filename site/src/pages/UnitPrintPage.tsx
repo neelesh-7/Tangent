@@ -9,6 +9,7 @@ import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { defaultSetNumber, parseSeed } from '../components/lesson/sheetSeed'
 import { MathText } from '../components/math/MathText'
 import { NotesSheet } from '../components/print/NotesSheet'
+import { PaperSheet, PrintFrame } from '../components/print/PaperSheet'
 import { parseUnitPrintKind, unitPrintHref, UNIT_PRINT_KINDS, type UnitPrintKind } from '../components/print/printPaths'
 import { PrintToolbar } from '../components/print/PrintToolbar'
 import { useLightPaper } from '../components/print/useLightPaper'
@@ -58,7 +59,7 @@ export default function UnitPrintPage() {
   useLightPaper()
 
   return (
-    <div className="tg-worksheet tg-notes-print min-h-dvh bg-canvas text-ink">
+    <PrintFrame notes>
       {found ? (
         <UnitPackage course={found.course} unit={found.unit} kind={kind} seedParam={parseSeed(params.get('seed'))} />
       ) : (
@@ -76,7 +77,7 @@ export default function UnitPrintPage() {
           </EmptyState>
         </main>
       )}
-    </div>
+    </PrintFrame>
   )
 }
 
@@ -129,7 +130,7 @@ function UnitPackage({ course, unit, kind, seedParam }: { course: Course; unit: 
   return (
     <>
       {toolbar}
-      <main className="tg-sheet mx-auto my-6 max-w-[52rem] rounded-card border border-line bg-surface px-5 py-7 shadow-card sm:my-10 sm:px-12 sm:py-12">
+      <PaperSheet notes className="px-5 py-7 sm:px-12 sm:py-12">
         <section aria-labelledby="unit-cover-title" className="break-after-page">
           <p className="text-sm font-semibold uppercase tracking-[0.1em] text-muted">
             {[course.code, course.title, SITE_NAME].filter(Boolean).join(' · ')}
@@ -210,7 +211,7 @@ function UnitPackage({ course, unit, kind, seedParam }: { course: Course; unit: 
             ) : null}
           </Fragment>
         ))}
-      </main>
+      </PaperSheet>
     </>
   )
 }

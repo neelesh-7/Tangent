@@ -16,14 +16,14 @@ export const LessonNotes = memo(function LessonNotes({ lesson, onSeek, time }: {
     <div className="max-w-3xl">
       {doc.length > 0 ? (
         <>
-          <header className="mb-8">
-            <h2 className="text-2xl font-extrabold text-ink">Lesson notes</h2>
-            <p className="mt-1 text-sm text-muted">{notesMeta(stats)}</p>
+          <header className="mb-10">
+            <h2 className="text-medium text-ink">Lesson notes</h2>
+            <p className="mt-2 text-body text-muted">{notesMeta(stats)}</p>
           </header>
           <NotesDoc lessonId={lesson.id} doc={doc} chapters={lesson.video?.chapters} onSeek={lesson.video ? onSeek : undefined} time={time} />
         </>
       ) : null}
-      {lesson.notes ? <KeyIdeas notes={lesson.notes} className={doc.length > 0 ? 'mt-12' : undefined} /> : null}
+      {lesson.notes ? <KeyIdeas notes={lesson.notes} className={doc.length > 0 ? 'mt-14' : undefined} /> : null}
     </div>
   )
 })

@@ -1,7 +1,11 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
+import { useParallax } from '../../lib/motion'
 import { paths } from '../course/courseHelpers'
+import '../home/home.css'
+import { STAGE_PRESETS, useStagePage } from '../stage'
 import { Button } from '../ui/Button'
 import { ArrowRightIcon, HomeIcon } from '../ui/Icon'
+import { PageHeader } from '../ui/PageHeader'
 import { Container } from './Container'
 import { useDocumentTitle } from './useDocumentTitle'
 
@@ -12,21 +16,31 @@ export interface NotFoundViewProps {
   actions?: ReactNode
 }
 
-/** Friendly 404 body, used by the catch-all route and by pages with unknown slugs. */
+/**
+ * Friendly 404 body, used by the catch-all route and by pages with unknown slugs (a lesson or unit
+ * that isn't there). The new look (docs/REDESIGN.md section 6): "Error 404" in the label column, a
+ * huge title, plain words and the way home and to the units, over the quiet 3D ring (dimmed so
+ * white text keeps 4.5:1 over every cover; all text here is white, as the dark theme's muted grey
+ * is not checked against the covers). The graph-paper picture drifts a little with the scroll on
+ * wide screens (parallax on a picture only, never with motion reduced).
+ */
 export function NotFoundView({
   title = 'This page went off on a tangent.',
   message = 'We couldn’t find what you were looking for. The link might have a typo, or it points to a lesson we haven’t recorded yet.',
   actions,
 }: NotFoundViewProps) {
   useDocumentTitle('Page not found')
+  useStagePage(STAGE_PRESETS.quiet)
+  const pictureRef = useRef<HTMLDivElement>(null)
+  useParallax(pictureRef, { media: '(min-width: 1024px)' })
   return (
-    <Container className="py-14 sm:py-20">
-      <div className="grid items-center gap-10 md:grid-cols-[1fr_1.05fr] md:gap-14">
-        <div className="animate-rise">
-          <p className="text-sm font-bold uppercase tracking-[0.12em] text-accent-ink">Error 404</p>
-          <h1 className="mt-3 text-4xl font-extrabold leading-[1.05] text-ink sm:text-5xl">{title}</h1>
-          <p className="mt-4 max-w-md text-base leading-relaxed text-muted sm:text-lg">{message}</p>
-          <div className="mt-8 flex flex-wrap gap-3">
+    <Container size="wide" className="tg-ring-text pb-[calc(3rem+4vw)]">
+      <PageHeader
+        eyebrow={<span className="text-ink">Error 404</span>}
+        title={title}
+        description={<p className="text-ink">{message}</p>}
+        actions={
+          <>
             {actions}
             <Button to="/" size="lg" leading={<HomeIcon size={18} />}>
               Back to home
@@ -34,9 +48,15 @@ export function NotFoundView({
             <Button to={paths.units()} size="lg" variant="secondary" trailing={<ArrowRightIcon size={18} />}>
               All units
             </Button>
+          </>
+        }
+      />
+      <div className="mt-[calc(1.5rem+2vw)] md:grid md:grid-cols-[var(--left-col)_minmax(0,1fr)] md:gap-x-col-gap">
+        <div ref={pictureRef} className="min-w-0 md:col-start-2">
+          <div data-speed="0.94" data-stage-ignore="" className="max-w-[36rem]">
+            <OffTangentIllustration />
           </div>
         </div>
-        <OffTangentIllustration />
       </div>
     </Container>
   )
@@ -77,7 +97,7 @@ const arrow = (() => {
 /** A curve whose tangent line escapes off the edge of the graph paper. */
 function OffTangentIllustration() {
   return (
-    <div className="relative overflow-hidden rounded-card border border-line bg-surface shadow-card" aria-hidden="true">
+    <div className="relative overflow-hidden rounded-card border border-line bg-surface" aria-hidden="true">
       <div className="bg-graph absolute inset-0 opacity-80" />
       <svg viewBox={`0 0 ${W} ${H}`} className="relative block h-auto w-full">
         <text

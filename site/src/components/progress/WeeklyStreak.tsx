@@ -6,16 +6,20 @@ import { StatCard } from './StatCard'
 import { STREAK_RULE, bestLine, thisWeekLine, useVisibleStreak } from './streak'
 import { cx } from './styles'
 
-/** Stat tile for the Progress page grid (renders a dt/dd pair; put it in a <dl>). Nothing until earned. */
+/**
+ * The streak among the Progress page's numbers (a dt/dd pair; put it in a <dl>), as one of its
+ * columns. Nothing until earned.
+ */
 export function StreakStat({ state, className }: { state: ProgressState; className?: string }) {
   const st = useVisibleStreak(state)
   if (!st) return null
   return (
     <StatCard
+      variant="column"
       label="Weekly streak"
       value={st.weeks}
       unit={st.weeks === 1 ? 'week' : 'weeks'}
-      icon={<FlameIcon size={16} />}
+      icon={<FlameIcon size={18} />}
       tone={st.weeks > 0 ? 'accent' : 'default'}
       hint={
         <>

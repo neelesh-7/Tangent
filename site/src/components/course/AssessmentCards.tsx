@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react'
-import type { Course, Lesson, Unit } from '../../content/types'
+import type { Course } from '../../content/types'
 import type { ProgressState } from '../../lib/progress/types'
 import { Button } from '../ui/Button'
 import { cx } from '../ui/cx'
-import { GraduationIcon, LockIcon, RotateIcon, SparkleIcon, StarIcon, type IconComponent } from '../ui/Icon'
-import { VisuallyHidden } from '../ui/VisuallyHidden'
+import { GraduationIcon, LockIcon, SparkleIcon, type IconComponent } from '../ui/Icon'
 import {
   CHALLENGE_QUESTIONS,
   assessmentMeta,
@@ -14,20 +13,11 @@ import {
   examInfo,
   levelLabel,
   shortDate,
-  unitTestBest,
-  unitTestInfo,
   unitsWithReadyLessons,
   type BestResult,
 } from './assessmentInfo'
 import { assessmentKeys, resumeLabel, runningAssessment } from '../assessment/storage'
 import { lessonNumber, paths, unitLabel, unitOf } from './courseHelpers'
-
-/** "The Power Rule, The Quotient Rule and First Principles" */
-function listTitles(lessons: readonly Lesson[]): string {
-  const t = lessons.map((l) => l.title)
-  if (t.length <= 1) return t.join('')
-  return `${t.slice(0, -1).join(', ')} and ${t[t.length - 1]}`
-}
 
 function BestLine({ best }: { best: BestResult | null }) {
   if (!best) return null
@@ -64,95 +54,6 @@ function Shell({ children, locked, className, label }: { children: ReactNode; lo
     >
       {children}
     </section>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Unit test
-// ---------------------------------------------------------------------------
-
-export interface UnitTestCardProps {
-  course: Course
-  unit: Unit
-  progress: ProgressState
-  /** "row": one line inside the course outline; "full": the unit page card */
-  variant?: 'row' | 'full'
-  /** this card holds the page's one filled button */
-  primary?: boolean
-  className?: string
-}
-
-/** The unit's timed test: ~30 min, one question on every skill of its recorded lessons. */
-export function UnitTestCard({ unit, progress, variant = 'full', primary = false, className }: UnitTestCardProps) {
-  const info = unitTestInfo(unit)
-  const name = `${unitLabel(unit)} test`
-
-  if (info.questions === 0) {
-    return (
-      <Shell locked label={name} className={className}>
-        <div className="flex items-center gap-3.5">
-          <Tile icon={LockIcon} tone="muted" />
-          <div className="min-w-0">
-            <p className="font-semibold text-ink">{name}</p>
-            <p className="text-sm text-muted">Unlocks when lessons are recorded.</p>
-          </div>
-        </div>
-      </Shell>
-    )
-  }
-
-  const best = unitTestBest(progress, unit)
-  const meta = `${assessmentMeta(info, { marks: true })} · timed`
-  const covers = info.partial ? `Covers the ${info.lessons.length === 1 ? 'lesson that is' : `${info.lessons.length} lessons that are`} recorded: ${listTitles(info.lessons)}.` : null
-  // a test left running in this browser: the button resumes it (the clock kept going)
-  const running = runningAssessment(assessmentKeys.unitTest(unit.id), progress)
-  const start = running ? resumeLabel(running) : best ? 'Retake with new questions' : 'Start unit test'
-
-  if (variant === 'row') {
-    return (
-      <Shell label={name} className={className}>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-          <div className="flex min-w-0 flex-1 items-start gap-3.5">
-            <Tile icon={StarIcon} />
-            <div className="min-w-0">
-              <p className="font-semibold text-ink">{name}</p>
-              <p className="text-sm text-muted">{meta}</p>
-              {best ? <BestLine best={best} /> : covers ? <p className="mt-0.5 text-xs text-muted">{covers}</p> : null}
-            </div>
-          </div>
-          <Button to={paths.unitTest(unit.id)} size="sm" variant={primary || running ? 'primary' : 'secondary'} className="self-start sm:self-center">
-            {running ? resumeLabel(running) : best ? 'Retake' : 'Start'}
-            <VisuallyHidden> {name}</VisuallyHidden>
-          </Button>
-        </div>
-      </Shell>
-    )
-  }
-
-  return (
-    <Shell label={name} className={cx('p-5 sm:p-6', className)}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-3.5">
-        <Tile icon={StarIcon} />
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-brand-ink">{name}</p>
-          <h3 className="mt-1 text-xl font-bold text-ink">{best ? 'Take the unit test again' : 'Ready for the unit test?'}</h3>
-          <p className="mt-1.5 text-sm leading-relaxed text-muted">
-            At least one question on every skill in this unit, timed like a real test. You’ll see your marks and every solution when you hand it in.
-          </p>
-          <p className="mt-2 text-sm font-semibold text-ink">{meta}</p>
-          {covers ? <p className="mt-1 text-sm text-muted">{covers}</p> : null}
-          <BestLine best={best} />
-        </div>
-      </div>
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:pl-[3.625rem]">
-        <Button to={paths.unitTest(unit.id)} variant={primary || running ? 'primary' : 'secondary'} leading={best && !running ? <RotateIcon size={16} /> : undefined}>
-          {start}
-        </Button>
-        <Button to={paths.unitTest(unit.id, true)} variant="ghost">
-          Untimed practice version
-        </Button>
-      </div>
-    </Shell>
   )
 }
 

@@ -1,14 +1,16 @@
-import { useId, useMemo, useState, type ReactNode } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { levelChanges, quizResult, sessionScorePct, type QuizResult } from '../../lib/progress/selectors'
 import type { ProgressState, SessionRecord } from '../../lib/progress/types'
+import { RowArrow, RowList } from '../ui/Rows'
 import { formatClock, formatDate, formatDuration, formatTime, plural } from './format'
-import { ChevronDownIcon } from './icons'
+import { AlertIcon } from './icons'
 import { LevelChangeList } from './LevelChangeList'
 import { courseTitle, findUnit, numberedLessonTitle, sessionHref, skillTitle, unitTitle } from './names'
 import { OntarioLevelBadge } from './OntarioLevelBadge'
 import { CATEGORY_LABEL, LEVEL_BAND, levelText } from './ontarioLevels'
-import { buttonClass, cardClass, cx } from './styles'
+import { panelIndentClass, rowButtonClass } from './pageStyles'
+import { buttonClass, cx } from './styles'
 
 const INITIAL_ROWS = 10
 
@@ -18,9 +20,10 @@ function ScorePill({ session }: { session: SessionRecord }) {
   const tone = pct >= 80 ? 'bg-success-soft text-success' : pct >= 50 ? 'bg-warning-soft text-warning' : 'bg-danger-soft text-danger'
   return (
     <span className="inline-flex items-center gap-2 whitespace-nowrap">
-      <span className={cx('rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums', tone)}>{pct}%</span>
+      <span className={cx('rounded-full px-2.5 py-0.5 text-sm font-medium tabular-nums', tone)}>{pct}%</span>
       <span className="text-muted tabular-nums">
         {session.correct}/{session.total}
+        <span className="sr-only"> right</span>
       </span>
     </span>
   )
@@ -30,55 +33,17 @@ function ScorePill({ session }: { session: SessionRecord }) {
 function ShowMore({ count, all, onToggle, controls }: { count: number; all: boolean; onToggle: () => void; controls: string }) {
   if (count <= INITIAL_ROWS) return null
   return (
-    <div className="border-t border-line px-4 py-2.5">
-      <button type="button" aria-controls={controls} aria-expanded={all} onClick={onToggle} className={buttonClass('ghost', 'sm')}>
+    <div className="mt-4">
+      <button type="button" aria-controls={controls} aria-expanded={all} onClick={onToggle} className={buttonClass('ghost', 'md', '-ml-2.5')}>
         {all ? 'Show fewer' : `Show all ${count}`}
       </button>
     </div>
   )
 }
 
-function Table({ caption, head, rows, empty }: { caption: string; head: string[]; rows: ReactNode[][]; empty: string }) {
-  const [all, setAll] = useState(false)
-  const regionId = useId()
-  if (rows.length === 0) return <p className={cx(cardClass, 'p-5 text-sm text-muted')}>{empty}</p>
-  const visible = all ? rows : rows.slice(0, INITIAL_ROWS)
-  return (
-    <div className={cx(cardClass, 'overflow-hidden')}>
-      <div id={regionId} role="region" aria-label={caption} tabIndex={0} className="overflow-x-auto focus-visible:outline-offset-[-2px]">
-        <table className="w-full min-w-[34rem] text-left text-sm">
-          <caption className="sr-only">{caption}</caption>
-          <thead className="bg-surface-2 text-xs font-semibold tracking-wide text-muted uppercase">
-            <tr>
-              {head.map((h) => (
-                <th key={h} scope="col" className="px-4 py-2.5 font-semibold">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {visible.map((cells, i) => (
-              <tr key={i} className="text-ink">
-                {cells.map((c, j) =>
-                  j === 0 ? (
-                    <th key={j} scope="row" className="px-4 py-3 font-medium whitespace-nowrap">
-                      {c}
-                    </th>
-                  ) : (
-                    <td key={j} className="px-4 py-3">
-                      {c}
-                    </td>
-                  ),
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <ShowMore count={rows.length} all={all} onToggle={() => setAll((v) => !v)} controls={regionId} />
-    </div>
-  )
+/** A list that has nothing in it yet: one line between two lines. */
+function EmptyLine({ children }: { children: string }) {
+  return <p className="border-y border-line py-row-pad text-body text-muted">{children}</p>
 }
 
 function usedSec(s: SessionRecord): number {
@@ -109,28 +74,24 @@ function coveredName(s: SessionRecord): string {
 const showsLevel = (s: SessionRecord) => s.mode !== 'challenge'
 
 /**
- * Finished unit tests, exams, challenges and old lesson quizzes, newest first:
- * marks, %, Ontario level; expand for marks by part and by category, time,
- * and each skill's level before → after.
+ * Finished unit tests, exams, challenges and old lesson quizzes, newest first, as rows (the date
+ * in the label column): marks, %, Ontario level. A row is one button that opens the marks by part
+ * and by category, the time, and each skill's level before → after.
  */
 export function TestsHistory({ sessions, state }: { sessions: SessionRecord[]; state: ProgressState }) {
   const [all, setAll] = useState(false)
   const listId = useId()
   if (sessions.length === 0) {
-    return (
-      <p className={cx(cardClass, 'p-5 text-sm text-muted')}>
-        No tests yet. Each unit has a timed unit test and the course has a final exam. Mastery challenges show up here too.
-      </p>
-    )
+    return <EmptyLine>No tests yet. Each unit has a timed unit test and the course has a final exam. Mastery challenges show up here too.</EmptyLine>
   }
   const visible = all ? sessions : sessions.slice(0, INITIAL_ROWS)
   return (
-    <div className={cx(cardClass, 'overflow-hidden')}>
-      <ul id={listId} aria-label="Tests and exams" className="divide-y divide-line">
+    <div>
+      <RowList as="ul" id={listId} aria-label="Tests and exams">
         {visible.map((s) => (
           <TestRow key={s.id} session={s} state={state} />
         ))}
-      </ul>
+      </RowList>
       <ShowMore count={sessions.length} all={all} onToggle={() => setAll((v) => !v)} controls={listId} />
     </div>
   )
@@ -144,41 +105,44 @@ function TestRow({ session, state }: { session: SessionRecord; state: ProgressSt
   const untimed = session.variant === 'untimed'
 
   return (
-    <li>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((v) => !v)}
-        className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2 focus-visible:outline-offset-[-2px] sm:gap-4"
-      >
-        <span className="min-w-0 flex-1">
-          <span className="block text-xs font-semibold tracking-wide text-muted uppercase">
+    <li className="border-b border-line">
+      <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((v) => !v)} className={cx(rowButtonClass, 'py-5')}>
+        <span className="pt-[0.15em] text-body text-ink tabular-nums">
+          <time dateTime={new Date(session.startedAt).toISOString()}>{formatDate(session.startedAt)}</time>
+        </span>
+        <span className="min-w-0">
+          <span className="block text-body text-muted">
             {KIND_LABEL[session.mode] ?? 'Test'}
             {untimed ? ' · Untimed practice' : ''}
           </span>
-          <span className="mt-0.5 block truncate font-semibold text-ink">{coveredName(session)}</span>
-          <span className="mt-0.5 block text-xs text-muted">
-            <time dateTime={new Date(session.startedAt).toISOString()}>{formatDate(session.startedAt)}</time>
-            {session.timedOut ? <span className="font-semibold text-warning"> · Ran out of time</span> : null}
+          <span className="mt-1 block text-medium text-ink decoration-1 underline-offset-[0.1em] group-hover/row:underline">{coveredName(session)}</span>
+          <span className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-body">
+            {result ? (
+              <>
+                <span className="font-medium text-ink tabular-nums">
+                  {result.earned}/{result.possible}
+                  <span className="sr-only"> {unit},</span>
+                </span>
+                <span className="text-muted tabular-nums">{result.pct}%</span>
+                {showsLevel(session) ? <OntarioLevelBadge level={result.level} /> : null}
+              </>
+            ) : (
+              <span className="text-muted">No questions</span>
+            )}
+            {session.timedOut ? (
+              <span className="inline-flex items-center gap-1.5 font-medium text-warning">
+                <AlertIcon size={16} className="text-warning-mark" />
+                Ran out of time
+              </span>
+            ) : null}
           </span>
         </span>
-        {result ? (
-          <span className="shrink-0 text-right">
-            <span className="block text-sm font-semibold text-ink tabular-nums">
-              {result.earned}/{result.possible}
-              <span className="sr-only"> {unit},</span>
-            </span>
-            <span className="block text-xs text-muted tabular-nums">{result.pct}%</span>
-          </span>
-        ) : (
-          <span className="shrink-0 text-sm text-muted">No questions</span>
-        )}
-        {result && showsLevel(session) ? <OntarioLevelBadge level={result.level} /> : null}
-        <ChevronDownIcon className={cx('shrink-0 text-muted transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
+        <span aria-hidden="true" className="grid min-h-11 place-items-center text-label text-ink">
+          <RowArrow className={open ? 'rotate-90' : undefined} />
+        </span>
       </button>
       {open ? (
-        <div id={panelId} className="border-t border-line bg-surface-2/50 px-4 pt-3 pb-4">
+        <div id={panelId} className={cx('pb-row-pad', panelIndentClass)}>
           <TestDetails session={session} result={result} state={state} />
         </div>
       ) : null}
@@ -204,8 +168,8 @@ interface MarksRow {
 
 function MarksTable({ caption, rows }: { caption: string; rows: MarksRow[] }) {
   return (
-    <table className="w-full text-left text-sm">
-      <caption className="mb-1.5 text-left text-xs font-semibold tracking-wide text-muted uppercase">{caption}</caption>
+    <table className="w-full max-w-3xl text-left text-body">
+      <caption className="mb-2 text-left font-medium text-ink">{caption}</caption>
       <thead className="sr-only">
         <tr>
           <th scope="col">Name</th>
@@ -214,10 +178,10 @@ function MarksTable({ caption, rows }: { caption: string; rows: MarksRow[] }) {
           <th scope="col">Level</th>
         </tr>
       </thead>
-      <tbody className="divide-y divide-line">
+      <tbody className="divide-y divide-line border-y border-line">
         {rows.map((c) => (
           <tr key={c.key} className="text-ink">
-            <th scope="row" className="py-2 pr-3 font-medium">
+            <th scope="row" className="py-2.5 pr-3 font-normal">
               {c.short ? (
                 <>
                   <span className="sm:hidden">{c.short}</span>
@@ -226,15 +190,15 @@ function MarksTable({ caption, rows }: { caption: string; rows: MarksRow[] }) {
               ) : (
                 c.long
               )}
-              <span aria-hidden="true" className="mt-1 block h-1.5 w-full max-w-48 overflow-hidden rounded-full bg-surface-2 ring-1 ring-line ring-inset">
+              <span aria-hidden="true" className="mt-1.5 block h-1.5 w-full max-w-48 overflow-hidden rounded-full bg-surface-2 ring-1 ring-line ring-inset">
                 <span className="block h-full rounded-full bg-brand-500" style={{ width: `${c.pct}%` }} />
               </span>
             </th>
-            <td className="py-2 pr-3 tabular-nums whitespace-nowrap">
+            <td className="py-2.5 pr-3 tabular-nums whitespace-nowrap">
               {c.earned}/{c.possible}
             </td>
-            <td className="py-2 pr-3 text-muted tabular-nums">{c.pct}%</td>
-            <td className="py-2 text-right">
+            <td className="py-2.5 pr-3 text-muted tabular-nums">{c.pct}%</td>
+            <td className="py-2.5 text-right">
               <OntarioLevelBadge level={c.level} size="sm" />
             </td>
           </tr>
@@ -259,8 +223,8 @@ function TestDetails({ session, result, state }: { session: SessionRecord; resul
   const marked = session.mode === 'quiz' || session.mode === 'unit-test' || session.mode === 'exam'
 
   return (
-    <div className="space-y-4">
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+    <div className="space-y-6">
+      <ul className="flex flex-wrap gap-x-5 gap-y-1 text-body text-muted">
         {facts.map((f) => (
           <li key={f}>{f}</li>
         ))}
@@ -274,14 +238,14 @@ function TestDetails({ session, result, state }: { session: SessionRecord; resul
           rows={result.categories.map((c) => ({ key: c.category, long: CATEGORY_LABEL[c.category].long, short: CATEGORY_LABEL[c.category].short, ...c }))}
         />
       ) : marked ? (
-        <p className="text-sm text-muted">
+        <p className="text-body text-muted">
           {result?.byMarks ? 'No category breakdown for this one.' : 'Marks by category (K/U, Application, Thinking, Communication) weren’t saved for this one.'}
         </p>
       ) : null}
-      {session.variant === 'untimed' ? <p className="text-sm text-muted">Untimed practice tests don’t change skill levels. The timed test does.</p> : null}
-      <LevelChangeList changes={changes} title="Skills, before → after" />
+      {session.variant === 'untimed' ? <p className="text-body text-muted">Untimed practice tests don’t change skill levels. The timed test does.</p> : null}
+      <LevelChangeList changes={changes} title="Skills, before → after" className="max-w-3xl" />
       {again ? (
-        <Link to={again} className={buttonClass('secondary', 'sm')}>
+        <Link to={again} className={buttonClass('secondary', 'md')}>
           {session.mode === 'challenge' ? 'Another challenge' : 'Retake with new questions'}
         </Link>
       ) : null}
@@ -293,34 +257,55 @@ function TestDetails({ session, result, state }: { session: SessionRecord; resul
 // Practice
 // ---------------------------------------------------------------------------
 
-const PRACTICE_TAG = 'ml-2 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-brand-ink'
+const PRACTICE_TAG = 'ml-2 inline-block rounded-full bg-brand-50 px-2 py-0.5 align-[0.1em] text-xs font-medium whitespace-nowrap text-brand-ink'
 
-/** Finished practice, skill practice and review sets, newest first. `practiceSec` maps session id → seconds spent answering. */
+/**
+ * Finished practice, skill practice and review sets, newest first, as rows: the date in the label
+ * column, then the lesson or skill, the score, the number of questions and the time spent.
+ * `practiceSec` maps session id → seconds spent answering.
+ */
 export function PracticeHistory({ sessions, practiceSec }: { sessions: SessionRecord[]; practiceSec: Map<string, number> }) {
-  const rows = sessions.map((s) => [
-    formatDate(s.startedAt),
-    <span key="lesson">
-      {s.scope?.kind === 'skill' ? skillTitle(s.scope.id) : numberedLessonTitle(s.lessonId)}
-      {s.mode === 'review' ? <span className={PRACTICE_TAG}>Review</span> : null}
-      {s.scope?.kind === 'skill' ? <span className={PRACTICE_TAG}>Skill practice</span> : null}
-    </span>,
-    <span key="score" className="inline-flex flex-wrap items-center gap-2">
-      <ScorePill session={s} />
-      {s.bonusRedeemed ? (
-        <span
-          title="Your one miss was erased by getting the bonus question right"
-          className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-accent-ink"
-        >
-          Bonus earned
-        </span>
-      ) : null}
-    </span>,
-    <span key="n" className="tabular-nums">
-      {s.total}
-    </span>,
-    <span key="t" className="whitespace-nowrap tabular-nums">
-      {formatDuration(practiceSec.get(s.id) ?? usedSec(s))}
-    </span>,
-  ])
-  return <Table caption="Practice history" head={['Date', 'Lesson', 'Score', 'Questions', 'Time']} rows={rows} empty="No practice sets finished yet." />
+  const [all, setAll] = useState(false)
+  const listId = useId()
+  if (sessions.length === 0) return <EmptyLine>No practice sets finished yet.</EmptyLine>
+  const visible = all ? sessions : sessions.slice(0, INITIAL_ROWS)
+  return (
+    <div>
+      <RowList as="ul" id={listId} aria-label="Practice history">
+        {visible.map((s) => (
+          <li key={s.id} className="grid-row-cols items-start border-b border-line py-4">
+            <span className="pt-px text-body text-ink tabular-nums">
+              <time dateTime={new Date(s.startedAt).toISOString()}>{formatDate(s.startedAt)}</time>
+            </span>
+            <div className="min-w-0">
+              <p className="font-medium text-ink">
+                {s.scope?.kind === 'skill' ? skillTitle(s.scope.id) : numberedLessonTitle(s.lessonId)}
+                {s.mode === 'review' ? <span className={PRACTICE_TAG}>Review</span> : null}
+                {s.scope?.kind === 'skill' ? <span className={PRACTICE_TAG}>Skill practice</span> : null}
+              </p>
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-body text-muted">
+                <ScorePill session={s} />
+                {s.bonusRedeemed ? (
+                  <span
+                    title="Your one miss was erased by getting the bonus question right"
+                    className="rounded-full bg-accent-soft px-2.5 py-0.5 text-sm font-medium whitespace-nowrap text-accent-ink"
+                  >
+                    Bonus earned
+                  </span>
+                ) : null}
+                <span className="tabular-nums">{plural(s.total, 'question')}</span>
+                {/* the rows lost the old table's column heads, so the time says what it is to a screen reader */}
+                <span className="whitespace-nowrap tabular-nums">
+                  <span className="sr-only">Time spent: </span>
+                  {formatDuration(practiceSec.get(s.id) ?? usedSec(s))}
+                </span>
+              </p>
+            </div>
+            <span aria-hidden="true" />
+          </li>
+        ))}
+      </RowList>
+      <ShowMore count={sessions.length} all={all} onToggle={() => setAll((v) => !v)} controls={listId} />
+    </div>
+  )
 }

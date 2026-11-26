@@ -51,29 +51,32 @@ export function Toaster() {
       role="status"
       aria-live="polite"
       className="pointer-events-none fixed inset-x-0 z-50 flex flex-col items-center gap-2 px-4"
-      style={{ bottom: 'calc(var(--app-tabbar-h, 0px) + 1rem + env(safe-area-inset-bottom))' }}
+      // above the phone tab bar and, on a lesson, the pinned Up next bar (--app-pinned-h)
+      style={{ bottom: 'calc(var(--app-tabbar-h, 0px) + var(--app-pinned-h, 0px) + 1rem + env(safe-area-inset-bottom))' }}
     >
+      {/* white, like the site's pills and footer: it stands out on the grey and the graphite page alike */}
       {toasts.map((t) => (
         <div
           key={t.id}
           className={cx(
-            'pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink shadow-pop',
+            'pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-card bg-brand-600 py-1.5 pr-1.5 pl-4 text-body text-on-brand shadow-pop',
             'motion-safe:animate-pop-in',
           )}
         >
           {t.tone === 'success' ? (
-            <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-success-soft text-success">
-              <CheckIcon size={14} />
+            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-success-mark text-on-mark">
+              <CheckIcon size={15} />
             </span>
           ) : null}
-          <p className="min-w-0 flex-1 leading-snug">{t.message}</p>
+          <p className="min-w-0 flex-1 py-1.5 leading-snug">{t.message}</p>
+          {/* the focus outline in the toast's own text colour: the site's white outline would vanish on it */}
           <button
             type="button"
             onClick={() => dismissToast(t.id)}
-            className="-my-1 -mr-2 grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink"
+            className="grid size-11 shrink-0 place-items-center rounded-full text-on-brand hover:bg-on-brand/10 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-on-brand"
             aria-label="Dismiss"
           >
-            <CloseIcon size={16} />
+            <CloseIcon size={18} />
           </button>
         </div>
       ))}

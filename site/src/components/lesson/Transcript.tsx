@@ -110,13 +110,13 @@ export const Transcript = memo(function Transcript({ rows, time, onSeek, active 
             aria-describedby={q ? countId : undefined}
             autoComplete="off"
             spellCheck={false}
-            className="h-11 w-full rounded-xl border border-field bg-surface pl-9 pr-10 text-base text-ink placeholder:text-faint focus:border-brand-500 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500 [&::-webkit-search-cancel-button]:hidden"
+            className="h-11 w-full rounded-xl border border-field bg-surface pl-9 pr-11 text-base text-ink placeholder:text-faint focus:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500 [&::-webkit-search-cancel-button]:hidden"
           />
           {query ? (
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink"
+              className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-xl text-muted hover:bg-surface-2 hover:text-ink"
             >
               <XIcon size={16} />
               <span className="sr-only">Clear the search</span>
@@ -131,7 +131,7 @@ export const Transcript = memo(function Transcript({ rows, time, onSeek, active 
             setFollow((f) => !f)
             setPaused(false)
           }}
-          className="inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl px-3 text-sm font-semibold text-ink hover:bg-surface-2"
+          className="inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-2"
         >
           <span
             aria-hidden="true"
@@ -182,11 +182,11 @@ export const Transcript = memo(function Transcript({ rows, time, onSeek, active 
                   onClick={() => onSeek(r.t)}
                   aria-current={on ? 'true' : undefined}
                   className={cx(
-                    'flex w-full gap-3 rounded-lg border-l-[3px] px-2.5 py-2 text-left text-[0.95rem] leading-relaxed transition-colors',
+                    'flex min-h-11 w-full gap-3 rounded-lg border-l-[3px] px-2.5 py-2 text-left text-base leading-relaxed transition-colors',
                     on ? 'border-brand-600 bg-brand-50 text-ink' : 'border-transparent text-ink/85 hover:bg-surface-2 hover:text-ink',
                   )}
                 >
-                  <span className={cx('w-10 shrink-0 pt-[0.2rem] font-mono text-xs font-semibold tabular-nums', on ? 'text-brand-ink' : 'text-muted')}>
+                  <span className={cx('w-10 shrink-0 pt-[0.25rem] font-mono text-xs font-medium tabular-nums', on ? 'text-brand-ink' : 'text-muted')}>
                     <span className="sr-only">Play from </span>
                     {formatClock(r.t)}
                   </span>

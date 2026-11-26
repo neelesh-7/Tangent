@@ -1,4 +1,6 @@
 /** Copy shared by the unit test and exam screens (Canadian spelling, neutral tone). */
+import { formatDuration } from '../course/assessmentInfo'
+import { keepTogether } from '../home/testRows'
 
 export function timedRules(noun: 'test' | 'exam'): string[] {
   return [
@@ -53,11 +55,25 @@ export function coverageHeading(ready: number, total: number, where: 'unit' | 'c
 /**
  * A note when the derived limit differs from the target (coverage beats the clock).
  * `onePerSkill`: the questions are one per skill with nothing extra, so coverage alone set the length.
+ * Durations read as the start screen's facts do ("2 h 15 min", from formatDuration).
  */
 export function timeNote(minutes: number, target: number, noun: 'test' | 'exam', partial: boolean, onePerSkill: boolean): string | null {
-  if (minutes >= target + 5 && onePerSkill) return `This ${noun} runs ${minutes} min instead of the usual ${target} so that every skill gets at least one question.`
-  if (minutes <= target - 5 && partial) return `Shorter than the usual ${target} min because only some lessons are recorded so far.`
+  const time = (m: number) => keepTogether(formatDuration(m))
+  if (minutes >= target + 5 && onePerSkill) return `This ${noun} runs ${time(minutes)} instead of the usual ${time(target)} so that every skill gets at least one question.`
+  if (minutes <= target - 5 && partial) return `Shorter than the usual ${time(target)} because only some lessons are recorded so far.`
   return null
+}
+
+/**
+ * "1 h 30 min" with no-break spaces inside each number and unit, so a narrow label column breaks
+ * between them only. One copy, the homepage rows' (home/testRows.ts, tested there), so the start
+ * screens and the homepage always format a time the same way.
+ */
+export { keepTogether }
+
+/** "Skill practice · The Power Rule" with a no-break space before each " · ", so a wrapped label never starts a line with the dot. */
+export function keepSeparator(text: string): string {
+  return text.replace(/ · /g, ' · ')
 }
 
 export function shortDate(ts: number): string {

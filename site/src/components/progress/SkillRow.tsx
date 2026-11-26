@@ -21,23 +21,27 @@ export interface SkillRowProps {
   className?: string
 }
 
+/**
+ * One skill as an imdday row: its mastery square in the label column, the skill's name in the
+ * medium size with its lesson, level and stats under it, and the action in the arrow column (under
+ * the text on a phone).
+ */
 export function SkillRow({ skillId, level, title, subtitle, stats, action, children, className }: SkillRowProps) {
   const name = title ?? skillTitle(skillId)
   return (
-    <div className={cx('flex flex-col gap-3 sm:flex-row sm:items-start', className)}>
-      <div className="flex min-w-0 flex-1 gap-3">
-        <MasterySquares levels={[level]} labels={[name]} size="md" className="mt-0.5" />
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold leading-snug text-ink">{name}</p>
-          {subtitle ? <p className="mt-0.5 text-sm text-muted">{subtitle}</p> : null}
-          <p className="mt-1 text-sm text-muted">
-            <span className="font-medium text-ink">{LEVEL_LABEL[level]}</span>
-            {stats ? <span> · {stats}</span> : null}
-          </p>
-          {children ? <div className="mt-2">{children}</div> : null}
-        </div>
+    <div className={cx('grid-row-cols items-start py-row-pad max-md:grid-cols-[var(--left-col)_minmax(0,1fr)]', className)}>
+      <MasterySquares levels={[level]} labels={[name]} size="md" className="mt-[0.45em]" />
+      <div className="min-w-0">
+        {/* an h3: the rows sit under a section's h2 */}
+        <h3 className="text-medium text-ink">{name}</h3>
+        {subtitle ? <p className="mt-2 text-body text-muted">{subtitle}</p> : null}
+        <p className="mt-1 text-body text-muted">
+          <span className="font-medium text-ink">{LEVEL_LABEL[level]}</span>
+          {stats ? <span> · {stats}</span> : null}
+        </p>
+        {children ? <div className="mt-4">{children}</div> : null}
       </div>
-      {action ? <div className="shrink-0 sm:pl-2">{action}</div> : null}
+      {action ? <div className="col-start-2 mt-5 md:col-start-3 md:mt-1">{action}</div> : null}
     </div>
   )
 }

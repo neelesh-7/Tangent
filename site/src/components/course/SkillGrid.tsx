@@ -15,6 +15,16 @@ import { isComingLater, lessonNumber, paths, unitLabel } from './courseHelpers'
 
 const PROFICIENT = new Set<MasteryLevel>(['proficient', 'mastered'])
 
+/**
+ * The Up next lesson or test: a 2 px white ring drawn with a box shadow, flush with the button
+ * (5.6:1 on the grey panel, more on graphite). It is not an outline, so the focus ring (the
+ * global 2 px white outline) still shows on top: pushed 4 px out, it leaves a 2 px gap, a second
+ * ring outside the first, so a focused Up next button never looks the same as a resting one.
+ * Forced colours (Windows High Contrast) drop box shadows, so there the marker is a 2 px outline
+ * in the system colour instead: flush at rest, pushed 4 px out by keyboard focus.
+ */
+const UP_NEXT_RING = 'ring-2 ring-brand-500 focus-visible:outline-offset-4 forced-colors:outline-2 forced-colors:outline-solid'
+
 export interface SkillGridProps {
   course: Course
   progress: ProgressState
@@ -128,8 +138,8 @@ function LessonSquares({
         onOpen(sq?.dataset.skill)
       }}
       className={cx(
-        '-mx-1 inline-flex min-h-11 flex-wrap items-center gap-1 rounded-lg px-1 py-1.5 transition-colors hover:bg-surface-2',
-        highlighted && 'outline-2 outline-offset-1 outline-brand-500',
+        '-mx-1 inline-flex min-h-11 min-w-11 flex-wrap items-center justify-center gap-1 rounded-lg px-1 py-1.5 transition-colors hover:bg-surface-2',
+        highlighted && UP_NEXT_RING,
       )}
     >
       {lesson.skills.map((id, i) => (
@@ -151,7 +161,7 @@ function TestStar({ unit, progress, highlighted, onOpen }: { unit: Unit; progres
       className={cx(
         'grid size-11 place-items-center rounded-lg transition-colors hover:bg-surface-2',
         best ? 'text-accent-ink' : 'text-faint hover:text-ink',
-        highlighted && 'outline-2 outline-offset-1 outline-brand-500',
+        highlighted && UP_NEXT_RING,
       )}
     >
       <StarIcon size={18} fill={best ? 'currentColor' : 'none'} />

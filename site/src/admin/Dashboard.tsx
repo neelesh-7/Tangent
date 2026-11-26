@@ -95,8 +95,8 @@ export function PageLoading({ children = 'Loading…', className }: { children?:
  */
 function PageLoadFailed() {
   return (
-    <Panel title="This page didn't load" className="mx-auto max-w-lg">
-      <div className="space-y-4 text-sm leading-relaxed text-muted">
+    <Panel title="This page didn't load" className="max-w-2xl">
+      <div className="space-y-4 text-body text-muted">
         <p>The dashboard was probably updated since this tab was opened. Reload the page to get the new version.</p>
         <button type="button" className={buttonClass('primary')} onClick={() => window.location.reload()}>
           Reload the page
@@ -109,9 +109,9 @@ function PageLoadFailed() {
 /** A short card in place of the dashboard (signed out, not an admin, an error), in AdminGateFrame. */
 export function AdminGate({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="mx-auto max-w-lg space-y-4 rounded-card border border-line bg-surface p-6 shadow-card">
-      <h1 className="font-display text-xl font-semibold">{title}</h1>
-      <div className="space-y-4 text-sm leading-relaxed text-muted">{children}</div>
+    <div className="mx-auto max-w-lg space-y-5 rounded-card border border-line bg-surface p-6 sm:p-8">
+      <h1 className="text-medium text-ink">{title}</h1>
+      <div className="space-y-4 text-body text-muted">{children}</div>
     </div>
   )
 }

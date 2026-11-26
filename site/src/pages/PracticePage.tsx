@@ -1,22 +1,27 @@
 import { useEffect, useMemo, useState } from 'react'
 import { lessonIdFromKey, skillIdFromKey } from '../content'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { buildPracticeSet, type ProblemRef } from '../engine/api'
 import { buildSkillPractice } from '../engine/assessments'
 import { getLesson, getSkill, lessonPath, type LessonLocation } from '../content/index'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
+import { Container } from '../components/layout/Container'
 import { paths } from '../components/course/courseHelpers'
+import { keepSeparator, keepTogether } from '../components/assessment/copy'
+import { BackLink, IntroActions, IntroBlock, IntroFacts, IntroLinks, IntroNotice } from '../components/assessment/introParts'
 import { worksheetHref } from '../components/print/printPaths'
 import { LessonUnavailable } from '../components/problem/LessonUnavailable'
 import { PracticeRunner } from '../components/problem/PracticeRunner'
 import { warmUp } from '../components/problem/warmUp'
 import { Button } from '../components/ui/Button'
-import { Card } from '../components/ui/Card'
-import { ArrowLeftIcon, CheckIcon, ClockIcon, InfoIcon, ListIcon, PrinterIcon, SparkleIcon, StopwatchIcon } from '../components/ui/Icon'
+import { PageHeader } from '../components/ui/PageHeader'
+import { CheckIcon, PrinterIcon, SparkleIcon, StopwatchIcon } from '../components/ui/Icon'
 
 /**
  * /practice/:lessonId — intro panel, then one problem at a time with instant feedback.
  * /practice/:lessonId?skill=<skillId> — 4-question skill practice, starts straight away.
+ * Focus mode (no tab bar on phones, no scroll effects): the page sits on the site's grid, its
+ * left edge under the logo.
  */
 export default function PracticePage() {
   const { lessonId: lessonParam = '' } = useParams()
@@ -32,15 +37,11 @@ export default function PracticePage() {
   const ready = Boolean(loc && loc.lesson.status === 'ready')
 
   return (
-    <div className="mx-auto w-full max-w-[760px] px-4 pb-10 pt-5 sm:px-6 sm:pt-8">
+    <Container className="pb-[calc(3rem+4vw)]">
       {loc ? (
-        <Link
-          to={lessonPath(loc.lesson.id)}
-          className="mb-4 inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-semibold text-muted hover:text-ink"
-        >
-          <ArrowLeftIcon size={16} />
+        <BackLink to={lessonPath(loc.lesson.id)} className="mt-4">
           {loc.lesson.title}
-        </Link>
+        </BackLink>
       ) : null}
       {loc && ready && skillId ? (
         <SkillPracticeScreen key={`${loc.lesson.id}|${skillId}`} loc={loc} skillId={skillId} />
@@ -49,7 +50,7 @@ export default function PracticePage() {
       ) : (
         <LessonUnavailable loc={loc} what="practice" />
       )}
-    </div>
+    </Container>
   )
 }
 
@@ -61,11 +62,12 @@ function SkillPracticeScreen({ loc, skillId }: { loc: LessonLocation; skillId: s
   const title = getSkill(skillId)?.title ?? 'Skill practice'
   return (
     <>
-      <div className="mb-5">
-        <p className="text-sm font-bold uppercase tracking-[0.08em] text-brand-ink">Skill practice · {loc.lesson.title}</p>
-        <h1 className="mt-1 text-2xl font-extrabold leading-tight text-ink sm:text-3xl">{title}</h1>
-        <p className="mt-1.5 text-[0.98rem] text-muted">4 questions, easy to hard. Get 3 right to level up, 4 for Proficient.</p>
-      </div>
+      <PageHeader
+        eyebrow={keepSeparator(`Skill practice · ${loc.lesson.title}`)}
+        title={title}
+        description="4 questions, easy to hard. Get 3 right to level up, 4 for Proficient."
+        reveal={false}
+      />
       <PracticeRunner
         key={run.id}
         mode="practice"
@@ -107,80 +109,40 @@ export function PracticeScreen({ loc, unknownSkill = false }: { loc: LessonLocat
 
   return (
     <>
-      {unknownSkill ? (
-        <p role="status" className="mb-4 flex items-center gap-3 rounded-card border border-brand-100 bg-brand-50 px-4 py-3 text-[0.98rem] text-ink">
-          <InfoIcon size={20} className="shrink-0 text-brand-ink" />
-          That skill isn’t part of this lesson, so here’s the lesson’s full practice set.
-        </p>
+      {unknownSkill ? <IntroNotice className="mt-4">That skill isn’t part of this lesson, so here’s the lesson’s full practice set.</IntroNotice> : null}
+      <PageHeader
+        eyebrow={keepSeparator(`Practice · ${course.code ? `${course.code} ` : ''}Unit ${unit.number}`)}
+        title={lesson.title}
+        description="Questions start easy and get harder. If you miss one, you’ll see what most likely went wrong and get one more try. After that, or whenever you choose “Show me how”, you’ll see the full worked solution, solved the same way as in the video."
+        reveal={false}
+      />
+
+      <IntroFacts
+        label="This practice set at a glance"
+        facts={[
+          { key: 'q', label: `About ${count}`, title: 'Questions' },
+          { key: 't', label: keepTogether(`About ${practice?.targetMinutes ?? 20} min`), title: 'Time' },
+          { key: 'f', label: <CheckIcon size={24} className="size-[max(1.125rem,0.8em)]" />, title: 'Instant feedback' },
+        ]}
+      />
+
+      {skills.length ? (
+        <IntroBlock heading="Skills in this set" lead="Tap a skill for 4 quick questions on just that one.">
+          <IntroLinks items={skills.map((s) => ({ key: s.id, title: s.title, href: paths.skillPractice(lesson.id, s.id) }))} />
+        </IntroBlock>
       ) : null}
-      <Card padding="lg" className="animate-rise motion-reduce:animate-none">
-        <p className="text-sm font-bold uppercase tracking-[0.08em] text-brand-ink">
-          Practice · {course.code ? `${course.code} ` : ''}Unit {unit.number}
-        </p>
-        <h1 className="mt-2 text-[1.75rem] leading-[1.15] font-extrabold text-ink sm:text-4xl">{lesson.title}</h1>
 
-        <ul role="list" className="mt-6 grid gap-3 text-[1.02rem] text-ink sm:grid-cols-3">
-          <li className="flex items-center gap-3 rounded-xl bg-surface-2 px-4 py-3">
-            <ListIcon size={20} className="text-brand-ink" />
-            <span>
-              About <strong className="font-semibold">{count}</strong> questions
-            </span>
-          </li>
-          <li className="flex items-center gap-3 rounded-xl bg-surface-2 px-4 py-3">
-            <ClockIcon size={20} className="text-brand-ink" />
-            <span>
-              About <strong className="font-semibold">{practice?.targetMinutes ?? 20} min</strong>
-            </span>
-          </li>
-          <li className="flex items-center gap-3 rounded-xl bg-surface-2 px-4 py-3">
-            <CheckIcon size={20} className="text-success" />
-            <span>Instant feedback</span>
-          </li>
-        </ul>
-
-        <p className="mt-6 max-w-prose text-[1.05rem] leading-relaxed text-muted">
-          Questions start easy and get harder. If you miss one, you’ll see what most likely went wrong and get one more try. After that, or whenever
-          you choose “Show me how”, you’ll see the full worked solution, solved the same way as in the video.
-        </p>
-
-        {skills.length ? (
-          <div className="mt-5">
-            <p className="text-sm font-semibold text-ink">Skills in this set</p>
-            <p className="text-sm text-muted">Tap a skill for 4 quick questions on just that one.</p>
-            <ul role="list" className="mt-2 flex flex-wrap gap-2">
-              {skills.map((s) => (
-                <li key={s.id}>
-                  <Link
-                    to={paths.skillPractice(lesson.id, s.id)}
-                    className="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-3.5 text-sm text-muted hover:border-brand-400 hover:text-ink"
-                  >
-                    {s.title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-          <Button size="lg" onClick={start} leading={<SparkleIcon size={18} />}>
-            Start practice
-          </Button>
-          <Button to={paths.unitTest(unit.id)} variant="secondary" size="lg" leading={<StopwatchIcon size={18} />}>
-            Unit {unit.number} test
-          </Button>
-          <Button
-            href={worksheetHref(lesson.id)}
-            target="_blank"
-            rel="noopener"
-            variant="ghost"
-            size="lg"
-            leading={<PrinterIcon size={18} />}
-          >
-            Printable worksheet
-          </Button>
-        </div>
-      </Card>
+      <IntroActions>
+        <Button size="lg" onClick={start} leading={<SparkleIcon size={18} />}>
+          Start practice
+        </Button>
+        <Button to={paths.unitTest(unit.id)} variant="secondary" size="lg" leading={<StopwatchIcon size={18} />}>
+          Unit {unit.number} test
+        </Button>
+        <Button href={worksheetHref(lesson.id)} target="_blank" rel="noopener" variant="ghost" size="lg" leading={<PrinterIcon size={18} />}>
+          Printable worksheet
+        </Button>
+      </IntroActions>
     </>
   )
 }

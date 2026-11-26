@@ -11,8 +11,10 @@ export interface PrintChoice {
 }
 
 /**
- * Screen-only bar above a printable: back link, the versions of this sheet
- * (blank / filled in, worksheet / solutions …) and Print. Hidden in print.
+ * Screen-only bar above a printable, in the site's look (docs/REDESIGN.md section 6): on the page's
+ * side padding, the back link (underlined, like every text link) on the left; the versions of this
+ * sheet (blank / filled in, worksheet / solutions …) as a pill switch whose current version has its
+ * own ring, any extra buttons, and Print as the white pill on the right. Hidden in print.
  */
 export function PrintToolbar({
   backTo,
@@ -30,15 +32,20 @@ export function PrintToolbar({
   extra?: ReactNode
 }) {
   return (
-    <div data-print-hide className="sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur-md">
-      <div className="mx-auto flex max-w-[52rem] flex-wrap items-center gap-x-2 gap-y-2 px-4 py-2.5">
-        <Link to={backTo} className="mr-auto inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-muted hover:text-ink">
-          <ArrowLeftIcon size={16} />
+    // Opaque on purpose: the white sheet scrolls under this sticky bar, and canvas at 90% over it
+    // drops the bar's white text to about 4.2:1 (lessonLook.test.ts checks it stays 4.5:1 or more)
+    <div data-print-hide className="sticky top-0 z-10 border-b border-line bg-canvas">
+      <div className="mx-auto flex max-w-[calc(110rem+2*var(--pad))] flex-wrap items-center gap-x-3 gap-y-2 px-pad py-2.5">
+        <Link
+          to={backTo}
+          className="mr-auto inline-flex min-h-11 min-w-11 items-center gap-2 rounded-md text-body text-ink underline decoration-1 underline-offset-[0.22em] hover:decoration-2"
+        >
+          <ArrowLeftIcon size={18} />
           <span className="max-sm:sr-only">{backLabel}</span>
         </Link>
         {choices && choices.length > 0 ? (
           <nav aria-label={choicesLabel ?? 'Version'} className="order-last w-full sm:order-none sm:w-auto">
-            <ul className="no-scrollbar flex gap-1 overflow-x-auto rounded-xl border border-line bg-surface-2 p-1">
+            <ul className="no-scrollbar flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface-2 p-1">
               {choices.map((c) => (
                 <li key={c.label} className="shrink-0">
                   <Link
@@ -46,8 +53,10 @@ export function PrintToolbar({
                     replace
                     aria-current={c.current ? 'page' : undefined}
                     className={cx(
-                      'inline-flex min-h-9 items-center rounded-lg px-3 text-sm font-semibold whitespace-nowrap transition-colors',
-                      c.current ? 'bg-surface text-ink shadow-card' : 'text-muted hover:text-ink',
+                      // 44 px tall; the current version keeps its own ring (in grey the chips' fills are
+                      // only 1.1:1 apart), as the kit's pill tabs do
+                      'inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium whitespace-nowrap transition-colors',
+                      c.current ? 'bg-surface text-ink ring-1 ring-brand-600 dark:ring-brand-400' : 'text-muted hover:text-ink',
                     )}
                   >
                     {c.label}

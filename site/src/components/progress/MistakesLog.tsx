@@ -4,8 +4,9 @@ import { isBlankAttempt, mistakes } from '../../lib/progress/selectors'
 import type { ProgressState } from '../../lib/progress/types'
 import { plural } from './format'
 import { MistakeCard } from './MistakeCard'
+import { RowList } from '../ui/Rows'
 import { lessonTitle } from './names'
-import { buttonClass, cardClass, cx, inputClass } from './styles'
+import { buttonClass, cx, inputClass } from './styles'
 
 export const MISTAKES_PAGE_SIZE = 10
 
@@ -39,14 +40,18 @@ export function MistakesLog({ state }: { state: ProgressState }) {
   const visible = filtered.slice(0, shown)
 
   if (everything.length === 0) {
-    return <p className={cx(cardClass, 'p-5 text-sm text-muted')}>No mistakes logged yet. When you get a question wrong, it lands here with the reason and the full solution.</p>
+    return (
+      <p className="border-y border-line py-row-pad text-body text-muted">
+        No mistakes logged yet. When you get a question wrong, it lands here with the reason and the full solution.
+      </p>
+    )
   }
 
   return (
     <div>
       {lessons.length > 1 ? (
-        <div className="mb-4 max-w-sm">
-          <label htmlFor={selectId} className="mb-1.5 block text-sm font-semibold text-ink">
+        <div className="mb-6 max-w-sm">
+          <label htmlFor={selectId} className="mb-2 block font-medium text-ink">
             Lesson
           </label>
           <select
@@ -69,16 +74,16 @@ export function MistakesLog({ state }: { state: ProgressState }) {
         </div>
       ) : null}
 
-      <ul className="space-y-3">
+      <RowList as="ul">
         {visible.map((a) => (
-          <li key={a.id}>
+          <li key={a.id} className="border-b border-line">
             <MistakeCard attempt={a} showLesson={active === 'all'} />
           </li>
         ))}
-      </ul>
+      </RowList>
 
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <p id={statusId} aria-live="polite" className="text-sm text-muted">
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <p id={statusId} aria-live="polite" className="text-body text-muted">
           Showing {visible.length} of {plural(filtered.length, 'mistake')}
         </p>
         {blankCount > 0 && blankCount < everything.length ? (
@@ -89,13 +94,13 @@ export function MistakesLog({ state }: { state: ProgressState }) {
               setIncludeBlank((v) => !v)
               setShown(MISTAKES_PAGE_SIZE)
             }}
-            className={buttonClass('ghost', 'sm')}
+            className={buttonClass('ghost', 'md')}
           >
             {includeBlank ? 'Hide questions left blank' : `Also show ${plural(blankCount, 'question')} left blank`}
           </button>
         ) : null}
         {filtered.length > visible.length ? (
-          <button type="button" onClick={() => setShown((n) => n + MISTAKES_PAGE_SIZE)} className={buttonClass('secondary', 'sm')}>
+          <button type="button" onClick={() => setShown((n) => n + MISTAKES_PAGE_SIZE)} className={buttonClass('secondary', 'md')}>
             Show {Math.min(MISTAKES_PAGE_SIZE, filtered.length - visible.length)} more
           </button>
         ) : null}

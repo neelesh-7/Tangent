@@ -117,7 +117,7 @@ function NewLessonForm({ starting, onAuthLost }: { starting: boolean; onAuthLost
 
   const unitSlug = unit?.slug ?? ''
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
+    <div className="max-w-2xl space-y-4">
       <Panel title="New lesson">
         <form
           className="space-y-5"
@@ -217,7 +217,7 @@ function NewLessonForm({ starting, onAuthLost }: { starting: boolean; onAuthLost
                 <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
                   {startError.blockers.map((j) => (
                     <li key={j.id}>
-                      <a href={`#/jobs/${j.id}`} className="font-semibold underline underline-offset-2">
+                      <a href={`#/jobs/${j.id}`} className="font-medium underline decoration-1 underline-offset-[0.2em] hover:decoration-2">
                         {j.title || j.slug || 'Untitled'}
                       </a>
                     </li>

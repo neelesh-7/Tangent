@@ -20,10 +20,15 @@ export interface CalloutOverlayProps {
   onActiveChange?: (keys: string[]) => void
 }
 
-/** Board-ink colours on the always-dark player (the warning token's dark-mode value, cobalt 300). */
+/**
+ * The bar and label colours of a lower-third card. The player's chrome is the same in every theme, so
+ * these are fixed too: the key step takes player-keystep (4.5:1 on its card over a black or a white
+ * frame, designTokens.test.ts); a correction keeps the warning amber of the dark theme, which has no
+ * player token of its own yet (8.9:1 on the card over a white frame).
+ */
 const KIND_STYLE: Record<Exclude<VideoCallout['kind'], 'title'>, { bar: string; label: string }> = {
   correction: { bar: 'bg-[#ffb84d]', label: 'text-[#ffb84d]' },
-  'key-step': { bar: 'bg-brand-300', label: 'text-brand-300' },
+  'key-step': { bar: 'bg-player-keystep', label: 'text-player-keystep' },
 }
 
 /**
@@ -140,9 +145,9 @@ function DismissButton({ label, onClick, tone }: { label: string; onClick: () =>
       onClick={onClick}
       aria-label={label}
       className={cx(
-        // 32 px visual, 44 px hit area
-        'pointer-events-auto relative grid size-8 shrink-0 place-items-center rounded-lg transition-colors after:absolute after:-inset-1.5 after:content-[""] focus-visible:outline-2 focus-visible:outline-accent-400',
-        tone === 'dark' ? 'text-white/65 hover:bg-white/10 hover:text-white' : 'text-[#14182e]/55 hover:bg-black/5 hover:text-[#14182e]',
+        // 32 px visual, 44 px hit area; the player's focus colour reads on the dark card and the white strip
+        'pointer-events-auto relative grid size-8 shrink-0 place-items-center rounded-lg transition-colors after:absolute after:-inset-1.5 after:content-[""] focus-visible:outline-2 focus-visible:outline-player-focus',
+        tone === 'dark' ? 'text-white/65 hover:bg-white/10 hover:text-white' : 'text-player-on-accent/60 hover:bg-black/5 hover:text-player-on-accent',
       )}
     >
       <XIcon size={16} />
@@ -193,9 +198,11 @@ function TitleStrip({ callout, onDismiss }: { callout: PreparedCallout; onDismis
     <div
       role="note"
       aria-label="Lesson title"
-      className="pointer-events-auto absolute inset-x-0 top-0 flex animate-fade-in items-center gap-[1.4cqw] bg-[#f8f8f5]/97 py-[1.1cqw] pl-[3.2cqw] pr-[1.2cqw] text-[#14182e] shadow-[0_1px_0_rgb(20_24_46/0.08),0_10px_24px_-14px_rgb(0_0_0/0.45)]"
+      // a white strip over the board's own title (player-accent, a touch see-through), in the player's
+      // black ink; its bar is that ink too (the white brand bar it had was invisible on the white strip)
+      className="pointer-events-auto absolute inset-x-0 top-0 flex animate-fade-in items-center gap-[1.4cqw] bg-player-accent/97 py-[1.1cqw] pl-[3.2cqw] pr-[1.2cqw] text-player-on-accent shadow-[0_1px_0_rgb(0_0_0/0.08),0_10px_24px_-14px_rgb(0_0_0/0.45)]"
     >
-      <span aria-hidden="true" className="my-[0.3cqw] w-[3px] shrink-0 self-stretch rounded-full bg-brand-600 @3xl:w-1" />
+      <span aria-hidden="true" className="my-[0.3cqw] w-[3px] shrink-0 self-stretch rounded-full bg-player-on-accent @3xl:w-1" />
       <MathText
         source={callout.text}
         className="min-w-0 flex-1 font-display text-[length:clamp(0.85rem,2.9cqw,2.6rem)] font-bold leading-tight tracking-tight"

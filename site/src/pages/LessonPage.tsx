@@ -11,6 +11,7 @@ import { Container } from '../components/layout/Container'
 import { NotFoundView } from '../components/layout/NotFoundView'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { LessonGoals } from '../components/lesson/LessonGoals'
+import { LessonMastery } from '../components/lesson/LessonMastery'
 import { LessonNotes } from '../components/lesson/LessonNotes'
 import { LessonTabs, type LessonTab } from '../components/lesson/LessonTabs'
 import { createPlaybackTime } from '../components/lesson/playbackTime'
@@ -18,12 +19,13 @@ import { Transcript, TranscriptSkeleton } from '../components/lesson/Transcript'
 import { unitTestInfo } from '../components/lesson/unitTest'
 import { UpNextBar } from '../components/lesson/UpNextBar'
 import { useTranscript } from '../components/lesson/useTranscript'
-import { MasterySquares } from '../components/progress/MasterySquares'
 import { ClockIcon } from '../components/ui/Icon'
+import { PageHeader } from '../components/ui/PageHeader'
 import { EndCard } from '../components/video/EndCard'
 import { VideoPlayer } from '../components/video/VideoPlayer'
 import { findLessonBySlugs, type LessonLocation } from '../content'
 import type { Course, Lesson, Unit } from '../content/types'
+import { useScrollRefresh } from '../lib/motion'
 import { practiceStepFor } from '../lib/nextStep'
 import { mistakes } from '../lib/progress/selectors'
 import { useProgress } from '../lib/progress/store'
@@ -44,7 +46,13 @@ export default function LessonPage() {
 }
 
 /** keeps "20 min" / "12 questions" together when the end card wraps on a phone */
-const NBSP = '\u00a0'
+const NBSP = ' '
+
+/**
+ * The text column from 768 px up: the rows' title column (the left label column plus the gap), where
+ * the huge title starts, so the notes, the tabs and the report link line up under it. Full width on phones.
+ */
+const TEXT_COLUMN = 'md:pl-[calc(var(--left-col)+var(--col-gap))]'
 
 type TabId = 'notes' | 'transcript'
 
@@ -60,6 +68,27 @@ function withUnit(course: Course, lesson: Lesson | undefined): { unit: Unit; les
   return unit && lesson ? { unit, lesson } : undefined
 }
 
+/** "Lesson 1.2" in the header's left column, with the Extension tag under it when the lesson has one. */
+function LessonEyebrow({ unit, lesson }: { unit: Unit; lesson: Lesson }) {
+  return (
+    <>
+      Lesson {lessonNumber(unit, lesson)}
+      {lesson.extension ? (
+        <span className="mt-3 block">
+          <ExtensionBadge />
+        </span>
+      ) : null}
+    </>
+  )
+}
+
+/**
+ * A ready lesson (docs/REDESIGN.md section 6), on the site's grid with no 3D ring: the breadcrumb, the
+ * page header ("Lesson N.M" in the left column, the huge title, what you'll learn and the lesson's
+ * mastery), the video across the content width (its dark chrome is the player's own), Up next (it
+ * pins to the bottom on phones) and the review card, the Notes and Transcript tabs in the text
+ * column, then the previous and next lessons as rows, and Report a mistake.
+ */
 function ReadyLesson({ loc }: { loc: LessonLocation }) {
   const { course, unit, lesson } = loc
   const progress = useProgress()
@@ -75,6 +104,10 @@ function ReadyLesson({ loc }: { loc: LessonLocation }) {
   const { prev, next, nextAny } = adjacentReadyLessons(course, lesson.id)
   const unitTest = unitTestInfo(unit)
   useDocumentTitle(`${lesson.title}${course.code ? ` · ${course.code}` : ''}`)
+  // the pager's rows stagger in on a scroll trigger: re-measure it whenever the page's height
+  // changes (the Notes and Transcript tabs differ by thousands of pixels, a revealed solution, the
+  // transcript loading), or a trigger left below the new end of the page never fires
+  useScrollRefresh()
 
   // The video, shared with the notes and the transcript.
   const playerRef = useRef<{ seek(t: number): void }>(null)
@@ -110,6 +143,7 @@ function ReadyLesson({ loc }: { loc: LessonLocation }) {
 
   // Under the video, always this lesson's practice (owner)
   const step = practiceStepFor(progress, unit, lesson)
+  const hasGoals = (lesson.goals?.length ?? 0) > 0
 
   const nextLoc = withUnit(course, next)
   const endScreen = ({ replay }: { replay: () => void }) => (
@@ -126,67 +160,77 @@ function ReadyLesson({ loc }: { loc: LessonLocation }) {
   )
 
   return (
-    <Container size="wide" className="pb-4 pt-4 sm:pt-6">
-      <div className="mx-auto max-w-5xl">
-        <LessonBreadcrumb course={course} unit={unit} />
+    <Container size="wide" className="pb-[calc(1.5rem+2vw)] pt-4 sm:pt-6">
+      <LessonBreadcrumb course={course} unit={unit} />
 
-        <header className="mt-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-          <div className="min-w-0 max-w-3xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs font-bold uppercase tracking-[0.12em] text-accent-ink">Lesson {lessonNumber(unit, lesson)}</p>
-              {lesson.extension ? <ExtensionBadge /> : null}
-            </div>
-            <h1 className="mt-1.5 text-3xl font-extrabold leading-[1.08] text-ink sm:text-4xl">{lesson.title}</h1>
-            {lesson.goals && lesson.goals.length > 0 ? <LessonGoals goals={lesson.goals} className="mt-4" /> : null}
+      {/* the breadcrumb already sits above it: less room over the title than a page that starts with one */}
+      <PageHeader eyebrow={<LessonEyebrow unit={unit} lesson={lesson} />} title={lesson.title} className="-mt-[calc(var(--row-pad)*0.9)]">
+        {hasGoals || levels.length > 0 ? (
+          <div className="grid gap-x-col-gap gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(13rem,auto)]">
+            {hasGoals ? <LessonGoals goals={lesson.goals ?? []} /> : null}
+            {levels.length > 0 ? <LessonMastery levels={levels} /> : null}
           </div>
-          {levels.length > 0 ? (
-            <div className="flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted lg:mt-6">
-              <span>Lesson mastery</span>
-              <MasterySquares levels={levels} size="md" />
+        ) : null}
+      </PageHeader>
+
+      {/* the video across the content width; from 768 px never taller than the screen under the header,
+          so a phone on its side or a short laptop still shows the whole picture and its controls */}
+      <div className="min-w-0 md:max-w-[calc((100dvh-7rem)*16/9)]">
+        {video ? (
+          <VideoPlayer
+            lessonId={lesson.id}
+            video={video}
+            title={lesson.title}
+            startAt={startAt}
+            endScreen={endScreen}
+            showChapters={false}
+            showNotes={false}
+            onTimeUpdate={time.set}
+            controlRef={playerRef}
+          />
+        ) : (
+          <div className="grid aspect-video place-items-center rounded-card border border-dashed border-field bg-surface text-center">
+            <div className="px-6">
+              <ClockIcon size={28} className="mx-auto text-muted" />
+              <p className="mt-2 text-medium text-ink">The video for this lesson is on its way</p>
+              <p className="mt-2 text-body text-muted">Practice is ready now.</p>
             </div>
-          ) : null}
-        </header>
+          </div>
+        )}
 
-        <div className="mt-6 min-w-0 space-y-4">
-          {video ? (
-            <VideoPlayer
-              lessonId={lesson.id}
-              video={video}
-              title={lesson.title}
-              startAt={startAt}
-              endScreen={endScreen}
-              showChapters={false}
-              showNotes={false}
-              onTimeUpdate={time.set}
-              controlRef={playerRef}
-            />
-          ) : (
-            <div className="grid aspect-video place-items-center rounded-card border border-dashed border-line-strong bg-surface text-center">
-              <div className="px-6">
-                <ClockIcon size={28} className="mx-auto text-muted" />
-                <p className="mt-2 font-semibold text-ink">The video for this lesson is on its way</p>
-                <p className="mt-1 text-sm text-muted">Practice is ready now.</p>
-              </div>
-            </div>
-          )}
-
-          {step ? <UpNextBar step={step} endRef={endRef} /> : null}
-          {mistakeCount > 0 ? <ReviewCard lessonId={lesson.id} count={mistakeCount} /> : null}
-
-          {tabs.length > 0 ? <LessonTabs label="About this lesson" tabs={tabs} value={activeTab} onChange={setTab} className="pt-4" /> : null}
-        </div>
-
-        <div className="mt-6 min-w-0 space-y-6">
-          <LessonPager course={course} prev={withUnit(course, prev)} next={nextLoc} upcoming={next ? undefined : withUnit(course, nextAny)} />
-          {FEATURES.reports ? (
-            <div ref={endRef} className="flex justify-center border-t border-line pt-3">
-              <ReportButton context={{ kind: 'lesson', lessonId: lesson.id, path: `${pathname}${search}` }} variant="link" />
-            </div>
-          ) : (
-            <div ref={endRef} />
-          )}
-        </div>
+        {step || mistakeCount > 0 ? (
+          <div className="mt-4 space-y-4">
+            {step ? <UpNextBar step={step} endRef={endRef} /> : null}
+            {mistakeCount > 0 ? <ReviewCard lessonId={lesson.id} count={mistakeCount} /> : null}
+          </div>
+        ) : null}
       </div>
+
+      {tabs.length > 0 ? (
+        <div className={`mt-[calc(var(--row-pad)*1.5)] min-w-0 ${TEXT_COLUMN}`}>
+          <LessonTabs label="About this lesson" tabs={tabs} value={activeTab} onChange={setTab} />
+        </div>
+      ) : null}
+
+      <LessonPager
+        course={course}
+        prev={withUnit(course, prev)}
+        next={nextLoc}
+        upcoming={next ? undefined : withUnit(course, nextAny)}
+        className="mt-[calc(var(--row-pad)*2)]"
+      />
+      {FEATURES.reports ? (
+        <div ref={endRef} className={`pt-row-pad ${TEXT_COLUMN}`}>
+          {/* a link-styled button among the page's text: underlined, like every link here */}
+          <ReportButton
+            context={{ kind: 'lesson', lessonId: lesson.id, path: `${pathname}${search}` }}
+            variant="link"
+            className="underline decoration-1 hover:decoration-2"
+          />
+        </div>
+      ) : (
+        <div ref={endRef} />
+      )}
     </Container>
   )
 }
@@ -194,8 +238,10 @@ function ReadyLesson({ loc }: { loc: LessonLocation }) {
 function ComingSoonLesson({ loc }: { loc: LessonLocation }) {
   const { course, unit, lesson } = loc
   useDocumentTitle(`${lesson.title} (coming soon)`)
+  // its lists stagger in on scroll triggers too (ComingSoonLesson.tsx)
+  useScrollRefresh()
   return (
-    <Container size="narrow" className="pb-4 pt-4 sm:pt-6">
+    <Container size="wide" className="pb-[calc(1.5rem+2vw)] pt-4 sm:pt-6">
       <ComingSoonLessonView course={course} unit={unit} lesson={lesson} />
     </Container>
   )

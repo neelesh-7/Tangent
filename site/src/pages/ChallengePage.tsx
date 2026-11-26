@@ -16,11 +16,12 @@ import { getProgress, useProgress } from '../lib/progress/store'
 import { challengeStatus, levelChanges, summarizeLevelChanges } from '../lib/progress/selectors'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { paths } from '../components/course/courseHelpers'
+import { Container } from '../components/layout/Container'
 import { AssessmentIntro } from '../components/assessment/AssessmentIntro'
+import { StateScreen } from '../components/assessment/introParts'
 import { PracticeRunner } from '../components/problem/PracticeRunner'
 import { warmUp } from '../components/problem/warmUp'
 import { Button } from '../components/ui/Button'
-import { EmptyState } from '../components/ui/EmptyState'
 import { BookIcon, ClockIcon, LockIcon } from '../components/ui/Icon'
 
 /**
@@ -35,12 +36,14 @@ export default function ChallengePage() {
   const course = getCourse(courseId)
   useDocumentTitle('Mastery challenge')
 
+  // focus mode, on the site's grid (its left edge under the logo), no scroll effects
   return (
-    <div className="mx-auto w-full max-w-[760px] px-4 pb-10 pt-5 sm:px-6 sm:pt-8">
+    <Container className="pb-[calc(3rem+4vw)]">
       {course ? (
         <ChallengeScreen key={course.id} course={course} />
       ) : (
-        <EmptyState level={1}
+        <StateScreen
+          level={1}
           icon={<BookIcon size={22} />}
           title="We couldn’t find that course"
           actions={
@@ -50,9 +53,9 @@ export default function ChallengePage() {
           }
         >
           The link may be old or mistyped.
-        </EmptyState>
+        </StateScreen>
       )}
-    </div>
+    </Container>
   )
 }
 
@@ -90,7 +93,8 @@ function ChallengeScreen({ course }: { course: Course }) {
 
   if (!av.meetsSkillRule) {
     return (
-      <EmptyState level={1}
+      <StateScreen
+        level={1}
         icon={<LockIcon size={22} />}
         title="Mastery challenge is locked"
         actions={
@@ -101,9 +105,9 @@ function ChallengeScreen({ course }: { course: Course }) {
           </>
         }
       >
-        Unlocks when {CHALLENGE_MIN_FAMILIAR} skills are Familiar and {CHALLENGE_MIN_PROFICIENT} is Proficient. You have {plural(av.familiarOrHigher, 'skill')} Familiar
-        or higher and {av.proficientOrHigher} Proficient or higher. Practice sets and unit tests raise your levels.
-      </EmptyState>
+        Unlocks when {CHALLENGE_MIN_FAMILIAR} skills are Familiar and {CHALLENGE_MIN_PROFICIENT} is Proficient. You have {plural(av.familiarOrHigher, 'skill')}{' '}
+        Familiar or higher and {av.proficientOrHigher} Proficient or higher. Practice sets and unit tests raise your levels.
+      </StateScreen>
     )
   }
 
@@ -114,10 +118,10 @@ function ChallengeScreen({ course }: { course: Course }) {
       ? [sum.up ? `${plural(sum.up, 'skill')} up` : '', sum.down ? `${plural(sum.down, 'skill')} down` : '', sum.same ? `${sum.same} the same` : ''].filter(Boolean)
       : []
     return (
-      <EmptyState level={1} icon={<ClockIcon size={22} />} title={parts.length ? `Done today: ${parts.join(', ')}.` : 'Done for now'} actions={back}>
+      <StateScreen level={1} icon={<ClockIcon size={22} />} title={parts.length ? `Done today: ${parts.join(', ')}.` : 'Done for now'} actions={back}>
         You’ve done a mastery challenge in the last 12 hours. The next one opens in {hoursUntil(av.cooldownEndsAt, now)}. Spacing them out is what makes them
         work.
-      </EmptyState>
+      </StateScreen>
     )
   }
 

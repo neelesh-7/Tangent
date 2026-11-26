@@ -2,13 +2,19 @@ import { lessonPath, type LessonLocation } from '../../content/index'
 import { paths } from '../course/courseHelpers'
 import { Button } from '../ui/Button'
 import { EmptyState } from '../ui/EmptyState'
+import { StateScreen } from '../assessment/introParts'
 import { BookIcon, ClockIcon } from '../ui/Icon'
 
-/** Friendly state for an unknown lesson id or a lesson whose practice isn't ready yet (no video yet: no content). */
+/**
+ * Friendly state for an unknown lesson id or a lesson whose practice isn't ready yet (no video yet: no content).
+ * On the practice page it is the whole page (a huge title, like the other start screens); on the
+ * worksheet it stays a panel inside the print frame.
+ */
 export function LessonUnavailable({ loc, what }: { loc: LessonLocation | undefined; what: 'practice' | 'worksheet' }) {
+  const State = what === 'practice' ? StateScreen : EmptyState
   if (!loc) {
     return (
-      <EmptyState level={1}
+      <State level={1}
         icon={<BookIcon size={22} />}
         title="We couldn’t find that lesson"
         actions={
@@ -18,12 +24,12 @@ export function LessonUnavailable({ loc, what }: { loc: LessonLocation | undefin
         }
       >
         The link may be old or mistyped. You can find every lesson through the Units page.
-      </EmptyState>
+      </State>
     )
   }
   const noun = what === 'worksheet' ? 'A printable worksheet' : 'Practice'
   return (
-    <EmptyState level={1}
+    <State level={1}
       icon={<ClockIcon size={22} />}
       title={`${noun} for “${loc.lesson.title}” is coming soon`}
       actions={
@@ -38,6 +44,6 @@ export function LessonUnavailable({ loc, what }: { loc: LessonLocation | undefin
       }
     >
       Video coming soon. Practice for a lesson opens once its video is recorded. In the meantime, try a lesson that’s ready.
-    </EmptyState>
+    </State>
   )
 }

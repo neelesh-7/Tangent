@@ -12,10 +12,12 @@ export const LEVEL_LABEL: Record<MasteryLevel, string> = {
 /**
  * Square/legend swatch per level: outline for not started, a light tint with
  * an outline for attempted (no mastery points yet), then solid fills, darkest
- * (or brightest in dark mode) = mastered.
+ * (or brightest in dark mode) = mastered. The not-started outline is the form
+ * border colour (field), 3:1 or more on the page and both panels in every theme
+ * (WCAG 1.4.11): an empty square must still show that the skill is there.
  */
 export const LEVEL_SWATCH: Record<MasteryLevel, string> = {
-  'not-started': 'border-[1.5px] border-line-strong bg-transparent',
+  'not-started': 'border-[1.5px] border-field bg-transparent',
   attempted: 'border-[1.5px] border-mastery-attempted bg-mastery-attempted/35',
   familiar: 'bg-mastery-familiar',
   proficient: 'bg-mastery-proficient',

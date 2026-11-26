@@ -9,9 +9,21 @@ import { buttonClass, cx } from '../../components/progress/styles'
 import { fmtDay } from './chartMath'
 import { MAX_RANGE_DAYS, PRESETS, lessonName, presetRange, spanDays, unitName, type Filters, type Outline, type Preset } from './model'
 
+/**
+ * The selects and date fields: a form-field border (3:1), and on keyboard focus the white outline
+ * around it, like the kit's inputClass. No focus:outline-none: in Tailwind v4 it sets the outline's
+ * style to none, and the focus-visible width alone then draws nothing.
+ */
 const selectClass =
   'min-h-9 pointer-coarse:min-h-11 max-w-full rounded-lg border border-field bg-surface px-2.5 text-sm text-ink ' +
-  'focus:border-brand-500 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500'
+  'focus:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-solid focus-visible:outline-brand-500'
+
+/**
+ * A choice in a group (the date range, whose figures): the chosen one is a white pill (a filled shape,
+ * 5:1 or more against the panel in both themes, contrast.test.ts) besides aria-pressed or aria-checked;
+ * the others are plain words with a tint under the pointer.
+ */
+const choiceClass = 'min-h-9 min-w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-full px-3 text-sm font-medium transition-colors'
 
 export function FilterBar({
   filters,
@@ -52,7 +64,7 @@ export function FilterBar({
   const customOk = n >= 1 && n <= MAX_RANGE_DAYS && custom.to <= today
 
   return (
-    <div className="space-y-3 rounded-card border border-line bg-surface p-3 shadow-card sm:p-4">
+    <div className="space-y-3 rounded-card border border-line bg-surface p-3 sm:p-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div role="group" aria-label="Date range" className="flex flex-wrap gap-1">
           {PRESETS.map((p) => {
@@ -63,17 +75,14 @@ export function FilterBar({
                 type="button"
                 aria-pressed={active}
                 onClick={() => pick(p.id)}
-                className={cx(
-                  'min-h-9 pointer-coarse:min-h-11 rounded-lg px-2.5 text-sm font-semibold transition-colors',
-                  active ? 'bg-brand-50 text-brand-ink ring-1 ring-brand-600 ring-inset' : 'text-muted hover:bg-surface-2 hover:text-ink',
-                )}
+                className={cx(choiceClass, active ? 'bg-brand-600 text-on-brand' : 'text-ink hover:bg-surface-2')}
               >
                 {p.label}
               </button>
             )
           })}
         </div>
-        <div className="ml-auto flex items-center gap-2 text-xs text-faint">
+        <div className="ml-auto flex items-center gap-3 text-sm text-muted">
           {updated ? <span>{updated}</span> : null}
           <button type="button" className={buttonClass('secondary', 'sm')} onClick={onRefresh} disabled={loading}>
             {loading ? 'Loading…' : 'Refresh'}
@@ -114,7 +123,7 @@ export function FilterBar({
           <button type="submit" className={buttonClass('primary', 'sm')} disabled={!customOk}>
             Show these days
           </button>
-          {!customOk ? <span className="text-xs text-danger">Pick 1 to {MAX_RANGE_DAYS} days, ending today at the latest.</span> : null}
+          {!customOk ? <span className="text-sm text-danger">Pick 1 to {MAX_RANGE_DAYS} days, ending today at the latest.</span> : null}
         </form>
       ) : null}
 
@@ -176,10 +185,7 @@ export function FilterBar({
                 role="radio"
                 aria-checked={filters.source === value}
                 onClick={() => onChange({ ...filters, source: value })}
-                className={cx(
-                  'min-h-9 pointer-coarse:min-h-11 rounded-lg px-2.5 text-sm font-semibold transition-colors',
-                  filters.source === value ? 'bg-brand-50 text-brand-ink ring-1 ring-brand-600 ring-inset' : 'text-muted hover:bg-surface-2 hover:text-ink',
-                )}
+                className={cx(choiceClass, filters.source === value ? 'bg-brand-600 text-on-brand' : 'text-ink hover:bg-surface-2')}
               >
                 {label}
               </button>
