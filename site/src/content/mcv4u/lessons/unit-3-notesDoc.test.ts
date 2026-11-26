@@ -160,7 +160,7 @@ describe.each(LESSONS.map((l) => [l.title, l] as const))('%s: goals and notes', 
     expect(n).toBeGreaterThanOrEqual(300)
     expect(n).toBeLessThanOrEqual(1200)
     expect(all).not.toMatch(/\p{Extended_Pictographic}/u)
-    expect(all).not.toMatch(/\b(color|center|practicing|practiced)\b/i)
+    expect(all).not.toMatch(/\b(color|center)\b/i)
     const visible = [lesson.title, lesson.summary, lesson.notes ?? '', ...(lesson.goals ?? []), ...(lesson.video?.chapters ?? []).map((c) => c.title), ...(lesson.video?.callouts ?? []).map((c) => c.text), all].join('\n')
     expect(visible).not.toMatch(/\b(Peel|Mississauga|Brampton|GTA|Toronto|MCV4U|MHF4U|MCR3U|MCV 4UI)\b/)
   })

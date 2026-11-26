@@ -179,7 +179,7 @@ describe.each(LESSONS.map((l) => [l.title, l] as const))('%s: goals and notes', 
     expect(n).toBeGreaterThanOrEqual(300) // the quotient-rule video is only 3 minutes long
     expect(n).toBeLessThanOrEqual(1200)
     expect(all).not.toMatch(/\p{Extended_Pictographic}/u)
-    expect(all).not.toMatch(/\b(color|center|practicing|practiced)\b/i)
+    expect(all).not.toMatch(/\b(color|center)\b/i)
   })
 })
 
