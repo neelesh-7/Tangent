@@ -1,13 +1,25 @@
 import type { ElementType, HTMLAttributes, ReactNode } from 'react'
 import { cx } from '../ui/cx'
 
+/**
+ * imdday's grid: every page starts at the same left edge as the header, on the same fluid side
+ * padding (--pad: 16 px on a phone, 9rem at most). The sizes only cap how wide the content may
+ * get, padding not included:
+ *   wide: the header, the footer and full-grid pages, 110rem (centred on very wide screens)
+ *   default: 72rem · narrow: a reading column of 48rem
+ * The two smaller sizes keep the wide grid's left edge (they are not centred), so a page's title
+ * sits under the logo at every width.
+ */
 const widths = {
-  narrow: 'max-w-3xl',
-  default: 'max-w-6xl',
-  wide: 'max-w-7xl',
+  narrow: 'max-w-[calc(48rem+2*var(--pad))]',
+  default: 'max-w-[calc(72rem+2*var(--pad))]',
+  wide: 'max-w-[calc(110rem+2*var(--pad))]',
 } as const
 
-/** Centred page column with responsive side padding (16 px on phones). */
+/** the wide grid's left margin: 0 until the screen is wider than 110rem of content */
+const gridLeft = 'mr-auto ml-[max(0px,calc((100%_-_110rem)_/_2_-_var(--pad)))]'
+
+/** A page column on the site's grid (see `widths`). */
 export function Container({
   as: Tag = 'div',
   size = 'default',
@@ -16,7 +28,7 @@ export function Container({
   ...rest
 }: HTMLAttributes<HTMLElement> & { as?: ElementType; size?: keyof typeof widths; children?: ReactNode }) {
   return (
-    <Tag className={cx('mx-auto w-full px-4 sm:px-6 lg:px-8', widths[size], className)} {...rest}>
+    <Tag className={cx('w-full px-pad', widths[size], size === 'wide' ? 'mx-auto' : gridLeft, className)} {...rest}>
       {children}
     </Tag>
   )

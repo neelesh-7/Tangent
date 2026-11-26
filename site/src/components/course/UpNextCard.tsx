@@ -17,24 +17,28 @@ export interface UpNextCardProps {
   step: NextStep
   /** eyebrow; default "Up next for you" */
   eyebrow?: string
-  /** "card": stands alone; "flat": sits inside another surface (home hero) */
+  /** "card": stands alone; "flat": a plain panel over the home page's 3D ring */
   tone?: 'card' | 'flat'
   className?: string
 }
 
-/** The one recommended next step, with the page's single filled button. */
+/**
+ * The one recommended next step, with the page's single filled button. A flat, solid panel (the
+ * imdday look: a line, no shadow); data-stage-ignore keeps the ring's hover from picking a cover
+ * through it on the home page.
+ */
 export function UpNextCard({ step, eyebrow = 'Up next for you', tone = 'card', className }: UpNextCardProps) {
   const Icon = ICON[step.kind]
   return (
     <section
       aria-label={eyebrow}
+      data-stage-ignore=""
       className={cx(
-        'relative flex flex-col gap-4 overflow-hidden rounded-card p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-5',
-        tone === 'card' ? 'border border-brand-200 bg-surface shadow-card dark:border-brand-800' : 'border border-line bg-surface/90 shadow-card backdrop-blur',
+        'relative flex flex-col gap-4 overflow-hidden rounded-card border bg-surface p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-5',
+        tone === 'card' ? 'border-brand-200 dark:border-brand-800' : 'border-line',
         className,
       )}
     >
-      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-brand-600" />
       <div className="flex min-w-0 flex-1 items-start gap-3.5">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-ink">
           <Icon size={20} />

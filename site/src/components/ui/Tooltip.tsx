@@ -61,14 +61,17 @@ export function Tooltip({ content, children, side = 'top', align = 'center', dis
           id={id}
           role="tooltip"
           className={cx(
-            'pointer-events-none absolute z-50 w-max max-w-64 rounded-lg bg-ink px-2.5 py-1.5 text-xs font-medium leading-snug text-canvas shadow-pop transition-[opacity,transform] duration-150',
+            // a flat white label with the page colour on it (the white pill look), no shadow
+            'pointer-events-none absolute z-50 w-max max-w-64 rounded-md bg-ink px-2.5 py-1.5 text-[0.8125rem] font-medium leading-snug text-canvas',
             side === 'top' && 'bottom-full mb-2',
             side === 'bottom' && 'top-full mt-2',
             side === 'right' && 'top-1/2 left-full ml-2 -translate-y-1/2',
             side !== 'right' && align === 'center' && 'left-1/2 -translate-x-1/2',
             side !== 'right' && align === 'start' && 'left-0',
             side !== 'right' && align === 'end' && 'right-0',
-            open ? 'opacity-100' : 'invisible opacity-0',
+            // closed, it takes no room at all: a hidden tooltip near the edge of a phone screen
+            // would otherwise make the page scroll sideways (still the button's description)
+            open ? 'animate-fade-in' : 'hidden',
           )}
         >
           {content}

@@ -537,6 +537,34 @@ export function centreAwayFrom(anchor: Rect | null, size: { width: number; heigh
   }
 }
 
+/** The narrowest card worth placing in a room beside a list; a narrower room gets no card. */
+export const ROOM_MIN_WIDTH = 260
+
+/**
+ * A card brought forward into `room`: the empty space a list leaves beside its items (the units
+ * list: between the longest lesson title and the minutes column), so the card covers none of the
+ * list's text. As wide as the room allows, up to the usual size and 16:9; centred across the room;
+ * level with `anchor` (the focused link) but kept inside the room and the margins. Null when the
+ * visible part of the room is too small for a card ROOM_MIN_WIDTH wide.
+ */
+export function placeInRoom(room: Rect, anchor: Rect | null, vp: Viewport, m: Margins = focusMargins(vp)): Rect | null {
+  const gap = 16
+  const left = Math.max(room.left, m.side) + gap
+  const right = Math.min(room.left + room.width, vp.width - m.side) - gap
+  const top = Math.max(room.top, m.top)
+  const bottom = Math.min(room.top + room.height, vp.height - m.bottom)
+  const width = Math.min(focusCardSize(vp, m).width, right - left, ((bottom - top) * 16) / 9)
+  if (!(width >= ROOM_MIN_WIDTH)) return null
+  const height = (width * 9) / 16
+  const wantY = anchor ? anchor.top + anchor.height / 2 : (top + bottom) / 2
+  return {
+    left: (left + right - width) / 2,
+    top: Math.min(Math.max(wantY - height / 2, top), bottom - height),
+    width,
+    height,
+  }
+}
+
 export function pointInRect(x: number, y: number, r: Rect, pad = 0): boolean {
   return x >= r.left - pad && x <= r.left + r.width + pad && y >= r.top - pad && y <= r.top + r.height + pad
 }

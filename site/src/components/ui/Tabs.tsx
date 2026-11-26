@@ -59,49 +59,64 @@ export function Tabs<T extends string = string>({
     }
   }
 
+  const list = (
+    <div
+      role="tablist"
+      aria-label={label}
+      className={cx(
+        'flex',
+        variant === 'pill'
+          ? 'no-scrollbar w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface-2 p-1'
+          : 'w-max min-w-full gap-6 border-b border-line',
+      )}
+    >
+      {tabs.map((tab, i) => {
+        const selected = tab.id === active
+        return (
+          <button
+            key={tab.id}
+            ref={(el) => {
+              if (el) refs.current.set(tab.id, el)
+              else refs.current.delete(tab.id)
+            }}
+            id={`${baseId}-tab-${tab.id}`}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            aria-controls={`${baseId}-panel-${tab.id}`}
+            tabIndex={selected ? 0 : -1}
+            onClick={() => select(tab.id)}
+            onKeyDown={(e) => onKeyDown(e, i)}
+            className={cx(
+              // 44 px tall (WCAG 2.5.5); the pill's chosen chip keeps its own ring (formControls.test.ts),
+              // the line variant's chosen tab a white underline
+              'inline-flex min-h-11 shrink-0 items-center gap-2 font-medium whitespace-nowrap transition-colors',
+              variant === 'pill'
+                ? cx('rounded-full px-4 text-sm', selected ? 'bg-surface text-ink ring-1 ring-brand-600 dark:ring-brand-400' : 'text-muted hover:text-ink')
+                : cx(
+                    '-mb-px border-b-2 px-0.5 pb-2 pt-1 text-base',
+                    selected ? 'border-brand-600 text-ink' : 'border-transparent text-muted hover:border-line-strong hover:text-ink',
+                  ),
+            )}
+          >
+            {tab.label}
+            {tab.badge}
+          </button>
+        )
+      })}
+    </div>
+  )
+
   return (
     <div className={className}>
-      <div
-        role="tablist"
-        aria-label={label}
-        className={cx(
-          'no-scrollbar flex overflow-x-auto',
-          variant === 'pill' ? 'gap-1 rounded-xl border border-line bg-surface-2 p-1' : 'gap-5 border-b border-line',
-        )}
-      >
-        {tabs.map((tab, i) => {
-          const selected = tab.id === active
-          return (
-            <button
-              key={tab.id}
-              ref={(el) => {
-                if (el) refs.current.set(tab.id, el)
-                else refs.current.delete(tab.id)
-              }}
-              id={`${baseId}-tab-${tab.id}`}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              aria-controls={`${baseId}-panel-${tab.id}`}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => select(tab.id)}
-              onKeyDown={(e) => onKeyDown(e, i)}
-              className={cx(
-                'inline-flex min-h-10 shrink-0 items-center gap-2 text-sm font-semibold whitespace-nowrap transition-colors',
-                variant === 'pill'
-                  ? cx('rounded-lg px-3.5', selected ? 'bg-surface text-ink shadow-card ring-1 ring-brand-600 dark:ring-brand-400' : 'text-muted hover:text-ink')
-                  : cx(
-                      '-mb-px border-b-2 px-0.5 pb-2.5 pt-1',
-                      selected ? 'border-brand-600 text-ink' : 'border-transparent text-muted hover:text-ink',
-                    ),
-              )}
-            >
-              {tab.label}
-              {tab.badge}
-            </button>
-          )
-        })}
-      </div>
+      {variant === 'pill' ? (
+        list
+      ) : (
+        // the line list scrolls inside a wrapper with 4 px of room on every side (the negative margin
+        // keeps the layout): a scroll box clips at its padding edge, which cut the focus outline (2 px,
+        // 2 px out) and the half of the chosen tab's underline that sits on the list's own line
+        <div className="no-scrollbar -m-1 overflow-x-auto p-1">{list}</div>
+      )}
       {tabs.map((tab) => (
         <div
           key={tab.id}

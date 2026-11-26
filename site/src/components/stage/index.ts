@@ -15,4 +15,4 @@
 export { StageProvider } from './StageProvider'
 export { useFocusLesson, useStagePage, useStageSection } from './hooks'
 export { STAGE_PRESETS } from './presets'
-export type { StageConfig, StageSet } from './types'
+export type { LessonRoom, Rect, StageConfig, StageSet } from './types'

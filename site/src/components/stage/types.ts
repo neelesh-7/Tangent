@@ -58,6 +58,12 @@ export interface Rect {
 }
 
 /**
+ * Where a card brought forward from a list may go: measures the list's empty space beside its
+ * items, in viewport pixels, each time the card is placed (on focus, scroll and resize). Null: none.
+ */
+export type LessonRoom = () => Rect | null
+
+/**
  * A lesson's cover as a cell of the prebuilt atlas image (media/covers/atlas.webp), in the
  * image's own pixels: the overlay shows that cell, so the cover is on screen at once without a
  * request of its own.

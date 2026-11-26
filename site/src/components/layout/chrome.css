@@ -1,0 +1,185 @@
+/*
+ * The site chrome (docs/REDESIGN.md section 6): the header, the phone tab bar and the white footer.
+ * Imported once by AppLayout. Plain CSS on top of the Tailwind classes in the components, for what
+ * classes can't say: the header's scroll states, the nav folding to initials and the footer's own
+ * colour scope. Everything here is a CSS transition, so the reduced-motion kill switches in
+ * index.css (the OS setting and the Settings switch) make it instant.
+ */
+
+/* ---------------------------------------------------------------------------------------------
+ * Header
+ * ------------------------------------------------------------------------------------------- */
+
+/* a little more room from tablets up (imdday's nav sits well clear of the top); the header's own
+   height is always this variable, so scroll-padding and sticky offsets stay right */
+@media (min-width: 768px) {
+  :root {
+    --app-header-h: 4.5rem;
+  }
+}
+
+/*
+ * Transparent at the top of the page (the ring shows through it); once content scrolls under it,
+ * the page colour fades in behind it. 95% canvas keeps white header text at 4.5:1 even over a
+ * white panel scrolling underneath (grey: #757575 at worst, and white on it is 4.6:1).
+ */
+.tg-header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  /* solid where color-mix() is unknown */
+  background: var(--color-canvas);
+  background: color-mix(in srgb, var(--color-canvas) 95%, transparent);
+  border-bottom: 1px solid var(--color-line);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  opacity: 0;
+  transition: opacity 0.3s var(--ease-expo);
+  pointer-events: none;
+}
+
+.tg-header[data-scrolled]::before {
+  opacity: 1;
+}
+
+/* over the ring's covers (before the backdrop is in), a soft shadow keeps the white nav text clear */
+.tg-header:not([data-scrolled]) .tg-nav-link {
+  text-shadow: 0 1px 12px rgb(0 0 0 / 0.3);
+}
+
+/* the active page's white underline, and a fainter one on hover; under the visible letters only */
+.tg-nav-text {
+  position: relative;
+  display: inline-flex;
+}
+
+.tg-nav-text::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -0.32em;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-ink);
+  opacity: 0;
+  transform: scaleX(0.4);
+  transition:
+    opacity 0.3s var(--ease-expo),
+    transform 0.3s var(--ease-expo);
+}
+
+.tg-nav-link:hover .tg-nav-text::after {
+  opacity: 0.5;
+  transform: none;
+}
+
+.tg-nav-link[aria-current='page'] .tg-nav-text::after {
+  opacity: 1;
+  transform: none;
+}
+
+/*
+ * Folding: a label's letters other than its initial sit in a one-column inline grid that closes
+ * to 0fr (the text stays in the link, so the link's name is still the whole label).
+ */
+.tg-fold {
+  display: inline-grid;
+  grid-template-columns: 1fr;
+  transition:
+    grid-template-columns 0.3s var(--ease-expo),
+    opacity 0.3s var(--ease-expo);
+}
+
+.tg-fold > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: pre;
+}
+
+.tg-nav-link,
+.tg-cta {
+  transition:
+    padding 0.3s var(--ease-expo),
+    gap 0.3s var(--ease-expo),
+    background-color 0.2s ease;
+}
+
+/*
+ * Desktop: after scrolling past 80 px the nav folds to initials (U, P, R) and the pill to its
+ * arrow, until the pointer is over it or keyboard focus is in it. Only with a mouse or trackpad
+ * (hover and a fine pointer): a touch tablet has no hover to open it again, so its nav keeps the
+ * full labels. Below 768 px the header has no nav, and the tab bar carries it.
+ */
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .tg-header[data-folded] .tg-header-group:not(:hover, :focus-within) .tg-fold {
+    grid-template-columns: 0fr;
+    opacity: 0;
+  }
+
+  .tg-header[data-folded] .tg-header-group:not(:hover, :focus-within) .tg-nav-initial {
+    text-transform: uppercase;
+  }
+
+  .tg-header[data-folded] .tg-header-group:not(:hover, :focus-within) .tg-nav-link {
+    padding-inline: 0.5rem;
+  }
+
+  /* a 44 px white circle with the arrow in it */
+  .tg-header[data-folded] .tg-header-group:not(:hover, :focus-within) .tg-cta {
+    padding-inline: calc((2.75rem - 18px) / 2);
+    gap: 0;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Footer: white in both themes (imdday's footer), grey text #5c5c5c (6.7:1 on white).
+ * The site's tokens are made for the grey and graphite pages (white text, white focus rings, a
+ * white brand), so the footer scopes its own: every utility inside (text-muted, hover:text-ink,
+ * the focus ring from brand-500, a Badge's tint) then reads on white. Pairs on #ffffff:
+ *   ink #1f1f1f 16.6:1 (headings, hover) · muted and faint #5c5c5c 6.7:1 (text, links)
+ *   brand-500/600 #1f1f1f: the focus ring 16.6:1 (3:1 needed) · on-brand #ffffff on it 16.6:1
+ *   brand-ink #1f1f1f 16.6:1 · accent-ink #1f1f1f on accent-soft #ececec 13.9:1
+ *   field #767676 4.5:1 (3:1 needed) · line #e2e2e2 (decoration only)
+ * Dialogs opened from the footer (Report a mistake) are portalled to <body>, outside this scope.
+ * ------------------------------------------------------------------------------------------- */
+
+.tg-footer {
+  color-scheme: light;
+  --color-canvas: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-2: #f2f2f2;
+  --color-ink: #1f1f1f;
+  --color-muted: #5c5c5c;
+  --color-faint: #5c5c5c;
+  --color-line: #e2e2e2;
+  --color-line-strong: #c9c9c9;
+  --color-field: #767676;
+  --color-brand-50: #f2f2f2;
+  --color-brand-100: #ebebeb;
+  --color-brand-500: #1f1f1f;
+  --color-brand-600: #1f1f1f;
+  --color-brand-700: #3d3d3d;
+  --color-brand-ink: #1f1f1f;
+  --color-on-brand: #ffffff;
+  --color-accent-soft: #ececec;
+  --color-accent-ink: #1f1f1f;
+  background: #ffffff;
+  color: var(--color-muted);
+}
+
+.tg-footer ::selection {
+  background: #1f1f1f;
+  color: #ffffff;
+}
+
+/* the footer's "Report a mistake" (ReportButton) takes the footer's link look: no flag, body size */
+.tg-footer .tg-footer-link {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.tg-footer button.tg-footer-link > svg {
+  display: none;
+}

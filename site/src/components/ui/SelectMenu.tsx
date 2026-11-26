@@ -126,14 +126,21 @@ export function SelectMenu<T extends string | number>({
           aria-label={menuLabel ?? triggerLabel}
           onKeyDown={onMenuKey}
           className={cx(
-            'absolute z-50 min-w-44 animate-pop-in rounded-xl border p-1.5 shadow-pop',
-            dark ? 'border-white/10 bg-black/85 text-white backdrop-blur-md' : 'border-line bg-surface text-ink',
+            'absolute z-50 min-w-44 animate-pop-in border p-1.5',
+            // the video player's menus keep their dark chrome; elsewhere a flat panel whose edge is
+            // the form-field border (3:1), so it stands off the panel it opens over without a shadow
+            dark ? 'rounded-xl border-white/10 bg-black/85 text-white shadow-pop backdrop-blur-md' : 'rounded-card border-field bg-surface text-ink',
             placement.startsWith('bottom') ? 'top-full mt-2' : 'bottom-full mb-2',
             placement.endsWith('end') ? 'right-0' : 'left-0',
           )}
         >
           {menuLabel ? (
-            <div className={cx('px-2.5 pb-1.5 pt-1 text-[0.7rem] font-bold uppercase tracking-[0.08em]', dark ? 'text-white/70' : 'text-muted')}>
+            <div
+              className={cx(
+                'px-2.5 pb-1.5 pt-1',
+                dark ? 'text-[0.7rem] font-bold uppercase tracking-[0.08em] text-white/70' : 'text-sm font-medium text-muted',
+              )}
+            >
               {menuLabel}
             </div>
           ) : null}
@@ -154,8 +161,11 @@ export function SelectMenu<T extends string | number>({
                   close(true)
                 }}
                 className={cx(
-                  'flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium outline-none transition-colors',
-                  dark ? 'hover:bg-white/10 focus-visible:bg-white/15' : 'hover:bg-surface-2 focus-visible:bg-brand-50',
+                  'flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium outline-none transition-colors pointer-coarse:min-h-11',
+                  // keyboard focus: a tint plus a white inset ring (the tint alone is 1.2:1 on the panel in grey)
+                  dark
+                    ? 'hover:bg-white/10 focus-visible:bg-white/15'
+                    : 'hover:bg-surface-2 focus-visible:bg-brand-50 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand-500',
                   checked && (dark ? 'text-white' : 'text-brand-ink'),
                 )}
               >

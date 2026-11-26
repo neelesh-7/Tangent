@@ -1,0 +1,35 @@
+/*
+ * The home page (and the units list, which the Units page shares) over the 3D ring.
+ *
+ * The page has no background of its own there: white text sits straight on the ring, whose cards
+ * the stage dims to half brightness (white text keeps 4.5:1 over every cover, stageContrast.test.ts).
+ * A soft shadow under that text keeps it easy to read while bright covers pass behind it. Panels
+ * with their own background (cards, the Up next card) need none: they carry data-stage-ignore or
+ * tg-plain and the shadow stops there, as it does on a white pill (bg-brand-600, the primary
+ * button); an outline button keeps it, its label sits on the ring. Lengths are px because
+ * text-shadow is inherited as computed (an em would be the declaring element's, not the huge
+ * title's).
+ */
+.tg-ring-text {
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 0.3),
+    0 0 14px rgb(0 0 0 / 0.26);
+}
+
+.tg-ring-text :where([data-stage-ignore], .tg-plain, .bg-brand-600) {
+  text-shadow: none;
+}
+
+/*
+ * The side padding of every full-width section here: the header's grid (Container size="wide").
+ * That is --pad, and on screens wider than 110rem of content plus the padding, the same centred
+ * column as the header and the footer, so titles stay under the logo and rows end under the pill.
+ */
+.tg-home-pad {
+  padding-inline: max(var(--pad), calc((100% - 110rem) / 2));
+}
+
+/* the lessons under an open unit row: no line between them, room under the last one */
+.tg-unit-lessons > li:last-child {
+  margin-bottom: calc(var(--row-pad) * 0.6);
+}

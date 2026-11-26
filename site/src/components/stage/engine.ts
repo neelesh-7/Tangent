@@ -41,6 +41,7 @@ import {
   assignBands,
   CAMERA,
   centreAwayFrom,
+  placeInRoom,
   CONFIG_FIELDS,
   configVector,
   easeInOutCubic,
@@ -75,14 +76,17 @@ import {
   type Tween,
   type Viewport,
 } from './stageMath'
-import type { OverlayState, Rect, StageConfig, StageLesson, StageSet } from './types'
+import type { LessonRoom, OverlayState, Rect, StageConfig, StageLesson, StageSet } from './types'
 
 export interface StageEngine {
   /** the active setting; null hides the ring (it sleeps once the layer has faded out) */
   setConfig(config: StageConfig | null): void
   setReducedMotion(reduced: boolean): void
-  /** bring a lesson's card forward from outside the ring, or let it go back (null) */
-  focusLesson(lessonId: string | null): void
+  /**
+   * bring a lesson's card forward from outside the ring, or let it go back (null); with `room`, the
+   * card goes only into that space (placeInRoom), and stays in the ring while the space is too small
+   */
+  focusLesson(lessonId: string | null, room?: LessonRoom | null): void
   /** the pointer is over the overlay, or the overlay's link has keyboard focus: keep the card in front */
   holdOverlay(kind: 'pointer' | 'focus', on: boolean): void
   dispose(): void
@@ -108,6 +112,10 @@ interface Focused {
   shown: boolean
   scrollY: number
   anchor: Rect | null
+  /** brought forward from a list: the space it must stay inside, measured at every placing */
+  room: LessonRoom | null
+  /** the focused link, measured again with the room so the card stays level with it */
+  anchorEl: Element | null
 }
 
 const N = RING.count
@@ -301,6 +309,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   let candidateSince = 0
   let held: HeldBack | null = null
   let externalWanted: string | null = null
+  let externalRoom: LessonRoom | null = null
   let externalPending = false
   const pointer = { x: 0, y: 0, inside: false, type: '', eligible: false, stale: false, movedAt: -Infinity }
   let tap: { id: number; x: number; y: number; t: number } | null = null
@@ -330,10 +339,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     renderer.setSize(vp.width, vp.height, false)
     camera.aspect = vp.width / vp.height
     camera.updateProjectionMatrix()
-    if (focused) {
-      placeFocus(focused)
-      if (focused.shown) emitOverlay()
-    }
+    if (focused) replaceFocus(focused)
   }
 
   const clearColour = new Color()
@@ -384,17 +390,43 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     return { belowVisible: Math.max(0, vp.height - visible), bar: tabBarProbe.getBoundingClientRect().height }
   }
 
-  function placeFocus(f: Focused) {
+  function rectOf(el: Element | null): Rect | null {
+    if (!el || !el.isConnected) return null
+    const r = el.getBoundingClientRect()
+    return { left: r.left, top: r.top, width: r.width, height: r.height }
+  }
+
+  /** Where a card brought forward into `room` goes now, or null when the room has no space for one. */
+  function roomRect(room: LessonRoom, anchorEl: Element | null): Rect | null {
+    const r = room()
+    return r ? placeInRoom(r, rectOf(anchorEl), vp, focusMargins(vp, bottomChrome())) : null
+  }
+
+  /** Works out where the card in front goes; false when its room has no space left (it should go back). */
+  function placeFocus(f: Focused): boolean {
     const m = focusMargins(vp, bottomChrome())
     const size = focusCardSize(vp, m)
-    let centre: { x: number; y: number }
-    if (f.mode === 'external') centre = centreAwayFrom(f.anchor, size, vp, m)
-    else {
-      const c = projectPoint(ringPoses[f.card].p, vp)
-      centre = { x: c.x, y: c.y }
+    if (f.room) {
+      const rect = roomRect(f.room, f.anchorEl)
+      if (!rect) return false
+      f.rect = rect
+    } else {
+      let centre: { x: number; y: number }
+      if (f.mode === 'external') centre = centreAwayFrom(f.anchor, size, vp, m)
+      else {
+        const c = projectPoint(ringPoses[f.card].p, vp)
+        centre = { x: c.x, y: c.y }
+      }
+      f.rect = placeRect(centre, size, vp, m)
     }
-    f.rect = placeRect(centre, size, vp, m)
     targets[f.card] = poseForRect(f.rect, vp, FOCUS_DISTANCE, targets[f.card] ?? newPose())
+    return true
+  }
+
+  /** Places the card in front again (resize, scroll, toolbar); sends it back when its room is gone. */
+  function replaceFocus(f: Focused) {
+    if (!placeFocus(f)) releaseFocus()
+    else if (f.shown) emitOverlay()
   }
 
   function emitOverlay() {
@@ -405,15 +437,21 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     if (lesson) opts.onOverlay({ lesson, rect: { ...f.rect }, interactive: f.mode !== 'external', sprite: atlas.sprites[slot] ?? null })
   }
 
-  function focusCard(card: number, mode: Mode, anchor: Rect | null) {
+  function focusCard(card: number, mode: Mode, anchor: Rect | null, room: LessonRoom | null = null, anchorEl: Element | null = null) {
     if (focused && focused.card === card) {
       focused.mode = mode
+      if (mode === 'external') {
+        focused.room = room
+        focused.anchorEl = anchorEl
+        focused.anchor = anchor
+        replaceFocus(focused)
+      }
       return
     }
     if (focused) releaseFocus()
     if (held?.card === card) held = null
     backAt[card] = -1
-    const f: Focused = { card, mode, rect: { left: 0, top: 0, width: 0, height: 0 }, shown: false, scrollY: window.scrollY, anchor }
+    const f: Focused = { card, mode, rect: { left: 0, top: 0, width: 0, height: 0 }, shown: false, scrollY: window.scrollY, anchor, room, anchorEl }
     placeFocus(f)
     focused = f
     leaveSince = 0
@@ -437,8 +475,9 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     wake()
   }
 
-  function focusLesson(lessonId: string | null) {
+  function focusLesson(lessonId: string | null, room: LessonRoom | null = null) {
     externalWanted = lessonId
+    externalRoom = room
     externalPending = false
     if (lessonId === null) {
       if (focused?.mode === 'external') releaseFocus()
@@ -450,7 +489,17 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     }
     const slot = lessons.findIndex((l) => l.id === lessonId)
     if (slot < 0) return
-    if (focused?.mode === 'external' && slotTo[focused.card] === slot) return
+    const active = document.activeElement
+    const anchorEl = active && active !== document.body && active !== document.documentElement ? active : null
+    // a list with no space beside it for a card (a narrow screen): the card stays in the ring
+    if (room && !roomRect(room, anchorEl)) {
+      if (focused?.mode === 'external') releaseFocus()
+      return
+    }
+    if (focused?.mode === 'external' && slotTo[focused.card] === slot) {
+      if (room !== focused.room || anchorEl !== focused.anchorEl) focusCard(focused.card, 'external', rectOf(anchorEl), room, anchorEl)
+      return
+    }
     // the card already showing this lesson nearest the viewer, else the nearest card, showing it
     let best = -1
     let bestZ = -Infinity
@@ -471,13 +520,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
       overridden[best] = 1
       fadeCard(best, slot, monoTo[best], !reduced)
     }
-    const active = document.activeElement
-    let anchor: Rect | null = null
-    if (active && active !== document.body && active !== document.documentElement) {
-      const r = active.getBoundingClientRect()
-      anchor = { left: r.left, top: r.top, width: r.width, height: r.height }
-    }
-    focusCard(best, 'external', anchor)
+    focusCard(best, 'external', rectOf(anchorEl), room, anchorEl)
   }
 
   // ---- picking ----
@@ -623,10 +666,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     lastNow = now
     clock += dt
     if (sizeDirty) applySize()
-    else if (placeDirty && focused) {
-      placeFocus(focused)
-      if (focused.shown) emitOverlay()
-    }
+    else if (placeDirty && focused) replaceFocus(focused)
     placeDirty = false
     if (bgDirty) readBackground()
     if (textureDirty) {
@@ -696,7 +736,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
       }
     }
 
-    if (atlasReady && visible && externalPending && externalWanted) focusLesson(externalWanted)
+    if (atlasReady && visible && externalPending && externalWanted) focusLesson(externalWanted, externalRoom)
     if (updatePointer(now)) busy = true
     computePoses()
 
@@ -774,6 +814,8 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   function onScroll() {
     pointer.stale = true
     if (focused && focused.mode !== 'external' && Math.abs(window.scrollY - focused.scrollY) > vp.height * 0.25) releaseFocus()
+    // a card in a list's room moves with the list (and goes back once the room scrolls away)
+    else if (focused?.room) placeDirty = true
     wake()
   }
   function onKeyDown(e: KeyboardEvent) {

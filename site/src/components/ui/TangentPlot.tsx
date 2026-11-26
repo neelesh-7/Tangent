@@ -164,7 +164,7 @@ export function TangentPlot({ className }: { className?: string }) {
   }, [reduced])
 
   return (
-    <figure className={cx('relative overflow-hidden rounded-[22px] border border-line bg-surface shadow-lift', className)}>
+    <figure className={cx('relative overflow-hidden rounded-card border border-line bg-surface', className)}>
       <figcaption className="sr-only">
         Graph of f of x equals x cubed minus 3x, with a tangent line sliding along the curve. A readout shows the slope f
         prime of x at the point where the line touches. The tangent is horizontal, with slope zero, at x equals 1 and

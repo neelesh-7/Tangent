@@ -11,6 +11,8 @@ import {
   atlasSprites,
   CAMERA,
   centreAwayFrom,
+  placeInRoom,
+  ROOM_MIN_WIDTH,
   configKey,
   configVector,
   coverStem,
@@ -318,6 +320,35 @@ describe('the card in front', () => {
     }
     const centred = centreAwayFrom(null, size, desktop)
     expect(pointInRect(centred.x, centred.y, { left: 600, top: 300, width: 240, height: 300 })).toBe(true)
+  })
+
+  it('brought forward into the room beside a list, stays inside it and level with the focused link', () => {
+    // an open unit at 1440: titles end at 700, minutes start at 1190, five lessons from 300 to 540
+    const room: Rect = { left: 700, top: 300, width: 490, height: 240 }
+    const titles: Rect[] = [0, 1, 2, 3, 4].map((i) => ({ left: 398, top: 300 + i * 48, width: 300, height: 48 }))
+    const minutes: Rect = { left: 1190, top: 300, width: 50, height: 240 }
+    for (const link of titles) {
+      const rect = placeInRoom(room, link, desktop)
+      expect(rect).not.toBeNull()
+      if (!rect) continue
+      expect(rect.width).toBeGreaterThanOrEqual(ROOM_MIN_WIDTH)
+      close(rect.width / rect.height, 16 / 9)
+      expect(rect.left).toBeGreaterThanOrEqual(room.left)
+      expect(rect.left + rect.width).toBeLessThanOrEqual(room.left + room.width)
+      expect(rect.top).toBeGreaterThanOrEqual(room.top - 1e-9)
+      expect(rect.top + rect.height).toBeLessThanOrEqual(room.top + room.height + 1e-9)
+      for (const t of titles) expect(overlaps(rect, t)).toBe(false)
+      expect(overlaps(rect, minutes)).toBe(false)
+      expect(rect.width).toBeLessThanOrEqual(focusCardSize(desktop).width)
+    }
+  })
+
+  it('brings no card into a room too small for one, or scrolled out of view', () => {
+    expect(placeInRoom({ left: 700, top: 300, width: 200, height: 240 }, null, desktop)).toBeNull()
+    expect(placeInRoom({ left: 700, top: 300, width: 490, height: 100 }, null, desktop)).toBeNull()
+    expect(placeInRoom({ left: 700, top: -400, width: 490, height: 240 }, null, desktop)).toBeNull()
+    expect(placeInRoom({ left: 700, top: desktop.height + 10, width: 490, height: 240 }, null, desktop)).toBeNull()
+    expect(placeInRoom({ left: 700, top: 300, width: -20, height: 240 }, null, desktop)).toBeNull()
   })
 
   it('moves smoothly from the ring to the front', () => {

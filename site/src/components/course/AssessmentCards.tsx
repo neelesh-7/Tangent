@@ -54,11 +54,13 @@ function Tile({ icon: Icon, tone = 'brand' }: { icon: IconComponent; tone?: 'bra
   )
 }
 
+/** A flat, solid panel (a line, no shadow); data-stage-ignore: the 3D ring's hover never picks a cover through it. */
 function Shell({ children, locked, className, label }: { children: ReactNode; locked?: boolean; className?: string; label: string }) {
   return (
     <section
       aria-label={label}
-      className={cx('rounded-card border p-4 sm:p-5', locked ? 'border-dashed border-line-strong bg-surface-2/40' : 'border-line bg-surface shadow-card', className)}
+      data-stage-ignore=""
+      className={cx('rounded-card border p-4 sm:p-5', locked ? 'border-dashed border-line-strong bg-surface-2' : 'border-line bg-surface', className)}
     >
       {children}
     </section>

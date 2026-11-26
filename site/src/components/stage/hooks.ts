@@ -1,7 +1,7 @@
 import { useContext, useEffect, useId, type RefObject } from 'react'
 import { StageContext } from './context'
 import { configKey } from './stageMath'
-import type { StageConfig } from './types'
+import type { LessonRoom, StageConfig } from './types'
 
 const noop = () => {}
 
@@ -39,9 +39,11 @@ export function useStageSection(ref: RefObject<HTMLElement | null>, config: Stag
 /**
  * Brings a lesson's card forward from outside the ring, e.g. when a lesson link in the units list
  * gets focus: `onFocus={() => focusLesson(lesson.id)} onBlur={() => focusLesson(null)}`. The card
- * goes to the side of the focused link with the most room, so it never covers the link.
+ * goes to the side of the focused link with the most room, so it never covers the link. Pass `room`
+ * (the list's empty space beside its items) to keep the card inside it: it then covers none of the
+ * list, and stays in the ring when that space is too small (a narrow screen).
  */
-export function useFocusLesson(): (lessonId: string | null) => void {
+export function useFocusLesson(): (lessonId: string | null, room?: LessonRoom | null) => void {
   const registry = useContext(StageContext)
   return registry ? registry.focusLesson : noop
 }

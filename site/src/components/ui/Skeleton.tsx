@@ -16,7 +16,7 @@ export function Skeleton({ className, shape = 'block', style }: SkeletonProps) {
       style={style}
       className={cx(
         'skeleton-shimmer block',
-        shape === 'circle' ? 'rounded-full' : shape === 'text' ? 'h-3.5 rounded-md' : 'rounded-card',
+        shape === 'circle' ? 'rounded-full' : shape === 'text' ? 'h-3.5 rounded-full' : 'rounded-card',
         className,
       )}
     />

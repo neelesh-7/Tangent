@@ -143,7 +143,8 @@ export function Dialog({
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
         className={cx(
-          'relative flex max-h-[min(88dvh,46rem)] w-full flex-col overflow-hidden rounded-t-[22px] border border-line bg-surface shadow-pop',
+          // a flat panel on the scrim (no shadow), the card radius; a bottom sheet on phones
+          'relative flex max-h-[min(88dvh,46rem)] w-full flex-col overflow-hidden rounded-t-card border border-line-strong bg-surface',
           'animate-sheet-up pb-safe sm:animate-pop-in sm:rounded-card sm:pb-0',
           widths[size],
           className,
@@ -151,11 +152,11 @@ export function Dialog({
       >
         <div className="flex items-start gap-3 px-5 pt-5 sm:px-6 sm:pt-6">
           <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="text-xl font-bold text-ink">
+            <h2 id={titleId} className="text-[1.5rem] leading-[1.1] font-medium text-ink">
               {title}
             </h2>
             {description ? (
-              <p id={descId} className="mt-1 text-sm text-muted">
+              <p id={descId} className="mt-2 text-body text-muted">
                 {description}
               </p>
             ) : null}
@@ -165,7 +166,7 @@ export function Dialog({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="-mr-2 -mt-1 grid size-11 shrink-0 place-items-center rounded-xl text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+              className="-mr-2 -mt-1.5 grid size-11 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-brand-50"
             >
               <XIcon size={20} />
             </button>
@@ -173,7 +174,7 @@ export function Dialog({
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6">{children}</div>
         {footer ? (
-          <div className="flex flex-col-reverse gap-2 border-t border-line bg-surface-2/60 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
+          <div className="flex flex-col-reverse gap-2 border-t border-line px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
             {footer}
           </div>
         ) : null}

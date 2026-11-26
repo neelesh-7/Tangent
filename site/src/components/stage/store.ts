@@ -5,7 +5,7 @@
 import type { RefObject } from 'react'
 import type { StageEngine } from './engine'
 import { configKey, pickActiveConfig, type StageTrigger } from './stageMath'
-import type { StageConfig } from './types'
+import type { LessonRoom, StageConfig } from './types'
 
 /** What pages talk to (through the hooks). */
 export interface StageRegistry {
@@ -13,7 +13,7 @@ export interface StageRegistry {
   removePage(id: string): void
   setSection(id: string, ref: RefObject<HTMLElement | null>, config: StageConfig): void
   removeSection(id: string): void
-  focusLesson(lessonId: string | null): void
+  focusLesson(lessonId: string | null, room?: LessonRoom | null): void
 }
 
 interface Section {
@@ -31,6 +31,7 @@ export class StageStore {
   private activeKey = ''
   private active: StageConfig | null = null
   private focus: string | null = null
+  private focusRoom: LessonRoom | null = null
   private raf = 0
 
   readonly registry: StageRegistry = {
@@ -49,9 +50,10 @@ export class StageStore {
     removeSection: (id) => {
       if (this.sections.delete(id)) this.schedule()
     },
-    focusLesson: (lessonId) => {
+    focusLesson: (lessonId, room = null) => {
       this.focus = lessonId
-      this.engine?.focusLesson(lessonId)
+      this.focusRoom = room
+      this.engine?.focusLesson(lessonId, room)
     },
   }
 
@@ -80,7 +82,7 @@ export class StageStore {
     this.engine = engine
     if (!engine) return
     engine.setConfig(this.active)
-    if (this.focus) engine.focusLesson(this.focus)
+    if (this.focus) engine.focusLesson(this.focus, this.focusRoom)
   }
 
   private schedule() {

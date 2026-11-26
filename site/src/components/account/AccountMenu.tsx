@@ -10,8 +10,8 @@ import { ChartIcon, ChevronDownIcon, ClipboardIcon, CloudIcon, CogIcon, LogOutIc
 import { cx } from '../progress/styles'
 import { AccountDialog } from './AccountDialog'
 import { SIGNED_OUT_MESSAGE } from './copy'
-import { SyncStatusBadge } from './SyncStatusBadge'
-import { SYNC_DOT, SYNC_LABEL } from './syncStatus'
+import { SyncDot, SyncStatusBadge } from './SyncStatusBadge'
+import { SYNC_LABEL } from './syncStatus'
 import { Toaster } from './Toaster'
 import { showToast } from './toast'
 
@@ -33,12 +33,13 @@ export function AccountMenu() {
           ref={saveRef}
           type="button"
           onClick={() => setDialogOpen(true)}
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-body font-medium text-ink transition-colors hover:bg-ink/10"
         >
-          <CloudIcon />
-          {/* under 400 px only "Save" shows (the full name stays for screen readers), so the header fits a 320 px phone */}
+          <CloudIcon size={20} />
+          {/* under 400 px, and beside the nav and pill on a tablet, only "Save" shows (the full name stays
+              for screen readers), so the header fits a 320 px phone and a 768 px tablet */}
           <span>
-            Save<span className="max-[399px]:sr-only"> progress</span>
+            Save<span className="max-[399px]:sr-only md:max-lg:sr-only"> progress</span>
           </span>
         </button>
       )}
@@ -141,23 +142,25 @@ function UserMenu({ account, status, triggerRef, onSignedOut }: UserMenuProps) {
             setOpen(true)
           }
         }}
-        className="inline-flex min-h-11 min-w-0 max-w-[11rem] items-center gap-2 rounded-xl border border-line bg-surface py-1 pr-2 pl-1 text-sm font-semibold text-ink transition-colors hover:border-line-strong hover:bg-surface-2 sm:max-w-[14rem]"
+        className="inline-flex min-h-11 min-w-0 max-w-[11rem] items-center gap-2 rounded-full border border-ink/35 py-1 pr-3 pl-1 text-body font-medium text-ink transition-colors hover:border-ink/70 hover:bg-ink/10 sm:max-w-[14rem]"
       >
-        <span aria-hidden="true" className="relative grid size-8 shrink-0 place-items-center rounded-lg bg-brand-100 font-display text-sm text-brand-ink">
+        <span aria-hidden="true" className="relative grid size-8 shrink-0 place-items-center rounded-full bg-brand-600 text-sm font-semibold text-on-brand">
           {initial(account.username)}
-          <span className="absolute -right-1 -bottom-1 grid place-items-center rounded-full bg-surface p-[2px]">
-            <span className={cx('block size-2.5 rounded-full', SYNC_DOT[status])} />
+          <span className="absolute -right-1 -bottom-1 grid place-items-center rounded-full bg-canvas p-[2px]">
+            <SyncDot status={status} />
           </span>
         </span>
-        <span className="min-w-0 truncate">{account.username}</span>
+        {/* beside the nav and pill on a tablet (768 to 1023 px) only the initial shows, as "Save
+            progress" shortens to "Save"; the username stays the button's name for screen readers */}
+        <span className="min-w-0 truncate md:max-lg:sr-only">{account.username}</span>
         <span className="sr-only">, {SYNC_LABEL[status]}</span>
-        <ChevronDownIcon size={16} className={cx('text-muted transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
+        <ChevronDownIcon size={16} className={cx('text-ink transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
       </button>
 
       {open ? (
-        <div className="absolute right-0 z-40 mt-2 w-64 origin-top-right rounded-card border border-line bg-surface p-1.5 shadow-pop motion-safe:animate-pop-in">
+        <div className="absolute top-full right-0 z-40 mt-2 w-64 origin-top-right rounded-[1.25rem] border border-line-strong bg-surface p-2 shadow-pop motion-safe:animate-pop-in">
           <div className="px-3 pt-2 pb-2.5">
-            <p className="truncate text-sm font-semibold text-ink">{account.username}</p>
+            <p className="truncate text-body font-medium text-ink">{account.username}</p>
             <SyncStatusBadge status={status} showLabel className="mt-1" />
           </div>
           <div aria-hidden="true" className="my-1 h-px bg-line" />
@@ -213,4 +216,4 @@ export function AccountMenuItems({ account, onNavigate, onSignOut, signingOut }:
 }
 
 const menuItemClass =
-  'flex min-h-11 items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-ink hover:bg-surface-2 focus-visible:bg-surface-2 disabled:opacity-50'
+  'flex min-h-11 items-center gap-3 rounded-full px-3 text-left text-[0.95rem] font-medium text-ink underline-offset-4 hover:bg-surface-2 hover:underline focus-visible:bg-surface-2 disabled:opacity-50'
