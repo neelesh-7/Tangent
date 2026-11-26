@@ -25,6 +25,15 @@ export interface LessonVideo {
   callouts?: VideoCallout[]
   /** alternative hosting: if set, the player embeds YouTube instead of using src */
   youtubeId?: string
+  /**
+   * Where the lesson's teaser (the 5 s muted clip on the home page ring) starts, in seconds of
+   * this video. Optional: without it the teaser starts 8 s into the first chapter after 0 s whose
+   * title starts with "Example", else 8 s into the second chapter; either way it is kept inside
+   * [0, durationSec - 5.5] (teaserStart() in lessonMedia.ts). On a lesson file it is a second of
+   * that file's own video, like every other hand-written time: a replaced video maps it with
+   * mapVideoTime(). Set it, then run `node scripts/make-teasers.mjs` to make the clip again.
+   */
+  teaserT?: number
 }
 
 export interface VideoCallout {

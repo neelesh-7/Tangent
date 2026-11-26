@@ -205,8 +205,8 @@ export function TangentPlot({ className }: { className?: string }) {
         <path d={CURVE} fill="none" className="stroke-brand-600" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
         <line ref={dropRef} y2={sy(0)} className="stroke-brand-400" strokeWidth="1.5" strokeDasharray="4 5" />
         <line ref={lineRef} className="stroke-accent-500" strokeWidth="4" strokeLinecap="round" />
-        <circle ref={haloRef} r="15" className="fill-accent-400" opacity="0.25" />
-        <circle ref={dotRef} r="7.5" className="fill-accent-400 stroke-surface" strokeWidth="3" />
+        <circle ref={haloRef} r="15" className="fill-accent-500" opacity="0.25" />
+        <circle ref={dotRef} r="7.5" className="fill-accent-500 stroke-surface" strokeWidth="3" />
       </svg>
 
       <div className="pointer-events-none absolute left-3 top-3 rounded-xl border border-line bg-surface/90 px-3 py-2 text-sm text-ink shadow-card backdrop-blur sm:left-4 sm:top-4 sm:px-3.5 sm:py-2.5">
@@ -224,7 +224,7 @@ export function TangentPlot({ className }: { className?: string }) {
         aria-hidden="true"
         className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-2 rounded-full border border-line bg-surface/95 py-1.5 pl-3 pr-3.5 font-mono text-[0.78rem] text-ink shadow-card backdrop-blur transition-colors duration-200 data-[flat=true]:border-success/40 data-[flat=true]:bg-success-soft sm:bottom-4 sm:right-4 sm:text-sm"
       >
-        <span className="size-2.5 rounded-full bg-accent-400" />
+        <span className="size-2.5 rounded-full bg-accent-500" />
         <span>
           x = <span ref={xRef} className="inline-block w-[5ch] text-right tabular-nums" />
         </span>

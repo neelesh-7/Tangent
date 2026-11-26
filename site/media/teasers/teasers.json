@@ -1,0 +1,293 @@
+{
+  "about": "Made by scripts/make-teasers.mjs, do not edit: the teasers in this folder and the covers in ../covers, with where each teaser starts (s), its source and the settings version. Run the script again after a change.",
+  "teasers": {
+    "chain-rule": {
+      "t": 108,
+      "source": {
+        "name": "chain-rule-720p.mp4",
+        "bytes": 76636313,
+        "mtimeMs": 1793941112581,
+        "sha256": "736a5ec4bd18fbcb2df04ef9868b4418bbafd8899942c27536ea09262dee3459"
+      },
+      "settings": 1,
+      "bytes": 78420
+    },
+    "derivative-of-a-to-the-x": {
+      "t": 40.5,
+      "source": {
+        "name": "derivative-of-a-to-the-x-720p.mp4",
+        "bytes": 39610795,
+        "mtimeMs": 1793941095477,
+        "sha256": "2aa18189b3a24f51eb4f81ecbb6a0d52bfa0fc16aeae4a09098fbd4676842ca3"
+      },
+      "settings": 1,
+      "bytes": 73447
+    },
+    "derivative-of-log-a": {
+      "t": 47.1,
+      "source": {
+        "name": "derivative-of-log-a-720p.mp4",
+        "bytes": 54733787,
+        "mtimeMs": 1793941499196,
+        "sha256": "d2214be33fbab9e151f1fdf3d787d9258adb64816c066681ecbeea3e28b345cc"
+      },
+      "settings": 1,
+      "bytes": 73181
+    },
+    "first-principles": {
+      "t": 74.8,
+      "source": {
+        "name": "first-principles-720p.mp4",
+        "bytes": 91418979,
+        "mtimeMs": 1793907132720,
+        "sha256": "29f4a9ecb1fbcc6078e4696df5efd9de1314b26282c512c9523e4d6ad2d4cd1e"
+      },
+      "settings": 1,
+      "bytes": 74495
+    },
+    "higher-order-derivatives": {
+      "t": 15,
+      "source": {
+        "name": "higher-order-derivatives-720p.mp4",
+        "bytes": 61764481,
+        "mtimeMs": 1793940276295,
+        "sha256": "6f431ad9a8060e7509462cf0acb06cafa17d48ac52f521734b7a0445a5c6d6cf"
+      },
+      "settings": 1,
+      "bytes": 66078
+    },
+    "implicit-differentiation": {
+      "t": 16.1,
+      "source": {
+        "name": "implicit-differentiation-720p.mp4",
+        "bytes": 69430233,
+        "mtimeMs": 1793940619433,
+        "sha256": "388ac25389acb6740b27ba14258803a9d3aaa044ae9dc2509c12d6d716fd6b26"
+      },
+      "settings": 1,
+      "bytes": 80240
+    },
+    "natural-logarithm": {
+      "t": 40.5,
+      "source": {
+        "name": "natural-logarithm-720p.mp4",
+        "bytes": 47221557,
+        "mtimeMs": 1794791882307,
+        "sha256": "7b2fce60a013758224de2c01eae4918d783a98c8d85bf9c56a6cf70638b0d61f"
+      },
+      "settings": 1,
+      "bytes": 68752
+    },
+    "power-rule": {
+      "t": 16.3,
+      "source": {
+        "name": "power-rule-720p.mp4",
+        "bytes": 91438469,
+        "mtimeMs": 1793907271509,
+        "sha256": "f51ff99a75b65e7f23cc3503b4f970d3cee3f178272d3533dfdd57099bd6771c"
+      },
+      "settings": 1,
+      "bytes": 78701
+    },
+    "product-rule": {
+      "t": 27.1,
+      "source": {
+        "name": "product-rule-720p.mp4",
+        "bytes": 54074022,
+        "mtimeMs": 1793940724981,
+        "sha256": "2c9c7d69df5b4e712c01b5a6f73898c3014af33b744c06374e6da26a0fa4a980"
+      },
+      "settings": 1,
+      "bytes": 141153
+    },
+    "quotient-rule": {
+      "t": 15.8,
+      "source": {
+        "name": "quotient-rule-720p.mp4",
+        "bytes": 28521208,
+        "mtimeMs": 1793907271619,
+        "sha256": "021cccce5d5876ad5702efcbffef6f81e5be0580d84a24243668b48e3a8b2eb1"
+      },
+      "settings": 1,
+      "bytes": 115598
+    },
+    "related-rates-cartesian": {
+      "t": 25.7,
+      "source": {
+        "name": "related-rates-cartesian-720p.mp4",
+        "bytes": 92459486,
+        "mtimeMs": 1793943065829,
+        "sha256": "8c9b9deba4e76499ee1a32f8a6aa948829d8fe217cd9e4274d9628fd3070bebf"
+      },
+      "settings": 1,
+      "bytes": 100690
+    },
+    "related-rates-cones": {
+      "t": 28.2,
+      "source": {
+        "name": "related-rates-cones-720p.mp4",
+        "bytes": 92431637,
+        "mtimeMs": 1793942231621,
+        "sha256": "4c0b2d36763b7a411731258c493f3848bd0a3c89c1b21765e1b0f7e218bed993"
+      },
+      "settings": 1,
+      "bytes": 110860
+    },
+    "related-rates-spheres": {
+      "t": 17,
+      "source": {
+        "name": "related-rates-spheres-720p.mp4",
+        "bytes": 82624565,
+        "mtimeMs": 1793941065854,
+        "sha256": "91762c6671b584ba4a77655626eeb17445af6751d86b44cdec1cd67c3c5c3471"
+      },
+      "settings": 1,
+      "bytes": 81320
+    },
+    "the-number-e": {
+      "t": 62.3,
+      "source": {
+        "name": "the-number-e-720p.mp4",
+        "bytes": 51038781,
+        "mtimeMs": 1794792033310,
+        "sha256": "415f9f5641a21d3a2b804ebac677945e12c323919ac159d5f2b48f731958de32"
+      },
+      "settings": 1,
+      "bytes": 66288
+    }
+  },
+  "covers": {
+    "chain-rule": {
+      "source": {
+        "name": "chain-rule.jpg",
+        "bytes": 76405,
+        "sha256": "29d0fd3aeb74c3c6d1164c03efbb45b49324daf3b6b256dcf962ce3b2d98304b"
+      },
+      "settings": 1,
+      "bytes": 14394
+    },
+    "derivative-of-a-to-the-x": {
+      "source": {
+        "name": "derivative-of-a-to-the-x.jpg",
+        "bytes": 77110,
+        "sha256": "bb3b53fc9b22d2ea536a170432d7f007d786724814ed595ed395bed597a3a26d"
+      },
+      "settings": 1,
+      "bytes": 14176
+    },
+    "derivative-of-log-a": {
+      "source": {
+        "name": "derivative-of-log-a.jpg",
+        "bytes": 84914,
+        "sha256": "cfc102340072e7b0410e47b9db10ddb5488079cca831f8c739bd910d2073118a"
+      },
+      "settings": 1,
+      "bytes": 15750
+    },
+    "first-principles": {
+      "source": {
+        "name": "first-principles.jpg",
+        "bytes": 72508,
+        "sha256": "063e2b1686179c7041ca5ea8f7c9f51dfa64b7415dc4d9da9b1d18580f5f03eb"
+      },
+      "settings": 1,
+      "bytes": 12374
+    },
+    "higher-order-derivatives": {
+      "source": {
+        "name": "higher-order-derivatives.jpg",
+        "bytes": 78222,
+        "sha256": "bc5a5b1dac433b19610415198b4b968f9f766daac0673de1a51ffc1f8054b492"
+      },
+      "settings": 1,
+      "bytes": 14086
+    },
+    "implicit-differentiation": {
+      "source": {
+        "name": "implicit-differentiation.jpg",
+        "bytes": 70155,
+        "sha256": "35dada55c94d99a7cc6d4d43672934e7eff77f5b226d889a437bdf65c9396fa5"
+      },
+      "settings": 1,
+      "bytes": 12064
+    },
+    "natural-logarithm": {
+      "source": {
+        "name": "natural-logarithm.jpg",
+        "bytes": 73339,
+        "sha256": "5e6a3a9721ca09f57c2471e5f548383613700fa86ecb70be25d1b0287ff3be94"
+      },
+      "settings": 1,
+      "bytes": 13214
+    },
+    "power-rule": {
+      "source": {
+        "name": "power-rule.jpg",
+        "bytes": 62909,
+        "sha256": "c801770f09788324d4abf4744524461e47654db289ebfc2ec50ddc0f21da3083"
+      },
+      "settings": 1,
+      "bytes": 10660
+    },
+    "product-rule": {
+      "source": {
+        "name": "product-rule.jpg",
+        "bytes": 91155,
+        "sha256": "aba1c397fad3f0d1ac75a435e3a13092dcdbde66f89a13f92ae3d961c5bf0d99"
+      },
+      "settings": 1,
+      "bytes": 17132
+    },
+    "quotient-rule": {
+      "source": {
+        "name": "quotient-rule.jpg",
+        "bytes": 76015,
+        "sha256": "daa7b0db427b39ce0caf8ce2973f74ab4be0a87d9a525f665a6136ff0b247488"
+      },
+      "settings": 1,
+      "bytes": 14642
+    },
+    "related-rates-cartesian": {
+      "source": {
+        "name": "related-rates-cartesian.jpg",
+        "bytes": 98336,
+        "sha256": "9c1ab79d714e64d517961ac38e8272a1ec85e4f49b3582e9afec2ef72cee1858"
+      },
+      "settings": 1,
+      "bytes": 19492
+    },
+    "related-rates-cones": {
+      "source": {
+        "name": "related-rates-cones.jpg",
+        "bytes": 94780,
+        "sha256": "65cd0e84aaf053d0822534a6619204c2f5d8c5c19fbe8ebb13181d1c8adbd240"
+      },
+      "settings": 1,
+      "bytes": 18646
+    },
+    "related-rates-spheres": {
+      "source": {
+        "name": "related-rates-spheres.jpg",
+        "bytes": 81560,
+        "sha256": "c4184e9a3d81eb9835d09bf8c99e0370deb24b8d87e443a90d97b3f898dbbe4b"
+      },
+      "settings": 1,
+      "bytes": 15204
+    },
+    "the-number-e": {
+      "source": {
+        "name": "the-number-e.jpg",
+        "bytes": 85216,
+        "sha256": "fbd63ecd6e7de5ddb41641bd2caa2c0d8db1ef8dc32feb9971e9f1c9ed234f35"
+      },
+      "settings": 1,
+      "bytes": 15978
+    }
+  },
+  "atlas": {
+    "key": "bb7ece6ec6f466a4fa96a1bd92c9c848951511b707f59ab6ada7a582105abd26",
+    "settings": 1,
+    "covers": 14,
+    "bytes": 200794
+  }
+}

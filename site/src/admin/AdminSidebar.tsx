@@ -26,7 +26,7 @@ const SECTION_ICONS: Record<Section, IconComponent> = {
 const itemClass = (current: boolean) =>
   cx(
     'flex min-h-11 items-center rounded-xl text-sm font-semibold transition-colors',
-    current ? 'bg-brand-50 text-brand-ink' : 'text-muted hover:bg-surface-2 hover:text-ink',
+    current ? 'bg-brand-50 text-brand-ink ring-1 ring-inset ring-brand-600' : 'text-muted hover:bg-surface-2 hover:text-ink',
   )
 
 export interface AdminSidebarProps {

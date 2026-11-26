@@ -46,7 +46,7 @@ export function ChoiceGroup<T extends string>({
               className={cx(
                 'relative inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-lg px-3 text-center text-sm font-semibold whitespace-nowrap transition-colors',
                 'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-brand-500',
-                checked ? 'bg-surface text-ink shadow-card dark:ring-1 dark:ring-brand-400' : 'text-muted hover:text-ink',
+                checked ? 'bg-surface text-ink shadow-card ring-1 ring-brand-600 dark:ring-brand-400' : 'text-muted hover:text-ink',
               )}
             >
               <input

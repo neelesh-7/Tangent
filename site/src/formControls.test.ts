@@ -1,8 +1,9 @@
 /**
  * Checked checkboxes, radios and on/off switches on the student pages stay visible in both themes
  * (WCAG 1.4.11, 3:1). The native controls take their fill from the global rule in index.css; the
- * switches, the multiple-choice letters and the Settings choices draw their own, and so does the
- * on-screen math keyboard. The dashboard's controls have their own test (admin/contrast.test.ts).
+ * switches, the multiple-choice letters, the chosen chip in a group of choices (Settings, Account,
+ * pill tabs) draw their own, and so does the on-screen math keyboard. The dashboard's controls have
+ * their own test (admin/contrast.test.ts).
  */
 import { describe, expect, it } from 'vitest'
 // vitest returns these files' real text only because vite.config.ts lists them under test.css.include
@@ -41,7 +42,8 @@ function colour(colours: Record<string, string>, name: string): string {
   return hex
 }
 
-// the checked fill in each theme: brand-600 is about 2.5:1 on the dark surfaces, so dark mode takes brand-400
+// the checked fill in each theme: white (brand-600) on the grey theme; on graphite a white box would glare,
+// so dark mode takes brand-400, a mid grey
 const FILL = { light: 'brand-600', dark: 'brand-400' }
 
 describe('native checkboxes and radios', () => {
@@ -82,22 +84,43 @@ describe('on/off switches', () => {
     }
   })
 
+  /** The thumb's colour classes, read from the first `size-N rounded-full` span after the switch's role. */
+  function thumbClasses(text: string): string[] {
+    const after = text.slice(text.indexOf('role="switch"'))
+    const literal = /'([^']*\bsize-\d+ rounded-full\b[^']*)'/.exec(after)?.[1] ?? ''
+    return literal.split(' ').filter((c) => /^(dark:)?bg-/.test(c))
+  }
+  /** The colour a thumb paints in a theme: its dark: class wins in dark mode. */
+  function thumbColour(classes: string[], theme: (typeof THEMES)[number]): string {
+    const name = ((theme.dark && classes.find((c) => c.startsWith('dark:'))) || classes.find((c) => !c.startsWith('dark:')) || '').replace(/^(dark:)?bg-/, '')
+    if (name === 'white') return '#ffffff'
+    if (name === 'black') return '#000000'
+    return colour(theme.colours, name)
+  }
+
   it('keep the track at 3:1 against the page and the thumb at 3:1 against the track', () => {
+    // Settings draws the thumb in the surface colour, the transcript's Follow video switch in white
+    expect(switches.map(([file, text]) => `${file}: ${thumbClasses(text).join(' ')}`)).toEqual(
+      expect.arrayContaining([expect.stringMatching(/Transcript\.tsx: bg-/), expect.stringMatching(/SettingControls\.tsx: bg-surface$/)]),
+    )
+    const low: string[] = []
     for (const theme of THEMES) {
       const fill = colour(theme.colours, theme.dark ? FILL.dark : FILL.light)
       for (const bg of ['canvas', 'surface', 'surface-2']) {
         expect(contrast(fill, colour(theme.colours, bg)), `${theme.name}: track on ${bg}`).toBeGreaterThanOrEqual(3)
       }
-      // Settings draws the thumb in the surface colour, the transcript's Follow video switch in white
-      for (const thumb of [colour(theme.colours, 'surface'), '#ffffff']) {
-        expect(contrast(fill, thumb), `${theme.name}: thumb ${thumb} on the track`).toBeGreaterThanOrEqual(3)
+      for (const [file, text] of switches) {
+        const thumb = thumbColour(thumbClasses(text), theme)
+        const ratio = contrast(fill, thumb)
+        if (ratio < 3) low.push(`${theme.name}: ${file} thumb ${thumb} on the track (${fill}) is ${ratio.toFixed(2)}:1`)
       }
     }
+    expect(low).toEqual([])
   })
 })
 
 describe('drawn stand-ins for hidden radios', () => {
-  const sources = import.meta.glob<string>(['./components/problem/ChoiceInput.tsx', './components/progress/SettingControls.tsx'], {
+  const sources = import.meta.glob<string>(['./components/problem/ChoiceInput.tsx'], {
     query: '?raw',
     import: 'default',
     eager: true,
@@ -120,23 +143,101 @@ describe('drawn stand-ins for hidden radios', () => {
     }
   })
 
-  it('ring the chosen Settings option in dark mode, where its fill is 1.1:1 against the group', () => {
-    expect(sources['./components/progress/SettingControls.tsx']).toContain(
-      `checked ? 'bg-surface text-ink shadow-card dark:ring-1 dark:ring-${FILL.dark}' : 'text-muted hover:text-ink'`,
-    )
-    for (const theme of THEMES.filter((t) => t.dark)) {
-      // the ring sits between the chosen option (surface) and the group's box (surface-2)
-      for (const bg of ['surface', 'surface-2']) {
-        expect(contrast(colour(theme.colours, FILL.dark), colour(theme.colours, bg)), `${theme.name}: ring on ${bg}`).toBeGreaterThanOrEqual(3)
+})
+
+/**
+ * What shows a chip is the chosen one in a theme: its ring, else its border, else its fill, read from
+ * the chip's class literal (a dark: class wins in dark mode; solid colours only, so ring-white/20 does
+ * not count). `fill` is the chip's own background, the colour a ring or border sits against inside.
+ */
+function chosenMark(literal: string, dark: boolean): { kind: 'ring' | 'border' | 'fill'; colour: string; fill: string | null } | null {
+  const pick = (read: (utility: string) => string | null): string | null => {
+    const hits = literal
+      .split(/\s+/)
+      .filter((c) => c && (!c.startsWith('dark:') || dark))
+      .map((c) => ({ dark: c.startsWith('dark:'), value: c.includes(':') && !c.startsWith('dark:') ? null : read(c.replace(/^dark:/, '')) }))
+      .filter((h) => h.value !== null)
+    return (hits.find((h) => h.dark) ?? hits[0])?.value ?? null
+  }
+  const width = /^border(-[trblxyse])?(-\d+)?$/
+  const ring = pick((u) => (/^ring(-\d+)?$/.test(u) ? u : null)) && pick((u) => /^ring-(?!inset$|offset)([a-z][\w-]*)$/.exec(u)?.[1] ?? null)
+  const border = pick((u) => (width.test(u) ? u : null)) && pick((u) => (width.test(u) ? null : (/^border(?:-[trblxyse])?-([a-z][\w-]*)$/.exec(u)?.[1] ?? null)))
+  const fill = pick((u) => /^bg-([a-z][\w-]*)$/.exec(u)?.[1] ?? null)
+  if (ring) return { kind: 'ring', colour: ring, fill }
+  if (border) return { kind: 'border', colour: border, fill }
+  return fill ? { kind: 'fill', colour: fill, fill } : null
+}
+
+describe('the chosen option in a group of choices', () => {
+  // The Settings choices, the Sign in / Create account tabs and the pill tabs: the chosen chip is
+  // bg-surface in a bg-surface-2 group (1.1:1 apart in both themes), and in grey the text cue is gone
+  // too (ink and muted are both near white). So the chip needs a ring, border or fill of its own at
+  // 3:1 against the chip and the group, in every theme (WCAG 1.4.11 counts states).
+  const sources = import.meta.glob<string>(['./components/progress/SettingControls.tsx', './components/account/AccountForm.tsx', './components/ui/Tabs.tsx'], {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  })
+  const GROUPS = [
+    { file: './components/progress/SettingControls.tsx', chosen: /checked \? '([^']*)'/, group: 'surface-2' },
+    { file: './components/account/AccountForm.tsx', chosen: /mode === m \? '([^']*)'/, group: 'surface-2' },
+    { file: './components/ui/Tabs.tsx', chosen: /variant === 'pill'\s*\?\s*cx\('[^']*',\s*selected \? '([^']*)'/, group: 'surface-2' },
+  ]
+
+  it('marks the chosen chip at 3:1 against the chip and the group, in every theme', () => {
+    const low: string[] = []
+    for (const { file, chosen, group } of GROUPS) {
+      const literal = chosen.exec(sources[file] ?? '')?.[1]
+      expect(literal, `${file}: the chosen chip's classes`).toBeDefined()
+      for (const theme of THEMES) {
+        const mark = chosenMark(literal ?? '', theme.dark)
+        if (!mark) {
+          low.push(`${theme.name}: ${file} has no ring, border or fill on the chosen chip`)
+          continue
+        }
+        const hex = (name: string) => (name === 'white' ? '#ffffff' : name === 'black' ? '#000000' : colour(theme.colours, name))
+        for (const bg of mark.kind === 'fill' ? [group] : [mark.fill ?? group, group]) {
+          const ratio = contrast(hex(mark.colour), hex(bg))
+          if (ratio < 3) low.push(`${theme.name}: ${file} ${mark.kind} ${mark.colour} on ${bg} is ${ratio.toFixed(2)}:1`)
+        }
       }
     }
+    expect(low).toEqual([])
   })
 })
 
 describe('the on-screen math keyboard', () => {
-  it('labels the chosen tab in brand-400 on its dark keyboard, which follows the device setting', () => {
-    expect(mathCss).toMatch(/@media \(prefers-color-scheme: dark\) \{\s*\.ML__keyboard \{\s*--keyboard-toolbar-text-active: var\(--color-brand-400\);\s*\}/)
-    // MathLive's dark keyboard background is #151515; the label is text, so 4.5:1
-    expect(contrast(colour(LIGHT, 'brand-400'), '#151515')).toBeGreaterThanOrEqual(4.5)
+  // MathLive draws its keyboard light or dark from the device setting, not the site's theme, on its own plates
+  const PLATE = { light: '#cacfd7', dark: '#151515' }
+  const vars = (body: string | undefined) =>
+    Object.fromEntries([...(body ?? '').matchAll(/--keyboard-([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim().toLowerCase()]))
+  const light = vars(/\.ML__keyboard \{([^}]*)\}/.exec(mathCss)?.[1])
+  const dark = { ...light, ...vars(/@media \(prefers-color-scheme: dark\) \{\s*\.ML__keyboard \{([^}]*)\}/.exec(mathCss)?.[1]) }
+  const KEYBOARDS = [
+    { name: 'light keyboard', plate: PLATE.light, colours: light },
+    { name: 'dark keyboard', plate: PLATE.dark, colours: dark },
+  ]
+
+  it('takes fixed colours for both keyboards (a site token follows the site theme, not the keyboard)', () => {
+    for (const kb of KEYBOARDS) {
+      expect(kb.colours['accent-color'], kb.name).toMatch(/^#[0-9a-f]{6}$/)
+      expect(kb.colours['toolbar-text-active'], kb.name).toMatch(/^#[0-9a-f]{6}$/)
+    }
+  })
+
+  it('labels the chosen tab at 4.5:1 on each keyboard', () => {
+    for (const kb of KEYBOARDS) {
+      expect(contrast(kb.colours['toolbar-text-active'], kb.plate), kb.name).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('keeps the labels on pressed keys and the return key (white and #ddd on the accent) at 4.5:1', () => {
+    for (const kb of KEYBOARDS) {
+      for (const label of ['#ffffff', '#dddddd']) {
+        expect(contrast(label, kb.colours['accent-color']), `${kb.name}: ${label}`).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+    // and the accented keys stand out from the light plate
+    expect(contrast(light['accent-color'], PLATE.light)).toBeGreaterThanOrEqual(3)
   })
 })

@@ -673,7 +673,7 @@ export function Html5Player({
                 focusControls()
               }}
               aria-label={`Play video (${spokenDuration(duration)}${chapterText ? `, ${chapterText}` : ''})`}
-              className="pointer-events-auto grid size-14 place-items-center rounded-full bg-brand-600 text-white shadow-pop ring-4 ring-white/15 transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-400 sm:size-20 @5xl:size-24"
+              className="pointer-events-auto grid size-14 place-items-center rounded-full bg-player-accent text-player-on-accent shadow-pop ring-4 ring-white/15 transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-400 sm:size-20 @5xl:size-24"
             >
               <PlayIcon size={30} className="ml-1" />
             </button>
@@ -707,7 +707,7 @@ export function Html5Player({
               focusControls()
             }}
             aria-label="Play"
-            className="pointer-events-auto grid size-14 place-items-center rounded-full bg-brand-600 text-white shadow-pop ring-4 ring-white/15 transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-400 sm:size-20 @5xl:size-24"
+            className="pointer-events-auto grid size-14 place-items-center rounded-full bg-player-accent text-player-on-accent shadow-pop ring-4 ring-white/15 transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-400 sm:size-20 @5xl:size-24"
           >
             <PlayIcon size={30} className="ml-1" />
           </button>
@@ -748,7 +748,7 @@ export function Html5Player({
       {error ? (
         <div role="alert" className="absolute inset-0 grid place-items-center bg-black/80 p-6 text-center">
           <div className="max-w-sm">
-            <AlertIcon size={28} className="mx-auto text-accent-400" />
+            <AlertIcon size={28} className="mx-auto text-player-accent" />
             <p className="mt-3 font-semibold">We couldn’t load this video.</p>
             <p className="mt-1 text-sm text-white/75">Check your connection, then try again.</p>
             <button
@@ -828,7 +828,7 @@ export function Html5Player({
                   <CaptionsIcon size={22} />
                   <span
                     aria-hidden="true"
-                    className={cx('absolute bottom-1.5 h-0.5 w-5 rounded-full bg-accent-400 transition-opacity', captionsOn ? 'opacity-100' : 'opacity-0')}
+                    className={cx('absolute bottom-1.5 h-0.5 w-5 rounded-full bg-player-accent transition-opacity', captionsOn ? 'opacity-100' : 'opacity-0')}
                   />
                 </button>
               </Tooltip>

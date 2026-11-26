@@ -122,7 +122,7 @@ export function AccountForm({ initialMode = 'signup', onSuccess, autoFocus = fal
             onKeyDown={onTabKeyDown}
             className={cx(
               'min-h-10 rounded-lg px-3 text-sm font-semibold transition-colors',
-              mode === m ? 'bg-surface text-ink shadow-card' : 'text-muted hover:text-ink',
+              mode === m ? 'bg-surface text-ink shadow-card ring-1 ring-brand-600 dark:ring-brand-400' : 'text-muted hover:text-ink',
             )}
           >
             {TAB_LABEL[m]}

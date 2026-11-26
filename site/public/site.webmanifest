@@ -4,7 +4,7 @@
   "description": "Free Grade 12 calculus video lessons, practice, unit tests and a practice exam for Ontario students.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f6f6f3",
-  "theme_color": "#2f45d8",
+  "background_color": "#6e6e6e",
+  "theme_color": "#6e6e6e",
   "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }

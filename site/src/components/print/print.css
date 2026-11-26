@@ -1,7 +1,8 @@
 /*
  * Printable lesson notes and unit packages. They share the paper root
  * (.tg-worksheet / .tg-sheet, see ../problem/worksheet.css) with the worksheet:
- * paper on screen, plain black on white in print.
+ * paper on screen, plain black on white in print. The paper colours are pinned
+ * there, so the site's grey and graphite themes never reach a sheet.
  *
  * Filled-in content (blanks, example steps, answers) uses a dark red "pen"
  * colour, like a teacher's filled-in note; it stays legible in greyscale.

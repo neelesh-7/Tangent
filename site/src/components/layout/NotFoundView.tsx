@@ -104,7 +104,7 @@ function OffTangentIllustration() {
           className="stroke-accent-500"
         />
         <path d={arrow} fill="none" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" className="stroke-accent-500" />
-        <circle cx={touch.x} cy={touch.y} r="7.5" className="fill-accent-400 stroke-surface" strokeWidth="3" />
+        <circle cx={touch.x} cy={touch.y} r="7.5" className="fill-accent-500 stroke-surface" strokeWidth="3" />
       </svg>
     </div>
   )

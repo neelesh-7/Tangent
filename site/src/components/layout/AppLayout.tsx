@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Outlet, ScrollRestoration, useLocation } from 'react-router-dom'
 import { FEATURES } from '../../config'
+import { StageProvider } from '../stage'
 import { MobileTabBar } from './MobileTabBar'
 import { RouteAnnouncer } from './RouteAnnouncer'
 import { SiteFooter } from './SiteFooter'
@@ -25,7 +26,10 @@ export function AppLayout() {
   }, [focusMode])
 
   return (
-    // room at the bottom for the tab bar and, on a lesson, the pinned Up-next bar (--app-pinned-h)
+    // StageProvider owns the one fixed 3D ring canvas behind every page (pages opt in with
+    // useStagePage); it must sit inside the router because the card overlay links to lessons.
+    <StageProvider>
+    {/* room at the bottom for the tab bar and, on a lesson, the pinned Up-next bar (--app-pinned-h) */}
     <div className="flex min-h-dvh flex-col pb-[calc(var(--app-tabbar-h)+var(--app-pinned-h,0px))]">
       <a
         href="#main"
@@ -42,5 +46,6 @@ export function AppLayout() {
       <RouteAnnouncer />
       <ScrollRestoration getKey={(location) => (location.key === 'default' ? location.pathname : location.key)} />
     </div>
+    </StageProvider>
   )
 }

@@ -62,7 +62,7 @@ Rules:
 - Update `src/formControls.test.ts`, the hex copy in `src/admin/contrast.test.ts`, the `theme-color` metas in `index.html` and `admin.html`, and `public/site.webmanifest`.
 - Print pages keep black on white: pin the paper colours inside `.tg-worksheet` / `.tg-sheet` so token changes never reach them.
 - Footer: white in both themes, text `#5c5c5c` (6.7:1).
-- Text on the moving ring: our covers are white whiteboards, so white text on them would vanish. The ring draws cards dimmed (about 55 to 65 percent brightness, slightly desaturated) except the card in focus, and text over the ring gets a soft shadow. Check every text block over the ring in the browser.
+- Text on the moving ring: our covers are white whiteboards, so white text on them would vanish. The ring draws cards dimmed (50 percent brightness in the hero, unit and mono sets, 38 percent in "quiet", slightly desaturated; `stageContrast.test.ts` checks white text at 4.5:1 over the brightest 1 percent of every cover) except the card in focus, and text over the ring gets a soft shadow. Check every text block over the ring in the browser.
 
 ### Type
 
@@ -121,7 +121,8 @@ Presets:
 
 - `site/media/teasers/<stem>.mp4`: 5 s, muted, 640 px wide, H.264 CRF 28, faststart (about 60 KB each). `<stem>` is the poster's file name.
 - `site/media/covers/<stem>.webp` (640x360) and the atlas.
-- Start time: optional `video.teaserT` on a lesson; otherwise the first chapter whose title starts with "Example", plus 8 s, kept inside the video.
+- Start time: optional `video.teaserT` on a lesson; otherwise 8 s into the first chapter after 0 s whose title starts with "Example" (else the second chapter), kept inside the video. (Two related rates lessons call their 0 s intro "Example", where the teacher is still at the frame edge.)
+- After a video is replaced from the admin dashboard, run `node scripts/make-teasers.mjs` from `site/` and commit: that drops the old teaser and cover and rebuilds the atlas. Until then deploy-pages skips the replaced lesson's ring files with a warning, and `make-teasers.mjs --check` fails.
 - `site/scripts/make-teasers.mjs` makes them from `deploy/web-videos/<stem>-720p.mp4` (never `site/media/videos/*-720p.mp4`, which are stale), idempotent through `site/media/teasers/teasers.json`; `--check` fails when a published lesson has none. `deploy-pages.mjs` copies `teasers` and `covers` like posters.
 - Videos published later from the admin dashboard fall back to their poster with no teaser until the worker learns to make one (follow-up).
 

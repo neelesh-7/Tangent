@@ -62,12 +62,12 @@ function Tile({ to, icon, title, meta, primary }: { to: string; icon: ReactNode;
       to={to}
       className={cx(
         'group flex min-h-11 min-w-0 flex-1 basis-28 items-center gap-2.5 rounded-xl px-2.5 py-1.5 @md:px-3 text-left transition-[background-color,transform] duration-150 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-400 @md:max-w-64 @md:py-2 @3xl:max-w-72 @3xl:gap-3 @3xl:px-4 @3xl:py-3',
-        primary ? 'bg-brand-600 text-white hover:bg-brand-500' : 'bg-white text-black hover:bg-accent-100',
+        primary ? 'bg-player-accent text-player-on-accent hover:bg-accent-100' : 'bg-black/60 text-white ring-1 ring-inset ring-white/40 hover:bg-black/75',
       )}
     >
       <span
         aria-hidden="true"
-        className={cx('hidden size-8 shrink-0 place-items-center rounded-lg @md:grid @3xl:size-10', primary ? 'bg-white/15' : 'bg-black/[0.06]')}
+        className={cx('hidden size-8 shrink-0 place-items-center rounded-lg @md:grid @3xl:size-10', primary ? 'bg-black/[0.06]' : 'bg-white/15')}
       >
         {icon}
       </span>

@@ -63,6 +63,12 @@ export const FEATURES = {
   focusModeRoutes: ['/practice/', '/test/', '/exam/', '/challenge/'] as readonly string[],
 } as const
 
+/**
+ * The homepage quotes (one from the owner, one from the teacher) stay hidden in production until the
+ * owner and the teacher approve the exact words. Flip to true only after both have said yes.
+ */
+export const QUOTES_APPROVED: boolean = false
+
 /** Every localStorage key the shell, video player and admin dashboard use, in one place. */
 export const STORAGE_KEYS = {
   theme: 'tangent.theme',

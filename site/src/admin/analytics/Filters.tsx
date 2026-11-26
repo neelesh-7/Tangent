@@ -65,7 +65,7 @@ export function FilterBar({
                 onClick={() => pick(p.id)}
                 className={cx(
                   'min-h-9 pointer-coarse:min-h-11 rounded-lg px-2.5 text-sm font-semibold transition-colors',
-                  active ? 'bg-brand-50 text-brand-ink ring-1 ring-brand-200 ring-inset' : 'text-muted hover:bg-surface-2 hover:text-ink',
+                  active ? 'bg-brand-50 text-brand-ink ring-1 ring-brand-600 ring-inset' : 'text-muted hover:bg-surface-2 hover:text-ink',
                 )}
               >
                 {p.label}
@@ -178,7 +178,7 @@ export function FilterBar({
                 onClick={() => onChange({ ...filters, source: value })}
                 className={cx(
                   'min-h-9 pointer-coarse:min-h-11 rounded-lg px-2.5 text-sm font-semibold transition-colors',
-                  filters.source === value ? 'bg-brand-50 text-brand-ink ring-1 ring-brand-200 ring-inset' : 'text-muted hover:bg-surface-2 hover:text-ink',
+                  filters.source === value ? 'bg-brand-50 text-brand-ink ring-1 ring-brand-600 ring-inset' : 'text-muted hover:bg-surface-2 hover:text-ink',
                 )}
               >
                 {label}

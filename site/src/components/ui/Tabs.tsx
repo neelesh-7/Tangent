@@ -89,7 +89,7 @@ export function Tabs<T extends string = string>({
               className={cx(
                 'inline-flex min-h-10 shrink-0 items-center gap-2 text-sm font-semibold whitespace-nowrap transition-colors',
                 variant === 'pill'
-                  ? cx('rounded-lg px-3.5', selected ? 'bg-surface text-ink shadow-card' : 'text-muted hover:text-ink')
+                  ? cx('rounded-lg px-3.5', selected ? 'bg-surface text-ink shadow-card ring-1 ring-brand-600 dark:ring-brand-400' : 'text-muted hover:text-ink')
                   : cx(
                       '-mb-px border-b-2 px-0.5 pb-2.5 pt-1',
                       selected ? 'border-brand-600 text-ink' : 'border-transparent text-muted hover:text-ink',

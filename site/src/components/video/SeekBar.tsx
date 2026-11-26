@@ -93,7 +93,7 @@ export function SeekBar({ video, duration, chapters, onSeek }: SeekBarProps) {
       >
         <div className="absolute inset-y-0 left-0 bg-white/40" style={{ width: `${pct(buffered)}%` }} />
         {hover ? <div className="absolute inset-y-0 left-0 bg-white/25" style={{ width: `${pct(hover.t)}%` }} /> : null}
-        <div className="absolute inset-y-0 left-0 bg-accent-400" style={{ width: `${pct(time)}%` }} />
+        <div className="absolute inset-y-0 left-0 bg-player-accent" style={{ width: `${pct(time)}%` }} />
         {chapters
           .filter((c) => c.t > 0 && c.t < safeDuration)
           .map((c) => (
@@ -104,7 +104,7 @@ export function SeekBar({ video, duration, chapters, onSeek }: SeekBarProps) {
       <span
         aria-hidden="true"
         className={cx(
-          'pointer-events-none absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent-400 shadow-[0_0_0_3px_rgb(0_0_0/0.25)] transition-transform duration-150',
+          'pointer-events-none absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-player-accent shadow-[0_0_0_3px_rgb(0_0_0/0.25)] transition-transform duration-150',
           active ? 'scale-100' : 'scale-0 group-hover/seek:scale-100 group-has-[:focus-visible]/seek:scale-100',
         )}
         style={{ left: `${pct(time)}%` }}

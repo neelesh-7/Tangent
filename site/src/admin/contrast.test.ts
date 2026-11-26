@@ -1,10 +1,13 @@
 /**
  * Non-text contrast (WCAG 1.4.11, 3:1) for the admin's small colour marks in both themes: the home
- * page's status dots, and the fill of every checked checkbox and radio.
+ * page's status dots, the fill of every checked checkbox and radio, and what shows the current page
+ * in the sidebar and the chosen filter.
  */
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+// vitest returns the stylesheet's real text only because vite.config.ts lists it under test.css.include
+import css from '../index.css?raw'
 import { FIXTURE_DAY, makeJob } from './home/fixtures'
 import { HomeView } from './home/HomePage'
 
@@ -14,26 +17,29 @@ interface Theme {
   colours: Record<string, string>
 }
 
-// Copied from the tokens in index.css. (src/formControls.test.ts reads that file itself, through
-// test.css.include in vite.config.ts; vitest hands every other .css import over empty.)
+// Copied from the tokens in index.css, and checked against it below ('the copy of the tokens').
 // Only the colours these marks and their backgrounds use; a mark on any other token stops the test.
 const LIGHT: Theme = {
   name: 'light',
   dark: false,
   colours: {
-    canvas: '#f6f6f3',
-    surface: '#ffffff',
-    'surface-2': '#f1f1ed',
-    'brand-50': '#eef2ff',
-    faint: '#656a7b',
-    muted: '#5b6070',
-    'brand-400': '#6680fb',
-    'brand-600': '#2f45d8',
-    'accent-500': '#f5a524',
-    'accent-700': '#a8620a',
-    success: '#0e7650',
-    danger: '#c8313a',
-    warning: '#a05405',
+    canvas: '#6e6e6e',
+    surface: '#676767',
+    'surface-2': '#5f5f5f',
+    'brand-50': '#585858',
+    faint: '#f2f2f2',
+    muted: '#f4f4f4',
+    'brand-200': '#8a8a8a',
+    'brand-400': '#c8c8c8',
+    'brand-600': '#ffffff',
+    'accent-500': '#0a0a0a',
+    'accent-700': '#f1f1f1',
+    success: '#c6ffde',
+    danger: '#ffeef0',
+    warning: '#fff2c9',
+    'success-mark': '#6be6a4',
+    'danger-mark': '#ffb5bc',
+    'warning-mark': '#ffc23d',
   },
 }
 const DARK: Theme = {
@@ -41,15 +47,21 @@ const DARK: Theme = {
   dark: true,
   colours: {
     ...LIGHT.colours,
-    canvas: '#0e1016',
-    surface: '#161922',
-    'surface-2': '#1d212c',
-    'brand-50': '#171c3a',
-    faint: '#858b9e',
-    muted: '#a3a8b8',
+    canvas: '#141414',
+    surface: '#1c1c1c',
+    'surface-2': '#242424',
+    'brand-50': '#2a2a2a',
+    faint: '#a3a3a3',
+    muted: '#b8b8b8',
+    'brand-200': '#4f4f4f',
+    'brand-400': '#8f8f8f',
+    'accent-500': '#c2c2c2',
     success: '#3fcf8e',
     danger: '#ff6b72',
     warning: '#ffb84d',
+    'success-mark': '#3fcf8e',
+    'danger-mark': '#ff6b72',
+    'warning-mark': '#ffb84d',
   },
 }
 const THEMES = [LIGHT, DARK]
@@ -65,11 +77,46 @@ function contrast(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
   return (hi + 0.05) / (lo + 0.05)
 }
+/** CIE76 distance between two sRGB hexes in CIELAB (D65): how far apart two hues look. */
+function deltaE(a: string, b: string): number {
+  const lab = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+    })
+    const f = (t: number) => (t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116)
+    const [x, y, z] = [(0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, 0.2126 * r + 0.7152 * g + 0.0722 * b, (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883].map(f)
+    return [116 * y - 16, 500 * (x - y), 200 * (y - z)]
+  }
+  const [p, q] = [lab(a), lab(b)]
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
+}
 function colour(theme: Theme, name: string): string {
+  if (name === 'white') return '#ffffff'
+  if (name === 'black') return '#000000'
   const hex = theme.colours[name]
   if (!hex) throw new Error(`--color-${name} is not in this test's copy of the tokens: add it from index.css`)
   return hex
 }
+
+describe('the copy of the tokens', () => {
+  /** The `--color-*: #hex` values declared inside the first block of index.css that opens with `opener`. */
+  function block(opener: string): Record<string, string> {
+    const start = css.indexOf(opener)
+    if (start < 0) throw new Error(`index.css has no "${opener}" block`)
+    const body = css.slice(start, css.indexOf('\n  }', start))
+    return Object.fromEntries([...body.matchAll(/--color-([\w-]+):\s*(#[0-9a-f]{6});/gi)].map((m) => [m[1], m[2].toLowerCase()]))
+  }
+
+  it('matches index.css in both themes', () => {
+    const light = block('@theme {')
+    const real = { light, dark: { ...light, ...block(":root[data-theme='dark'] {") } }
+    for (const theme of THEMES) {
+      const source = theme.dark ? real.dark : real.light
+      expect(theme.colours, theme.name).toEqual(Object.fromEntries(Object.keys(theme.colours).map((name) => [name, source[name]])))
+    }
+  })
+})
 
 describe('status dots on the dashboard home', () => {
   // one job per status the dashboard shows, each a different tone (rejected is the outline one)
@@ -105,6 +152,25 @@ describe('status dots on the dashboard home', () => {
     expect(new Set(dots).size).toBe(statuses.length)
   })
 
+  it('tells the filled dots apart by colour, not just by class name, in both themes', () => {
+    // two dots differ when one is 1.5:1 lighter than the other, or their hues are 20 or more apart
+    // (CIE76); the hollow ring (rejected) differs by its shape
+    const filled = dots.filter((classes) => classes.split(' ').some((c) => /^bg-/.test(c)))
+    expect(filled).toHaveLength(statuses.length - 1)
+    const alike: string[] = []
+    for (const theme of THEMES) {
+      const hexes = filled.map((classes) => ({ classes, hex: dotColour(classes, theme) }))
+      for (const [i, a] of hexes.entries()) {
+        for (const b of hexes.slice(i + 1)) {
+          if (contrast(a.hex, b.hex) < 1.5 && deltaE(a.hex, b.hex) < 20) {
+            alike.push(`${theme.name}: "${a.classes}" (${a.hex}) and "${b.classes}" (${b.hex}) look alike`)
+          }
+        }
+      }
+    }
+    expect(alike).toEqual([])
+  })
+
   it('keeps every dot at 3:1 against the panel and the row hover, in both themes', () => {
     const low = THEMES.flatMap((theme) =>
       dots.flatMap((classes) =>
@@ -119,7 +185,7 @@ describe('status dots on the dashboard home', () => {
 })
 
 describe('checkboxes and radios in the admin', () => {
-  // the checked fill: brand-600 is too dark to see on the dark surface, so dark mode takes brand-400
+  // the checked fill: brand-600 (white) on the grey theme; on graphite a white box would glare, so dark mode takes brand-400
   const FILL = { light: 'brand-600', dark: 'brand-400' }
   const fillClass = `accent-${FILL.light} dark:accent-${FILL.dark}`
 
@@ -156,5 +222,61 @@ describe('checkboxes and radios in the admin', () => {
       // the browser draws the tick white or near-black, whichever suits the fill's lightness
       expect(Math.max(contrast(fill, '#ffffff'), contrast(fill, '#202124')), `${theme.name}: tick on ${fillName}`).toBeGreaterThanOrEqual(3)
     }
+  })
+})
+
+/**
+ * What shows an item is the current or chosen one in a theme: its ring, else its border, else its fill,
+ * read from the item's class literal (a dark: class wins in dark mode; solid colours only). `fill` is
+ * the item's own background, the colour a ring or border sits against inside.
+ */
+function chosenMark(literal: string, dark: boolean): { kind: 'ring' | 'border' | 'fill'; colour: string; fill: string | null } | null {
+  const pick = (read: (utility: string) => string | null): string | null => {
+    const hits = literal
+      .split(/\s+/)
+      .filter((c) => c && (!c.startsWith('dark:') || dark))
+      .map((c) => ({ dark: c.startsWith('dark:'), value: c.includes(':') && !c.startsWith('dark:') ? null : read(c.replace(/^dark:/, '')) }))
+      .filter((h) => h.value !== null)
+    return (hits.find((h) => h.dark) ?? hits[0])?.value ?? null
+  }
+  const width = /^border(-[trblxyse])?(-\d+)?$/
+  const ring = pick((u) => (/^ring(-\d+)?$/.test(u) ? u : null)) && pick((u) => /^ring-(?!inset$|offset)([a-z][\w-]*)$/.exec(u)?.[1] ?? null)
+  const border = pick((u) => (width.test(u) ? u : null)) && pick((u) => (width.test(u) ? null : (/^border(?:-[trblxyse])?-([a-z][\w-]*)$/.exec(u)?.[1] ?? null)))
+  const fill = pick((u) => /^bg-([a-z][\w-]*)$/.exec(u)?.[1] ?? null)
+  if (ring) return { kind: 'ring', colour: ring, fill }
+  if (border) return { kind: 'border', colour: border, fill }
+  return fill ? { kind: 'fill', colour: fill, fill } : null
+}
+
+describe('the current page in the sidebar and the chosen filter', () => {
+  // The sidebar's current page and the analytics filters' chosen range and source are a brand-50 tint
+  // on the surface panel: 1.26:1 in grey and 1.2:1 in graphite, with near-white text either way. So
+  // the item needs a ring, border or fill of its own at 3:1 against the item and the panel, in both
+  // themes (WCAG 1.4.11 counts states).
+  const sources = import.meta.glob<string>(['./AdminSidebar.tsx', './analytics/Filters.tsx'], { query: '?raw', import: 'default', eager: true })
+  const CHOSEN = [
+    { what: 'the current page', file: './AdminSidebar.tsx', chosen: /current \? '([^']*)'/, panel: 'surface' },
+    { what: 'the chosen date range', file: './analytics/Filters.tsx', chosen: /active \? '([^']*)'/, panel: 'surface' },
+    { what: 'the chosen source', file: './analytics/Filters.tsx', chosen: /filters\.source === value \? '([^']*)'/, panel: 'surface' },
+  ]
+
+  it('marks each at 3:1 against the item and the panel, in both themes', () => {
+    const low: string[] = []
+    for (const { what, file, chosen, panel } of CHOSEN) {
+      const literal = chosen.exec(sources[file] ?? '')?.[1]
+      expect(literal, `${file}: ${what}`).toBeDefined()
+      for (const theme of THEMES) {
+        const mark = chosenMark(literal ?? '', theme.dark)
+        if (!mark) {
+          low.push(`${theme.name}: ${what} (${file}) has no ring, border or fill`)
+          continue
+        }
+        for (const bg of mark.kind === 'fill' ? [panel] : [mark.fill ?? panel, panel]) {
+          const ratio = contrast(colour(theme, mark.colour), colour(theme, bg))
+          if (ratio < 3) low.push(`${theme.name}: ${what} (${file}) ${mark.kind} ${mark.colour} on ${bg} is ${ratio.toFixed(2)}:1`)
+        }
+      }
+    }
+    expect(low).toEqual([])
   })
 })

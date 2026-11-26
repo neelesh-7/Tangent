@@ -1,0 +1,80 @@
+{
+  "image": "/media/covers/atlas.webp",
+  "version": "bb7ece6ec6f4",
+  "width": 2560,
+  "height": 1440,
+  "cellWidth": 640,
+  "cellHeight": 360,
+  "cells": [
+    {
+      "stem": "first-principles",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "stem": "power-rule",
+      "x": 640,
+      "y": 0
+    },
+    {
+      "stem": "product-rule",
+      "x": 1280,
+      "y": 0
+    },
+    {
+      "stem": "quotient-rule",
+      "x": 1920,
+      "y": 0
+    },
+    {
+      "stem": "chain-rule",
+      "x": 0,
+      "y": 360
+    },
+    {
+      "stem": "higher-order-derivatives",
+      "x": 640,
+      "y": 360
+    },
+    {
+      "stem": "implicit-differentiation",
+      "x": 1280,
+      "y": 360
+    },
+    {
+      "stem": "related-rates-spheres",
+      "x": 1920,
+      "y": 360
+    },
+    {
+      "stem": "related-rates-cartesian",
+      "x": 0,
+      "y": 720
+    },
+    {
+      "stem": "related-rates-cones",
+      "x": 640,
+      "y": 720
+    },
+    {
+      "stem": "the-number-e",
+      "x": 1280,
+      "y": 720
+    },
+    {
+      "stem": "natural-logarithm",
+      "x": 1920,
+      "y": 720
+    },
+    {
+      "stem": "derivative-of-a-to-the-x",
+      "x": 0,
+      "y": 1080
+    },
+    {
+      "stem": "derivative-of-log-a",
+      "x": 640,
+      "y": 1080
+    }
+  ]
+}

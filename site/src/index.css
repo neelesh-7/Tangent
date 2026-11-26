@@ -7,12 +7,46 @@
  * Never hard-code hex colours in components. Dark mode flips the semantic
  * tokens automatically (prefers-color-scheme, or <html data-theme="dark">).
  *
+ * Two monochrome themes (docs/REDESIGN.md section 3): "grey" (light: white text on a mid grey, the
+ * grey darkened just enough for white text to pass) and "graphite" (dark). The brand is white:
+ * brand-500/600 are the white pills, focus rings and selected fills, with on-brand text (the page
+ * grey) on them. Hue is kept only where it means something: success, danger, warning and mastery.
+ *
  * Text colour rules of thumb (all AA, 4.5:1, on surface, canvas and surface-2 in both themes):
  *   body text → text-ink · secondary → text-muted · tertiary (meta, "Coming later") → text-faint
- *   brand-coloured text/links → text-brand-ink · accent text → text-accent-ink
- *   on a filled brand button → text-on-brand · success/warning text also passes on its -soft fill
+ *   (in the grey theme all three are near white: the hierarchy comes from size, as on imdday)
+ *   brand-coloured text/links → text-brand-ink (white: underline links) · accent text → text-accent-ink
+ *   on a filled brand button → text-on-brand (also on brand-700, its hover)
+ *   success/danger/warning text also passes on its -soft fill · tints (brand-50/100, accent-soft,
+ *   the -soft fills) take ink, muted and faint at 4.5:1
  * Form fields (inputs, selects, math answers, answer choices) take border-field: 3:1 against
  * the page (WCAG 1.4.11). border-line / border-line-strong are for decoration only.
+ * Marks that carry meaning (switch tracks, checked fills, mastery squares, bars, status dots) keep
+ * 3:1 against the page and the panels. src/designTokens.test.ts checks every one of these pairs.
+ * Marks whose meaning is a hue (right, wrong, warning: status dots, score bars, chart lines, the
+ * danger button's fill) take success-mark / danger-mark / warning-mark, not the text colours: in grey
+ * those are pale tints within a few steps of white, so a dot or bar in them reads as one more white
+ * mark. Text and icons on a -mark fill take text-on-mark.
+ * A chosen option, tab or page in a group shows its state with its own ring, border or fill at 3:1
+ * against the chip and the group (formControls.test.ts, admin/contrast.test.ts): in grey, surface,
+ * surface-2 and brand-50 are 1.1 to 1.4:1 apart and ink and muted are both near white.
+ *
+ * How the old cobalt and marigold scales map (the names stay because components use them):
+ *   brand-50/100  selected tints: darker than the panels in grey, lighter in graphite
+ *   brand-200/300 light greys for borders on tints · brand-400 the checked fill in dark mode
+ *   brand-500/600 white · brand-700 the filled button's hover · brand-800/900 the top of the
+ *                 activity scale in grey, dim borders and steps in graphite
+ *   accent-400    a fill only, under white or black text and icons (4.5:1 either way): the accent
+ *                 button, badges, icon tiles. Never a dot, line or text colour of its own on the
+ *                 page (in grey it is 1.1 to 1.4:1 on canvas, surface and surface-2): page marks
+ *                 take brand-600 or accent-500 · accent-500 strong marks (and the accent button's
+ *                 hover) · accent-700 marks and labels at text contrast
+ * The video player's chrome is black in both themes, so it takes the fixed player-* colours, never
+ * the theme's (the dark blocks do not override them).
+ * Every token change goes in all three blocks (@theme, the device-setting dark block, the
+ * data-theme='dark' block) and the data-accent blocks; print pages pin their own paper colours
+ * (components/problem/worksheet.css). Keep the theme-color metas (index.html, admin.html) and
+ * public/site.webmanifest on the canvas colours.
  */
 
 /* `dark:` follows the same rules as the tokens: forced theme first, then the OS. */
@@ -28,66 +62,120 @@
 }
 
 @theme {
-  --font-sans: 'Figtree', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: 'Bricolage Grotesque', 'Figtree', ui-sans-serif, system-ui, sans-serif;
+  /* One family (Inter Tight, Google Fonts, loaded in index.html and admin.html); display text
+     takes 500 with slightly tight tracking (the base layer and the text-medium/large/huge sizes). */
+  --font-sans: 'Inter Tight', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Inter Tight', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* brand: confident cobalt */
-  --color-brand-50: #eef2ff;
-  --color-brand-100: #dfe6ff;
-  --color-brand-200: #c2ceff;
-  --color-brand-300: #96a9ff;
-  --color-brand-400: #6680fb;
-  --color-brand-500: #4460f1;
-  --color-brand-600: #2f45d8;
-  --color-brand-700: #2636ad;
-  --color-brand-800: #232f88;
-  --color-brand-900: #1f2a6b;
-  /* brand-coloured text that stays AA in both themes */
-  --color-brand-ink: #2f45d8;
-  --color-on-brand: #ffffff;
+  /*
+   * Fluid type scale (imdday's sizes at 1440 px, never under 16 px for reading on a phone):
+   * text-body, text-label (left-column labels), text-medium (row and column titles),
+   * text-large (quotes, About), text-huge (page and section titles, unit names).
+   */
+  --text-body: clamp(1rem, 0.86rem + 0.45vw, 1.25rem);
+  --text-body--line-height: 1.35;
+  --text-label: clamp(1rem, 0.25rem + 2.4vw, 2.75rem);
+  --text-label--line-height: 1;
+  --text-medium: clamp(1.5rem, 1.1rem + 1.6vw, 2.65rem);
+  --text-medium--line-height: 1.05;
+  --text-medium--letter-spacing: -0.01em;
+  --text-medium--font-weight: 500;
+  --text-large: clamp(2rem, 1.1rem + 4.2vw, 5rem);
+  --text-large--line-height: 1;
+  --text-large--letter-spacing: -0.01em;
+  --text-large--font-weight: 500;
+  --text-huge: clamp(2.4rem, 0.45rem + 7.4vw, 7.25rem);
+  --text-huge--line-height: 0.9;
+  --text-huge--letter-spacing: -0.01em;
+  --text-huge--font-weight: 500;
 
-  /* accent: marigold (streaks, highlights, "new") */
-  --color-accent-100: #fff1cc;
-  --color-accent-400: #ffc24d;
-  --color-accent-500: #f5a524;
-  --color-accent-700: #a8620a;
-  --color-accent-soft: #fff1cc;
-  --color-accent-ink: #9a5a08;
+  /* Layout spacing (values in the base layer): px-pad / pl-pad (side padding), w-left-col /
+     pl-left-col (the label column), py-row-pad (a row's vertical padding), gap-col-gap. */
+  --spacing-pad: var(--pad);
+  --spacing-left-col: var(--left-col);
+  --spacing-row-pad: var(--row-pad);
+  --spacing-col-gap: var(--col-gap);
 
-  /* semantic (light) — overridden for dark below */
-  --color-canvas: #f6f6f3;
-  --color-surface: #ffffff;
-  --color-surface-2: #f1f1ed;
-  --color-ink: #14161f;
-  --color-muted: #5b6070;
-  --color-faint: #656a7b;
-  --color-line: #e3e3dc;
-  --color-line-strong: #cfcfc6;
-  --color-field: #878b7d;
-  --color-scrim: rgb(9 11 18 / 0.55);
+  /* brand: white (grey theme values; graphite overrides below) */
+  --color-brand-50: #585858;
+  --color-brand-100: #525252;
+  --color-brand-200: #8a8a8a;
+  --color-brand-300: #b3b3b3;
+  --color-brand-400: #c8c8c8;
+  --color-brand-500: #ffffff;
+  --color-brand-600: #ffffff;
+  --color-brand-700: #f2f2f2;
+  --color-brand-800: #ffffff;
+  --color-brand-900: #ffffff;
+  /* brand-coloured text that stays AA in both themes (white: links need their underline) */
+  --color-brand-ink: #ffffff;
+  /* text on a white pill: the page grey */
+  --color-on-brand: #6e6e6e;
 
-  --color-success: #0e7650;
-  --color-success-soft: #e3f6ee;
-  --color-danger: #c8313a;
-  --color-danger-soft: #fdeaea;
-  --color-warning: #a05405;
-  --color-warning-soft: #fff3df;
+  /* accent: monochrome too (streaks, highlights, "new") */
+  --color-accent-100: #e6e6e6;
+  --color-accent-400: #767676;
+  --color-accent-500: #0a0a0a;
+  --color-accent-700: #f1f1f1;
+  --color-accent-soft: #4f4f4f;
+  --color-accent-ink: #ffffff;
 
-  /* mastery scale (Khan-style) */
-  --color-mastery-none: #e3e3dc;
-  --color-mastery-attempted: #f2b8a6;
-  --color-mastery-familiar: #f5a524;
-  --color-mastery-proficient: #6680fb;
-  --color-mastery-mastered: #2636ad;
+  /* semantic (grey) — overridden for graphite below */
+  --color-canvas: #6e6e6e;
+  --color-surface: #676767;
+  --color-surface-2: #5f5f5f;
+  --color-ink: #ffffff;
+  --color-muted: #f4f4f4;
+  --color-faint: #f2f2f2;
+  --color-line: #545454;
+  --color-line-strong: #474747;
+  --color-field: #d6d6d6;
+  --color-scrim: rgb(0 0 0 / 0.5);
+
+  /* on grey every text colour is a pale tint (4.5:1); the -soft fills carry the hue */
+  --color-success: #c6ffde;
+  --color-success-soft: #346046;
+  --color-danger: #ffeef0;
+  --color-danger-soft: #82464b;
+  --color-warning: #fff2c9;
+  --color-warning-soft: #645636;
+  /* marks in those meanings (dots, bars, chart lines, the danger button): 3:1 on the page and both
+     panels and clearly apart in hue from white, the greys and each other; on-mark is the text and
+     icon colour on them (fixed: near black in both themes) */
+  --color-success-mark: #6be6a4;
+  --color-danger-mark: #ffb5bc;
+  --color-warning-mark: #ffc23d;
+  --color-on-mark: #141414;
+
+  /*
+   * The video player (fixed in both themes: its chrome is black, so the dark blocks never override
+   * these). player-accent: the played part of the seek bar, its thumb, the captions-on bar ·
+   * player-on-accent: icons and text on a player-accent fill (the big play button) · player-focus:
+   * focus outlines, 4.5:1 on black and on a white board · player-keystep: the key-step callout's bar
+   * and label on its dark card.
+   */
+  --color-player-accent: #ffffff;
+  --color-player-on-accent: #000000;
+  --color-player-focus: #767676;
+  --color-player-keystep: #96a9ff;
+
+  /* mastery scale (Khan-style): brighter is further along, white is mastered */
+  --color-mastery-none: #545454;
+  --color-mastery-attempted: #ffb8a1;
+  --color-mastery-familiar: #ffbd38;
+  --color-mastery-proficient: #b9c7ff;
+  --color-mastery-mastered: #ffffff;
 
   --radius-card: 14px;
-  --shadow-card: 0 1px 2px rgb(20 22 31 / 0.06), 0 4px 16px rgb(20 22 31 / 0.04);
-  --shadow-pop: 0 8px 30px rgb(20 22 31 / 0.12);
-  --shadow-lift: 0 2px 4px rgb(20 22 31 / 0.05), 0 12px 32px rgb(20 22 31 / 0.08);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.1), 0 4px 16px rgb(0 0 0 / 0.06);
+  --shadow-pop: 0 8px 30px rgb(0 0 0 / 0.22);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.08), 0 12px 32px rgb(0 0 0 / 0.14);
 
   --ease-out-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  /* GSAP's expo.out, for CSS transitions that match the scroll reveals */
+  --ease-expo: cubic-bezier(0.19, 1, 0.22, 1);
 
   --animate-rise: tg-rise 0.55s var(--ease-out-soft) both;
   --animate-fade-in: tg-fade-in 0.2s ease-out both;
@@ -150,79 +238,105 @@
     --app-tabbar-h: 0px;
     /* height of the sticky site header */
     --app-header-h: 3.5rem;
-    --marker-color: color-mix(in oklab, var(--color-accent-400) 62%, transparent);
-    --marker-from: 54%;
-    --marker-to: 90%;
+    /* side padding: imdday's 141.5 px at 1440, never under 16 px, clear of a notch in landscape */
+    --pad: max(clamp(1rem, -2.1rem + 12.2vw, 9rem), env(safe-area-inset-left), env(safe-area-inset-right));
+    /* the left label column of a row (unit number, minutes, dates): about 4.5rem on a phone */
+    --left-col: 4.5rem;
+    /* a row's vertical padding and the gap between a row's columns */
+    --row-pad: calc(10.8px + 2.56vw);
+    --col-gap: calc(0.135rem + 2.18vw);
+  }
+
+  @media (min-width: 768px) {
+    :root {
+      --left-col: calc(1.2rem + 14.1vw);
+    }
   }
 
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme='light']) {
       color-scheme: dark;
-      --color-canvas: #0e1016;
-      --color-surface: #161922;
-      --color-surface-2: #1d212c;
-      --color-ink: #eceef4;
-      --color-muted: #a3a8b8;
-      --color-faint: #858b9e;
-      --color-line: #2a2f3c;
-      --color-line-strong: #3a4050;
-      --color-field: #6b7286;
+      --color-canvas: #141414;
+      --color-surface: #1c1c1c;
+      --color-surface-2: #242424;
+      --color-ink: #ffffff;
+      --color-muted: #b8b8b8;
+      --color-faint: #a3a3a3;
+      --color-line: #2e2e2e;
+      --color-line-strong: #404040;
+      --color-field: #767676;
       --color-success: #3fcf8e;
       --color-success-soft: #0f2a20;
       --color-danger: #ff6b72;
       --color-danger-soft: #331517;
       --color-warning: #ffb84d;
       --color-warning-soft: #33240f;
-      --color-mastery-none: #2a2f3c;
-      --color-mastery-proficient: #5570f0;
-      --color-mastery-mastered: #a3b3ff;
-      --color-brand-50: #171c3a;
-      --color-brand-100: #1c2350;
-      --color-brand-ink: #9eb0ff;
-      --color-accent-soft: #33270f;
-      --color-accent-ink: #ffc24d;
+      --color-success-mark: #3fcf8e;
+      --color-danger-mark: #ff6b72;
+      --color-warning-mark: #ffb84d;
+      --color-mastery-none: #2e2e2e;
+      --color-mastery-proficient: #7b93ff;
+      --color-brand-50: #2a2a2a;
+      --color-brand-100: #333333;
+      --color-brand-200: #4f4f4f;
+      --color-brand-300: #ffffff;
+      --color-brand-400: #8f8f8f;
+      --color-brand-700: #d1d1d1;
+      --color-brand-800: #474747;
+      --color-brand-900: #3a3a3a;
+      --color-brand-ink: #ffffff;
+      --color-on-brand: #141414;
+      --color-accent-400: #8f8f8f;
+      --color-accent-500: #c2c2c2;
+      --color-accent-soft: #303030;
+      --color-accent-ink: #ffffff;
       --color-scrim: rgb(0 0 0 / 0.65);
       --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 4px 16px rgb(0 0 0 / 0.2);
       --shadow-pop: 0 10px 34px rgb(0 0 0 / 0.5);
       --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 14px 36px rgb(0 0 0 / 0.35);
-      --marker-color: color-mix(in oklab, var(--color-accent-400) 88%, transparent);
-      --marker-from: 80%;
-      --marker-to: 93%;
     }
   }
 
   :root[data-theme='dark'] {
     color-scheme: dark;
-    --color-canvas: #0e1016;
-    --color-surface: #161922;
-    --color-surface-2: #1d212c;
-    --color-ink: #eceef4;
-    --color-muted: #a3a8b8;
-    --color-faint: #858b9e;
-    --color-line: #2a2f3c;
-    --color-line-strong: #3a4050;
-    --color-field: #6b7286;
+    --color-canvas: #141414;
+    --color-surface: #1c1c1c;
+    --color-surface-2: #242424;
+    --color-ink: #ffffff;
+    --color-muted: #b8b8b8;
+    --color-faint: #a3a3a3;
+    --color-line: #2e2e2e;
+    --color-line-strong: #404040;
+    --color-field: #767676;
     --color-success: #3fcf8e;
     --color-success-soft: #0f2a20;
     --color-danger: #ff6b72;
     --color-danger-soft: #331517;
     --color-warning: #ffb84d;
     --color-warning-soft: #33240f;
-    --color-mastery-none: #2a2f3c;
-    --color-mastery-proficient: #5570f0;
-    --color-mastery-mastered: #a3b3ff;
-    --color-brand-50: #171c3a;
-    --color-brand-100: #1c2350;
-    --color-brand-ink: #9eb0ff;
-    --color-accent-soft: #33270f;
-    --color-accent-ink: #ffc24d;
+    --color-success-mark: #3fcf8e;
+    --color-danger-mark: #ff6b72;
+    --color-warning-mark: #ffb84d;
+    --color-mastery-none: #2e2e2e;
+    --color-mastery-proficient: #7b93ff;
+    --color-brand-50: #2a2a2a;
+    --color-brand-100: #333333;
+    --color-brand-200: #4f4f4f;
+    --color-brand-300: #ffffff;
+    --color-brand-400: #8f8f8f;
+    --color-brand-700: #d1d1d1;
+    --color-brand-800: #474747;
+    --color-brand-900: #3a3a3a;
+    --color-brand-ink: #ffffff;
+    --color-on-brand: #141414;
+    --color-accent-400: #8f8f8f;
+    --color-accent-500: #c2c2c2;
+    --color-accent-soft: #303030;
+    --color-accent-ink: #ffffff;
     --color-scrim: rgb(0 0 0 / 0.65);
     --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 4px 16px rgb(0 0 0 / 0.2);
     --shadow-pop: 0 10px 34px rgb(0 0 0 / 0.5);
     --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 14px 36px rgb(0 0 0 / 0.35);
-    --marker-color: color-mix(in oklab, var(--color-accent-400) 88%, transparent);
-    --marker-from: 80%;
-    --marker-to: 93%;
   }
 
   html {
@@ -239,9 +353,12 @@
     scroll-padding-bottom: calc(var(--app-tabbar-h) + var(--app-pinned-h, 0px) + 1rem);
   }
 
+  /* the root font size stays the browser's (rem is 16 px); running text takes the fluid body size */
   body {
     min-height: 100dvh;
     background: var(--color-canvas);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
   }
 
   h1,
@@ -249,18 +366,24 @@
   h3,
   h4 {
     font-family: var(--font-display);
-    letter-spacing: -0.02em;
+    font-weight: 500;
+    letter-spacing: -0.01em;
     text-wrap: balance;
+    /* a long word in a huge title wraps instead of pushing the page sideways on a phone */
+    overflow-wrap: break-word;
   }
 
   p {
     text-wrap: pretty;
   }
 
+  /* inverted, so selected text keeps its contrast (a pale wash behind white text would not) */
   ::selection {
-    background: color-mix(in oklab, var(--color-brand-400) 32%, transparent);
+    background: var(--color-ink);
+    color: var(--color-canvas);
   }
 
+  /* white on grey and on graphite (5:1 or more); the offset keeps it off a white pill's edge */
   :focus-visible {
     outline: 2px solid var(--color-brand-500);
     outline-offset: 2px;
@@ -268,9 +391,10 @@
   }
 
   /*
-   * Native form controls pick up the brand colour. brand-600 is too dark to see on the dark
-   * surfaces (about 2.5:1), so dark mode takes brand-400 (4.3:1 or more on every page and answer
-   * fill): the same pair as the on/off switches and the dashboard's checkboxes.
+   * Native form controls pick up the brand colour. Grey: brand-600 (white; the browser draws the
+   * tick and the radio dot dark on it). Graphite: white boxes would glare on the dark panels, so
+   * dark mode takes brand-400, a mid grey (3:1 or more on every page, panel and answer fill, with
+   * a dark tick): the same pair as the on/off switches and the dashboard's checkboxes.
    */
   input[type='checkbox'],
   input[type='radio'],
@@ -286,6 +410,13 @@
  * Utilities
  * ------------------------------------------------------------------------ */
 
+/* imdday's row grid: a label column, the wide title column, a narrow arrow column. */
+@utility grid-row-cols {
+  display: grid;
+  grid-template-columns: var(--left-col) minmax(0, 1fr) min-content;
+  column-gap: var(--col-gap);
+}
+
 /* Graph-paper grid (decorative layers only — combine with a mask to fade). */
 @utility bg-graph {
   background-image:
@@ -300,17 +431,16 @@
   mask-image: radial-gradient(ellipse 75% 70% at 50% 40%, #000 30%, transparent 78%);
 }
 
-/* Marigold highlighter stroke behind a phrase. */
+/*
+ * The highlighted phrase in the hero headline: an underline in the text's own colour (white on
+ * the grey, 5:1), so the words keep their full contrast. Set --marker-color to change it.
+ */
 @utility marker {
-  background-image: linear-gradient(
-    176deg,
-    transparent 0 var(--marker-from),
-    var(--marker-color) var(--marker-from) var(--marker-to),
-    transparent var(--marker-to)
-  );
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-  padding-inline: 0.06em;
+  text-decoration-line: underline;
+  text-decoration-color: var(--marker-color, currentColor);
+  text-decoration-thickness: max(2px, 0.06em);
+  text-underline-offset: 0.12em;
+  text-decoration-skip-ink: auto;
 }
 
 @utility no-scrollbar {
@@ -337,41 +467,43 @@
 }
 
 /* Course accent palette. Set data-accent="teal" on a card, then use
- * bg-(--accent-solid), bg-(--accent-soft), text-(--accent-ink). */
+ * bg-(--accent-solid), bg-(--accent-soft), text-(--accent-ink).
+ * Grey theme: ink is a pale tint (4.5:1 on the page, the panels and its soft fill), soft a dark
+ * tint, solid a mark at 3:1 or more. Graphite keeps the solid and darkens the soft fill. */
 [data-accent] {
   --accent-solid: var(--color-brand-600);
   --accent-soft: var(--color-brand-50);
   --accent-ink: var(--color-brand-ink);
 }
 [data-accent='teal'] {
-  --accent-solid: #0f8a80;
-  --accent-soft: #ddf4f1;
-  --accent-ink: #0b6b63;
+  --accent-solid: #12e2ce;
+  --accent-soft: #335f5b;
+  --accent-ink: #c2fff9;
 }
 [data-accent='amber'] {
-  --accent-solid: #d9860b;
-  --accent-soft: #fff1d6;
-  --accent-ink: #8f5505;
+  --accent-solid: #f3c36f;
+  --accent-soft: #675537;
+  --accent-ink: #fff2db;
 }
 [data-accent='rose'] {
-  --accent-solid: #d6405f;
-  --accent-soft: #fde8ed;
-  --accent-ink: #ad2846;
+  --accent-solid: #f9b9c9;
+  --accent-soft: #824655;
+  --accent-ink: #fff0f4;
 }
 [data-accent='sky'] {
-  --accent-solid: #1688c9;
-  --accent-soft: #e0f1fb;
-  --accent-ink: #0c679b;
+  --accent-solid: #8dd3f6;
+  --accent-soft: #3a5c6d;
+  --accent-ink: #e5f6ff;
 }
 [data-accent='violet'] {
-  --accent-solid: #6d4fd8;
-  --accent-soft: #ece8fd;
-  --accent-ink: #5233bd;
+  --accent-solid: #d0c2fa;
+  --accent-soft: #5e4e90;
+  --accent-ink: #f5f2ff;
 }
 [data-accent='lime'] {
-  --accent-solid: #5d9a12;
-  --accent-soft: #ebf6dc;
-  --accent-ink: #44700e;
+  --accent-solid: #81e212;
+  --accent-soft: #4a5e33;
+  --accent-ink: #dbffb1;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -483,7 +615,7 @@
 }
 .prose-notes strong {
   color: var(--color-ink);
-  font-weight: 700;
+  font-weight: 600;
 }
 .prose-notes .katex {
   font-size: 1.08em;
@@ -511,23 +643,14 @@
   }
 }
 
-/* Search: highlighted match inside a result title or snippet. */
+/* Search: highlighted match inside a result title or snippet (the transcript search). A darker
+   wash keeps light text above 4.5:1 in both themes; the underline marks the match. */
 mark.search-hit {
-  background: color-mix(in oklab, var(--color-accent-400) 42%, transparent);
+  background: color-mix(in oklab, black 22%, transparent);
+  box-shadow: inset 0 -2px 0 var(--color-ink);
   color: inherit;
   border-radius: 3px;
   padding-inline: 0.05em;
-}
-/* On a dark page a strong marigold behind light (or muted) text drops below 4.5:1: keep it dim. */
-:root[data-theme='dark'] mark.search-hit {
-  background: color-mix(in oklab, var(--color-accent-400) 16%, transparent);
-  box-shadow: inset 0 -2px 0 var(--color-accent-400);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) mark.search-hit {
-    background: color-mix(in oklab, var(--color-accent-400) 16%, transparent);
-    box-shadow: inset 0 -2px 0 var(--color-accent-400);
-  }
 }
 
 /* Lazy route fallback (rendered by App.tsx): a spinner that only appears if loading is slow. */

@@ -1,6 +1,8 @@
 /*
- * MathLive <math-field> skin. Only design tokens (CSS variables from
- * src/index.css) are used, so light/dark mode follow the app theme.
+ * MathLive <math-field> skin. The field uses only design tokens (CSS variables
+ * from src/index.css), so it follows the app theme: white caret and focus ring,
+ * the selected tint behind selected maths, field-grey border. The on-screen
+ * keyboard is the exception (see below).
  */
 math-field.tg-math-field {
   display: block;
@@ -106,20 +108,24 @@ math-field.tg-math-field::part(content) {
   }
 }
 
-/* On-screen keyboard: follow the app tokens */
+/*
+ * On-screen keyboard. MathLive draws it light (plate #cacfd7, white keys) or dark (plate #151515)
+ * from the device setting, not the site's theme, so a site token (white in both themes) would
+ * vanish on the light keyboard. It takes fixed greys instead, keyed to MathLive's own plates
+ * (src/formControls.test.ts checks them):
+ *   accent: pressed and active keys and the return key, under white or #ddd labels (8.4:1 or more)
+ *   toolbar text active: the chosen tab's label and underline (7.3:1 on the light plate)
+ */
 .ML__keyboard {
-  --keyboard-accent-color: var(--color-brand-600);
-  --keyboard-toolbar-text-active: var(--color-brand-600);
+  --keyboard-accent-color: #3a3a3a;
+  --keyboard-toolbar-text-active: #3a3a3a;
 }
 
-/*
- * MathLive draws its dark keyboard (#151515) from the device setting, not the site's theme, so this
- * follows the same media query. The selected tab's label in brand-600 is 2.6:1 there; brand-400 is
- * 5.3:1. (On the light keyboard brand-400 would be too pale, so it stays out of the light case.)
- */
+/* the dark keyboard follows the same media query: a lighter accent, and a white chosen tab (19:1) */
 @media (prefers-color-scheme: dark) {
   .ML__keyboard {
-    --keyboard-toolbar-text-active: var(--color-brand-400);
+    --keyboard-accent-color: #575757;
+    --keyboard-toolbar-text-active: #ffffff;
   }
 }
 

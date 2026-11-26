@@ -53,7 +53,7 @@ export function SettingsMenu({ quality, rate, onRate, buttonClassName }: Setting
         label:
           p === 'hd' ? (
             <>
-              1080p<sup className="ml-0.5 text-[0.58rem] font-bold text-accent-400">HD</sup>
+              1080p<sup className="ml-0.5 text-[0.58rem] font-bold">HD</sup>
             </>
           ) : (
             label

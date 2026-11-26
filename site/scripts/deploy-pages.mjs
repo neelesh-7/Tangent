@@ -117,9 +117,14 @@ mkdirSync(OUT, { recursive: true })
 for (const entry of readdirSync(OUT)) if (entry !== '.git') rmSync(join(OUT, entry), { recursive: true, force: true })
 cpSync(BUILD, OUT, { recursive: true })
 
-// 3. Lesson media: 720p videos (from deploy/web-videos), posters and captions. No demo files.
+// 3. Lesson media: 720p videos (from deploy/web-videos), posters, captions, and the home page ring's
+// teasers, covers and cover atlas (made by scripts/make-teasers.mjs; its teasers.json stays in the
+// repo). No demo files. Only the teasers and covers of the lessons this build shows with one
+// (src/content/lessonMedia.ts, the rule make-teasers.mjs makes them by): a lesson whose video was
+// replaced from the admin dashboard plays from the media host and shows its poster, so the teaser
+// and cover made from its old video stay unpublished until make-teasers.mjs removes them.
 const media = (sub) => join(OUT, 'media', sub)
-for (const sub of ['videos', 'posters', 'captions']) mkdirSync(media(sub), { recursive: true })
+for (const sub of ['videos', 'posters', 'captions', 'teasers', 'covers']) mkdirSync(media(sub), { recursive: true })
 // Only the 720p files that this build's lessons point at: deploy/web-videos may also hold
 // renders of lessons that aren't committed (published) yet, and those must not go public.
 const lessonDir = join(SITE, 'src', 'content', 'mcv4u', 'lessons')
@@ -158,6 +163,33 @@ for (const [sub, ext] of [['posters', '.jpg'], ['captions', '.vtt']]) {
     if (f.endsWith(ext) && !f.startsWith('demo')) cpSync(join(SITE, 'media', sub, f), join(media(sub), f))
   }
 }
+// The ring: the lessons as this build shows them (video overrides applied), read the way
+// make-teasers.mjs reads them. A teaser or cover is published only for a stem in ringStems.
+const { tsImport } = await import('tsx/esm/api')
+const { allLessons } = await tsImport('../src/content/index.ts', import.meta.url)
+const { lessonMedia } = await tsImport('../src/content/lessonMedia.ts', import.meta.url)
+const ringStems = new Set()
+for (const { lesson } of allLessons()) {
+  const m = lessonMedia(lesson)
+  if (m.teaser !== null) ringStems.add(m.stem)
+}
+const ringFiles = [...ringStems].flatMap((stem) => [['teasers', `${stem}.mp4`], ['covers', `${stem}.webp`]])
+if (ringStems.size > 0) ringFiles.push(['covers', 'atlas.webp'], ['covers', 'atlas.json'])
+const ringStale = [] // what make-teasers.mjs has to make again (the site is published without it, not refused)
+for (const [sub, f] of ringFiles) {
+  const from = join(SITE, 'media', sub, f)
+  if (existsSync(from)) cpSync(from, join(media(sub), f))
+  else ringStale.push(`${sub}/${f} missing`)
+}
+// The atlas has a cell for exactly these stems: after a replacement it still has the old video's
+// cell (its old poster, published anyway) until make-teasers.mjs makes it again.
+const atlasJson = join(SITE, 'media', 'covers', 'atlas.json')
+if (ringStems.size > 0 && existsSync(atlasJson)) {
+  const inAtlas = new Set((JSON.parse(readFileSync(atlasJson, 'utf8')).cells ?? []).map((c) => c.stem))
+  if (inAtlas.size !== ringStems.size || [...ringStems].some((s) => !inAtlas.has(s))) ringStale.push('covers/atlas.json names other lessons')
+}
+const ringText = ringStale.length > 0 ? `; ring out of date, run node scripts/make-teasers.mjs and commit (${ringStale.join(', ')})` : ''
+console.log(`ring: ${ringStems.size} teaser(s) and cover(s)${ringText}`)
 
 // 4. GitHub Pages: serve files as-is, send unknown paths to the app, keep the preview out of search.
 writeFileSync(join(OUT, '.nojekyll'), '')
@@ -187,9 +219,9 @@ walk(OUT)
 // the byte count from the Staged line)
 const accounts = API_ORIGIN ? `accounts on, API ${API_ORIGIN}` : 'accounts off'
 const sizeText = (bytes) => `${bytes.toLocaleString('en-US')} bytes, ${(bytes / 1048576).toFixed(1)} MiB`
-// the skip count again here, since publish-committed.sh shows only this line of the log
+// the skip count and a stale ring again here, since publish-committed.sh shows only this line of the log
 const replacedText = skipped > 0 ? `; skipped ${skipped} replaced video(s)` : ''
-console.log(`\nStaged ${OUT} (${sizeText(total)}; ${accounts}${replacedText})`)
+console.log(`\nStaged ${OUT} (${sizeText(total)}; ${accounts}${replacedText}${ringText})`)
 if (total > MAX_SITE_BYTES) {
   throw new Error(`the site is ${sizeText(total)}, over the ${sizeText(MAX_SITE_BYTES)} cap (GitHub Pages allows 1 GB): move videos to the media host`)
 }

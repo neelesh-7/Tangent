@@ -388,12 +388,12 @@ function Empty({ children }: { children: ReactNode }) {
  * so the light theme takes the darker amber and the hollow ring takes muted, not line-strong.
  */
 const DOT: Record<StatusTone, string> = {
-  neutral: 'bg-faint',
-  brand: 'bg-brand-600 dark:bg-brand-400',
-  accent: 'bg-accent-700 dark:bg-accent-500',
-  success: 'bg-success',
-  danger: 'bg-danger',
-  warning: 'bg-warning',
+  neutral: 'bg-brand-400',
+  brand: 'bg-brand-600',
+  accent: 'bg-accent-500',
+  success: 'bg-success-mark',
+  danger: 'bg-danger-mark',
+  warning: 'bg-warning-mark',
   outline: 'border-2 border-muted',
 }
 

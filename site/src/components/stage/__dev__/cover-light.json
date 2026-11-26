@@ -1,0 +1,63 @@
+{
+  "about": "Made by cover-light.mjs from media/covers; read by stageContrast.test.ts. p99: the 99th-percentile brightest channel (0..1) at 160x90.",
+  "sample": "160x90 area",
+  "percentile": 0.99,
+  "covers": {
+    "chain-rule": {
+      "sha256": "615f15cd5e492b64105092935654ca649f4d991e27bf9c6c4d62185ce81cfaca",
+      "p99": 0.8667
+    },
+    "derivative-of-a-to-the-x": {
+      "sha256": "c621c2f7ac14458e777ceb83ec01f0032cced7359c8115de719ec5895ae4c598",
+      "p99": 0.8196
+    },
+    "derivative-of-log-a": {
+      "sha256": "243663f3769a4d1ddee05aa2a54c07413a450cece95b86e781f419f9708c23da",
+      "p99": 0.8196
+    },
+    "first-principles": {
+      "sha256": "1c457d460eef1e705d1d0b01219c318ca0e632c22b2278c98f8f39b640d726e0",
+      "p99": 0.8235
+    },
+    "higher-order-derivatives": {
+      "sha256": "894ca80b6f07c5436c038f605323648dd40c2e37692358749f065d1ab61316f1",
+      "p99": 0.8431
+    },
+    "implicit-differentiation": {
+      "sha256": "b74d83d148bb25a396445f0944ecffe2c15cf3df187be1f2edde7c894aa281c9",
+      "p99": 0.8275
+    },
+    "natural-logarithm": {
+      "sha256": "23d6a48b4e88dfa7ac08b4363bb7c01553acfea25eb5ef7256054bca2668d4aa",
+      "p99": 0.8
+    },
+    "power-rule": {
+      "sha256": "cae9ad4ad2507162b5f5797df282362945ae43476519142c2006ecae6179b37d",
+      "p99": 0.8745
+    },
+    "product-rule": {
+      "sha256": "b605fc1f00a246bddc557a8daed68175f92ad65cf1f6cc334f09ae653baa5695",
+      "p99": 0.8824
+    },
+    "quotient-rule": {
+      "sha256": "268424a1f9459bd2612d9e1a3165826200bda1d4f553f44663f731f578f03e6b",
+      "p99": 0.8667
+    },
+    "related-rates-cartesian": {
+      "sha256": "eeda58d0f2caae85c9d0e5804bf02067b29d4dac0897fd9a6a7436265e41fcbc",
+      "p99": 0.8275
+    },
+    "related-rates-cones": {
+      "sha256": "4d49abc42c2076e7e0964a3e79e6381f22b1ea252cb1b64f40dd5cb5dbc32667",
+      "p99": 0.8392
+    },
+    "related-rates-spheres": {
+      "sha256": "7d86211f13b2163b008384ef0e232a25ae902400cca42dfb1f950d30cfe67a14",
+      "p99": 0.8314
+    },
+    "the-number-e": {
+      "sha256": "0618e427546c986f08e912fd7139186a2aa02ca95f2ccc8934ed7413bc101373",
+      "p99": 0.8196
+    }
+  }
+}

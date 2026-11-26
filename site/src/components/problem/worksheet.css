@@ -2,6 +2,75 @@
  * Printable worksheet. On screen it looks like a sheet of paper; in print it is
  * plain black on white with no shadows or tinted backgrounds.
  */
+
+/*
+ * Paper colours, on screen and in print. The site's themes are grey and graphite with white text;
+ * a printable is dark ink on white paper whatever the theme, so every colour token is pinned here
+ * (black for the brand, the old pen colours for right, wrong and warning, as text and as marks)
+ * and the site's tokens never reach the sheets (the video player's fixed player-* colours never
+ * appear on one). Text roles keep 4.5:1 on the page, the sheet and the tinted boxes; the
+ * field border keeps 3:1. The type is pinned too: 16 px at line height 1.5, as the sheets were laid out.
+ */
+.tg-worksheet,
+.tg-sheet {
+  color-scheme: light;
+  --color-canvas: #f4f4f4;
+  --color-surface: #ffffff;
+  --color-surface-2: #f4f4f4;
+  --color-ink: #141414;
+  --color-muted: #545454;
+  --color-faint: #5e5e5e;
+  --color-line: #e0e0e0;
+  --color-line-strong: #c6c6c6;
+  --color-field: #858585;
+  --color-scrim: rgb(0 0 0 / 0.5);
+  --color-brand-50: #eeeeee;
+  --color-brand-100: #e4e4e4;
+  --color-brand-200: #cccccc;
+  --color-brand-300: #a6a6a6;
+  --color-brand-400: #6e6e6e;
+  --color-brand-500: #141414;
+  --color-brand-600: #141414;
+  --color-brand-700: #333333;
+  --color-brand-800: #141414;
+  --color-brand-900: #141414;
+  --color-brand-ink: #141414;
+  --color-on-brand: #ffffff;
+  --color-accent-100: #e6e6e6;
+  --color-accent-400: #767676;
+  --color-accent-500: #141414;
+  --color-accent-700: #3d3d3d;
+  --color-accent-soft: #f0f0f0;
+  --color-accent-ink: #141414;
+  --color-success: #0e7650;
+  --color-success-soft: #e3f6ee;
+  --color-danger: #c3303a;
+  --color-danger-soft: #fdeaea;
+  --color-warning: #a05405;
+  --color-warning-soft: #fff3df;
+  --color-success-mark: #0e7650;
+  --color-danger-mark: #c3303a;
+  --color-warning-mark: #a05405;
+  --color-on-mark: #ffffff;
+  --color-mastery-none: #e0e0e0;
+  --color-mastery-attempted: #f2b8a6;
+  --color-mastery-familiar: #f5a524;
+  --color-mastery-proficient: #6680fb;
+  --color-mastery-mastered: #2636ad;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 16px rgb(0 0 0 / 0.04);
+  --shadow-pop: 0 8px 30px rgb(0 0 0 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.05), 0 12px 32px rgb(0 0 0 / 0.08);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+/* the page behind and around the sheet (overscroll, short pages) matches the paper's surround */
+html:has(.tg-worksheet),
+html:has(.tg-worksheet) body {
+  color-scheme: light;
+  background: #f4f4f4;
+}
+
 @media print {
   @page {
     margin: 14mm 14mm 16mm;
@@ -12,7 +81,9 @@
     background: white !important;
   }
 
-  .tg-worksheet {
+  /* .tg-sheet too: it re-declares the screen paper colours above, which would win inside it */
+  .tg-worksheet,
+  .tg-sheet {
     --color-ink: black;
     --color-muted: dimgray;
     --color-faint: gray;
