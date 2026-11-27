@@ -123,7 +123,8 @@ export function AccountForm({ initialMode = 'signup', onSuccess, autoFocus = fal
             onClick={() => switchMode(m)}
             onKeyDown={onTabKeyDown}
             className={cx(
-              'min-h-11 rounded-full px-3 text-body font-medium transition-colors focus-visible:outline-offset-2',
+              // px-2 on a phone: "Create account" fits its pill in a 320 px dialog
+              'min-h-11 rounded-full px-2 text-body font-medium transition-colors focus-visible:outline-offset-2 sm:px-3',
               mode === m ? 'bg-brand-600 text-on-brand' : 'text-ink hover:bg-brand-50',
             )}
           >

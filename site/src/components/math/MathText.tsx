@@ -21,11 +21,32 @@ export interface MathTextProps {
 
 const DISPLAY_STYLE = '\\displaystyle '
 
+/** Primes and superscripts typed as plain text, as in "f′(x)", "y″" or "f⁽³⁾(x)". */
+const PLAIN_MATH = /[′″‴⁽⁾⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ⁺⁻]/
+
+/**
+ * Plain-text math such as "f′(x)" stays on one line: browsers may break between a prime and the
+ * bracket after it ("f′" / "(x)" on a narrow phone). Each whitespace-separated word holding a prime
+ * or superscript gets a no-wrap span; text without one is returned as it is.
+ */
+export function keepPlainMathTogether(text: string): ReactNode {
+  if (!PLAIN_MATH.test(text)) return text
+  return text.split(/(\s+)/).map((part, i) =>
+    PLAIN_MATH.test(part) ? (
+      <span key={i} className="whitespace-nowrap">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  )
+}
+
 function renderInline(nodes: InlineNode[], displayStyle = false): ReactNode[] {
   return nodes.map((node, i) => {
     switch (node.type) {
       case 'text':
-        return <Fragment key={i}>{node.value}</Fragment>
+        return <Fragment key={i}>{keepPlainMathTogether(node.value)}</Fragment>
       case 'break':
         return <br key={i} />
       case 'math':

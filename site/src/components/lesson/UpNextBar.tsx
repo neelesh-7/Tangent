@@ -10,7 +10,7 @@
  * While pinned it publishes its height as --app-pinned-h, so the page keeps
  * room for it and focused controls never hide behind it.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { NextStep } from '../../lib/nextStep'
 import { Button } from '../ui/Button'
 import { cx } from '../ui/cx'
@@ -159,7 +159,17 @@ export function UpNextBar({ step, onWatch, endRef, className }: UpNextBarProps) 
           <div className="min-w-0 flex-1">
             <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">Up next</p>
             <p className={cx('truncate font-medium leading-snug text-ink', !pinned && 'sm:text-lg')}>{label}</p>
-            {step.meta ? <p className="truncate text-xs text-muted sm:text-sm">{step.meta}</p> : null}
+            {/* the facts wrap between " · " parts instead of being cut off ("8 questions · ~2…" at 320 px) */}
+            {step.meta ? (
+              <p className="text-xs text-muted sm:text-sm">
+                {step.meta.split(' · ').map((part, i) => (
+                  <Fragment key={i}>
+                    {i > 0 ? ' · ' : null}
+                    <span className="whitespace-nowrap">{part}</span>
+                  </Fragment>
+                ))}
+              </p>
+            ) : null}
           </div>
           {playHere ? (
             <Button size={pinned ? 'sm' : 'md'} onClick={onWatch} leading={<PlayIcon size={14} />}>
