@@ -5,7 +5,7 @@
 // only, server/stats.ts), account facts (server/accountFacts.ts: built from saved progress whatever
 // the switch or GPC say), the hiding of small score and level spreads (adminAnalytics.ts MIN_CELL) and
 // deleting an account (the button on /account; server/auth.ts /auth/delete-account, which leaves the
-// backups alone until they rotate out).
+// backups alone until they rotate out). The review preview's hosting: scripts/publish-preview.sh.
 //
 // The new look (docs/REDESIGN.md section 6): a huge title over the 3D ring (the quiet preset, dimmed
 // so white text keeps 4.5:1 over every cover, stageContrast.test.ts), then each part as a row with
@@ -20,8 +20,21 @@ import { SideSection } from '../components/progress/PageSections'
 import { inlineLinkClass } from '../components/progress/pageStyles'
 import { STAGE_PRESETS, useStagePage } from '../components/stage'
 import { PageHeader } from '../components/ui/PageHeader'
-import { CONTACT, FEATURES } from '../config'
+import { API_ORIGIN, CONTACT, FEATURES, STATIC_SITE } from '../config'
 import { useStaggerIn } from '../lib/motion'
+
+/*
+ * Which build this is, fixed when it is built, so each build shows one fixed text. The live site
+ * (scripts/deploy-pages.mjs: VITE_STATIC_SITE=1 with VITE_API_ORIGIN) is on GitHub Pages and talks
+ * to Tangent's server, whose database is backed up; so do dev and a self-hosted build (the API is
+ * their own origin). The review preview (scripts/publish-preview.sh: VITE_STATIC_SITE=1, no API
+ * origin, VITE_PREVIEW=1) is served from Tangent's own server, plays the live site's lesson videos
+ * and talks to no server, so nothing of it is in the backups.
+ */
+/** The build talks to Tangent's server (this origin, or API_ORIGIN on the static site). */
+const HAS_SERVER = !STATIC_SITE || API_ORIGIN !== ''
+/** A review preview build (VITE_PREVIEW=1, as in components/home/quoteRule.ts), never the live site. */
+const PREVIEW_BUILD = typeof import.meta.env !== 'undefined' && import.meta.env.VITE_PREVIEW === '1'
 
 const PAGE_TITLE_ID = 'privacy-title'
 const linkClass = inlineLinkClass
@@ -136,18 +149,28 @@ function Parts({ settings }: { settings: ReactNode }) {
       ) : null}
 
       <Section title="Other services">
-        <p>
-          The site is hosted on GitHub Pages and its fonts come from Google Fonts. Like any web host, they see your IP address when your browser
-          loads the site. Tangent has no ads and no trackers, and shares nothing with anyone.
-        </p>
+        {PREVIEW_BUILD ? (
+          <p>
+            This review copy of the site is hosted on Tangent’s own server, its lesson videos come from the main site on GitHub Pages, and its
+            fonts come from Google Fonts. Like any web host, each one sees your IP address when your browser loads something from it. Tangent has
+            no ads and no trackers, and shares nothing with anyone.
+          </p>
+        ) : (
+          <p>
+            The site is hosted on GitHub Pages and its fonts come from Google Fonts. Like any web host, they see your IP address when your browser
+            loads the site. Tangent has no ads and no trackers, and shares nothing with anyone.
+          </p>
+        )}
       </Section>
 
-      <Section title="Backups">
-        <p>
-          The server’s database is backed up every night. The server keeps the last 14 copies, and the newest copy is also kept on a private
-          computer.
-        </p>
-      </Section>
+      {HAS_SERVER ? (
+        <Section title="Backups">
+          <p>
+            The server’s database is backed up every night. The server keeps the last 14 copies, and the newest copy is also kept on a private
+            computer.
+          </p>
+        </Section>
+      ) : null}
 
       {CONTACT.email ? (
         <Section title="Questions">

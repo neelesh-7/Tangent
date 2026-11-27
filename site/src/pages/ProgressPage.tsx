@@ -218,7 +218,7 @@ function Overview({ state, openMistakes }: { state: ProgressState; openMistakes:
 function ActivityPanel({ state }: { state: ProgressState }) {
   return (
     <section aria-label="Activity log" className="mt-4">
-      <p className="mb-6 max-w-[62ch] text-body text-muted">Everything you finished, newest first. Open a test or practice set to see which skills moved.</p>
+      <p className="mb-6 max-w-[62ch] text-body text-muted">Your practice, tests and videos, newest first, including any you haven’t finished. Open a finished test or practice set to see which skills moved.</p>
       <ActivityLog state={state} />
     </section>
   )

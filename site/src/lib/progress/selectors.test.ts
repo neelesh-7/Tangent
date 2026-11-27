@@ -55,6 +55,7 @@ describe('lessonStatus', () => {
       videoPct: 0,
       videoCompleted: false,
       practiceBest: null,
+      practiceStarted: false,
       level: 'not-started',
       points: 0,
       proficientOrHigher: 0,
@@ -95,6 +96,22 @@ describe('lessonStatus', () => {
     ])
     expect(lessonStatus(s, lesson)).toMatchObject({ practiceBest: 75 })
     expect(lessonStatus(s, lesson)).not.toHaveProperty('quizBest')
+  })
+
+  it('practice counts as started once a set has an answer, finished or not (opening one or skill practice is not enough)', () => {
+    const partWay = stateFrom([sessionWith([{ correct: false }], { finished: false })])
+    expect(lessonStatus(partWay, lesson)).toMatchObject({ practiceBest: null, practiceStarted: true })
+
+    const opened = makeState({ sessions: [makeSession({ lessonId: 'L1' })] })
+    expect(lessonStatus(opened, lesson)).toMatchObject({ practiceBest: null, practiceStarted: false })
+
+    const skillOnly = stateFrom([sessionWith([{ correct: true }], { finished: false, scope: { kind: 'skill', id: 'S1' } })])
+    expect(lessonStatus(skillOnly, lesson).practiceStarted).toBe(false)
+    const otherLesson = stateFrom([sessionWith([{ correct: true }], { finished: false, lessonId: 'L2' })])
+    expect(lessonStatus(otherLesson, lesson).practiceStarted).toBe(false)
+
+    const done = stateFrom([sessionWith([{ correct: true }])])
+    expect(lessonStatus(done, lesson)).toMatchObject({ practiceBest: 100, practiceStarted: true })
   })
 })
 
@@ -307,7 +324,25 @@ describe('activity helpers', () => {
       attempts: [makeAttempt({ ts: t }), makeAttempt({ ts: t + 1000 })],
       videos: { L1: makeVideo({ lessonId: 'L1', watchedSec: 30, updatedAt: t }) },
     })
-    expect(dailyActivity(s).get('2026-11-04')).toEqual({ questions: 2, videos: 1 })
+    expect(dailyActivity(s).get('2026-11-04')).toEqual({ questions: 2, blank: 0, videos: 1 })
+  })
+
+  it('dailyActivity answers agree with totals: a question left blank keeps the day active but is not answered', () => {
+    const t = new Date(2026, 10, 4, 10).getTime()
+    const noAnswer = { partId: 'a', promptSnapshot: '', correct: false, response: null, responseLatex: '', correctLatex: '2x' }
+    // "Show me how" on one question, a wrong answer on the next; the next day only a reveal
+    const attempts = [
+      makeAttempt({ ts: t, correct: false, parts: [{ ...noAnswer, generic: 'blank' }] }),
+      makeAttempt({ ts: t + 1000, correct: false }),
+      makeAttempt({ ts: t + 86_400_000, correct: false, parts: [noAnswer] }),
+    ]
+    const s = makeState({ attempts, skills: recomputeSkills({ attempts, sessions: [] }) })
+    const days = dailyActivity(s)
+    expect(days.get('2026-11-04')).toEqual({ questions: 1, blank: 1, videos: 0 })
+    expect(days.get('2026-11-05')).toEqual({ questions: 0, blank: 1, videos: 0 })
+    const answered = [...days.values()].reduce((n, d) => n + d.questions, 0)
+    expect(answered).toBe(1)
+    expect(totals(s).questions).toBe(answered)
   })
 
   it('courseStarted works with ids shaped like the real course', () => {

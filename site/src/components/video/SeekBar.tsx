@@ -75,9 +75,14 @@ export function SeekBar({ video, duration, chapters, onSeek }: SeekBarProps) {
   const active = scrubbing || hover !== null
 
   return (
+    // Touch: the hit area is 44 px tall like every other player control. It grows 20 px upward into
+    // the top padding of the control bar (-mt-5 takes them back), so the bar keeps its height, the
+    // button row below stays clear, and the track, thumb and focus ring stay exactly where they are
+    // with a mouse (in the bottom 24 px: items-end with 10 px below the 4 px track), clear of the
+    // poster's length pill and Resume offer before the first play.
     <div
       data-seekbar=""
-      className="group/seek relative flex h-6 cursor-pointer touch-none items-center"
+      className="group/seek relative flex h-6 cursor-pointer touch-none items-center pointer-coarse:-mt-5 pointer-coarse:h-11 pointer-coarse:items-end pointer-coarse:pb-2.5"
       onPointerMove={onPointerMove}
       onPointerLeave={() => !scrubbing && setHover(null)}
       onPointerDown={() => setScrubbing(true)}
@@ -104,7 +109,7 @@ export function SeekBar({ video, duration, chapters, onSeek }: SeekBarProps) {
       <span
         aria-hidden="true"
         className={cx(
-          'pointer-events-none absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-player-accent shadow-[0_0_0_3px_rgb(0_0_0/0.25)] transition-transform duration-150',
+          'pointer-events-none absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 pointer-coarse:top-[calc(100%-0.75rem)] rounded-full bg-player-accent shadow-[0_0_0_3px_rgb(0_0_0/0.25)] transition-transform duration-150',
           active ? 'scale-100' : 'scale-0 group-hover/seek:scale-100 group-has-[:focus-visible]/seek:scale-100',
         )}
         style={{ left: `${pct(time)}%` }}
@@ -136,7 +141,7 @@ export function SeekBar({ video, duration, chapters, onSeek }: SeekBarProps) {
       />
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-x-1 inset-y-0 rounded-md opacity-0 outline-2 outline-player-focus group-has-[:focus-visible]/seek:opacity-100"
+        className="pointer-events-none absolute -inset-x-1 inset-y-0 rounded-md opacity-0 outline-2 outline-player-focus group-has-[:focus-visible]/seek:opacity-100 pointer-coarse:top-5"
       />
     </div>
   )

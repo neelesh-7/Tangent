@@ -17,7 +17,7 @@ import { PageHeader } from '../components/ui/PageHeader'
 import { RotateIcon, SparkleIcon, TargetIcon } from '../components/ui/Icon'
 
 /**
- * /review (optional ?lessonId=) — a personalised set built from the learner's own mistakes, plus skills due for spaced review.
+ * /review (optional ?lessonId=) — a personalized set built from the learner's own mistakes, plus skills due for spaced review.
  * ?focus=due (the "Review due" card and chip) builds a spaced review of the due skills only.
  * Like practice: on the site's grid, no scroll effects.
  */
@@ -114,7 +114,7 @@ export function ReviewScreen({ lessonId, loc, focus }: { lessonId: string | unde
     <>
       <PageHeader
         // a long word in the narrow label column breaks with a hyphen instead of running into the title
-        eyebrow={<span className="hyphens-auto">Personalised review</span>}
+        eyebrow={<span className="hyphens-auto">Personalized review</span>}
         title={title}
         description={
           <p>

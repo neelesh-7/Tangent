@@ -11,6 +11,8 @@ export interface LessonStatus {
   videoPct: number // 0..100
   videoCompleted: boolean
   practiceBest: number | null // best % on a finished lesson practice set (skill practice not included)
+  /** a lesson practice set has at least one answer, finished or not (skill practice not included) */
+  practiceStarted: boolean
   level: MasteryLevel // lowest level across the lesson's skills (Khan-style)
   points: number // 0..100 average mastery points across the lesson's skills (for progress rings)
   /** skills at Proficient or higher, of `totalSkills` (the mastery % everywhere) */
@@ -197,15 +199,16 @@ export function lessonStatus(s: ProgressState, lesson: Lesson): LessonStatus {
   const videoCompleted = video?.completed ?? false
   const videoPct = videoCompleted ? 100 : video && duration > 0 ? Math.min(100, Math.round((video.maxWatchedSec / duration) * 100)) : 0
 
-  const finished = s.sessions.filter((x) => x.lessonId === lesson.id && x.finishedAt !== null)
-  const practice = finished.filter((x) => x.mode === 'practice' && x.scope?.kind !== 'skill')
+  // lesson practice sets, finished or left part-way (one only opened has no answers and doesn't count)
+  const sets = s.sessions.filter((x) => x.lessonId === lesson.id && x.mode === 'practice' && x.scope?.kind !== 'skill')
   const levels = lesson.skills.map((id) => skillLevel(s, id))
   const proficientOrHigher = levels.filter(isProficientPlus).length
 
   return {
     videoPct,
     videoCompleted,
-    practiceBest: bestScore(practice),
+    practiceBest: bestScore(sets.filter((x) => x.finishedAt !== null)),
+    practiceStarted: sets.some((x) => x.finishedAt !== null || x.attemptIds.length > 0),
     level: lowestLevel(levels),
     points: Math.round(averagePoints(levels)),
     proficientOrHigher,
@@ -330,18 +333,34 @@ export function continueLesson(s: ProgressState, course: Course): Lesson | null 
   return ready.find((l) => !isLessonComplete(s, l)) ?? null
 }
 
-/** Activity per local day: questions answered and lessons whose video was watched. */
-export function dailyActivity(s: ProgressState): Map<string, { questions: number; videos: number }> {
-  const out = new Map<string, { questions: number; videos: number }>()
+export interface DayActivity {
+  /** questions answered; one left blank wasn't answered (the same rule as `totals`) */
+  questions: number
+  /** questions left blank: "Show me how" before answering, or a timed test ran out */
+  blank: number
+  /** lessons whose video was watched */
+  videos: number
+}
+
+/**
+ * Activity per local day. A day with any of the three is an active day (the calendar and the
+ * streak); only `questions` counts as answered.
+ */
+export function dailyActivity(s: ProgressState): Map<string, DayActivity> {
+  const out = new Map<string, DayActivity>()
   const entry = (key: string) => {
     let e = out.get(key)
     if (!e) {
-      e = { questions: 0, videos: 0 }
+      e = { questions: 0, blank: 0, videos: 0 }
       out.set(key, e)
     }
     return e
   }
-  for (const a of s.attempts) entry(dayKey(a.ts)).questions += 1
+  for (const a of s.attempts) {
+    const e = entry(dayKey(a.ts))
+    if (isBlankAttempt(a)) e.blank += 1
+    else e.questions += 1
+  }
   for (const v of Object.values(s.videos)) if (v.watchedSec > 0 && v.updatedAt > 0) entry(dayKey(v.updatedAt)).videos += 1
   return out
 }

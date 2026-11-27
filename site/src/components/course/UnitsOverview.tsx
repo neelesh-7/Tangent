@@ -14,7 +14,10 @@ import { formatMinutes, lessonCounts, lessonNumber, lessonState, paths, safeLess
 import { LessonStatusIcon } from './LessonStatusIcon'
 import '../home/home.css'
 
-/** The course's three strands, by the class's unit numbers; each names only its published units. */
+/**
+ * The course's three strands, by the class's unit numbers; each names only its published units,
+ * and a strand with none (C, the vectors units) shows no label at all.
+ */
 const STRANDS = [
   { letter: 'A', title: 'Rate of Change', from: 1, to: 1 },
   { letter: 'B', title: 'Derivatives and Their Applications', from: 2, to: 5.5 },
@@ -60,13 +63,17 @@ export function UnitsOverview({ course, headingLevel = 2 }: { course: Course; he
             so what you watch tonight matches what you saw in class today.
           </p>
           <ul className="mt-6 border-t border-line">
-            {STRANDS.map((s) => (
-              <li key={s.letter} className="flex min-h-11 items-baseline gap-3 border-b border-line py-2.5">
-                <span className="w-6 shrink-0 font-medium text-ink">{s.letter}</span>
-                <span className="min-w-0 flex-1 text-ink">{s.title}</span>
-                <span className="shrink-0 text-ink">{strandUnits(course, s.from, s.to)}</span>
-              </li>
-            ))}
+            {STRANDS.map((s) => {
+              // a strand with no published unit yet has no label (and no empty slot): its title fills the row
+              const units = strandUnits(course, s.from, s.to)
+              return (
+                <li key={s.letter} className="flex min-h-11 items-baseline gap-3 border-b border-line py-2.5">
+                  <span className="w-6 shrink-0 font-medium text-ink">{s.letter}</span>
+                  <span className="min-w-0 flex-1 text-ink">{s.title}</span>
+                  {units ? <span className="shrink-0 text-ink">{units}</span> : null}
+                </li>
+              )
+            })}
           </ul>
           <p className="mt-4 font-medium text-ink">{REGION_LINE}</p>
         </div>

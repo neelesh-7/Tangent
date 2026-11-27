@@ -646,9 +646,10 @@ export function Html5Player({
       ) : null}
 
       {/* poster: play (or resume) plus the video's length and chapter count. On a touch phone the resume
-          pills grow to 44 px, so the column sits a little higher to stay clear of the seek bar. */}
+          pills grow to 44 px and the seek bar's hit area reaches 20 px above its track, so the column
+          sits higher: the length pill clears the track and the Resume pills clear the seek target. */}
       {showPoster ? (
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-linear-to-t from-black/60 via-black/10 to-black/5 px-3 pb-10 sm:gap-3.5 sm:pb-14 max-sm:pointer-coarse:pb-12">
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-linear-to-t from-black/60 via-black/10 to-black/5 px-3 pb-10 sm:gap-3.5 sm:pb-14 max-sm:pointer-coarse:gap-1.5 max-sm:pointer-coarse:pb-16">
           {resumeOffer !== null ? (
             <div className="pointer-events-auto flex animate-pop-in items-center gap-1 rounded-full bg-black/80 p-1 text-sm shadow-pop backdrop-blur">
               <button

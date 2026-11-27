@@ -115,7 +115,8 @@ function LessonRow({ unit, lesson, state }: { unit: Unit; lesson: Lesson; state:
   const st = lessonStatus(state, lesson)
   const parts: string[] = []
   if (lesson.video) parts.push(st.videoCompleted ? 'Video watched' : st.videoPct > 0 ? `Video ${st.videoPct}%` : 'Video not started')
-  if (lesson.practice) parts.push(st.practiceBest !== null ? `Practice best ${st.practiceBest}%` : 'No practice yet')
+  // a set left part-way shows here too: its answers already count everywhere else on the page
+  if (lesson.practice) parts.push(st.practiceBest !== null ? `Practice best ${st.practiceBest}%` : st.practiceStarted ? 'Practice started' : 'No practice yet')
   const levels = lesson.skills.map((id) => skillLevel(state, id))
 
   return (

@@ -706,4 +706,12 @@ mark.search-hit {
   [data-print-hide] {
     display: none !important;
   }
+  /* Entry animations print finished: a part built just before printing (the results page builds the
+     solutions not yet scrolled to on beforeprint) would otherwise print at its first frame, blank. */
+  .animate-rise,
+  .animate-fade-in,
+  .animate-pop-in,
+  .animate-sheet-up {
+    animation: none !important;
+  }
 }

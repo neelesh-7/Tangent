@@ -145,7 +145,7 @@ export function ActivityLog({ state }: { state: ProgressState }) {
 
       {rows.length === 0 ? (
         <p className="mt-4 border-y border-line py-row-pad text-body text-muted">
-          Nothing in this range yet. Practice, tests and videos show up here as soon as you finish them.
+          Nothing in this range yet. Your practice, tests and videos show up here once you start them.
         </p>
       ) : (
         <RowList as="ul" className="mt-4">

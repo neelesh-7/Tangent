@@ -6,9 +6,17 @@ import { cx } from './styles'
 import { useToday } from './useToday'
 
 export interface DayActivity {
+  /** questions answered (one left blank isn't answered, as in selectors.totals) */
   questions: number
+  /** questions left blank ("Show me how" first, or a timed test ran out): the day is active, nothing answered */
+  blank?: number
   videos: number
 }
+
+const isActive = (a: DayActivity | undefined): a is DayActivity => !!a && (a.questions > 0 || (a.blank ?? 0) > 0 || a.videos > 0)
+
+/** The day's shade: by questions answered, and at least the lightest one on any active day. */
+const shade = (a: DayActivity | undefined) => (isActive(a) ? Math.max(1, activityLevel(a)) : 0)
 
 export interface ActivityCalendarProps {
   /** activity keyed by local "YYYY-MM-DD" (see selectors.dailyActivity) */
@@ -23,9 +31,10 @@ const WEEKDAY_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', ''] as const
 const monthFmt = new Intl.DateTimeFormat('en-CA', { month: 'short' })
 
 function describe(a: DayActivity | undefined): string {
-  if (!a || (a.questions === 0 && a.videos === 0)) return 'no activity'
+  if (!isActive(a)) return 'no activity'
   const parts: string[] = []
-  if (a.questions > 0) parts.push(plural(a.questions, 'question'))
+  if (a.questions > 0) parts.push(`${plural(a.questions, 'question')} answered`)
+  if (a.blank) parts.push(`${plural(a.blank, 'question')} left blank`)
   if (a.videos > 0) parts.push(`watched ${plural(a.videos, 'video')}`)
   return parts.join(', ')
 }
@@ -54,7 +63,7 @@ export function ActivityCalendar({ activity, weeks = 10, now, className }: Activ
         const key = dayKey(date.getTime())
         const future = date.getTime() > today.getTime()
         const a = future ? undefined : activity.get(key)
-        if (a && (a.questions > 0 || a.videos > 0)) active += 1
+        if (isActive(a)) active += 1
         total += a?.questions ?? 0
         col.push({ key, ts: date.getTime(), future, activity: a })
       }
@@ -109,7 +118,7 @@ function Row({ label, cells }: { label: string; cells: Cell[] }) {
         <span
           key={c.key}
           title={c.future ? undefined : `${formatDay(c.ts)}: ${describe(c.activity)}`}
-          className={cx('aspect-square w-full max-w-8 rounded-[4px]', c.future ? 'invisible' : ACTIVITY_LEVELS[activityLevel(c.activity)])}
+          className={cx('aspect-square w-full max-w-8 rounded-[4px]', c.future ? 'invisible' : ACTIVITY_LEVELS[shade(c.activity)])}
         />
       ))}
     </>

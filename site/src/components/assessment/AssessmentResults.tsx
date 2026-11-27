@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, startTransition, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Course } from '../../content/types'
 import { nextStep } from '../../lib/nextStep'
 import { useProgress } from '../../lib/progress/store'
@@ -16,6 +16,7 @@ import { ScoreHeader } from '../problem/ScoreHeader'
 import { SkillBreakdown } from '../problem/SkillBreakdown'
 import { assessmentMarks, type AssessmentLayout, type AssessmentSection } from './layout'
 import { missedSkills, reviewHref, skillRowsWithChanges } from './results'
+import { reviewBodyEstimate, useBuildWhenNear } from './reviewBody'
 import { WIDE_COLUMN } from './introParts'
 import { GoOverThese, ResultsSection, UpNextButton } from './resultsParts'
 import type { AssessmentRef, AssessmentResultsState } from './storage'
@@ -47,6 +48,13 @@ export function AssessmentResults({ state, entries, layout, noun, eyebrow, cours
   const progress = useProgress()
   const [filter, setFilter] = useState<Filter>('all')
   const topRef = useRef<HTMLDivElement>(null)
+  // Only the score and its buttons come with the hand-in click itself; the sections under them follow
+  // straight after, built in short slices (a transition), so a slow phone shows the result at once
+  // instead of freezing on the whole page. The question bodies wait until they are near (reviewBody.ts).
+  const [rest, setRest] = useState(false)
+  useEffect(() => {
+    startTransition(() => setRest(true))
+  }, [])
 
   const problems = useMemo(() => entries.map((e) => e.problem), [entries])
   const partIds = useMemo(() => entries.map((e) => (e.ref as AssessmentRef).partId), [entries])
@@ -59,7 +67,7 @@ export function AssessmentResults({ state, entries, layout, noun, eyebrow, cours
   const anyWrong = correct < total
   const usedSec = Math.min(state.timeLimitSec, Math.max(0, (state.submittedAt - state.startedAt) / 1000))
   const checked = entries.map((e, i) => ({ skillId: e.problem.skillId, problem: e.problem, correct: Boolean(state.results[i]?.correct) }))
-  const rows = skillRowsWithChanges(progress, state.sessionId, checked)
+  const rows = rest ? skillRowsWithChanges(progress, state.sessionId, checked) : []
   const missed = missedSkills(checked)
   const step = course ? nextStep(progress, course, nextFrom) : null
 
@@ -148,85 +156,92 @@ export function AssessmentResults({ state, entries, layout, noun, eyebrow, cours
         </div>
       </section>
 
-      {partRows.length > 0 ? (
-        <ResultsSection title="By part" lead="One part per unit.">
-          <ul role="list" className="mt-5 divide-y divide-line border-y border-line">
-            {partRows.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
-                <span className="min-w-0 flex-1 basis-48">
-                  <span className="block text-body text-muted">Part {p.number}</span>
-                  <span className="block text-body font-medium text-ink">{p.title}</span>
-                </span>
-                <span className="flex items-center gap-4">
-                  <span className="text-body tabular-nums text-ink">
-                    {p.earned}/{p.possible}
-                  </span>
-                  <span className="w-12 text-right text-body tabular-nums text-ink">{p.pct}%</span>
-                  <LevelBadge level={ontarioLevel(p.pct)} size="sm" />
-                </span>
-              </li>
-            ))}
-          </ul>
-          {weakest && weakest.pct < 100 ? (
-            <p className="mt-4 max-w-[62ch] text-body text-ink">
-              Your weakest part: <strong className="font-medium">Part {weakest.number} · {weakest.title}</strong>. The skills to go over are listed below.
-            </p>
+      {rest ? (
+        <>
+          {partRows.length > 0 ? (
+            <ResultsSection title="By part" lead="One part per unit.">
+              <ul role="list" className="mt-5 divide-y divide-line border-y border-line">
+                {partRows.map((p) => (
+                  <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
+                    <span className="min-w-0 flex-1 basis-48">
+                      <span className="block text-body text-muted">Part {p.number}</span>
+                      <span className="block text-body font-medium text-ink">{p.title}</span>
+                    </span>
+                    <span className="flex items-center gap-4">
+                      <span className="text-body tabular-nums text-ink">
+                        {p.earned}/{p.possible}
+                      </span>
+                      <span className="w-12 text-right text-body tabular-nums text-ink">{p.pct}%</span>
+                      <LevelBadge level={ontarioLevel(p.pct)} size="sm" />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {weakest && weakest.pct < 100 ? (
+                <p className="mt-4 max-w-[62ch] text-body text-ink">
+                  Your weakest part: <strong className="font-medium">Part {weakest.number} · {weakest.title}</strong>. The skills to go over are listed below.
+                </p>
+              ) : null}
+            </ResultsSection>
           ) : null}
-        </ResultsSection>
-      ) : null}
 
-      <ResultsSection title="By category" lead="Marks in each part of the Ontario achievement chart, and the level they show.">
-        <CategoryMarksTable marks={marks} className="mt-5" />
-      </ResultsSection>
+          <ResultsSection title="By category" lead="Marks in each part of the Ontario achievement chart, and the level they show.">
+            <CategoryMarksTable marks={marks} className="mt-5" />
+          </ResultsSection>
 
-      <ResultsSection title="Skills" lead={`Questions fully correct on each skill, and your level before → after this ${Noun}.`}>
-        <SkillBreakdown rows={rows} className="mt-5" />
-      </ResultsSection>
+          <ResultsSection title="Skills" lead={`Questions fully correct on each skill, and your level before → after this ${Noun}.`}>
+            <SkillBreakdown rows={rows} className="mt-5" />
+          </ResultsSection>
 
-      {missed.length > 0 ? (
-        <ResultsSection title="Go over these" lead="Rewatch the moment in the video, then practise the skill with 4 new questions.">
-          <GoOverThese skills={missed} className="mt-5" />
-        </ResultsSection>
-      ) : null}
+          {missed.length > 0 ? (
+            <ResultsSection title="Go over these" lead="Rewatch the moment in the video, then practise the skill with 4 new questions.">
+              <GoOverThese skills={missed} className="mt-5" />
+            </ResultsSection>
+          ) : null}
 
-      <ResultsSection
-        title="Question by question"
-        headingId="review-heading"
-        aside={
-          anyWrong ? (
-            // the chosen filter is the white pill (5:1 on the page) with the page grey on it
-            <div role="group" aria-label="Show" className="inline-flex rounded-full border border-field p-1">
-              {(['all', 'wrong'] as const).map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  aria-pressed={filter === f}
-                  onClick={() => setFilter(f)}
-                  className={cx(
-                    'min-h-11 rounded-full px-4 text-body font-medium transition-colors',
-                    filter === f ? 'bg-brand-600 text-on-brand' : 'text-ink hover:bg-brand-50',
-                  )}
-                >
-                  {f === 'all' ? `All (${total})` : `Missed (${total - correct})`}
-                </button>
-              ))}
+          <ResultsSection
+            title="Question by question"
+            headingId="review-heading"
+            aside={
+              anyWrong ? (
+                // the chosen filter is the white pill (5:1 on the page) with the page grey on it
+                <div role="group" aria-label="Show" className="inline-flex rounded-full border border-field p-1">
+                  {(['all', 'wrong'] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      aria-pressed={filter === f}
+                      onClick={() => setFilter(f)}
+                      className={cx(
+                        'min-h-11 rounded-full px-4 text-body font-medium transition-colors',
+                        filter === f ? 'bg-brand-600 text-on-brand' : 'text-ink hover:bg-brand-50',
+                      )}
+                    >
+                      {f === 'all' ? `All (${total})` : `Missed (${total - correct})`}
+                    </button>
+                  ))}
+                </div>
+              ) : null
+            }
+          >
+            <div className="mt-6 space-y-8">
+              {layout.parts.length > 0
+                ? layout.parts.map((part) => (
+                    <section key={part.id} aria-label={`Part ${part.number}: ${part.title}`} className="space-y-5">
+                      <h3 className="text-medium text-ink">
+                        Part {part.number} · {part.title}
+                      </h3>
+                      {part.sections.map(sectionBlock)}
+                    </section>
+                  ))
+                : layout.sections.map(sectionBlock)}
             </div>
-          ) : null
-        }
-      >
-        <div className="mt-6 space-y-8">
-          {layout.parts.length > 0
-            ? layout.parts.map((part) => (
-                <section key={part.id} aria-label={`Part ${part.number}: ${part.title}`} className="space-y-5">
-                  <h3 className="text-medium text-ink">
-                    Part {part.number} · {part.title}
-                  </h3>
-                  {part.sections.map(sectionBlock)}
-                </section>
-              ))
-            : layout.sections.map(sectionBlock)}
-        </div>
-      </ResultsSection>
+          </ResultsSection>
+        </>
+      ) : (
+        // holds the footer below the screen until the sections arrive
+        <div aria-hidden="true" className="min-h-svh" />
+      )}
     </div>
   )
 }
@@ -242,7 +257,13 @@ const STATUS_DOT: Record<QuestionStatus, string> = {
 }
 const STATUS_TEXT: Record<QuestionStatus, string> = { correct: 'text-success', partial: 'text-warning', wrong: 'text-danger', blank: 'text-muted' }
 
-function QuestionReview({ index, entry, state }: { index: number; entry: ProblemEntry; state: AssessmentResultsState }) {
+/**
+ * One question: its row (number, marks, status) at once; missed ones open. The body (the question, the
+ * answers and the worked solution) is built only once it comes near the screen while open, or before
+ * printing (reviewBody.ts): building every body at hand-in froze a phone for 10 s on the exam. Memo:
+ * the page re-renders on every progress change, and a built body has dozens of KaTeX blocks.
+ */
+const QuestionReview = memo(function QuestionReview({ index, entry, state }: { index: number; entry: ProblemEntry; state: AssessmentResultsState }) {
   const result = state.results[index]
   const responses = state.responses[index] ?? {}
   const answered = isProblemStarted(entry.problem, responses)
@@ -250,10 +271,14 @@ function QuestionReview({ index, entry, state }: { index: number; entry: Problem
   const earned = awardedMarks(entry.problem, result)
   const status: QuestionStatus = result?.correct ? 'correct' : !answered ? 'blank' : earned > 0 || result?.parts.some((p) => p.correct) ? 'partial' : 'wrong'
   const label = { correct: 'Correct', partial: 'Partly correct', wrong: 'Incorrect', blank: 'Not answered' }[status]
+  const [open, setOpen] = useState(status !== 'correct')
+  const rowRef = useRef<HTMLLIElement>(null)
+  const built = useBuildWhenNear(rowRef, open)
+  const estimate = reviewBodyEstimate(entry.problem)
 
   return (
-    <li>
-      <details open={status !== 'correct'} className="group/q rounded-card border border-line bg-surface">
+    <li ref={rowRef}>
+      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="group/q rounded-card border border-line bg-surface">
         <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 rounded-card px-4 py-3 hover:bg-surface-2 sm:px-5 [&::-webkit-details-marker]:hidden">
           <span aria-hidden="true" className={cx('grid size-7 shrink-0 place-items-center rounded-full', STATUS_DOT[status])}>
             {status === 'correct' ? (
@@ -272,10 +297,27 @@ function QuestionReview({ index, entry, state }: { index: number; entry: Problem
           <span className={cx('text-body font-medium', STATUS_TEXT[status])}>{label}</span>
           <ChevronDownIcon size={18} className="shrink-0 text-ink transition-transform duration-200 group-open/q:rotate-180 motion-reduce:transition-none" />
         </summary>
-        <div className="border-t border-line px-3.5 py-5 sm:px-6">
-          {result ? <ProblemCard problem={entry.problem} responses={responses} result={result} hideInputs feedbackVariant="results" /> : null}
+        <div
+          // a built body off the screen skips layout and paint (content-visibility), sized by the estimate
+          // until it has been drawn once: a run of bodies built while scrolling fast then costs no long layout
+          className={cx(
+            'border-t border-line px-3.5 py-5 sm:px-6',
+            built &&
+              '[content-visibility:auto] [contain-intrinsic-height:auto_var(--body-h)] md:[contain-intrinsic-height:auto_var(--body-h-wide)] print:[content-visibility:visible]',
+          )}
+          style={{ '--body-h': `${estimate.narrow}rem`, '--body-h-wide': `${estimate.wide}rem` } as CSSProperties}
+          aria-busy={built ? undefined : true}
+        >
+          {!built ? (
+            // until then a stand-in about as tall as the body will be, so the page hardly moves when it arrives
+            <div className="min-h-(--body-h) md:min-h-(--body-h-wide)">
+              <p className="text-body text-muted">Loading the solution…</p>
+            </div>
+          ) : result ? (
+            <ProblemCard problem={entry.problem} responses={responses} result={result} hideInputs feedbackVariant="results" />
+          ) : null}
         </div>
       </details>
     </li>
   )
-}
+})

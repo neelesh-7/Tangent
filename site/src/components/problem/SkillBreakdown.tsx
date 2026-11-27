@@ -1,7 +1,8 @@
 import type { MasteryLevel } from '../../lib/progress/types'
 import { isLevelUp } from '../../lib/progress/mastery'
-import { getSkill } from '../../content/index'
+import { getLesson, getSkill } from '../../content/index'
 import { MasterySquares } from '../progress/MasterySquares'
+import { numberedLessonTitle } from '../progress/names'
 import { cx } from '../ui/cx'
 import { ArrowRightIcon } from '../ui/Icon'
 import { percent } from './format'
@@ -37,19 +38,42 @@ function barTone(pct: number): string {
   return pct >= 70 ? 'bg-success-mark' : pct >= 40 ? 'bg-warning-mark' : 'bg-danger-mark'
 }
 
+/**
+ * The lesson ("1.4 The Chain Rule") of each row whose skill title another row shares (several lessons
+ * have a "Find the mistake" skill), by skill id. Rows with a title of their own are left out.
+ */
+function lessonsForSharedTitles(rows: readonly SkillRow[]): Map<string, string> {
+  const title = (id: string) => getSkill(id)?.title ?? id
+  const counts = new Map<string, number>()
+  for (const row of rows) counts.set(title(row.skillId), (counts.get(title(row.skillId)) ?? 0) + 1)
+  const out = new Map<string, string>()
+  for (const row of rows) {
+    if ((counts.get(title(row.skillId)) ?? 0) < 2) continue
+    const lessonId = getSkill(row.skillId)?.lessonId
+    if (lessonId && getLesson(lessonId)) out.set(row.skillId, numberedLessonTitle(lessonId))
+  }
+  return out
+}
+
 /** Per-skill score with the mastery level after the session, one row per skill with 1 px lines. */
 export function SkillBreakdown({ rows, className }: { rows: SkillRow[]; className?: string }) {
   if (rows.length === 0) return null
+  const lessons = lessonsForSharedTitles(rows)
   return (
     <ul role="list" className={cx('divide-y divide-line border-y border-line', className)}>
       {rows.map((row) => {
         const skill = getSkill(row.skillId)
         const pct = percent(row.correct, row.total)
+        const lesson = lessons.get(row.skillId)
         return (
           // one line from 1280 px (the skill, its bar, its level); below that the skill on top, the bar and level under it
           <li key={row.skillId} className="flex flex-col gap-2.5 py-4 xl:flex-row xl:items-center xl:gap-6">
             <div className="min-w-0 flex-1">
-              <p className="text-body font-medium text-ink">{skill?.title ?? row.skillId}</p>
+              <p className="text-body font-medium text-ink">
+                {skill?.title ?? row.skillId}
+                {/* the lesson tells apart skills of the same name ("Find the mistake" in several lessons) */}
+                {lesson ? <span className="font-normal text-muted"> · {lesson}</span> : null}
+              </p>
               <p className="text-body text-muted">
                 {row.correct} of {row.total} correct
               </p>

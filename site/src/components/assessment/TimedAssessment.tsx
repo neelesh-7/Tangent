@@ -400,10 +400,12 @@ function ActiveRun({
         const timeSpent = prev.timeSpent.map((t, i) => (i === prev.current ? t + Math.max(0, (now - prev.currentSince) / 1000) : t))
         return { ...prev, current: target, timeSpent, currentSince: now }
       })
-      // only scroll when the learner has scrolled past the top of the question
+      // only scroll when the top of the question is under the status bar or above it (the bar is
+      // taller on a phone, and a long title can wrap, so measure it)
       const anchor = questionTopRef.current
       const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-header-h')) * 16 || 56
-      if (anchor && anchor.getBoundingClientRect().top < header + 72) anchor.scrollIntoView({ block: 'start', behavior: 'auto' })
+      const bar = statusRef.current?.offsetHeight ?? 64
+      if (anchor && anchor.getBoundingClientRect().top < header + bar + 8) anchor.scrollIntoView({ block: 'start', behavior: 'auto' })
     },
     [n, setState],
   )
@@ -458,14 +460,20 @@ function ActiveRun({
         {label}: {title}
       </h1>
 
-      {/* sticky status bar across the screen: what this is, the timer, hand in */}
+      {/* sticky status bar across the screen: what this is, the timer, hand in. Once the test runs it
+          holds the only visible copy of the title (the h1 is sr-only), so the title wraps instead of
+          being cut off: on a phone it takes a row of its own ("Exam · Calculus & Vectors") above the
+          timer and Hand in; from sm up the label sits over it, beside them, as before. */}
       <div ref={statusRef} className="sticky top-(--app-header-h) z-20 border-b border-line bg-canvas/95 backdrop-blur-md">
-        <Container className="flex min-h-16 items-center gap-3 py-2.5">
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm text-muted">{label}</p>
-            <p className="truncate text-body font-medium text-ink">{title}</p>
-          </div>
-          <QuizTimer remainingSec={remaining} limitSec={state.timeLimitSec} />
+        <Container className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2 sm:min-h-16 sm:flex-nowrap sm:py-2.5">
+          <p data-status-title className="w-full text-body font-medium break-words text-ink sm:w-auto sm:min-w-0 sm:flex-1">
+            <span className="text-sm font-normal text-muted sm:block">{label}</span>
+            <span aria-hidden="true" className="text-sm font-normal text-muted sm:hidden">
+              {' · '}
+            </span>
+            {title}
+          </p>
+          <QuizTimer remainingSec={remaining} limitSec={state.timeLimitSec} className="max-sm:mr-auto" />
           <Button variant="secondary" onClick={() => setConfirmOpen(true)} className="shrink-0">
             Hand in
           </Button>
@@ -476,7 +484,8 @@ function ActiveRun({
         <div className="max-w-[48rem] space-y-6">
           <QuizNavigator count={n} current={current} answered={answered} partial={partly} flagged={state.flags} onSelect={goTo} sections={navSections} />
 
-          <div ref={questionTopRef} className="scroll-mt-[calc(var(--app-header-h,3.5rem)+5rem)]" />
+          {/* the bar's measured height (taller on a phone, where the title has a row of its own) plus a gap */}
+          <div ref={questionTopRef} className="scroll-mt-[calc(var(--app-header-h,3.5rem)+var(--tg-status-h,4rem)+1rem)]" />
           <div className="space-y-2">
             {part && layout.parts.length > 0 ? (
               <p className="text-body font-medium text-muted">
