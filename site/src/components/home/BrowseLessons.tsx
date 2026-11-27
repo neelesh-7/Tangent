@@ -5,9 +5,10 @@ import './units.css'
 /**
  * The home page's browse section, right after the units: an empty space about a screen and a
  * quarter tall where the 3D ring is the subject (STAGE_PRESETS.browse): every lesson's cover once,
- * facing the viewer, in unit groups named beside them. Hovering a cover (or tapping it) opens it in
- * place with its caption and teaser, and the caption links to the lesson; covers open nowhere else,
- * so they never open over text. No text on screen: a visually hidden heading and note, since every
+ * on a deep ring in perspective, each turned part way to the viewer, in unit groups named beside
+ * them. Hovering a cover (or tapping it) opens it in place: it comes towards the viewer, about twice
+ * its size, its neighbours easing apart, with its caption and teaser, and the caption links to the
+ * lesson; covers open nowhere else, so they never open over text. No text on screen: a visually hidden heading and note, since every
  * lesson is also a link in the units list above (the ring itself is decoration, aria-hidden).
  *
  * Its setting starts to blend in once its top is 60% down the screen (BROWSE_SECTION), not at the

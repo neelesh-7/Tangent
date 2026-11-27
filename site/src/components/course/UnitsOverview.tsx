@@ -8,7 +8,7 @@ import type { ProgressState } from '../../lib/progress/types'
 import { useActiveLesson } from '../home/activeLesson'
 import { SectionTitle } from '../home/SectionTitle'
 import { unitFacts } from '../home/unitFacts'
-import { STAGE_PRESETS, useStageSection, useStageSectionHolds } from '../stage'
+import { STAGE_PRESETS, UNITS_SECTION, useStageSection, useStageSectionHolds } from '../stage'
 import { formatMinutes, lessonCounts, lessonNumber, lessonState, paths, safeLessonStatus, strandUnits, unitLabel } from './courseHelpers'
 import { LessonStatusIcon } from './LessonStatusIcon'
 import '../home/home.css'
@@ -45,7 +45,8 @@ export function UnitsOverview({ course, headingLevel = 2 }: { course: Course; he
   const titleId = useId()
   const sectionRef = useRef<HTMLElement>(null)
   const listRef = useRef<HTMLOListElement>(null)
-  useStageSection(sectionRef, STAGE_PRESETS.array)
+  // the array blends in over a longer scroll, so the cards turn calmly into it (UNITS_SECTION)
+  useStageSection(sectionRef, STAGE_PRESETS.array, UNITS_SECTION)
   useStaggerIn(listRef, { deps: [course.units.length] })
   // a row's card opens only while this section holds the ring by itself (not while the next blends in)
   const holds = useStageSectionHolds(sectionRef)

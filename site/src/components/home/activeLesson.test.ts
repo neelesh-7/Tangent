@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { activeRow, centreRow, nearestRow, READING_BAND, READING_LINE, realMove } from './activeLesson'
-import { BROWSE_SECTION, STAGE_PRESETS } from '../stage/presets'
+import { BROWSE_SECTION, STAGE_PRESETS, UNITS_SECTION } from '../stage/presets'
 import { sectionHolds } from '../stage/stageMath'
 
 const vh = 900
@@ -62,7 +62,7 @@ describe('the last rows of the units list on the home page', () => {
       const turns = new Map<string, number>()
       for (let y = browse - 2 * h; y <= browse; y++) {
         const triggers = [
-          { top: boxes[0][0] - 1600 - y, order: 0, config: STAGE_PRESETS.array },
+          { top: boxes[0][0] - 1600 - y, order: 0, config: STAGE_PRESETS.array, ...UNITS_SECTION },
           { top: browse - y, order: 1, config: STAGE_PRESETS.browse, ...BROWSE_SECTION },
         ]
         if (!sectionHolds(triggers, 0, h)) continue

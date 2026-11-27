@@ -340,10 +340,12 @@ export interface RingShape {
   labels: number
   /** how much this is the browse section, 0..1 */
   browse: number
-  /** how far every card has turned to face the viewer, upright (the browse section), 0..1 (browseFacing) */
+  /** how far every card has turned to its pose on the browse section's ring, 0..1 (browseFacing) */
   facing: number
-  /** the size of a card facing the viewer (times RING.cardW and `scale`): BROWSE_FACE.card, bigger on a phone (fitShape) */
+  /** the size of a card on the browse section's ring (times RING.cardW and `scale`): BROWSE_FACE.card, bigger on a phone (fitShape) */
   cardSize: number
+  /** how much of the ring's own turn a card on the browse section's ring keeps (browseTurn): BROWSE_FACE.keep, less on a phone (fitShape) */
+  keep: number
 }
 
 export function ringShape(v: ArrayLike<number>, out: RingShape = {} as RingShape): RingShape {
@@ -363,6 +365,7 @@ export function ringShape(v: ArrayLike<number>, out: RingShape = {} as RingShape
   out.browse = clamp01(v[13])
   out.facing = clamp01(v[14])
   out.cardSize = BROWSE_FACE.card
+  out.keep = BROWSE_FACE.keep
   return out
 }
 
@@ -779,33 +782,80 @@ const _qf: Quat = [0, 0, 0, 1]
 const _pf: Vec3 = [0, 0, 0]
 
 /**
- * The browse section's cards: every card faces the viewer, upright, fanned out a little from the
- * ring's middle (`fan`: how far a card at the ring's edge turns outwards, as a share of its way to
- * the camera), so all of them read as covers from anywhere on the ring and none is ever edge on;
- * `card`: their size (times RING.cardW and the ring's scale), `phoneCard` on a phone held upright
- * (fitShape), where the ring runs past the screen's edges and its cards must be big enough to tap.
+ * The browse section's ring (browseFacing): a deep ring seen a little from above, each card upright
+ * and turned part way between the ring's own turn and the camera, so it keeps its perspective and
+ * none is ever edge on.
+ * - `keep`: how much of the ring's own turn (out of the ring in front, into it behind) a card near
+ *   the front or the back keeps (browseTurn: at most about 43 degrees, at 60 degrees round the ring
+ *   from the camera, none at the ring's sides, where the ring's own turn would be edge on);
+ *   `phoneKeep` on a phone held upright, where the cards are tapped;
+ * - `lean`: how far a card leans back towards the camera, as a share of the camera's height above
+ *   or below it (the rest of that height shows as perspective);
+ * - `card`: the cards' size (times RING.cardW and the ring's scale), `phoneCard` on a phone held
+ *   upright (fitShape), where the ring runs past the screen's edges and its cards must be big enough
+ *   to tap;
+ * - `shade`: the brightness of the furthest card against the nearest (engine), for depth.
  */
-export const BROWSE_FACE = { fan: 0.4, card: 0.5, phoneCard: 0.66 } as const
+export const BROWSE_FACE = { keep: 0.9, phoneKeep: 0.4, lean: 0.4, card: 0.47, phoneCard: 0.66, shade: 0.8 } as const
 
 /**
- * The orientation of a card at `p` facing the viewer (browse section): its face turned to the
- * camera, fanned outwards by BROWSE_FACE.fan from the ring's centre (x, y) by its offset from it (in
- * ring radii), its top up the screen. It depends on the card's place only, so it is continuous all
- * the way round the ring and as the ring turns.
+ * The yaw a card on the browse section's ring keeps of the ring's own turn: `d` is the turn from
+ * facing the camera to the ring's own (-pi/2..pi/2: out of the ring in front of it, into it behind
+ * it, the face the camera sees), `keep` the share kept near the front and back. None at the ring's
+ * sides (|d| = pi/2), where the ring's own turn would be edge on and the face the camera sees
+ * changes, so it is continuous all the way round; at most about 0.84 keep, at |d| about 60 degrees.
  */
-export function browseFacing(p: Vec3, shape: RingShape, out: Quat = [0, 0, 0, 1]): Quat {
-  const r = Math.max(1e-6, shape.scale * RING.radius)
-  const dx = -p[0]
-  const dy = -p[1]
-  const dz = CAMERA.z - p[2]
-  const len = Math.hypot(dx, dy, dz) || 1
-  let zx = dx / len + (BROWSE_FACE.fan * (p[0] - shape.x)) / r
-  let zy = dy / len + (BROWSE_FACE.fan * (p[1] - shape.y)) / r
-  let zz = dz / len + (BROWSE_FACE.fan * p[2]) / r
-  const zl = Math.hypot(zx, zy, zz) || 1
-  zx /= zl
-  zy /= zl
-  zz /= zl
+export function browseTurn(d: number, keep: number): number {
+  const x = Math.abs(d)
+  const u = (2 * x) / Math.PI
+  const u2 = u * u
+  const t = keep * x * Math.max(0, 1 - u2 * u2)
+  return d < 0 ? -t : t
+}
+
+const _up: Vec3 = [0, 0, 0]
+const _qu: Quat = [0, 0, 0, 1]
+
+/**
+ * The orientation of a card at `p` on the browse section's ring (`shape`, turned by `motion`): its
+ * top up the screen, its face turned from the camera by browseTurn of the ring's own turn about the
+ * vertical (out of the ring in front of it, into it behind it: a ring of covers in perspective, the
+ * far side seen from inside) and leaned back towards the camera by BROWSE_FACE.lean of the camera's
+ * height. Every card shows the face of its cover (its +z) to the camera, within about 45 degrees.
+ * It depends on the card's place only, so it is continuous all the way round the ring and as the
+ * ring turns.
+ */
+export function browseFacing(p: Vec3, shape: RingShape, motion: RingMotion, out: Quat = [0, 0, 0, 1]): Quat {
+  let cx = -p[0]
+  let cy = -p[1]
+  let cz = CAMERA.z - p[2]
+  const cl = Math.hypot(cx, cy, cz) || 1
+  cx /= cl
+  cy /= cl
+  cz /= cl
+  // the way out of the ring from its axis, at the card
+  _up[0] = 0
+  _up[1] = 1
+  _up[2] = 0
+  quatRotate(ringRotation(shape, motion, _qu), _up, _up)
+  const ox = p[0] - shape.x
+  const oy = p[1] - shape.y
+  const oz = p[2]
+  const along = ox * _up[0] + oy * _up[1] + oz * _up[2]
+  const rx = ox - along * _up[0]
+  const rz = oz - along * _up[2]
+  // the turn about the vertical from the camera to the ring's own, to the face the camera sees
+  const toCamera = Math.atan2(cx, cz)
+  let d = wrapCentred(Math.atan2(rx, rz) - toCamera, 2 * Math.PI)
+  if (d > Math.PI / 2) d -= Math.PI
+  else if (d < -Math.PI / 2) d += Math.PI
+  const yaw = toCamera + browseTurn(d, shape.keep)
+  const lean = Math.asin(Math.max(-1, Math.min(1, cy))) * BROWSE_FACE.lean
+  return faceQuat(Math.cos(lean) * Math.sin(yaw), Math.sin(lean), Math.cos(lean) * Math.cos(yaw), out)
+}
+
+/** The orientation whose face (+z) points along the unit vector z, its top (+y) up the screen. */
+function faceQuat(zx: number, zy: number, zz: number, out: Quat): Quat {
   // x = up x z (up the screen), y = z x x
   let xx = zz
   let xz = -zx
@@ -848,16 +898,26 @@ export function browseFacing(p: Vec3, shape: RingShape, out: Quat = [0, 0, 0, 1]
   return out
 }
 
+/** The share of a turn at the scroll's pace (facingTurn) over which it starts and ends gently. */
+export const TURN_EASE = 0.1
+
 /**
- * How far a card has turned to face the viewer at the sprung `facing` (0..1). The scroll blends a
- * setting in with a smoothstep; this undoes it, so between the browse section and its neighbours
- * a card turns at the same rate all through the scroll, never faster than its whole turn spread
- * evenly over the transition (TRANSITION).
+ * How far a card has turned between two settings at the sprung share `facing` (0..1) of the later
+ * one: to the browse section's ring, and between the ring and the units array. The scroll blends a
+ * setting in with a smoothstep; this undoes it, so a card turns at the same rate all through the
+ * scroll, its whole turn spread evenly over the transition (TRANSITION), but for the first and last
+ * TURN_EASE of it, where it starts and stops gently (at most 1 / (1 - TURN_EASE) of the even rate),
+ * so the turn never races at the very ends of a blend.
  */
 export function facingTurn(facing: number): number {
   const f = clamp01(facing)
   if (f <= 0 || f >= 1) return f
-  return 0.5 - Math.sin(Math.asin(1 - 2 * f) / 3)
+  // the scroll's share of the transition (smoothstep undone)
+  const p = 0.5 - Math.sin(Math.asin(1 - 2 * f) / 3)
+  const top = 1 / (1 - TURN_EASE)
+  if (p < TURN_EASE) return (top * p * p) / (2 * TURN_EASE)
+  if (p > 1 - TURN_EASE) return 1 - (top * (1 - p) * (1 - p)) / (2 * TURN_EASE)
+  return top * (p - TURN_EASE / 2)
 }
 
 /**
@@ -868,10 +928,10 @@ export function facingTurn(facing: number): number {
  * - within its plane it is twisted by twistAngle(u / length + twistPhase, twist);
  * - it leans by `tilt` about its own width;
  * - then the whole ring is scaled, turned (ringRotation) and moved to (x, y);
- * - with `facing` (the browse section), it turns from there to face the viewer (browseFacing) by
- *   facingTurn of the facing settings' share of the ring's (the array's setting has a ring that is
- *   never seen: from the array the cards morph straight to facing the viewer), on one great arc,
- *   and takes the browse section's size. `rest` and `faced`:
+ * - with `facing` (the browse section), it turns from there to its pose on the browse section's
+ *   ring (browseFacing) by facingTurn of the facing settings' share of the ring's (the array's
+ *   setting has a ring that is never seen: from the array the cards morph straight to that pose),
+ *   on one great arc, and takes the browse section's size. `rest` and `faced`:
  *   the settings it turns from and towards (facingEnds: the other settings of the blend, and the
  *   browse section's own), so the arc stays put while the browse section blends in or out; without
  *   them, the blended setting.
@@ -910,8 +970,8 @@ export function ringCardPose(
   // the share of the ring's settings (not the array's, whose ring is never seen) that face the viewer
   const facing = shape.facing <= 0 ? 0 : shape.layout >= 1 - 1e-4 ? 1 : clamp01(shape.facing / (1 - shape.layout))
   if (facing > 0) {
-    // facing the viewer from its place on the browse section's own ring
-    if (f === shape) browseFacing(out.p, shape, _qf)
+    // its pose from its place on the browse section's own ring
+    if (f === shape) browseFacing(out.p, shape, motion, _qf)
     else {
       _v[0] = RING.radius * Math.cos(a) * f.scale
       _v[1] = 0
@@ -919,7 +979,7 @@ export function ringCardPose(
       quatRotate(ringRotation(f, motion, _qa), _v, _pf)
       _pf[0] += f.x
       _pf[1] += f.y
-      browseFacing(_pf, f, _qf)
+      browseFacing(_pf, f, motion, _qf)
     }
     slerpContinuous(out.q, _qf, facingTurn(facing), prev, out.q)
     out.s = mix(out.s, shape.scale * shape.cardSize, facing)
@@ -943,52 +1003,131 @@ export const RING_GUTTER = 16
 /** On a phone the browse ring's cards are at least this wide, the furthest one included (px): big enough to tap. */
 export const BROWSE_MIN_CARD_PX = 66
 
-/** A card's size on the ring (times RING.cardW and the scale), facing the viewer in the browse section. */
+/** A card's size on the ring (times RING.cardW and the scale), on the browse section's ring as it blends in. */
 function ringCardSize(shape: RingShape): number {
   return mix(ringCardScale(shape.face), shape.cardSize, shape.facing)
 }
 
+/** The most browseTurn turns a card (radians) for keep 1: at |d| = (pi / 2) 5^(-1/4), about 60 degrees. */
+export const BROWSE_TURN_MOST = (Math.PI / 2) * 5 ** -0.25 * 0.8
+
 /**
- * The largest ring scale whose cards all fit across the screen at the ring's depth, inside
- * RING_GUTTER.
+ * The largest ring scale whose cards all fit across the screen, inside RING_GUTTER. Seen in
+ * perspective, the ring's front half reaches further out than its sides: at scale s, with
+ * k = s cos(pitch) / CAMERA.z, the ring reaches s / sqrt(1 - k^2) out (in units at its centre's
+ * depth), where its card is 1 / (1 - k^2) its size there.
  */
 export function ringFitScale(vp: Viewport, shape: RingShape): number {
   const halfW = (CAMERA.z * tanHalfFov() * vp.width) / Math.max(1, vp.height)
-  const usable = halfW * Math.max(0, 1 - (2 * RING_GUTTER) / Math.max(1, vp.width))
-  return (0.97 * usable) / (RING.radius + (RING.cardW * ringCardSize(shape)) / 2)
+  const usable = 0.97 * halfW * Math.max(0, 1 - (2 * RING_GUTTER) / Math.max(1, vp.width))
+  const half = (RING.cardW * ringCardSize(shape)) / 2
+  const c = Math.abs(Math.cos(shape.pitch)) / CAMERA.z
+  let lo = 0
+  let hi = CAMERA.z / Math.max(1e-6, c * CAMERA.z)
+  for (let k = 0; k < 32; k++) {
+    const s = (lo + hi) / 2
+    const k2 = Math.min(0.9, s * c) ** 2
+    if (s * (RING.radius / Math.sqrt(1 - k2) + half / (1 - k2)) <= usable) lo = s
+    else hi = s
+  }
+  return lo
 }
 
 /**
- * The smallest ring scale whose furthest card (at the back of the ring, seen from `pitch`) is
- * BROWSE_MIN_CARD_PX wide on this screen.
+ * The smallest ring scale whose narrowest card is BROWSE_MIN_CARD_PX wide on this screen: a card
+ * `a` round the ring from its front is cos(pitch) cos(a) nearer the camera (in ring radii) and
+ * turned by browseTurn from facing it, so the narrowest is at the back or a little to its sides.
  */
 export function browseMinScale(vp: Viewport, shape: RingShape): number {
   const pxPerUnit = vp.height / (2 * tanHalfFov())
   const cardPx = RING.cardW * ringCardSize(shape) * pxPerUnit
-  const back = Math.abs(Math.cos(shape.pitch)) * RING.radius
-  const room = cardPx - BROWSE_MIN_CARD_PX * back
-  return room > 0 ? (CAMERA.z * BROWSE_MIN_CARD_PX) / room : Infinity
+  const depth = Math.abs(Math.cos(shape.pitch)) * RING.radius
+  let least = 0
+  for (let k = 0; k <= 24; k++) {
+    const a = (k / 24) * Math.PI
+    // (a card at a turns by browseTurn of a, or of a - pi behind the ring's sides)
+    const turned = Math.cos(browseTurn(a <= Math.PI / 2 ? a : a - Math.PI, shape.keep))
+    const room = cardPx * turned + BROWSE_MIN_CARD_PX * depth * Math.cos(a)
+    if (!(room > 0)) return Infinity
+    least = Math.max(least, (CAMERA.z * BROWSE_MIN_CARD_PX) / room)
+  }
+  return least
+}
+
+/** Room kept above the browse ring's topmost card for its unit's label (px). */
+export const BROWSE_LABEL_ROOM = 40
+
+/**
+ * The browse ring at scale `s` on screen, from above (y, its centre's height, scene units): where it
+ * reaches up to (its furthest card's top, BROWSE_LABEL_ROOM above it kept for the label) and down to
+ * (its nearest card's bottom), px from the screen's top. Seen from above, the furthest card is the
+ * highest on screen and the nearest the lowest, each smaller or bigger by its distance.
+ */
+function browseReach(vp: Viewport, shape: RingShape, s: number, y: number): { top: number; bottom: number } {
+  const px = vp.height / (2 * CAMERA.z * tanHalfFov())
+  const up = Math.sin(shape.pitch) * RING.radius * s
+  const deep = Math.abs(Math.cos(shape.pitch)) * RING.radius * s
+  const half = (RING.cardH * ringCardSize(shape) * s) / 2
+  const back = CAMERA.z / (CAMERA.z + deep)
+  const front = CAMERA.z / Math.max(0.2, CAMERA.z - deep)
+  return {
+    // (and a little more each way: the nearest cards, turned and leaned, reach a few px further)
+    top: vp.height / 2 - px * ((y + up) * back + half * back) - BROWSE_LABEL_ROOM - 4,
+    bottom: vp.height / 2 - px * ((y - up) * front - half * front) + 8,
+  }
+}
+
+/**
+ * The browse ring's height (its centre's y) that puts it, its labels' room included, in the middle
+ * of the screen between the header and the bottom (focusMargins), at scale `s`. browseReach is
+ * linear in y, so this solves it in one step.
+ */
+export function browseCentre(vp: Viewport, shape: RingShape, s: number): number {
+  const m = focusMargins(vp)
+  const a = browseReach(vp, shape, s, 0)
+  const b = browseReach(vp, shape, s, 1)
+  // top(y) - m.top = (vp.height - m.bottom) - bottom(y), with top and bottom linear in y
+  const room = a.top - m.top - (vp.height - m.bottom - a.bottom)
+  const slope = b.top - a.top + (b.bottom - a.bottom)
+  return Math.abs(slope) > 1e-9 ? -room / slope : 0
+}
+
+/** The largest scale at which the browse ring, centred (browseCentre), fits between the header and the bottom, its labels' room included. */
+export function ringHeightScale(vp: Viewport, shape: RingShape): number {
+  const m = focusMargins(vp)
+  let lo = 0
+  let hi = 8
+  for (let k = 0; k < 28; k++) {
+    const s = (lo + hi) / 2
+    const r = browseReach(vp, shape, s, browseCentre(vp, shape, s))
+    if (r.bottom - r.top <= vp.height - m.top - m.bottom) lo = s
+    else hi = s
+  }
+  return lo
 }
 
 /**
  * The setting fitted to the screen (in place): smaller on a narrow screen (viewportFit). The
  * browse section's ring (blended in with `browse`) is seen more from above on a screen held
- * upright, so it is rounder and taller, and sits a little lower; it fits across the screen
- * inside its gutters where its cards can still be tapped, and on a phone it is drawn bigger than
- * the screen instead, so that every card is at least BROWSE_MIN_CARD_PX wide (the ring runs past
- * the screen's edges as it turns; the page never scrolls sideways, the canvas is fixed).
+ * upright, so it is rounder; it is as big as the preset draws it, or as fits across the screen
+ * inside its gutters and between the header and the bottom with room for its labels, where its
+ * cards can still be tapped, and sits in the middle of that room (browseCentre). On a phone it is
+ * drawn bigger than the screen's width instead, so that every card is at least BROWSE_MIN_CARD_PX
+ * wide (the ring runs past the screen's edges as it turns; the page never scrolls sideways, the
+ * canvas is fixed).
  */
 export function fitShape(shape: RingShape, vp: Viewport): RingShape {
   const fit = viewportFit(vp)
   shape.scale *= fit
   shape.x *= fit
-  // the browse section's cards are bigger on a phone held upright (viewportFit 0.5)
-  shape.cardSize = mix(BROWSE_FACE.phoneCard, BROWSE_FACE.card, clamp01((fit - 0.5) * 2))
+  // the browse section's cards are bigger on a phone held upright (viewportFit 0.5), and turned less
+  const wide = clamp01((fit - 0.5) * 2)
+  shape.cardSize = mix(BROWSE_FACE.phoneCard, BROWSE_FACE.card, wide)
+  shape.keep = mix(BROWSE_FACE.phoneKeep, BROWSE_FACE.keep, wide)
   if (shape.browse > 0) {
     shape.pitch += shape.browse * (1 - fit) * BROWSE_UPRIGHT_PITCH
-    // and a little lower, so the label above its furthest group stays clear of the header
-    shape.y -= shape.browse * (1 - fit) * BROWSE_UPRIGHT_DROP
-    const size = Math.max(Math.min(shape.scale, ringFitScale(vp, shape)), browseMinScale(vp, shape))
+    const size = Math.max(Math.min(shape.scale, ringFitScale(vp, shape), ringHeightScale(vp, shape)), browseMinScale(vp, shape))
+    shape.y = mix(shape.y, browseCentre(vp, shape, size), shape.browse)
     shape.scale = mix(shape.scale, size, shape.browse)
   }
   return shape
@@ -996,9 +1135,6 @@ export function fitShape(shape: RingShape, vp: Viewport): RingShape {
 
 /** Extra pitch (radians) for the browse ring on a screen held upright, at the smallest viewportFit (0.5). */
 export const BROWSE_UPRIGHT_PITCH = 1.2
-
-/** How much lower (scene units, times 1 - viewportFit) the browse ring sits on a screen held upright. */
-export const BROWSE_UPRIGHT_DROP = 0.25
 
 /** The ring's axis on screen (its "up"), for labels above the cards. */
 export function ringUp(shape: RingShape, motion: RingMotion, out: Vec3 = [0, 0, 0]): Vec3 {
@@ -1110,12 +1246,19 @@ export function arrayFrame(vp: Viewport): ArrayFrame {
   return frame
 }
 
+/**
+ * How far along the array (card spacings) its fan keeps turning the cards: further out, past the
+ * screen's edges, it turns them no more (so the cards far up or down the array do not end up edge
+ * on and have to turn a long way into the browse section's ring).
+ */
+export const ARRAY_FAN_REACH = 9
+
 /** The card `d` spacings below the middle of the array (negative: above it). */
 export function arrayCardPose(d: number, frame: ArrayFrame, out: Pose = newPose()): Pose {
   out.p[0] = frame.x + d * frame.step[0]
   out.p[1] = frame.y + d * frame.step[1]
   out.p[2] = frame.z + d * frame.step[2]
-  quatAxisAngle(0, 1, 0, frame.yaw + d * frame.fan, out.q)
+  quatAxisAngle(0, 1, 0, frame.yaw + ARRAY_FAN_REACH * Math.tanh(d / ARRAY_FAN_REACH) * frame.fan, out.q)
   quatMul(out.q, quatAxisAngle(1, 0, 0, frame.pitch, _qa), out.q)
   quatMul(out.q, quatAxisAngle(0, 0, 1, frame.roll, _qa), out.q)
   out.s = frame.s
@@ -1148,6 +1291,17 @@ export const ROLODEX_EXPAND: ExpandOptions = { grow: 1.45, pull: 0.1, turn: 0.5 
 export const ARRAY_EXPAND: ExpandOptions = { grow: 1.55, pull: 0.12, turn: 0.55 }
 export const NARROW_EXPAND: ExpandOptions = { grow: 1.22, pull: 0.06, turn: 0.35 }
 
+/**
+ * A card opened on the browse section's ring: it comes towards the camera (`pull`) and grows on
+ * screen to at least `width` of the screen's width (`phoneWidth` on a phone held upright), never
+ * less than grow / (1 - pull) (about 2x) nor more than `most` times its size; it turns to the
+ * camera but for `keep` of its turn on the ring (about the vertical, at most `mostTurn` radians)
+ * and leans its top back `lean` radians from the camera, so it keeps a little of its angle and
+ * stays a card in the ring's perspective, not a flat picture (kept inside the section by
+ * keepInside).
+ */
+export const BROWSE_EXPAND = { grow: 1.6, pull: 0.18, width: 0.33, phoneWidth: 0.5, most: 3.8, keep: 0.3, mostTurn: 0.3, lean: 0.13 } as const
+
 /** How much a card's on-screen size grows at full (its scale and its pull towards the camera). */
 export function expandedFactor(o: ExpandOptions): number {
   return o.grow / (1 - o.pull)
@@ -1156,6 +1310,7 @@ export function expandedFactor(o: ExpandOptions): number {
 const Q_FRONT: Quat = [0, 0, 0, 1]
 const Q_BACK: Quat = [0, 1, 0, 0]
 const _n: Vec3 = [0, 0, 0]
+const Z_AXIS: Vec3 = [0, 0, 1]
 
 /**
  * `pose` grown by `x` (0..1) of `o`, in place on screen and still in perspective: scaled, pulled
@@ -1178,26 +1333,41 @@ export function expandPose(pose: Pose, x: number, o: ExpandOptions, out: Pose = 
 
 // ---- Every card's pose, frame after frame ----------------------------------------------------
 
-/** Neighbours making room for an open card, in card spacings: on a ring, in the array, in the phone's band. */
-export const PUSH = { ring: { amount: 0.8, sigma: 1.3 }, array: { amount: 1.3, sigma: 1 }, band: { amount: 0.35, sigma: 1 } } as const
+/**
+ * Neighbours making room for an open card, in card spacings: on a ring, in the array, in the phone's
+ * band; on the browse section's ring by as much as the open card has grown on screen (half its
+ * growth, in spacings) and `amount` more, at most `most` (a card grown much bigger than its
+ * neighbours, from the back of the ring, comes forward over them instead).
+ */
+export const PUSH = {
+  ring: { amount: 0.8, sigma: 1.3 },
+  browse: { amount: 0.15, most: 1, sigma: 1.35 },
+  array: { amount: 1.3, sigma: 1 },
+  band: { amount: 0.35, sigma: 1 },
+} as const
 
 /** A card outside the unit a page brings out is drawn this much smaller. */
 export const RECEDE_SCALE = 0.74
 
 /**
- * How fast an open card turns over to show the viewer its other face (radians a second), when the
- * face nearer the viewer changes while it is open (the ring turning it, a section blending in):
- * a quick turn of about half a second (0.1 radians a frame at 60 fps), never a flip from one frame
- * to the next.
+ * How fast an open card turns at most (radians a second): when the face nearer the viewer changes
+ * while it is open (the ring turning it, a section blending in), or the short way to its open pose
+ * changes side, it turns over in about half a second (0.1 radians a frame at 60 fps), never in one
+ * frame.
  */
 export const TURN_OVER_RATE = 6
 
-/** How a card grows at morph `t` (0 ring .. 1 array), between the ring's (rolodex or carousel) and the array's. */
-export function expandOptionsAt(t: number, face: number, narrow: boolean, out: ExpandOptions = { grow: 1, pull: 0, turn: 0 }): ExpandOptions {
+/**
+ * How a card grows at morph `t` (0 ring .. 1 array), between the ring's (rolodex or carousel, the
+ * browse section's ring by `browse`, its share of the ring's settings) and the array's.
+ */
+export function expandOptionsAt(t: number, face: number, narrow: boolean, browse = 0, out: ExpandOptions = { grow: 1, pull: 0, turn: 0 }): ExpandOptions {
   const arr = narrow ? NARROW_EXPAND : ARRAY_EXPAND
   const rf = face >= 0.5 ? smoothstep((face - 0.5) * 2) : 0
-  const rg = mix(ROLODEX_EXPAND.grow, RING_EXPAND.grow, rf)
-  const rp = mix(ROLODEX_EXPAND.pull, RING_EXPAND.pull, rf)
+  const b = clamp01(browse)
+  const rg = mix(mix(ROLODEX_EXPAND.grow, RING_EXPAND.grow, rf), BROWSE_EXPAND.grow, b)
+  const rp = mix(mix(ROLODEX_EXPAND.pull, RING_EXPAND.pull, rf), BROWSE_EXPAND.pull, b)
+  // (its turn on the browse section's ring is browseOpen's, mixed in by openPose)
   const rt = mix(ROLODEX_EXPAND.turn, RING_EXPAND.turn, rf)
   out.grow = mix(rg, arr.grow, t)
   out.pull = mix(rp, arr.pull, t)
@@ -1220,16 +1390,20 @@ export interface PoseInput {
   rest?: RingShape | null
   faced?: RingShape | null
   /**
-   * a card opened in the browse section, kept inside `zone` (px on screen) however much it has
-   * grown: drawn smaller and moved in as needed (keepInside), so every card opens, the ones at the
-   * screen's edges too
+   * cards opened on the browse section's ring, kept inside `zone` (px on screen) however much they
+   * have grown: drawn smaller and moved in as needed (keepInside), so every card opens, the ones at
+   * the screen's edges too; every card open at all, the one closing as another opens included, so
+   * none jumps back when it is no longer the open one
    */
-  keep?: { card: number; vp: Viewport; zone: Rect } | null
+  keep?: { vp: Viewport; zone: Rect } | null
+  /** the screen, for a card opened on the browse section's ring to grow to BROWSE_EXPAND.width of it (left out: keep's) */
+  vp?: Viewport | null
 }
 
 const _ringP = newPose()
 const _arrP = newPose()
 const _turnQ: Quat = [0, 0, 0, 1]
+const _openQ: Quat = [0, 0, 0, 1]
 const _expandO: ExpandOptions = { grow: 1, pull: 0, turn: 0 }
 const _keepQuad = new Float64Array(8)
 const _keepBox: Rect = { left: 0, top: 0, width: 0, height: 0 }
@@ -1262,17 +1436,54 @@ export function keepInside(pose: Pose, rest: number, vp: Viewport, zone: Rect): 
   const perPx = (2 * (CAMERA.z - pose.p[2]) * tanHalfFov()) / vp.height
   pose.p[0] += dx * perPx
   pose.p[1] -= dy * perPx
+  // a turned card's edges are nearer or further than its centre and move a little more or less:
+  // what still sticks out, once more
+  if (!cardQuad(pose, vp, _keepQuad)) return pose
+  box = quadBounds(_keepQuad, _keepBox)
+  let ex = 0
+  if (box.left < zone.left) ex = Math.min(zone.left - box.left, right - box.left - box.width)
+  else if (box.left + box.width > right) ex = Math.max(right - box.left - box.width, zone.left - box.left)
+  let ey = 0
+  if (box.top < zone.top) ey = Math.min(zone.top - box.top, bottom - box.top - box.height)
+  else if (box.top + box.height > bottom) ey = Math.max(bottom - box.top - box.height, zone.top - box.top)
+  pose.p[0] += ex * perPx
+  pose.p[1] -= ey * perPx
   return pose
 }
 
 /**
+ * The orientation of a card opened on the browse section's ring at `p` (its open place), from its
+ * resting orientation `rest`: facing the camera but for BROWSE_EXPAND.keep of the turn it had on the
+ * ring about the vertical (at most BROWSE_EXPAND.mostTurn), its top leaned back BROWSE_EXPAND.lean
+ * from the camera: a card seen in perspective, a little turned, not a flat picture.
+ */
+export function browseOpen(p: Vec3, rest: Quat, out: Quat = [0, 0, 0, 1]): Quat {
+  let cx = -p[0]
+  let cy = -p[1]
+  let cz = CAMERA.z - p[2]
+  const cl = Math.hypot(cx, cy, cz) || 1
+  cx /= cl
+  cy /= cl
+  cz /= cl
+  quatRotate(rest, Z_AXIS, _n)
+  const toCamera = Math.atan2(cx, cz)
+  const turned = wrapCentred(Math.atan2(_n[0], _n[2]) - toCamera, 2 * Math.PI)
+  const most = BROWSE_EXPAND.mostTurn
+  const yaw = toCamera + Math.max(-most, Math.min(most, turned * BROWSE_EXPAND.keep))
+  const lean = Math.asin(Math.max(-1, Math.min(1, cy))) + BROWSE_EXPAND.lean
+  return faceQuat(Math.cos(lean) * Math.sin(yaw), Math.sin(lean), Math.cos(lean) * Math.cos(yaw), out)
+}
+
+/**
  * Every card's pose, one frame after another (the engine draws them; stageMath.test.ts steps it
- * through every transition): its place on the ring (facing the viewer in the browse section) and in
- * the array, with its neighbours making room for an open card, blended by the layout card by card
- * (staggeredMorph), then grown in place by how open it is (expandPose). Orientations never jump
- * between frames: the turn to face the viewer and the ring-to-array blend each keep to one way round
- * (slerpContinuous), and an open card turns over smoothly when the face nearer the viewer changes
- * (TURN_OVER_RATE). No allocation per frame.
+ * through every transition): its place on the ring (on the browse section's ring there) and in the
+ * array, with its neighbours making room for an open card, blended by the layout: its place card
+ * by card (staggeredMorph), its orientation all together at the scroll's own pace (facingTurn), then
+ * grown in place by how open it is. Orientations never jump between frames: the turn to the browse
+ * section's ring and the ring-to-array blend each keep to one way round (slerpContinuous) while
+ * they are under way, and meet the short way at their ends; an open card turns to its open pose the
+ * short way, turning over at TURN_OVER_RATE when that changes, so it never stays off its pose. No
+ * allocation per frame.
  */
 export class CardPoser {
   readonly n: number
@@ -1291,6 +1502,10 @@ export class CardPoser {
   private readonly prevOpen: Quat[]
   private readonly seen: Uint8Array
   private readonly seenRing: Uint8Array
+  /** the browse section's share of the ring's settings this frame (its own push and open pose) */
+  private browse = 0
+  /** how far each card's neighbours move for it on the browse section's ring at full (spacings): as much as it grows on screen */
+  private readonly room: Float64Array
 
   readonly slots: CardSlots
 
@@ -1309,6 +1524,7 @@ export class CardPoser {
     this.prevOpen = Array.from({ length: n }, (): Quat => [0, 0, 0, 1])
     this.seen = new Uint8Array(n)
     this.seenRing = new Uint8Array(n)
+    this.room = new Float64Array(n).fill(PUSH.ring.amount)
   }
 
   /** Forget the last frame (after a jump: the page changed, reduced motion snapped): the next frame takes the short way. */
@@ -1321,11 +1537,12 @@ export class CardPoser {
   pushAt(u: number, skip: number, ring: boolean, open: ArrayLike<number>, narrow: boolean): number {
     const { pos, ringLength } = this.slots
     const arrayPush = narrow ? PUSH.band : PUSH.array
+    const sigma = mix(PUSH.ring.sigma, PUSH.browse.sigma, this.browse)
     let d = 0
     for (let j = 0; j < this.n; j++) {
       const o = open[j]
       if (j === skip || !(o >= 0.001)) continue
-      if (ring) d += spread(wrapCentred(u - pos[j], ringLength), PUSH.ring.amount * o, PUSH.ring.sigma)
+      if (ring) d += spread(wrapCentred(u - pos[j], ringLength), mix(PUSH.ring.amount, this.room[j], this.browse) * o, sigma)
       else d += slide(u - pos[j], arrayPush.amount * o, arrayPush.sigma)
     }
     return d
@@ -1335,57 +1552,96 @@ export class CardPoser {
   compute(input: PoseInput, dt: number): void {
     const { shape, motion, frame, open, emph, shift } = input
     const keep = input.keep ?? null
+    const vp = input.vp ?? keep?.vp ?? null
     const { pos, ringLength } = this.slots
     const n = this.n
+    const layout = shape.layout
+    // the browse section's share of the ring's settings (the array's ring is never seen)
+    this.browse = shape.facing <= 0 ? 0 : layout >= 1 - 1e-4 ? 1 : clamp01(shape.facing / (1 - layout))
     for (let i = 0; i < n; i++) {
       this.ringU[i] = pos[i] + this.pushAt(pos[i], i, true, open, frame.narrow)
       this.arrayD[i] = pos[i] + this.pushAt(pos[i], i, false, open, frame.narrow) - shift
     }
-    const layout = shape.layout
+    // between the ring and the array every card turns at the scroll's own pace (the blend's
+    // smoothstep undone), all together, so none turns faster than its whole turn spread evenly over
+    // the transition; their places move card by card, in course order
+    const turn = layout <= 0 ? 0 : layout >= 1 ? 1 : facingTurn(layout)
     for (let i = 0; i < n; i++) {
       const t = layout <= 0 ? 0 : layout >= 1 ? 1 : staggeredMorph(layout, i, n)
       this.morph[i] = t
       const base = this.bases[i]
       const seen = this.seen[i] === 1
-      if (t < 1) {
+      if (layout < 1) {
         ringCardPose(this.ringU[i], ringLength, shape, motion, _ringP, this.seenRing[i] === 1 ? this.prevRing[i] : null, input.rest ?? null, input.faced ?? null)
         copyQuat(_ringP.q, this.prevRing[i])
         this.seenRing[i] = 1
       } else this.seenRing[i] = 0
-      if (t > 0) arrayCardPose(this.arrayD[i], frame, _arrP)
-      if (t <= 0) copyPose(_ringP, base)
-      else if (t >= 1) copyPose(_arrP, base)
-      else {
+      if (layout > 0) arrayCardPose(this.arrayD[i], frame, _arrP)
+      if (t <= 0) {
+        for (let k = 0; k < 3; k++) base.p[k] = _ringP.p[k]
+        base.s = _ringP.s
+      } else if (t >= 1) {
+        for (let k = 0; k < 3; k++) base.p[k] = _arrP.p[k]
+        base.s = _arrP.s
+      } else {
         for (let k = 0; k < 3; k++) base.p[k] = _ringP.p[k] + (_arrP.p[k] - _ringP.p[k]) * t
         base.s = _ringP.s + (_arrP.s - _ringP.s) * t
-        slerpContinuous(_ringP.q, _arrP.q, t, seen ? this.prevBase[i] : null, base.q)
       }
+      if (turn <= 0) copyQuat(_ringP.q, base.q)
+      else if (turn >= 1) copyQuat(_arrP.q, base.q)
+      else slerpContinuous(_ringP.q, _arrP.q, turn, seen ? this.prevBase[i] : null, base.q)
       base.s *= mix(RECEDE_SCALE, 1, Math.min(1, emph[i]))
       copyQuat(base.q, this.prevBase[i])
 
       const pose = this.poses[i]
-      this.openPose(i, base, open[i], expandOptionsAt(t, shape.face, frame.narrow, _expandO), seen, dt, pose)
-      if (keep && keep.card === i && open[i] > 0) keepInside(pose, base.s, keep.vp, keep.zone)
+      const browse = this.browse * (1 - t)
+      const grown = this.openPose(i, base, open[i], expandOptionsAt(t, shape.face, frame.narrow, browse, _expandO), browse, vp, seen, dt, pose)
+      // its neighbours on the browse section's ring make room for what it grows on screen: half its
+      // growth in card widths, in spacings (a card's width is the same share of a spacing all round)
+      if (grown > 0) this.room[i] = Math.min(PUSH.browse.most, PUSH.browse.amount + ((grown - 1) * shape.cardSize * RING.cardW * ringLength) / (4 * Math.PI * RING.radius))
+      if (keep && browse > 0 && open[i] > 0) keepInside(pose, base.s, keep.vp, keep.zone)
       copyQuat(pose.q, this.prevOpen[i])
       this.seen[i] = 1
     }
   }
 
-  /** expandPose, turning continuously: towards the face nearer the viewer, turning over at TURN_OVER_RATE when that changes. */
-  private openPose(i: number, base: Pose, x: number, o: ExpandOptions, seen: boolean, dt: number, out: Pose) {
+  /**
+   * expandPose, turning continuously: towards the face nearer the viewer, the short way, from last
+   * frame's pose at most TURN_OVER_RATE (so it turns over in about half a second when that face or
+   * the short way changes, and always ends on its open pose). On the browse section's ring
+   * (`browse`, its share) it grows to BROWSE_EXPAND.width of the screen and turns as browseOpen says.
+   */
+  private openPose(i: number, base: Pose, x: number, o: ExpandOptions, browse: number, vp: Viewport | null, seen: boolean, dt: number, out: Pose): number {
     copyPose(base, out)
-    if (!(x > 0)) return
+    if (!(x > 0)) return 0
     const pull = o.pull * x
     out.p[0] = base.p[0] * (1 - pull)
     out.p[1] = base.p[1] * (1 - pull)
     out.p[2] = base.p[2] + (CAMERA.z - base.p[2]) * pull
-    out.s = base.s * (1 + (o.grow - 1) * x)
+    let grow = o.grow
+    // how much it grows on screen at full (on the browse section's ring at least BROWSE_EXPAND.width of the screen wide)
+    let onScreen = o.grow / (1 - o.pull)
+    if (browse > 0 && vp) {
+      const px = (RING.cardW * base.s * vp.height) / (2 * Math.max(0.2, CAMERA.z - base.p[2]) * tanHalfFov())
+      const least = BROWSE_EXPAND.grow / (1 - BROWSE_EXPAND.pull)
+      const width = mix(BROWSE_EXPAND.phoneWidth, BROWSE_EXPAND.width, clamp01((viewportFit(vp) - 0.5) * 2)) * vp.width
+      onScreen = mix(onScreen, Math.min(BROWSE_EXPAND.most, Math.max(least, width / Math.max(1, px))), browse)
+      grow = onScreen * (1 - o.pull)
+    }
+    out.s = base.s * (1 + (grow - 1) * x)
     poseNormal(base, _n)
     const towards = _n[0] * -base.p[0] + _n[1] * -base.p[1] + _n[2] * (CAMERA.z - base.p[2])
+    // part way to upright, the face nearer the viewer to the screen; on the browse section's ring, as browseOpen says
+    quatSlerp(base.q, towards >= 0 ? Q_FRONT : Q_BACK, o.turn * x, _turnQ)
+    if (browse > 0) {
+      browseOpen(out.p, base.q, _openQ)
+      quatSlerp(base.q, _openQ, x, _openQ)
+      quatSlerp(_turnQ, _openQ, browse, _turnQ)
+    }
     const prev = seen ? this.prevOpen[i] : null
-    slerpContinuous(base.q, towards >= 0 ? Q_FRONT : Q_BACK, o.turn * x, prev, _turnQ)
     if (prev) rotateTowards(prev, _turnQ, TURN_OVER_RATE * dt, out.q)
     else copyQuat(_turnQ, out.q)
+    return onScreen
   }
 }
 

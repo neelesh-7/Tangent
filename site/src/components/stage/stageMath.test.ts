@@ -3,12 +3,16 @@ import { paths } from '../course/courseHelpers'
 import { getCourse } from '../../content'
 import { DEFAULT_COURSE_SLUG } from '../../config'
 import { shortUnitTitle, stageGroups, stageLessons } from './lessons'
-import { AFTER_BROWSE, BROWSE_SECTION, STAGE_PRESETS } from './presets'
+import { AFTER_BROWSE, BROWSE_SECTION, STAGE_PRESETS, UNITS_SECTION } from './presets'
 import {
   ARRAY_EXPAND,
   boxDistance,
+  BROWSE_EXPAND,
   BROWSE_FACE,
   BROWSE_MIN_CARD_PX,
+  BROWSE_TURN_MOST,
+  browseTurn,
+  CARD_SPRING,
   CardPoser,
   facingEnds,
   facingTurn,
@@ -42,7 +46,6 @@ import {
   BROWSE_MIN,
   browseZone,
   CAMERA,
-  CARD_SPRING,
   cardQuad,
   cardSlots,
   configKey,
@@ -55,6 +58,7 @@ import {
   focusMargins,
   HELD_BACK_MOVE_PX,
   hoverAllowed,
+  IDLE,
   lerpPose,
   lessonIndicesForSet,
   newPose,
@@ -82,10 +86,12 @@ import {
   springStep,
   SPRING,
   staggeredMorph,
+  stepSpring,
   stepSprings,
   transitionProgress,
   TRANSITION,
   TRANSITION_SPAN,
+  TURN_EASE,
   twistAngle,
   TWIST_WINDOW,
   UNIT_GAP,
@@ -95,6 +101,7 @@ import {
   type HoverInput,
   type Pose,
   type Quat,
+  type RingShape,
   type RingMotion,
   type SpringParams,
   type StageTrigger,
@@ -198,7 +205,7 @@ interface HomeSection {
 
 /** The home page's sections as they sit on the page at 1440 x 900 for a new visitor (px from the page's top, measured Nov 27). */
 const HOME: HomeSection[] = [
-  { name: 'units', top: 900, height: 2407, config: STAGE_PRESETS.array },
+  { name: 'units', top: 900, height: 2407, config: STAGE_PRESETS.array, ...UNITS_SECTION },
   { name: 'browse', top: 3307, height: 1125, config: STAGE_PRESETS.browse, ...BROWSE_SECTION },
   { name: 'tests', top: 4432, height: 1175, config: STAGE_PRESETS.mono, ...AFTER_BROWSE },
   { name: 'how', top: 5607, height: 850, config: { ...STAGE_PRESETS.quiet, set: 'mono' } },
@@ -216,6 +223,75 @@ const RETURNING: HomeSection[] = [
 
 function homeTriggers(scrollY: number, page: HomeSection[] = HOME): StageTrigger<StageConfig>[] {
   return page.map((s, order) => ({ top: s.top - scrollY, order, config: s.config, from: s.from, span: s.span }))
+}
+
+/** The home page's sections laid out for a screen `vp.height` tall (the same shares of it as at 900 px). */
+function homeAt(page: HomeSection[], vp: Viewport): HomeSection[] {
+  return page.map((s) => ({ ...s, top: (s.top * vp.height) / 900, height: (s.height * vp.height) / 900 }))
+}
+
+/** The scroll position (px, rounded up) from which a section's setting has fully blended in. */
+function holdsFrom(section: HomeSection, vp: Viewport): number {
+  return Math.ceil(section.top - ((section.from ?? 1) - (section.span ?? TRANSITION_SPAN)) * vp.height)
+}
+
+/**
+ * Walks the home page (laid out for `vp`) one pixel at a time from scroll position y0 to y1 and
+ * back, the pure blend (no springs), the ring at 12 turns and the twist at 4 phases, closed cards,
+ * the units array centred on the card `centre` (default: a little above the first unit's middle):
+ * for every card, the most it turns in any 100 px of scroll (at 900 px tall; the same share of a
+ * shorter screen), and how much further it turns than from where it starts to where it ends (a
+ * swing out and back).
+ */
+function walkTurns(page: HomeSection[], y0: number, y1: number, vp: Viewport, centre?: number): { most: number; extra: number } {
+  const cards = stageLessons()
+  const slots = cardSlots(cards.map((c) => c.unitId))
+  const n = cards.length
+  const ones = new Float64Array(n).fill(1)
+  const closed = new Float64Array(n)
+  const window = Math.round((100 * vp.height) / 900)
+  const frame = arrayFrame(vp)
+  const shift = centre === undefined ? slots.groups[0].mid - 1 : slots.pos[centre]
+  let most = 0
+  let extra = 0
+  for (let r = 0; r < 12; r++) {
+    for (let tp = 0; tp < 4; tp++) {
+      for (const dir of [1, -1]) {
+        const poser = new CardPoser(slots)
+        const motion: RingMotion = { ringPhase: (r / 12) * 2 * Math.PI, twistPhase: tp / 4, yaw: 0, pitchOffset: 0 }
+        const turns: number[][] = Array.from({ length: n }, () => [])
+        const first: Quat[] = []
+        const last: Quat[] = []
+        for (let k = 0; k <= y1 - y0; k++) {
+          const y = dir > 0 ? y0 + k : y1 - k
+          const blend = blendConfigs(homeTriggers(y, page), vp.height, STAGE_PRESETS.hero)
+          if (!blend) throw new Error('no blend')
+          const ends = facingEnds(blend.rest, blend.vector)
+          const rest = ends.rest ? fitShape({ ...ends.rest }, vp) : null
+          const faced = ends.faced ? fitShape({ ...ends.faced }, vp) : null
+          poser.compute({ shape: fitShape(ringShape(blend.vector), vp), motion, frame, open: closed, emph: ones, shift, rest, faced }, 1 / 60)
+          for (let i = 0; i < n; i++) {
+            const q = poser.poses[i].q
+            if (k === 0) first[i] = [q[0], q[1], q[2], q[3]]
+            else turns[i].push(quatAngle(q, last[i]))
+            last[i] = [q[0], q[1], q[2], q[3]]
+          }
+        }
+        for (let i = 0; i < n; i++) {
+          let sum = 0
+          let path = 0
+          for (let k = 0; k < turns[i].length; k++) {
+            sum += turns[i][k]
+            path += turns[i][k]
+            if (k >= window) sum -= turns[i][k - window]
+            most = Math.max(most, sum)
+          }
+          extra = Math.max(extra, path - quatAngle(first[i], last[i]))
+        }
+      }
+    }
+  }
+  return { most, extra }
 }
 
 describe('the setting at a scroll position', () => {
@@ -990,6 +1066,65 @@ describe('orientation through every transition', () => {
     }
   })
 
+  it('brings an open card to its own open pose the short way after any jump, and keeps it there', () => {
+    // a jump from the hero straight to a units row: the scroll's blend holds the array at once, the
+    // setting springs there from the hero's while the row's card opens. Whatever the ring's turn and
+    // the twist's phase at the jump, the open card ends on its own pose (it used to keep to the long
+    // way round, up to 162 degrees off, and whirl back when the browse section blended in)
+    const frame = arrayFrame(desktop)
+    const va = configVector(STAGE_PRESETS.hero)
+    const vb = configVector(STAGE_PRESETS.array)
+    const dt = 1 / 60
+    let worst = 0
+    for (const card of [0, 10, 13]) {
+      for (let r = 0; r < 12; r++) {
+        for (let tp = 0; tp < 6; tp++) {
+          const poser = new CardPoser(slots)
+          const values = Array.from(va)
+          const velocities = va.map(() => 0)
+          const open = new Float64Array(n)
+          const openV = new Float64Array(n)
+          const shift = [slots.groups[0].mid - 1]
+          const shiftV = [0]
+          const motion: RingMotion = { ringPhase: (r / 12) * 2 * Math.PI, twistPhase: tp / 6, yaw: 0, pitchOffset: 0 }
+          let prev: number[] | null = null
+          let step = 0
+          for (let f = 0; f < 300; f++) {
+            stepSprings(values, velocities, vb, dt)
+            stepSpring(open, openV, card, 1, dt, CARD_SPRING)
+            stepSpring(shift, shiftV, 0, slots.pos[card], dt, SHIFT_SPRING)
+            const shape = fitShape(ringShape(values), desktop)
+            motion.ringPhase += IDLE.turn * shape.speed * dt
+            motion.twistPhase += IDLE.twist * shape.spin * dt
+            poser.compute({ shape, motion, frame, open, emph: ones, shift: shift[0] }, dt)
+            const q = poser.poses[card].q
+            if (prev) step = Math.max(step, quatAngle(q, prev))
+            prev = [q[0], q[1], q[2], q[3]]
+          }
+          worst = Math.max(worst, quatAngle(poser.poses[card].q, expandPose(poser.bases[card], 1, ARRAY_EXPAND).q))
+          // and on the way it never turns faster than an open card turns over
+          expect(step).toBeLessThanOrEqual(0.1 + 1e-9)
+        }
+      }
+    }
+    expect(worst).toBeLessThan(0.01)
+  })
+
+  it('turns every card calmly from the hero’s ring into the units array and back, at the scroll’s own pace', () => {
+    const THIRTY_DEGREES = Math.PI / 6
+    for (const vp of [desktop, { width: 1920, height: 1080 }, { width: 1280, height: 720 }, laptop, { width: 900, height: 900 }, phone]) {
+      const page = homeAt(HOME, vp)
+      const { most, extra } = walkTurns(page, 0, holdsFrom(page[0], vp), vp)
+      const at = `hero to the units at ${vp.width}x${vp.height}`
+      // no card turns more than 30 degrees in 100 px of scroll (on a 900 px tall screen; the same share of the screen on others)
+      expect(most, at).toBeLessThanOrEqual(THIRTY_DEGREES)
+      // nor further than it has to: no swing out and back
+      expect(extra, at).toBeLessThan(0.1)
+    }
+    // the units section's setting takes a longer scroll for it
+    expect(UNITS_SECTION.span).toBeGreaterThan(TRANSITION_SPAN)
+  })
+
   it('takes the short way again at the ends: a card at rest in the array is exactly there', () => {
     const poser = new CardPoser(slots)
     const open = new Float64Array(n)
@@ -1040,16 +1175,18 @@ describe('the browse ring', () => {
     return { shown: samples ? shown / samples : 0, samples }
   }
 
-  it('shows every cover all the time, facing the viewer: none edge on, none faded, none mostly hidden, at every turn of the ring', () => {
+  it('shows every cover all the time, turned part way to the viewer: none edge on, none faded, none mostly hidden, at every turn of the ring', () => {
     expect(STAGE_PRESETS.browse.facing).toBe(1)
     for (const [name, preset] of Object.entries(STAGE_PRESETS)) if (name !== 'browse') expect(preset.facing ?? 0, name).toBe(0)
+    // no card turned more than about 50 degrees from the camera: a cover, never a sliver
+    const MOST = (50 * Math.PI) / 180
     for (const vp of SCREENS) {
       const shape = fitShape(ringShape(configVector(STAGE_PRESETS.browse)), vp)
       const m = focusMargins(vp)
       const poser = new CardPoser(slots)
       for (let r = 0; r < 24; r++) {
         const motion: RingMotion = { ringPhase: (r / 24) * 2 * Math.PI, twistPhase: r / 24, yaw: 0, pitchOffset: 0 }
-        poser.compute({ shape, motion, frame: arrayFrame(vp), open: closed, emph: ones, shift: 0 }, 1 / 60)
+        poser.compute({ shape, motion, frame: arrayFrame(vp), open: closed, emph: ones, shift: 0, vp }, 1 / 60)
         const quads = poser.poses.map((p) => {
           const q = new Float64Array(8)
           return cardQuad(p, vp, q) ? q : null
@@ -1057,8 +1194,12 @@ describe('the browse ring', () => {
         const nearFirst = [...poser.poses.keys()].sort((a, b) => poser.poses[b].p[2] - poser.poses[a].p[2])
         for (let i = 0; i < n; i++) {
           const at = `${vp.width}x${vp.height}, card ${i}, ring at ${r}/24`
+          const pose = poser.poses[i]
           expect(poser.alpha[i], at).toBe(1)
-          expect(faceOn(poser.poses[i]), at).toBeGreaterThan(0.9)
+          expect(Math.acos(Math.min(1, faceOn(pose))), at).toBeLessThanOrEqual(MOST)
+          // the face it shows the camera is its cover's (+z), never its back
+          const normal = poseNormal(pose)
+          expect(normal[0] * -pose.p[0] + normal[1] * -pose.p[1] + normal[2] * (CAMERA.z - pose.p[2]), at).toBeGreaterThan(0)
           const q = quads[i]
           expect(q, at).not.toBeNull()
           const box = quadBounds(q as Float64Array)
@@ -1078,7 +1219,7 @@ describe('the browse ring', () => {
         }
       }
     }
-    // without facing the viewer, the same ring has cards seen exactly edge on
+    // without turning to the viewer, the same ring has cards seen exactly edge on
     const flatShape = fitShape(ringShape(configVector({ ...STAGE_PRESETS.browse, facing: 0, face: 1 })), desktop)
     let steepest = 1
     for (let r = 0; r < 48; r++) {
@@ -1086,7 +1227,8 @@ describe('the browse ring', () => {
       for (let i = 0; i < n; i++) steepest = Math.min(steepest, faceOn(ringCardPose(slots.pos[i], slots.ringLength, flatShape, motion)))
     }
     expect(steepest).toBeLessThan(0.05)
-    // facing the viewer is continuous all the way round: the ring still turns smoothly
+    // its turn is continuous all the way round: the ring turns smoothly, also where the face the
+    // camera sees changes, at the ring's sides
     const shape = fitShape(ringShape(configVector(STAGE_PRESETS.browse)), desktop)
     let prev = ringCardPose(0, slots.ringLength, shape, still).q
     for (let k = 1; k <= 2000; k++) {
@@ -1094,6 +1236,149 @@ describe('the browse ring', () => {
       expect(quatAngle(q, prev)).toBeLessThan(0.02)
       prev = q
     }
+    // none of the ring's own turn at its sides, the most a little before them
+    expect(browseTurn(Math.PI / 2, 1)).toBeCloseTo(0, 12)
+    expect(browseTurn(-Math.PI / 2, 1)).toBeCloseTo(0, 12)
+    expect(browseTurn(0, 1)).toBe(0)
+    let most = 0
+    for (let d = 0; d <= Math.PI / 2; d += 0.001) most = Math.max(most, browseTurn(d, 1))
+    expect(most).toBeCloseTo(BROWSE_TURN_MOST, 5)
+  })
+
+  it('is a deep ring in perspective, seen a little from above: front covers big, back ones about half that, turned with the ring', () => {
+    const vp = desktop
+    const shape = fitShape(ringShape(configVector(STAGE_PRESETS.browse)), vp)
+    const m = focusMargins(vp)
+    const q = new Float64Array(8)
+    let widest = 0
+    let narrowest = Infinity
+    let turned = 0
+    let top = Infinity
+    let bottom = -Infinity
+    for (let r = 0; r < 48; r++) {
+      const motion: RingMotion = { ringPhase: (r / 48) * 2 * Math.PI, twistPhase: 0, yaw: 0, pitchOffset: 0 }
+      let near = { z: -Infinity, y: 0 }
+      let far = { z: Infinity, y: 0 }
+      for (let i = 0; i < n; i++) {
+        const pose = ringCardPose(slots.pos[i], slots.ringLength, shape, motion)
+        if (!cardQuad(pose, vp, q)) continue
+        const box = quadBounds(q)
+        widest = Math.max(widest, box.width)
+        narrowest = Math.min(narrowest, box.width)
+        top = Math.min(top, box.top)
+        bottom = Math.max(bottom, box.top + box.height)
+        turned = Math.max(turned, Math.acos(Math.min(1, faceOn(pose))))
+        const y = projectPoint(pose.p, vp).y
+        if (pose.p[2] > near.z) near = { z: pose.p[2], y }
+        if (pose.p[2] < far.z) far = { z: pose.p[2], y }
+      }
+      // seen from above: the back of the ring higher on screen than its front
+      expect(far.y).toBeLessThan(near.y - 200)
+    }
+    // the nearest covers 220 to 320 px wide at 1440, the furthest about half that
+    expect(widest).toBeGreaterThanOrEqual(220)
+    expect(widest).toBeLessThanOrEqual(320)
+    expect(widest / narrowest).toBeGreaterThan(1.8)
+    // turned with the ring, so they keep their perspective (not all flat to the screen)
+    expect(turned).toBeGreaterThan((35 * Math.PI) / 180)
+    // and the ring fills most of the section's height
+    expect(bottom - top).toBeGreaterThan(0.75 * (vp.height - m.top - m.bottom))
+  })
+
+  it('opens a card towards the camera, about twice its size and a third of the screen wide, a little turned, its neighbours easing apart', () => {
+    const vp = desktop
+    const shape = fitShape(ringShape(configVector(STAGE_PRESETS.browse)), vp)
+    const m = focusMargins(vp)
+    const zone = { left: m.side, top: m.top + 8, width: vp.width - 2 * m.side, height: vp.height - m.top - m.bottom - 16 }
+    const frame = arrayFrame(vp)
+    const q = new Float64Array(8)
+    const centre = (pose: Pose) => projectPoint(pose.p, vp)
+    for (const card of [0, 3, 7, 10, 12]) {
+      for (let r = 0; r < 8; r++) {
+        const at = `card ${card}, ring at ${r}/8`
+        const motion: RingMotion = { ringPhase: (r / 8) * 2 * Math.PI, twistPhase: 0, yaw: 0, pitchOffset: 0 }
+        const poser = new CardPoser(slots)
+        poser.compute({ shape, motion, frame, open: closed, emph: ones, shift: 0, vp }, 1 / 60)
+        cardQuad(poser.poses[card], vp, q)
+        const rest = quadBounds(q)
+        const restAt = centre(poser.poses[card])
+        const before = [card - 1, card + 1].filter((j) => j >= 0 && j < n).map((j) => centre(poser.poses[j]))
+        // opened on the card's spring, every frame continuous
+        const open = new Float64Array(n)
+        let x = 0
+        let v = 0
+        let prev: number[] | null = null
+        for (let f = 0; f < 120; f++) {
+          ;[x, v] = springStep(x, v, 1, 1 / 60, CARD_SPRING)
+          open[card] = x
+          poser.compute({ shape, motion, frame, open, emph: ones, shift: 0, keep: { vp, zone }, vp }, 1 / 60)
+          const qq = poser.poses[card].q
+          if (prev) expect(quatAngle(qq, prev), at).toBeLessThanOrEqual(0.1 + 1e-9)
+          prev = [qq[0], qq[1], qq[2], qq[3]]
+        }
+        const pose = poser.poses[card]
+        cardQuad(pose, vp, q)
+        const grown = quadBounds(q)
+        expect(grown.width, at).toBeGreaterThanOrEqual(Math.min(1.8 * rest.width, zone.width))
+        expect(grown.width, at).toBeGreaterThanOrEqual(0.3 * vp.width)
+        expect(rectInside(grown, zone, 0.5), at).toBe(true)
+        // nearer the camera than where it rests
+        expect(pose.p[2], at).toBeGreaterThan(poser.bases[card].p[2])
+        // turned most of the way to the viewer, with a little of its angle left (not flat)
+        const angle = Math.acos(Math.min(1, faceOn(pose)))
+        expect(angle, at).toBeGreaterThan((4 * Math.PI) / 180)
+        expect(angle, at).toBeLessThan((25 * Math.PI) / 180)
+        // its neighbours have moved away from where it rested
+        const after = [card - 1, card + 1].filter((j) => j >= 0 && j < n).map((j) => centre(poser.poses[j]))
+        after.forEach((p, k) => {
+          const d0 = Math.hypot(before[k].x - restAt.x, before[k].y - restAt.y)
+          expect(Math.hypot(p.x - restAt.x, p.y - restAt.y), at).toBeGreaterThan(d0 + 20)
+        })
+      }
+    }
+    // the open pose grows a card about twice its size at least
+    expect(BROWSE_EXPAND.grow / (1 - BROWSE_EXPAND.pull)).toBeGreaterThan(1.8)
+    expect(BROWSE_EXPAND.grow / (1 - BROWSE_EXPAND.pull)).toBeLessThan(2.2)
+  })
+
+  it('moves from one open card to another, and closes it, without a jump: every card eases there', () => {
+    const vp = desktop
+    const shape = fitShape(ringShape(configVector(STAGE_PRESETS.browse)), vp)
+    const m = focusMargins(vp)
+    const zone = { left: m.side, top: m.top + 8, width: vp.width - 2 * m.side, height: vp.height - m.top - m.bottom - 16 }
+    const frame = arrayFrame(vp)
+    let most = 0
+    let turn = 0
+    for (const [a, b] of [
+      [12, 7],
+      [11, 3],
+      [0, 13],
+    ]) {
+      for (let r = 0; r < 8; r++) {
+        const motion: RingMotion = { ringPhase: (r / 8) * 2 * Math.PI, twistPhase: 0, yaw: 0, pitchOffset: 0 }
+        const poser = new CardPoser(slots)
+        const open = new Float64Array(n)
+        const velocity = new Float64Array(n)
+        let prev: { x: number; y: number; q: number[] }[] | null = null
+        // a opens, then b opens as a closes, then b closes: on the card spring, 60 frames a second
+        for (let f = 0; f < 240; f++) {
+          const want = f < 80 ? a : f < 160 ? b : -1
+          for (let i = 0; i < n; i++) stepSpring(open, velocity, i, i === want ? 1 : 0, 1 / 60, CARD_SPRING)
+          poser.compute({ shape, motion, frame, open, emph: ones, shift: 0, keep: { vp, zone }, vp }, 1 / 60)
+          const now = poser.poses.map((p) => ({ ...projectPoint(p.p, vp), q: [p.q[0], p.q[1], p.q[2], p.q[3]] }))
+          if (prev) {
+            for (let i = 0; i < n; i++) {
+              most = Math.max(most, Math.hypot(now[i].x - prev[i].x, now[i].y - prev[i].y))
+              turn = Math.max(turn, quatAngle(now[i].q, prev[i].q))
+            }
+          }
+          prev = now
+        }
+      }
+    }
+    // (the old keep let the closing card jump back to where it would be outside the section, 60 px and more)
+    expect(most).toBeLessThan(30)
+    expect(turn).toBeLessThanOrEqual(0.1 + 1e-9)
   })
 
   it('draws its covers big enough to tap on a phone, the ring running past the screen’s sides there instead', () => {
@@ -1111,76 +1396,53 @@ describe('the browse ring', () => {
       }
       expect(narrowest, `${vp.width}x${vp.height}`).toBeGreaterThanOrEqual(BROWSE_MIN_CARD_PX - 4)
     }
-    // the phone's covers are bigger than a wide screen's, for their ring
-    expect(fitShape(ringShape(configVector(STAGE_PRESETS.browse)), phone).cardSize).toBe(BROWSE_FACE.phoneCard)
-    expect(fitShape(ringShape(configVector(STAGE_PRESETS.browse)), desktop).cardSize).toBe(BROWSE_FACE.card)
-    // a wide screen keeps the ring as the preset draws it
-    expect(fitShape(ringShape(configVector(STAGE_PRESETS.browse)), desktop).scale).toBeCloseTo(STAGE_PRESETS.browse.scale, 9)
+    // the phone's covers are bigger than a wide screen's, for their ring, and turned less
+    const onPhone: RingShape = fitShape(ringShape(configVector(STAGE_PRESETS.browse)), phone)
+    const onDesktop: RingShape = fitShape(ringShape(configVector(STAGE_PRESETS.browse)), desktop)
+    expect(onPhone.cardSize).toBe(BROWSE_FACE.phoneCard)
+    expect(onDesktop.cardSize).toBe(BROWSE_FACE.card)
+    expect(onPhone.keep).toBe(BROWSE_FACE.phoneKeep)
+    expect(onDesktop.keep).toBe(BROWSE_FACE.keep)
+    // a wide screen draws the ring about as big as the preset, as big as fits inside its gutters
+    expect(onDesktop.scale).toBeGreaterThan(0.95 * STAGE_PRESETS.browse.scale)
+    expect(onDesktop.scale).toBeLessThanOrEqual(STAGE_PRESETS.browse.scale)
   })
 
-  it('turns its cards to the viewer at the scroll’s own pace: the smoothstep of the blend undone', () => {
-    for (let x = 0; x <= 1; x += 0.01) expect(facingTurn(smoothstep(x))).toBeCloseTo(x, 9)
+  it('turns its cards at the scroll’s own pace: the smoothstep of the blend undone, starting and stopping gently', () => {
+    const top = 1 / (1 - TURN_EASE)
+    let prev = 0
+    for (let k = 1; k <= 1000; k++) {
+      const x = k / 1000
+      const turn = facingTurn(smoothstep(x))
+      // never faster than the even pace by more than the gentle ends allow
+      expect((turn - prev) * 1000).toBeLessThanOrEqual(top + 1e-6)
+      // the even pace between the gentle ends
+      if (x > TURN_EASE && x < 1 - TURN_EASE) expect(turn).toBeCloseTo(top * (x - TURN_EASE / 2), 9)
+      prev = turn
+    }
     expect(facingTurn(0)).toBe(0)
     expect(facingTurn(1)).toBe(1)
+    expect(facingTurn(0.5)).toBeCloseTo(0.5, 9)
+    // and finite against the blend itself at its very ends
+    expect(facingTurn(0.001) / 0.001).toBeLessThan(3)
+    expect((1 - facingTurn(0.999)) / 0.001).toBeLessThan(3)
   })
 
-  /**
-   * Walks the home page from where the browse section holds the ring to where the next section does
-   * and back, one pixel at a time, the pure blend (no springs): for every card, the most it turns in
-   * any 100 px of scroll (at 900 px tall; the same share of a shorter screen), and how much further it
-   * turns than the turn from where it starts to where it ends (a swing out and back).
-   */
-  function walk(page: HomeSection[], next: string, vp: Viewport): { most: number; extra: number } {
-    const browse = page.find((s) => s.name === 'browse') as HomeSection
-    const after = page.find((s) => s.name === next) as HomeSection
-    const scaled = page.map((s) => ({ ...s, top: (s.top * vp.height) / 900, height: (s.height * vp.height) / 900 }))
-    const b = scaled[page.indexOf(browse)]
-    const a = scaled[page.indexOf(after)]
-    const holdBrowse = Math.ceil(b.top - ((browse.from ?? 1) - TRANSITION_SPAN) * vp.height)
-    const holdNext = Math.ceil(a.top - ((after.from ?? 1) - (after.span ?? TRANSITION_SPAN)) * vp.height)
-    const window = Math.round((100 * vp.height) / 900)
-    const frame = arrayFrame(vp)
-    let most = 0
-    let extra = 0
-    for (let r = 0; r < 12; r++) {
-      for (let tp = 0; tp < 4; tp++) {
-        for (const dir of [1, -1]) {
-          const poser = new CardPoser(slots)
-          const motion: RingMotion = { ringPhase: (r / 12) * 2 * Math.PI, twistPhase: tp / 4, yaw: 0, pitchOffset: 0 }
-          const turns: number[][] = Array.from({ length: n }, () => [])
-          const first: Quat[] = []
-          const last: Quat[] = []
-          for (let k = 0; k <= holdNext - holdBrowse; k++) {
-            const y = dir > 0 ? holdBrowse + k : holdNext - k
-            const blend = blendConfigs(homeTriggers(y, scaled), vp.height, STAGE_PRESETS.hero)
-            if (!blend) throw new Error('no blend')
-            const ends = facingEnds(blend.rest, blend.vector)
-            const rest = ends.rest ? fitShape({ ...ends.rest }, vp) : null
-            const faced = ends.faced ? fitShape({ ...ends.faced }, vp) : null
-            poser.compute({ shape: fitShape(ringShape(blend.vector), vp), motion, frame, open: closed, emph: ones, shift: 0, rest, faced }, 1 / 60)
-            for (let i = 0; i < n; i++) {
-              const q = poser.poses[i].q
-              if (k === 0) first[i] = [q[0], q[1], q[2], q[3]]
-              else turns[i].push(quatAngle(q, last[i]))
-              last[i] = [q[0], q[1], q[2], q[3]]
-            }
-          }
-          for (let i = 0; i < n; i++) {
-            let sum = 0
-            let path = 0
-            for (let k = 0; k < turns[i].length; k++) {
-              sum += turns[i][k]
-              path += turns[i][k]
-              if (k >= window) sum -= turns[i][k - window]
-              most = Math.max(most, sum)
-            }
-            extra = Math.max(extra, path - quatAngle(first[i], last[i]))
-          }
-        }
+  it('turns every card calmly from the units array into the browse section and back, at the scroll’s own pace', () => {
+    const THIRTY_DEGREES = Math.PI / 6
+    for (const vp of [desktop, { width: 1920, height: 1080 }, { width: 1280, height: 720 }, laptop, { width: 900, height: 900 }, phone]) {
+      const laid = homeAt(HOME, vp)
+      const browse = laid.find((x) => x.name === 'browse') as HomeSection
+      // the array keeps its place while the cards morph (the engine holds its slide): centred on the
+      // last lesson's card (the reading line's last row) or on the first unit
+      for (const centre of [n - 1, undefined]) {
+        const { most, extra } = walkTurns(laid, Math.floor(browse.top - (browse.from ?? 1) * vp.height), holdsFrom(browse, vp), vp, centre)
+        const at = `units to browse at ${vp.width}x${vp.height}, centred on ${centre ?? 'the first unit'}`
+        expect(most, at).toBeLessThanOrEqual(THIRTY_DEGREES)
+        expect(extra, at).toBeLessThan(0.1)
       }
     }
-    return { most, extra }
-  }
+  })
 
   it('turns every card calmly between the browse section and the setting after it, the short way, both ways', () => {
     const THIRTY_DEGREES = Math.PI / 6
@@ -1189,7 +1451,10 @@ describe('the browse ring', () => {
       [RETURNING, 'keep going'],
     ] as const) {
       for (const vp of [desktop, { width: 1920, height: 1080 }, { width: 1280, height: 720 }, { width: 900, height: 900 }, phone]) {
-        const { most, extra } = walk(page, next, vp)
+        const laid = homeAt(page, vp)
+        const browse = laid.find((x) => x.name === 'browse') as HomeSection
+        const after = laid.find((x) => x.name === next) as HomeSection
+        const { most, extra } = walkTurns(laid, holdsFrom(browse, vp), holdsFrom(after, vp), vp)
         const at = `browse to ${next} at ${vp.width}x${vp.height}`
         // no card turns more than 30 degrees in 100 px of scroll (on a 900 px tall screen; the same share of the screen on others)
         expect(most, at).toBeLessThanOrEqual(THIRTY_DEGREES)

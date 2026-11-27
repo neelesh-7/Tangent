@@ -50,6 +50,7 @@ import { FRAGMENT_SHADER, SHADE, VERTEX_SHADER } from './shaders'
 import {
   arrayFrame,
   blendConfigs,
+  BROWSE_FACE,
   BROWSE_MIN,
   browseZone,
   CAMERA,
@@ -332,10 +333,16 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   const ringPose = newPose()
   /** where an open card in the browse section must stay (keepInside) */
   const keepZone: Rect = { left: 0, top: 0, width: 0, height: 0 }
-  const keep = { card: -1, vp: { width: 1, height: 1 } as Viewport, zone: keepZone }
+  const keep = { vp: { width: 1, height: 1 } as Viewport, zone: keepZone }
+  /** whether cards opened in the browse section are kept inside it: while one is open there, and until every card has closed */
+  let keeping = false
 
   // ---- the setting, sprung ----
   const F = CONFIG_FIELDS.length
+  const BROWSE_K = CONFIG_FIELDS.indexOf('browse')
+  const LAYOUT_K = CONFIG_FIELDS.indexOf('layout')
+  /** whether the array's slide has a target yet (it keeps it while the cards morph to or from the array) */
+  let shiftSet = false
   const values = new Float64Array(F)
   const velocities = new Float64Array(F)
   const target = new Float64Array(F)
@@ -359,6 +366,12 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   const motion: RingMotion = { ringPhase: STILL.ringPhase, twistPhase: STILL.twistPhase, yaw: 0, pitchOffset: 0 }
   let speedMul = 1
   let browseEl: HTMLElement | null = null
+  /**
+   * the browse section's share of the blend where the page is scrolled now (not sprung): cards open
+   * by the scroll position, so a tap works as soon as the section holds the ring, and nothing opens
+   * once the page has scrolled on to text
+   */
+  let browseNow = 0
   let zone: Rect | null = null
   let frameA: ArrayFrame = arrayFrame({ width: 1, height: 1 })
 
@@ -617,7 +630,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   /** May this card open here: in the browse section, and showing there where it rests (it is kept inside it as it grows). */
   function mayOpen(card: number): boolean {
     if (card < 0 || !restOk[card]) return false
-    return hoverAllowed(shape.browse, zone, quadBounds(restQuads, scratchBox, card * 8))
+    return hoverAllowed(browseNow, zone, quadBounds(restQuads, scratchBox, card * 8))
   }
 
   function insideOpen(card: number, x: number, y: number): boolean {
@@ -642,7 +655,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   /** Hover in the browse section (stageMath stepHover). True while it waits for something. */
   function updatePointer(now: number): boolean {
     if (!visible || !atlasReady) return false
-    const allowed = shape.browse >= BROWSE_MIN && zone !== null
+    const allowed = browseNow >= BROWSE_MIN && zone !== null
     if (pointer.stale && pointer.inside && pointer.type === 'mouse') {
       pointer.stale = false
       const el = document.elementFromPoint(pointer.x, pointer.y)
@@ -689,7 +702,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   /** A pointer cursor exactly where a click opens a lesson (in the browse section only). */
   function updateCursor() {
     const mouse = pointer.inside && pointer.type === 'mouse' && pointer.eligible
-    const on = mouse && browseEl !== null && zone !== null && shape.browse >= BROWSE_MIN && cardToOpen(pointer.x, pointer.y) >= 0
+    const on = mouse && browseEl !== null && zone !== null && browseNow >= BROWSE_MIN && cardToOpen(pointer.x, pointer.y) >= 0
     const el = on ? browseEl : null
     if (el === cursorEl) return
     if (cursorEl) cursorEl.style.cursor = ''
@@ -702,29 +715,44 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   const v3 = new Vector3()
   const q4 = new Quaternion()
   const s3 = new Vector3()
-  const poseInput = { shape, motion, frame: frameA, open, emph, shift: 0, rest: null as RingShape | null, faced: null as RingShape | null, keep: null as typeof keep | null }
+  const poseInput = { shape, motion, frame: frameA, open, emph, shift: 0, rest: null as RingShape | null, faced: null as RingShape | null, keep: null as typeof keep | null, vp }
+  /** the nearest and furthest resting card this frame (distance from the camera), for the browse ring's depth shading */
+  let restNear = 0
+  let restFar = 1
 
   function computePoses(dt: number) {
     poseInput.frame = frameA
     poseInput.shift = sc[1]
-    // a card opened in the browse section grows only as far as the section's part of the screen allows, moved in from an edge
+    poseInput.vp = vp
+    // a card opened in the browse section grows only as far as the section's part of the screen
+    // allows, moved in from an edge; so does a card closing there (as another opens, or after it),
+    // in the last part known, so it never jumps back
     if (presented >= 0 && zone) {
-      keep.card = presented
       keep.vp = vp
       keepZone.left = margins.side
       keepZone.width = Math.max(1, vp.width - 2 * margins.side)
       keepZone.top = zone.top + KEEP_IN_PAD
       keepZone.height = Math.max(1, zone.height - 2 * KEEP_IN_PAD)
-      poseInput.keep = keep
-    } else poseInput.keep = null
+      keeping = true
+    } else if (keeping) {
+      let anyOpen = false
+      for (let i = 0; i < N; i++) if (open[i] > 0.001) anyOpen = true
+      keeping = anyOpen
+    }
+    poseInput.keep = keeping ? keep : null
     poser.compute(poseInput, reduced ? Infinity : dt)
     let dMin = Infinity
     let dMax = -Infinity
+    restNear = Infinity
+    restFar = -Infinity
     for (let i = 0; i < N; i++) {
       const p = poses[i]
       const depth = CAMERA.z - p.p[2]
       if (depth < dMin) dMin = depth
       if (depth > dMax) dMax = depth
+      const restDepth = CAMERA.z - poser.bases[i].p[2]
+      if (restDepth < restNear) restNear = restDepth
+      if (restDepth > restFar) restFar = restDepth
       sortKey[i] = open[i] > 0.001 ? 1e6 + open[i] : -depth
       quadOk[i] = cardQuad(p, vp, quads, i * 8) ? 1 : 0
       const rest = poser.bases[i]
@@ -743,6 +771,8 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     // on a phone the page's text covers most of the screen and the cards are drawn large: the whole
     // ring is a step darker there (not the browse section, where no text is)
     const phone = frameA.narrow ? mix(SHADE.phone, 1, shape.browse) : 1
+    // the browse section's ring: the further a card, the dimmer (BROWSE_FACE.shade at the back), for depth
+    const depthSpan = Math.max(1e-3, restFar - restNear)
     let spot = 0
     for (let i = 0; i < N; i++) {
       lit[i] = open[i] * litAllowed
@@ -762,7 +792,9 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
       cardData[k * 4 + 3] = 1
       shadeData[k * 2] = Math.min(1, open[i] * 3)
       // on a phone the band behind the text is darker still, all but its active card (stageContrast.test.ts checks both)
-      shadeData[k * 2 + 1] = mix(SHADE.recede, 1, Math.min(1, emph[i])) * mix(1, SHADE.band, poser.morph[i] * band * (1 - open[i])) * phone
+      const far = (CAMERA.z - poser.bases[i].p[2] - restNear) / depthSpan
+      const depthShade = mix(1, BROWSE_FACE.shade, Math.min(1, Math.max(0, far)) * shape.browse * (1 - poser.morph[i]))
+      shadeData[k * 2 + 1] = mix(SHADE.recede, 1, Math.min(1, emph[i])) * mix(1, SHADE.band, poser.morph[i] * band * (1 - open[i])) * phone * depthShade
     }
     uniforms.uSpot.value = spot
     mesh.instanceMatrix.needsUpdate = true
@@ -1121,9 +1153,12 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     poseInput.rest = ends.rest
     poseInput.faced = ends.faced
 
-    // where cards may open: the browse section's part of the screen
-    zone = shape.browse > 0.01 && browseEl?.isConnected ? browseZone(rectOf(browseEl, browseBox), vp, margins, zoneBox) : null
-    if (presented >= 0 && presentedMode === 'touch' && (shape.browse < BROWSE_MIN || !zone)) release(false)
+    // where cards may open: the browse section's part of the screen, by the scroll position (the
+    // sprung setting lags it: a tap just after the section has scrolled in works, and nothing
+    // opens once the page has scrolled on)
+    browseNow = Math.min(1, Math.max(0, target[BROWSE_K]))
+    zone = browseNow > 0.01 && browseEl?.isConnected ? browseZone(rectOf(browseEl, browseBox), vp, margins, zoneBox) : null
+    if (presented >= 0 && presentedMode === 'touch' && (browseNow < BROWSE_MIN || !zone)) release(false)
 
     if (updatePointer(now)) busy = true
 
@@ -1138,10 +1173,16 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
       } else if (!stepSpring(open, openV, i, want, dt, CARD_SPRING)) busy = true
     }
     // the array slides the row's card to the middle; with none, the unit brought out, else the
-    // first unit a little below the middle (so its label shows above it)
-    const unitMid =
-      dominantUnit && dominantUnit.length > 0 ? (slots.pos[dominantUnit[0]] + slots.pos[dominantUnit[dominantUnit.length - 1]]) / 2 : (slots.groups[0]?.mid ?? 0) - 1
-    scT[1] = external >= 0 ? slots.pos[external] : unitMid
+    // first unit a little below the middle (so its label shows above it). Only while the scroll's
+    // blend holds the array: while the cards morph between it and a ring its place stays put, so a
+    // slide does not throw their turn about (the list's reading line runs off its last row just as
+    // the browse section blends in)
+    if (target[LAYOUT_K] >= 1 - 1e-6 || !shiftSet) {
+      const unitMid =
+        dominantUnit && dominantUnit.length > 0 ? (slots.pos[dominantUnit[0]] + slots.pos[dominantUnit[dominantUnit.length - 1]]) / 2 : (slots.groups[0]?.mid ?? 0) - 1
+      scT[1] = external >= 0 ? slots.pos[external] : unitMid
+      shiftSet = true
+    }
     if (reduced) {
       sc[1] = scT[1]
       scV[1] = 0

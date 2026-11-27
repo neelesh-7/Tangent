@@ -43,8 +43,9 @@ export interface StageConfig {
   /** 0 (the default): every card in a plane through the ring's axis, like a rolodex; 1: facing outwards, like a carousel */
   face?: number
   /**
-   * how far every card turns to face the viewer, upright and fanned out a little from the ring's
-   * middle, 0 (the default) to 1 (the browse section: no card is ever seen edge on there)
+   * how far every card turns to its pose on the browse section's ring: upright, part way between
+   * the ring's own turn and the viewer, 0 (the default) to 1 (the browse section: no card is ever
+   * seen edge on there)
    */
   facing?: number
   /** the unit names show beside their groups of cards */

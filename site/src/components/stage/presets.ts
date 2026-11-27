@@ -10,6 +10,14 @@ import type { StageConfig } from './types'
 export const AFTER_BROWSE: StageSectionOptions = { span: 0.85 }
 
 /**
+ * How the units section's setting (the array) blends in: over 85% of the screen's height instead of
+ * 65%. Every card turns from its place on the ring to its place in the array at the scroll's own
+ * pace, and a card twisted upside down on the hero's ring turns by half a turn: spread over the
+ * longer scroll, no card turns more than about 30 degrees per 100 px (stageMath.test.ts).
+ */
+export const UNITS_SECTION: StageSectionOptions = { span: 0.85 }
+
+/**
  * How the browse section's own setting blends in: once its top is 60% down the screen, not at the
  * bottom. By then the last lesson row of the units list above it has passed the reading line, so
  * every row, the last one included, opens its card in the array before the ring leaves it.
@@ -23,10 +31,12 @@ export const BROWSE_SECTION: StageSectionOptions = { from: 0.6 }
  * - array: the units list (home page and Units page): the covers as a long tilted array down the
  *   right half, grouped and named by unit; the lesson row in view opens its card.
  * - browse: the home page's empty section after the units, where the ring is the subject: every
- *   cover on a slowly turning ring seen from above, grouped and named by unit, each card facing the
- *   viewer, upright and fanned out a little (`facing`), so all of them read as covers all the time
- *   and none is ever edge on; it opens a card on hover or tap. Its twist, tilt and face only shape
- *   the way in and out of it (close to its neighbours', so cards turn little on the way).
+ *   cover on a deep, slowly turning ring seen a little from above, in perspective (the nearest
+ *   covers about twice the size of the furthest), grouped and named by unit, each card upright and
+ *   turned part way between the ring's own turn and the viewer (`facing`, browseFacing), so all of
+ *   them read as covers all the time and none is ever edge on; it opens a card on hover or tap. It
+ *   is fitted to the screen (fitShape). Its twist, tilt and face only shape the way in and out of it
+ *   (close to its neighbours', so cards turn little on the way).
  * - units: a bigger, leaning, livelier ring (the Units page's default, a unit page's lower half).
  * - unit: a unit's page (set its `set` to the unit: its group comes forward, the others recede).
  * - mono: greyscale, for "Tests and exam" and "How Tangent works".
@@ -51,20 +61,22 @@ export const STAGE_PRESETS: Record<'hero' | 'array' | 'browse' | 'units' | 'unit
   array: {
     set: 'all',
     layout: 'array',
-    scale: 2.3,
-    position: { x: 1.1, y: 0 },
-    rotation: { x: -0.3, y: 0.4 },
-    speed: 0.15,
-    spin: 0.15,
-    tilt: 0.3,
+    // (its ring is the hero's, so the ring does not change while the cards morph into the array
+    // from it: only the morph turns them)
+    scale: 2,
+    position: { x: 0.45, y: -0.12 },
+    rotation: { x: -0.16, y: 0.3 },
+    speed: 0.2,
+    spin: 0.2,
+    tilt: 0,
     dim: 0.5,
     labels: true,
   },
   browse: {
     set: 'all',
-    scale: 1.6,
-    position: { x: 0, y: 0.15 },
-    rotation: { x: -0.05, y: 0.5 },
+    scale: 2,
+    position: { x: 0, y: 0.3 },
+    rotation: { x: 0, y: 0.55 },
     speed: 0.2,
     spin: 0,
     tilt: 0.3,

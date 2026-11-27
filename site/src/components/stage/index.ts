@@ -17,5 +17,5 @@
  */
 export { StageProvider } from './StageProvider'
 export { useFocusLesson, useStagePage, useStageSection, useStageSectionHolds } from './hooks'
-export { AFTER_BROWSE, BROWSE_SECTION, STAGE_PRESETS } from './presets'
+export { AFTER_BROWSE, BROWSE_SECTION, STAGE_PRESETS, UNITS_SECTION } from './presets'
 export type { Rect, StageConfig, StageLayout, StageSet } from './types'
