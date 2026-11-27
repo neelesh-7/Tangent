@@ -241,7 +241,7 @@ Drive folder "3. Derivatives of Logarithmic Functions". The notes and the test c
 | 2 | The Natural Logarithm and Its Derivative [EXT: ln derivative] | 2 | Define ln x as the inverse of eˣ, prove d/dx ln x = 1/x implicitly, use stuff′/stuff, and simplify with log laws first. | NEEDS RECORDING |
 | 3 | Derivative of the Exponential Function (bˣ) | 3 | Derive d/dx bˣ = bˣ ln b by taking ln of both sides, then apply it to b^{g(x)} and to products. | NEEDS RECORDING |
 | 4 | Derivative of the Logarithmic Function (log_b x) [EXT] | 4 | Derive 1/(x ln b) three ways, differentiate log_b(g(x)), evaluate f′(a) exactly, and find tangents in standard form. | NEEDS RECORDING |
-| 5 | Exponential & Logarithmic Derivatives: Recap [EXT: implicit] | 5 | Compare routes with and without log laws, apply implicit differentiation with exponentials and logs, and practise the test's application types. | NEEDS RECORDING (two videos) |
+| 5 | Exponential & Logarithmic Derivatives: Recap [EXT: implicit] | 5 | Compare routes with and without log laws, apply implicit differentiation with exponentials and logs, and practice the test's application types. | NEEDS RECORDING (two videos) |
 
 **Skills**
 

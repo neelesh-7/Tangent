@@ -243,7 +243,7 @@ These are fixed for v1. Open questions for the owner are in §8.
    - Every assessment covers **ready lessons only** and says so.
    - Coming-soon lessons appear in navigation and search, dimmed and labelled "Coming soon". They never appear in tests.
 6. **Copy:**
-   - Canadian spelling: "practise" is the verb, "practice" the noun; "colour".
+   - Canadian spelling ("colour"), except "practice" for the noun and the verb alike (owner, Nov 26 2026: never spelled with an s).
    - No emojis in the UI. Icons come from `src/components/ui/Icon.tsx`.
    - The tone is neutral and task-focused ("Not quite", "One step left"), never "Wrong!".
 7. **Licensing:** never copy 3Blue1Brown or Jensen text, figures, PDFs or videos. Copy only structures and behaviours. All notes, solutions and videos come from our teacher.
@@ -491,10 +491,10 @@ Each path has exactly one owner. "Frozen" files are being changed by the in-flig
 
 **Results (timed):** the in-flight marks and Level 1–4 per category, plus:
 - **"Skills"**: one row per skill, e.g. "Power rule with roots: Familiar → Proficient" with an up, down or flat arrow icon (uses `levelChanges`).
-- **"Go over these"**: every missed skill with "[play] Watch 3:47" (from the problem's `video.t`) and **"Practise this skill"** (the 4-question skill practice).
+- **"Go over these"**: every missed skill with "[play] Watch 3:47" (from the problem's `video.t`) and **"Practice this skill"** (the 4-question skill practice).
 - Buttons:
   - "Retake with new questions"
-  - "Practise my mistakes (n)", linking to `/review?lessonId=` when there's a single lesson, else `/review`
+  - "Practice my mistakes (n)", linking to `/review?lessonId=` when there's a single lesson, else `/review`
   - the primary "Up next: …" from `nextStep`
 
 #### WP1.2 Exam practice (course-wide)
@@ -529,7 +529,7 @@ The full exam uses the Phase 0 parts P1–P4 at 25 / 25 / 30 / 20 marks, with ca
 
 **Results:**
 - marks by **part** ("Part 1 · Derivatives & Applications · 18/25"), by category, overall %, Ontario level and time used;
-- "Your weakest part: Part 2 — practise these 3 skills" with links;
+- "Your weakest part: Part 2 — practice these 3 skills" with links;
 - a per-question review with full worked solutions and [play] links.
 
 **Mastery:** the same ±1-per-skill rule as quizzes (WP4.2).
@@ -538,7 +538,7 @@ The full exam uses the Phase 0 parts P1–P4 at 25 / 25 / 30 / 20 marks, with ca
 
 **Format:**
 - 6 questions on **3 skills × 2**, interleaved so the same skill never comes twice in a row.
-- Both questions on a skill use different seeds: one at the skill's last practised difficulty, one a level higher (capped at 3).
+- Both questions on a skill use different seeds: one at the skill's last practiced difficulty, one a level higher (capped at 3).
 - Untimed, with immediate feedback. Scoring uses the first attempt.
 
 **Skill selection** (`buildMasteryChallenge`, in priority order, three distinct skills):
@@ -555,7 +555,7 @@ The full exam uses the Phase 0 parts P1–P4 at 25 / 25 / 30 / 20 marks, with ca
 
 | State | Copy |
 |---|---|
-| Card | Title "Mastery challenge". Body: "6 questions on 3 skills you've already practised. Get both right on a skill to move it up a level." Meta: "6 questions · about 8 min · untimed". Button "Start challenge" |
+| Card | Title "Mastery challenge". Body: "6 questions on 3 skills you've already practiced. Get both right on a skill to move it up a level." Meta: "6 questions · about 8 min · untimed". Button "Start challenge" |
 | Locked | "Unlocks when 3 skills are Familiar and 1 is Proficient. You have 2 Familiar and 0 Proficient." |
 | Done today | "Done today: 2 skills up, 1 the same." with a secondary button "Another challenge" |
 | Results | the same "Skills" before → after list as the unit test |
@@ -849,7 +849,7 @@ The bar hides while the video is fullscreen and while the on-screen keyboard is 
   |---|---|
   | 1 | Skill title + level ("Power rule with roots · Familiar") |
   | 2 | "Lesson 2.1 · The Power Rule" |
-  | Buttons | "Practise this skill (4 questions)" and "Watch the lesson" |
+  | Buttons | "Practice this skill (4 questions)" and "Watch the lesson" |
 
 - **Tapping a bolt or star** shows "Lesson quiz · 9 questions · 20 min" or "Unit 2 test · 13 questions · 30 min" with a "Start" button.
 - **Up next:** the unit that contains `nextStep` gets a pale brand background and the label "Up next for you". The next skill's square gets a focus ring.
@@ -881,7 +881,7 @@ The bar hides while the video is fullscreen and while the on-screen keyboard is 
 - **Practice** column, as tiles:
   - "Practice · 11 questions · ~20 min · Best 82%"
   - "Quiz · timed · 20 min · Best Level 3"
-- Exactly one tile on the page, the `nextStep` item, gets a top brand border, the label "Up next for you" and a **filled** button. All other tiles use **outline** buttons: "Practise" or "Take quiz".
+- Exactly one tile on the page, the `nextStep` item, gets a top brand border, the label "Up next for you" and a **filled** button. All other tiles use **outline** buttons: "Practice" or "Take quiz".
 - On phones, Learn stacks above Practice.
 
 **Unit test card:** WP1.1 copy, from `unitTestBlueprint`.
@@ -1227,7 +1227,7 @@ Members inactive for 13 months are auto-deleted.
 ### 5.1 End-to-end walk-throughs
 
 1. A new visitor on home sees no streak, no zeros and no prompts.
-2. They watch 2.1, then practise, then hit "Up next: Quiz".
+2. They watch 2.1, then practice, then hit "Up next: Quiz".
 3. They finish the Unit 2 lessons, then "Up next: Unit 2 test" → results show skills levelling up.
 4. They take the mini exam with only Part 1 ready → the partial note shows → results by part.
 5. They unlock and take a mastery challenge → levels change, capped at Proficient.

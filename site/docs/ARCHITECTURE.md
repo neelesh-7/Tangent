@@ -7,7 +7,7 @@ itself shows no course codes and no city names (see the site map below).
 
 ## Product principles
 
-1. **No sign-up wall.** Like jensenmath.ca: open the site, click a lesson, watch, practise.
+1. **No sign-up wall.** Like jensenmath.ca: open the site, click a lesson, watch, practice.
    All progress is saved in the browser automatically (localStorage).
 2. **Optional, 10-second account.** Username + password. No email, no confirmation,
    no 2FA, no marketing. Creating an account just saves/syncs progress across devices.
@@ -61,9 +61,9 @@ the summary.
 
 | Page | Route | What is on it |
 |---|---|---|
-| Home | `/` | Hero: headline, sub-copy, review-due and weekly-streak chips, an interactive tangent-line plot. The buttons depend on the visitor: a brand-new visitor sees "Start learning" (opens the Unit 1 page); a visitor with an Up next step sees the Up next card plus "All units"; anyone else sees "All units" and "My progress". Below: KeepGoing cards for returning visitors (the mastery challenge once unlocked, "Practise the final exam"), the Units section (`UnitsOverview`), and the account strip (server build only). |
+| Home | `/` | Hero: headline, sub-copy, review-due and weekly-streak chips, an interactive tangent-line plot. The buttons depend on the visitor: a brand-new visitor sees "Start learning" (opens the Unit 1 page); a visitor with an Up next step sees the Up next card plus "All units"; anyone else sees "All units" and "My progress". Below: KeepGoing cards for returning visitors (the mastery challenge once unlocked, "Practice the final exam"), the Units section (`UnitsOverview`), and the account strip (server build only). |
 | Units | `/units` | `UnitsOverview` with an h1: the Ontario curriculum note with strands A/B/C, each unit with its lesson count, "Coming soon: Vectors". |
-| Unit | `/course/<course-slug>/<unit-slug>` | Breadcrumb "Units › Unit N"; h1 "Unit N: Title"; summary; skills card; Up next card. One row per lesson that opens into its details (the Up next lesson starts open): number, title, Extension badge, summary, a Learn cell (video length, % watched), a Practice cell (question count, about 20 min, best %, Practise button) and a Resources row (Notes (blank), Notes (filled in), Worksheet, Solutions; each opens in a new tab). Then the unit test section, "Unit resources" (4 print packages), previous and next unit. |
+| Unit | `/course/<course-slug>/<unit-slug>` | Breadcrumb "Units › Unit N"; h1 "Unit N: Title"; summary; skills card; Up next card. One row per lesson that opens into its details (the Up next lesson starts open): number, title, Extension badge, summary, a Learn cell (video length, % watched), a Practice cell (question count, about 20 min, best %, Practice button) and a Resources row (Notes (blank), Notes (filled in), Worksheet, Solutions; each opens in a new tab). Then the unit test section, "Unit resources" (4 print packages), previous and next unit. |
 | Lesson | `/course/<course-slug>/<unit-slug>/<lesson-slug>` (`?t=<sec>` starts the video there) | Breadcrumb; "Lesson N.M" eyebrow and Extension badge; h1; "What you'll learn" goals; mastery squares after activity. Video player (720p on the static site; callouts, captions, speed, PiP, keyboard shortcuts; an end card with Practice, the unit test or next lesson, Replay). Below it: the "Up next: Practice" bar, a review-your-mistakes card when the lesson has mistakes, tabs **Notes** and **Transcript**, previous / next lesson. |
 | Practice | `/practice/<lesson-slug>` (`?skill=<key>`: 4 questions on one skill) | Intro: about N questions, about 20 min, instant feedback, skill rows (each a 4-question skill practice link), Start practice, Unit N test, Printable worksheet. Runner: Show a hint, Show me how, Check. Two-tier feedback: a first miss shows the misconception, a self-check and a Rewatch link but not the answer; a second miss (or Show me how) shows the full worked solution. The first answer is what counts. Then a bonus question and an end card. |
 | Unit test | `/test/<unit-slug>` (`?mode=untimed` for an untimed version that changes no levels) | Intro: sections, marks, calculator rule, best attempt. Timed; an attempt resumes after a reload and is handed in when time runs out. Results: marks, Ontario level per category, a per-question review. |
@@ -79,7 +79,7 @@ the summary.
 Removed on purpose (ask the owner before bringing any back): the course and courses pages, the
 search page and header search, the header theme toggle, lesson quizzes, the home "How it works"
 section, the hero checklist and "University prep" pill, the lesson summary, side cards, resources
-box and Chapters / Corrections tabs, and the "Practise a skill" sections. `docs/HANDOFF.md`
+box and Chapters / Corrections tabs, and the "Practice a skill" sections. `docs/HANDOFF.md`
 section 3 lists the reasons. Search engines are blocked (`noindex, nofollow` meta tag and
 `robots.txt`).
 
@@ -353,4 +353,5 @@ words). Wire format, metrics and the admin report shape: `src/lib/stats/contract
   none (outline), attempted, familiar, proficient, mastered (filled darkest).
 - Dark mode via tokens. Every interactive element keyboard-accessible, visible focus,
   44 px touch targets, WCAG AA contrast. `prefers-reduced-motion` respected.
-- No emojis in UI chrome. Copy is plain, encouraging, Canadian spelling (colour, centre).
+- No emojis in UI chrome. Copy is plain, encouraging, Canadian spelling (colour, centre), except
+  "practice" for the noun and the verb alike (never spelled with an s; src/spelling.test.ts checks).

@@ -26,7 +26,7 @@ function columns(accounts: boolean): { title: string; points: Point[] }[] {
       ],
     },
     {
-      title: 'Practise',
+      title: 'Practice',
       points: [
         { lead: 'Practice that shows you why', rest: ' an answer is wrong, then the full solution.' },
         { lead: 'A timed test for each unit', rest: ' and a practice exam over every recorded lesson, with your marks and every solution when you hand it in.' },
@@ -41,7 +41,7 @@ function columns(accounts: boolean): { title: string; points: Point[] }[] {
 }
 
 /**
- * "How Tangent works" (imdday's two columns): Learn and Practise, then the live tangent-line graph
+ * "How Tangent works" (imdday's two columns): Learn and Practice, then the live tangent-line graph
  * with its caption in the label column. On wide screens the graph drifts a little as the page
  * scrolls (parallax, 1024 px and up, never with motion reduced); the two columns are text a student
  * reads, so they stay still (docs/REDESIGN.md). The ring stays greyscale, larger and quieter behind

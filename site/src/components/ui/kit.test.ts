@@ -446,14 +446,14 @@ describe('PageHeader', () => {
 describe('Columns', () => {
   const ITEMS: ColumnItem[] = [
     { title: 'Learn', body: 'Short video lessons with notes and a transcript.' },
-    { title: 'Practise', body: 'Questions with instant feedback and worked solutions.' },
+    { title: 'Practice', body: 'Questions with instant feedback and worked solutions.' },
   ]
   const render = (props: { items: ColumnItem[]; level?: 2 | 3 | 4; offset?: boolean }) => renderToStaticMarkup(createElement(Columns, props))
 
   it('renders two columns of a medium h3 title over body text, stacking on phones', () => {
     const html = render({ items: ITEMS })
     expect(classesOf(classAttr(html, 'div'))).toEqual(expect.arrayContaining(['grid', 'grid-cols-1', 'md:grid-cols-2']))
-    expect([...html.matchAll(/<h3 class="text-medium text-ink">([^<]*)<\/h3><p class="mt-4 text-body text-muted">/g)].map((m) => m[1])).toEqual(['Learn', 'Practise'])
+    expect([...html.matchAll(/<h3 class="text-medium text-ink">([^<]*)<\/h3><p class="mt-4 text-body text-muted">/g)].map((m) => m[1])).toEqual(['Learn', 'Practice'])
     expect(html).not.toContain('data-speed')
     expect(html).not.toContain(EM_DASH)
   })
@@ -466,7 +466,7 @@ describe('Columns', () => {
 
   it('marks a drifting column with its data-speed, and keeps a body that is not a string as is', () => {
     const body: ReactNode = createElement('ul', null, createElement('li', null, 'Notes'))
-    const html = render({ items: [{ ...ITEMS[0], speed: 0.95 }, { title: 'Practise', body }] })
+    const html = render({ items: [{ ...ITEMS[0], speed: 0.95 }, { title: 'Practice', body }] })
     expect(html).toMatch(/<div data-speed="0\.95" class="min-w-0"><h3 [^>]*>Learn<\/h3>/)
     expect(html).toContain('<div class="mt-4 text-body text-muted"><ul><li>Notes</li></ul></div>')
     expect(html.match(/data-speed/g)).toHaveLength(1)

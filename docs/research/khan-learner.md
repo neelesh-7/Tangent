@@ -378,7 +378,7 @@ Seen on Calculus 1 after other explorers' activity:
 11. **Accessibility toggles**: reduce motion, mute sound effects, captions on by default, playback speed.
 
 ### Adapt
-- **Spaced review "Mastery Challenge"**: keep the mechanics (6 questions, 3 previously practised skills, 2 each, ±1 level). Unlock it the same way (≥3 Familiar, ≥1 Proficient). Run it client-side from local history. This is Tangent's "personalised questions from mistakes", built from skills you missed or haven't reviewed in a while. Use a lighter cooldown, e.g. 1 a day, or allow more before exams.
+- **Spaced review "Mastery Challenge"**: keep the mechanics (6 questions, 3 previously practiced skills, 2 each, ±1 level). Unlock it the same way (≥3 Familiar, ≥1 Proficient). Run it client-side from local history. This is Tangent's "personalised questions from mistakes", built from skills you missed or haven't reviewed in a while. Use a lighter cooldown, e.g. 1 a day, or allow more before exams.
 - **Course challenge** → "**Test out**" or "**Exam prep**": a mixed test across MCV4U that can jump many skills at once. A timed variant could double as the "timed quiz". Show the question count and time limit up front, like Khan shows "7 questions".
 - **Levels**: Khan's triangular level curve (level *n* needs *n* skills) is cute but redundant next to mastery %. Either drop it, or keep a single "X / Y skills" bar per course in the header.
 - **Header bar**: keep *one* compact progress strip (streak, course %, Continue button), but **hide it until the user has done something** to avoid Khan's empty-state nagging. On mobile, collapse it into the bottom nav or a small pill.

@@ -26,7 +26,7 @@ import { BookIcon, ClockIcon, LockIcon } from '../components/ui/Icon'
 
 /**
  * /challenge/:courseId — mastery challenge: 6 questions on 3 skills you've
- * already practised (2 each), instant feedback, scored on the first try. Both
+ * already practiced (2 each), instant feedback, scored on the first try. Both
  * right on a skill moves it up a level (up to Mastered); both wrong moves it
  * down. Unlocks at 3 skills Familiar and 1 Proficient; one per 12 hours.
  */
@@ -100,7 +100,7 @@ function ChallengeScreen({ course }: { course: Course }) {
         actions={
           <>
             <Button to={paths.course(course)} variant="primary">
-              Keep practising
+              Keep practicing
             </Button>
           </>
         }
@@ -139,7 +139,7 @@ function ChallengeScreen({ course }: { course: Course }) {
       back={{ to: paths.course(course), label: course.title }}
       eyebrow={`${course.code ? `${course.code} · ` : ''}Mastery challenge`}
       title="Mastery challenge"
-      lead="6 questions on 3 skills you’ve already practised. Get both right on a skill to move it up a level."
+      lead="6 questions on 3 skills you’ve already practiced. Get both right on a skill to move it up a level."
       questions={preview.length}
       minutes={null}
       aboutMinutes={minutes}

@@ -12,7 +12,7 @@ We build our own code and use only our own images and words. Never copy imdday's
 | Text direction | All text horizontal (imdday's hero words and nav are vertical; ours are not). |
 | Homepage hero | A 3D ring of lesson-video covers. Hovering a cover brings it forward, turns it to face the screen, enlarges it and plays a short muted preview with the lesson title on it. |
 | Homepage section 2 (imdday "Lineup") | One row per unit. Hovering a unit slides its lessons down under it. |
-| Sections 3 and 4 (imdday "Timetable", "Getting there") | "Tests and exam" as timetable rows; "How Tangent works" as two columns (Learn, Practise). |
+| Sections 3 and 4 (imdday "Timetable", "Getting there") | "Tests and exam" as timetable rows; "How Tangent works" as two columns (Learn, Practice). |
 | Section 5 (imdday "About" large copy) | A quote from the owner and one from the teacher, signed with first names and a short role on Tangent ("Neelesh, builds Tangent"; "the teacher, teaches the lessons"). Drafted, and **hidden in production until both approve the exact words** (`QUOTES_APPROVED` in `src/config.ts`). Never state the teacher's job (his occupation). |
 | Footer | imdday's white footer with four columns. |
 | Libraries | `gsap@3.15.1` (owner asked) and `three@0.187.0` (owner approved for the glass look), both pinned exactly. No Lenis, no ScrollSmoother, no `@gsap/react`. |

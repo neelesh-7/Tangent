@@ -33,7 +33,7 @@ export default function PracticePage() {
   // skill practice only for a skill that belongs to this (ready) lesson
   const skillId = skillParam && loc?.lesson.skills.includes(skillParam) && getSkill(skillParam) ? skillParam : null
   const skillTitle = skillId ? getSkill(skillId)?.title : undefined
-  useDocumentTitle(loc ? (skillTitle ? `Practise: ${skillTitle}` : `Practice: ${loc.lesson.title}`) : 'Practice')
+  useDocumentTitle(loc ? (skillTitle ? `Practice: ${skillTitle}` : `Practice: ${loc.lesson.title}`) : 'Practice')
   const ready = Boolean(loc && loc.lesson.status === 'ready')
 
   return (

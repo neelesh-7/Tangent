@@ -16,7 +16,7 @@ export function lessonTitle(lessonId: string | null): string {
 
 /**
  * The lesson to show for a skill: `lessonId` (e.g. where it was last
- * practised) if that lesson still exists, else the lesson the skill belongs
+ * practiced) if that lesson still exists, else the lesson the skill belongs
  * to in the course content, else `lessonId` as given.
  */
 export function skillLessonId(skillId: string, lessonId: string | null = null): string | null {
@@ -62,7 +62,7 @@ export function numberedLessonTitle(lessonId: string | null): string {
   return `${loc.unit.number}.${loc.unit.lessons.indexOf(loc.lesson) + 1} ${loc.lesson.title}`
 }
 
-/** Where to go again for a session (retake, practise again). */
+/** Where to go again for a session (retake, practice again). */
 export function sessionHref(s: Pick<SessionRecord, 'mode' | 'lessonId' | 'scope'>): string | undefined {
   switch (s.mode) {
     case 'practice':

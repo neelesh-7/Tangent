@@ -23,7 +23,7 @@
  * point-down tanks and cups given by depth and top radius or top diameter, sand piles whose
  * height is a fixed multiple of the radius ("height equals the base diameter"), filling rates in
  * m³/min or cm³/s, and answers like 9/(5π). Their own numbers are never asked
- * (`isWorksheetCone`), nor is his example. Not practised (the video doesn't teach them): draining
+ * (`isWorksheetCone`), nor is his example. Not practiced (the video doesn't teach them): draining
  * tanks (negative rates), finding dV/dt from a given dh/dt, formal AA~ proofs, cylinders, prisms
  * and shadows.
  */

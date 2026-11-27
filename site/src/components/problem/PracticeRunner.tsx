@@ -88,10 +88,10 @@ export interface PracticeRunnerProps {
   scope?: SessionRecord['scope']
   /** the untimed unit test is `variant: 'untimed'` */
   variant?: SessionRecord['variant']
-  /** start a fresh set ("Practise again" / "New review set"); omitted = no restart button */
+  /** start a fresh set ("Practice again" / "New review set"); omitted = no restart button */
   onRestart?: () => void
   /**
-   * The runner appears because the learner pressed Start (or Practise again): bring
+   * The runner appears because the learner pressed Start (or Practice again): bring
    * question 1 to the top of the screen and put focus in it, since the button they
    * pressed is gone. Left off when the page opens straight onto the runner.
    */

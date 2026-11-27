@@ -27,7 +27,7 @@ export function safeLessonStatus(state: ProgressState, lesson: Lesson): LessonSt
   return lesson.status === 'ready' ? lessonStatus(state, lesson) : null
 }
 
-/** True once the learner has watched or practised anything. */
+/** True once the learner has watched or practiced anything. */
 export function hasAnyProgress(state: ProgressState): boolean {
   return state.attempts.length > 0 || state.sessions.length > 0 || Object.keys(state.videos).length > 0
 }

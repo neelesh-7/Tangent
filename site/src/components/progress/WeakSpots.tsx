@@ -11,7 +11,7 @@ import { lessonTitle, reviewHref, skillLessonId } from './names'
 import { SkillRow } from './SkillRow'
 import { buttonClass, cx } from './styles'
 
-/** The learner's weakest skills as rows: what keeps going wrong, and a way to practise each. */
+/** The learner's weakest skills as rows: what keeps going wrong, and a way to practice each. */
 export function WeakSpots({ state, weak }: { state: ProgressState; weak: WeakSkill[] }) {
   const listRef = useRef<HTMLElement>(null)
   useStaggerIn(listRef, { deps: [weak.length] })
@@ -37,7 +37,7 @@ export function WeakSpots({ state, weak }: { state: ProgressState; weak: WeakSki
               stats={stats}
               action={
                 <Link to={reviewHref(lessonId)} className={buttonClass('secondary', 'md', 'whitespace-nowrap')}>
-                  Practise this
+                  Practice this
                 </Link>
               }
             >

@@ -214,7 +214,7 @@ export function challengeInfo(s: ProgressState, course: Course, now: number = Da
 
 /**
  * "about 14 min": the expected length of the challenge the learner would get
- * now (its 3 skills at their last practised difficulty and one above), the
+ * now (its 3 skills at their last practiced difficulty and one above), the
  * same number the challenge intro shows.
  */
 export function challengeMinutesLabel(s: ProgressState, course: Course, now: number = Date.now()): string {

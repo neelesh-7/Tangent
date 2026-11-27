@@ -171,7 +171,7 @@ export function KitGallery() {
             actions={
               <>
                 <Button trailing={<ArrowRightIcon size={18} />}>Watch lesson</Button>
-                <Button variant="secondary">Practise</Button>
+                <Button variant="secondary">Practice</Button>
                 <Button variant="ghost">Printables</Button>
               </>
             }
@@ -356,7 +356,7 @@ export function KitGallery() {
             actions={
               <>
                 <Button to="/units">Browse units</Button>
-                <Button variant="secondary">Practise</Button>
+                <Button variant="secondary">Practice</Button>
               </>
             }
           >
@@ -383,7 +383,7 @@ export function KitGallery() {
           <Columns
             items={[
               { title: 'Learn', body: 'Short video lessons with notes, a transcript and key steps you can jump to.', speed: 0.97 },
-              { title: 'Practise', body: 'Questions with instant feedback, worked solutions and a review of what you missed.', speed: 1.03 },
+              { title: 'Practice', body: 'Questions with instant feedback, worked solutions and a review of what you missed.', speed: 1.03 },
             ]}
           />
           <Columns

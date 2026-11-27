@@ -71,7 +71,7 @@ export default function ProgressPage() {
       <PageHeader
         title="My progress"
         titleId={PAGE_TITLE_ID}
-        description="What you’ve watched, practised and tested, and what to work on next."
+        description="What you’ve watched, practiced and tested, and what to work on next."
         actions={
           <Link to="/settings" className={buttonClass('ghost', 'md', '-ml-2.5')}>
             <CogIcon size={18} />
@@ -160,7 +160,7 @@ function Overview({ state, openMistakes }: { state: ProgressState; openMistakes:
         <StatCard variant="column" label="Questions answered" value={t.questions.toLocaleString('en-CA')} />
         <StatCard variant="column" label="Accuracy" value={accuracy === null ? '–' : accuracy} unit={accuracy === null ? undefined : '%'} />
         <StatCard variant="column" label="Minutes watched" value={t.minutesWatched.toLocaleString('en-CA')} unit="min" />
-        <StatCard variant="column" label="Minutes practising" value={t.minutesPracticed.toLocaleString('en-CA')} unit="min" />
+        <StatCard variant="column" label="Minutes practicing" value={t.minutesPracticed.toLocaleString('en-CA')} unit="min" />
         <StreakStat state={state} className="col-span-2 sm:col-span-1" />
       </dl>
 
@@ -195,7 +195,7 @@ function Overview({ state, openMistakes }: { state: ProgressState; openMistakes:
         <PracticeHistory sessions={practice} practiceSec={practiceSec} />
       </PageSection>
 
-      <PageSection title="Days active" description="Days you watched or practised, over the last 10 weeks.">
+      <PageSection title="Days active" description="Days you watched or practiced, over the last 10 weeks.">
         <ActivityCalendar activity={activity} />
       </PageSection>
 
@@ -237,10 +237,10 @@ function MistakesCta({ count }: { count: number }) {
   return (
     <ActionRow
       icon={<TargetIcon size={20} />}
-      title="Practise my mistakes"
+      title="Practice my mistakes"
       action={
         <Link to={reviewHref()} className={buttonClass('primary', 'md', 'shrink-0')}>
-          Practise my mistakes
+          Practice my mistakes
           <ArrowRightIcon size={18} />
         </Link>
       }

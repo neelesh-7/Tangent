@@ -75,7 +75,7 @@ export function SessionSummary({ mode, sessionId, entries, results, times, lesso
     headingRef.current?.focus({ preventScroll: false })
   }, [])
 
-  const restartLabel = mode === 'review' ? 'New review set' : mode === 'unit-test' ? 'Retake with new questions' : 'Practise again'
+  const restartLabel = mode === 'review' ? 'New review set' : mode === 'unit-test' ? 'Retake with new questions' : 'Practice again'
 
   return (
     <div className="animate-rise pt-[calc(var(--row-pad)*1.25)] motion-reduce:animate-none">
@@ -99,7 +99,7 @@ export function SessionSummary({ mode, sessionId, entries, results, times, lesso
                   : anyWrong
                     ? mode === 'review'
                       ? 'Anything you missed goes back into your review list, so it will come up again.'
-                      : 'Every mistake is saved, so you can practise them again with new numbers whenever you like.'
+                      : 'Every mistake is saved, so you can practice them again with new numbers whenever you like.'
                     : redeemed
                       ? 'Your skill levels below have been updated.'
                       : 'Every question right. Your skill levels below have been updated.'}
@@ -122,7 +122,7 @@ export function SessionSummary({ mode, sessionId, entries, results, times, lesso
               variant={step || untimedTest ? 'secondary' : 'primary'}
               leading={<TargetIcon size={18} />}
             >
-              Practise my mistakes
+              Practice my mistakes
             </Button>
           ) : null}
           {onRestart ? (
@@ -151,7 +151,7 @@ export function SessionSummary({ mode, sessionId, entries, results, times, lesso
       </ResultsSection>
 
       {missed.length > 0 && (mode === 'unit-test' || mode === 'challenge') ? (
-        <ResultsSection title="Go over these" lead="Rewatch the moment in the video, then practise the skill with 4 new questions.">
+        <ResultsSection title="Go over these" lead="Rewatch the moment in the video, then practice the skill with 4 new questions.">
           <GoOverThese skills={missed} className="mt-5" />
         </ResultsSection>
       ) : null}

@@ -157,7 +157,7 @@ describe('the Unit page, for a new visitor', () => {
           if (lesson.practice) {
             expect(details).toContain(`href="${paths.practice(lesson.id)}"`)
             expect(textOf(details)).toContain('Instant feedback on every question')
-            expect(textOf(details)).toContain(`Practise : ${lesson.title}`)
+            expect(textOf(details)).toContain(`Practice : ${lesson.title}`)
           }
           // the printables: under a "Resources" label, each a link with its own name that says it opens a new tab
           const printables: [string, string][] = []
@@ -364,7 +364,7 @@ describe('the Unit page, for a returning learner', () => {
     expect(text).toContain('100% watched')
   })
 
-  it('shows the best practice score in the practised lesson’s details', () => {
+  it('shows the best practice score in the practiced lesson’s details', () => {
     const row = lessonRows(html).find((r) => r.includes(`data-lesson-id="${first.id}"`)) ?? ''
     expect(textOf(row)).toContain('Best 80%')
     expect(textOf(row)).not.toContain('Instant feedback on every question')

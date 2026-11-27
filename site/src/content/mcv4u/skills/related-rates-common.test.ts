@@ -271,7 +271,7 @@ describe.each(LESSONS.map(([l, s, n]) => [l.title, l, s, n] as const))('%s', (_t
       expect(n).toBeGreaterThanOrEqual(300)
       expect(n).toBeLessThanOrEqual(1200)
       expect(all).not.toMatch(/\p{Extended_Pictographic}/u)
-      expect(all).not.toMatch(/\b(color|center|practicing|practiced|meter|meters|centimeter|centimeters|kilometer|kilometers)\b/i)
+      expect(all).not.toMatch(/\b(color|center|meter|meters|centimeter|centimeters|kilometer|kilometers)\b/i)
     })
   })
 })

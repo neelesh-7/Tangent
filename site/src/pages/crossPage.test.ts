@@ -48,7 +48,7 @@ describe('page-level states on practice, tests, the exam, challenges and review'
         {
           icon: createElement('svg', { 'data-icon': 'lock' }),
           title: 'Mastery challenge is locked',
-          actions: createElement('a', { href: '/units' }, 'Keep practising'),
+          actions: createElement('a', { href: '/units' }, 'Keep practicing'),
         },
         'Unlocks when 3 skills are Familiar.',
       ),
@@ -57,7 +57,7 @@ describe('page-level states on practice, tests, the exam, challenges and review'
     expect(h1).toContain('text-huge')
     expect(markup).toContain('Mastery challenge is locked')
     expect(markup).toContain('Unlocks when 3 skills are Familiar.')
-    expect(markup).toContain('Keep practising')
+    expect(markup).toContain('Keep practicing')
     expect(markup).toContain('data-icon="lock"')
     // the eyebrow (the icon) sits in the left column on wide screens
     expect(markup).toMatch(/<p class="[^"]*text-label[^"]*"><span class="[^"]*size-12/)

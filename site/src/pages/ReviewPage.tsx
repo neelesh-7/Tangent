@@ -72,7 +72,7 @@ export function ReviewScreen({ lessonId, loc, focus }: { lessonId: string | unde
         actions={
           loc ? (
             <>
-              <Button to={paths.practice(loc.lesson.id)}>Practise this lesson</Button>
+              <Button to={paths.practice(loc.lesson.id)}>Practice this lesson</Button>
               <Button to={lessonPath(loc.lesson.id)} variant="secondary">
                 Back to lesson
               </Button>
@@ -108,7 +108,7 @@ export function ReviewScreen({ lessonId, loc, focus }: { lessonId: string | unde
       : 'Time for a quick review'
     : loc
       ? `Your mistakes in ${loc.lesson.title}`
-      : 'Practise your mistakes'
+      : 'Practice your mistakes'
 
   return (
     <>

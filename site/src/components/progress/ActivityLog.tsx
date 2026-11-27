@@ -241,7 +241,7 @@ function Row({ row, state }: { row: ActivityRow; state: ProgressState }) {
           <LevelChangeList changes={changes} title="Skills, before → after" className="max-w-3xl" />
           {row.href ? (
             <Link to={row.href} className={buttonClass('secondary', 'md')}>
-              {row.type === 'unit-test' || row.type === 'exam' ? 'Retake with new questions' : row.type === 'challenge' ? 'Another challenge' : 'Practise again'}
+              {row.type === 'unit-test' || row.type === 'exam' ? 'Retake with new questions' : row.type === 'challenge' ? 'Another challenge' : 'Practice again'}
             </Link>
           ) : null}
         </div>

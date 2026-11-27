@@ -17,7 +17,10 @@ Environment=DB_PATH=/var/lib/tangent/tangent.db
 Environment=UPLOAD_DIR=/var/lib/tangent/uploads
 Environment=MEDIA_DIR=/var/lib/tangent/media
 Environment=TRUST_PROXY=loopback
-Environment=CORS_ORIGINS=https://stayonthetangent.ca
+# The site, and the review preview (preview.stayonthetangent.ca, site/scripts/publish-preview.sh),
+# which signs in to the same accounts and opens the same dashboard (owner request, Nov 26).
+# Comma-separated, like CSP_MEDIA_ORIGINS below.
+Environment=CORS_ORIGINS=https://stayonthetangent.ca,https://preview.stayonthetangent.ca
 # Images and video the pages it serves may load (the admin dashboard plays the live and the replaced
 # lesson videos side by side): the site, and the media host's /videos/. Comma-separated: systemd splits
 # an unquoted Environment= value on spaces, so a space would drop the second origin.

@@ -16,7 +16,7 @@
  * Worksheets (docs/curriculum/unit-3-logarithmic.md Day 2 and the Unit 3 tests; extra-set-2, extra-set-3):
  * ln(constant · x) one-liners (test Q2b), ln(polynomial) as stuff′/stuff (Day 2 #3, #4b; another test's
  * ln(2x⁵ + 7x)), and (ln x²)/(3x) by the quotient rule (Day 2 #4d). Their own functions and his four board
- * examples are never asked (the `isListed*` filters). Not in this video, so not practised here: the proof
+ * examples are never asked (the `isListed*` filters). Not in this video, so not practiced here: the proof
  * of d/dx ln x = 1/x, ln as the inverse of eˣ, log laws before differentiating, the composition-of-functions
  * layout, ln e and ln 1, ln of a quotient, ln as a factor or raised to a power, tangents and f′(a).
  *

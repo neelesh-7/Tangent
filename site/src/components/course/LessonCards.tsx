@@ -70,7 +70,7 @@ export function PracticeCard({ lesson, status }: { lesson: Lesson; status: Lesso
       footer={tried ? <>Best <strong className="font-semibold text-ink">{pct(status.practiceBest ?? 0)}</strong></> : 'Not tried yet'}
       action={
         <Button to={paths.practice(lesson.id)} size="sm" trailing={<ArrowRightIcon size={16} />}>
-          {tried ? 'Practise again' : 'Start practice'}
+          {tried ? 'Practice again' : 'Start practice'}
         </Button>
       }
     />

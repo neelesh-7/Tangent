@@ -99,7 +99,7 @@ export function testRows(course: Course, progress: ProgressState, now: number = 
     key: 'challenge',
     label: challenge.unlocked && minutes !== 'untimed' ? keepTogether(minutes) : '',
     title: 'Mastery challenge',
-    facts: [`${CHALLENGE_QUESTIONS} questions on 3 skills you’ve already practised`, 'untimed'],
+    facts: [`${CHALLENGE_QUESTIONS} questions on 3 skills you’ve already practiced`, 'untimed'],
     status: !challenge.unlocked
       ? `Locked: unlocks when ${CHALLENGE_MIN_FAMILIAR} skills are Familiar and ${CHALLENGE_MIN_PROFICIENT} is Proficient`
       : challenge.doneToday

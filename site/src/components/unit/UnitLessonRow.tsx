@@ -35,7 +35,7 @@ export interface UnitLessonRowProps {
  * the left column, its title (the link to the lesson) with its status, minutes and badges, and an
  * arrow button that opens its details under it, like imdday's opened lineup row: the summary, Learn
  * (the video and how much of it is watched), Practice (questions, minutes, best score and the
- * Practise button) and the printables. A coming-soon lesson is not a link and has no details: its
+ * Practice button) and the printables. A coming-soon lesson is not a link and has no details: its
  * summary shows under its title.
  *
  * Focusing the title link, or resting a mouse on it, brings the lesson's card forward on the ring
@@ -165,7 +165,7 @@ function LessonDetails({ course, unit, lesson, progress }: { course: Course; uni
                 </p>
                 <p className="text-sm text-ink">{status?.practiceBest != null ? `Best ${Math.round(status.practiceBest)}%` : 'Instant feedback on every question'}</p>
                 <Button to={paths.practice(lesson.id)} variant="secondary" leading={<PencilIcon size={16} />} className="mt-3">
-                  Practise<VisuallyHidden>: {lesson.title}</VisuallyHidden>
+                  Practice<VisuallyHidden>: {lesson.title}</VisuallyHidden>
                 </Button>
               </>
             ) : (

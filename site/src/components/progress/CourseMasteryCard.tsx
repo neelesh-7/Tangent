@@ -108,7 +108,7 @@ function BestUnitTest({ unit, state }: { unit: Unit; state: ProgressState }) {
 
 /**
  * A lesson under its unit: the number in the label column, the title (a link whose click area is
- * the whole row) with what was watched and practised, then the skill squares and the count. The
+ * the whole row) with what was watched and practiced, then the skill squares and the count. The
  * squares sit above the link so their names still show on hover.
  */
 function LessonRow({ unit, lesson, state }: { unit: Unit; lesson: Lesson; state: ProgressState }) {

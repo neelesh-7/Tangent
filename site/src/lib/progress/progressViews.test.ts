@@ -205,7 +205,7 @@ describe('weeklyStreak', () => {
     expect(weeklyStreak(s, now)).toMatchObject({ weeks: 0, best: 3, thisWeekDone: false })
   })
 
-  it('moving up to Mastered counts too; re-practising a Proficient skill does not', () => {
+  it('moving up to Mastered counts too; re-practicing a Proficient skill does not', () => {
     const first = proficientAt(local(2026, 10, 28), 'A')
     const again = proficientAt(local(2026, 11, 3), 'A')
     expect(weeklyStreak(stateFrom([first, again]), now)).toMatchObject({ weeks: 1, thisWeekDone: false })

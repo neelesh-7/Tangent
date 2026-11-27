@@ -55,7 +55,7 @@ const units: Unit[] = [
     lessons: [
       firstPrinciples,
       soon('1', 'differentiability', 'Differentiability', 'Use a graph to decide where f is not differentiable (cusp, corner, jump, hole) and explain why a unique tangent does not exist.'),
-      soon('1', 'limit-laws', 'Limit Laws', 'Evaluate a limit using one limit law per line, and recognise when a law can’t be used.', { extension: true }),
+      soon('1', 'limit-laws', 'Limit Laws', 'Evaluate a limit using one limit law per line, and recognize when a law can’t be used.', { extension: true }),
       powerRule,
       soon('1', 'equations-of-tangents', 'Equations of Tangents', 'Find a tangent line in standard form Ax + By + C = 0, and find the points where the slope has a given value.'),
       productRule,
@@ -96,7 +96,7 @@ const units: Unit[] = [
       naturalLogarithm,
       derivativeOfBToTheX,
       derivativeOfLogB,
-      soon('3', 'exponential-logarithmic-recap', 'Exponential & Logarithmic Derivatives: Recap', 'Compare routes with and without log laws and practise the test’s application questions.', { extension: true }),
+      soon('3', 'exponential-logarithmic-recap', 'Exponential & Logarithmic Derivatives: Recap', 'Compare routes with and without log laws and practice the test’s application questions.', { extension: true }),
     ],
   },
   {

@@ -4,7 +4,7 @@
  *
  * A lesson's opened details have no background: their text sits straight on the ring like the rest
  * of the page, so it keeps the page's soft shadow. They carry data-stage-ignore (the pointer never
- * picks a cover through them, so moving to the Practise button never pulls a card forward), and
+ * picks a cover through them, so moving to the Practice button never pulls a card forward), and
  * home.css drops the shadow inside such panels; this puts it back (inherit: the same shadow).
  */
 .tg-ring-text .tg-unit-details {

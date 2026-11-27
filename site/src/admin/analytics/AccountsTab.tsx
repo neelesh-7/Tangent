@@ -77,7 +77,7 @@ export function AccountsTab({ ctx }: { ctx: TabContext }) {
         <div className="mt-5 grid gap-6 lg:grid-cols-2">
           <ChartBlock
             title="Active accounts per day"
-            note="Accounts that answered, watched or practised that day (each account keeps its last 120 active days)."
+            note="Accounts that answered, watched or practiced that day (each account keeps its last 120 active days)."
           >
             <LineChart labels={days} series={[{ label: 'Active accounts', values: L.activeByDay }]} ariaLabel="Active accounts per day" />
           </ChartBlock>
