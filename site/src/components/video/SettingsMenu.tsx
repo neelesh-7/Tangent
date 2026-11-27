@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { cx } from '../ui/cx'
-import { CogIcon } from '../ui/Icon'
+import { CogIcon, GaugeIcon } from '../ui/Icon'
+import { Tooltip } from '../ui/Tooltip'
 import { PLAYBACK_RATES, type PlaybackRate } from './prefs'
 import { QUALITY_LABEL, type Quality, type QualityPref } from './quality'
 
@@ -34,6 +35,9 @@ interface Item {
  * rows of choices so the popover fits on a phone-sized player.
  * A role="menu" with grouped menuitemradio items: arrows / Home / End move,
  * Enter / Space choose (and close), Esc closes and returns focus.
+ * The button shows what the menu holds: a gear ("Settings") with both rows, a
+ * speedometer ("Playback speed") when the lesson has one quality and the menu
+ * is speed alone (every lesson on the static site, which publishes only 720p).
  */
 export function SettingsMenu({ quality, rate, onRate, buttonClassName }: SettingsMenuProps) {
   const id = useId()
@@ -150,42 +154,54 @@ export function SettingsMenu({ quality, rate, onRate, buttonClassName }: Setting
   }
 
   const playingLabel = quality ? QUALITY_LABEL[quality.playing] : null
+  // speed alone: name and draw the button as the speed control, not as general settings
+  const menuName = quality ? 'Settings' : 'Playback speed'
 
   return (
     // not positioned: the popover anchors to the control bar's right edge, so it never runs off a phone-width player
-    <div ref={rootRef} className="inline-flex">
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-label={playingLabel ? `Settings (quality ${playingLabel}, speed ${rate}×)` : `Settings (speed ${rate}×)`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? `${id}-menu` : undefined}
-        onClick={() => setOpen((o) => !o)}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-            e.preventDefault()
-            e.stopPropagation()
-            setOpen(true)
-          }
-        }}
-        className={cx(buttonClassName, 'relative')}
-      >
-        <CogIcon size={22} className={cx('transition-transform duration-300', open && 'rotate-45')} />
-        {quality?.playing === 'hd' ? (
-          <span
-            aria-hidden="true"
-            className="absolute right-1 top-1.5 rounded-[3px] bg-player-accent px-[3px] text-[0.55rem] font-extrabold leading-[0.8rem] text-player-on-accent"
-          >
-            HD
-          </span>
-        ) : null}
-      </button>
+    // speed alone from sm up: the bar's own "1×" speed button is there, so this one steps aside
+    // (one speed control on desktop; phones, without the "1×" button, keep this one)
+    <div ref={rootRef} className={quality ? 'inline-flex' : 'inline-flex sm:hidden'}>
+      {/* end-aligned: near the right edge of a phone-width player a centred tip would run past it */}
+      <Tooltip content={quality ? 'Quality and speed' : 'Playback speed'} align="end" disabled={open}>
+        <button
+          ref={triggerRef}
+          type="button"
+          aria-label={playingLabel ? `Settings (quality ${playingLabel}, speed ${rate}×)` : `Playback speed (${rate}×)`}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={open ? `${id}-menu` : undefined}
+          onClick={() => setOpen((o) => !o)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault()
+              e.stopPropagation()
+              setOpen(true)
+            }
+          }}
+          className={cx(buttonClassName, 'relative')}
+        >
+          {quality ? (
+            // six teeth: a 60 degree turn when the menu opens lands the gear back on its own shape
+            <CogIcon size={22} className={cx('transition-transform duration-300', open && 'rotate-60')} />
+          ) : (
+            <GaugeIcon size={22} />
+          )}
+          {quality?.playing === 'hd' ? (
+            <span
+              aria-hidden="true"
+              className="absolute right-1 top-1.5 rounded-[3px] bg-player-accent px-[3px] text-[0.55rem] font-extrabold leading-[0.8rem] text-player-on-accent"
+            >
+              HD
+            </span>
+          ) : null}
+        </button>
+      </Tooltip>
       {open ? (
         <div
           id={`${id}-menu`}
           role="menu"
-          aria-label="Settings"
+          aria-label={menuName}
           onKeyDown={onMenuKey}
           className={cx(
             'absolute right-2 z-50 w-max max-w-[calc(100%-1rem)] animate-pop-in space-y-2.5 rounded-xl border border-white/10 bg-black/88 p-2.5 text-white shadow-pop backdrop-blur-md',

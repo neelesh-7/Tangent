@@ -1,8 +1,9 @@
 /**
  * The redesigned footer keeps every link and line the old one had (the owner's rule: a redesign
- * moves things, it never drops them), in imdday's four columns, with "↖" before each link and its
- * own white colour scope. Rendered to static markup inside a MemoryRouter (the tests run without
- * a DOM).
+ * moves things, it never drops them), on imdday's four-column grid with Tangent across the last
+ * two, "↖" before each link and its own white colour scope. The owner had two things taken off
+ * (Nov 27): the Credits column and the disclaimer's "Independent project." opening. Rendered to
+ * static markup inside a MemoryRouter (the tests run without a DOM).
  */
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -79,7 +80,7 @@ describe('site footer', () => {
       REGION_LINE,
       'No sign-up needed. Your progress is saved in this browser automatically.',
       `© ${year} ${SITE_NAME} · Free for every student.`,
-      DISCLAIMER,
+      'Not affiliated with the Ontario Ministry of Education or any school board.',
       // the old "Coming soon" column (heading, then each title) is one line now
       ...(course.comingSoon ?? []).map((c) => `Coming soon: ${c.title}`),
     ]
@@ -87,17 +88,38 @@ describe('site footer', () => {
     expect((course.comingSoon ?? []).map((c) => c.title)).toContain('Vectors')
   })
 
-  it('has the four columns, Learn, You, Tangent and Credits, with the nav landmarks named as before', () => {
+  it('has Learn, You and Tangent, with the nav landmarks named as before', () => {
     const headings = [...html.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => text(m[1]))
-    expect(headings).toEqual(['Learn', 'You', SITE_NAME, 'Credits'])
+    expect(headings).toEqual(['Learn', 'You', SITE_NAME])
     expect(html).toContain('<nav aria-label="Learn"')
     expect(html).toContain('<nav aria-label="Account and contact"')
   })
 
-  it('credits only typefaces and libraries', () => {
-    const credits = text(/Credits<\/h2>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? '')
-    for (const name of ['Inter Tight', 'JetBrains Mono', 'KaTeX', 'MathLive', 'three.js', 'GSAP']) expect(credits).toContain(name)
-    expect(credits).not.toMatch(/the teacher|Neelesh/)
+  it('has no Credits column and no "Independent project." line', () => {
+    expect(pageText).not.toContain('Credits')
+    for (const name of ['Typefaces', 'Inter Tight', 'JetBrains Mono', 'KaTeX', 'MathLive', 'three.js', 'GSAP']) expect(pageText).not.toContain(name)
+    expect(pageText).not.toContain('Independent project')
+    expect(html).not.toMatch(/<dl\b/)
+    // the disclaimer in config still opens with it; the footer shows the rest of it, word for word
+    expect(DISCLAIMER).toContain('Not affiliated with the Ontario Ministry of Education or any school board.')
+  })
+
+  it('stretches Tangent across the space: two columns wide from 480 px, its text in two lined up with the grid from 768, one wide one from 1280', () => {
+    const grid = /<div class="(grid [^"]*)">\s*<nav aria-label="Learn"/.exec(html)?.[1] ?? ''
+    expect(grid).toContain('min-[480px]:grid-cols-2')
+    expect(grid).toContain('xl:grid-cols-4')
+    const section = new RegExp(`<section ([^>]*)><h2[^>]*>${SITE_NAME}</h2>\\s*<div class="([^"]*)"`).exec(html)
+    expect(section?.[1]).toMatch(/class="[^"]*\bmin-\[480px\]:col-span-2\b/)
+    // the same gap as the footer's grid, so the inner columns sit on its columns
+    const gap = /md:gap-x-\[[^\]]+\]/.exec(grid)?.[0]
+    expect(gap).toBeTruthy()
+    expect(section?.[2]).toContain('md:grid-cols-2')
+    expect(section?.[2]).toContain('xl:grid-cols-1')
+    expect(section?.[2]).toContain(gap!)
+    // the about line: capped while it has the whole row, then as wide as its column
+    const about = /<p class="([^"]*)">([^<]*)<\/p>/g
+    const aboutClass = [...html.matchAll(about)].find((m) => text(m[2]) === ABOUT_LINE)?.[1]
+    expect(aboutClass).toMatch(/^max-w-\[40rem\] md:max-w-none /)
   })
 
   it('puts a hidden "↖" before each link in the columns', () => {

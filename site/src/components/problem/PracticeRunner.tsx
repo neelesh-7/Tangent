@@ -93,9 +93,16 @@ export interface PracticeRunnerProps {
   /**
    * The runner appears because the learner pressed Start (or Practice again): bring
    * question 1 to the top of the screen and put focus in it, since the button they
-   * pressed is gone. Left off when the page opens straight onto the runner.
+   * pressed is gone.
    */
   focusOnStart?: boolean
+  /**
+   * The page opens straight onto question 1 (practice has no start screen): question 1's
+   * block takes focus, so a screen reader reads the question before its answer box, and
+   * the box doesn't take focus by itself (it is the next Tab stop). Questions 2 onwards
+   * work as usual. With focusOnStart (Practice again) the page also goes back to the top.
+   */
+  opensOnQuestion?: boolean
 }
 
 /**
@@ -108,7 +115,7 @@ export interface PracticeRunnerProps {
  * practice set that ends with exactly one miss offers a bonus question first
  * (recorded in the same session); getting it right finishes with `bonusRedeemed`.
  */
-export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart, focusOnStart = false }: PracticeRunnerProps) {
+export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart, focusOnStart = false, opensOnQuestion = false }: PracticeRunnerProps) {
   const { entries, failed } = useMemo(() => generateEntries(refs), [refs])
   const [index, setIndex] = useState(0)
   const [responses, setResponses] = useState<Responses>({})
@@ -165,13 +172,14 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
       topRef.current?.scrollIntoView({ block: 'start', behavior: scrollBehavior() })
       // the Next button just disappeared: keep focus in the new question (a math input may take it on desktop)
       questionRef.current?.focus({ preventScroll: true })
-    } else if (focusOnStart) {
+    } else if (focusOnStart || opensOnQuestion) {
       // the Start button just disappeared, possibly far down the page: start at the top with question 1
-      window.scrollTo({ top: 0, behavior: 'auto' })
-      // a math input may already have taken focus (desktop): leave it there
+      if (focusOnStart) window.scrollTo({ top: 0, behavior: 'auto' })
+      // a math input may already have taken focus (desktop): leave it there (opening on question 1,
+      // none does, so the question block takes it)
       if (!questionRef.current?.contains(document.activeElement)) questionRef.current?.focus({ preventScroll: true })
     }
-  }, [index, finished, bonusOffer, entries.length, stopwatch, focusOnStart])
+  }, [index, finished, bonusOffer, entries.length, stopwatch, focusOnStart, opensOnQuestion])
 
   // How the last check was asked for: from `sm` up the action row sits under the feedback, often below
   // the fold, so a keyboard user is shown the button focus moves to (a mouse user keeps the feedback's
@@ -503,7 +511,8 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
             headerAside={aside}
             allowHint
             onHintShown={() => setUsedHint(true)}
-            autoFocus
+            // opening on question 1, its block has focus (the answer box is the next Tab stop)
+            autoFocus={!(opensOnQuestion && index === 0)}
             feedbackRef={feedbackRef}
           />
           {stage === 'retry' ? (

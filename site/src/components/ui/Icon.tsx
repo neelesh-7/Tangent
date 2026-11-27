@@ -320,10 +320,12 @@ export function PipIcon(props: IconProps) {
   )
 }
 
+/** A speedometer: playback speed. */
 export function GaugeIcon(props: IconProps) {
   return (
     <IconBase {...props}>
-      <path d="M4.2 17a8.5 8.5 0 1 1 15.6 0M12 13l3.5-4.5" />
+      <path d="M5.04 18.88a8.5 8.5 0 1 1 13.92 0M12 14l3.55-4.2" />
+      <circle cx="12" cy="14" r="1.2" fill="currentColor" stroke="none" />
     </IconBase>
   )
 }
@@ -427,11 +429,12 @@ export function GraduationIcon(props: IconProps) {
   )
 }
 
+/** A six-tooth gear: settings. A closed toothed outline, so it never reads as a sun (SunIcon is rays). */
 export function CogIcon(props: IconProps) {
   return (
     <IconBase {...props}>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M12 3.5v2.2M12 18.3v2.2M20.5 12h-2.2M5.7 12H3.5M18 6l-1.6 1.6M7.6 16.4 6 18M18 18l-1.6-1.6M7.6 7.6 6 6" />
+      <path d="M9.98 5.4 10.21 2.77A9.4 9.4 0 0 1 13.79 2.77L14.02 5.4A6.9 6.9 0 0 1 16.71 6.95L19.09 5.83A9.4 9.4 0 0 1 20.89 8.94L18.72 10.45A6.9 6.9 0 0 1 18.72 13.55L20.89 15.06A9.4 9.4 0 0 1 19.09 18.17L16.71 17.05A6.9 6.9 0 0 1 14.02 18.6L13.79 21.23A9.4 9.4 0 0 1 10.21 21.23L9.98 18.6A6.9 6.9 0 0 1 7.29 17.05L4.91 18.17A9.4 9.4 0 0 1 3.11 15.06L5.28 13.55A6.9 6.9 0 0 1 5.28 10.45L3.11 8.94A9.4 9.4 0 0 1 4.91 5.83L7.29 6.95A6.9 6.9 0 0 1 9.98 5.4Z" />
+      <circle cx="12" cy="12" r="2.9" />
     </IconBase>
   )
 }

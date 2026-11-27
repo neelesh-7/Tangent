@@ -9,13 +9,11 @@ import { Container } from './Container'
 
 const YEAR = new Date().getFullYear()
 
-/** Typefaces and libraries only: no people are named here. */
-const CREDITS: { label: string; value: string }[] = [
-  { label: 'Typefaces', value: 'Inter Tight and JetBrains Mono' },
-  { label: 'Math', value: 'KaTeX and MathLive' },
-  { label: '3D', value: 'three.js' },
-  { label: 'Motion', value: 'GSAP' },
-]
+/** The disclaimer without its "Independent project." opening, which the owner had taken off the footer. */
+const NOT_AFFILIATED = DISCLAIMER.replace(/^Independent project\.\s*/, '')
+
+/** The gap between columns from 768 px: the grid's own, plus the width of the arrows hanging into it. */
+const wideGap = 'md:gap-x-[calc(var(--col-gap)+1.5em)]'
 
 const linkClass =
   'tg-footer-link inline-flex min-h-11 items-center py-1 text-left text-muted underline-offset-4 transition-colors hover:text-ink hover:underline'
@@ -35,22 +33,21 @@ function Item({ children }: { children: ReactNode }) {
 }
 
 /**
- * imdday's white footer, white in both themes, in four columns: Learn, You, Tangent and Credits,
- * then the logo, the copyright line and the disclaimer. chrome.css (.tg-footer) scopes the colour
- * tokens so text, links, focus rings and badges read on white.
+ * imdday's white footer, white in both themes, on a four-column grid: Learn, You, then Tangent
+ * across the last two columns (a full row of its own from 480 to 1279 px), then the logo, the
+ * copyright line and the disclaimer. chrome.css (.tg-footer) scopes the colour tokens so text,
+ * links, focus rings and badges read on white.
  */
 export function SiteFooter() {
   const flagship = getCourse(DEFAULT_COURSE_SLUG)
   const { pathname } = useLocation()
   const tangentId = useId()
-  const creditsId = useId()
   const comingSoon = (flagship?.comingSoon ?? []).map((c) => c.title)
 
   return (
     <footer data-print-hide data-stage-ignore className="tg-footer mt-20 text-body">
       <Container size="wide" className="py-[calc(50.77px+2.56vw)]">
-        {/* from 768 px the arrows hang into the gap between columns, so the gap grows by their width */}
-        <div className="grid grid-cols-1 gap-x-col-gap gap-y-12 min-[480px]:grid-cols-2 md:gap-x-[calc(var(--col-gap)+1.5em)] xl:grid-cols-4">
+        <div className={`grid grid-cols-1 gap-x-col-gap gap-y-12 min-[480px]:grid-cols-2 ${wideGap} xl:grid-cols-4`}>
           <nav aria-label="Learn">
             <h2 className={headingClass}>Learn</h2>
             <ul className="md:-ml-[1.5em]">
@@ -110,29 +107,22 @@ export function SiteFooter() {
             <p className={`mt-4 max-w-[22rem] ${lineClass}`}>No sign-up needed. Your progress is saved in this browser automatically.</p>
           </nav>
 
-          <section aria-labelledby={tangentId}>
+          {/*
+            Two columns wide, where Credits used to be. While it has a row to itself (768 to 1279 px) its
+            text sits in two columns lined up with Learn and You (same gap), so lines stay readable; from
+            1280 px, beside them, the about line runs across both of its columns.
+          */}
+          <section aria-labelledby={tangentId} className="min-[480px]:col-span-2">
             <h2 id={tangentId} className={headingClass}>
               {SITE_NAME}
             </h2>
-            <div className="max-w-[24rem] space-y-4">
-              <p className={lineClass}>{ABOUT_LINE}</p>
-              <p className={`${lineClass} text-ink`}>{REGION_LINE}</p>
-              {comingSoon.length > 0 ? <p className={`${lineClass} text-ink`}>Coming soon: {comingSoon.join(', ')}</p> : null}
+            <div className={`grid grid-cols-1 gap-y-4 md:grid-cols-2 xl:grid-cols-1 ${wideGap}`}>
+              <p className={`max-w-[40rem] md:max-w-none ${lineClass}`}>{ABOUT_LINE}</p>
+              <div className="space-y-4">
+                <p className={`${lineClass} text-ink`}>{REGION_LINE}</p>
+                {comingSoon.length > 0 ? <p className={`${lineClass} text-ink`}>Coming soon: {comingSoon.join(', ')}</p> : null}
+              </div>
             </div>
-          </section>
-
-          <section aria-labelledby={creditsId}>
-            <h2 id={creditsId} className={headingClass}>
-              Credits
-            </h2>
-            <dl className="space-y-3">
-              {CREDITS.map((c) => (
-                <div key={c.label}>
-                  <dt className="text-ink">{c.label}</dt>
-                  <dd className={lineClass}>{c.value}</dd>
-                </div>
-              ))}
-            </dl>
           </section>
         </div>
 
@@ -144,7 +134,7 @@ export function SiteFooter() {
             <p>
               © {YEAR} {SITE_NAME} · Free for every student.
             </p>
-            <p>{DISCLAIMER}</p>
+            <p>{NOT_AFFILIATED}</p>
           </div>
         </div>
       </Container>
