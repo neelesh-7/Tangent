@@ -8,9 +8,10 @@
  *   (with its neighbours making room for an open card), blended by the layout, then grown in place
  *   by how open it is, its orientation never jumping from one frame to the next;
  * - the cards are sorted back to front (open cards last) and written to the instance buffers;
+ *   while no page text is on screen (the browse section's hold) the ring sheds its dim (ringBright);
  * - the unit labels and the open card's caption are placed beside their cards (HTML, aria-hidden
- *   labels kept off the page's text and off each other; the caption is a link, kept off the other
- *   cards).
+ *   labels kept off the page's text, off each other and off every open card; the caption is a link,
+ *   kept off the other cards).
  *
  * Opening a card: in the browse section only (hoverAllowed), a resting mouse over a card, or a tap,
  * opens it in place: it grows, comes a little forward and turns towards the viewer, its neighbours
@@ -52,6 +53,7 @@ import {
   blendConfigs,
   BROWSE_FACE,
   BROWSE_MIN,
+  boxQuadGap,
   browseZone,
   CAMERA,
   CARD_SPRING,
@@ -84,8 +86,10 @@ import {
   quadDistance,
   quatRotate,
   RING,
+  ringBright,
   ringCardPose,
   ringShape,
+  RING_BRIGHT,
   facingEnds,
   SETTLED_MIN,
   SHIFT_SPRING,
@@ -148,6 +152,8 @@ const CAPTION_AT = 0.5
 const MIN_PICK_AREA = 900
 /** a tap this near a card (px) opens it: the nearest card, when the tap is on none */
 const TAP_SLOP = 20
+/** a touch that moves further than this (px) before it lifts is not a tap */
+const TAP_MOVE = 10
 /** an open card in the browse section stays this far inside it (px, top and bottom) */
 const KEEP_IN_PAD = 8
 const REVEAL_SEC = 2
@@ -169,8 +175,10 @@ const LABEL_GAP = 6
 const TAN_HALF_FOV = Math.tan(((CAMERA.fovY / 2) * Math.PI) / 180)
 /** px over which a label turns off as it reaches the header or the tab bar */
 const LABEL_EDGE = 12
-/** px kept between two labels */
+/** px kept between two labels, and between a label and an open card that is not its own */
 const LABEL_PAD = 8
+/** a label fades out at once within this many px of an open card's edge as drawn (it has already begun to fade as the card began to grow towards it) */
+const LABEL_OPEN_FADE = 4
 /** the teaser starts once its card has been open this long, and fades in over this */
 const VIDEO_DWELL_MS = 300
 const VIDEO_FADE_SEC = 0.35
@@ -289,6 +297,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     uCardSize: { value: new Vector2(RING.cardW, RING.cardH) },
     uDepthRange: { value: new Vector2(2, 8) },
     uDim: { value: 0.5 },
+    uBright: { value: 0 },
     uSpot: { value: 0 },
     uTime: { value: 0 },
     uGrain: { value: SHADE.grain * 2 },
@@ -317,6 +326,9 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   const poses = poser.poses
   const quads = new Float64Array(N * 8)
   const quadOk = new Uint8Array(N)
+  /** each open card's quad once fully open (poser.full): the labels keep off it as it grows */
+  const fullQuads = new Float64Array(N * 8)
+  const fullOk = new Uint8Array(N)
   /** each card's quad where it rests (before it opens): what hover picks, so the pointer resting on a card's place opens it */
   const restQuads = new Float64Array(N * 8)
   const restOk = new Uint8Array(N)
@@ -408,7 +420,8 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   const hold = { pointer: false, focus: false }
   const hover = newHoverState()
   const pointer = { x: 0, y: 0, inside: false, type: '', eligible: false, stale: false, movedAt: -Infinity }
-  let tap: { id: number; x: number; y: number; t: number } | null = null
+  /** a touch on its way to being a tap: where it went down, the card drawn under it then (-1 none) and whether that card could open there */
+  let tap: { id: number; x: number; y: number; t: number; card: number; ok: boolean } | null = null
   /** the kind of pointer that last went down (a click after a touch is the tap's, handled on pointerup) */
   let downType = ''
   /** the browse section shows a pointer cursor over a card a click opens */
@@ -445,12 +458,13 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   const labelShown = new Uint8Array(G)
   /** how far each label is from page text this frame (px, up to the clearance it needs) */
   const labelClear = new Float64Array(G)
+  /** how far each label is from the nearest open card as drawn this frame (px) */
+  const labelCardGap = new Float64Array(G).fill(Infinity)
   const labelWritten = new Float64Array(G).fill(-1)
   const labelOrder = Array.from({ length: G }, (_, g) => g)
   const labelRank = new Float64Array(G)
   const byLabelRank = (a: number, b: number) => labelRank[a] - labelRank[b]
   const placedBoxes = new Float64Array(G * 4)
-  const openBox: Rect = { left: 0, top: 0, width: 0, height: 0 }
   let labelsMeasured = false
   const obstacles = createTextObstacles()
   const anchorArray: Vec3 = [0, 0, 0]
@@ -715,7 +729,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   const v3 = new Vector3()
   const q4 = new Quaternion()
   const s3 = new Vector3()
-  const poseInput = { shape, motion, frame: frameA, open, emph, shift: 0, rest: null as RingShape | null, faced: null as RingShape | null, keep: null as typeof keep | null, vp }
+  const poseInput = { shape, motion, frame: frameA, open, emph, shift: 0, rest: null as RingShape | null, faced: null as RingShape | null, keep: null as typeof keep | null }
   /** the nearest and furthest resting card this frame (distance from the camera), for the browse ring's depth shading */
   let restNear = 0
   let restFar = 1
@@ -723,7 +737,6 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   function computePoses(dt: number) {
     poseInput.frame = frameA
     poseInput.shift = sc[1]
-    poseInput.vp = vp
     // a card opened in the browse section grows only as far as the section's part of the screen
     // allows, moved in from an edge; so does a card closing there (as another opens, or after it),
     // in the last part known, so it never jumps back
@@ -758,6 +771,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
       const rest = poser.bases[i]
       restKey[i] = rest.p[2]
       restOk[i] = cardQuad(rest, vp, restQuads, i * 8) ? 1 : 0
+      fullOk[i] = poser.fullOk[i] && cardQuad(poser.full[i], vp, fullQuads, i * 8) ? 1 : 0
     }
     restOrder.sort(byRestDepth)
     const reach = (Math.hypot(RING.cardW, RING.cardH) / 2) * Math.max(1, shape.scale * 1.6, frameA.s)
@@ -807,11 +821,13 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
    * The unit labels: above each group on a ring, a tab on its first card in the array. Each one is
    * on or off (stageMath labelOn, with hysteresis, so a label at rest is shown or hidden, never left
    * faint) and its opacity eases there (fadeToward, about 0.2 s): off while the cards morph between
-   * the ring and the array, where the open card has grown, under the header or the tab bar, near
+   * the ring and the array, near an open card (also where it is growing to, so the label fades as
+   * the card starts to grow; a card of the label's own group on the ring has the label above it as
+   * drawn, and in the array the tab rides on its first card), under the header or the tab bar, near
    * page text, or over a label nearer the viewer (the open card's group and the nearest group go
    * first). Near page text, a link or a control (obstacles.ts) it also fades with its distance from
    * it, at once, gone before it touches (textClearance): never over text, however fast the page
-   * scrolls. True while a label is still fading.
+   * scrolls; and so it does at an open card's edge as drawn. True while a label is still fading.
    */
   function placeLabels(dt: number, now: number): boolean {
     const els = opts.dom.labels()
@@ -828,11 +844,9 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
       return false
     }
 
-    // a label the open card has grown under steps aside until it closes
+    // the most open card: its group's label goes first
     let openCard = -1
     for (let i = 0; i < N; i++) if (open[i] > 0.02 && (openCard < 0 || open[i] > open[openCard])) openCard = i
-    if (openCard >= 0 && quadOk[openCard]) quadBounds(quads, openBox, openCard * 8)
-    else openCard = -1
     if (!labelsMeasured && base > 0.001) {
       labelsMeasured = true
       for (let g = 0; g < G; g++) {
@@ -845,6 +859,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     const layoutT = shape.layout
     for (let g = 0; g < G; g++) {
       labelWant[g] = 0
+      labelCardGap[g] = Infinity
       if (base <= 0.001) continue
       const grp = slots.groups[g]
       // the ring: centred on the middle of the group, just above its topmost card on screen (a
@@ -856,8 +871,9 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
       const ringDepth = mid.depth
       let ringY = mid.y - (RING.cardH * ringPose.s * vp.height) / (2 * Math.max(0.2, mid.depth) * TAN_HALF_FOV * 2)
       for (let i = grp.first; i <= grp.last; i++) {
-        if (!restOk[i]) continue
-        for (let k = 0; k < 4; k++) ringY = Math.min(ringY, restQuads[i * 8 + 2 * k + 1])
+        if (restOk[i]) for (let k = 0; k < 4; k++) ringY = Math.min(ringY, restQuads[i * 8 + 2 * k + 1])
+        // and above its open card as drawn, so it is never over it (it rises as the card grows)
+        if (open[i] > 0.001 && quadOk[i]) for (let k = 0; k < 4; k++) ringY = Math.min(ringY, quads[i * 8 + 2 * k + 1])
       }
       // the array: a tab on the top left corner of the group's first card, as it is pushed and grown
       const first = poses[grp.first]
@@ -882,16 +898,44 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
       // (off once it reaches the header or the tab bar: labels are on or off, so a narrow band will do)
       const edge = smoothstep((y - margins.top) / LABEL_EDGE) * smoothstep((vp.height - margins.bottom - labelH[g] - y) / LABEL_EDGE)
       const inView = depth > 0.2 ? edge : 0
-      // (a tab on the open card itself moves with it)
-      const covered =
-        openCard >= 0 &&
-        openCard !== grp.first &&
-        x < openBox.left + openBox.width &&
-        x + labelW[g] > openBox.left &&
-        y < openBox.top + openBox.height &&
-        y + labelH[g] > openBox.top
-          ? open[openCard]
-          : 0
+      // never over an open card (growing or closing too): its own group's on the ring is below it
+      // (above), and in the array the tab rides on its first card's corner; it keeps LABEL_PAD clear
+      // of any other open card, as drawn and fully open, so it fades out as soon as the card starts
+      // to grow towards it
+      let overOpen = false
+      let nearest = Infinity
+      for (let j = 0; j < N; j++) {
+        if (!(open[j] > 0.001)) continue
+        const now = quadOk[j] ? boxQuadGap(x, y, labelW[g], labelH[g], quads, j * 8) : Infinity
+        nearest = Math.min(nearest, now)
+        const own = j >= grp.first && j <= grp.last && (layoutT < 0.5 || j === grp.first)
+        if (own) {
+          if (now < 1) overOpen = true
+          continue
+        }
+        // the box round where it is and where it is growing to: its whole way there
+        let l = Infinity
+        let t = Infinity
+        let r = -Infinity
+        let bt = -Infinity
+        for (let k = 0; k < 4; k++) {
+          const o = j * 8 + 2 * k
+          if (quadOk[j]) {
+            l = Math.min(l, quads[o])
+            r = Math.max(r, quads[o])
+            t = Math.min(t, quads[o + 1])
+            bt = Math.max(bt, quads[o + 1])
+          }
+          if (fullOk[j]) {
+            l = Math.min(l, fullQuads[o])
+            r = Math.max(r, fullQuads[o])
+            t = Math.min(t, fullQuads[o + 1])
+            bt = Math.max(bt, fullQuads[o + 1])
+          }
+        }
+        if (now < LABEL_PAD || (x - LABEL_PAD < r && x + labelW[g] + LABEL_PAD > l && y - LABEL_PAD < bt && y + labelH[g] + LABEL_PAD > t)) overOpen = true
+      }
+      labelCardGap[g] = nearest
       // nor under the open card's caption (it is drawn over the labels)
       const underCaption =
         capShown &&
@@ -900,7 +944,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
         x + labelW[g] + LABEL_PAD > capLeft &&
         y - LABEL_PAD < capTop + capSize.height &&
         y + labelH[g] + LABEL_PAD > capTop
-      labelWant[g] = underCaption ? 0 : base * inView * (1 - covered)
+      labelWant[g] = underCaption || overOpen ? 0 : base * inView
       // who goes first where two would overlap: the open card's group, then the nearest; a label
       // already showing keeps its place a little longer, so two never swap back and forth
       const mine = openCard >= grp.first && openCard <= grp.last
@@ -943,8 +987,9 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
       if (next !== want) fading = true
       labelO[g] = next < 0.005 && want === 0 ? 0 : next
       // near text it fades with the distance, straight away (not over time): only while it moves
-      // past text, since a label that stays near text turns off
-      const shown = Math.min(labelO[g], textClearance(labelClear[g]))
+      // past text, since a label that stays near text turns off; and at an open card's edge, should
+      // the card outgrow the fade
+      const shown = Math.min(labelO[g], textClearance(labelClear[g]), smoothstep(labelCardGap[g] / LABEL_OPEN_FADE))
       const opacity = shown < 0.005 ? 0 : shown
       // it moves with its group while it shows or fades
       const moved = opacity > 0 && (x !== labelX[g] || y !== labelY[g])
@@ -1241,11 +1286,24 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     updateCursor()
     if (updateVideo(now, dt)) busy = true
     uniforms.uDim.value = shape.dim
+    uniforms.uBright.value = brightness(now)
     uniforms.uFade.value = fade
     uniforms.uTime.value = reduced ? 0 : clock
     renderer.render(scene, camera)
 
     return busy || presented >= 0 || capCard >= 0
+  }
+
+  /**
+   * How much of the dim the ring sheds this frame (stageMath ringBright): only while no page text
+   * is on screen or near it (obstacles.ts, in page coordinates, so the scroll is always current)
+   * and the browse section holds most of the ring.
+   */
+  function brightness(now: number): number {
+    if (shape.browse <= RING_BRIGHT.from) return 0
+    obstacles.refresh(now)
+    const away = obstacles.distance(0, 0, vp.width, vp.height, RING_BRIGHT.margin + RING_BRIGHT.ramp)
+    return ringBright(away, shape.browse)
   }
 
   function rectOf(el: Element, out: Rect): Rect {
@@ -1288,7 +1346,10 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   function onPointerDown(e: PointerEvent) {
     downType = e.pointerType
     if (e.pointerType === 'mouse' || !e.isPrimary) return
-    tap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }
+    // the card is picked where the finger lands, from the cards as drawn then (the ring may still be
+    // moving into place when the finger lifts: a tap never opens a card it did not land on)
+    const card = visible && atlasReady && eligibleTarget(e.target) ? cardNear(e.clientX, e.clientY) : -1
+    tap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), card, ok: mayOpen(card) }
   }
   /** A mouse click on a card in the browse section opens its lesson (the caption's link does too). */
   function onClick(e: MouseEvent) {
@@ -1304,19 +1365,22 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     const t = tap
     tap = null
     if (!t || t.id !== e.pointerId) return
-    if (Math.hypot(e.clientX - t.x, e.clientY - t.y) > 10 || performance.now() - t.t > 600) return
+    if (Math.hypot(e.clientX - t.x, e.clientY - t.y) > TAP_MOVE || performance.now() - t.t > 600) return
     const tgt = e.target
     // a tap on the caption is its link's
     if (tgt instanceof Element && tgt.closest('[data-stage-overlay]')) return
     pointer.type = e.pointerType
-    // the card tapped, or the nearest within a finger's width
-    const card = visible && atlasReady && eligibleTarget(tgt) ? cardNear(e.clientX, e.clientY) : -1
+    // the card the finger landed on, or the nearest within a finger's width, as drawn then
+    const card = visible && atlasReady && eligibleTarget(tgt) ? t.card : -1
     // a second tap on the open card goes to its lesson, like its caption's link
     if (card >= 0 && card === presented && open[card] > 0.5) {
       opts.onOpen(lessons[card], false)
       return
     }
-    if (card >= 0 && card !== presented && mayOpen(card)) {
+    // (allowed where the finger landed, or where it lifted: the ring may have carried it a little
+    // way since; grown, it is kept inside the section, and it goes back at once if the page has
+    // scrolled on to text)
+    if (card >= 0 && card !== presented && (t.ok || mayOpen(card))) {
       present(card, 'touch')
       return
     }
@@ -1420,7 +1484,9 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
       alpha: poser.alpha,
       labels: labelO,
       lit,
-      state: () => ({ presented, external, externalOpen, rowCard: settled >= SETTLED_MIN && externalOpen ? external : -1, settled, capCard, capShown, videoCard, videoReady, videoMix, zone, reduced, held: hover.held }),
+      fullQuads,
+      fullOk,
+      state: () => ({ presented, external, externalOpen, rowCard: settled >= SETTLED_MIN && externalOpen ? external : -1, settled, capCard, capShown, videoCard, videoReady, videoMix, zone, reduced, held: hover.held, bright: uniforms.uBright.value, tap: tap?.card ?? null }),
     }
   }
 

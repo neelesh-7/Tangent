@@ -6,12 +6,14 @@
  *   draws it (shadeGrey) with each preset's dim, on the face, at a bevelled edge and on the glass
  *   sides. The covers' figures are in __dev__/cover-light.json; after the covers change, run
  *   `node src/components/stage/__dev__/cover-light.mjs` from site/ (the first test says so);
- * - on a phone, where the cards are drawn large, against a pure white board and the film grain.
+ * - on a phone, where the cards are drawn large, against a pure white board and the film grain;
+ * - the ring sheds its dim only while no page text is on screen or near it (stageMath ringBright).
  * The text shadows are not counted: WCAG does not.
  */
 import { describe, expect, it } from 'vitest'
 import { STAGE_PRESETS } from './presets'
-import { SHADE, shadeGrey } from './shaders'
+import { FRAGMENT_SHADER, SHADE, shadeGrey } from './shaders'
+import { RING_BRIGHT, ringBright } from './stageMath'
 
 interface NodeFs {
   readFileSync(path: URL, encoding: 'utf8'): string
@@ -112,6 +114,37 @@ describe('page text over the ring', () => {
         expect(onGrey(shadeGrey(p99, { dim: preset.dim, side: true })), `${at}: glass side`).toBeGreaterThanOrEqual(4.5)
       }
     }
+  })
+
+  it('sheds the dim only while no page text is on screen (the browse section’s hold), so text never meets a brightened cover', () => {
+    const covers = Object.entries(coverLight?.covers ?? {})
+    for (const [name, preset] of Object.entries(STAGE_PRESETS)) {
+      for (const [stem, { p99 }] of covers) {
+        // with text on screen, or within the margin of it, nothing is shed, whatever the browse section's share
+        for (const d of [0, RING_BRIGHT.margin / 2, RING_BRIGHT.margin]) {
+          for (const browse of [0, RING_BRIGHT.from, 0.9, 1]) {
+            const bright = ringBright(d, browse)
+            expect(bright, `${d} px, browse ${browse}`).toBe(0)
+            for (const look of [{}, { bevel: 1 }, { side: true }]) {
+              const at = `${name} over ${stem} ${JSON.stringify(look)}, text ${d} px off screen`
+              expect(onGrey(shadeGrey(p99, { dim: preset.dim, bright, ...look })), at).toBeGreaterThanOrEqual(4.5)
+            }
+          }
+        }
+      }
+    }
+    // shedding it all draws a cover at its own brightness: only where no text is
+    for (const c of [0.4, 0.86, 1]) {
+      expect(shadeGrey(c, { dim: 0.5, bright: 1 })).toBeCloseTo(c, 9)
+      expect(shadeGrey(c, { dim: 0.5, bright: 0 })).toBeCloseTo(shadeGrey(c, { dim: 0.5 }), 12)
+    }
+    // the engine sheds it by how far the nearest page text is from the whole screen, and the browse section's share
+    expect(engineSource).toContain('uniforms.uBright.value = brightness(now)')
+    expect(engineSource).toContain('obstacles.distance(0, 0, vp.width, vp.height, RING_BRIGHT.margin + RING_BRIGHT.ramp)')
+    expect(engineSource).toContain('return ringBright(away, shape.browse)')
+    // and the shader as shadeGrey does
+    expect(FRAGMENT_SHADER).toContain('float rest = (1.0 - uDim * (1.0 - uBright)) * vShade')
+    expect(RING_BRIGHT.margin).toBeGreaterThanOrEqual(40)
   })
 
   it('on a phone stays at 4.5:1 with room to spare over a pure white board, grain included: every preset, the units band and its active card, a unit page', () => {

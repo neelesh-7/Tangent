@@ -6,7 +6,7 @@
  * section's setting starts to blend in.
  */
 import { describe, expect, it } from 'vitest'
-import { activeRow, centreRow, nearestRow, READING_BAND, READING_LINE, realMove } from './activeLesson'
+import { activeRow, centreRow, nearestRow, pastLastRow, READING_BAND, READING_LINE, realMove } from './activeLesson'
 import { BROWSE_SECTION, STAGE_PRESETS, UNITS_SECTION } from '../stage/presets'
 import { sectionHolds } from '../stage/stageMath'
 
@@ -36,6 +36,32 @@ describe('the row the reading line makes active', () => {
     expect(nearestRow(rows(-500), line, band)).toBeNull()
     expect(nearestRow([], line, band)).toBeNull()
     expect(nearestRow([{ id: 'flat', top: 400, bottom: 400 }], line, band)).toBeNull()
+  })
+})
+
+describe('past the end of the list (the Units page down to its footer)', () => {
+  it('knows when the list has scrolled past its last row', () => {
+    expect(pastLastRow(rows(-400), band.top)).toBe(true)
+    expect(pastLastRow(rows(line), band.top)).toBe(false)
+    expect(pastLastRow(rows(vh), band.top)).toBe(false)
+    expect(pastLastRow([], band.top)).toBe(false)
+  })
+
+  it('keeps the array where the last row left it, closed, never sliding back to the first unit', () => {
+    let centre: string | null = null
+    const seen: (string | null)[] = []
+    for (let top = vh; top > -900; top -= 4) {
+      const at = rows(top)
+      const sources = { hovered: null, focused: null, scrolled: nearestRow(at, line, band), past: pastLastRow(at, band.top) }
+      centre = centreRow(sources, centre)
+      if (seen[seen.length - 1] !== centre) seen.push(centre)
+      // past the end no row is active (none is on the reading line), its card closed
+      if (sources.past) expect(activeRow(sources, true)).toBeNull()
+    }
+    // none before the list reaches the reading band, then each row in turn, and the last one stays
+    expect(seen).toEqual([null, 'l0', 'l1', 'l2', 'l3', 'l4'])
+    // above the list (scrolling back up to the page's top) the array goes back to its start
+    expect(centreRow({ hovered: null, focused: null, scrolled: null, past: false }, 'l4')).toBeNull()
   })
 })
 

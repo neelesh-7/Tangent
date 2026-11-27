@@ -7,7 +7,9 @@
  * Only while the units section holds the ring by itself (`holds`, useStageSectionHolds): as soon as
  * the next section starts to blend in (or before the section has blended in), no row is active and
  * the card closes back into the array, so it never swells or lights up under the text. The array
- * still stays centred on that row's card (closed), so it does not slide away as it morphs.
+ * still stays centred on that row's card (closed), so it does not slide away as it morphs; and once
+ * the list has scrolled past its last row (the Units page, down to the footer) it stays where the
+ * last row left it, never sliding back to the first unit.
  *
  * Hover counts only after the mouse really moves: while the page scrolls under a resting mouse the
  * row under it changes by itself (and browsers report that as the pointer going over a new row), so
@@ -52,14 +54,28 @@ export interface ActiveSources {
   hovered: string | null
   focused: string | null
   scrolled: string | null
+  /** the list has scrolled past its last row (every row above the reading band) */
+  past?: boolean
 }
 
-/** The row the array centres on: hover, then focus, then the reading line. */
-export function centreRow(sources: ActiveSources): string | null {
-  return sources.hovered ?? sources.focused ?? sources.scrolled
+/**
+ * Whether the list has scrolled past its last row: it has rows and the last one's middle is above
+ * the reading band (`bandTop`, px from the viewport's top).
+ */
+export function pastLastRow(rows: readonly RowBox[], bandTop: number): boolean {
+  const last = rows[rows.length - 1]
+  return last !== undefined && (last.top + last.bottom) / 2 < bandTop
 }
 
-/** The active row (marked, its card open): the centred row, none while the section does not hold the ring. */
+/**
+ * The row the array centres on: hover, then focus, then the reading line; past the list's last
+ * row, the one it centred on before (`previous`), so the array stays where the last row left it.
+ */
+export function centreRow(sources: ActiveSources, previous: string | null = null): string | null {
+  return sources.hovered ?? sources.focused ?? sources.scrolled ?? (sources.past ? previous : null)
+}
+
+/** The active row (marked, its card open): the hovered, focused or reading line's row, none while the section does not hold the ring. */
 export function activeRow(sources: ActiveSources, holds: boolean): string | null {
   return holds ? centreRow(sources) : null
 }
@@ -109,13 +125,13 @@ export function useActiveLesson(listRef: RefObject<HTMLElement | null>, holds = 
     const list = listRef.current
     if (!list) return
     // what each source says, and what the list and the ring show now
-    const sources: ActiveSources = { hovered: null, focused: null, scrolled: null }
+    const sources: ActiveSources = { hovered: null, focused: null, scrolled: null, past: false }
     const at = { current: null as string | null, centre: null as string | null, raf: 0 }
     const seen: PointerSeen = { x: NaN, y: NaN }
 
     const apply = () => {
       const next = activeRow(sources, holdsRef.current)
-      const centre = centreRow(sources)
+      const centre = centreRow(sources, at.centre)
       if (next === at.current && centre === at.centre) return
       at.centre = centre
       if (next !== at.current) {
@@ -135,6 +151,7 @@ export function useActiveLesson(listRef: RefObject<HTMLElement | null>, holds = 
         rows.push({ id, top: r.top, bottom: r.bottom })
       }
       sources.scrolled = nearestRow(rows, vh * READING_LINE, { top: vh * READING_BAND.top, bottom: vh * READING_BAND.bottom })
+      sources.past = pastLastRow(rows, vh * READING_BAND.top)
       apply()
     }
     const schedule = () => {

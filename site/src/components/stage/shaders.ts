@@ -7,7 +7,9 @@
  * - a soft bevel lightens the faces near their edges and lets a little of what is behind through;
  * - cards are dimmed and slightly desaturated, and dimmer still outside the unit a page brings out
  *   (`shade`) or while another card is open (`spot`); a card opens to full brightness and colour
- *   only where no text is over it (`lit`: the browse section, the array beside the units text);
+ *   only where no text is over it (`lit`: the browse section, the array beside the units text); the
+ *   whole ring sheds the dim while no page text is on screen (`bright`, stageMath ringBright: the
+ *   browse section's hold);
  * - the mono set is greyscale; film grain; a load reveal that fades cards in from the page
  *   colour, nearest first; and an overall fade (`uFade`) for reduced motion's crossfades.
  * An open card has its depth pulled towards the near plane so it draws over its neighbours.
@@ -49,12 +51,13 @@ function f(n: number): string {
 
 /**
  * What the shader makes of a grey cover value `c` (0..1, as stored: sRGB), before grain and the load
- * reveal: dimmed by `dim` (and by `shade` 0..1 and `spot`) unless lit, then lightened towards that
- * level by the bevel (0..1 at a face's edge) or on the glass sides.
+ * reveal: dimmed by `dim` (less by `bright`, 0..1, where no page text is on screen; and more by
+ * `shade` 0..1 and `spot`) unless lit, then lightened towards that level by the bevel (0..1 at a
+ * face's edge) or on the glass sides.
  */
-export function shadeGrey(c: number, o: { dim: number; lit?: number; spot?: number; shade?: number; bevel?: number; side?: boolean }): number {
+export function shadeGrey(c: number, o: { dim: number; lit?: number; spot?: number; shade?: number; bevel?: number; side?: boolean; bright?: number }): number {
   const lit = o.lit ?? 0
-  const rest = (1 - o.dim) * (o.shade ?? 1) * (1 + (SHADE.spotDim - 1) * (o.spot ?? 0))
+  const rest = (1 - o.dim * (1 - (o.bright ?? 0))) * (o.shade ?? 1) * (1 + (SHADE.spotDim - 1) * (o.spot ?? 0))
   const level = rest + (1 - rest) * lit
   let col = c * level
   if (o.side) col += (level - col) * SHADE.sideLift
@@ -99,6 +102,7 @@ uniform vec3 uBg;        // the page colour
 uniform vec2 uCardSize;
 uniform vec2 uDepthRange;
 uniform float uDim;
+uniform float uBright;   // 0..1: no page text on screen, the ring sheds its dim
 uniform float uSpot;
 uniform float uTime;
 uniform float uGrain;
@@ -140,10 +144,11 @@ void main() {
   float lit = vCard.y;
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   // greyscale in the mono set, except as the card opens
-  float sat = mix(${f(SHADE.restSaturation)}, 1.0, lit) * (1.0 - vCard.z * (1.0 - lit));
+  float sat = mix(${f(SHADE.restSaturation)}, 1.0, max(lit, uBright)) * (1.0 - vCard.z * (1.0 - lit));
   col = mix(vec3(lum), col, sat);
-  // the card's own white: dimmed (more outside the unit brought out, and while another card is open) unless lit
-  float rest = (1.0 - uDim) * vShade * mix(1.0, ${f(SHADE.spotDim)}, uSpot);
+  // the card's own white: dimmed (less where no page text is on screen; more outside the unit
+  // brought out, and while another card is open) unless lit
+  float rest = (1.0 - uDim * (1.0 - uBright)) * vShade * mix(1.0, ${f(SHADE.spotDim)}, uSpot);
   float level = mix(rest, 1.0, lit);
   col *= level;
 

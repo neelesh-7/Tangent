@@ -7,8 +7,12 @@ import { AFTER_BROWSE, BROWSE_SECTION, STAGE_PRESETS, UNITS_SECTION } from './pr
 import {
   ARRAY_EXPAND,
   boxDistance,
+  BROWSE_EDGE_SHOWN,
   BROWSE_EXPAND,
   BROWSE_FACE,
+  BROWSE_LABEL_ROOM,
+  boxQuadGap,
+  browseGrowth,
   BROWSE_MIN_CARD_PX,
   BROWSE_TURN_MOST,
   browseTurn,
@@ -30,6 +34,7 @@ import {
   OPEN_MIN_SHOWN,
   quatAngle,
   RING_GUTTER,
+  ringFitScale,
   smoothstep,
   sectionHolds,
   SETTLED_MIN,
@@ -76,8 +81,11 @@ import {
   readPrebuiltAtlas,
   rectInside,
   RING,
+  RING_BRIGHT,
   RING_EXPAND,
+  ringBright,
   ringCardPose,
+  ringSlide,
   ringShape,
   sameSet,
   SHIFT_SPRING,
@@ -104,6 +112,7 @@ import {
   type RingShape,
   type RingMotion,
   type SpringParams,
+  type StageBlend,
   type StageTrigger,
   type Viewport,
 } from './stageMath'
@@ -1186,7 +1195,7 @@ describe('the browse ring', () => {
       const poser = new CardPoser(slots)
       for (let r = 0; r < 24; r++) {
         const motion: RingMotion = { ringPhase: (r / 24) * 2 * Math.PI, twistPhase: r / 24, yaw: 0, pitchOffset: 0 }
-        poser.compute({ shape, motion, frame: arrayFrame(vp), open: closed, emph: ones, shift: 0, vp }, 1 / 60)
+        poser.compute({ shape, motion, frame: arrayFrame(vp), open: closed, emph: ones, shift: 0 }, 1 / 60)
         const quads = poser.poses.map((p) => {
           const q = new Float64Array(8)
           return cardQuad(p, vp, q) ? q : null
@@ -1285,60 +1294,181 @@ describe('the browse ring', () => {
     expect(bottom - top).toBeGreaterThan(0.75 * (vp.height - m.top - m.bottom))
   })
 
-  it('opens a card towards the camera, about twice its size and a third of the screen wide, a little turned, its neighbours easing apart', () => {
+  /** The share of each card's face that a card drawn over it covers (the open card on top, then nearer ones), sampled on a grid. */
+  function coveredShares(poses: Pose[], openCard: number, vp: Viewport): number[] {
+    const quads = poses.map((p) => {
+      const q = new Float64Array(8)
+      return cardQuad(p, vp, q) ? q : null
+    })
+    const key = (i: number) => (i === openCard ? Infinity : poses[i].p[2])
+    return poses.map((_, i) => {
+      const q = quads[i]
+      if (!q || i === openCard) return 0
+      let samples = 0
+      let covered = 0
+      for (let sx = 0; sx < 12; sx++) {
+        for (let sy = 0; sy < 7; sy++) {
+          const u = (sx + 0.5) / 12
+          const v = (sy + 0.5) / 7
+          const x = (1 - v) * ((1 - u) * q[0] + u * q[2]) + v * ((1 - u) * q[6] + u * q[4])
+          const y = (1 - v) * ((1 - u) * q[1] + u * q[3]) + v * ((1 - u) * q[7] + u * q[5])
+          if (x < 0 || x > vp.width || y < 0 || y > vp.height) continue
+          samples++
+          if (poses.some((_, j) => j !== i && quads[j] !== null && key(j) > key(i) && quadContains(quads[j] as Float64Array, x, y))) covered++
+        }
+      }
+      return samples ? covered / samples : 0
+    })
+  }
+
+  it('opens a card towards the camera, about twice its size, a far one to about a front card’s size, a little turned, its neighbours easing apart, none of them more than about a quarter covered', () => {
+    for (const vp of [desktop, laptop, { width: 1920, height: 1080 }]) {
+      const shape = fitShape(ringShape(configVector(STAGE_PRESETS.browse)), vp)
+      const m = focusMargins(vp)
+      const zone = { left: m.side, top: m.top + 8, width: vp.width - 2 * m.side, height: vp.height - m.top - m.bottom - 16 }
+      const frame = arrayFrame(vp)
+      const q = new Float64Array(8)
+      const centre = (pose: Pose) => projectPoint(pose.p, vp)
+      for (const card of [0, 3, 5, 7, 10, 12]) {
+        for (let r = 0; r < 8; r++) {
+          const at = `${vp.width}x${vp.height}, card ${card}, ring at ${r}/8`
+          const motion: RingMotion = { ringPhase: (r / 8) * 2 * Math.PI, twistPhase: 0, yaw: 0, pitchOffset: 0 }
+          const poser = new CardPoser(slots)
+          poser.compute({ shape, motion, frame, open: closed, emph: ones, shift: 0 }, 1 / 60)
+          cardQuad(poser.poses[card], vp, q)
+          const rest = quadBounds(q)
+          const restAt = centre(poser.poses[card])
+          // the size a card is drawn at the ring's front, facing the camera
+          const front = (RING.cardW * shape.scale * shape.cardSize * vp.height) / (2 * (CAMERA.z - RING.radius * shape.scale * Math.cos(shape.pitch)) * Math.tan(((CAMERA.fovY / 2) * Math.PI) / 180))
+          const before = [card - 1, card + 1].filter((j) => j >= 0 && j < n).map((j) => centre(poser.poses[j]))
+          // opened on the card's spring, every frame continuous
+          const open = new Float64Array(n)
+          let x = 0
+          let v = 0
+          let prev: number[] | null = null
+          for (let f = 0; f < 120; f++) {
+            ;[x, v] = springStep(x, v, 1, 1 / 60, CARD_SPRING)
+            open[card] = x
+            poser.compute({ shape, motion, frame, open, emph: ones, shift: 0, keep: { vp, zone } }, 1 / 60)
+            const qq = poser.poses[card].q
+            if (prev) expect(quatAngle(qq, prev), at).toBeLessThanOrEqual(0.1 + 1e-9)
+            prev = [qq[0], qq[1], qq[2], qq[3]]
+          }
+          const pose = poser.poses[card]
+          cardQuad(pose, vp, q)
+          const grown = quadBounds(q)
+          expect(grown.width, at).toBeGreaterThanOrEqual(Math.min(1.8 * rest.width, zone.width))
+          // a far card comes forward to about a front card's size, no more (it used to grow 3.3 to 4.3
+          // times, to a third of the screen, and hid its neighbours by half and more); no card opens
+          // bigger than a front card does
+          expect(grown.width, at).toBeLessThanOrEqual(1.05 * (BROWSE_EXPAND.grow / (1 - BROWSE_EXPAND.pull)) * front)
+          expect(grown.width / rest.width, at).toBeLessThan(2.8)
+          // (a card well behind the ring's middle: towards its back)
+          if (poser.bases[card].p[2] < -0.6 * Math.max(...poser.bases.map((p) => p.p[2]))) {
+            expect(grown.width, at).toBeGreaterThan(0.85 * front)
+            expect(grown.width, at).toBeLessThan(1.3 * front)
+          }
+          expect(rectInside(grown, zone, 0.5), at).toBe(true)
+          // nearer the camera than where it rests
+          expect(pose.p[2], at).toBeGreaterThan(poser.bases[card].p[2])
+          // turned most of the way to the viewer, with a little of its angle left (not flat)
+          const angle = Math.acos(Math.min(1, faceOn(pose)))
+          expect(angle, at).toBeGreaterThan((4 * Math.PI) / 180)
+          expect(angle, at).toBeLessThan((25 * Math.PI) / 180)
+          // its neighbours have moved away from where it rested
+          const after = [card - 1, card + 1].filter((j) => j >= 0 && j < n).map((j) => centre(poser.poses[j]))
+          after.forEach((p, k) => {
+            const d0 = Math.hypot(before[k].x - restAt.x, before[k].y - restAt.y)
+            expect(Math.hypot(p.x - restAt.x, p.y - restAt.y), at).toBeGreaterThan(d0 + 10)
+          })
+          // and none is more than about a quarter covered, by it or by a neighbour pushed onto it
+          const shares = coveredShares(poser.poses, card, vp)
+          for (let i = 0; i < n; i++) expect(shares[i], `${at}: card ${i} covered`).toBeLessThanOrEqual(0.25)
+        }
+      }
+    }
+    // the open pose grows a card about twice its size at least, and never more than BROWSE_EXPAND.most
+    expect(BROWSE_EXPAND.grow / (1 - BROWSE_EXPAND.pull)).toBeGreaterThan(1.8)
+    expect(BROWSE_EXPAND.grow / (1 - BROWSE_EXPAND.pull)).toBeLessThan(2.2)
+    expect(browseGrowth(3, 3)).toBeCloseTo(BROWSE_EXPAND.grow / (1 - BROWSE_EXPAND.pull), 12)
+    expect(browseGrowth(6.6, 3.3)).toBeCloseTo(2, 12)
+    expect(browseGrowth(20, 3)).toBe(BROWSE_EXPAND.most)
+    expect(BROWSE_EXPAND.most).toBeLessThan(2.5)
+  })
+
+  it('pushes the open card’s neighbours round the whole ring: the nearest move most, the gaps further round narrow evenly, nothing passes anything', () => {
+    const length = slots.ringLength
+    let prev = -Infinity
+    for (let k = 1; k < 2000; k++) {
+      const d = -length / 2 + (k / 2000) * length
+      const at = d + ringSlide(d, 0.9, length)
+      // in order: nothing passes anything
+      expect(at).toBeGreaterThan(prev)
+      prev = at
+    }
+    expect(ringSlide(1, 0.6, length)).toBeCloseTo(0.6, 12)
+    expect(ringSlide(-1, 0.6, length)).toBeCloseTo(-0.6, 12)
+    expect(ringSlide(length / 2, 0.6, length)).toBeCloseTo(0, 12)
+    // the gap between the second and third neighbour narrows by only a small share
+    expect(ringSlide(2, 0.6, length) - ringSlide(3, 0.6, length)).toBeLessThan(0.1)
+  })
+
+  it('knows where an open card is growing to: on its way it stays inside the box round where it is and where it ends, and ends there', () => {
     const vp = desktop
     const shape = fitShape(ringShape(configVector(STAGE_PRESETS.browse)), vp)
     const m = focusMargins(vp)
     const zone = { left: m.side, top: m.top + 8, width: vp.width - 2 * m.side, height: vp.height - m.top - m.bottom - 16 }
-    const frame = arrayFrame(vp)
     const q = new Float64Array(8)
-    const centre = (pose: Pose) => projectPoint(pose.p, vp)
-    for (const card of [0, 3, 7, 10, 12]) {
+    const fq = new Float64Array(8)
+    for (const card of [0, 5, 9, 12]) {
       for (let r = 0; r < 8; r++) {
-        const at = `card ${card}, ring at ${r}/8`
         const motion: RingMotion = { ringPhase: (r / 8) * 2 * Math.PI, twistPhase: 0, yaw: 0, pitchOffset: 0 }
         const poser = new CardPoser(slots)
-        poser.compute({ shape, motion, frame, open: closed, emph: ones, shift: 0, vp }, 1 / 60)
-        cardQuad(poser.poses[card], vp, q)
-        const rest = quadBounds(q)
-        const restAt = centre(poser.poses[card])
-        const before = [card - 1, card + 1].filter((j) => j >= 0 && j < n).map((j) => centre(poser.poses[j]))
-        // opened on the card's spring, every frame continuous
         const open = new Float64Array(n)
-        let x = 0
-        let v = 0
-        let prev: number[] | null = null
+        const velocity = new Float64Array(n)
+        const hulls: Rect[] = []
         for (let f = 0; f < 120; f++) {
-          ;[x, v] = springStep(x, v, 1, 1 / 60, CARD_SPRING)
-          open[card] = x
-          poser.compute({ shape, motion, frame, open, emph: ones, shift: 0, keep: { vp, zone }, vp }, 1 / 60)
-          const qq = poser.poses[card].q
-          if (prev) expect(quatAngle(qq, prev), at).toBeLessThanOrEqual(0.1 + 1e-9)
-          prev = [qq[0], qq[1], qq[2], qq[3]]
+          stepSpring(open, velocity, card, 1, 1 / 60, CARD_SPRING)
+          poser.compute({ shape, motion, frame: arrayFrame(vp), open, emph: ones, shift: 0, keep: { vp, zone } }, 1 / 60)
+          expect(poser.fullOk[card]).toBe(1)
+          cardQuad(poser.poses[card], vp, q)
+          cardQuad(poser.full[card], vp, fq)
+          // from here on it stays inside the box round its quad now and its fully open quad (what the labels keep clear of)
+          const now = quadBounds(q)
+          const full = quadBounds(fq)
+          const left = Math.min(now.left, full.left)
+          const top = Math.min(now.top, full.top)
+          const hull = { left, top, width: Math.max(now.left + now.width, full.left + full.width) - left, height: Math.max(now.top + now.height, full.top + full.height) - top }
+          hulls.push(hull)
+          for (const h of hulls) expect(rectInside(now, h, 6), `card ${card}, ring at ${r}/8, frame ${f}`).toBe(true)
         }
-        const pose = poser.poses[card]
-        cardQuad(pose, vp, q)
-        const grown = quadBounds(q)
-        expect(grown.width, at).toBeGreaterThanOrEqual(Math.min(1.8 * rest.width, zone.width))
-        expect(grown.width, at).toBeGreaterThanOrEqual(0.3 * vp.width)
-        expect(rectInside(grown, zone, 0.5), at).toBe(true)
-        // nearer the camera than where it rests
-        expect(pose.p[2], at).toBeGreaterThan(poser.bases[card].p[2])
-        // turned most of the way to the viewer, with a little of its angle left (not flat)
-        const angle = Math.acos(Math.min(1, faceOn(pose)))
-        expect(angle, at).toBeGreaterThan((4 * Math.PI) / 180)
-        expect(angle, at).toBeLessThan((25 * Math.PI) / 180)
-        // its neighbours have moved away from where it rested
-        const after = [card - 1, card + 1].filter((j) => j >= 0 && j < n).map((j) => centre(poser.poses[j]))
-        after.forEach((p, k) => {
-          const d0 = Math.hypot(before[k].x - restAt.x, before[k].y - restAt.y)
-          expect(Math.hypot(p.x - restAt.x, p.y - restAt.y), at).toBeGreaterThan(d0 + 20)
-        })
+        // fully open, it is there
+        expect(Math.hypot(...[0, 1, 2].map((k) => poser.poses[card].p[k] - poser.full[card].p[k]))).toBeLessThan(1e-3)
+        // closed cards have none
+        expect(poser.fullOk[(card + 1) % n]).toBe(0)
       }
     }
-    // the open pose grows a card about twice its size at least
-    expect(BROWSE_EXPAND.grow / (1 - BROWSE_EXPAND.pull)).toBeGreaterThan(1.8)
-    expect(BROWSE_EXPAND.grow / (1 - BROWSE_EXPAND.pull)).toBeLessThan(2.2)
+  })
+
+  it('finds how far a label’s box is from an open card’s quad, never more than it really is', () => {
+    const square = [100, 100, 200, 100, 200, 200, 100, 200]
+    expect(boxQuadGap(120, 120, 20, 20, square)).toBe(0)
+    expect(boxQuadGap(90, 90, 20, 20, square)).toBe(0)
+    expect(boxQuadGap(100, 60, 50, 30, square)).toBeCloseTo(10, 9)
+    expect(boxQuadGap(230, 150, 40, 10, square)).toBeCloseTo(30, 9)
+    // a quad turned 45 degrees: a box beside its corner
+    const diamond = [150, 100, 200, 150, 150, 200, 100, 150]
+    expect(boxQuadGap(185, 100, 20, 10, diamond)).toBeCloseTo(25 / Math.SQRT2, 6)
+    // a lower bound of the true distance, sampled
+    for (let k = 0; k < 200; k++) {
+      const left = 40 + ((k * 37) % 200)
+      const top = 40 + ((k * 53) % 200)
+      const gap = boxQuadGap(left, top, 30, 16, diamond)
+      let truth = Infinity
+      for (let a = 0; a <= 30; a++) for (let b = 0; b <= 16; b++) truth = Math.min(truth, quadContains(diamond, left + a, top + b) ? 0 : quadDistance(diamond, left + a, top + b))
+      expect(gap).toBeLessThanOrEqual(truth + 1e-6)
+      if (truth > 1.5) expect(gap).toBeGreaterThan(0)
+    }
   })
 
   it('moves from one open card to another, and closes it, without a jump: every card eases there', () => {
@@ -1364,7 +1494,7 @@ describe('the browse ring', () => {
         for (let f = 0; f < 240; f++) {
           const want = f < 80 ? a : f < 160 ? b : -1
           for (let i = 0; i < n; i++) stepSpring(open, velocity, i, i === want ? 1 : 0, 1 / 60, CARD_SPRING)
-          poser.compute({ shape, motion, frame, open, emph: ones, shift: 0, keep: { vp, zone }, vp }, 1 / 60)
+          poser.compute({ shape, motion, frame, open, emph: ones, shift: 0, keep: { vp, zone } }, 1 / 60)
           const now = poser.poses.map((p) => ({ ...projectPoint(p.p, vp), q: [p.q[0], p.q[1], p.q[2], p.q[3]] }))
           if (prev) {
             for (let i = 0; i < n; i++) {
@@ -1406,6 +1536,58 @@ describe('the browse ring', () => {
     // a wide screen draws the ring about as big as the preset, as big as fits inside its gutters
     expect(onDesktop.scale).toBeGreaterThan(0.95 * STAGE_PRESETS.browse.scale)
     expect(onDesktop.scale).toBeLessThanOrEqual(STAGE_PRESETS.browse.scale)
+  })
+
+  it('uses the section’s height on a phone held upright: a taller ring seen nearly from above, bigger covers, each partly on screen, room kept for its labels', () => {
+    // (before: a ring using about half the height, y 245 to 586 of 76 to 732 at 375x812, covers 65 to 75 px)
+    const sizes: [Viewport, number][] = [
+      [phone, 80],
+      [{ width: 390, height: 844 }, 84],
+      [{ width: 414, height: 896 }, 90],
+      [{ width: 375, height: 667 }, 78],
+    ]
+    const q = new Float64Array(8)
+    for (const [vp, least] of sizes) {
+      const at = `${vp.width}x${vp.height}`
+      const shape = fitShape(ringShape(configVector(STAGE_PRESETS.browse)), vp)
+      const m = focusMargins(vp)
+      let top = Infinity
+      let bottom = -Infinity
+      let narrowest = Infinity
+      let across = Infinity
+      for (let r = 0; r < 48; r++) {
+        const motion: RingMotion = { ringPhase: (r / 48) * 2 * Math.PI, twistPhase: 0, yaw: 0, pitchOffset: 0 }
+        for (let i = 0; i < n; i++) {
+          if (!cardQuad(ringCardPose(slots.pos[i], slots.ringLength, shape, motion), vp, q)) continue
+          const box = quadBounds(q)
+          top = Math.min(top, box.top)
+          bottom = Math.max(bottom, box.top + box.height)
+          narrowest = Math.min(narrowest, box.width)
+          across = Math.min(across, Math.min(box.left + box.width, vp.width) - Math.max(box.left, 0))
+        }
+      }
+      expect(shape.pitch, at).toBeGreaterThan(1.3)
+      expect(bottom - top, at).toBeGreaterThan(0.65 * (vp.height - m.top - m.bottom))
+      expect(narrowest, at).toBeGreaterThanOrEqual(least)
+      expect(across, at).toBeGreaterThanOrEqual(BROWSE_EDGE_SHOWN - 4)
+      expect(top, at).toBeGreaterThanOrEqual(m.top + BROWSE_LABEL_ROOM - 4)
+    }
+    // the smallest phones keep their labels' room above the ring too
+    for (const vp of [{ width: 320, height: 568 }, { width: 320, height: 640 }]) {
+      const shape = fitShape(ringShape(configVector(STAGE_PRESETS.browse)), vp)
+      const m = focusMargins(vp)
+      for (let r = 0; r < 48; r++) {
+        const motion: RingMotion = { ringPhase: (r / 48) * 2 * Math.PI, twistPhase: 0, yaw: 0, pitchOffset: 0 }
+        for (let i = 0; i < n; i++) {
+          if (!cardQuad(ringCardPose(slots.pos[i], slots.ringLength, shape, motion), vp, q)) continue
+          expect(quadBounds(q).top, `${vp.width}x${vp.height}`).toBeGreaterThanOrEqual(m.top + BROWSE_LABEL_ROOM - 4)
+        }
+      }
+    }
+    // a screen held sideways never lets it run past its sides
+    expect(fitShape(ringShape(configVector(STAGE_PRESETS.browse)), { width: 900, height: 900 }).scale).toBeLessThanOrEqual(
+      ringFitScale({ width: 900, height: 900 }, fitShape(ringShape(configVector(STAGE_PRESETS.browse)), { width: 900, height: 900 })) + 1e-9,
+    )
   })
 
   it('turns its cards at the scroll’s own pace: the smoothstep of the blend undone, starting and stopping gently', () => {
@@ -1461,6 +1643,60 @@ describe('the browse ring', () => {
         // nor further than it has to: no swing out and back
         expect(extra, at).toBeLessThan(0.1)
       }
+    }
+  })
+})
+
+describe('the ring where no page text is on screen', () => {
+  /**
+   * The home page around the browse section for a new visitor (page y, measured in the browser
+   * Nov 27): the bottom of the last text above it, the section's top and bottom, the top of the
+   * first text below it (Tests and exam).
+   */
+  const LAYOUTS: Record<string, { vh: number; above: number; browse: number; end: number; below: number }> = {
+    '1440x900': { vh: 900, above: 3114, browse: 3307, end: 4432, below: 4528 },
+    '1280x720': { vh: 720, above: 2893, browse: 3064, end: 3964, below: 4054 },
+    '1920x1080': { vh: 1080, above: 3411, browse: 3645, end: 4995, below: 5110 },
+    '1024x768': { vh: 768, above: 2879, browse: 3039, end: 3999, below: 4083 },
+    '900x900': { vh: 900, above: 2852, browse: 3015, end: 4140, below: 4220 },
+    '414x896': { vh: 896, above: 2652, browse: 2789, end: 3909, below: 3975 },
+    '375x812': { vh: 812, above: 2607, browse: 2735, end: 3750, below: 3815 },
+    '375x667': { vh: 667, above: 2462, browse: 2579, end: 3412, below: 3477 },
+    '320x568': { vh: 568, above: 2438, browse: 2544, end: 3254, below: 3316 },
+  }
+  const BROWSE_K = CONFIG_FIELDS.indexOf('browse')
+
+  it('sheds its dim only with no text on screen or within the margin, whatever the browse share', () => {
+    for (let k = 0; k <= 100; k++) {
+      const browse = k / 100
+      for (let d = 0; d <= RING_BRIGHT.margin; d += 0.5) expect(ringBright(d, browse), `${d} px, browse ${browse}`).toBe(0)
+      // and never before the browse section holds most of the ring
+      if (browse <= RING_BRIGHT.from) expect(ringBright(1000, browse)).toBe(0)
+    }
+    expect(ringBright(RING_BRIGHT.margin + RING_BRIGHT.ramp, 1)).toBe(1)
+    expect(ringBright(Infinity, 1)).toBe(1)
+    // continuous: a pixel of scroll changes it a little at most
+    for (let d = 0; d < 400; d++) expect(Math.abs(ringBright(d + 1, 1) - ringBright(d, 1))).toBeLessThan(0.03)
+  })
+
+  it('walks the home page a pixel at a time: never brightened with text on screen, fully for a stretch of the browse section at every size', () => {
+    for (const [name, { vh, above, browse, end, below }] of Object.entries(LAYOUTS)) {
+      let full = 0
+      for (let y = browse - 2 * vh; y <= below; y++) {
+        // how far the nearest text is from the screen (0: some is on it)
+        const away = Math.max(0, Math.min(y - above, below - (y + vh)))
+        const triggers: StageTrigger<StageConfig>[] = [
+          { top: browse - 2600 - y, order: 0, config: STAGE_PRESETS.array, ...UNITS_SECTION },
+          { top: browse - y, order: 1, config: STAGE_PRESETS.browse, ...BROWSE_SECTION },
+          { top: end - y, order: 2, config: STAGE_PRESETS.mono, ...AFTER_BROWSE },
+        ]
+        const share = (blendConfigs(triggers, vh, STAGE_PRESETS.hero) as StageBlend).vector[BROWSE_K]
+        const bright = ringBright(away, share)
+        if (away <= RING_BRIGHT.margin) expect(bright, `${name} at ${y}`).toBe(0)
+        if (bright > 0.98) full++
+      }
+      // the covers read as whiteboards for a good stretch of the section's own scroll
+      expect(full, name).toBeGreaterThanOrEqual(40)
     }
   })
 })
