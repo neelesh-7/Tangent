@@ -7,9 +7,12 @@
 #   bash site/scripts/publish-preview.sh <commit>    # publish another commit or branch
 #   bash site/scripts/publish-preview.sh --remove    # take the preview down (then delete the DNS record)
 #
-# The preview is the account-less static site (VITE_STATIC_SITE=1 with no API origin: no accounts,
-# sync, stats or "Report a mistake", so nothing it does reaches the API or its data) built with
-# VITE_PREVIEW=1, which also shows draft content with its label (the home page quotes). Posters,
+# The preview is the static site built against the LIVE API (owner request, Nov 26: "use the live
+# server"), so sign-in, synced progress, the account pages and the admin dashboard work there with
+# the real accounts and data: what an admin does on the preview's dashboard really happens. The API
+# accepts the preview's origin (CORS_ORIGINS in ops/oracle-vm/tangent.service). Usage counts stay
+# off (VITE_STATS=0), so review visits are never counted. VITE_PREVIEW=1 also shows draft content
+# with its label (the home page quotes). Posters,
 # captions, teasers and covers ship with it; the 720p lesson videos do not: Caddy sends
 # /media/videos/* to the live site, which has the same files (a video the live site lacks is
 # listed below and will not play). Every page answers noindex, and robots.txt disallows all.
@@ -24,6 +27,7 @@
 set -euo pipefail
 HOST=preview.stayonthetangent.ca
 LIVE=https://stayonthetangent.ca
+API=https://api.stayonthetangent.ca
 VM="${TANGENT_VM:-ubuntu@40.233.105.205}"
 KEY="${TANGENT_VM_KEY:-$HOME/.ssh/tangent_oracle}"
 SSH=(ssh -i "$KEY" -o BatchMode=yes -o ConnectTimeout=20 "$VM")
@@ -69,13 +73,21 @@ git -C "$REPO" worktree add --detach "$WT" "$SHA" >/dev/null
 cmd //c "mklink /J $WIN_WT\\site\\node_modules $WIN_REPO\\site\\node_modules" >/dev/null
 echo "preview of $(git -C "$REPO" log --oneline -1 "$SHA")"
 
-# 1. Type-check, then build the account-less static site with drafts shown.
+# 1. The live API must accept this origin, or sign-in fails there (a CORS preflight answers with it).
+allow=$(curl -s -o /dev/null -D - -X OPTIONS "$API/api/me" -H "Origin: https://$HOST" \
+  -H 'Access-Control-Request-Method: GET' | tr -d '\r' | grep -i '^access-control-allow-origin:' | cut -d' ' -f2 || true)
+if [ "$allow" != "https://$HOST" ]; then
+  echo "$API does not accept https://$HOST yet (CORS_ORIGINS in ops/oracle-vm/tangent.service); sign-in would fail" >&2
+  exit 1
+fi
+
+# 2. Type-check, then build the static site against the live API, with drafts shown and no counts.
 cd "$WT/site"
 npx tsc -b
-VITE_STATIC_SITE=1 VITE_API_ORIGIN= VITE_STATS=0 VITE_PREVIEW=1 VITE_BUILD_COMMIT="$SHA" \
+VITE_STATIC_SITE=1 VITE_API_ORIGIN="$API" VITE_STATS=0 VITE_PREVIEW=1 VITE_BUILD_COMMIT="$SHA" \
   npx vite build --outDir "$OUT" --emptyOutDir --logLevel warn
 
-# 2. Lesson media from the commit (no demo files), except the 720p videos (the live site's, see above).
+# 3. Lesson media from the commit (no demo files), except the 720p videos (the live site's, see above).
 for sub in posters captions teasers covers; do mkdir -p "$OUT/media/$sub"; done
 for f in media/posters/*.jpg media/captions/*.vtt media/teasers/*.mp4 media/covers/*.webp media/covers/atlas.json; do
   [ -e "$f" ] || continue
@@ -83,12 +95,12 @@ for f in media/posters/*.jpg media/captions/*.vtt media/teasers/*.mp4 media/cove
   cp "$f" "$OUT/${f}"
 done
 
-# 3. Out of search, and client-side routes load the app (Caddy also sends unknown paths to index.html).
+# 4. Out of search, and client-side routes load the app (Caddy also sends unknown paths to index.html).
 sed -i 's#<head>#<head>\n    <meta name="robots" content="noindex, nofollow" />#' "$OUT/index.html"
 grep -q 'name="robots" content="noindex' "$OUT/index.html"
 printf 'User-agent: *\nDisallow: /\n' > "$OUT/robots.txt"
 
-# 4. The videos this commit's lessons play from the live site must be there. A video replaced from
+# 5. The videos this commit's lessons play from the live site must be there. A video replaced from
 # the admin dashboard (lessons/video-overrides/) plays from the media host instead, so its old file
 # is left out, as deploy-pages.mjs does.
 replaced=$(grep -h '^// tangent-video-override ' src/content/mcv4u/lessons/video-overrides/*.ts 2>/dev/null |
@@ -100,11 +112,14 @@ for name in $(grep -ho "srcSd: *'/media/videos/[^']*'" src/content/mcv4u/lessons
   if [ "$code" != 200 ]; then echo "  not on the live site (will not play): $name ($code)"; missing=$((missing + 1)); fi
 done
 
-# 5. Upload and swap in one step, then make sure Caddy serves it.
+# 6. Upload and swap in one step, then make sure Caddy serves it.
 tar -C "$OUT" -czf "$TMP/preview.tgz" .
 SIZE=$(du -sh "$OUT" | cut -f1)
 scp -q -i "$KEY" -o BatchMode=yes "$TMP/preview.tgz" "$VM:/tmp/tangent-preview.tgz"
-"${SSH[@]}" "sudo HOST=$HOST LIVE=$LIVE bash -s" <<'REMOTE'
+# The VM sometimes drops the SSH connection after the remote steps have finished, so an SSH error
+# is not taken as failure here: step 7 decides by checking that the preview serves this build.
+remote_ok=1
+"${SSH[@]}" "sudo HOST=$HOST LIVE=$LIVE bash -s" <<'REMOTE' || remote_ok=0
 set -euo pipefail
 rm -rf /var/www/preview.new /var/www/preview.old
 mkdir -p /var/www/preview.new
@@ -140,15 +155,20 @@ caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1
 systemctl reload caddy
 REMOTE
 
-# 6. Check it answers (a first run may need a minute for Caddy's certificate).
+# 7. Check it serves this build: its index.html names this build's hashed files (a first run may
+# need a minute for Caddy's certificate).
 ok=0
 for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
-  if curl -fsS -o /dev/null "https://$HOST/"; then ok=1; break; fi
+  if curl -fsS -o "$TMP/served.html" "https://$HOST/" && cmp -s "$TMP/served.html" "$OUT/index.html"; then ok=1; break; fi
   sleep 10
 done
 if [ "$ok" = 1 ]; then
+  if [ "$remote_ok" = 0 ]; then echo "(the SSH connection dropped at the end, but the remote steps had finished)"; fi
   echo "Preview: https://$HOST/ ($SHA, $SIZE without videos; $missing video(s) missing on the live site)"
+elif [ "$remote_ok" = 0 ]; then
+  echo "The remote steps failed (see above), and https://$HOST/ does not serve $SHA" >&2
+  exit 1
 else
-  echo "Uploaded $SHA, but https://$HOST/ does not answer yet (DNS record, or Caddy still getting its certificate)" >&2
+  echo "Uploaded $SHA, but https://$HOST/ does not serve it yet (DNS record, or Caddy still getting its certificate)" >&2
   exit 1
 fi
