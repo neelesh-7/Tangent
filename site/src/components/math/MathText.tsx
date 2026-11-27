@@ -29,7 +29,7 @@ const PLAIN_MATH = /[′″‴⁽⁾⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ⁺⁻]/
  * bracket after it ("f′" / "(x)" on a narrow phone). Each whitespace-separated word holding a prime
  * or superscript gets a no-wrap span; text without one is returned as it is.
  */
-export function keepPlainMathTogether(text: string): ReactNode {
+function keepPlainMathTogether(text: string): ReactNode {
   if (!PLAIN_MATH.test(text)) return text
   return text.split(/(\s+)/).map((part, i) =>
     PLAIN_MATH.test(part) ? (
