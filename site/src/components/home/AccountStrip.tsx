@@ -1,15 +1,19 @@
-import { useId } from 'react'
+import { useId, useRef } from 'react'
+import { STAGE_PRESETS, useStageSection } from '../stage'
 import { Button } from '../ui/Button'
 import { ArrowRightIcon, UserIcon } from '../ui/Icon'
 
 /**
  * The optional account, offered once at the end of the page (only when accounts are on): one row
- * between two lines, the icon in the label column, the button in the arrow column.
+ * between two lines, the icon in the label column, the button in the arrow column. It sets its own
+ * calm ring setting (STAGE_PRESETS.quiet), so the ring is calm behind it whatever comes before.
  */
 export function AccountStrip() {
   const titleId = useId()
+  const sectionRef = useRef<HTMLElement>(null)
+  useStageSection(sectionRef, STAGE_PRESETS.quiet)
   return (
-    <section aria-labelledby={titleId} className="tg-home-pad pt-[calc(2.5rem+3vw)] pb-[calc(3rem+4vw)]">
+    <section ref={sectionRef} aria-labelledby={titleId} className="tg-home-pad pt-[calc(2.5rem+3vw)] pb-[calc(3rem+4vw)]">
       <div className="grid-row-cols items-start border-y border-line py-row-pad max-md:grid-cols-[var(--left-col)_minmax(0,1fr)]">
         <span aria-hidden="true" className="grid size-12 place-items-center rounded-full border border-line text-ink">
           <UserIcon size={22} />

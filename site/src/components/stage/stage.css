@@ -1,8 +1,9 @@
 /*
- * The ring's layers (StageProvider): the fixed canvas behind the page, the page above it, and the
- * card in front of the ring above the page (below the header and tab bar, which are z-40).
- * The text on the card in front is white on its own dark backing over the cover and video, in both
- * themes, like the video player's own chrome (stageContrast.test.ts checks it).
+ * The ring's layers (StageProvider): the fixed canvas behind the page with the unit labels on it,
+ * the page above it, and the caption of a card open on the ring above the page (below the header
+ * and tab bar, which are z-40).
+ * Text on the ring (the labels, the caption) is white on its own dark backing in both themes, like
+ * the video player's own chrome (stageContrast.test.ts checks it).
  */
 
 .tg-stage-layer {
@@ -52,6 +53,40 @@
   position: relative;
 }
 
+/* ---- the unit labels: one per group of cards, moved and faded by the engine ---- */
+
+.tg-stage-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.tg-stage-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0.3rem 0.6rem 0.32rem;
+  border-radius: 2px;
+  background: rgb(0 0 0 / 0.74);
+  color: #ffffff;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+/* on a phone the ring is small: "Unit 1" alone, so the three labels fit beside one another */
+@media (max-width: 639px) {
+  .tg-stage-label-name {
+    display: none;
+  }
+}
+
+/* ---- the caption beside the open card ---- */
+
 .tg-stage-overlays {
   position: fixed;
   inset: 0;
@@ -59,123 +94,98 @@
   pointer-events: none;
 }
 
-.tg-stage-card {
+.tg-stage-caption {
   position: absolute;
-  display: block;
-  overflow: hidden;
-  container-type: inline-size;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: max-content;
+  max-width: min(17rem, calc(100vw - 2rem));
+  padding: 0.85rem 1rem 0.95rem;
   border-radius: 2px;
-  background: #121212;
+  background: rgb(0 0 0 / 0.8);
   color: #ffffff;
   text-decoration: none;
   opacity: 0;
+  translate: 0 6px;
   pointer-events: none;
-  transition: opacity 0.18s ease;
+  will-change: transform, opacity;
+  transition:
+    opacity 0.16s ease,
+    translate 0.16s ease;
 }
 
-.tg-stage-card[data-shown] {
+.tg-stage-caption[data-shown] {
   opacity: 1;
-  transition-duration: 0.25s;
-}
-
-.tg-stage-card[data-shown][data-interactive] {
+  translate: 0 0;
   pointer-events: auto;
+  transition:
+    opacity 0.35s ease,
+    translate 0.5s cubic-bezier(0.19, 1, 0.22, 1);
 }
 
-.tg-stage-card:focus-visible {
+.tg-stage-caption:focus-visible {
   outline: 3px solid #ffffff;
   outline-offset: 3px;
-  border-radius: 2px;
 }
 
-.tg-stage-card-media {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.tg-stage-caption-meta {
+  font-size: 0.8125rem;
+  line-height: 1.2;
 }
 
-/* the teaser fades in over the cover once it has frames (the cover is not its first frame) */
-video.tg-stage-card-media {
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-video.tg-stage-card-media[data-playing] {
-  opacity: 1;
-}
-
-/*
- * The text and its backing, at the card's bottom and as tall as the text needs (a two-line title
- * makes it taller). The backing fades in over --tg-card-fade above the text and is at least 0.62
- * black from there down, so white text stays above 4.5:1 even over a pure white frame (a white
- * whiteboard). The text starts --tg-card-pad below the end of the fade.
- */
-.tg-stage-card-text {
-  --tg-card-pad: clamp(0.75rem, 4.5cqi, 2rem);
-  --tg-card-fade: 1.25em;
-  position: absolute;
-  inset: auto 0 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.45em;
-  padding: calc(var(--tg-card-fade) + var(--tg-card-pad)) var(--tg-card-pad) var(--tg-card-pad);
-  background: linear-gradient(to bottom, rgb(0 0 0 / 0) 0, rgb(0 0 0 / 0.62) var(--tg-card-fade), rgb(0 0 0 / 0.8) 100%);
-  text-shadow: 0 1px 14px rgb(0 0 0 / 0.45);
-}
-
-.tg-stage-card-title {
-  order: 2;
+.tg-stage-caption-title {
   font-family: var(--font-display, var(--font-sans));
-  font-size: clamp(1.25rem, 6.8cqi, 3rem);
+  font-size: 1.25rem;
   font-weight: 500;
-  line-height: 1;
+  line-height: 1.1;
   letter-spacing: -0.01em;
   text-wrap: balance;
 }
 
-.tg-stage-card-meta {
-  order: 1;
-  font-size: clamp(0.875rem, 2.6cqi, 1.125rem);
-  line-height: 1.2;
-}
-
-.tg-stage-card-cta {
-  order: 3;
-  align-self: flex-start;
+.tg-stage-caption-cta {
   display: inline-flex;
   align-items: center;
-  gap: 0.5em;
-  margin-top: 0.35em;
-  padding: 0.6em 1.05em;
-  border-radius: 999px;
-  background: #ffffff;
-  color: #141414;
-  font-size: clamp(0.875rem, 2.6cqi, 1.0625rem);
+  gap: 0.45em;
+  margin-top: 0.3rem;
+  font-size: 0.9375rem;
   font-weight: 500;
-  line-height: 1;
-  text-shadow: none;
+  line-height: 1.2;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
-.tg-stage-card-cta svg {
-  width: 0.8em;
-  height: 0.8em;
+.tg-stage-caption-cta svg {
+  width: 0.75em;
+  height: 0.75em;
 }
 
-.tg-stage-card:hover .tg-stage-card-cta {
-  opacity: 0.88;
+.tg-stage-caption:hover .tg-stage-caption-cta {
+  text-decoration-thickness: 2px;
 }
 
-/* no WebGL: a still collage of the covers */
+/* reduced motion (the OS or Settings): the caption only appears, it does not rise */
+@media (prefers-reduced-motion: reduce) {
+  .tg-stage-caption,
+  .tg-stage-caption[data-shown] {
+    translate: none;
+  }
+}
+
+:root[data-reduce-motion] .tg-stage-caption {
+  translate: none;
+}
+
+/* no WebGL: a still collage of the covers, each lesson once */
 .tg-stage-collage {
   position: absolute;
-  inset: -20% -12%;
+  inset: -10% -8%;
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   align-content: center;
-  gap: 1vw;
+  gap: 1.4vw;
   transform: rotate(-9deg);
 }
 
@@ -186,9 +196,13 @@ video.tg-stage-card-media[data-playing] {
   object-fit: cover;
 }
 
+.tg-stage-collage img[data-recede] {
+  opacity: 0.55;
+}
+
 @media (max-width: 767px) {
   .tg-stage-collage {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 2vw;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2.5vw;
   }
 }

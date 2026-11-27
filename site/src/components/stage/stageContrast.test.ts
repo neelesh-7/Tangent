@@ -1,16 +1,17 @@
 /**
  * White text over the ring stays at 4.5:1 (WCAG 1.4.3). The covers are white whiteboards, so:
- * - the text on the card in front (stage.css, .tg-stage-card-text) sits on its own dark backing,
- *   checked against a pure white frame, brighter than any cover or teaser frame;
+ * - the text the ring itself shows (the unit labels and the open card's caption, stage.css) sits on
+ *   its own dark backing, checked against a pure white frame, brighter than any cover or teaser;
  * - page text over the ring is checked against every cover's brightest 1 percent, as the shader
  *   draws it (shadeGrey) with each preset's dim, on the face, at a bevelled edge and on the glass
  *   sides. The covers' figures are in __dev__/cover-light.json; after the covers change, run
- *   `node src/components/stage/__dev__/cover-light.mjs` from site/ (the first test says so).
+ *   `node src/components/stage/__dev__/cover-light.mjs` from site/ (the first test says so);
+ * - on a phone, where the cards are drawn large, against a pure white board and the film grain.
  * The text shadows are not counted: WCAG does not.
  */
 import { describe, expect, it } from 'vitest'
 import { STAGE_PRESETS } from './presets'
-import { shadeGrey } from './shaders'
+import { SHADE, shadeGrey } from './shaders'
 
 interface NodeFs {
   readFileSync(path: URL, encoding: 'utf8'): string
@@ -29,6 +30,7 @@ const coverLight = Object.values(import.meta.glob<CoverLight>('./__dev__/cover-l
 const coversDir = new URL('../../../media/covers/', import.meta.url)
 const css = fs.readFileSync(new URL('./stage.css', import.meta.url), 'utf8')
 const overlaySource = fs.readFileSync(new URL('./StageOverlay.tsx', import.meta.url), 'utf8')
+const engineSource = fs.readFileSync(new URL('./engine.ts', import.meta.url), 'utf8')
 
 /** WCAG relative luminance of a grey (0..1, sRGB). */
 function luminance(v: number): number {
@@ -54,41 +56,34 @@ function declaration(body: string, property: string): string {
   return m[1].trim()
 }
 
-describe('the text on the card in front', () => {
-  const text = rule('.tg-stage-card-text')
+/** The alpha of a black backing written as rgb(0 0 0 / a). */
+function blackAlpha(value: string): number {
+  const m = /^rgb\(0 0 0 \/ ([\d.]+)\)$/.exec(value)
+  if (!m) throw new Error(`a black backing: "${value}"`)
+  return Number(m[1])
+}
 
-  it('sits on its own backing at the bottom of the card, as tall as the text needs', () => {
-    expect(declaration(text, 'position')).toBe('absolute')
-    expect(declaration(text, 'inset')).toBe('auto 0 0')
-    // the text starts below the backing's fade, a pad further down
-    expect(declaration(text, 'padding')).toMatch(/^calc\(var\(--tg-card-fade\) \+ var\(--tg-card-pad\)\) /)
-    expect(declaration(text, '--tg-card-fade')).toMatch(/^[\d.]+em$/)
-    // the title, the meta line and the button are laid out inside it, not placed elsewhere
-    for (const part of ['.tg-stage-card-title', '.tg-stage-card-meta', '.tg-stage-card-cta']) {
-      expect(rule(part), part).not.toMatch(/(?:^|\s)(?:position|transform|translate|top|bottom|inset):/)
-    }
-    const inside = /<span className="tg-stage-card-text">([\s\S]*?)<\/span>\s*<\/Link>/.exec(overlaySource)?.[1] ?? ''
-    for (const part of ['tg-stage-card-title', 'tg-stage-card-meta', 'tg-stage-card-cta']) expect(inside, part).toContain(part)
+describe('the text the ring shows', () => {
+  it('the unit labels: white on their own dark backing, 4.5:1 even over a pure white cover', () => {
+    const label = rule('.tg-stage-label')
+    expect(declaration(label, 'color')).toBe('#ffffff')
+    // a white cover under black at `alpha` is a grey of 1 - alpha
+    expect(onGrey(1 - blackAlpha(declaration(label, 'background')))).toBeGreaterThanOrEqual(4.5)
+    expect(declaration(label, 'white-space')).toBe('nowrap')
+    // decoration: inside the ring's layer, which is aria-hidden
+    expect(overlaySource).toMatch(/className="tg-stage-label"/)
   })
 
-  it('keeps white text at 4.5:1 from the end of the fade down, even over a pure white frame', () => {
-    const bg = declaration(text, 'background')
-    const m = /^linear-gradient\(to bottom, (.*)\)$/.exec(bg)
-    expect(m, bg).not.toBeNull()
-    const stops = (m?.[1] ?? '').split(/,\s*(?=rgb\()/).map((stop) => {
-      const s = /^rgb\(0 0 0 \/ ([\d.]+)\) (.+)$/.exec(stop.trim())
-      if (!s) throw new Error(`a black stop with a position: "${stop}"`)
-      return { alpha: Number(s[1]), at: s[2] }
-    })
-    const fade = stops.findIndex((s) => s.at === 'var(--tg-card-fade)')
-    expect(fade, 'a stop at var(--tg-card-fade)').toBeGreaterThan(0)
-    expect(stops[stops.length - 1].at).toBe('100%')
-    for (const s of stops.slice(fade)) {
-      // a white frame under black at `alpha` is a grey of 1 - alpha
-      expect(onGrey(1 - s.alpha), `white on white under ${s.alpha} black`).toBeGreaterThanOrEqual(4.5)
+  it('the caption beside the open card: white on its own dark backing, 4.5:1 even over a pure white frame', () => {
+    const caption = rule('.tg-stage-caption')
+    expect(declaration(caption, 'color')).toBe('#ffffff')
+    expect(onGrey(1 - blackAlpha(declaration(caption, 'background')))).toBeGreaterThanOrEqual(4.5)
+    // the lesson, its title and "Watch lesson" are laid out inside it
+    for (const part of ['.tg-stage-caption-meta', '.tg-stage-caption-title', '.tg-stage-caption-cta']) {
+      expect(rule(part), part).not.toMatch(/(?:^|\s)(?:position|transform|translate|top|bottom|inset):/)
     }
-    // never lighter further down
-    for (let i = fade + 1; i < stops.length; i++) expect(stops[i].alpha).toBeGreaterThanOrEqual(stops[i - 1].alpha)
+    for (const part of ['tg-stage-caption-meta', 'tg-stage-caption-title', 'tg-stage-caption-cta']) expect(overlaySource, part).toContain(part)
+    expect(overlaySource).toContain('Watch lesson')
   })
 })
 
@@ -119,7 +114,36 @@ describe('page text over the ring', () => {
     }
   })
 
-  it('lightens bevels and sides only towards the card’s own white, and leaves the card in front undimmed', () => {
+  it('on a phone stays at 4.5:1 with room to spare over a pure white board, grain included: every preset, the units band and its active card, a unit page', () => {
+    // a phone draws the cards large (the units band is wider than the screen), so a whiteboard's
+    // white reaches the text at full resolution: the covers' 1 percent figures are not enough there,
+    // the test takes pure white and the film grain's most
+    const unitPage = { ...STAGE_PRESETS.unit, set: { unit: 'any' } }
+    const lower = { ...STAGE_PRESETS.units, set: { unit: 'any' } }
+    const cases: [string, number, number][] = [
+      ...Object.entries(STAGE_PRESETS).map(([name, p]): [string, number, number] => [name, p.dim, SHADE.phone]),
+      // the units band: its active card keeps the phone's level, the rest of the band is darker still
+      ['units band, active card', STAGE_PRESETS.array.dim, SHADE.phone],
+      ['units band', STAGE_PRESETS.array.dim, SHADE.phone * SHADE.band],
+      // a unit page: its own unit's cards (the others recede, darker)
+      ['unit page', unitPage.dim, SHADE.phone],
+      ['unit page, lower half', lower.dim, SHADE.phone],
+    ]
+    for (const [name, dim, shade] of cases) {
+      for (const look of [{}, { bevel: 1 }, { side: true }]) {
+        const grey = shadeGrey(1, { dim, shade, ...look }) + SHADE.grain
+        expect(onGrey(grey), `${name} on a phone ${JSON.stringify(look)}`).toBeGreaterThanOrEqual(4.8)
+      }
+    }
+    // the engine darkens the whole ring on a phone (not the browse section, where no text is), and the band more, all but its active card
+    expect(engineSource).toMatch(/const phone = frameA\.narrow \? mix\(SHADE\.phone, 1, shape\.browse\) : 1/)
+    expect(engineSource).toMatch(/mix\(1, SHADE\.band, poser\.morph\[i\] \* band \* \(1 - open\[i\]\)\) \* phone/)
+    expect(engineSource).toContain('uGrain: { value: SHADE.grain * 2 }')
+    // without the phone's step the band's active card failed (about 4:1, measured in the browser Nov 27)
+    expect(onGrey(shadeGrey(1, { dim: STAGE_PRESETS.array.dim }) + SHADE.grain)).toBeLessThan(4.5)
+  })
+
+  it('lightens bevels and sides only towards the card’s own white, and leaves an open, lit card undimmed', () => {
     for (const dim of [0, 0.38, 0.5, 0.62]) {
       for (const c of [0, 0.4, 0.86, 1]) {
         const level = 1 - dim
@@ -127,9 +151,10 @@ describe('page text over the ring', () => {
         expect(shadeGrey(c, { dim, bevel: 1 })).toBeLessThanOrEqual(level + 1e-9)
         expect(shadeGrey(c, { dim, side: true })).toBeLessThanOrEqual(level + 1e-9)
         expect(shadeGrey(c, { dim, bevel: 1 })).toBeGreaterThanOrEqual(c * level - 1e-9)
-        expect(shadeGrey(c, { dim, focus: 1 })).toBeCloseTo(c, 9)
-        // the rest of the ring only darkens while a card is in front
+        expect(shadeGrey(c, { dim, lit: 1 })).toBeCloseTo(c, 9)
+        // the rest of the ring only darkens while a card is open, and outside the unit a page brings out
         expect(shadeGrey(c, { dim, spot: 1 })).toBeLessThanOrEqual(c * level + 1e-9)
+        expect(shadeGrey(c, { dim, shade: 0.62 })).toBeLessThanOrEqual(c * level + 1e-9)
       }
     }
   })

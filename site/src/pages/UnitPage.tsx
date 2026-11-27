@@ -6,7 +6,6 @@ import { SkillGrid } from '../components/course/SkillGrid'
 import { SkillMastery } from '../components/course/SkillMastery'
 import { UpNextCard } from '../components/course/UpNextCard'
 import '../components/home/home.css'
-import { SectionTitle } from '../components/home/SectionTitle'
 import { unitFacts } from '../components/home/unitFacts'
 import { Container } from '../components/layout/Container'
 import { NotFoundView } from '../components/layout/NotFoundView'
@@ -15,13 +14,13 @@ import { STAGE_PRESETS, useStagePage, useStageSection } from '../components/stag
 import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ArrowRightIcon, ChevronRightIcon, ClockIcon, PlayIcon, PrinterIcon } from '../components/ui/Icon'
-import { PageHeader } from '../components/ui/PageHeader'
+import { LARGE_TITLE, PageHeader } from '../components/ui/PageHeader'
 import { Row, RowArrow, RowList } from '../components/ui/Rows'
 import { UnitLessonRow } from '../components/unit/UnitLessonRow'
 import { UnitTestRow } from '../components/unit/UnitTestRow'
 import { getCourse } from '../content'
 import type { Course, Unit } from '../content/types'
-import { useScrollRefresh, useStaggerIn } from '../lib/motion'
+import { useReveal, useScrollRefresh, useStaggerIn } from '../lib/motion'
 import { nextStep, type NextStep } from '../lib/nextStep'
 import type { ProgressState } from '../lib/progress/types'
 import { useProgress } from '../lib/progress/store'
@@ -36,16 +35,33 @@ export default function UnitPage() {
   return <UnitView key={unit.id} course={course} unit={unit} />
 }
 
-/** Section spacing, as on the home page: a section's huge title, then its rows. */
+/** Section spacing, as on the home page: a section's title, then its rows. */
 const SECTION = 'tg-home-pad pt-[calc(3.5rem+4vw)]'
 const UNDER_TITLE = 'mt-[calc(1.5rem+2vw)]'
 
 /**
+ * A section title on this page ("Lessons", "Skills"): the same size as the unit title above it
+ * (PageHeader's large size), not the home page's huge one, so no section title outgrows the h1
+ * (owner, Nov 26). Like every section title it sits at the content edge and rises into place line
+ * by line as it scrolls in (at once with motion reduced).
+ */
+function UnitSectionTitle({ id, children }: { id: string; children: string }) {
+  const ref = useRef<HTMLHeadingElement>(null)
+  useReveal(ref)
+  return (
+    <h2 ref={ref} id={id} className={`${LARGE_TITLE} text-ink`}>
+      {children}
+    </h2>
+  )
+}
+
+/**
  * A unit's page over the 3D ring, which shows this unit's covers (docs/REDESIGN.md section 6): the
- * breadcrumb, the page header ("Unit 1" in the left column, the huge unit title, its summary and
- * facts, and the page's one filled button: the Up next card, or "Start with Lesson 1.1" for a new
- * visitor), then the lessons as rows that open into their details, the skills, the unit test as a
- * row, the unit's printables and the previous and next units as big rows. Titles rise into place
+ * breadcrumb, the page header ("Unit 1" in the left column, the unit title one size down from huge
+ * so a long one takes two lines, its summary and facts, and the page's one filled button: the Up
+ * next card, or "Start with Lesson 1.1" for a new visitor), then the lessons as rows that open into their details, the skills, the unit test as a
+ * row, the unit's printables and the previous and next units as big rows. The section titles take
+ * the unit title's size (UnitSectionTitle), so the h1 stays the largest heading. Titles rise into place
  * and rows stagger in (no parallax: students read here). Every text block sits on the ring in ink
  * with the ring's soft shadow (home.css); the skills grid and the Up next card are solid panels.
  */
@@ -89,6 +105,7 @@ function UnitView({ course, unit }: { course: Course; unit: Unit }) {
         <PageHeader
           eyebrow={<span className="text-ink">{unitLabel(unit)}</span>}
           title={unit.title}
+          titleSize="large"
           description={<p className="text-ink">{empty ? 'The lessons for this unit will be added once their videos are recorded.' : unit.summary}</p>}
           actions={
             startHere ? (
@@ -139,7 +156,7 @@ function LessonsSection({
   useStaggerIn(listRef, { deps: [unit.lessons.length] })
   return (
     <section aria-labelledby="lessons-heading" className={SECTION}>
-      <SectionTitle id="lessons-heading">Lessons</SectionTitle>
+      <UnitSectionTitle id="lessons-heading">Lessons</UnitSectionTitle>
       <RowList ref={listRef} className={UNDER_TITLE}>
         {unit.lessons.map((lesson) => (
           <UnitLessonRow
@@ -166,7 +183,7 @@ function SkillsSection({ course, unit, progress, step }: { course: Course; unit:
   useStageSection(sectionRef, { ...STAGE_PRESETS.units, set: { unit: unit.id } })
   return (
     <section ref={sectionRef} aria-labelledby="skills-heading" className={SECTION}>
-      <SectionTitle id="skills-heading">Skills</SectionTitle>
+      <UnitSectionTitle id="skills-heading">Skills</UnitSectionTitle>
       <div className={`${UNDER_TITLE} md:grid-row-cols`}>
         <div data-stage-ignore="" className="min-w-0 rounded-card border border-line bg-surface p-5 sm:p-6 md:col-span-2 md:col-start-2">
           <SkillMastery progress={progress} scope={unit} />
@@ -183,7 +200,7 @@ function TestSection({ unit, progress }: { unit: Unit; progress: ProgressState }
   useStaggerIn(listRef)
   return (
     <section aria-labelledby="test-heading" className={SECTION}>
-      <SectionTitle id="test-heading">Unit test</SectionTitle>
+      <UnitSectionTitle id="test-heading">Unit test</UnitSectionTitle>
       <RowList ref={listRef} as="ul" className={UNDER_TITLE}>
         <UnitTestRow unit={unit} progress={progress} />
       </RowList>
@@ -203,7 +220,7 @@ function UnitResources({ unit }: { unit: Unit }) {
   ]
   return (
     <section aria-labelledby="resources-heading" className={SECTION}>
-      <SectionTitle id="resources-heading">Unit resources</SectionTitle>
+      <UnitSectionTitle id="resources-heading">Unit resources</UnitSectionTitle>
       <div className={`${UNDER_TITLE} md:grid-row-cols`}>
         <p className="max-w-[52ch] text-body text-ink md:col-span-2 md:col-start-2">Recorded lessons only. Print, or save as PDF from the print dialog.</p>
       </div>

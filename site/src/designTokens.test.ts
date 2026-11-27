@@ -253,7 +253,7 @@ describe('how components use the white brand and accent-400', () => {
   const white = new Set(['white', ...Object.keys(LIGHT).filter((name) => THEMES.every((theme) => colour(theme, name) === '#ffffff'))])
 
   it('found the sources to check', () => {
-    expect(Object.keys(sources)).toEqual(expect.arrayContaining(['./components/ui/TangentPlot.tsx', './components/video/SeekBar.tsx', './components/ui/buttonClasses.ts']))
+    expect(Object.keys(sources)).toEqual(expect.arrayContaining(['./components/ui/Logo.tsx', './components/video/SeekBar.tsx', './components/ui/buttonClasses.ts']))
     for (const name of ['brand-500', 'brand-600', 'ink', 'brand-ink', 'player-accent']) expect(white.has(name), name).toBe(true)
   })
 

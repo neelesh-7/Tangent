@@ -1,0 +1,83 @@
+/*
+ * The units section (components/course/UnitsOverview.tsx, on the home and Units pages) and the
+ * home page's browse section (BrowseLessons.tsx), over the 3D ring.
+ *
+ * From 768 px the text keeps to the left column, about half the screen, so the ring's array of
+ * covers down the right half (stageMath arrayFrame) never sits under it; narrower, it fills the
+ * screen and the array is a dimmed band behind it.
+ */
+@media (min-width: 768px) {
+  .tg-units-column {
+    width: calc(60vw - max(var(--pad), (100vw - 110rem) / 2));
+  }
+}
+
+@media (min-width: 1024px) {
+  .tg-units-column {
+    width: calc(52vw - 1rem - max(var(--pad), (100vw - 110rem) / 2));
+  }
+}
+
+/* a unit's title link: 44 px tall on a touch screen, the layout unchanged */
+@media (pointer: coarse) {
+  .tg-unit-title-link {
+    display: inline-block;
+    padding-block: 0.625rem;
+    margin-block: -0.625rem;
+  }
+}
+
+/* one lesson: number, title (its link covers the row), minutes and status; at least 44 px tall */
+.tg-lesson-line {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.75rem;
+  min-height: 2.75rem;
+  padding-block: 0.35rem;
+  border-radius: 2px;
+  transition: background-color 0.35s ease;
+}
+
+.tg-lesson-line-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+/*
+ * The active lesson (its card is open in the array): a bar at its left and a darker tint behind it,
+ * so it is marked by shape, not by shade alone; the tint only darkens, so white text keeps its
+ * contrast over the ring.
+ */
+.tg-lesson-line::before {
+  content: '';
+  position: absolute;
+  left: -0.8rem;
+  top: 0.55rem;
+  bottom: 0.55rem;
+  width: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  color: var(--color-ink);
+  transform: scaleY(0);
+  transition: transform 0.45s cubic-bezier(0.19, 1, 0.22, 1);
+}
+
+.tg-lesson-line[data-active] {
+  background-color: rgb(0 0 0 / 0.16);
+}
+
+.tg-lesson-line[data-active]::before {
+  transform: scaleY(1);
+}
+
+/*
+ * the browse section: the ring is the subject; nothing on it but the (hidden) heading. Its setting
+ * blends in once its top is 60% down the screen (presets.ts BROWSE_SECTION) and holds while the
+ * rest of it passes.
+ */
+.tg-home-browse {
+  min-height: 125svh;
+}

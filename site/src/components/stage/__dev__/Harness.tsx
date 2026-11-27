@@ -1,4 +1,9 @@
-/** Dev only: the page the stage harness (stage.tsx) renders. */
+/**
+ * Dev only: the page the stage harness (stage.tsx) renders. Tall sections blend the ring between
+ * the presets as they scroll in; the bar at the top switches the theme, reduced motion and the ring
+ * itself; the lesson links in "Array" open their card in the array on focus or hover, and covers
+ * open on hover or tap in "Browse".
+ */
 import { useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { DEFAULT_COURSE_SLUG } from '../../../config'
@@ -37,6 +42,8 @@ function Lessons() {
               className="flex min-h-11 items-center gap-4 border-b border-line py-2 text-ink"
               onFocus={() => focusLesson(lesson.id)}
               onBlur={() => focusLesson(null)}
+              onPointerEnter={() => focusLesson(lesson.id)}
+              onPointerLeave={() => focusLesson(null)}
             >
               <span className="w-10 text-muted">{lessonNumber(unit, lesson)}</span>
               {lesson.title}
@@ -68,6 +75,17 @@ function Controls({ ring, setRing }: { ring: boolean; setRing: (on: boolean) => 
   )
 }
 
+/** The browse section: no text on screen, covers open on hover or tap. */
+function BrowseSection() {
+  const ref = useRef<HTMLElement>(null)
+  useStageSection(ref, STAGE_PRESETS.browse)
+  return (
+    <section ref={ref} className="min-h-[115vh]" data-section="Browse">
+      <h2 className="sr-only">Browse</h2>
+    </section>
+  )
+}
+
 export function Harness() {
   const [ring, setRing] = useState(true)
   useStagePage(ring ? STAGE_PRESETS.hero : null)
@@ -81,10 +99,12 @@ export function Harness() {
       </header>
       {ring ? (
         <>
-          <Section name="Units" config={STAGE_PRESETS.units}>
-            <p className="mt-6 max-w-md text-muted">Tab to a lesson: its card comes forward beside the link.</p>
+          <Section name="Array" config={STAGE_PRESETS.array}>
+            <p className="mt-6 max-w-md text-muted">Tab to a lesson or rest the mouse on it: its card opens in the array.</p>
             <Lessons />
           </Section>
+          <BrowseSection />
+          <Section name="Units (a livelier ring)" config={STAGE_PRESETS.units} />
           <Section name={`Unit: ${unit2?.title ?? 'all'}`} config={{ ...STAGE_PRESETS.unit, set: unit2 ? { unit: unit2.id } : 'all' }} />
           <Section name="Tests and exam (mono)" config={STAGE_PRESETS.mono} />
           <Section name="Quiet" config={STAGE_PRESETS.quiet} />

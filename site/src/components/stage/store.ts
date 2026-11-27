@@ -1,25 +1,53 @@
 /**
  * Which setting the ring shows: the pages' defaults (useStagePage) and the section triggers
- * (useStageSection), checked on scroll and resize and handed to the engine. No React and no three.
+ * (useStageSection), blended with the scroll (blendConfigs) on every scroll frame and resize, and
+ * handed to the engine. No React and no three.
  */
 import type { RefObject } from 'react'
 import type { StageEngine } from './engine'
-import { configKey, pickActiveConfig, type StageTrigger } from './stageMath'
-import type { LessonRoom, StageConfig } from './types'
+import { blendConfigs, configKey, sectionHolds, type StageBlend, type StageTrigger } from './stageMath'
+import type { StageConfig } from './types'
 
 /** What pages talk to (through the hooks). */
 export interface StageRegistry {
   setPage(id: string, config: StageConfig | null): void
   removePage(id: string): void
-  setSection(id: string, ref: RefObject<HTMLElement | null>, config: StageConfig): void
+  setSection(id: string, ref: RefObject<HTMLElement | null>, config: StageConfig, options?: StageSectionOptions): void
   removeSection(id: string): void
-  focusLesson(lessonId: string | null, room?: LessonRoom | null): void
+  /**
+   * open a lesson's card in place on the ring or in the array (a lesson row has hover, focus or the
+   * reading line), or none; `open` false: only centre the array on it, without opening it
+   */
+  focusLesson(lessonId: string | null, open?: boolean): void
+  /** whether the section with this ref holds the ring by itself now (stageMath sectionHolds) */
+  holds(ref: RefObject<HTMLElement | null>): boolean
+  /** hear every change of what holds the ring; returns the cleanup */
+  watchHolds(listener: () => void): () => void
+}
+
+/** How a section's setting blends in (useStageSection). */
+export interface StageSectionOptions {
+  /**
+   * where the blend starts: the section's top this far down the viewport (a share of its height;
+   * the bottom, 1, by default). Lower starts it later, once more of the section is on screen.
+   */
+  from?: number
+  /** how far its top scrolls while it blends in (a share of the viewport's height; 0.65 by default) */
+  span?: number
+}
+
+/** What the engine gets on every scroll frame: the blend, and the browse section (where cards open), if the page has one. */
+export interface StageFrame {
+  blend: StageBlend
+  browse: HTMLElement | null
 }
 
 interface Section {
   ref: RefObject<HTMLElement | null>
   config: StageConfig
   order: number
+  from?: number
+  span?: number
 }
 
 export class StageStore {
@@ -29,10 +57,13 @@ export class StageStore {
   private engine: StageEngine | null = null
   private listener: ((config: StageConfig | null) => void) | null = null
   private activeKey = ''
-  private active: StageConfig | null = null
+  private frame: StageFrame | null = null
   private focus: string | null = null
-  private focusRoom: LessonRoom | null = null
+  private focusOpen = true
   private raf = 0
+  /** the section (by its ref) that holds the ring by itself, if any */
+  private holder: RefObject<HTMLElement | null> | null = null
+  private holdListeners = new Set<() => void>()
 
   readonly registry: StageRegistry = {
     setPage: (id, config) => {
@@ -43,21 +74,26 @@ export class StageStore {
     removePage: (id) => {
       if (this.pages.delete(id)) this.schedule()
     },
-    setSection: (id, ref, config) => {
-      this.sections.set(id, { ref, config, order: this.seq++ })
+    setSection: (id, ref, config, options) => {
+      this.sections.set(id, { ref, config, order: this.seq++, from: options?.from, span: options?.span })
       this.schedule()
     },
     removeSection: (id) => {
       if (this.sections.delete(id)) this.schedule()
     },
-    focusLesson: (lessonId, room = null) => {
+    focusLesson: (lessonId, open = true) => {
       this.focus = lessonId
-      this.focusRoom = room
-      this.engine?.focusLesson(lessonId, room)
+      this.focusOpen = open
+      this.engine?.focusLesson(lessonId, open)
+    },
+    holds: (ref) => this.holder === ref,
+    watchHolds: (listener) => {
+      this.holdListeners.add(listener)
+      return () => this.holdListeners.delete(listener)
     },
   }
 
-  /** Starts listening to the page; returns the cleanup. `listener` hears every change of the active setting. */
+  /** Starts listening to the page; returns the cleanup. `listener` hears every change of the dominant setting. */
   connect(listener: (config: StageConfig | null) => void): () => void {
     this.listener = listener
     this.activeKey = ''
@@ -81,8 +117,8 @@ export class StageStore {
   attachEngine(engine: StageEngine | null) {
     this.engine = engine
     if (!engine) return
-    engine.setConfig(this.active)
-    if (this.focus) engine.focusLesson(this.focus, this.focusRoom)
+    engine.setFrame(this.frame)
+    if (this.focus) engine.focusLesson(this.focus, this.focusOpen)
   }
 
   private schedule() {
@@ -94,20 +130,38 @@ export class StageStore {
   }
 
   private recompute() {
-    const triggers: StageTrigger<StageConfig>[] = []
-    for (const section of this.sections.values()) {
-      const el = section.ref.current
-      if (!el || el.getClientRects().length === 0) continue
-      triggers.push({ top: el.getBoundingClientRect().top, order: section.order, config: section.config })
-    }
     let fallback: StageConfig | null = null
-    for (const config of this.pages.values()) fallback = config
-    const active = pickActiveConfig(triggers, window.innerHeight, fallback)
-    const key = configKey(active)
+    let explicitNone = false
+    for (const config of this.pages.values()) {
+      fallback = config
+      explicitNone = config === null
+    }
+    const triggers: StageTrigger<StageConfig>[] = []
+    const refs: RefObject<HTMLElement | null>[] = []
+    let browse: HTMLElement | null = null
+    if (!explicitNone) {
+      for (const section of this.sections.values()) {
+        const el = section.ref.current
+        if (!el || el.getClientRects().length === 0) continue
+        triggers.push({ top: el.getBoundingClientRect().top, order: section.order, config: section.config, from: section.from, span: section.span })
+        refs.push(section.ref)
+        if (section.config.browse && !browse) browse = el
+      }
+    }
+    const vh = window.innerHeight
+    let holder: RefObject<HTMLElement | null> | null = null
+    for (let k = 0; k < triggers.length && !holder; k++) if (sectionHolds(triggers, k, vh)) holder = refs[k]
+    if (holder !== this.holder) {
+      this.holder = holder
+      for (const listener of [...this.holdListeners]) listener()
+    }
+    const blend = explicitNone ? null : blendConfigs(triggers, vh, fallback)
+    this.frame = blend ? { blend, browse } : null
+    this.engine?.setFrame(this.frame)
+    const dominant = blend?.dominant ?? null
+    const key = configKey(dominant)
     if (key === this.activeKey) return
     this.activeKey = key
-    this.active = active
-    this.engine?.setConfig(active)
-    this.listener?.(active)
+    this.listener?.(dominant)
   }
 }

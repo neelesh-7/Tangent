@@ -13,6 +13,12 @@ import type { Course } from '../../content/types'
 import HomePage from '../../pages/HomePage'
 import { paths } from '../course/courseHelpers'
 import containerSrc from '../layout/Container.tsx?raw'
+import { STAGE_PRESETS } from '../stage/presets'
+import accountStripSrc from './AccountStrip.tsx?raw'
+import howItWorksSrc from './HowItWorks.tsx?raw'
+import keepGoingSrc from './KeepGoing.tsx?raw'
+import quotesSrc from './Quotes.tsx?raw'
+import testsAndExamSrc from './TestsAndExam.tsx?raw'
 
 // home.css is handed over empty by vitest (vite.config.ts), so it is read from disk; src is
 // type-checked with vite/client's types only, so fs loads untyped (as in siteHeader.test.ts)
@@ -38,18 +44,26 @@ describe('the home page', () => {
     expect(html).not.toContain('Keep going')
   })
 
-  it('has every section, in order', () => {
-    const titles = ['Units', 'Tests and exam', 'How Tangent works']
+  it('has every section, in order, with the browse section (no text, a hidden heading) right after the units', () => {
+    const titles = ['Units', 'Browse every lesson', 'Tests and exam', 'How Tangent works']
     const at = titles.map((t) => html.indexOf(`>${t}</h2>`))
     for (const [i, t] of titles.entries()) expect(at[i], t).toBeGreaterThan(0)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
-    expect(html.indexOf('Want your progress on your phone too?') > at[2]).toBe(FEATURES.accounts)
+    expect(html.indexOf('Want your progress on your phone too?') > at[3]).toBe(FEATURES.accounts)
+    // the browse section shows nothing but the ring: its heading and note are for screen readers only
+    const browse = /<section [^>]*class="[^"]*tg-home-browse[^"]*"[^>]*>(.*?)<\/section>/.exec(html)
+    expect(browse).not.toBeNull()
+    expect(browse?.[1]).toMatch(/^<h2 [^>]*class="sr-only"[^>]*>Browse every lesson<\/h2><p class="sr-only">Every lesson is also listed in the units section above\.<\/p>$/)
   })
 
-  it('keeps the tangent-line graph with its caption and hints', () => {
-    expect(text).toContain('The derivative is the slope of the tangent line.')
-    expect(text).toContain('Move your mouse over the graph.')
-    expect(text).toContain('Drag across the graph.')
+  it('shows How Tangent works as its two columns, Learn and Practice, with no graph (owner, Nov 26)', () => {
+    const at = html.indexOf('>How Tangent works</h2>')
+    const section = html.slice(html.lastIndexOf('<section', at), html.indexOf('</section>', at))
+    expect([...section.matchAll(/<h3 [^>]*>([^<]*)<\/h3>/g)].map((m) => m[1])).toEqual(['Learn', 'Practice'])
+    expect(section).not.toContain('<svg')
+    expect(section).not.toContain('data-speed')
+    expect(text).not.toContain('slope of the tangent line')
+    expect(text).not.toMatch(/over the graph|across the graph/)
   })
 
   it('lines every section up with the header’s grid, also on screens wider than its 110rem column', () => {
@@ -62,6 +76,23 @@ describe('the home page', () => {
     // the same column as Container size="wide" (the header and the footer)
     expect(homeCss).toMatch(/\.tg-home-pad\s*\{\s*padding-inline:\s*max\(var\(--pad\),\s*calc\(\(100% - 110rem\) \/ 2\)\);/)
     expect(containerSrc).toContain("wide: 'max-w-[calc(110rem+2*var(--pad))]'")
+  })
+
+  it('takes the ring back to a calm setting with no unit labels in every section after the browse section, Keep going included', () => {
+    const after = { KeepGoing: keepGoingSrc, TestsAndExam: testsAndExamSrc, HowItWorks: howItWorksSrc, Quotes: quotesSrc, AccountStrip: accountStripSrc }
+    for (const [name, src] of Object.entries(after)) {
+      const m = /useStageSection\(sectionRef, (?:\{ \.\.\.)?STAGE_PRESETS\.(\w+)/.exec(src)
+      expect(m, `${name} sets its own ring setting`).not.toBeNull()
+      const preset = STAGE_PRESETS[m?.[1] as keyof typeof STAGE_PRESETS]
+      expect(preset, name).toBeDefined()
+      expect(preset.labels ?? false, `${name}: no unit labels`).toBe(false)
+      expect(preset.browse ?? false, `${name}: no cards opening`).toBe(false)
+      expect(preset.facing ?? 0, name).toBe(0)
+      // the section's own element carries it
+      expect(src, name).toMatch(/<section ref=\{sectionRef\}/)
+    }
+    // Keep going's setting is registered before its early return, so the hook order never changes
+    expect(keepGoingSrc.indexOf('useStageSection(')).toBeLessThan(keepGoingSrc.indexOf('return null'))
   })
 
   it('names Vectors as the one thing coming soon', () => {

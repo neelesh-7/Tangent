@@ -1,13 +1,16 @@
 /**
  * The ring's shader (our own). Unlit:
- * - faces show the lesson's cover from the atlas, crossfading between two covers when the set changes;
+ * - faces show the lesson's cover from the atlas, and the open card its teaser (a video texture)
+ *   once it plays, crossfading in;
  * - the thin sides show the cover's border, heavily blurred (a high mip level), and a little lighter
  *   and see-through, which reads as thick glass;
  * - a soft bevel lightens the faces near their edges and lets a little of what is behind through;
- * - cards not in focus are dimmed and slightly desaturated; the mono set is greyscale, and the card
- *   coming forward gets its colour back (the overlay over it shows the colour cover and teaser);
- * - film grain; and a load reveal that fades cards in from the page colour, nearest first.
- * Cards coming forward have their depth pulled towards the near plane so they draw over the ring.
+ * - cards are dimmed and slightly desaturated, and dimmer still outside the unit a page brings out
+ *   (`shade`) or while another card is open (`spot`); a card opens to full brightness and colour
+ *   only where no text is over it (`lit`: the browse section, the array beside the units text);
+ * - the mono set is greyscale; film grain; a load reveal that fades cards in from the page
+ *   colour, nearest first; and an overall fade (`uFade`) for reduced motion's crossfades.
+ * An open card has its depth pulled towards the near plane so it draws over its neighbours.
  *
  * Page text sits over the ring, and the covers are white whiteboards: the bevel and the sides only
  * lighten a card towards its own dimmed white (`level`), never past it, so a card's brightest point
@@ -17,14 +20,26 @@
 
 /** The shader's brightness steps (GLSL below and shadeGrey use the same numbers). */
 export const SHADE = {
-  /** saturation of a card not in focus */
+  /** saturation of a card not open */
   restSaturation: 0.78,
   /** how far the bevel lightens a face's edge towards the card's own white */
   bevelLift: 0.1,
   /** how far the glass sides are lightened towards the card's own white */
   sideLift: 0.3,
-  /** the rest of the ring darkens to this while a card is in front */
+  /** the rest of the ring darkens to this while a card is open */
   spotDim: 0.82,
+  /** a card outside the unit a page brings out darkens to this */
+  recede: 0.62,
+  /**
+   * on a phone (under 768 px) the whole ring darkens to this where text is over it: the text
+   * covers most of the screen there and the cards are drawn large, so a whiteboard's white reaches
+   * the text at full resolution (stageContrast.test.ts checks white text over a pure white cover)
+   */
+  phone: 0.8,
+  /** the array behind the text on a phone (the units band) is this much darker still, all but its active card */
+  band: 0.78,
+  /** the film grain adds up to this much brightness (uGrain / 2) */
+  grain: 0.025,
 } as const
 
 /** A number as a GLSL float literal. */
@@ -34,12 +49,13 @@ function f(n: number): string {
 
 /**
  * What the shader makes of a grey cover value `c` (0..1, as stored: sRGB), before grain and the load
- * reveal: dimmed by `dim` unless in focus, then lightened towards that level by the bevel (0..1 at
- * a face's edge) or on the glass sides.
+ * reveal: dimmed by `dim` (and by `shade` 0..1 and `spot`) unless lit, then lightened towards that
+ * level by the bevel (0..1 at a face's edge) or on the glass sides.
  */
-export function shadeGrey(c: number, o: { dim: number; focus?: number; spot?: number; bevel?: number; side?: boolean }): number {
-  const focus = o.focus ?? 0
-  const level = (1 - o.dim + o.dim * focus) * (1 + (SHADE.spotDim - 1) * (o.spot ?? 0) * (1 - focus))
+export function shadeGrey(c: number, o: { dim: number; lit?: number; spot?: number; shade?: number; bevel?: number; side?: boolean }): number {
+  const lit = o.lit ?? 0
+  const rest = (1 - o.dim) * (o.shade ?? 1) * (1 + (SHADE.spotDim - 1) * (o.spot ?? 0))
+  const level = rest + (1 - rest) * lit
   let col = c * level
   if (o.side) col += (level - col) * SHADE.sideLift
   else col += (level - col) * SHADE.bevelLift * (o.bevel ?? 0)
@@ -47,35 +63,36 @@ export function shadeGrey(c: number, o: { dim: number; focus?: number; spot?: nu
 }
 
 export const VERTEX_SHADER = /* glsl */ `
-attribute vec3 aSlot;   // cover before, cover after, crossfade 0..1
-attribute vec4 aState;  // focus 0..1, pull to front 0..1, greyscale 0..1, opacity
+attribute vec4 aCard;   // cover slot, lit 0..1, greyscale 0..1, opacity 0..1
+attribute vec2 aShade;  // pull to the front 0..1, brightness 0..1 (receding cards)
 
 uniform vec2 uCardSize;
 
 varying vec2 vUv;
 varying vec2 vLocal;
 varying float vSide;
-varying vec3 vSlot;
-varying vec4 vState;
+varying vec4 vCard;
+varying float vShade;
 varying float vDepth;
 
 void main() {
   vUv = uv;
   vLocal = position.xy / uCardSize + 0.5;
   vSide = 1.0 - step(0.5, abs(normal.z));
-  vSlot = aSlot;
-  vState = aState;
+  vCard = aCard;
+  vShade = aShade.y;
   vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
   vDepth = -mv.z;
   vec4 clip = projectionMatrix * mv;
-  // a card on its way to the front draws over the ring: move its depth towards the near plane
-  clip.z = mix(clip.z, -0.985 * clip.w, aState.y);
+  // an open card draws over its neighbours: move its depth towards the near plane
+  clip.z = mix(clip.z, -0.985 * clip.w, aShade.x);
   gl_Position = clip;
 }
 `
 
 export const FRAGMENT_SHADER = /* glsl */ `
 uniform sampler2D uAtlas;
+uniform sampler2D uVideo;
 uniform vec3 uGrid;      // columns, cell pitch u, cell pitch v
 uniform vec4 uCell;      // gutter u, gutter v, cell size u, cell size v
 uniform vec3 uBg;        // the page colour
@@ -86,13 +103,16 @@ uniform float uSpot;
 uniform float uTime;
 uniform float uGrain;
 uniform float uReveal;
+uniform float uFade;
 uniform float uBevel;
+uniform float uVideoSlot;
+uniform float uVideoMix;
 
 varying vec2 vUv;
 varying vec2 vLocal;
 varying float vSide;
-varying vec3 vSlot;
-varying vec4 vState;
+varying vec4 vCard;
+varying float vShade;
 varying float vDepth;
 
 vec2 atlasUv(float slot, vec2 uv) {
@@ -111,17 +131,20 @@ void main() {
   // the sides sample the cover's border, blurred
   vec2 uv = mix(vUv, clamp(vLocal, 0.04, 0.96), vSide);
   float bias = vSide * 5.0;
-  vec3 a = texture2D(uAtlas, atlasUv(vSlot.x, uv), bias).rgb;
-  vec3 b = texture2D(uAtlas, atlasUv(vSlot.y, uv), bias).rgb;
-  vec3 col = mix(a, b, vSlot.z);
+  vec3 col = texture2D(uAtlas, atlasUv(vCard.x, uv), bias).rgb;
+  // the open card's teaser, on its faces
+  vec3 clip = texture2D(uVideo, vec2(uv.x, 1.0 - uv.y)).rgb;
+  float playing = uVideoMix * (1.0 - step(0.5, abs(vCard.x - uVideoSlot))) * (1.0 - vSide);
+  col = mix(col, clip, playing);
 
-  float focus = vState.x;
+  float lit = vCard.y;
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-  // greyscale in the mono set, except as the card comes forward
-  float sat = mix(${f(SHADE.restSaturation)}, 1.0, focus) * (1.0 - vState.z * (1.0 - focus));
+  // greyscale in the mono set, except as the card opens
+  float sat = mix(${f(SHADE.restSaturation)}, 1.0, lit) * (1.0 - vCard.z * (1.0 - lit));
   col = mix(vec3(lum), col, sat);
-  // the card's own white: dimmed unless in focus, darker still while another card is in front
-  float level = mix(1.0 - uDim, 1.0, focus) * mix(1.0, ${f(SHADE.spotDim)}, uSpot * (1.0 - focus));
+  // the card's own white: dimmed (more outside the unit brought out, and while another card is open) unless lit
+  float rest = (1.0 - uDim) * vShade * mix(1.0, ${f(SHADE.spotDim)}, uSpot);
+  float level = mix(rest, 1.0, lit);
   col *= level;
 
   // bevel: lighter (towards the card's own white, never past it) and a little see-through towards each edge of the face
@@ -140,7 +163,7 @@ void main() {
 
   // load reveal: nearest first, fading in from the page colour
   float d = clamp((vDepth - uDepthRange.x) / max(uDepthRange.y - uDepthRange.x, 0.001), 0.0, 1.0);
-  float vis = clamp((uReveal * 1.4 - d) / 0.4, 0.0, 1.0) * vState.w;
+  float vis = clamp((uReveal * 1.4 - d) / 0.4, 0.0, 1.0) * vCard.w * uFade;
   if (vis < 0.004) discard;
   gl_FragColor = vec4(mix(uBg, col, vis), alpha * vis);
 }

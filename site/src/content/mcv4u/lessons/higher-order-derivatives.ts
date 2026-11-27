@@ -263,6 +263,8 @@ export const higherOrderDerivatives: Lesson = {
     poster: '/media/posters/higher-order-derivatives.jpg',
     captions: '/media/captions/higher-order-derivatives.vtt',
     durationSec: 446.5,
+    // the home page ring's teaser: the full board of Example 3, the teacher writing y″ (the default, 8 s into the first example, shows a nearly empty board)
+    teaserT: 391.5,
     // each chapter starts on the first words of that step
     chapters: [
       { t: 0, title: 'Intro' },

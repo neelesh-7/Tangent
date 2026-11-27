@@ -1,14 +1,15 @@
-import { useContext, useEffect, useId, type RefObject } from 'react'
+import { useCallback, useContext, useEffect, useId, useSyncExternalStore, type RefObject } from 'react'
 import { StageContext } from './context'
 import { configKey } from './stageMath'
-import type { LessonRoom, StageConfig } from './types'
+import type { StageSectionOptions } from './store'
+import type { StageConfig } from './types'
 
 const noop = () => {}
 
 /**
  * The ring's setting for this page while it is mounted; null means no ring on this page. Sections
- * of the page can take over as they scroll into view (useStageSection). Outside a StageProvider
- * this does nothing.
+ * of the page blend in as they scroll into view (useStageSection). Outside a StageProvider this
+ * does nothing.
  */
 export function useStagePage(config: StageConfig | null): void {
   const registry = useContext(StageContext)
@@ -22,28 +23,51 @@ export function useStagePage(config: StageConfig | null): void {
 }
 
 /**
- * A section's setting: it becomes the ring's once the section's top passes the bottom of the
- * viewport, until a later section's does (the page default applies above the first section).
+ * A section's setting: the ring blends into it as the section's top scrolls from the bottom of the
+ * viewport to about a third of the way down (TRANSITION in stageMath), and holds it until a later
+ * section's blends in (the page default applies above the first section). `options.from` starts
+ * the blend elsewhere (its top that far down the viewport), `options.span` makes it take longer.
  */
-export function useStageSection(ref: RefObject<HTMLElement | null>, config: StageConfig): void {
+export function useStageSection(ref: RefObject<HTMLElement | null>, config: StageConfig, options?: StageSectionOptions): void {
   const registry = useContext(StageContext)
   const id = useId()
   const key = configKey(config)
+  const from = options?.from
+  const span = options?.span
   useEffect(() => {
     if (!registry) return
-    registry.setSection(id, ref, JSON.parse(key) as StageConfig)
+    registry.setSection(id, ref, JSON.parse(key) as StageConfig, { from, span })
     return () => registry.removeSection(id)
-  }, [registry, id, ref, key])
+  }, [registry, id, ref, key, from, span])
 }
 
 /**
- * Brings a lesson's card forward from outside the ring, e.g. when a lesson link in the units list
- * gets focus: `onFocus={() => focusLesson(lesson.id)} onBlur={() => focusLesson(null)}`. The card
- * goes to the side of the focused link with the most room, so it never covers the link. Pass `room`
- * (the list's empty space beside its items) to keep the card inside it: it then covers none of the
- * list, and stays in the ring when that space is too small (a narrow screen).
+ * Opens a lesson's card in place from outside the ring, e.g. while a lesson row has hover, keyboard
+ * focus or sits on the reading line: `focusLesson(lesson.id)`, and `focusLesson(null)` to let it go
+ * back. In the units array the card grows and the array slides it to the middle; on a ring the
+ * card grows where it is (dimmed like the rest when page text is over it) and the ring turns it
+ * into view. It never pops out over the text, and only opens while one section's setting holds
+ * the ring. `focusLesson(lesson.id, false)`: the array only centres on it, closed.
  */
-export function useFocusLesson(): (lessonId: string | null, room?: LessonRoom | null) => void {
+export function useFocusLesson(): (lessonId: string | null, open?: boolean) => void {
   const registry = useContext(StageContext)
   return registry ? registry.focusLesson : noop
+}
+
+const noWatch = () => () => {}
+
+/**
+ * Whether the section in `ref` (registered with useStageSection) holds the ring by itself: its
+ * setting fully blended in and the next section's not begun. The units list opens a lesson's card
+ * only then, so the card closes as soon as the next section starts to blend in. True outside a
+ * StageProvider (static renders, tests).
+ */
+export function useStageSectionHolds(ref: RefObject<HTMLElement | null>): boolean {
+  const registry = useContext(StageContext)
+  const subscribe = useCallback((listener: () => void) => (registry ? registry.watchHolds(listener) : noWatch()), [registry])
+  return useSyncExternalStore(
+    subscribe,
+    () => (registry ? registry.holds(ref) : true),
+    () => true,
+  )
 }

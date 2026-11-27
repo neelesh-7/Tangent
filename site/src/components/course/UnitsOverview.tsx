@@ -5,14 +5,14 @@ import type { Course, Lesson, Unit } from '../../content/types'
 import { useStaggerIn } from '../../lib/motion'
 import { useProgress } from '../../lib/progress/store'
 import type { ProgressState } from '../../lib/progress/types'
-import { lessonIdOf, lessonRoom } from '../home/ringLesson'
+import { useActiveLesson } from '../home/activeLesson'
 import { SectionTitle } from '../home/SectionTitle'
-import { STAGE_PRESETS, useFocusLesson, useStageSection, type LessonRoom } from '../stage'
-import { Row, RowList } from '../ui/Rows'
 import { unitFacts } from '../home/unitFacts'
+import { STAGE_PRESETS, useStageSection, useStageSectionHolds } from '../stage'
 import { formatMinutes, lessonCounts, lessonNumber, lessonState, paths, safeLessonStatus, strandUnits, unitLabel } from './courseHelpers'
 import { LessonStatusIcon } from './LessonStatusIcon'
 import '../home/home.css'
+import '../home/units.css'
 
 /**
  * The course's three strands, by the class's unit numbers; each names only its published units,
@@ -25,13 +25,17 @@ const STRANDS = [
 ]
 
 /**
- * The units of the course as imdday "lineup" rows (docs/REDESIGN.md section 6): a huge title, the
- * curriculum note, then one row per unit (its number, its title linking to the unit page, lesson
- * count, minutes and status). Hovering a unit with a mouse, or moving keyboard focus into it,
- * slides its lessons down under it; its arrow button does the same for touch and keyboard, and
- * Escape closes it. Each lesson links to its page; focusing or hovering one brings its card forward
- * on the 3D ring, and the ring shows a unit's covers once its row scrolls in. The one coming-soon
- * line ends the list.
+ * The units of the course (docs/REDESIGN.md sections 5 and 6), like imdday's "Getting there": the
+ * text in the left column (about half the width from 768 px), the 3D ring's covers on the right as
+ * a long tilted array grouped by unit (the ring morphs into it as the section scrolls in). The text:
+ * a huge title, the curriculum note and strands, then each unit (its number, its title linking to
+ * the unit page, lesson count, minutes and status) with its published lessons as compact rows
+ * (number, title linking to the lesson, minutes, status). The row under the mouse (once it moves),
+ * else the one with keyboard focus, else the one nearest the reading line as the list scrolls, is
+ * active while this section holds the ring by itself: marked in the list and opened in the array,
+ * which slides it to the middle (useActiveLesson); it closes as soon as the next section starts to
+ * blend in. The one coming-soon line ends the list. On phones the text fills the screen and the
+ * array is a dimmed band behind it.
  *
  * The Units page shows it with the page heading (h1); the home page as a section (h2).
  */
@@ -40,22 +44,25 @@ export function UnitsOverview({ course, headingLevel = 2 }: { course: Course; he
   const counts = lessonCounts(course)
   const titleId = useId()
   const sectionRef = useRef<HTMLElement>(null)
-  const listRef = useRef<HTMLElement>(null)
-  useStageSection(sectionRef, STAGE_PRESETS.units)
+  const listRef = useRef<HTMLOListElement>(null)
+  useStageSection(sectionRef, STAGE_PRESETS.array)
   useStaggerIn(listRef, { deps: [course.units.length] })
+  // a row's card opens only while this section holds the ring by itself (not while the next blends in)
+  const holds = useStageSectionHolds(sectionRef)
+  const active = useActiveLesson(listRef, holds)
   const SubHeading = headingLevel === 1 ? 'h2' : 'h3'
 
   return (
-    <section ref={sectionRef} aria-labelledby={titleId} className="tg-ring-text tg-home-pad pt-[calc(3.5rem+4vw)] pb-[calc(2rem+3vw)]">
+    <section ref={sectionRef} aria-labelledby={titleId} className="tg-ring-text tg-home-pad pt-[calc(3.5rem+4vw)] pb-[calc(2rem+3vw+8svh)]">
       <SectionTitle id={titleId} as={headingLevel === 1 ? 'h1' : 'h2'}>
         Units
       </SectionTitle>
 
-      <div className="mt-[calc(1.5rem+2vw)] md:grid-row-cols md:items-start">
-        <p className="text-body text-ink md:pt-1">
+      <div className="tg-units-column mt-[calc(1.5rem+2vw)]">
+        <p className="text-body text-ink">
           <span className="whitespace-nowrap">{course.units.length} units ·</span> <span className="whitespace-nowrap">{counts.total} lessons</span>
         </p>
-        <div className="mt-4 min-w-0 max-w-[46rem] md:col-span-2 md:mt-0">
+        <div className="mt-6">
           <p className="text-sm font-medium uppercase tracking-[0.12em] text-ink">Ontario curriculum</p>
           <SubHeading className="mt-2 text-medium text-ink">Built for the Ontario curriculum, in the order your school teaches it.</SubHeading>
           <p className="mt-4 text-body text-ink">
@@ -77,122 +84,75 @@ export function UnitsOverview({ course, headingLevel = 2 }: { course: Course; he
           </ul>
           <p className="mt-4 font-medium text-ink">{REGION_LINE}</p>
         </div>
-      </div>
 
-      <RowList ref={listRef} className="mt-[calc(2.5rem+3vw)]">
-        {course.units.map((unit) => (
-          <UnitRow key={unit.id} course={course} unit={unit} progress={progress} titleAs={SubHeading} />
-        ))}
-        {(course.comingSoon ?? []).map((soon) => (
-          <Row key={soon.title} titleAs="p" title={`Coming soon: ${soon.title}`} titleClassName="text-medium text-ink" />
-        ))}
-      </RowList>
+        <ol ref={listRef} className="mt-[calc(2.5rem+3vw)] border-t border-line">
+          {course.units.map((unit) => (
+            <UnitBlock key={unit.id} course={course} unit={unit} progress={progress} titleAs={SubHeading} active={active} />
+          ))}
+          {(course.comingSoon ?? []).map((soon) => (
+            <li key={soon.title} className="border-b border-line py-row-pad">
+              <p className="text-medium text-ink">{`Coming soon: ${soon.title}`}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
     </section>
   )
 }
 
-function UnitRow({ course, unit, progress, titleAs }: { course: Course; unit: Unit; progress: ProgressState; titleAs: 'h2' | 'h3' }) {
-  const rowRef = useRef<HTMLElement>(null)
-  // the ring turns to this unit's covers once the row scrolls in
-  useStageSection(rowRef, { ...STAGE_PRESETS.unit, set: { unit: unit.id } })
+function UnitBlock({ course, unit, progress, titleAs: Title, active }: { course: Course; unit: Unit; progress: ProgressState; titleAs: 'h2' | 'h3'; active: string | null }) {
   const label = unitLabel(unit)
   return (
-    <Row
-      ref={rowRef}
-      label={label}
-      title={
-        <>
+    <li className="border-b border-line py-row-pad">
+      <p className="text-sm font-medium uppercase tracking-[0.12em] text-ink">{label}</p>
+      <Title className="mt-1.5 text-medium text-ink">
+        <Link to={paths.unit(course, unit)} className="tg-unit-title-link rounded-sm underline-offset-[0.12em] hover:underline">
           <span className="sr-only">{label}: </span>
           {unit.title}
-        </>
-      }
-      titleAs={titleAs}
-      titleClassName="text-medium text-ink md:text-huge"
-      to={paths.unit(course, unit)}
-      meta={unitFacts(progress, unit)}
-      metaClassName="text-ink"
-      panel={unit.lessons.map((lesson) => (
-        <LessonItem key={lesson.id} course={course} unit={unit} lesson={lesson} progress={progress} />
-      ))}
-      panelAs="ol"
-      panelLabel={`Lessons in ${label}: ${unit.title}`}
-      panelClassName="tg-unit-lessons"
-      expandOnHover
-      expandOnFocus
-    />
+        </Link>
+      </Title>
+      <p className="mt-2 text-body text-ink">{unitFacts(progress, unit)}</p>
+      <ol className="mt-3" aria-label={`Lessons in ${label}: ${unit.title}`}>
+        {unit.lessons.map((lesson) => (
+          <LessonLine key={lesson.id} course={course} unit={unit} lesson={lesson} progress={progress} active={active === lesson.id} />
+        ))}
+      </ol>
+    </li>
   )
 }
 
 /**
- * One lesson under an open unit: "1.3", title, minutes, status. The title is the link and its
- * click area covers the whole row; coming-soon lessons are not links.
- *
- * Focusing the link, or resting a mouse on the row, brings the lesson's card forward on the ring,
- * into the empty space between the list's longest title and its minutes (lessonRoom), so it covers
- * none of the list; where that space is too small (narrow screens) the card stays in the ring. A
- * mouse hover focuses the link (with no focus ring, and only when nothing else has focus) so the
- * card sits level with it. Leaving the row lets go of that focus and sends the card back, unless
- * another lesson link still has keyboard focus: then that lesson's card comes forward again.
+ * One lesson of a unit: "1.3", the title (the link, whose click area covers the row), minutes and
+ * status. A coming-soon lesson is not a link and has no card on the ring. The active row carries a
+ * bar at its left and a lighter tint, so it is marked by shape as well as shade.
  */
-function LessonItem({ course, unit, lesson, progress }: { course: Course; unit: Unit; lesson: Lesson; progress: ProgressState }) {
-  const focusLesson = useFocusLesson()
-  const hoverFocus = useRef(false)
+function LessonLine({ course, unit, lesson, progress, active }: { course: Course; unit: Unit; lesson: Lesson; progress: ProgressState; active: boolean }) {
   const ready = lesson.status === 'ready'
   const status = safeLessonStatus(progress, lesson)
   const state = lessonState(lesson, status)
   const minutes = ready ? (lesson.video ? formatMinutes(lesson.video.durationSec) : null) : 'Video coming soon'
   return (
-    <li className="relative grid-row-cols min-h-12 items-center py-2.5">
-      <span className="text-body tabular-nums text-ink">{lessonNumber(unit, lesson)}</span>
-      <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
-        {ready ? (
-          <Link
-            to={paths.lesson(course, unit, lesson)}
-            data-lesson-id={lesson.id}
-            data-lesson-title=""
-            className="rounded-sm font-medium text-ink underline-offset-[0.15em] after:absolute after:inset-0 after:content-[''] hover:underline"
-            onFocus={(e) => focusLesson(lesson.id, roomOf(e.currentTarget))}
-            onBlur={() => {
-              hoverFocus.current = false
-              focusLesson(null)
-            }}
-            onPointerEnter={(e) => {
-              if (e.pointerType !== 'mouse') return
-              const active = document.activeElement
-              if (!active || active === document.body) {
-                hoverFocus.current = true
-                e.currentTarget.focus({ preventScroll: true, focusVisible: false })
-              }
-              focusLesson(lesson.id, roomOf(e.currentTarget))
-            }}
-            onPointerLeave={(e) => {
-              if (e.pointerType !== 'mouse') return
-              if (hoverFocus.current && document.activeElement === e.currentTarget) e.currentTarget.blur()
-              // a lesson link with keyboard focus keeps its card forward
-              else {
-                const active = document.activeElement
-                const id = lessonIdOf(active, e.currentTarget)
-                focusLesson(id, id && active ? roomOf(active) : null)
-              }
-            }}
-          >
-            {lesson.title}
-          </Link>
-        ) : (
-          <span data-lesson-title="" className="text-ink">
-            {lesson.title}
-          </span>
-        )}
-        <span data-lesson-meta="" className="shrink-0 text-sm text-ink">
+    <li data-lesson-row={ready ? lesson.id : undefined} data-active={active ? '' : undefined} className="tg-lesson-line">
+      <span className="tabular-nums text-ink">{lessonNumber(unit, lesson)}</span>
+      {ready ? (
+        <Link
+          to={paths.lesson(course, unit, lesson)}
+          data-lesson-id={lesson.id}
+          className="tg-lesson-line-link min-w-0 rounded-sm font-medium text-ink underline-offset-[0.15em] hover:underline"
+        >
+          {lesson.title}
+        </Link>
+      ) : (
+        <span className="min-w-0 text-ink">
+          {lesson.title}
+        </span>
+      )}
+      <span className="flex items-center gap-2.5">
+        <span className="text-sm whitespace-nowrap text-ink">
           {minutes}
         </span>
+        <LessonStatusIcon state={state} status={status} size={22} />
       </span>
-      <LessonStatusIcon state={state} status={status} size={28} />
     </li>
   )
-}
-
-/** The room beside `link`'s lesson list, measured each time the ring places the card. */
-function roomOf(link: Element): LessonRoom {
-  return () => lessonRoom(link)
 }

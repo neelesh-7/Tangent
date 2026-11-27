@@ -2,56 +2,117 @@ import { describe, expect, it } from 'vitest'
 import { paths } from '../course/courseHelpers'
 import { getCourse } from '../../content'
 import { DEFAULT_COURSE_SLUG } from '../../config'
-import { stageLessons } from './lessons'
-import { STAGE_PRESETS } from './presets'
+import { shortUnitTitle, stageGroups, stageLessons } from './lessons'
+import { AFTER_BROWSE, BROWSE_SECTION, STAGE_PRESETS } from './presets'
 import {
-  assignBands,
+  ARRAY_EXPAND,
+  boxDistance,
+  BROWSE_FACE,
+  BROWSE_MIN_CARD_PX,
+  CardPoser,
+  facingEnds,
+  facingTurn,
+  faceOn,
+  fadeToward,
+  fitShape,
+  holdBack,
+  keepInside,
+  keepsOpen,
+  LABEL_FADE,
+  LABEL_HYSTERESIS,
+  LABEL_TEXT_CLEAR,
+  labelOn,
+  newHoverState,
+  OPEN_MIN_SHOWN,
+  quatAngle,
+  RING_GUTTER,
+  smoothstep,
+  sectionHolds,
+  SETTLED_MIN,
+  stepHover,
+  textClearance,
+  unitsTextRight,
+  wrapCentred,
+  arrayCardPose,
+  arrayFrame,
   atlasCell,
   atlasLayout,
   atlasSprites,
+  blendConfigs,
+  BROWSE_MIN,
+  browseZone,
   CAMERA,
-  centreAwayFrom,
-  placeInRoom,
-  ROOM_MIN_WIDTH,
+  CARD_SPRING,
+  cardQuad,
+  cardSlots,
   configKey,
   configVector,
+  CONFIG_FIELDS,
   coverStem,
   cssAlpha,
-  facingCardRect,
-  focusCardSize,
+  expandedFactor,
+  expandPose,
   focusMargins,
   HELD_BACK_MOVE_PX,
+  hoverAllowed,
   lerpPose,
   lessonIndicesForSet,
   newPose,
   parseCssRgb,
   pickActiveConfig,
   pickPastHeld,
-  placeRect,
-  pointInRect,
-  poseForRect,
+  placeCaption,
   poseNormal,
   projectPoint,
+  quadArea,
+  quadBounds,
+  quadContains,
+  quadDistance,
   quatRotate,
   readPrebuiltAtlas,
+  rectInside,
   RING,
+  RING_EXPAND,
   ringCardPose,
   ringShape,
   sameSet,
-  spriteBackground,
-  spriteInner,
+  SHIFT_SPRING,
+  slide,
+  spread,
   springStep,
+  SPRING,
+  staggeredMorph,
   stepSprings,
-  tweenStep,
-  tweenTo,
+  transitionProgress,
+  TRANSITION,
+  TRANSITION_SPAN,
+  twistAngle,
+  TWIST_WINDOW,
+  UNIT_GAP,
   viewportFit,
+  type CaptionAvoid,
   type HeldBack,
+  type HoverInput,
+  type Pose,
+  type Quat,
   type RingMotion,
+  type SpringParams,
+  type StageTrigger,
+  type Viewport,
 } from './stageMath'
 import type { Rect, StageConfig } from './types'
 
+// units.css is read from disk (vitest hands css over empty); src is type-checked with vite/client's
+// types only, so fs loads untyped (as in stageContrast.test.ts)
+const fsModule = 'node:fs'
+const fs = (await import(/* @vite-ignore */ fsModule)) as { readFileSync(path: URL, encoding: 'utf8'): string }
+const unitsCss = fs.readFileSync(new URL('../home/units.css', import.meta.url), 'utf8')
+
 const still: RingMotion = { ringPhase: 0, twistPhase: 0, yaw: 0, pitchOffset: 0 }
 const flat = ringShape(configVector({ ...STAGE_PRESETS.hero, scale: 1, position: { x: 0, y: 0 }, rotation: { x: 0, y: 0 }, tilt: 0 }))
+const desktop = { width: 1440, height: 900 }
+const laptop = { width: 1024, height: 768 }
+const phone = { width: 375, height: 812 }
 
 function close(a: number, b: number, eps = 1e-6) {
   expect(Math.abs(a - b), `${a} vs ${b}`).toBeLessThan(eps)
@@ -61,22 +122,44 @@ function overlaps(a: Rect, b: Rect): boolean {
   return a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height
 }
 
-describe('springs (stiffness 50, damping 20, mass 1)', () => {
-  it('settle from 0 to 1 in about a second without overshoot', () => {
-    let x = 0
-    let v = 0
-    let max = 0
-    let t = 0
-    let at12 = 0
-    while (t < 2.5) {
-      ;[x, v] = springStep(x, v, 1, 1 / 60)
-      t += 1 / 60
-      max = Math.max(max, x)
-      if (Math.abs(t - 1.2) < 1 / 120) at12 = x
+/** Steps a spring from 0 to 1 at 60 fps: the value at `at` seconds, its highest value, and when it came within 1 percent. */
+function run(params: SpringParams, at: number) {
+  let x = 0
+  let v = 0
+  let max = 0
+  let t = 0
+  let atValue = 0
+  let within = Infinity
+  while (t < 4) {
+    ;[x, v] = springStep(x, v, 1, 1 / 60, params)
+    t += 1 / 60
+    max = Math.max(max, x)
+    if (Math.abs(t - at) < 1 / 120) atValue = x
+    if (within === Infinity && Math.abs(1 - x) < 0.01) within = t
+  }
+  return { max, atValue, within, end: x }
+}
+
+describe('springs', () => {
+  it('ease the sections’ settings critically damped, settling in about 1.5 to 2.5 s without overshoot', () => {
+    close(SPRING.damping, 2 * Math.sqrt(SPRING.stiffness * SPRING.mass), 1e-12)
+    const r = run(SPRING, 1)
+    expect(r.max).toBeLessThanOrEqual(1 + 1e-9)
+    // gentle: not there after a second, within 1 percent by about 1.5 s and settled by 2.5 s
+    expect(r.atValue).toBeLessThan(0.97)
+    expect(r.within).toBeGreaterThan(1.2)
+    expect(r.within).toBeLessThan(1.8)
+    expect(r.end).toBeGreaterThan(0.9999)
+  })
+
+  it('open a card and slide the array critically damped too, in under about a second and a half', () => {
+    for (const params of [CARD_SPRING, SHIFT_SPRING]) {
+      close(params.damping, 2 * Math.sqrt(params.stiffness * params.mass), 1e-9)
+      const r = run(params, 0.3)
+      expect(r.max).toBeLessThanOrEqual(1 + 1e-9)
+      expect(r.within).toBeGreaterThan(0.5)
+      expect(r.within).toBeLessThan(1.5)
     }
-    expect(max).toBeLessThanOrEqual(1 + 1e-9)
-    expect(at12).toBeGreaterThan(0.95)
-    expect(x).toBeGreaterThan(0.995)
   })
 
   it('are solved exactly, so the frame rate does not change the motion', () => {
@@ -97,33 +180,110 @@ describe('springs (stiffness 50, damping 20, mass 1)', () => {
     const values = [0, 5]
     const vel = [0, 0]
     let done = false
-    for (let k = 0; k < 400 && !done; k++) done = stepSprings(values, vel, [2, -1], 1 / 60)
+    for (let k = 0; k < 600 && !done; k++) done = stepSprings(values, vel, [2, -1], 1 / 60)
     expect(done).toBe(true)
     expect(values).toEqual([2, -1])
     expect(vel).toEqual([0, 0])
   })
 })
 
-describe('the active setting', () => {
-  const a = { name: 'a' }
-  const b = { name: 'b' }
-  const c = { name: 'c' }
-  const fallback = { name: 'page' }
+interface HomeSection {
+  name: string
+  top: number
+  height: number
+  config: StageConfig
+  from?: number
+  span?: number
+}
 
-  it('is the page default until a trigger reaches the bottom of the viewport', () => {
-    expect(pickActiveConfig([{ top: 900, order: 0, config: a }], 900, fallback)).toBe(fallback)
-    expect(pickActiveConfig([{ top: 899, order: 0, config: a }], 900, fallback)).toBe(a)
-    expect(pickActiveConfig([], 900, null)).toBeNull()
+/** The home page's sections as they sit on the page at 1440 x 900 for a new visitor (px from the page's top, measured Nov 27). */
+const HOME: HomeSection[] = [
+  { name: 'units', top: 900, height: 2407, config: STAGE_PRESETS.array },
+  { name: 'browse', top: 3307, height: 1125, config: STAGE_PRESETS.browse, ...BROWSE_SECTION },
+  { name: 'tests', top: 4432, height: 1175, config: STAGE_PRESETS.mono, ...AFTER_BROWSE },
+  { name: 'how', top: 5607, height: 850, config: { ...STAGE_PRESETS.quiet, set: 'mono' } },
+  { name: 'quotes', top: 6457, height: 1430, config: STAGE_PRESETS.quiet },
+  { name: 'account', top: 7887, height: 437, config: STAGE_PRESETS.quiet },
+]
+const PAGE_END = 7887
+
+/** The same for a returning visitor: Keep going comes between the browse section and Tests and exam. */
+const RETURNING: HomeSection[] = [
+  ...HOME.slice(0, 2),
+  { name: 'keep going', top: 4432, height: 780, config: STAGE_PRESETS.quiet, ...AFTER_BROWSE },
+  ...HOME.slice(2).map((s) => ({ ...s, top: s.top + 780 })),
+]
+
+function homeTriggers(scrollY: number, page: HomeSection[] = HOME): StageTrigger<StageConfig>[] {
+  return page.map((s, order) => ({ top: s.top - scrollY, order, config: s.config, from: s.from, span: s.span }))
+}
+
+describe('the setting at a scroll position', () => {
+  it('is the page default until a section’s top reaches the bottom of the viewport, and the section’s once its top is 35% down', () => {
+    const vh = 900
+    const fallback = STAGE_PRESETS.hero
+    const at = (top: number) => blendConfigs([{ top, order: 0, config: STAGE_PRESETS.unit }], vh, fallback)
+    expect(at(vh + 10)?.vector).toEqual(configVector(fallback))
+    expect(at(vh)?.vector).toEqual(configVector(fallback))
+    const done = at(TRANSITION.to * vh)?.vector ?? []
+    configVector(STAGE_PRESETS.unit).forEach((v, k) => close(done[k], v, 1e-9))
+    expect(at(-2000)?.dominant).toBe(STAGE_PRESETS.unit)
+    expect(blendConfigs([], vh, null)).toBeNull()
+    // half way through the zone, half of each
+    close(transitionProgress(((TRANSITION.from + TRANSITION.to) / 2) * vh, vh), 0.5, 1e-9)
   })
 
-  it('is the trigger furthest down the page that the reader has reached, in any registration order', () => {
-    const triggers = [
-      { top: 400, order: 2, config: b },
-      { top: -1200, order: 0, config: a },
-      { top: 1400, order: 1, config: c },
-    ]
-    expect(pickActiveConfig(triggers, 900, fallback)).toBe(b)
-    expect(pickActiveConfig([{ top: 10, order: 0, config: a }, { top: 10, order: 3, config: b }], 900, fallback)).toBe(b)
+  it('moves continuously with the scroll: one pixel of scroll never jumps any number, down or up', () => {
+    const vh = 900
+    const epsilon = 0.02
+    const fields = CONFIG_FIELDS.length
+    let prev = blendConfigs(homeTriggers(0), vh, STAGE_PRESETS.hero)
+    let worst = 0
+    for (let y = 1; y <= PAGE_END; y++) {
+      const next = blendConfigs(homeTriggers(y), vh, STAGE_PRESETS.hero)
+      if (!prev || !next) throw new Error('no blend')
+      for (let k = 0; k < fields; k++) worst = Math.max(worst, Math.abs(next.vector[k] - prev.vector[k]))
+      // the sets' shares move as smoothly, and always add up to the whole
+      close(
+        next.sets.reduce((sum, s) => sum + s.weight, 0),
+        1,
+        1e-9,
+      )
+      prev = next
+    }
+    expect(worst).toBeLessThan(epsilon)
+    // and back up: the same values at the same places
+    const down = blendConfigs(homeTriggers(2000), vh, STAGE_PRESETS.hero)
+    const up = blendConfigs(homeTriggers(2000), vh, STAGE_PRESETS.hero)
+    expect(up?.vector).toEqual(down?.vector)
+  })
+
+  it('morphs ring to array in the units section and back to a ring in the browse section', () => {
+    const vh = 900
+    const layout = CONFIG_FIELDS.indexOf('layout')
+    const browse = CONFIG_FIELDS.indexOf('browse')
+    const at = (y: number) => blendConfigs(homeTriggers(y), vh, STAGE_PRESETS.hero)?.vector ?? []
+    expect(at(0)[layout]).toBe(0)
+    expect(at(1500)[layout]).toBe(1)
+    const mid = at(900 - 0.675 * vh)[layout]
+    expect(mid).toBeGreaterThan(0.2)
+    expect(mid).toBeLessThan(0.8)
+    // the browse section holds the ring once its top is a little above the screen
+    const section = HOME.find((s) => s.name === 'browse') as HomeSection
+    expect(at(section.top + 0.15 * vh)[layout]).toBe(0)
+    expect(at(section.top + 0.15 * vh)[browse]).toBe(1)
+    // and its blend starts only once its top is 60% down the screen
+    expect(at(section.top - 0.6 * vh)[browse]).toBe(0)
+    expect(at(section.top - 0.6 * vh + 10)[browse]).toBeGreaterThan(0)
+  })
+
+  it('names the setting holding most of the blend', () => {
+    const fallback = STAGE_PRESETS.hero
+    const t = (top: number, config: StageConfig, order = 0) => ({ top, order, config })
+    expect(blendConfigs([t(850, STAGE_PRESETS.unit)], 900, fallback)?.dominant).toBe(fallback)
+    expect(blendConfigs([t(200, STAGE_PRESETS.unit)], 900, fallback)?.dominant).toBe(STAGE_PRESETS.unit)
+    expect(pickActiveConfig([t(200, STAGE_PRESETS.unit)], 900, fallback)).toBe(STAGE_PRESETS.unit)
+    expect(pickActiveConfig([t(850, STAGE_PRESETS.unit)], 900, fallback)).toBe(fallback)
   })
 
   it('compares by value', () => {
@@ -131,246 +291,430 @@ describe('the active setting', () => {
     const two: StageConfig = JSON.parse(JSON.stringify(one))
     expect(configKey(one)).toBe(configKey(two))
     expect(configKey({ ...one, set: { unit: 'other' } })).not.toBe(configKey(one))
+    expect(configKey({ ...one, layout: 'array' })).not.toBe(configKey(one))
+    expect(configKey({ ...one, browse: true })).not.toBe(configKey(one))
     expect(configKey(null)).toBe('null')
     expect(sameSet({ unit: 'x' }, { unit: 'x' })).toBe(true)
     expect(sameSet({ unit: 'x' }, 'all')).toBe(false)
     expect(sameSet('mono', 'mono')).toBe(true)
   })
 
-  it('presets keep every number in range', () => {
+  it('presets keep every number in range; the array is the units list’s and only the browse section opens cards', () => {
     for (const [name, preset] of Object.entries(STAGE_PRESETS)) {
       expect(configVector(preset).every(Number.isFinite), name).toBe(true)
       expect(preset.dim, name).toBeGreaterThanOrEqual(0)
       expect(preset.dim, name).toBeLessThan(1)
       expect(preset.scale, name).toBeGreaterThan(0)
+      expect(preset.browse === true, name).toBe(name === 'browse')
     }
     expect(STAGE_PRESETS.mono.set).toBe('mono')
+    expect(STAGE_PRESETS.array.layout).toBe('array')
+    expect(STAGE_PRESETS.array.labels).toBe(true)
+    expect(STAGE_PRESETS.browse.labels).toBe(true)
+    expect(STAGE_PRESETS.hero.labels ?? false).toBe(false)
   })
 })
 
-describe('covers on the ring', () => {
-  const lessons = [
-    { unitId: 'u1', unitSlug: 'derivatives' },
-    { unitId: 'u1', unitSlug: 'derivatives' },
-    { unitId: 'u2', unitSlug: 'rates' },
-  ]
+describe('the cards', () => {
+  const course = getCourse(DEFAULT_COURSE_SLUG)
+  const cards = stageLessons()
 
-  it('a set picks its lessons by unit id or slug, and every lesson otherwise', () => {
+  it('are exactly the published lessons, each once, in course order, each linking through paths', () => {
+    expect(course).toBeDefined()
+    if (!course) return
+    const lessons = course.units.flatMap((u) => u.lessons.filter((l) => l.status === 'ready' && l.video).map((l) => ({ unit: u, lesson: l })))
+    expect(cards.map((c) => c.id)).toEqual(lessons.map((l) => l.lesson.id))
+    expect(new Set(cards.map((c) => c.id)).size).toBe(cards.length)
+    expect(new Set(cards.map((c) => c.cover)).size).toBe(cards.length)
+    cards.forEach((card, i) => {
+      const { unit, lesson } = lessons[i]
+      expect(card.href).toBe(paths.lesson(course, unit, lesson))
+      expect(card.href.toLowerCase()).not.toMatch(/mcv4u/)
+      expect(card.unitId).toBe(unit.id)
+    })
+  })
+
+  it('never repeat a lesson, even if the course listed one twice', () => {
+    if (!course) return
+    const twice = { ...course, units: [course.units[0], course.units[0]] }
+    const ids = stageLessons(twice).map((c) => c.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(ids).toEqual(course.units[0].lessons.filter((l) => l.status === 'ready' && l.video).map((l) => l.id))
+  })
+
+  it('say "Lesson N.M · M min" and nothing a student must not see', () => {
+    expect(cards.length).toBeGreaterThan(0)
+    for (const card of cards) {
+      expect(card.meta).toMatch(/^Lesson \d+(\.\d+)? · \d+ min$/)
+      expect(card.unitLabel).toMatch(/^Unit \d+(\.\d+)?$/)
+      for (const text of [card.title, card.meta, card.unitShort]) {
+        expect(text).not.toMatch(/—/)
+        expect(text).not.toMatch(/MCV4U/i)
+      }
+      expect(card.cover).toMatch(/^\/media\/(covers|posters)\//)
+      expect(card.poster).toMatch(/^\/media\/posters\//)
+    }
+  })
+
+  it('come in one group per unit, each named "Unit N · short title"', () => {
+    const groups = stageGroups(cards)
+    expect(groups.map((g) => g.unitId)).toEqual(course?.units.filter((u) => u.lessons.some((l) => l.status === 'ready' && l.video)).map((u) => u.id))
+    for (const g of groups) {
+      expect(g.label).toMatch(/^Unit \d+(\.\d+)? · .+$/)
+      expect(g.label.length).toBeLessThanOrEqual(40)
+      for (let i = g.first; i <= g.last; i++) expect(cards[i].unitId).toBe(g.unitId)
+    }
+    expect(shortUnitTitle('Derivatives')).toBe('Derivatives')
+    expect(shortUnitTitle('Derivatives of Exponential & Logarithmic Functions')).toBe('Exponential & Logarithmic')
+  })
+
+  it('sit with a clearly larger gap between units than between the cards of a unit', () => {
+    const slots = cardSlots(cards.map((c) => c.unitId))
+    expect(slots.pos).toHaveLength(cards.length)
+    expect(UNIT_GAP).toBeGreaterThanOrEqual(2)
+    expect(UNIT_GAP).toBeLessThanOrEqual(3)
+    for (let i = 1; i < cards.length; i++) {
+      const step = slots.pos[i] - slots.pos[i - 1]
+      if (cards[i].unitId === cards[i - 1].unitId) close(step, 1, 1e-12)
+      else close(step, UNIT_GAP, 1e-12)
+    }
+    // the ring closes with a unit gap too
+    close(slots.ringLength - slots.pos[cards.length - 1], UNIT_GAP, 1e-12)
+    expect(slots.groups).toHaveLength(stageGroups(cards).length)
+    // three units of 5, 5 and 4: 14 cards, 3 gaps
+    expect(cardSlots(['a', 'a', 'b', 'c', 'c']).pos).toEqual([0, 1, 1 + UNIT_GAP, 1 + 2 * UNIT_GAP, 2 + 2 * UNIT_GAP])
+  })
+
+  it('a set brings out its unit’s cards by id or slug, every card otherwise', () => {
+    const lessons = [
+      { unitId: 'u1', unitSlug: 'derivatives' },
+      { unitId: 'u1', unitSlug: 'derivatives' },
+      { unitId: 'u2', unitSlug: 'rates' },
+    ]
     expect(lessonIndicesForSet(lessons, 'all')).toEqual([0, 1, 2])
     expect(lessonIndicesForSet(lessons, 'mono')).toEqual([0, 1, 2])
     expect(lessonIndicesForSet(lessons, { unit: 'u2' })).toEqual([2])
     expect(lessonIndicesForSet(lessons, { unit: 'derivatives' })).toEqual([0, 1])
     expect(lessonIndicesForSet(lessons, { unit: 'nope' })).toEqual([0, 1, 2])
   })
-
-  it('cards show the lessons in bands of neighbours, each lesson about as often', () => {
-    const bands = assignBands(RING.count, [3, 7, 9, 11])
-    expect(bands).toHaveLength(RING.count)
-    let changes = 0
-    for (let i = 1; i < bands.length; i++) if (bands[i] !== bands[i - 1]) changes++
-    expect(changes).toBe(3)
-    for (const lesson of [3, 7, 9, 11]) {
-      const n = bands.filter((b) => b === lesson).length
-      expect(n).toBeGreaterThanOrEqual(Math.floor(RING.count / 4))
-      expect(n).toBeLessThanOrEqual(Math.ceil(RING.count / 4))
-    }
-    expect(assignBands(3, [])).toEqual([0, 0, 0])
-  })
 })
 
-describe('the ring layout', () => {
-  it('puts every card on the ring, standing in a plane through its axis', () => {
+describe('the ring', () => {
+  const n = 14
+  const slots = cardSlots(['a', 'a', 'a', 'a', 'a', 'b', 'b', 'b', 'b', 'b', 'c', 'c', 'c', 'c'])
+
+  it('puts every card on the ring, standing in a plane through its axis (rolodex)', () => {
     const shape = { ...flat, scale: 2 }
-    for (let i = 0; i < RING.count; i++) {
-      const pose = ringCardPose(i, RING.count, shape, still)
+    for (let i = 0; i < n; i++) {
+      const pose = ringCardPose(slots.pos[i], slots.ringLength, shape, still)
       close(Math.hypot(pose.p[0], pose.p[2]), 2 * RING.radius)
       close(pose.p[1], 0)
-      const n = poseNormal(pose)
+      const nrm = poseNormal(pose)
       // the face points along the ring, never at the centre
-      close(n[0] * pose.p[0] + n[2] * pose.p[2], 0, 1e-9)
-      close(n[1], 0, 1e-9)
+      close(nrm[0] * pose.p[0] + nrm[2] * pose.p[2], 0, 1e-9)
+      close(nrm[1], 0, 1e-9)
     }
   })
 
-  it('shows its sides face on and its front edge on', () => {
-    const right = ringCardPose(0, RING.count, flat, still)
-    close(right.p[0], 1)
-    close(Math.abs(poseNormal(right)[2]), 1)
-    const quarter = ringCardPose(0, RING.count, flat, { ...still, ringPhase: -Math.PI / 2 })
-    close(quarter.p[2], 1) // nearest the camera
-    close(Math.abs(poseNormal(quarter)[0]), 1)
+  it('turns every card to face outwards as a carousel', () => {
+    const shape = { ...flat, scale: 2, face: 1, twist: 0.1 }
+    for (let i = 0; i < n; i++) {
+      const pose = ringCardPose(slots.pos[i], slots.ringLength, shape, still)
+      const nrm = poseNormal(pose)
+      const r = Math.hypot(pose.p[0], pose.p[2])
+      close(Math.abs(nrm[0] * pose.p[0] + nrm[2] * pose.p[2]) / r, 1, 1e-9)
+    }
   })
 
-  it('twists each card once around the ring, upright half way round, and the twist travels', () => {
-    // the card's up (local y) against the ring's axis, for card i of 4
-    const up = (i: number, motion = still) => quatRotate(ringCardPose(i, 4, flat, motion).q, [0, 1, 0])[1]
-    close(up(0), -1) // e = 0: half a turn, upside down
-    close(up(1), 0, 1e-9) // a quarter turn
-    close(up(2), 1) // e = 0.5: upright
-    // moving the twist by a quarter of the ring moves the upright card back a quarter of the way
-    close(up(1, { ...still, twistPhase: 0.25 }), 1)
-    close(up(2, { ...still, twistPhase: 0.25 }), 0, 1e-9)
+  it('twists each card once around the ring at full twist, and never jumps as a reduced twist travels', () => {
+    close(twistAngle(0, 1), -Math.PI)
+    close(twistAngle(0.5, 1), 0)
+    close(twistAngle(0.75, 1), Math.PI / 2)
+    for (const k of [0, 0.1, 0.5, 0.9, 1]) {
+      let prev = twistAngle(0, k)
+      for (let f = 0.0005; f <= 1.0005; f += 0.0005) {
+        const next = twistAngle(f, k)
+        // equal rotations: compare modulo a full turn
+        let d = Math.abs(next - prev) % (2 * Math.PI)
+        d = Math.min(d, 2 * Math.PI - d)
+        expect(d, `k ${k} at ${f}`).toBeLessThan(0.08)
+        prev = next
+      }
+    }
+    // reduced, the quick turn fits inside a unit gap: every card stays within +-k pi
+    expect((TWIST_WINDOW * 0.9) / 2).toBeLessThan((UNIT_GAP / 2 - 0.25) / slots.ringLength)
+    const gapMiddle = (slots.pos[n - 1] + UNIT_GAP / 2) / slots.ringLength
+    for (let i = 0; i < n; i++) expect(Math.abs(twistAngle(slots.pos[i] / slots.ringLength - gapMiddle, 0.1))).toBeLessThanOrEqual(0.1 * Math.PI + 1e-9)
   })
 
   it('leans cards by tilt, and moves and turns the whole ring', () => {
-    const tilted = ringCardPose(0, RING.count, { ...flat, tilt: 0.5 }, still)
+    const tilted = ringCardPose(0, slots.ringLength, { ...flat, tilt: 0.5 }, still)
     close(Math.abs(poseNormal(tilted)[1]), Math.sin(0.5))
-    const moved = ringCardPose(0, RING.count, { ...flat, x: 0.3, y: -0.2 }, still)
+    const moved = ringCardPose(0, slots.ringLength, { ...flat, x: 0.3, y: -0.2 }, still)
     close(moved.p[0], 1.3)
     close(moved.p[1], -0.2)
-    const rolled = ringCardPose(0, RING.count, { ...flat, roll: Math.PI / 2 }, still)
+    const rolled = ringCardPose(0, slots.ringLength, { ...flat, roll: Math.PI / 2 }, still)
     close(rolled.p[0], 0)
     close(rolled.p[1], 1)
   })
-})
 
-describe('the card in front', () => {
-  const desktop = { width: 1440, height: 900 }
-  const phone = { width: 375, height: 812 }
-
-  it('is about 40 vw wide on a desktop and wider on a phone, 16:9, inside the margins', () => {
-    const d = focusCardSize(desktop)
-    close(d.width, 576)
-    close(d.height, (576 * 9) / 16)
-    const p = focusCardSize(phone)
-    expect(p.width).toBeGreaterThan(phone.width * 0.8)
-    expect(p.width).toBeLessThanOrEqual(phone.width - 2 * focusMargins(phone).side)
-    const short = focusCardSize({ width: 1600, height: 420 })
-    const m = focusMargins({ width: 1600, height: 420 })
-    expect(short.height).toBeLessThanOrEqual(420 - m.top - m.bottom)
-  })
-
-  it('lands exactly on its overlay rectangle', () => {
-    for (const vp of [desktop, phone, { width: 1024, height: 1366 }]) {
-      const size = focusCardSize(vp)
-      const rect = placeRect({ x: vp.width * 0.7, y: vp.height * 0.4 }, size, vp)
-      for (const distance of [1.5, 2.6, 4]) {
-        const back = facingCardRect(poseForRect(rect, vp, distance), vp)
-        close(back.left, rect.left, 1e-6)
-        close(back.top, rect.top, 1e-6)
-        close(back.width, rect.width, 1e-6)
-        close(back.height, rect.height, 1e-6)
+  it('makes room for an open card: neighbours move away from it, never past each other', () => {
+    for (const amount of [0.8, 1.25]) {
+      const sigma = 1.3
+      expect(spread(1, amount, sigma)).toBeGreaterThan(0)
+      expect(spread(-1, amount, sigma)).toBeLessThan(0)
+      close(spread(sigma, amount, sigma), amount, 1e-9)
+      expect(Math.abs(spread(8, amount, sigma))).toBeLessThan(0.01)
+      let prev = -10 + spread(-10, amount, sigma)
+      for (let d = -10 + 0.01; d <= 10; d += 0.01) {
+        const next = d + spread(d, amount, sigma)
+        expect(next).toBeGreaterThan(prev)
+        prev = next
       }
     }
   })
 
-  it('draws the ring smaller on a phone held upright, never below half size', () => {
-    expect(viewportFit(desktop)).toBe(1)
-    expect(viewportFit({ width: 1024, height: 768 })).toBeCloseTo(0.952, 3)
-    expect(viewportFit(phone)).toBe(0.5)
+  it('makes room in the array the same way, keeping the gaps between units as wide further out', () => {
+    const slots = cardSlots(['a', 'a', 'a', 'b', 'b', 'b'])
+    const open = 1
+    const at = (i: number) => slots.pos[i] + (i === open ? 0 : slide(slots.pos[i] - slots.pos[open], 1.3, 1))
+    // the open card's neighbours move away from it, and no card passes another
+    expect(at(0)).toBeLessThan(slots.pos[0])
+    expect(at(2)).toBeGreaterThan(slots.pos[2])
+    for (let i = 1; i < 6; i++) expect(at(i)).toBeGreaterThan(at(i - 1))
+    // the gap between the units, further down, stays wider than a unit's own spacing
+    expect(at(3) - at(2)).toBeGreaterThan(UNIT_GAP - 0.1)
+    expect(at(4) - at(3)).toBeLessThan(1.1)
+    // order is kept for any amount
+    let prev = -10 + slide(-10, 3, 1)
+    for (let d = -10 + 0.01; d <= 10; d += 0.01) {
+      const next = d + slide(d, 3, 1)
+      expect(next).toBeGreaterThan(prev)
+      prev = next
+    }
   })
 
-  it('projects the ring centre to the middle of the screen', () => {
-    const c = projectPoint([0, 0, 0], desktop)
+  it('draws smaller on a phone held upright, never below half size', () => {
+    expect(viewportFit(desktop)).toBe(1)
+    expect(viewportFit(laptop)).toBeCloseTo(0.952, 3)
+    expect(viewportFit(phone)).toBe(0.5)
+  })
+})
+
+describe('the units array', () => {
+  it('runs down the right half from 768 px, so the open card stays clear of the text column', () => {
+    for (const vp of [desktop, laptop, { width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {
+      const frame = arrayFrame(vp)
+      expect(frame.narrow).toBe(false)
+      const quad = new Float64Array(8)
+      for (let d = -4; d <= 4; d += 0.5) {
+        const open = d === 0 ? 1 : 0
+        const pose = expandPose(arrayCardPose(d, frame), open, ARRAY_EXPAND)
+        if (!cardQuad(pose, vp, quad)) continue
+        const box = quadBounds(quad)
+        if (box.top + box.height < 0 || box.top > vp.height) continue
+        // the text column ends at about 52 percent of the width (units.css)
+        expect(box.left, `${vp.width} at ${d}`).toBeGreaterThan(vp.width * 0.53)
+        expect(box.left + box.width).toBeLessThan(vp.width + 1)
+      }
+    }
+  })
+
+  it('is a column down the middle, behind the text, on a phone', () => {
+    const frame = arrayFrame(phone)
+    expect(frame.narrow).toBe(true)
+    close(projectPoint(arrayCardPose(0, frame).p, phone).x, phone.width / 2, 1)
+  })
+
+  it('goes down from the middle card, one card spacing at a time, the active card in the middle', () => {
+    const frame = arrayFrame(desktop)
+    const mid = projectPoint(arrayCardPose(0, frame).p, desktop)
+    close(mid.y, desktop.height / 2, 1)
+    const below = projectPoint(arrayCardPose(1, frame).p, desktop)
+    const above = projectPoint(arrayCardPose(-1, frame).p, desktop)
+    expect(below.y).toBeGreaterThan(mid.y)
+    expect(above.y).toBeLessThan(mid.y)
+  })
+
+  it('morphs from the ring card by card, starting and ending together, with no jump', () => {
+    for (let i = 0; i < 14; i++) {
+      expect(staggeredMorph(0, i, 14)).toBe(0)
+      expect(staggeredMorph(1, i, 14)).toBe(1)
+      let prev = 0
+      for (let t = 0.001; t <= 1; t += 0.001) {
+        const next = staggeredMorph(t, i, 14)
+        expect(next).toBeGreaterThanOrEqual(prev)
+        expect(next - prev).toBeLessThan(0.01)
+        prev = next
+      }
+    }
+    const ring = ringCardPose(3, 18.5, { ...flat, scale: 2 }, still)
+    const arr = arrayCardPose(0, arrayFrame(desktop))
+    const mid = lerpPose(ring, arr, 0.5)
+    close(mid.s, (ring.s + arr.s) / 2)
+  })
+})
+
+describe('a card opening in place', () => {
+  const vp = desktop
+
+  it('grows where it is on screen, comes forward and turns towards the viewer', () => {
+    const slots = cardSlots(['a', 'a', 'a', 'b', 'b'])
+    for (const shape of [{ ...flat, scale: 2 }, { ...flat, scale: 1.8, face: 1, twist: 0.1, pitch: 0.36 }]) {
+      for (let i = 0; i < 5; i++) {
+        const rest = ringCardPose(slots.pos[i], slots.ringLength, shape, { ...still, ringPhase: 0.4 })
+        const grown = expandPose(rest, 1, RING_EXPAND)
+        const a = projectPoint(rest.p, vp)
+        const b = projectPoint(grown.p, vp)
+        close(a.x, b.x, 1e-6)
+        close(a.y, b.y, 1e-6)
+        expect(b.depth).toBeLessThan(a.depth)
+        close(grown.s, rest.s * RING_EXPAND.grow, 1e-9)
+        // turned towards the camera: its visible face looks more at the viewer
+        const facing = (pose: typeof rest) => {
+          const n = poseNormal(pose)
+          const dx = -pose.p[0]
+          const dy = -pose.p[1]
+          const dz = CAMERA.z - pose.p[2]
+          return Math.abs(n[0] * dx + n[1] * dy + n[2] * dz) / Math.hypot(dx, dy, dz)
+        }
+        expect(facing(grown)).toBeGreaterThanOrEqual(facing(rest) - 1e-9)
+        // closed, it is the card at rest
+        expect(expandPose(rest, 0, RING_EXPAND).p).toEqual(rest.p)
+      }
+    }
+    expect(expandedFactor(RING_EXPAND)).toBeGreaterThan(1.6)
+    expect(expandedFactor(RING_EXPAND)).toBeLessThan(2.1)
+  })
+
+  it('projects a card facing the screen to a 16:9 quad, and finds a point inside it', () => {
+    const pose = newPose()
+    pose.p = [0, 0, 0]
+    pose.s = 2
+    const q = new Float64Array(8)
+    expect(cardQuad(pose, vp, q)).toBe(true)
+    const box = quadBounds(q)
+    close(box.width / box.height, 16 / 9, 1e-6)
+    close(box.left + box.width / 2, vp.width / 2, 1e-6)
+    expect(quadContains(q, vp.width / 2, vp.height / 2)).toBe(true)
+    expect(quadContains(q, 5, 5)).toBe(false)
+    close(quadArea(q), box.width * box.height, 1e-3)
+    // seen edge on, it covers nothing
+    const edge = { ...pose, q: [0, Math.SQRT1_2, 0, Math.SQRT1_2] as [number, number, number, number] }
+    cardQuad(edge, vp, q)
+    expect(quadArea(q)).toBeLessThan(1)
+    const c = projectPoint([0, 0, 0], vp)
     close(c.x, 720)
     close(c.y, 450)
     close(c.depth, CAMERA.z)
   })
 
-  it('stays inside the margins wherever its card was', () => {
-    const size = focusCardSize(desktop)
-    const m = focusMargins(desktop)
-    for (const centre of [
-      { x: 0, y: 0 },
-      { x: 1440, y: 900 },
-      { x: 720, y: 450 },
+  it('shows its caption beside it, never over it, inside the margins', () => {
+    const m = focusMargins(vp)
+    const size = { width: 260, height: 110 }
+    for (const card of [
+      { left: 300, top: 300, width: 480, height: 270 },
+      { left: 900, top: 400, width: 480, height: 270 },
+      { left: 100, top: 120, width: 1240, height: 300 },
+      { left: 600, top: 700, width: 400, height: 180 },
     ]) {
-      const r = placeRect(centre, size, desktop)
-      expect(r.left).toBeGreaterThanOrEqual(m.side - 1e-9)
-      expect(r.top).toBeGreaterThanOrEqual(m.top - 1e-9)
-      expect(r.left + r.width).toBeLessThanOrEqual(desktop.width - m.side + 1e-9)
-      expect(r.top + r.height).toBeLessThanOrEqual(desktop.height - m.bottom + 1e-9)
+      const at = placeCaption(card, size, vp, m)
+      const rect = { left: at.left, top: at.top, ...size }
+      expect(overlaps(rect, card), JSON.stringify(card)).toBe(false)
+      expect(rect.left).toBeGreaterThanOrEqual(m.side - 1e-9)
+      expect(rect.left + rect.width).toBeLessThanOrEqual(vp.width - m.side + 1e-9)
+      expect(rect.top).toBeGreaterThanOrEqual(m.top - 1e-9)
+      expect(rect.top + rect.height).toBeLessThanOrEqual(vp.height - m.bottom + 1e-9)
     }
+    expect(placeCaption({ left: 300, top: 300, width: 480, height: 270 }, size, vp, m).side).toBe('right')
+    expect(placeCaption({ left: 900, top: 300, width: 480, height: 270 }, size, vp, m).side).toBe('left')
+  })
+})
+
+describe('where a card may open', () => {
+  const vh = 900
+  const m = focusMargins(desktop)
+  const card = (left: number, top: number): Rect => ({ left, top, width: 300, height: 170 })
+
+  it('never in a section with text: no preset but the browse section opens a card, wherever it is', () => {
+    const zone = { left: 0, top: m.top, width: desktop.width, height: vh - m.top - m.bottom }
+    const browse = CONFIG_FIELDS.indexOf('browse')
+    for (const [name, preset] of Object.entries(STAGE_PRESETS)) {
+      const b = configVector(preset)[browse]
+      expect(hoverAllowed(b, zone, card(500, 300)), name).toBe(name === 'browse')
+    }
+    expect(hoverAllowed(BROWSE_MIN - 0.01, zone, card(500, 300))).toBe(false)
   })
 
-  it('on a phone, stays above the tab bar and inside what the toolbar leaves visible', () => {
-    // the canvas is 100lvh: with a phone's toolbar showing, its bottom is hidden; the tab bar
-    // (64 px, its border, and a home indicator on some phones) sits on the visible bottom
-    for (const chrome of [
-      { belowVisible: 0, bar: 65 },
-      { belowVisible: 56, bar: 65 },
-      { belowVisible: 0, bar: 99 },
-      { belowVisible: 80, bar: 99 },
+  it('never while the text of another section takes more than a fifth of the screen, at any scroll position', () => {
+    const browse = CONFIG_FIELDS.indexOf('browse')
+    const section = HOME.find((s) => s.name === 'browse')
+    if (!section) throw new Error('no browse section')
+    const usable = vh - m.top - m.bottom
+    let opened = 0
+    for (let y = 0; y <= PAGE_END; y += 5) {
+      const blend = blendConfigs(homeTriggers(y), vh, STAGE_PRESETS.hero)
+      const zone = browseZone({ left: 0, top: section.top - y, width: desktop.width, height: section.height }, desktop, m)
+      const allowed = hoverAllowed(blend?.vector[browse] ?? 0, zone, card(560, 380))
+      if (!allowed) continue
+      opened++
+      // every other section shows less than a fifth of the screen, and none of it inside the zone
+      for (const other of HOME) {
+        if (other === section) continue
+        const top = Math.max(other.top - y, m.top)
+        const bottom = Math.min(other.top + other.height - y, vh - m.bottom)
+        expect(Math.max(0, bottom - top), `${other.name} at ${y}`).toBeLessThanOrEqual(0.2 * usable + 1e-9)
+        if (zone && bottom > top) expect(overlaps(zone, { left: 0, top, width: desktop.width, height: bottom - top })).toBe(false)
+      }
+    }
+    // and it does open while the browse section fills the screen
+    expect(opened).toBeGreaterThan(0)
+  })
+
+  it('any card that shows in the browse section, also one at the screen’s edge, and it grows only as far as the section allows', () => {
+    const zone = browseZone({ left: 0, top: 120, width: desktop.width, height: 1035 }, desktop, m)
+    expect(zone).not.toBeNull()
+    expect(hoverAllowed(1, zone, card(600, 400))).toBe(true)
+    // near the top, or mostly past the screen's side: it still opens, moved in
+    expect(hoverAllowed(1, zone, card(600, 130))).toBe(true)
+    expect(hoverAllowed(1, zone, card(-300 + OPEN_MIN_SHOWN, 400))).toBe(true)
+    // a sliver at the edge, or a card outside the section, does not
+    expect(hoverAllowed(1, zone, card(-300 + OPEN_MIN_SHOWN - 2, 400))).toBe(false)
+    expect(hoverAllowed(1, zone, card(600, 120 - 170 + OPEN_MIN_SHOWN - 2))).toBe(false)
+    expect(browseZone({ left: 0, top: 600, width: desktop.width, height: 1035 }, desktop, m)).toBeNull()
+    expect(browseZone(null, desktop, m)).toBeNull()
+
+    // grown to the full, a card at any place on screen is kept inside the zone, no smaller than it rests
+    const keepZone = { left: m.side, top: 128, width: desktop.width - 2 * m.side, height: 700 }
+    const q = new Float64Array(8)
+    for (const [x, y] of [
+      [0, 0],
+      [-3, 0.4],
+      [3.2, -0.9],
+      [0.5, 1.4],
     ]) {
-      const m = focusMargins(phone, chrome)
-      const barTop = phone.height - chrome.belowVisible - chrome.bar
-      // a tap on a card right at the bottom of the screen
-      const r = placeRect({ x: phone.width / 2, y: phone.height - 10 }, focusCardSize(phone, m), phone, m)
-      expect(r.top + r.height, JSON.stringify(chrome)).toBeLessThanOrEqual(barTop - 8)
-      expect(r.top).toBeGreaterThanOrEqual(m.top - 1e-9)
+      const rest: Pose = { p: [x, y, 0.5], q: [0, 0, 0, 1], s: 1.1 }
+      const grown = expandPose(rest, 1, RING_EXPAND)
+      keepInside(grown, rest.s, desktop, keepZone)
+      expect(cardQuad(grown, desktop, q)).toBe(true)
+      const box = quadBounds(q)
+      expect(rectInside(box, keepZone, 0.5), `${x}, ${y}`).toBe(true)
+      expect(grown.s).toBeGreaterThanOrEqual(rest.s - 1e-9)
     }
-    // nothing measured: the 65 px tab bar below 768 px, none above
-    expect(focusMargins(phone).bottom).toBeGreaterThanOrEqual(65 + 8)
-    expect(focusMargins(desktop).bottom).toBe(24)
-    expect(focusMargins(desktop, { belowVisible: 0, bar: 0 }).bottom).toBe(24)
+    // keeping it in never moves a card that fits
+    const fits = expandPose({ p: [0, 0, 0.5], q: [0, 0, 0, 1], s: 1.1 }, 1, RING_EXPAND)
+    const before = { p: [...fits.p], s: fits.s }
+    keepInside(fits, 1.1, desktop, keepZone)
+    expect(fits.p).toEqual(before.p)
+    expect(fits.s).toBe(before.s)
   })
 
-  it('brought forward from a focused link, keeps clear of that link', () => {
-    const size = focusCardSize(desktop)
-    // a lesson link in the left column, a full-width lesson row, and one on a phone
-    const cases: [typeof desktop, Rect][] = [
-      [desktop, { left: 140, top: 380, width: 420, height: 60 }],
-      [desktop, { left: 140, top: 300, width: 1160, height: 80 }],
-      [phone, { left: 16, top: 500, width: 343, height: 56 }],
-    ]
-    for (const [vp, anchor] of cases) {
-      const s = vp === desktop ? size : focusCardSize(vp)
-      const rect = placeRect(centreAwayFrom(anchor, s, vp), s, vp)
-      expect(overlaps(rect, anchor), JSON.stringify(anchor)).toBe(false)
-    }
-    const centred = centreAwayFrom(null, size, desktop)
-    expect(pointInRect(centred.x, centred.y, { left: 600, top: 300, width: 240, height: 300 })).toBe(true)
-  })
-
-  it('brought forward into the room beside a list, stays inside it and level with the focused link', () => {
-    // an open unit at 1440: titles end at 700, minutes start at 1190, five lessons from 300 to 540
-    const room: Rect = { left: 700, top: 300, width: 490, height: 240 }
-    const titles: Rect[] = [0, 1, 2, 3, 4].map((i) => ({ left: 398, top: 300 + i * 48, width: 300, height: 48 }))
-    const minutes: Rect = { left: 1190, top: 300, width: 50, height: 240 }
-    for (const link of titles) {
-      const rect = placeInRoom(room, link, desktop)
-      expect(rect).not.toBeNull()
-      if (!rect) continue
-      expect(rect.width).toBeGreaterThanOrEqual(ROOM_MIN_WIDTH)
-      close(rect.width / rect.height, 16 / 9)
-      expect(rect.left).toBeGreaterThanOrEqual(room.left)
-      expect(rect.left + rect.width).toBeLessThanOrEqual(room.left + room.width)
-      expect(rect.top).toBeGreaterThanOrEqual(room.top - 1e-9)
-      expect(rect.top + rect.height).toBeLessThanOrEqual(room.top + room.height + 1e-9)
-      for (const t of titles) expect(overlaps(rect, t)).toBe(false)
-      expect(overlaps(rect, minutes)).toBe(false)
-      expect(rect.width).toBeLessThanOrEqual(focusCardSize(desktop).width)
-    }
-  })
-
-  it('brings no card into a room too small for one, or scrolled out of view', () => {
-    expect(placeInRoom({ left: 700, top: 300, width: 200, height: 240 }, null, desktop)).toBeNull()
-    expect(placeInRoom({ left: 700, top: 300, width: 490, height: 100 }, null, desktop)).toBeNull()
-    expect(placeInRoom({ left: 700, top: -400, width: 490, height: 240 }, null, desktop)).toBeNull()
-    expect(placeInRoom({ left: 700, top: desktop.height + 10, width: 490, height: 240 }, null, desktop)).toBeNull()
-    expect(placeInRoom({ left: 700, top: 300, width: -20, height: 240 }, null, desktop)).toBeNull()
-  })
-
-  it('moves smoothly from the ring to the front', () => {
-    const ring = ringCardPose(5, RING.count, flat, still)
-    const front = poseForRect({ left: 100, top: 100, width: 576, height: 324 }, desktop, 2.6)
-    const start = lerpPose(ring, front, 0)
-    const end = lerpPose(ring, front, 1)
-    expect(start.p).toEqual(ring.p.map((v) => expect.closeTo(v, 9)))
-    expect(end.p).toEqual(front.p.map((v) => expect.closeTo(v, 9)))
-    close(Math.abs(quatRotate(end.q, [0, 0, 1])[2]), 1)
-    // half way it is between the two, not off somewhere else
-    const mid = lerpPose(ring, front, 0.5, newPose())
-    close(mid.s, (ring.s + front.s) / 2)
-  })
-
-  it('turns back from wherever it is without a jump', () => {
-    const ease = (p: number) => 1 - 2 ** (-10 * p)
-    const forward = tweenTo(0, 1, 0.6)
-    const at = tweenStep(forward, 0.1, ease)
-    const back = tweenTo(at, 0, 0.6)
-    close(tweenStep(back, 0, ease), at)
-    expect(tweenStep(back, 0.6, ease)).toBe(0)
+  it('a tap a little off a card counts as on it', () => {
+    const q = [100, 100, 200, 100, 200, 160, 100, 160]
+    expect(quadDistance(q, 150, 130)).toBe(0)
+    expect(quadDistance(q, 210, 130)).toBeCloseTo(10, 9)
+    expect(quadDistance(q, 150, 90)).toBeCloseTo(10, 9)
+    expect(quadDistance(q, 203, 164)).toBeCloseTo(5, 9)
   })
 })
 
@@ -433,44 +777,36 @@ describe('colours', () => {
   })
 })
 
-describe('a hovered card that went back', () => {
+describe('a hovered card sent back by Escape or a scroll', () => {
   const held: HeldBack = { card: 7, x: 500, y: 400, moved: false }
   const at = { x: 500, y: 400 }
   const nudged = { x: 505, y: 404 }
   const away = { x: 500 + HELD_BACK_MOVE_PX + 1, y: 400 }
 
-  it('picks nothing under a pointer that only rests or nudges, home or not', () => {
-    for (const landed of [false, true]) {
-      for (const card of [7, 3, -1]) {
-        for (const p of [at, nudged]) {
-          const r = pickPastHeld(held, p, card, landed)
-          expect(r.card).toBe(-1)
-          expect(r.held?.card).toBe(7)
-        }
+  it('picks nothing under a pointer that only rests or nudges', () => {
+    for (const card of [7, 3, -1]) {
+      for (const p of [at, nudged]) {
+        const r = pickPastHeld(held, p, card)
+        expect(r.card).toBe(-1)
+        expect(r.held?.card).toBe(7)
       }
     }
   })
 
-  it('never comes forward again under the pointer until seen off after it is home', () => {
-    // on its way home the card is never under the pointer (another card or none), and it stays held
-    const flying = pickPastHeld(held, away, 3, false)
-    expect(flying.card).toBe(3)
-    expect(flying.held).toEqual({ ...held, moved: true })
-    expect(pickPastHeld(held, away, -1, false).held?.moved).toBe(true)
-    // home, and the pointer is over it
-    const home = pickPastHeld({ ...held, moved: true }, away, 7, true)
-    expect(home.card).toBe(-1)
-    expect(home.held?.card).toBe(7)
-    // the pointer leaves it: the hold ends, and what is under the pointer may come forward
-    expect(pickPastHeld({ ...held, moved: true }, { x: 900, y: 100 }, 12, true)).toEqual({ card: 12, held: null })
-    expect(pickPastHeld({ ...held, moved: true }, { x: 900, y: 100 }, -1, true)).toEqual({ card: -1, held: null })
+  it('does not open again while the moved pointer stays on it, and lets go once the pointer is seen off it', () => {
+    const still = pickPastHeld(held, away, 7)
+    expect(still.card).toBe(-1)
+    expect(still.held).toEqual({ ...held, moved: true })
+    // seen off it (over another card, or over none): the hold ends at once
+    expect(pickPastHeld({ ...held, moved: true }, away, 3)).toEqual({ card: 3, held: null })
+    expect(pickPastHeld({ ...held, moved: true }, away, -1)).toEqual({ card: -1, held: null })
   })
 
   it('counts a move away even after the pointer comes back', () => {
-    const moved = pickPastHeld(held, away, -1, false).held
-    expect(moved).not.toBeNull()
+    const moved = pickPastHeld(held, away, 7).held
+    expect(moved?.moved).toBe(true)
     if (!moved) return
-    expect(pickPastHeld(moved, at, 3, false).card).toBe(3)
+    expect(pickPastHeld(moved, at, 3).card).toBe(3)
   })
 })
 
@@ -524,59 +860,617 @@ describe('the prebuilt cover atlas', () => {
       if (coverStem(card.cover) !== null) expect(sprites[i], card.id).not.toBeNull()
     })
   })
+})
 
-  it('shows a cell exactly over the overlay, less a pixel each side so no neighbour shows', () => {
-    const atlas = readPrebuiltAtlas(json)
-    if (!atlas) throw new Error('atlas')
-    const sprite = atlasSprites(atlas, ['/media/covers/chain-rule.webp'])[0]
-    if (!sprite) throw new Error('sprite')
-    for (const [w, h] of [
-      [576, 324],
-      [322.5, 181.4],
+describe('turning the ring', () => {
+  it('keeps a card on the ring while it turns', () => {
+    const shape = { ...flat, scale: 2 }
+    const p = ringCardPose(2, 18.5, shape, { ...still, ringPhase: 1.1 })
+    close(Math.hypot(p.p[0], p.p[2]), 2)
+    close(Math.abs(quatRotate(p.q, [0, 0, 1])[1]), 0, 1e-9)
+  })
+})
+
+/**
+ * The setting at `s` (0..1) of the way from a to b, fitted to `vp`, with the two ends of the cards'
+ * turn to face the viewer (facingEnds), as the engine springs them.
+ */
+function blendOf(va: readonly number[], vb: readonly number[], s: number, vp: Viewport) {
+  const facing = CONFIG_FIELDS.indexOf('facing')
+  const vector = va.map((v, k) => v + (vb[k] - v) * s)
+  const restVector = va.map((v, k) => (1 - s) * (1 - va[facing]) * v + s * (1 - vb[facing]) * vb[k])
+  const ends = facingEnds(restVector, vector)
+  const rest = ends.rest ? fitShape({ ...ends.rest }, vp) : null
+  const faced = ends.faced ? fitShape({ ...ends.faced }, vp) : null
+  return { shape: fitShape(ringShape(vector), vp), rest, faced }
+}
+
+describe('orientation through every transition', () => {
+  // the pages' settings in the order their sections come (docs/REDESIGN.md section 5)
+  const unitSet = { unit: stageLessons()[0]?.unitId ?? 'u1' }
+  const SEQUENCES: { name: string; configs: StageConfig[] }[] = [
+    {
+      name: 'home',
+      configs: [STAGE_PRESETS.hero, STAGE_PRESETS.array, STAGE_PRESETS.browse, STAGE_PRESETS.mono, { ...STAGE_PRESETS.quiet, set: 'mono' }, STAGE_PRESETS.quiet],
+    },
+    { name: 'home, returning', configs: [STAGE_PRESETS.browse, STAGE_PRESETS.quiet, STAGE_PRESETS.mono] },
+    { name: 'units page', configs: [STAGE_PRESETS.units, STAGE_PRESETS.array] },
+    { name: 'unit page', configs: [{ ...STAGE_PRESETS.unit, set: unitSet }, { ...STAGE_PRESETS.units, set: unitSet }] },
+  ]
+  const VIEWPORTS = [desktop, { width: 900, height: 900 }, phone]
+  const cards = stageLessons()
+  const slots = cardSlots(cards.map((c) => c.unitId))
+  const n = cards.length
+  const ones = new Float64Array(n).fill(1)
+  /** steps per transition: 1/400 of the blend, about what one wheel notch moves it */
+  const STEPS = 400
+  /** the most any card may turn in one step (radians): the blend's own motion is a few hundredths */
+  const MAX_TURN = 0.12
+
+  /** Steps the blend from a to b and back, the ring turning a little each step; the largest turn of any card in one step. */
+  function sweep(a: StageConfig, b: StageConfig, vp: Viewport, ringPhase: number, openCard: number, naive = false): number {
+    const va = configVector(a)
+    const vb = configVector(b)
+    const frame = arrayFrame(vp)
+    const poser = new CardPoser(slots)
+    const open = new Float64Array(n)
+    if (openCard >= 0) open[openCard] = 1
+    const shift = openCard >= 0 ? slots.pos[openCard] : slots.groups[0].mid - 1
+    const motion: RingMotion = { ringPhase, twistPhase: 0.3, yaw: 0, pitchOffset: 0 }
+    const prev = Array.from({ length: n }, (): [number, number, number, number] => [0, 0, 0, 1])
+    const base = newPose()
+    const naivePose = newPose()
+    let worst = 0
+    for (let step = 0; step <= 2 * STEPS; step++) {
+      const s = step <= STEPS ? step / STEPS : 2 - step / STEPS
+      const { shape, rest, faced } = blendOf(va, vb, s, vp)
+      motion.ringPhase += 0.002
+      poser.compute({ shape, motion, frame, open, emph: ones, shift, rest, faced }, 1 / 60)
+      for (let i = 0; i < n; i++) {
+        let q = poser.poses[i].q
+        if (naive) {
+          // the old blend: plain shortest-way slerp between ring and array, then the stateless grow
+          const t = shape.layout <= 0 ? 0 : shape.layout >= 1 ? 1 : staggeredMorph(shape.layout, i, n)
+          const ring = ringCardPose(slots.pos[i], slots.ringLength, shape, motion)
+          const arr = arrayCardPose(slots.pos[i] - shift, frame)
+          lerpPose(ring, arr, t, base)
+          q = expandPose(base, open[i], ARRAY_EXPAND, naivePose).q
+        }
+        if (step > 0) worst = Math.max(worst, quatAngle(q, prev[i]))
+        prev[i] = [q[0], q[1], q[2], q[3]]
+      }
+    }
+    return worst
+  }
+
+  it('never turns a card more than a small angle for a small step of the blend, between any two neighbouring settings, both ways', () => {
+    for (const seq of SEQUENCES) {
+      for (let k = 1; k < seq.configs.length; k++) {
+        for (const vp of VIEWPORTS) {
+          for (let r = 0; r < 6; r++) {
+            for (const openCard of [-1, 6]) {
+              const worst = sweep(seq.configs[k - 1], seq.configs[k], vp, (r / 6) * 2 * Math.PI, openCard)
+              expect(worst, `${seq.name}: setting ${k - 1} to ${k} at ${vp.width} px, ring at ${r}/6, open card ${openCard}`).toBeLessThanOrEqual(MAX_TURN)
+            }
+          }
+        }
+      }
+    }
+  })
+
+  it('catches the flip the plain shortest-way blend made (the test can fail)', () => {
+    let worst = 0
+    for (let r = 0; r < 6; r++) worst = Math.max(worst, sweep(STAGE_PRESETS.hero, STAGE_PRESETS.array, desktop, (r / 6) * 2 * Math.PI, 6, true))
+    expect(worst).toBeGreaterThan(1)
+  })
+
+  it('keeps cards steady while the ring turns a full circle half way through a blend', () => {
+    for (const [a, b] of [
+      [STAGE_PRESETS.hero, STAGE_PRESETS.array],
+      [STAGE_PRESETS.array, STAGE_PRESETS.browse],
     ]) {
-      const { size, position } = spriteBackground(sprite, w, h)
-      const s = size[0] / sprite.imageWidth
-      close(size[1] / sprite.imageHeight, s)
-      const inner = spriteInner(sprite)
-      // the inner cell covers the box: its edges at or outside the box's
-      expect(position[0] + inner.left * s).toBeLessThanOrEqual(1e-9)
-      expect(position[1] + inner.top * s).toBeLessThanOrEqual(1e-9)
-      expect(position[0] + (inner.left + inner.width) * s).toBeGreaterThanOrEqual(w - 1e-9)
-      expect(position[1] + (inner.top + inner.height) * s).toBeGreaterThanOrEqual(h - 1e-9)
-      // and the cell's outer pixel (where a neighbour could bleed in) stays outside the box
-      expect(position[0] + sprite.x * s).toBeLessThanOrEqual(-s + 1e-9)
-      expect(position[1] + sprite.y * s).toBeLessThanOrEqual(-s + 1e-9)
+      const frame = arrayFrame(desktop)
+      const poser = new CardPoser(slots)
+      const open = new Float64Array(n)
+      const vb = configVector(b)
+      const shape = fitShape(ringShape(configVector(a).map((v, k) => v + (vb[k] - v) * 0.5)), desktop)
+      const motion: RingMotion = { ringPhase: 0, twistPhase: 0.3, yaw: 0, pitchOffset: 0 }
+      const prev = Array.from({ length: n }, (): [number, number, number, number] => [0, 0, 0, 1])
+      let worst = 0
+      for (let step = 0; step <= 1600; step++) {
+        motion.ringPhase = wrapCentred((step / 1600) * 2 * Math.PI, 2 * Math.PI)
+        poser.compute({ shape, motion, frame, open, emph: ones, shift: 0 }, 1 / 60)
+        for (let i = 0; i < n; i++) {
+          const q = poser.poses[i].q
+          if (step > 0) worst = Math.max(worst, quatAngle(q, prev[i]))
+          prev[i] = [q[0], q[1], q[2], q[3]]
+        }
+      }
+      expect(worst).toBeLessThan(MAX_TURN)
+    }
+  })
+
+  it('takes the short way again at the ends: a card at rest in the array is exactly there', () => {
+    const poser = new CardPoser(slots)
+    const open = new Float64Array(n)
+    const frame = arrayFrame(desktop)
+    const arrayShape = fitShape(ringShape(configVector(STAGE_PRESETS.array)), desktop)
+    poser.compute({ shape: arrayShape, motion: still, frame, open, emph: ones, shift: 0 }, 1 / 60)
+    for (let i = 0; i < n; i++) expect(quatAngle(poser.poses[i].q, arrayCardPose(slots.pos[i], frame).q)).toBeLessThan(1e-6)
+  })
+})
+
+describe('the browse ring', () => {
+  const cards = stageLessons()
+  const slots = cardSlots(cards.map((c) => c.unitId))
+  const n = cards.length
+  const ones = new Float64Array(n).fill(1)
+  const closed = new Float64Array(n)
+  const SCREENS: Viewport[] = [
+    desktop,
+    laptop,
+    { width: 1280, height: 720 },
+    { width: 1920, height: 1080 },
+    { width: 900, height: 900 },
+    { width: 768, height: 1024 },
+    { width: 414, height: 896 },
+    phone,
+    { width: 375, height: 667 },
+    { width: 320, height: 640 },
+    { width: 320, height: 568 },
+  ]
+
+  /** The share of card i's on-screen face that no nearer card covers (sampled on a grid). */
+  function unhidden(i: number, quads: (Float64Array | null)[], nearer: number[], vp: Viewport): { shown: number; samples: number } {
+    const q = quads[i]
+    if (!q) return { shown: 0, samples: 0 }
+    let samples = 0
+    let shown = 0
+    for (let sx = 0; sx < 12; sx++) {
+      for (let sy = 0; sy < 7; sy++) {
+        const u = (sx + 0.5) / 12
+        const v = (sy + 0.5) / 7
+        const x = (1 - v) * ((1 - u) * q[0] + u * q[2]) + v * ((1 - u) * q[6] + u * q[4])
+        const y = (1 - v) * ((1 - u) * q[1] + u * q[3]) + v * ((1 - u) * q[7] + u * q[5])
+        if (x < 0 || x > vp.width || y < 0 || y > vp.height) continue
+        samples++
+        if (!nearer.some((j) => j !== i && quads[j] !== null && quadContains(quads[j] as Float64Array, x, y))) shown++
+      }
+    }
+    return { shown: samples ? shown / samples : 0, samples }
+  }
+
+  it('shows every cover all the time, facing the viewer: none edge on, none faded, none mostly hidden, at every turn of the ring', () => {
+    expect(STAGE_PRESETS.browse.facing).toBe(1)
+    for (const [name, preset] of Object.entries(STAGE_PRESETS)) if (name !== 'browse') expect(preset.facing ?? 0, name).toBe(0)
+    for (const vp of SCREENS) {
+      const shape = fitShape(ringShape(configVector(STAGE_PRESETS.browse)), vp)
+      const m = focusMargins(vp)
+      const poser = new CardPoser(slots)
+      for (let r = 0; r < 24; r++) {
+        const motion: RingMotion = { ringPhase: (r / 24) * 2 * Math.PI, twistPhase: r / 24, yaw: 0, pitchOffset: 0 }
+        poser.compute({ shape, motion, frame: arrayFrame(vp), open: closed, emph: ones, shift: 0 }, 1 / 60)
+        const quads = poser.poses.map((p) => {
+          const q = new Float64Array(8)
+          return cardQuad(p, vp, q) ? q : null
+        })
+        const nearFirst = [...poser.poses.keys()].sort((a, b) => poser.poses[b].p[2] - poser.poses[a].p[2])
+        for (let i = 0; i < n; i++) {
+          const at = `${vp.width}x${vp.height}, card ${i}, ring at ${r}/24`
+          expect(poser.alpha[i], at).toBe(1)
+          expect(faceOn(poser.poses[i]), at).toBeGreaterThan(0.9)
+          const q = quads[i]
+          expect(q, at).not.toBeNull()
+          const box = quadBounds(q as Float64Array)
+          // inside the section's part of the screen top to bottom, on screen at least in part sideways
+          expect(box.top, at).toBeGreaterThanOrEqual(m.top)
+          expect(box.top + box.height, at).toBeLessThanOrEqual(vp.height - m.bottom)
+          const across = Math.min(box.left + box.width, vp.width) - Math.max(box.left, 0)
+          expect(across, at).toBeGreaterThanOrEqual(OPEN_MIN_SHOWN)
+          // where it fits (a screen held sideways) the whole ring is on screen, inside its gutters
+          if (vp.width >= 768 && vp.width >= vp.height) {
+            expect(box.left, at).toBeGreaterThanOrEqual(RING_GUTTER - 1)
+            expect(box.left + box.width, at).toBeLessThanOrEqual(vp.width - RING_GUTTER + 1)
+          }
+          // no card is mostly covered by its neighbours
+          const seen = unhidden(i, quads, nearFirst.slice(0, nearFirst.indexOf(i)), vp)
+          expect(seen.shown, at).toBeGreaterThan(0.6)
+        }
+      }
+    }
+    // without facing the viewer, the same ring has cards seen exactly edge on
+    const flatShape = fitShape(ringShape(configVector({ ...STAGE_PRESETS.browse, facing: 0, face: 1 })), desktop)
+    let steepest = 1
+    for (let r = 0; r < 48; r++) {
+      const motion: RingMotion = { ringPhase: (r / 48) * 2 * Math.PI, twistPhase: 0, yaw: 0, pitchOffset: 0 }
+      for (let i = 0; i < n; i++) steepest = Math.min(steepest, faceOn(ringCardPose(slots.pos[i], slots.ringLength, flatShape, motion)))
+    }
+    expect(steepest).toBeLessThan(0.05)
+    // facing the viewer is continuous all the way round: the ring still turns smoothly
+    const shape = fitShape(ringShape(configVector(STAGE_PRESETS.browse)), desktop)
+    let prev = ringCardPose(0, slots.ringLength, shape, still).q
+    for (let k = 1; k <= 2000; k++) {
+      const q = ringCardPose(0, slots.ringLength, shape, { ...still, ringPhase: (k / 2000) * 2 * Math.PI }).q
+      expect(quatAngle(q, prev)).toBeLessThan(0.02)
+      prev = q
+    }
+  })
+
+  it('draws its covers big enough to tap on a phone, the ring running past the screen’s sides there instead', () => {
+    expect(BROWSE_MIN_CARD_PX).toBeGreaterThanOrEqual(64)
+    for (const vp of SCREENS) {
+      const shape = fitShape(ringShape(configVector(STAGE_PRESETS.browse)), vp)
+      const q = new Float64Array(8)
+      let narrowest = Infinity
+      for (let r = 0; r < 48; r++) {
+        const motion: RingMotion = { ringPhase: (r / 48) * 2 * Math.PI, twistPhase: 0, yaw: 0, pitchOffset: 0 }
+        for (let i = 0; i < n; i++) {
+          if (!cardQuad(ringCardPose(slots.pos[i], slots.ringLength, shape, motion), vp, q)) continue
+          narrowest = Math.min(narrowest, quadBounds(q).width)
+        }
+      }
+      expect(narrowest, `${vp.width}x${vp.height}`).toBeGreaterThanOrEqual(BROWSE_MIN_CARD_PX - 4)
+    }
+    // the phone's covers are bigger than a wide screen's, for their ring
+    expect(fitShape(ringShape(configVector(STAGE_PRESETS.browse)), phone).cardSize).toBe(BROWSE_FACE.phoneCard)
+    expect(fitShape(ringShape(configVector(STAGE_PRESETS.browse)), desktop).cardSize).toBe(BROWSE_FACE.card)
+    // a wide screen keeps the ring as the preset draws it
+    expect(fitShape(ringShape(configVector(STAGE_PRESETS.browse)), desktop).scale).toBeCloseTo(STAGE_PRESETS.browse.scale, 9)
+  })
+
+  it('turns its cards to the viewer at the scroll’s own pace: the smoothstep of the blend undone', () => {
+    for (let x = 0; x <= 1; x += 0.01) expect(facingTurn(smoothstep(x))).toBeCloseTo(x, 9)
+    expect(facingTurn(0)).toBe(0)
+    expect(facingTurn(1)).toBe(1)
+  })
+
+  /**
+   * Walks the home page from where the browse section holds the ring to where the next section does
+   * and back, one pixel at a time, the pure blend (no springs): for every card, the most it turns in
+   * any 100 px of scroll (at 900 px tall; the same share of a shorter screen), and how much further it
+   * turns than the turn from where it starts to where it ends (a swing out and back).
+   */
+  function walk(page: HomeSection[], next: string, vp: Viewport): { most: number; extra: number } {
+    const browse = page.find((s) => s.name === 'browse') as HomeSection
+    const after = page.find((s) => s.name === next) as HomeSection
+    const scaled = page.map((s) => ({ ...s, top: (s.top * vp.height) / 900, height: (s.height * vp.height) / 900 }))
+    const b = scaled[page.indexOf(browse)]
+    const a = scaled[page.indexOf(after)]
+    const holdBrowse = Math.ceil(b.top - ((browse.from ?? 1) - TRANSITION_SPAN) * vp.height)
+    const holdNext = Math.ceil(a.top - ((after.from ?? 1) - (after.span ?? TRANSITION_SPAN)) * vp.height)
+    const window = Math.round((100 * vp.height) / 900)
+    const frame = arrayFrame(vp)
+    let most = 0
+    let extra = 0
+    for (let r = 0; r < 12; r++) {
+      for (let tp = 0; tp < 4; tp++) {
+        for (const dir of [1, -1]) {
+          const poser = new CardPoser(slots)
+          const motion: RingMotion = { ringPhase: (r / 12) * 2 * Math.PI, twistPhase: tp / 4, yaw: 0, pitchOffset: 0 }
+          const turns: number[][] = Array.from({ length: n }, () => [])
+          const first: Quat[] = []
+          const last: Quat[] = []
+          for (let k = 0; k <= holdNext - holdBrowse; k++) {
+            const y = dir > 0 ? holdBrowse + k : holdNext - k
+            const blend = blendConfigs(homeTriggers(y, scaled), vp.height, STAGE_PRESETS.hero)
+            if (!blend) throw new Error('no blend')
+            const ends = facingEnds(blend.rest, blend.vector)
+            const rest = ends.rest ? fitShape({ ...ends.rest }, vp) : null
+            const faced = ends.faced ? fitShape({ ...ends.faced }, vp) : null
+            poser.compute({ shape: fitShape(ringShape(blend.vector), vp), motion, frame, open: closed, emph: ones, shift: 0, rest, faced }, 1 / 60)
+            for (let i = 0; i < n; i++) {
+              const q = poser.poses[i].q
+              if (k === 0) first[i] = [q[0], q[1], q[2], q[3]]
+              else turns[i].push(quatAngle(q, last[i]))
+              last[i] = [q[0], q[1], q[2], q[3]]
+            }
+          }
+          for (let i = 0; i < n; i++) {
+            let sum = 0
+            let path = 0
+            for (let k = 0; k < turns[i].length; k++) {
+              sum += turns[i][k]
+              path += turns[i][k]
+              if (k >= window) sum -= turns[i][k - window]
+              most = Math.max(most, sum)
+            }
+            extra = Math.max(extra, path - quatAngle(first[i], last[i]))
+          }
+        }
+      }
+    }
+    return { most, extra }
+  }
+
+  it('turns every card calmly between the browse section and the setting after it, the short way, both ways', () => {
+    const THIRTY_DEGREES = Math.PI / 6
+    for (const [page, next] of [
+      [HOME, 'tests'],
+      [RETURNING, 'keep going'],
+    ] as const) {
+      for (const vp of [desktop, { width: 1920, height: 1080 }, { width: 1280, height: 720 }, { width: 900, height: 900 }, phone]) {
+        const { most, extra } = walk(page, next, vp)
+        const at = `browse to ${next} at ${vp.width}x${vp.height}`
+        // no card turns more than 30 degrees in 100 px of scroll (on a 900 px tall screen; the same share of the screen on others)
+        expect(most, at).toBeLessThanOrEqual(THIRTY_DEGREES)
+        // nor further than it has to: no swing out and back
+        expect(extra, at).toBeLessThan(0.1)
+      }
     }
   })
 })
 
-describe('the ring cards', () => {
-  const course = getCourse(DEFAULT_COURSE_SLUG)
-  const cards = stageLessons()
-
-  it('are the published lessons in course order, each linking through paths', () => {
-    expect(course).toBeDefined()
-    if (!course) return
-    const lessons = course.units.flatMap((u) => u.lessons.filter((l) => l.status === 'ready' && l.video).map((l) => ({ unit: u, lesson: l })))
-    expect(cards.map((c) => c.id)).toEqual(lessons.map((l) => l.lesson.id))
-    cards.forEach((card, i) => {
-      const { unit, lesson } = lessons[i]
-      expect(card.href).toBe(paths.lesson(course, unit, lesson))
-      expect(card.href.toLowerCase()).not.toMatch(/mcv4u/)
-      expect(card.unitId).toBe(unit.id)
-    })
+describe('the units array beside the text, at every desktop width', () => {
+  it('knows where units.css ends the text column', () => {
+    expect(unitsCss).toMatch(/@media \(min-width: 768px\)\s*\{\s*\.tg-units-column\s*\{\s*width: calc\(60vw - max\(var\(--pad\), \(100vw - 110rem\) \/ 2\)\);/)
+    expect(unitsCss).toMatch(/@media \(min-width: 1024px\)\s*\{\s*\.tg-units-column\s*\{\s*width: calc\(52vw - 1rem - max\(var\(--pad\), \(100vw - 110rem\) \/ 2\)\);/)
+    expect(unitsTextRight(900)).toBeCloseTo(540, 9)
+    expect(unitsTextRight(1440)).toBeCloseTo(0.52 * 1440 - 16, 9)
   })
 
-  it('say "Lesson N.M · M min" and nothing a student must not see', () => {
-    expect(cards.length).toBeGreaterThan(0)
-    for (const card of cards) {
-      expect(card.meta).toMatch(/^Lesson \d+(\.\d+)? · \d+ min$/)
-      for (const text of [card.title, card.meta]) {
-        expect(text).not.toMatch(/—/)
-        expect(text).not.toMatch(/MCV4U/i)
+  it('keeps every card in view, and the open card grown to the full, right of the text and on screen', () => {
+    for (const width of [768, 800, 900, 1000, 1023, 1024, 1100, 1200, 1280, 1440, 1920]) {
+      for (const height of [700, 900, 1080]) {
+        const vp = { width, height }
+        const frame = arrayFrame(vp)
+        expect(frame.narrow).toBe(false)
+        const q = new Float64Array(8)
+        const textEnd = unitsTextRight(width)
+        for (let d = -8; d <= 8; d += 0.25) {
+          const rest = arrayCardPose(d, frame)
+          for (const pose of d === 0 ? [rest, expandPose(rest, 1, ARRAY_EXPAND)] : [rest]) {
+            if (!cardQuad(pose, vp, q)) continue
+            const box = quadBounds(q)
+            if (box.top + box.height < 0 || box.top > height) continue
+            expect(box.left, `${width}x${height} at ${d}`).toBeGreaterThanOrEqual(textEnd + 16)
+          }
+        }
+        cardQuad(expandPose(arrayCardPose(0, frame), 1, ARRAY_EXPAND), vp, q)
+        const open = quadBounds(q)
+        expect(open.left + open.width, `${width}x${height}`).toBeLessThanOrEqual(width)
       }
-      expect(card.cover).toMatch(/^\/media\/(covers|posters)\//)
-      expect(card.poster).toMatch(/^\/media\/posters\//)
     }
+  })
+})
+
+describe('the caption beside the open card', () => {
+  const vp = desktop
+  const m = focusMargins(vp)
+  const size = { width: 240, height: 110 }
+
+  it('goes where it covers no other card when there is such a place, never over its own card', () => {
+    const card = { left: 600, top: 350, width: 400, height: 225 }
+    // neighbours pushed apart on the right, level with the card
+    const boxes = [1030, 340, 1300, 520, 1040, 520, 1300, 700, 600, 350, 1000, 575]
+    const avoid: CaptionAvoid = { boxes, count: 3, skip: 2, prev: -1 }
+    const at = placeCaption(card, size, vp, m, undefined, avoid)
+    const rect = { left: at.left, top: at.top, ...size }
+    expect(overlaps(rect, card)).toBe(false)
+    for (let k = 0; k < 2; k++) {
+      const b = { left: boxes[k * 4], top: boxes[k * 4 + 1], width: boxes[k * 4 + 2] - boxes[k * 4], height: boxes[k * 4 + 3] - boxes[k * 4 + 1] }
+      expect(overlaps(rect, b), `box ${k}`).toBe(false)
+    }
+    expect(at.side).toBe('left')
+  })
+
+  it('keeps its place from one frame to the next unless another covers clearly less', () => {
+    const card = { left: 600, top: 350, width: 400, height: 225 }
+    const avoid: CaptionAvoid = { boxes: [], count: 0, skip: -1, prev: 1 }
+    // right, top-aligned stays (no cards to avoid, every place equal)
+    expect(placeCaption(card, size, vp, m, undefined, avoid).slot).toBe(1)
+  })
+})
+
+describe('the unit labels', () => {
+  it('know how far a label’s box is from page text, in page coordinates', () => {
+    // a line of text at 100..300 across, 1000..1030 down the page; the page scrolled 900 px
+    const rects = new Float64Array([100, 1000, 300, 1030])
+    expect(boxDistance(50, 100, 40, 20, rects, 1, 0, 900, 99)).toBeCloseTo(10, 9)
+    expect(boxDistance(90, 105, 40, 20, rects, 1, 0, 900, 99)).toBe(0)
+    expect(boxDistance(150, 140, 40, 20, rects, 1, 0, 900, 99)).toBeCloseTo(10, 9)
+    expect(boxDistance(0, 400, 40, 20, rects, 1, 0, 900, 50)).toBe(50)
+    expect(boxDistance(90, 105, 40, 20, rects, 0, 0, 900, 50)).toBe(50)
+  })
+
+  it('fade with that distance near text: gone before they touch it, whole a little way off, continuously', () => {
+    expect(textClearance(0)).toBe(0)
+    expect(textClearance(LABEL_TEXT_CLEAR.touch)).toBe(0)
+    expect(textClearance(LABEL_TEXT_CLEAR.touch + LABEL_TEXT_CLEAR.fade)).toBe(1)
+    let prev = 0
+    for (let d = 0; d <= 60; d += 0.5) {
+      const c = textClearance(d)
+      expect(c).toBeGreaterThanOrEqual(prev)
+      expect(c - prev).toBeLessThan(0.05)
+      prev = c
+    }
+  })
+
+  it('fade in and out over 150 to 250 ms, never in one frame', () => {
+    for (const [from, to] of [
+      [0, 1],
+      [1, 0],
+    ]) {
+      let o = from
+      let t = 0
+      while (o !== to && t < 2) {
+        const next = fadeToward(o, to, 1 / 60)
+        expect(Math.abs(next - o)).toBeLessThan(0.15)
+        o = next
+        t += 1 / 60
+      }
+      expect(t).toBeGreaterThanOrEqual(0.14)
+      expect(t).toBeLessThanOrEqual(0.26)
+    }
+    expect(LABEL_FADE.out).toBeLessThanOrEqual(LABEL_FADE.in)
+  })
+
+  it('rest either shown or hidden, never part way: on and off with hysteresis, only the change fades', () => {
+    const clear = LABEL_TEXT_CLEAR.touch + LABEL_TEXT_CLEAR.fade + LABEL_HYSTERESIS.clear
+    // a page parked half way through a morph, or a label half under the header: whatever it shows
+    // it settles at 0 or 1, never in between
+    for (let want = 0; want <= 1; want += 0.05) {
+      for (const distance of [0, 10, 30, LABEL_TEXT_CLEAR.touch + LABEL_TEXT_CLEAR.fade, clear, 200]) {
+        for (const was of [false, true]) {
+          let o = was ? 1 : 0
+          let on = was
+          for (let f = 0; f < 60; f++) {
+            on = labelOn(want, distance, on)
+            o = fadeToward(o, on ? 1 : 0, 1 / 60)
+          }
+          const shown = Math.min(o, textClearance(distance))
+          expect(shown === 0 || shown === 1, `want ${want.toFixed(2)} at ${distance} px, was ${was}: ${shown}`).toBe(true)
+        }
+      }
+    }
+    // it turns on above `on` and off below `off`, keeping what it was in between: no flicker at a threshold
+    expect(labelOn(LABEL_HYSTERESIS.on + 0.01, clear, false)).toBe(true)
+    expect(labelOn(0.5, clear, false)).toBe(false)
+    expect(labelOn(0.5, clear, true)).toBe(true)
+    expect(labelOn(LABEL_HYSTERESIS.off - 0.01, clear, true)).toBe(false)
+    // near text: on only clear of it by the whole fade and a little more, off as soon as it comes into the fade
+    expect(labelOn(1, clear - 1, false)).toBe(false)
+    expect(labelOn(1, clear - 1, true)).toBe(true)
+    expect(labelOn(1, LABEL_TEXT_CLEAR.touch + LABEL_TEXT_CLEAR.fade - 1, true)).toBe(false)
+  })
+})
+
+describe('a lesson row’s card waits for its section to hold the ring', () => {
+  const vh = 900
+  it('holds the units section only between its own blend and the browse section’s', () => {
+    const units = HOME.findIndex((s) => s.name === 'units')
+    const browse = HOME.find((s) => s.name === 'browse')
+    if (!browse) throw new Error('no browse section')
+    let held = 0
+    for (let y = 0; y <= PAGE_END; y += 5) {
+      const triggers = homeTriggers(y)
+      const holds = sectionHolds(triggers, units, vh)
+      const blend = blendConfigs(triggers, vh, STAGE_PRESETS.hero)
+      // it holds exactly while the blend is settled on the array, with no transition under way
+      if (holds) {
+        held++
+        expect(blend?.settled).toBeGreaterThanOrEqual(SETTLED_MIN)
+        expect(blend?.dominant).toBe(STAGE_PRESETS.array)
+        expect(browse.top - y, `at ${y}`).toBeGreaterThanOrEqual((browse.from ?? 1) * vh)
+      }
+      // as soon as the browse section starts to blend in (its top 60% down the screen), it does not
+      if (browse.top - y < (browse.from ?? 1) * vh - 1) expect(holds, `at ${y}`).toBe(false)
+    }
+    expect(held).toBeGreaterThan(100)
+  })
+})
+
+describe('hover in the browse section', () => {
+  /** Three cards side by side, 200 px wide, and a pointer moving across them; each frame 16 ms. */
+  const cardsAt = [
+    { left: 100, right: 300 },
+    { left: 320, right: 520 },
+    { left: 540, right: 740 },
+  ]
+  function world() {
+    const s = newHoverState()
+    let now = 1000
+    const input: HoverInput = { now, active: true, inside: true, intent: true, x: 50, y: 300, under: -1, overOpen: false, holding: false, canOpen: () => true }
+    const frame = (px: number, frames = 1) => {
+      for (let f = 0; f < frames; f++) {
+        now += 16
+        input.now = now
+        input.x = px
+        input.under = cardsAt.findIndex((c) => px >= c.left && px <= c.right)
+        const o = s.open >= 0 ? cardsAt[s.open] : null
+        input.overOpen = !!o && px >= o.left - 10 && px <= o.right + 10
+        stepHover(s, input)
+      }
+      return s.open
+    }
+    return { s, frame, input }
+  }
+
+  it('opens a card the mouse rests on, and closes it a moment after the mouse leaves it', () => {
+    const { frame } = world()
+    expect(frame(200, 3)).toBe(-1)
+    expect(frame(200, 5)).toBe(0)
+    expect(frame(60, 5)).toBe(0)
+    expect(frame(60, 20)).toBe(-1)
+  })
+
+  it('opens again when the mouse comes back after it closed', () => {
+    const { frame } = world()
+    frame(200, 10)
+    frame(60, 30)
+    expect(frame(60)).toBe(-1)
+    expect(frame(210, 8)).toBe(0)
+  })
+
+  it('opens again when the mouse comes back before it has finished closing', () => {
+    const { frame } = world()
+    frame(200, 10)
+    // off it just long enough to close, then straight back (its close animation is still running)
+    frame(60, 16)
+    expect(frame(60)).toBe(-1)
+    expect(frame(190, 8)).toBe(0)
+  })
+
+  it('opens the card whose resting place the mouse rests on, also where the open card has grown over it', () => {
+    // card 1 opened and grew over card 2's resting place (540..740) up to 600
+    const s = newHoverState()
+    let now = 1000
+    const rest = (px: number) => cardsAt.findIndex((c) => px >= c.left && px <= c.right)
+    const grown = { left: 280, right: 600 }
+    const input: HoverInput = { now, active: true, inside: true, intent: true, x: 420, y: 300, under: 1, overOpen: true, holding: false, canOpen: () => true }
+    const frame = (px: number, frames = 1) => {
+      for (let f = 0; f < frames; f++) {
+        now += 16
+        input.now = now
+        input.x = px
+        input.under = rest(px)
+        input.overOpen = keepsOpen(s.open, input.under, s.open === 1 && px >= grown.left - 10 && px <= grown.right + 10)
+        stepHover(s, input)
+      }
+      return s.open
+    }
+    expect(frame(420, 8)).toBe(1)
+    // over its grown image away from any other card's place: it stays
+    expect(frame(310, 30)).toBe(1)
+    // glide onto card 2's place, still under card 1's grown image: card 2 opens once the mouse rests
+    expect(frame(570, 8)).toBe(2)
+    expect(keepsOpen(-1, 2, true)).toBe(false)
+    expect(keepsOpen(1, 1, false)).toBe(true)
+    expect(keepsOpen(1, 2, true)).toBe(false)
+    expect(keepsOpen(1, -1, true)).toBe(true)
+  })
+
+  it('moves from card to card and back', () => {
+    const { frame } = world()
+    frame(200, 10)
+    expect(frame(420, 8)).toBe(1)
+    expect(frame(200, 8)).toBe(0)
+    expect(frame(640, 8)).toBe(2)
+    expect(frame(200, 8)).toBe(0)
+  })
+
+  it('keeps a card sent back by Escape from opening again under a resting mouse, until the mouse goes off it and back', () => {
+    const { s, frame } = world()
+    frame(200, 10)
+    holdBack(s, 200, 300, true)
+    expect(frame(200, 30)).toBe(-1)
+    // moving on the same card does not reopen it
+    expect(frame(260, 30)).toBe(-1)
+    // off it and back: it opens
+    frame(60, 3)
+    expect(frame(200, 8)).toBe(0)
+    expect(s.held).toBeNull()
+  })
+
+  it('does nothing without a moving mouse, and keeps the card open while its caption is held', () => {
+    const { s, frame, input } = world()
+    input.intent = false
+    expect(frame(200, 20)).toBe(-1)
+    input.intent = true
+    frame(200, 10)
+    input.holding = true
+    expect(frame(900, 40)).toBe(0)
+    input.holding = false
+    expect(frame(900, 20)).toBe(-1)
+    expect(s.leaveSince).toBe(0)
   })
 })

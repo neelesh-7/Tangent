@@ -2,7 +2,7 @@ import { useId, useRef } from 'react'
 import type { Course } from '../../content/types'
 import { useStaggerIn } from '../../lib/motion'
 import type { ProgressState } from '../../lib/progress/types'
-import { STAGE_PRESETS, useStageSection } from '../stage'
+import { AFTER_BROWSE, STAGE_PRESETS, useStageSection } from '../stage'
 import { LockIcon } from '../ui/Icon'
 import { Row, RowList } from '../ui/Rows'
 import { SectionTitle } from './SectionTitle'
@@ -18,7 +18,8 @@ export function TestsAndExam({ course, progress }: { course: Course; progress: P
   const titleId = useId()
   const sectionRef = useRef<HTMLElement>(null)
   const listRef = useRef<HTMLElement>(null)
-  useStageSection(sectionRef, STAGE_PRESETS.mono)
+  // it comes right after the browse section (or Keep going): a longer blend, so the covers turn calmly from facing the viewer
+  useStageSection(sectionRef, STAGE_PRESETS.mono, AFTER_BROWSE)
   const rows = testRows(course, progress)
   useStaggerIn(listRef, { deps: [rows.length] })
 

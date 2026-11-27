@@ -7,6 +7,12 @@ export interface PageHeaderProps {
   eyebrow?: ReactNode
   /** the page title, in the huge size; pass a string so a new title re-runs its reveal */
   title: ReactNode
+  /**
+   * "huge" (default) for page titles; "large" for long names such as a unit's title: the large size
+   * from 640 px up and the medium size on phones, so "Derivatives of Exponential & Logarithmic
+   * Functions" takes two lines at 1440 px and two at 375 px instead of four
+   */
+  titleSize?: 'huge' | 'large'
   /** heading level of the title; default 1 */
   level?: 1 | 2 | 3
   /** a line or two under the title (a string becomes a paragraph) */
@@ -31,9 +37,19 @@ export interface PageHeaderProps {
  * everything stacks. The title rises into place line by line (useReveal) unless motion is reduced,
  * when it is simply there. Put it inside the page's Container: it brings no side padding.
  */
+/**
+ * The "large" title size: medium on phones, large from 640 px up. Exported so a page with a large
+ * title sets its own section titles in it too and none of them outgrows the h1 (the Unit page).
+ */
+export const LARGE_TITLE = 'text-medium sm:text-large'
+
+/** The title's type size for each `titleSize`. */
+const TITLE_SIZE = { huge: 'text-huge', large: LARGE_TITLE } as const
+
 export function PageHeader({
   eyebrow,
   title,
+  titleSize = 'huge',
   level = 1,
   description,
   descriptionSize = 'body',
@@ -66,7 +82,7 @@ export function PageHeader({
       )}
     >
       {hasEyebrow ? <p className="text-label text-muted md:row-start-1 md:pt-[0.12em]">{eyebrow}</p> : null}
-      <Heading ref={reveal ? titleRef : undefined} id={titleId} className={cx('text-huge text-ink md:row-start-1', column)}>
+      <Heading ref={reveal ? titleRef : undefined} id={titleId} className={cx(TITLE_SIZE[titleSize], 'text-ink md:row-start-1', column)}>
         {title}
       </Heading>
       {hasDescription || hasChildren || hasActions ? (

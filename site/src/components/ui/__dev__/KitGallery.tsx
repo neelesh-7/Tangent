@@ -185,6 +185,7 @@ export function KitGallery() {
               </Badge>
             </div>
           </PageHeader>
+          <PageHeader level={2} eyebrow="Unit 3" title="Derivatives of Exponential & Logarithmic Functions" titleSize="large" description="A long unit title, one size down from huge." reveal={false} />
         </div>
 
         <Section id="kit-buttons" title="Buttons">

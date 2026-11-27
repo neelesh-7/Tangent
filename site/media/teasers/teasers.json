@@ -46,7 +46,7 @@
       "bytes": 74495
     },
     "higher-order-derivatives": {
-      "t": 15,
+      "t": 391.5,
       "source": {
         "name": "higher-order-derivatives-720p.mp4",
         "bytes": 61764481,
@@ -54,7 +54,7 @@
         "sha256": "6f431ad9a8060e7509462cf0acb06cafa17d48ac52f521734b7a0445a5c6d6cf"
       },
       "settings": 1,
-      "bytes": 66078
+      "bytes": 61718
     },
     "implicit-differentiation": {
       "t": 16.1,

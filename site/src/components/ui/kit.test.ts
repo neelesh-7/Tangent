@@ -17,7 +17,7 @@ import { BUTTON_VARIANTS, buttonClasses, type ButtonSize, type ButtonVariant } f
 import { Card } from './Card'
 import { Columns, type ColumnItem } from './Columns'
 import { EmptyState } from './EmptyState'
-import { PageHeader, type PageHeaderProps } from './PageHeader'
+import { LARGE_TITLE, PageHeader, type PageHeaderProps } from './PageHeader'
 import { Tabs } from './Tabs'
 
 // ---------------------------------------------------------------------------
@@ -409,6 +409,17 @@ describe('PageHeader', () => {
     expect(html).toMatch(/<p class="text-label [^"]*">Lesson 1\.5<\/p><h1 id="page-title" class="text-huge text-ink md:row-start-1 md:col-start-2">The derivative from first principles<\/h1>/)
     expect(classAttr(html, 'div')).toContain('md:grid-cols-[var(--left-col)_minmax(0,1fr)]')
     expect(html.match(/<h[1-6]\b/g)).toEqual(['<h1'])
+  })
+
+  it('takes a smaller title size for long names: medium on phones, large from 640 px up', () => {
+    const html = header({ eyebrow: 'Unit 3', title: 'Derivatives of Exponential & Logarithmic Functions', titleSize: 'large' })
+    expect(html).toMatch(/<h1 class="text-medium sm:text-large text-ink md:row-start-1 md:col-start-2">Derivatives of Exponential &amp; Logarithmic Functions<\/h1>/)
+    expect(html).not.toContain('text-huge')
+    // the eyebrow keeps its place in the left column
+    expect(html).toMatch(/<p class="text-label [^"]*">Unit 3<\/p><h1 /)
+    expect(header({ title: 'Units', titleSize: 'huge' })).toContain('<h1 class="text-huge ')
+    // the same size, exported for a page's own section titles (the Unit page's "Lessons")
+    expect(LARGE_TITLE).toBe('text-medium sm:text-large')
   })
 
   it('takes a heading level', () => {

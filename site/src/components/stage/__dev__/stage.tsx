@@ -1,8 +1,6 @@
 /**
  * Dev only: the ring on its own, for checking it in the browser. With the dev server running
- * (`npm run dev`), open /src/components/stage/__dev__/stage.html. Tall sections switch the ring
- * between the presets as they scroll in; the bar at the top switches the theme, reduced motion and
- * the ring itself; the lesson links in "Units" bring their card forward on focus.
+ * (`npm run dev`), open /src/components/stage/__dev__/stage.html (Harness.tsx says what it shows).
  * Not part of the app's build (nothing imports it).
  */
 import '../../../index.css'

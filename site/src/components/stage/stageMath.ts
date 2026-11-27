@@ -1,12 +1,15 @@
 /**
- * The ring's maths as plain functions (no three, no DOM): springs, the ring layout, which setting is
- * active, the card in front and where it lands on screen, the cover atlas grid. The engine
- * (engine.ts) copies these results into three's matrices; stageMath.test.ts checks them.
+ * The ring's maths as plain functions (no three, no DOM): springs, the cards' places (one card per
+ * published lesson, in unit groups), the ring and the units section's array, a card growing in
+ * place, how the settings of the page's sections blend with the scroll, where hovering may open a
+ * card, where its caption goes, the cover atlas grid. The engine (engine.ts) copies these results
+ * into three's matrices; stageMath.test.ts checks them.
  *
  * Scene: the camera sits at (0, 0, CAMERA.z) looking down -z (no rotation), so "facing the screen"
- * is a card whose face points along +z. The ring lies in the x-z plane around the origin; every
- * card stands in a plane through the ring's axis (a rolodex), so cards at the ring's left and right
- * face the viewer and cards at its front and back are edge-on.
+ * is a card whose face points along +z. The ring lies in the x-z plane around the origin. In the
+ * rolodex arrangement (face 0) every card stands in a plane through the ring's axis, so cards at the
+ * ring's left and right face the viewer and cards at its front and back are edge-on; in the carousel
+ * arrangement (face 1) every card faces outwards.
  */
 import type { CoverSprite, Rect, StageConfig, StageSet } from './types'
 
@@ -14,14 +17,56 @@ import type { CoverSprite, Rect, StageConfig, StageSet } from './types'
 
 export const CAMERA = { z: 5, fovY: 35 } as const
 
-/** Number of cards, ring radius, and one card's size (16:9, thin) in scene units. */
-export const RING = { count: 45, radius: 1, cardW: 0.64, cardH: 0.36, cardT: 0.018 } as const
+/** Ring radius, and one card's size (16:9, thin) in scene units at scale 1. */
+export const RING = { radius: 1, cardW: 0.64, cardH: 0.36, cardT: 0.018 } as const
 
-/** Springs for every number of a setting (overdamped: about a second to settle, no overshoot). */
-export const SPRING = { stiffness: 50, damping: 20, mass: 1, maxDt: 0.05 } as const
+/**
+ * The space between the last card of one unit and the first of the next, in card spacings (the
+ * space between two cards of a unit is 1), so each unit reads as its own group.
+ */
+export const UNIT_GAP = 2.5
+
+/** A card's size on the ring, times RING.cardW: big in the rolodex (face 0) so 14 cards fill it, small in the carousel (face 1) so neighbours never overlap. */
+export const RING_CARD = { rolodex: 1.2, carousel: 0.6 } as const
+
+/** Section settings ease towards the scroll's blend: critically damped, settled (99%) in about 1.5 s, never overshooting. */
+export const SPRING = { stiffness: 20, damping: 2 * Math.sqrt(20), mass: 1, maxDt: 0.05 } as const
+
+/** A card growing or going back, its neighbours making room: critically damped, settled in about 0.8 s. */
+export const CARD_SPRING = { stiffness: 64, damping: 16, mass: 1 } as const
+
+/** The array sliding its active card to the middle: critically damped, settled in about 1.2 s. */
+export const SHIFT_SPRING = { stiffness: 30, damping: 2 * Math.sqrt(30), mass: 1 } as const
 
 /** Idle motion: radians a second per unit of `speed`, ring turns a second per unit of `spin`. */
 export const IDLE = { turn: 0.1, twist: 0.05 } as const
+
+/**
+ * Where a section's setting takes over from the one before: from when its top is at the bottom of
+ * the viewport (100% of its height) to when it is 35% down (fractions of the viewport's height).
+ */
+export const TRANSITION = { from: 1, to: 0.35 } as const
+
+// ---- Small helpers ---------------------------------------------------------------------------
+
+export function clamp01(x: number): number {
+  return x < 0 ? 0 : x > 1 ? 1 : x
+}
+
+export function smoothstep(x: number): number {
+  const t = clamp01(x)
+  return t * t * (3 - 2 * t)
+}
+
+/** a + (b - a) t */
+export function mix(a: number, b: number, t: number): number {
+  return a + (b - a) * t
+}
+
+/** x wrapped into [-period / 2, period / 2). */
+export function wrapCentred(x: number, period: number): number {
+  return x - period * Math.floor(x / period + 0.5)
+}
 
 // ---- Vectors and quaternions ---------------------------------------------------------------
 
@@ -42,6 +87,18 @@ export function newPose(): Pose {
   return { p: [0, 0, 0], q: [0, 0, 0, 1], s: 1 }
 }
 
+export function copyPose(from: Pose, to: Pose): Pose {
+  to.p[0] = from.p[0]
+  to.p[1] = from.p[1]
+  to.p[2] = from.p[2]
+  to.q[0] = from.q[0]
+  to.q[1] = from.q[1]
+  to.q[2] = from.q[2]
+  to.q[3] = from.q[3]
+  to.s = from.s
+  return to
+}
+
 export function quatAxisAngle(x: number, y: number, z: number, angle: number, out: Quat = [0, 0, 0, 1]): Quat {
   const h = angle / 2
   const s = Math.sin(h)
@@ -54,8 +111,14 @@ export function quatAxisAngle(x: number, y: number, z: number, angle: number, ou
 
 /** a * b (rotate by b, then by a). `out` may be a or b. */
 export function quatMul(a: Quat, b: Quat, out: Quat = [0, 0, 0, 1]): Quat {
-  const [ax, ay, az, aw] = a
-  const [bx, by, bz, bw] = b
+  const ax = a[0]
+  const ay = a[1]
+  const az = a[2]
+  const aw = a[3]
+  const bx = b[0]
+  const by = b[1]
+  const bz = b[2]
+  const bw = b[3]
   out[0] = aw * bx + ax * bw + ay * bz - az * by
   out[1] = aw * by - ax * bz + ay * bw + az * bx
   out[2] = aw * bz + ax * by - ay * bx + az * bw
@@ -64,8 +127,13 @@ export function quatMul(a: Quat, b: Quat, out: Quat = [0, 0, 0, 1]): Quat {
 }
 
 export function quatRotate(q: Quat, v: Vec3, out: Vec3 = [0, 0, 0]): Vec3 {
-  const [qx, qy, qz, qw] = q
-  const [vx, vy, vz] = v
+  const qx = q[0]
+  const qy = q[1]
+  const qz = q[2]
+  const qw = q[3]
+  const vx = v[0]
+  const vy = v[1]
+  const vz = v[2]
   // t = 2 * cross(q.xyz, v); v' = v + w * t + cross(q.xyz, t)
   const tx = 2 * (qy * vz - qz * vy)
   const ty = 2 * (qz * vx - qx * vz)
@@ -78,7 +146,10 @@ export function quatRotate(q: Quat, v: Vec3, out: Vec3 = [0, 0, 0]): Vec3 {
 
 /** Shortest-path spherical interpolation. `out` may be a. */
 export function quatSlerp(a: Quat, b: Quat, t: number, out: Quat = [0, 0, 0, 1]): Quat {
-  let [bx, by, bz, bw] = b
+  let bx = b[0]
+  let by = b[1]
+  let bz = b[2]
+  let bw = b[3]
   let cos = a[0] * bx + a[1] * by + a[2] * bz + a[3] * bw
   if (cos < 0) {
     cos = -cos
@@ -110,7 +181,7 @@ export function quatSlerp(a: Quat, b: Quat, t: number, out: Quat = [0, 0, 0, 1])
   return out
 }
 
-/** Pose between a and b (t 0..1). `out` may be a. */
+/** Pose between a and b (t 0..1), turning the shortest way. `out` may be a. */
 export function lerpPose(a: Pose, b: Pose, t: number, out: Pose = newPose()): Pose {
   for (let k = 0; k < 3; k++) out.p[k] = a.p[k] + (b.p[k] - a.p[k]) * t
   quatSlerp(a.q, b.q, t, out.q)
@@ -118,18 +189,139 @@ export function lerpPose(a: Pose, b: Pose, t: number, out: Pose = newPose()): Po
   return out
 }
 
+export function copyQuat(from: ArrayLike<number>, out: Quat, at = 0): Quat {
+  out[0] = from[at]
+  out[1] = from[at + 1]
+  out[2] = from[at + 2]
+  out[3] = from[at + 3]
+  return out
+}
+
+export function quatDot(a: ArrayLike<number>, b: ArrayLike<number>): number {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
+}
+
+/** The angle (radians, 0..pi) of the turn that takes orientation a to orientation b (q and -q are the same orientation). */
+export function quatAngle(a: ArrayLike<number>, b: ArrayLike<number>): number {
+  return 2 * Math.acos(Math.min(1, Math.abs(quatDot(a, b))))
+}
+
+/**
+ * Interpolation along the great arc from a to b exactly as given, never changing b's sign: with
+ * a · b < 0 this turns the long way round. `out` may be a or b.
+ */
+export function quatSlerpArc(a: Quat, b: Quat, t: number, out: Quat = [0, 0, 0, 1]): Quat {
+  const cos = Math.max(-1, Math.min(1, quatDot(a, b)))
+  let k0: number
+  let k1: number
+  if (cos > 0.9995) {
+    k0 = 1 - t
+    k1 = t
+  } else {
+    const angle = Math.acos(cos)
+    const sin = Math.sin(angle)
+    // a and b opposite: the same orientation, with no one arc between them; stay at a
+    if (sin < 1e-6) return copyQuat(a, out)
+    k0 = Math.sin((1 - t) * angle) / sin
+    k1 = Math.sin(t * angle) / sin
+  }
+  const x = k0 * a[0] + k1 * b[0]
+  const y = k0 * a[1] + k1 * b[1]
+  const z = k0 * a[2] + k1 * b[2]
+  const w = k0 * a[3] + k1 * b[3]
+  const len = Math.hypot(x, y, z, w) || 1
+  out[0] = x / len
+  out[1] = y / len
+  out[2] = z / len
+  out[3] = w / len
+  return out
+}
+
+/** The short way and the long way may swap without a visible jump once they are this close (radians). */
+export const BRANCH_SNAP = 0.05
+
+const _r1: Quat = [0, 0, 0, 1]
+const _r2: Quat = [0, 0, 0, 1]
+const _nb: Quat = [0, 0, 0, 1]
+
+/**
+ * Slerp from a to b by t that never jumps from one call to the next. There are two ways round from
+ * one orientation to another; plain slerp takes the shorter, and the moment a and b pass half a turn
+ * apart (the ring turns under the array, a section blends in) the shorter becomes the other one, so
+ * a card halfway through would turn over in one frame. This keeps to the way nearest `prev` (the
+ * result of the last call for the same card), and takes the short way whenever that is within
+ * BRANCH_SNAP of it, which happens near t = 0 and t = 1, where both ways meet. `prev` null: the
+ * short way. `out` may be a, b or prev.
+ */
+export function slerpContinuous(a: Quat, b: Quat, t: number, prev: ArrayLike<number> | null, out: Quat = [0, 0, 0, 1]): Quat {
+  if (t <= 0) return copyQuat(a, out)
+  if (t >= 1) return copyQuat(b, out)
+  const sign = quatDot(a, b) < 0 ? -1 : 1
+  for (let k = 0; k < 4; k++) _nb[k] = b[k] * sign
+  quatSlerpArc(a, _nb, t, _r1)
+  if (!prev || quatAngle(_r1, prev) <= BRANCH_SNAP) return copyQuat(_r1, out)
+  for (let k = 0; k < 4; k++) _nb[k] = -_nb[k]
+  quatSlerpArc(a, _nb, t, _r2)
+  return copyQuat(quatAngle(_r2, prev) < quatAngle(_r1, prev) ? _r2 : _r1, out)
+}
+
+/** `from` turned towards `to` by at most `maxAngle` radians, the short way. `out` may be either. */
+export function rotateTowards(from: ArrayLike<number>, to: Quat, maxAngle: number, out: Quat = [0, 0, 0, 1]): Quat {
+  const angle = quatAngle(from, to)
+  if (!(angle > maxAngle)) return copyQuat(to, out)
+  copyQuat(from, _r2)
+  return quatSlerp(_r2, to, maxAngle / angle, out)
+}
+
+/** The way a card's face points (its local +z). */
+export function poseNormal(pose: Pose, out: Vec3 = [0, 0, 0]): Vec3 {
+  return quatRotate(pose.q, [0, 0, 1], out)
+}
+
 // ---- Settings ------------------------------------------------------------------------------
 
-/** The numbers of a setting, in the order the springs hold them. */
-export const CONFIG_FIELDS = ['scale', 'position.x', 'position.y', 'rotation.x', 'rotation.y', 'speed', 'spin', 'tilt', 'dim'] as const
+/** The numbers of a setting, in the order the springs hold them (layout, labels and browse as 0..1). */
+export const CONFIG_FIELDS = [
+  'scale',
+  'position.x',
+  'position.y',
+  'rotation.x',
+  'rotation.y',
+  'speed',
+  'spin',
+  'tilt',
+  'dim',
+  'twist',
+  'face',
+  'layout',
+  'labels',
+  'browse',
+  'facing',
+] as const
 
 export type ConfigVector = number[]
 
 export function configVector(c: StageConfig): ConfigVector {
-  return [c.scale, c.position.x, c.position.y, c.rotation.x, c.rotation.y, c.speed, c.spin, c.tilt, c.dim]
+  return [
+    c.scale,
+    c.position.x,
+    c.position.y,
+    c.rotation.x,
+    c.rotation.y,
+    c.speed,
+    c.spin,
+    c.tilt,
+    c.dim,
+    c.twist ?? 1,
+    c.face ?? 0,
+    c.layout === 'array' ? 1 : 0,
+    c.labels ? 1 : 0,
+    c.browse ? 1 : 0,
+    c.facing ?? 0,
+  ]
 }
 
-/** The sprung numbers by name (what ringCardPose reads). */
+/** The sprung numbers by name. */
 export interface RingShape {
   scale: number
   x: number
@@ -140,6 +332,18 @@ export interface RingShape {
   spin: number
   tilt: number
   dim: number
+  twist: number
+  face: number
+  /** 0 ring .. 1 array */
+  layout: number
+  /** how much the unit labels show, 0..1 */
+  labels: number
+  /** how much this is the browse section, 0..1 */
+  browse: number
+  /** how far every card has turned to face the viewer, upright (the browse section), 0..1 (browseFacing) */
+  facing: number
+  /** the size of a card facing the viewer (times RING.cardW and `scale`): BROWSE_FACE.card, bigger on a phone (fitShape) */
+  cardSize: number
 }
 
 export function ringShape(v: ArrayLike<number>, out: RingShape = {} as RingShape): RingShape {
@@ -151,7 +355,14 @@ export function ringShape(v: ArrayLike<number>, out: RingShape = {} as RingShape
   out.speed = v[5]
   out.spin = v[6]
   out.tilt = v[7]
-  out.dim = Math.min(1, Math.max(0, v[8]))
+  out.dim = clamp01(v[8])
+  out.twist = clamp01(v[9])
+  out.face = clamp01(v[10])
+  out.layout = clamp01(v[11])
+  out.labels = clamp01(v[12])
+  out.browse = clamp01(v[13])
+  out.facing = clamp01(v[14])
+  out.cardSize = BROWSE_FACE.card
   return out
 }
 
@@ -170,6 +381,7 @@ export function configKey(c: StageConfig | null): string {
   const set = typeof c.set === 'object' ? { unit: c.set.unit } : c.set
   return JSON.stringify({
     set,
+    layout: c.layout ?? 'ring',
     scale: c.scale,
     position: { x: c.position.x, y: c.position.y },
     rotation: { x: c.rotation.x, y: c.rotation.y },
@@ -177,6 +389,11 @@ export function configKey(c: StageConfig | null): string {
     spin: c.spin,
     tilt: c.tilt,
     dim: c.dim,
+    twist: c.twist ?? 1,
+    face: c.face ?? 0,
+    labels: c.labels ?? false,
+    browse: c.browse ?? false,
+    facing: c.facing ?? 0,
   })
 }
 
@@ -193,19 +410,167 @@ export interface StageTrigger<T> {
   /** registration order (a later one wins a tie) */
   order: number
   config: T
+  /**
+   * where its setting starts to blend in: its top this far down the viewport (a share of its
+   * height; TRANSITION.from, the bottom, by default)
+   */
+  from?: number
+  /** how far its top scrolls while it blends in (a share of the viewport's height; TRANSITION's by default) */
+  span?: number
 }
 
+/** The TRANSITION's distance, a share of the viewport's height. */
+export const TRANSITION_SPAN = TRANSITION.from - TRANSITION.to
+
 /**
- * The active setting: the trigger furthest down the page whose top is above the bottom of the
- * viewport (the last one the reader has reached), else the page's default.
+ * The setting that holds most of the blend: the trigger furthest down the page whose top is above
+ * the middle of its transition (TRANSITION), else the page's default.
  */
-export function pickActiveConfig<T>(triggers: readonly StageTrigger<T>[], viewportBottom: number, fallback: T | null): T | null {
+export function pickActiveConfig<T>(triggers: readonly StageTrigger<T>[], viewportHeight: number, fallback: T | null): T | null {
   let best: StageTrigger<T> | null = null
   for (const t of triggers) {
-    if (!(t.top < viewportBottom)) continue
+    const line = ((t.from ?? TRANSITION.from) - (t.span ?? TRANSITION_SPAN) / 2) * viewportHeight
+    if (!(t.top < line)) continue
     if (!best || t.top > best.top || (t.top === best.top && t.order > best.order)) best = t
   }
   return best ? best.config : fallback
+}
+
+// ---- Blending the sections' settings with the scroll ------------------------------------------
+
+/**
+ * How far a section's setting has taken over (0..1, smoothed), from its top's place in the
+ * viewport: from when its top is `from` down the viewport (a share of its height) over `span` of
+ * it (TRANSITION's, by default).
+ */
+export function transitionProgress(top: number, viewportHeight: number, from: number = TRANSITION.from, span: number = TRANSITION_SPAN): number {
+  const px = span * viewportHeight
+  if (!(px > 0)) return top < (from - span) * viewportHeight ? 1 : 0
+  return smoothstep((from * viewportHeight - top) / px)
+}
+
+export interface SetWeight {
+  set: StageSet
+  weight: number
+}
+
+/** The blend of every setting on the page at one scroll position. */
+export interface StageBlend {
+  /** the numbers (CONFIG_FIELDS), blended */
+  vector: ConfigVector
+  /**
+   * the same blend of the settings whose cards do not face the viewer, each by its share times
+   * (1 - its facing), not divided out: what the cards turn from as they face the viewer
+   * (restShape). Sums of shares, like `vector`, so the two spring alike.
+   */
+  rest: ConfigVector
+  /** how much of each set the cards show, summing to 1 */
+  sets: SetWeight[]
+  /** the setting with the most weight (the page's colour of the moment: the fallback collage, reduced motion) */
+  dominant: StageConfig
+  /** the dominant setting's share (1: one section's setting holds the ring, no transition under way) */
+  settled: number
+}
+
+function addSet(sets: SetWeight[], set: StageSet, weight: number) {
+  for (const s of sets) {
+    if (sameSet(s.set, set)) {
+      s.weight += weight
+      return
+    }
+  }
+  sets.push({ set, weight })
+}
+
+/**
+ * The ring's setting at this scroll position: the page's default, then each section's setting
+ * blended in, in page order, by how far it has scrolled into its transition (transitionProgress),
+ * so every number moves continuously with the scroll and never jumps from one setting to the next.
+ * With no page default, the first section's setting is the base. Null: no ring.
+ */
+export function blendConfigs(triggers: readonly StageTrigger<StageConfig>[], viewportHeight: number, fallback: StageConfig | null): StageBlend | null {
+  const sorted = [...triggers].sort((a, b) => a.top - b.top || a.order - b.order)
+  const base = fallback ?? sorted[0]?.config ?? null
+  if (!base) return null
+  const vector = configVector(base)
+  const sets: SetWeight[] = [{ set: base.set, weight: 1 }]
+  // each setting's share of the result: its progress times what every later one leaves
+  const shares: { config: StageConfig; weight: number }[] = [{ config: base, weight: 1 }]
+  for (const t of sorted) {
+    const p = transitionProgress(t.top, viewportHeight, t.from, t.span)
+    if (p <= 0) continue
+    const next = configVector(t.config)
+    for (let k = 0; k < vector.length; k++) vector[k] += (next[k] - vector[k]) * p
+    for (const s of sets) s.weight *= 1 - p
+    addSet(sets, t.config.set, p)
+    for (const s of shares) s.weight *= 1 - p
+    shares.push({ config: t.config, weight: p })
+  }
+  let dominant = shares[0]
+  for (const s of shares) if (s.weight >= dominant.weight) dominant = s
+  const rest = vector.map(() => 0)
+  for (const s of shares) {
+    const v = configVector(s.config)
+    const k = s.weight * (1 - clamp01(v[FACING]))
+    for (let j = 0; j < rest.length; j++) rest[j] += v[j] * k
+  }
+  return { vector, rest, sets: sets.filter((s) => s.weight > 1e-6), dominant: dominant.config, settled: dominant.weight }
+}
+
+const FACING = CONFIG_FIELDS.indexOf('facing')
+
+/**
+ * The two ends of the cards' turn to face the viewer, while the browse section's setting blends with
+ * its neighbours': `rest`, the blend of the other settings alone (StageBlend.rest, sprung like the
+ * blend, divided by its share), what the cards turn from; and `faced`, the browse section's own
+ * setting (the rest of the blend), where they face the viewer. Each stays put while the blend moves,
+ * so each card turns along one arc, the short way, at a rate set by the scroll. Either is null
+ * where it has (nearly) no share of the blend: it does not matter there.
+ */
+export function facingEnds(
+  rest: ArrayLike<number>,
+  vector: ArrayLike<number>,
+  restOut: RingShape = {} as RingShape,
+  facedOut: RingShape = {} as RingShape,
+): { rest: RingShape | null; faced: RingShape | null } {
+  const facing = clamp01(vector[FACING])
+  const v = _restV
+  let restShape: RingShape | null = null
+  let facedShape: RingShape | null = null
+  if (1 - facing >= 1e-4) {
+    for (let k = 0; k < v.length; k++) v[k] = rest[k] / (1 - facing)
+    restShape = ringShape(v, restOut)
+  }
+  if (facing >= 1e-4) {
+    for (let k = 0; k < v.length; k++) v[k] = (vector[k] - rest[k]) / facing
+    facedShape = ringShape(v, facedOut)
+  }
+  _ends.rest = restShape
+  _ends.faced = facedShape
+  return _ends
+}
+
+const _ends: { rest: RingShape | null; faced: RingShape | null } = { rest: null, faced: null }
+
+const _restV: number[] = new Array(CONFIG_FIELDS.length).fill(0)
+
+/** A lesson row's card opens only while one setting holds this much of the ring: all of it, no section blending in or out. */
+export const SETTLED_MIN = 1 - 1e-6
+
+/**
+ * Whether the section at `index` of `triggers` (its top and order) holds the ring by itself: its
+ * setting fully blended in and no later section's begun. A lesson list's active row (and its open
+ * card) waits for this, so the card never opens, swells or lights up while the next section's text
+ * comes in or the last one's goes.
+ */
+export function sectionHolds<T>(triggers: readonly StageTrigger<T>[], index: number, viewportHeight: number): boolean {
+  const me = triggers[index]
+  if (!me || transitionProgress(me.top, viewportHeight, me.from, me.span) < SETTLED_MIN) return false
+  for (const t of triggers) {
+    if (t === me || t.top < me.top || (t.top === me.top && t.order < me.order)) continue
+    if (transitionProgress(t.top, viewportHeight, t.from, t.span) > 1 - SETTLED_MIN) return false
+  }
+  return true
 }
 
 // ---- Springs -------------------------------------------------------------------------------
@@ -221,8 +586,20 @@ export interface SpringParams {
  * Returns [x, velocity].
  */
 export function springStep(x: number, v: number, target: number, dt: number, params: SpringParams = SPRING): [number, number] {
+  springInto(_spring, 0, x, v, target, dt, params)
+  return [_spring[0], _spring[1]]
+}
+
+const _spring = new Float64Array(2)
+
+/** springStep writing x and its velocity into out[at] and out[at + 1] (no allocation). */
+function springInto(out: Float64Array, at: number, x: number, v: number, target: number, dt: number, params: SpringParams) {
   const y0 = x - target
-  if (dt <= 0) return [x, v]
+  if (dt <= 0) {
+    out[at] = x
+    out[at + 1] = v
+    return
+  }
   const w0 = Math.sqrt(params.stiffness / params.mass)
   const zeta = params.damping / (2 * Math.sqrt(params.stiffness * params.mass))
   let y: number
@@ -252,74 +629,46 @@ export function springStep(x: number, v: number, target: number, dt: number, par
     y = (y0 + b * dt) * decay
     vy = (b - w0 * (y0 + b * dt)) * decay
   }
-  return [target + y, vy]
+  out[at] = target + y
+  out[at + 1] = vy
 }
 
 /**
- * Steps every value towards its target (dt in seconds, capped at SPRING.maxDt). Values that have
- * come to rest snap onto their target. Returns true when all are at rest.
+ * Steps values[k] towards target (dt in seconds, capped at SPRING.maxDt), in place. A value that
+ * has come to rest snaps onto its target. Returns true when it is at rest.
  */
-export function stepSprings(values: number[] | Float64Array, velocities: number[] | Float64Array, targets: ArrayLike<number>, dt: number): boolean {
+export function stepSpring(values: Float64Array | number[], velocities: Float64Array | number[], k: number, target: number, dt: number, params: SpringParams = SPRING): boolean {
   const step = Math.min(Math.max(dt, 0), SPRING.maxDt)
-  let settled = true
-  for (let k = 0; k < values.length; k++) {
-    const [x, v] = springStep(values[k], velocities[k], targets[k], step)
-    const scale = Math.max(1, Math.abs(targets[k]))
-    if (Math.abs(x - targets[k]) < 1e-4 * scale && Math.abs(v) < 1e-3 * scale) {
-      values[k] = targets[k]
-      velocities[k] = 0
-    } else {
-      values[k] = x
-      velocities[k] = v
-      settled = false
-    }
+  springInto(_spring, 0, values[k], velocities[k], target, step, params)
+  const x = _spring[0]
+  const v = _spring[1]
+  const scale = Math.max(1, Math.abs(target))
+  if (Math.abs(x - target) < 1e-4 * scale && Math.abs(v) < 1e-3 * scale) {
+    values[k] = target
+    velocities[k] = 0
+    return true
   }
+  values[k] = x
+  velocities[k] = v
+  return false
+}
+
+/** Steps every value towards its target (stepSpring). Returns true when all are at rest. */
+export function stepSprings(values: number[] | Float64Array, velocities: number[] | Float64Array, targets: ArrayLike<number>, dt: number, params: SpringParams = SPRING): boolean {
+  let settled = true
+  for (let k = 0; k < values.length; k++) if (!stepSpring(values, velocities, k, targets[k], dt, params)) settled = false
   return settled
-}
-
-// ---- Tweens (the card coming forward) -------------------------------------------------------
-
-export interface Tween {
-  from: number
-  to: number
-  elapsed: number
-  /** seconds; 0 jumps straight to `to` */
-  duration: number
-}
-
-export function tweenAt(value: number): Tween {
-  return { from: value, to: value, elapsed: 0, duration: 0 }
-}
-
-/** A tween from wherever `current` is now to `to`, so turning back half way never jumps. */
-export function tweenTo(current: number, to: number, duration: number): Tween {
-  return { from: current, to, elapsed: 0, duration }
-}
-
-export function tweenDone(tw: Tween): boolean {
-  return tw.elapsed >= tw.duration
-}
-
-/** Advances the tween by dt and returns its eased value. */
-export function tweenStep(tw: Tween, dt: number, ease: (p: number) => number): number {
-  tw.elapsed = Math.min(tw.duration, tw.elapsed + Math.max(0, dt))
-  return tweenValue(tw, ease)
-}
-
-export function tweenValue(tw: Tween, ease: (p: number) => number): number {
-  if (tw.duration <= 0 || tw.elapsed >= tw.duration) return tw.to
-  return tw.from + (tw.to - tw.from) * ease(tw.elapsed / tw.duration)
 }
 
 /** The load reveal's progress: cubic in and out. */
 export function easeInOutCubic(p: number): number {
-  const t = Math.min(1, Math.max(0, p))
+  const t = clamp01(p)
   return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 }
 
-// ---- Covers on the ring ---------------------------------------------------------------------
+// ---- Covers, units and the cards' places ------------------------------------------------------
 
-/** The lessons (indices into `lessons`) a set shows. An unknown unit shows every lesson. */
+/** The lessons (indices into `lessons`) a set brings out. An unknown unit brings out every lesson. */
 export function lessonIndicesForSet(lessons: readonly { unitId: string; unitSlug: string }[], set: StageSet): number[] {
   if (typeof set === 'object') {
     const mine = lessons.flatMap((l, i) => (l.unitId === set.unit || l.unitSlug === set.unit ? [i] : []))
@@ -328,10 +677,49 @@ export function lessonIndicesForSet(lessons: readonly { unitId: string; unitSlug
   return lessons.map((_, i) => i)
 }
 
-/** Each card's lesson: the lessons in order, in bands of neighbouring cards (imdday's image bands). */
-export function assignBands(cardCount: number, lessonIndices: readonly number[]): number[] {
-  if (lessonIndices.length === 0) return Array.from({ length: cardCount }, () => 0)
-  return Array.from({ length: cardCount }, (_, i) => lessonIndices[Math.floor((i * lessonIndices.length) / cardCount)])
+export interface CardSlots {
+  /** each card's place along the layout, in card spacings (UNIT_GAP between units) */
+  pos: number[]
+  /** the ring's length in card spacings: every card, and a unit gap after each unit (the last one too, as the ring closes) */
+  ringLength: number
+  /** each unit's first and last card, and its middle place */
+  groups: { first: number; last: number; mid: number }[]
+}
+
+/** The cards' places for cards in unit order (`unitOf`: each card's unit, neighbours of a unit together). */
+export function cardSlots(unitOf: readonly string[], gap = UNIT_GAP): CardSlots {
+  const pos: number[] = []
+  const groups: CardSlots['groups'] = []
+  let at = 0
+  unitOf.forEach((unit, i) => {
+    if (i > 0) at += unit === unitOf[i - 1] ? 1 : gap
+    pos.push(at)
+    const last = groups[groups.length - 1]
+    if (last && unitOf[last.last] === unit) last.last = i
+    else groups.push({ first: i, last: i, mid: 0 })
+  })
+  for (const g of groups) g.mid = (pos[g.first] + pos[g.last]) / 2
+  const ringLength = unitOf.length === 0 ? 1 : at + gap
+  return { pos, ringLength, groups }
+}
+
+/**
+ * How far a card is pushed along the layout, in card spacings, to make room for a card that has
+ * grown by `amount` (0..1 of its full room) at `d` spacings from it: away from it, most at `sigma`
+ * spacings, fading further out. Neighbours never pass each other while amount < 1.3 sigma.
+ */
+export function spread(d: number, amount: number, sigma: number): number {
+  const u = d / sigma
+  return amount * u * Math.exp(0.5 - 0.5 * u * u)
+}
+
+/**
+ * The same in the units array, which has ends: the nearest cards move most and every card past
+ * them by `amount`, so the gaps between units stay as wide around an open card. Order is kept for
+ * any amount.
+ */
+export function slide(d: number, amount: number, sigma: number): number {
+  return amount * Math.tanh(d / sigma)
 }
 
 // ---- The ring's layout -----------------------------------------------------------------------
@@ -359,44 +747,646 @@ export function ringRotation(shape: RingShape, motion: RingMotion, out: Quat = [
   return out
 }
 
+/** Fraction of the ring over which the rest of a reduced twist's full turn happens. */
+export const TWIST_WINDOW = 0.12
+
 /**
- * Card i of n on the ring:
- * - its angle around the ring a = 2 pi i / n + ringPhase, at radius RING.radius;
- * - it stands in the plane through the ring's axis (its width along the radius, its height along
- *   the axis, its face along the ring), which is a turn of a about the vertical;
- * - within that plane it is twisted by pi (2e - 1), e = frac(i / n + twistPhase), so the twist runs
- *   from -180 to +180 degrees once around the ring and travels as twistPhase grows;
- * - it leans by `tilt` about its own radius;
- * - then the whole ring is scaled, turned (ringRotation) and moved to (x, y).
+ * A card's twist in its own plane at `f` (0..1) around the ring, for twist amount `k` (0..1).
+ * k = 1: the plain sawtooth, -180 to +180 degrees once around the ring. Below 1, most of the ring
+ * stays within +-180k degrees and the rest of the full turn happens inside a window around f = 0,
+ * so as the twist travels a card turns quickly through that window but never jumps (a twist of a
+ * whole turn around a ring cannot be undone without a jump; this keeps it inside the window).
  */
-export function ringCardPose(i: number, n: number, shape: RingShape, motion: RingMotion, out: Pose = newPose()): Pose {
-  const e = i / n
-  const a = 2 * Math.PI * e + motion.ringPhase
-  const twistE = e + motion.twistPhase
-  const twist = Math.PI * (2 * (twistE - Math.floor(twistE)) - 1)
+export function twistAngle(f: number, k: number): number {
+  const fr = f - Math.floor(f)
+  const kk = clamp01(k)
+  const w = TWIST_WINDOW * (1 - kk)
+  if (w <= 1e-9) return Math.PI * (2 * fr - 1)
+  const half = w / 2
+  if (fr >= half && fr <= 1 - half) return kk * Math.PI * (2 * ((fr - half) / (1 - w)) - 1)
+  // inside the window: from +k pi on round to (2 - k) pi, which is -k pi
+  const h = (fr + half - Math.floor(fr + half)) / w
+  return kk * Math.PI + 2 * Math.PI * (1 - kk) * h
+}
 
-  // local orientation: turn about the vertical by a, lean about the radius, twist about the face normal
-  quatAxisAngle(0, 1, 0, a, out.q)
-  quatMul(out.q, quatAxisAngle(1, 0, 0, shape.tilt, _qa), out.q)
-  quatMul(out.q, quatAxisAngle(0, 0, 1, twist, _qb), out.q)
+/** A card's size on the ring (times RING.cardW) between the rolodex and the carousel. */
+export function ringCardScale(face: number): number {
+  return mix(RING_CARD.rolodex, RING_CARD.carousel, clamp01(face))
+}
 
-  // ring-local centre
-  _v[0] = RING.radius * Math.cos(a) * shape.scale
-  _v[1] = 0
-  _v[2] = -RING.radius * Math.sin(a) * shape.scale
+const _dl: Vec3 = [0, 0, 0]
+const _qf: Quat = [0, 0, 0, 1]
+const _pf: Vec3 = [0, 0, 0]
 
-  const g = ringRotation(shape, motion, _qg)
-  quatRotate(g, _v, out.p)
-  out.p[0] += shape.x
-  out.p[1] += shape.y
-  quatMul(g, out.q, out.q)
-  out.s = shape.scale
+/**
+ * The browse section's cards: every card faces the viewer, upright, fanned out a little from the
+ * ring's middle (`fan`: how far a card at the ring's edge turns outwards, as a share of its way to
+ * the camera), so all of them read as covers from anywhere on the ring and none is ever edge on;
+ * `card`: their size (times RING.cardW and the ring's scale), `phoneCard` on a phone held upright
+ * (fitShape), where the ring runs past the screen's edges and its cards must be big enough to tap.
+ */
+export const BROWSE_FACE = { fan: 0.4, card: 0.5, phoneCard: 0.66 } as const
+
+/**
+ * The orientation of a card at `p` facing the viewer (browse section): its face turned to the
+ * camera, fanned outwards by BROWSE_FACE.fan from the ring's centre (x, y) by its offset from it (in
+ * ring radii), its top up the screen. It depends on the card's place only, so it is continuous all
+ * the way round the ring and as the ring turns.
+ */
+export function browseFacing(p: Vec3, shape: RingShape, out: Quat = [0, 0, 0, 1]): Quat {
+  const r = Math.max(1e-6, shape.scale * RING.radius)
+  const dx = -p[0]
+  const dy = -p[1]
+  const dz = CAMERA.z - p[2]
+  const len = Math.hypot(dx, dy, dz) || 1
+  let zx = dx / len + (BROWSE_FACE.fan * (p[0] - shape.x)) / r
+  let zy = dy / len + (BROWSE_FACE.fan * (p[1] - shape.y)) / r
+  let zz = dz / len + (BROWSE_FACE.fan * p[2]) / r
+  const zl = Math.hypot(zx, zy, zz) || 1
+  zx /= zl
+  zy /= zl
+  zz /= zl
+  // x = up x z (up the screen), y = z x x
+  let xx = zz
+  let xz = -zx
+  const xl = Math.hypot(xx, xz) || 1
+  xx /= xl
+  xz /= xl
+  const yx = zy * xz
+  const yy = zz * xx - zx * xz
+  const yz = -zy * xx
+  // the rotation whose columns are x, y, z, as a quaternion
+  const m00 = xx
+  const m11 = yy
+  const m22 = zz
+  const tr = m00 + m11 + m22
+  if (tr > 0) {
+    const s = Math.sqrt(tr + 1) * 2
+    out[3] = 0.25 * s
+    out[0] = (yz - zy) / s
+    out[1] = (zx - xz) / s
+    out[2] = (0 - yx) / s
+  } else if (m00 > m11 && m00 > m22) {
+    const s = Math.sqrt(1 + m00 - m11 - m22) * 2
+    out[3] = (yz - zy) / s
+    out[0] = 0.25 * s
+    out[1] = yx / s
+    out[2] = (zx + xz) / s
+  } else if (m11 > m22) {
+    const s = Math.sqrt(1 + m11 - m00 - m22) * 2
+    out[3] = (zx - xz) / s
+    out[0] = yx / s
+    out[1] = 0.25 * s
+    out[2] = (zy + yz) / s
+  } else {
+    const s = Math.sqrt(1 + m22 - m00 - m11) * 2
+    out[3] = -yx / s
+    out[0] = (zx + xz) / s
+    out[1] = (zy + yz) / s
+    out[2] = 0.25 * s
+  }
   return out
 }
 
-/** The way a card's face points (its local +z). */
-export function poseNormal(pose: Pose, out: Vec3 = [0, 0, 0]): Vec3 {
-  return quatRotate(pose.q, [0, 0, 1], out)
+/**
+ * How far a card has turned to face the viewer at the sprung `facing` (0..1). The scroll blends a
+ * setting in with a smoothstep; this undoes it, so between the browse section and its neighbours
+ * a card turns at the same rate all through the scroll, never faster than its whole turn spread
+ * evenly over the transition (TRANSITION).
+ */
+export function facingTurn(facing: number): number {
+  const f = clamp01(facing)
+  if (f <= 0 || f >= 1) return f
+  return 0.5 - Math.sin(Math.asin(1 - 2 * f) / 3)
+}
+
+/**
+ * The card at place `u` (card spacings) on a ring `length` spacings round:
+ * - its angle around the ring a = 2 pi u / length + ringPhase, at radius RING.radius;
+ * - it stands in the plane through the ring's axis (rolodex; its width along the radius, its face
+ *   along the ring), turned a further quarter turn to face outwards as `face` goes to 1 (carousel);
+ * - within its plane it is twisted by twistAngle(u / length + twistPhase, twist);
+ * - it leans by `tilt` about its own width;
+ * - then the whole ring is scaled, turned (ringRotation) and moved to (x, y);
+ * - with `facing` (the browse section), it turns from there to face the viewer (browseFacing) by
+ *   facingTurn of the facing settings' share of the ring's (the array's setting has a ring that is
+ *   never seen: from the array the cards morph straight to facing the viewer), on one great arc,
+ *   and takes the browse section's size. `rest` and `faced`:
+ *   the settings it turns from and towards (facingEnds: the other settings of the blend, and the
+ *   browse section's own), so the arc stays put while the browse section blends in or out; without
+ *   them, the blended setting.
+ *   `prev`: the card's orientation last frame, so the turn keeps to one way round when the ring
+ *   turns half way through (slerpContinuous); without it, the short way.
+ */
+export function ringCardPose(
+  u: number,
+  length: number,
+  shape: RingShape,
+  motion: RingMotion,
+  out: Pose = newPose(),
+  prev: ArrayLike<number> | null = null,
+  rest: RingShape | null = null,
+  faced: RingShape | null = null,
+): Pose {
+  const e = u / length
+  const a = 2 * Math.PI * e + motion.ringPhase
+
+  _v[0] = RING.radius * Math.cos(a) * shape.scale
+  _v[1] = 0
+  _v[2] = -RING.radius * Math.sin(a) * shape.scale
+  quatRotate(ringRotation(shape, motion, _qg), _v, out.p)
+  out.p[0] += shape.x
+  out.p[1] += shape.y
+
+  // the card's own turn on the ring: from the setting the cards turn from where they face the viewer
+  const r = shape.facing > 0 && rest ? rest : shape
+  const f = faced ?? shape
+  const g = ringRotation(r, motion, _qg)
+  quatAxisAngle(0, 1, 0, a + (r.face * Math.PI) / 2, out.q)
+  quatMul(out.q, quatAxisAngle(1, 0, 0, r.tilt, _qa), out.q)
+  quatMul(out.q, quatAxisAngle(0, 0, 1, twistAngle(e + motion.twistPhase, r.twist), _qb), out.q)
+  quatMul(g, out.q, out.q)
+  out.s = shape.scale * ringCardScale(shape.face)
+  // the share of the ring's settings (not the array's, whose ring is never seen) that face the viewer
+  const facing = shape.facing <= 0 ? 0 : shape.layout >= 1 - 1e-4 ? 1 : clamp01(shape.facing / (1 - shape.layout))
+  if (facing > 0) {
+    // facing the viewer from its place on the browse section's own ring
+    if (f === shape) browseFacing(out.p, shape, _qf)
+    else {
+      _v[0] = RING.radius * Math.cos(a) * f.scale
+      _v[1] = 0
+      _v[2] = -RING.radius * Math.sin(a) * f.scale
+      quatRotate(ringRotation(f, motion, _qa), _v, _pf)
+      _pf[0] += f.x
+      _pf[1] += f.y
+      browseFacing(_pf, f, _qf)
+    }
+    slerpContinuous(out.q, _qf, facingTurn(facing), prev, out.q)
+    out.s = mix(out.s, shape.scale * shape.cardSize, facing)
+  }
+  return out
+}
+
+/** How squarely the camera sees a card: |cos| of the angle between its face's normal and the way to the camera (1 face on, 0 edge on). */
+export function faceOn(pose: Pose): number {
+  quatRotate(pose.q, [0, 0, 1], _dl)
+  const dx = -pose.p[0]
+  const dy = -pose.p[1]
+  const dz = CAMERA.z - pose.p[2]
+  const len = Math.hypot(dx, dy, dz) || 1
+  return Math.abs(_dl[0] * dx + _dl[1] * dy + _dl[2] * dz) / len
+}
+
+/** Side gutter the browse ring keeps from the screen's edges where it fits (px). */
+export const RING_GUTTER = 16
+
+/** On a phone the browse ring's cards are at least this wide, the furthest one included (px): big enough to tap. */
+export const BROWSE_MIN_CARD_PX = 66
+
+/** A card's size on the ring (times RING.cardW and the scale), facing the viewer in the browse section. */
+function ringCardSize(shape: RingShape): number {
+  return mix(ringCardScale(shape.face), shape.cardSize, shape.facing)
+}
+
+/**
+ * The largest ring scale whose cards all fit across the screen at the ring's depth, inside
+ * RING_GUTTER.
+ */
+export function ringFitScale(vp: Viewport, shape: RingShape): number {
+  const halfW = (CAMERA.z * tanHalfFov() * vp.width) / Math.max(1, vp.height)
+  const usable = halfW * Math.max(0, 1 - (2 * RING_GUTTER) / Math.max(1, vp.width))
+  return (0.97 * usable) / (RING.radius + (RING.cardW * ringCardSize(shape)) / 2)
+}
+
+/**
+ * The smallest ring scale whose furthest card (at the back of the ring, seen from `pitch`) is
+ * BROWSE_MIN_CARD_PX wide on this screen.
+ */
+export function browseMinScale(vp: Viewport, shape: RingShape): number {
+  const pxPerUnit = vp.height / (2 * tanHalfFov())
+  const cardPx = RING.cardW * ringCardSize(shape) * pxPerUnit
+  const back = Math.abs(Math.cos(shape.pitch)) * RING.radius
+  const room = cardPx - BROWSE_MIN_CARD_PX * back
+  return room > 0 ? (CAMERA.z * BROWSE_MIN_CARD_PX) / room : Infinity
+}
+
+/**
+ * The setting fitted to the screen (in place): smaller on a narrow screen (viewportFit). The
+ * browse section's ring (blended in with `browse`) is seen more from above on a screen held
+ * upright, so it is rounder and taller, and sits a little lower; it fits across the screen
+ * inside its gutters where its cards can still be tapped, and on a phone it is drawn bigger than
+ * the screen instead, so that every card is at least BROWSE_MIN_CARD_PX wide (the ring runs past
+ * the screen's edges as it turns; the page never scrolls sideways, the canvas is fixed).
+ */
+export function fitShape(shape: RingShape, vp: Viewport): RingShape {
+  const fit = viewportFit(vp)
+  shape.scale *= fit
+  shape.x *= fit
+  // the browse section's cards are bigger on a phone held upright (viewportFit 0.5)
+  shape.cardSize = mix(BROWSE_FACE.phoneCard, BROWSE_FACE.card, clamp01((fit - 0.5) * 2))
+  if (shape.browse > 0) {
+    shape.pitch += shape.browse * (1 - fit) * BROWSE_UPRIGHT_PITCH
+    // and a little lower, so the label above its furthest group stays clear of the header
+    shape.y -= shape.browse * (1 - fit) * BROWSE_UPRIGHT_DROP
+    const size = Math.max(Math.min(shape.scale, ringFitScale(vp, shape)), browseMinScale(vp, shape))
+    shape.scale = mix(shape.scale, size, shape.browse)
+  }
+  return shape
+}
+
+/** Extra pitch (radians) for the browse ring on a screen held upright, at the smallest viewportFit (0.5). */
+export const BROWSE_UPRIGHT_PITCH = 1.2
+
+/** How much lower (scene units, times 1 - viewportFit) the browse ring sits on a screen held upright. */
+export const BROWSE_UPRIGHT_DROP = 0.25
+
+/** The ring's axis on screen (its "up"), for labels above the cards. */
+export function ringUp(shape: RingShape, motion: RingMotion, out: Vec3 = [0, 0, 0]): Vec3 {
+  return quatRotate(ringRotation(shape, motion, _qg), [0, 1, 0], out)
+}
+
+// ---- The units section's array ----------------------------------------------------------------
+
+export interface ArrayFrame {
+  /** where the card in the middle of the array sits */
+  x: number
+  y: number
+  z: number
+  /** one card spacing along the array, downwards */
+  step: Vec3
+  /** each card's orientation: turned about the vertical, leaned back, rolled; `fan` more yaw per spacing */
+  yaw: number
+  pitch: number
+  roll: number
+  fan: number
+  /** card scale */
+  s: number
+  /** a narrow screen: the array is a dimmed band behind the text */
+  narrow: boolean
+}
+
+/** Below this width the units text fills the screen and the array is a band behind it. */
+export const ARRAY_NARROW_PX = 768
+
+/**
+ * Where the units section's text column ends, px from the screen's left (units.css
+ * `.tg-units-column`: it starts at the page padding and ends at 60vw from 768 px, at 52vw less 1rem
+ * from 1024 px; stageMath.test.ts reads units.css to keep the two in step).
+ */
+export function unitsTextRight(width: number): number {
+  return width >= 1024 ? 0.52 * width - 16 : 0.6 * width
+}
+
+/** Space kept between the units text and any card of the array, the open one at its full size included (px). */
+export const ARRAY_TEXT_GAP = 28
+
+const _fitPose = newPose()
+const _fitGrown = newPose()
+const _fitQuad = new Float64Array(8)
+const _fitBox: Rect = { left: 0, top: 0, width: 0, height: 0 }
+
+/**
+ * The array's cards on screen around its middle: the leftmost edge of any card in view, and the
+ * open card's (fully grown, at the middle) left and right edges.
+ */
+function arrayExtent(frame: ArrayFrame, vp: Viewport): { minLeft: number; openLeft: number; openRight: number } {
+  let minLeft = Infinity
+  let openLeft = Infinity
+  let openRight = -Infinity
+  for (let d = -8; d <= 8; d += 0.5) {
+    arrayCardPose(d, frame, _fitPose)
+    for (const grown of d === 0 ? [false, true] : [false]) {
+      const pose = grown ? expandPose(_fitPose, 1, ARRAY_EXPAND, _fitGrown) : _fitPose
+      if (!cardQuad(pose, vp, _fitQuad)) continue
+      const box = quadBounds(_fitQuad, _fitBox)
+      if (box.top + box.height < 0 || box.top > vp.height) continue
+      minLeft = Math.min(minLeft, box.left)
+      if (grown) {
+        openLeft = box.left
+        openRight = box.left + box.width
+      }
+    }
+  }
+  return { minLeft, openLeft, openRight }
+}
+
+/**
+ * The array for this viewport (imdday's "Getting there": a long tilted column of covers fanned down
+ * the right half, in perspective). From 768 px: in the space right of the units text column
+ * (unitsTextRight), its covers turned towards the text, each lower one nearer and a little further
+ * right; drawn smaller and moved right as needed so that every card in view, and the open card
+ * grown to the full (ARRAY_EXPAND), stays ARRAY_TEXT_GAP clear of the text and the open card stays
+ * on screen. Narrower: a column down the middle, behind the text.
+ */
+export function arrayFrame(vp: Viewport): ArrayFrame {
+  const halfH = CAMERA.z * tanHalfFov()
+  const halfW = (halfH * vp.width) / Math.max(1, vp.height)
+  if (vp.width < ARRAY_NARROW_PX) {
+    const s = (halfW * 1.15) / RING.cardW
+    const h = RING.cardH * s
+    return { x: 0, y: 0, z: -0.4, step: [0.04 * h, -1.02 * h, 0.06 * h], yaw: -0.42, pitch: 0.1, roll: -0.05, fan: 0.03, s, narrow: true }
+  }
+  const s = (halfW * 0.38) / RING.cardW
+  const h = RING.cardH * s
+  const frame: ArrayFrame = { x: halfW * 0.5, y: 0, z: 0, step: [0.12 * h, -0.56 * h, 0.3 * h], yaw: -0.9, pitch: 0.32, roll: -0.14, fan: 0.05, s, narrow: false }
+  const left = unitsTextRight(vp.width) + ARRAY_TEXT_GAP
+  const right = vp.width - Math.max(16, vp.width * 0.03)
+  const worldPerPx = (2 * halfW) / vp.width
+  for (let pass = 0; pass < 12; pass++) {
+    const { minLeft, openLeft, openRight } = arrayExtent(frame, vp)
+    const lo = Math.min(minLeft, openLeft)
+    const span = openRight - lo
+    if (span > right - left) {
+      // too wide for the room: smaller cards, closer together
+      const k = ((right - left) / span) * 0.98
+      frame.s *= k
+      for (let i = 0; i < 3; i++) frame.step[i] *= k
+      continue
+    }
+    const dx = lo < left ? left - lo : openRight > right ? right - openRight : 0
+    if (Math.abs(dx) < 0.5) break
+    frame.x += dx * worldPerPx
+  }
+  return frame
+}
+
+/** The card `d` spacings below the middle of the array (negative: above it). */
+export function arrayCardPose(d: number, frame: ArrayFrame, out: Pose = newPose()): Pose {
+  out.p[0] = frame.x + d * frame.step[0]
+  out.p[1] = frame.y + d * frame.step[1]
+  out.p[2] = frame.z + d * frame.step[2]
+  quatAxisAngle(0, 1, 0, frame.yaw + d * frame.fan, out.q)
+  quatMul(out.q, quatAxisAngle(1, 0, 0, frame.pitch, _qa), out.q)
+  quatMul(out.q, quatAxisAngle(0, 0, 1, frame.roll, _qa), out.q)
+  out.s = frame.s
+  return out
+}
+
+/**
+ * Card i's share of the ring-to-array morph at overall progress t: the cards leave in course order,
+ * a little after one another (stagger: the delay of the last card, as a share of the morph).
+ */
+export function staggeredMorph(t: number, i: number, n: number, stagger = 0.35): number {
+  const rank = n > 1 ? i / (n - 1) : 0
+  return smoothstep(t * (1 + stagger) - stagger * rank)
+}
+
+// ---- A card growing in place -------------------------------------------------------------------
+
+export interface ExpandOptions {
+  /** scale at full (2 is twice the size) */
+  grow: number
+  /** how far it comes towards the camera at full, as a share of its distance (it stays where it is on screen) */
+  pull: number
+  /** how far it turns towards facing the screen upright at full (0..1) */
+  turn: number
+}
+
+/** The ring's hovered card, the array's active card, and a card focused from a list on the ring. */
+export const RING_EXPAND: ExpandOptions = { grow: 1.6, pull: 0.12, turn: 0.72 }
+export const ROLODEX_EXPAND: ExpandOptions = { grow: 1.45, pull: 0.1, turn: 0.5 }
+export const ARRAY_EXPAND: ExpandOptions = { grow: 1.55, pull: 0.12, turn: 0.55 }
+export const NARROW_EXPAND: ExpandOptions = { grow: 1.22, pull: 0.06, turn: 0.35 }
+
+/** How much a card's on-screen size grows at full (its scale and its pull towards the camera). */
+export function expandedFactor(o: ExpandOptions): number {
+  return o.grow / (1 - o.pull)
+}
+
+const Q_FRONT: Quat = [0, 0, 0, 1]
+const Q_BACK: Quat = [0, 1, 0, 0]
+const _n: Vec3 = [0, 0, 0]
+
+/**
+ * `pose` grown by `x` (0..1) of `o`, in place on screen and still in perspective: scaled, pulled
+ * along its line of sight towards the camera, and turned part way towards facing the screen upright
+ * (whichever of its faces is towards the camera stays so). `out` may be `pose`.
+ */
+export function expandPose(pose: Pose, x: number, o: ExpandOptions, out: Pose = newPose()): Pose {
+  if (out !== pose) copyPose(pose, out)
+  if (!(x > 0)) return out
+  const pull = o.pull * x
+  out.p[0] = pose.p[0] * (1 - pull)
+  out.p[1] = pose.p[1] * (1 - pull)
+  out.p[2] = pose.p[2] + (CAMERA.z - pose.p[2]) * pull
+  poseNormal(pose, _n)
+  const towards = _n[0] * -pose.p[0] + _n[1] * -pose.p[1] + _n[2] * (CAMERA.z - pose.p[2])
+  quatSlerp(pose.q, towards >= 0 ? Q_FRONT : Q_BACK, o.turn * x, out.q)
+  out.s = pose.s * (1 + (o.grow - 1) * x)
+  return out
+}
+
+// ---- Every card's pose, frame after frame ----------------------------------------------------
+
+/** Neighbours making room for an open card, in card spacings: on a ring, in the array, in the phone's band. */
+export const PUSH = { ring: { amount: 0.8, sigma: 1.3 }, array: { amount: 1.3, sigma: 1 }, band: { amount: 0.35, sigma: 1 } } as const
+
+/** A card outside the unit a page brings out is drawn this much smaller. */
+export const RECEDE_SCALE = 0.74
+
+/**
+ * How fast an open card turns over to show the viewer its other face (radians a second), when the
+ * face nearer the viewer changes while it is open (the ring turning it, a section blending in):
+ * a quick turn of about half a second (0.1 radians a frame at 60 fps), never a flip from one frame
+ * to the next.
+ */
+export const TURN_OVER_RATE = 6
+
+/** How a card grows at morph `t` (0 ring .. 1 array), between the ring's (rolodex or carousel) and the array's. */
+export function expandOptionsAt(t: number, face: number, narrow: boolean, out: ExpandOptions = { grow: 1, pull: 0, turn: 0 }): ExpandOptions {
+  const arr = narrow ? NARROW_EXPAND : ARRAY_EXPAND
+  const rf = face >= 0.5 ? smoothstep((face - 0.5) * 2) : 0
+  const rg = mix(ROLODEX_EXPAND.grow, RING_EXPAND.grow, rf)
+  const rp = mix(ROLODEX_EXPAND.pull, RING_EXPAND.pull, rf)
+  const rt = mix(ROLODEX_EXPAND.turn, RING_EXPAND.turn, rf)
+  out.grow = mix(rg, arr.grow, t)
+  out.pull = mix(rp, arr.pull, t)
+  out.turn = mix(rt, arr.turn, t)
+  return out
+}
+
+/** What the cards' poses are worked out from, each frame. */
+export interface PoseInput {
+  shape: RingShape
+  motion: RingMotion
+  frame: ArrayFrame
+  /** how open each card is (0..1) */
+  open: ArrayLike<number>
+  /** how much each card belongs to what the page brings out (below 1 it recedes) */
+  emph: ArrayLike<number>
+  /** the array's slide: the place (card spacings) at its middle */
+  shift: number
+  /** the settings the cards turn from and towards as they face the viewer (facingEnds; null or left out: `shape`) */
+  rest?: RingShape | null
+  faced?: RingShape | null
+  /**
+   * a card opened in the browse section, kept inside `zone` (px on screen) however much it has
+   * grown: drawn smaller and moved in as needed (keepInside), so every card opens, the ones at the
+   * screen's edges too
+   */
+  keep?: { card: number; vp: Viewport; zone: Rect } | null
+}
+
+const _ringP = newPose()
+const _arrP = newPose()
+const _turnQ: Quat = [0, 0, 0, 1]
+const _expandO: ExpandOptions = { grow: 1, pull: 0, turn: 0 }
+const _keepQuad = new Float64Array(8)
+const _keepBox: Rect = { left: 0, top: 0, width: 0, height: 0 }
+
+/**
+ * `pose` (an open card) drawn smaller and moved across the screen at its depth, in place, so that
+ * its box on screen stays inside `zone`: first shrunk until it fits (never below its resting size
+ * `rest`), then moved in by what still sticks out. Both change continuously with the pose, so a
+ * card that grows past the zone's edge stops there instead of jumping.
+ */
+export function keepInside(pose: Pose, rest: number, vp: Viewport, zone: Rect): Pose {
+  if (!cardQuad(pose, vp, _keepQuad)) return pose
+  let box = quadBounds(_keepQuad, _keepBox)
+  const fit = Math.min(1, zone.width / Math.max(1, box.width), zone.height / Math.max(1, box.height))
+  if (fit < 1) {
+    pose.s = Math.max(Math.min(rest, pose.s), pose.s * fit)
+    if (!cardQuad(pose, vp, _keepQuad)) return pose
+    box = quadBounds(_keepQuad, _keepBox)
+  }
+  const right = zone.left + zone.width
+  const bottom = zone.top + zone.height
+  let dx = 0
+  if (box.left < zone.left) dx = Math.min(zone.left - box.left, right - box.left - box.width)
+  else if (box.left + box.width > right) dx = Math.max(right - box.left - box.width, zone.left - box.left)
+  let dy = 0
+  if (box.top < zone.top) dy = Math.min(zone.top - box.top, bottom - box.top - box.height)
+  else if (box.top + box.height > bottom) dy = Math.max(bottom - box.top - box.height, zone.top - box.top)
+  if (dx === 0 && dy === 0) return pose
+  // px to scene units at the card's depth
+  const perPx = (2 * (CAMERA.z - pose.p[2]) * tanHalfFov()) / vp.height
+  pose.p[0] += dx * perPx
+  pose.p[1] -= dy * perPx
+  return pose
+}
+
+/**
+ * Every card's pose, one frame after another (the engine draws them; stageMath.test.ts steps it
+ * through every transition): its place on the ring (facing the viewer in the browse section) and in
+ * the array, with its neighbours making room for an open card, blended by the layout card by card
+ * (staggeredMorph), then grown in place by how open it is (expandPose). Orientations never jump
+ * between frames: the turn to face the viewer and the ring-to-array blend each keep to one way round
+ * (slerpContinuous), and an open card turns over smoothly when the face nearer the viewer changes
+ * (TURN_OVER_RATE). No allocation per frame.
+ */
+export class CardPoser {
+  readonly n: number
+  /** each card's pose this frame */
+  readonly poses: Pose[]
+  /** each card's pose before it opens (its place, a receding card's smaller size included) */
+  readonly bases: Pose[]
+  /** each card's share of the ring-to-array morph */
+  readonly morph: Float64Array
+  /** each card's opacity: 1, every card shows (no card on the ring is ever faded out) */
+  readonly alpha: Float64Array
+  private readonly ringU: Float64Array
+  private readonly arrayD: Float64Array
+  private readonly prevRing: Quat[]
+  private readonly prevBase: Quat[]
+  private readonly prevOpen: Quat[]
+  private readonly seen: Uint8Array
+  private readonly seenRing: Uint8Array
+
+  readonly slots: CardSlots
+
+  constructor(slots: CardSlots) {
+    this.slots = slots
+    const n = slots.pos.length
+    this.n = n
+    this.poses = Array.from({ length: n }, newPose)
+    this.bases = Array.from({ length: n }, newPose)
+    this.morph = new Float64Array(n)
+    this.alpha = new Float64Array(n).fill(1)
+    this.ringU = new Float64Array(n)
+    this.arrayD = new Float64Array(n)
+    this.prevRing = Array.from({ length: n }, (): Quat => [0, 0, 0, 1])
+    this.prevBase = Array.from({ length: n }, (): Quat => [0, 0, 0, 1])
+    this.prevOpen = Array.from({ length: n }, (): Quat => [0, 0, 0, 1])
+    this.seen = new Uint8Array(n)
+    this.seenRing = new Uint8Array(n)
+  }
+
+  /** Forget the last frame (after a jump: the page changed, reduced motion snapped): the next frame takes the short way. */
+  reset(): void {
+    this.seen.fill(0)
+    this.seenRing.fill(0)
+  }
+
+  /** How far the card at place u is pushed along the ring (or the array) by the open cards other than `skip`. */
+  pushAt(u: number, skip: number, ring: boolean, open: ArrayLike<number>, narrow: boolean): number {
+    const { pos, ringLength } = this.slots
+    const arrayPush = narrow ? PUSH.band : PUSH.array
+    let d = 0
+    for (let j = 0; j < this.n; j++) {
+      const o = open[j]
+      if (j === skip || !(o >= 0.001)) continue
+      if (ring) d += spread(wrapCentred(u - pos[j], ringLength), PUSH.ring.amount * o, PUSH.ring.sigma)
+      else d += slide(u - pos[j], arrayPush.amount * o, arrayPush.sigma)
+    }
+    return d
+  }
+
+  /** The poses for this frame; `dt`: seconds since the last one (Infinity: no turning over, jump straight there). */
+  compute(input: PoseInput, dt: number): void {
+    const { shape, motion, frame, open, emph, shift } = input
+    const keep = input.keep ?? null
+    const { pos, ringLength } = this.slots
+    const n = this.n
+    for (let i = 0; i < n; i++) {
+      this.ringU[i] = pos[i] + this.pushAt(pos[i], i, true, open, frame.narrow)
+      this.arrayD[i] = pos[i] + this.pushAt(pos[i], i, false, open, frame.narrow) - shift
+    }
+    const layout = shape.layout
+    for (let i = 0; i < n; i++) {
+      const t = layout <= 0 ? 0 : layout >= 1 ? 1 : staggeredMorph(layout, i, n)
+      this.morph[i] = t
+      const base = this.bases[i]
+      const seen = this.seen[i] === 1
+      if (t < 1) {
+        ringCardPose(this.ringU[i], ringLength, shape, motion, _ringP, this.seenRing[i] === 1 ? this.prevRing[i] : null, input.rest ?? null, input.faced ?? null)
+        copyQuat(_ringP.q, this.prevRing[i])
+        this.seenRing[i] = 1
+      } else this.seenRing[i] = 0
+      if (t > 0) arrayCardPose(this.arrayD[i], frame, _arrP)
+      if (t <= 0) copyPose(_ringP, base)
+      else if (t >= 1) copyPose(_arrP, base)
+      else {
+        for (let k = 0; k < 3; k++) base.p[k] = _ringP.p[k] + (_arrP.p[k] - _ringP.p[k]) * t
+        base.s = _ringP.s + (_arrP.s - _ringP.s) * t
+        slerpContinuous(_ringP.q, _arrP.q, t, seen ? this.prevBase[i] : null, base.q)
+      }
+      base.s *= mix(RECEDE_SCALE, 1, Math.min(1, emph[i]))
+      copyQuat(base.q, this.prevBase[i])
+
+      const pose = this.poses[i]
+      this.openPose(i, base, open[i], expandOptionsAt(t, shape.face, frame.narrow, _expandO), seen, dt, pose)
+      if (keep && keep.card === i && open[i] > 0) keepInside(pose, base.s, keep.vp, keep.zone)
+      copyQuat(pose.q, this.prevOpen[i])
+      this.seen[i] = 1
+    }
+  }
+
+  /** expandPose, turning continuously: towards the face nearer the viewer, turning over at TURN_OVER_RATE when that changes. */
+  private openPose(i: number, base: Pose, x: number, o: ExpandOptions, seen: boolean, dt: number, out: Pose) {
+    copyPose(base, out)
+    if (!(x > 0)) return
+    const pull = o.pull * x
+    out.p[0] = base.p[0] * (1 - pull)
+    out.p[1] = base.p[1] * (1 - pull)
+    out.p[2] = base.p[2] + (CAMERA.z - base.p[2]) * pull
+    out.s = base.s * (1 + (o.grow - 1) * x)
+    poseNormal(base, _n)
+    const towards = _n[0] * -base.p[0] + _n[1] * -base.p[1] + _n[2] * (CAMERA.z - base.p[2])
+    const prev = seen ? this.prevOpen[i] : null
+    slerpContinuous(base.q, towards >= 0 ? Q_FRONT : Q_BACK, o.turn * x, prev, _turnQ)
+    if (prev) rotateTowards(prev, _turnQ, TURN_OVER_RATE * dt, out.q)
+    else copyQuat(_turnQ, out.q)
+  }
 }
 
 // ---- Screen projection ---------------------------------------------------------------------
@@ -410,39 +1400,124 @@ function tanHalfFov(): number {
   return Math.tan(((CAMERA.fovY / 2) * Math.PI) / 180)
 }
 
+export interface ScreenPoint {
+  x: number
+  y: number
+  depth: number
+}
+
 /** A scene point on screen (CSS px from the top left) and its distance in front of the camera. */
-export function projectPoint(p: Vec3, vp: Viewport): { x: number; y: number; depth: number } {
+export function projectPoint(p: Vec3, vp: Viewport, out: ScreenPoint = { x: 0, y: 0, depth: 0 }): ScreenPoint {
   const depth = CAMERA.z - p[2]
   const halfH = Math.max(depth, 1e-6) * tanHalfFov()
   const halfW = halfH * (vp.width / vp.height)
-  return { x: ((p[0] / halfW + 1) / 2) * vp.width, y: ((1 - p[1] / halfH) / 2) * vp.height, depth }
-}
-
-/** The screen rectangle of a card facing the screen (a plane parallel to the screen projects to a true rectangle). */
-export function facingCardRect(pose: Pose, vp: Viewport): Rect {
-  const c = projectPoint(pose.p, vp)
-  const halfH = c.depth * tanHalfFov()
-  const pxPerUnit = vp.height / (2 * halfH)
-  const width = RING.cardW * pose.s * pxPerUnit
-  const height = RING.cardH * pose.s * pxPerUnit
-  return { left: c.x - width / 2, top: c.y - height / 2, width, height }
-}
-
-/** The pose that shows a card facing the screen exactly on `rect` (16:9), `distance` in front of the camera. */
-export function poseForRect(rect: Rect, vp: Viewport, distance: number, out: Pose = newPose()): Pose {
-  const halfH = distance * tanHalfFov()
-  const halfW = halfH * (vp.width / vp.height)
-  const cx = rect.left + rect.width / 2
-  const cy = rect.top + rect.height / 2
-  out.p[0] = ((cx / vp.width) * 2 - 1) * halfW
-  out.p[1] = -((cy / vp.height) * 2 - 1) * halfH
-  out.p[2] = CAMERA.z - distance
-  out.q[0] = 0
-  out.q[1] = 0
-  out.q[2] = 0
-  out.q[3] = 1
-  out.s = ((rect.width / vp.width) * 2 * halfW) / RING.cardW
+  out.x = ((p[0] / halfW + 1) / 2) * vp.width
+  out.y = ((1 - p[1] / halfH) / 2) * vp.height
+  out.depth = depth
   return out
+}
+
+const _c: Vec3 = [0, 0, 0]
+const _w: Vec3 = [0, 0, 0]
+const CORNERS: readonly [number, number][] = [
+  [-0.5, -0.5],
+  [0.5, -0.5],
+  [0.5, 0.5],
+  [-0.5, 0.5],
+]
+
+/**
+ * The card's face on screen: its four corners (x0, y0, ... x3, y3, CSS px) written into `out`.
+ * False when a corner is behind the camera.
+ */
+export function cardQuad(pose: Pose, vp: Viewport, out: Float64Array | number[], at = 0): boolean {
+  const t = tanHalfFov()
+  for (let k = 0; k < 4; k++) {
+    _c[0] = CORNERS[k][0] * RING.cardW * pose.s
+    _c[1] = CORNERS[k][1] * RING.cardH * pose.s
+    _c[2] = 0
+    quatRotate(pose.q, _c, _w)
+    const x = pose.p[0] + _w[0]
+    const y = pose.p[1] + _w[1]
+    const depth = CAMERA.z - (pose.p[2] + _w[2])
+    if (depth < 0.05) return false
+    const halfH = depth * t
+    const halfW = halfH * (vp.width / vp.height)
+    out[at + 2 * k] = ((x / halfW + 1) / 2) * vp.width
+    out[at + 2 * k + 1] = ((1 - y / halfH) / 2) * vp.height
+  }
+  return true
+}
+
+/** Whether (x, y) is inside the quad at `at` in `q` (any winding); a quad seen edge on contains nothing. */
+export function quadContains(q: ArrayLike<number>, x: number, y: number, at = 0): boolean {
+  let sign = 0
+  for (let k = 0; k < 4; k++) {
+    const ax = q[at + 2 * k]
+    const ay = q[at + 2 * k + 1]
+    const bx = q[at + ((2 * k + 2) % 8)]
+    const by = q[at + ((2 * k + 3) % 8)]
+    const cross = (bx - ax) * (y - ay) - (by - ay) * (x - ax)
+    if (Math.abs(cross) < 1e-9) continue
+    const s = cross > 0 ? 1 : -1
+    if (sign === 0) sign = s
+    else if (s !== sign) return false
+  }
+  return sign !== 0
+}
+
+/**
+ * How far (x, y) is from the quad at `at` in `q`, px: 0 inside it, else the distance to its
+ * nearest edge (a tap this near a card counts as on it).
+ */
+export function quadDistance(q: ArrayLike<number>, x: number, y: number, at = 0): number {
+  if (quadContains(q, x, y, at)) return 0
+  let best = Infinity
+  for (let k = 0; k < 4; k++) {
+    const ax = q[at + 2 * k]
+    const ay = q[at + 2 * k + 1]
+    const bx = q[at + ((2 * k + 2) % 8)]
+    const by = q[at + ((2 * k + 3) % 8)]
+    const ex = bx - ax
+    const ey = by - ay
+    const len2 = ex * ex + ey * ey
+    const t = len2 > 0 ? Math.min(1, Math.max(0, ((x - ax) * ex + (y - ay) * ey) / len2)) : 0
+    best = Math.min(best, Math.hypot(x - ax - ex * t, y - ay - ey * t))
+  }
+  return best
+}
+
+/** The on-screen area (px squared) of the quad at `at` in `q`. */
+export function quadArea(q: ArrayLike<number>, at = 0): number {
+  let a = 0
+  for (let k = 0; k < 4; k++) a += q[at + 2 * k] * q[at + ((2 * k + 3) % 8)] - q[at + ((2 * k + 2) % 8)] * q[at + 2 * k + 1]
+  return Math.abs(a) / 2
+}
+
+/** The bounding box of the quad at `at` in `q`. */
+export function quadBounds(q: ArrayLike<number>, out: Rect = { left: 0, top: 0, width: 0, height: 0 }, at = 0): Rect {
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  for (let k = 0; k < 4; k++) {
+    minX = Math.min(minX, q[at + 2 * k])
+    maxX = Math.max(maxX, q[at + 2 * k])
+    minY = Math.min(minY, q[at + 2 * k + 1])
+    maxY = Math.max(maxY, q[at + 2 * k + 1])
+  }
+  out.left = minX
+  out.top = minY
+  out.width = maxX - minX
+  out.height = maxY - minY
+  return out
+}
+
+/** `r` grown by `factor` about its centre. */
+export function scaleRect(r: Rect, factor: number): Rect {
+  const w = r.width * factor
+  const h = r.height * factor
+  return { left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, width: w, height: h }
 }
 
 export interface Margins {
@@ -467,106 +1542,192 @@ export function defaultBottomChrome(vp: Viewport): BottomChrome {
   return { belowVisible: 0, bar: vp.width < 768 ? 65 : 0 }
 }
 
-/** Space kept between the card in front and the tab bar (or the visible bottom). */
+/** Space kept between what is placed on screen and the tab bar (or the visible bottom). */
 const BOTTOM_GAP = 16
 
-/** Room kept clear around the card in front: the header above, the tab bar and anything hidden below. */
-export function focusMargins(vp: Viewport, chrome: BottomChrome = defaultBottomChrome(vp)): Margins {
+/** Room kept clear on screen: the header above, the tab bar and anything hidden below. */
+export function focusMargins(vp: Viewport, chrome: BottomChrome = defaultBottomChrome(vp), out: Margins = { top: 0, bottom: 0, side: 0 }): Margins {
   const covered = Math.max(0, chrome.belowVisible) + Math.max(0, chrome.bar)
-  return { top: 76, bottom: Math.max(24, covered + BOTTOM_GAP), side: Math.max(16, vp.width * 0.03) }
-}
-
-/** The card in front: about 40 vw wide (wider on phones), 16:9, and never taller than the room between the margins. */
-export function focusCardSize(vp: Viewport, m: Margins = focusMargins(vp)): { width: number; height: number } {
-  let width = Math.max(vp.width * 0.4, Math.min(vp.width * 0.86, 360))
-  width = Math.min(width, vp.width - 2 * m.side)
-  const maxHeight = Math.max(90, (vp.height - m.top - m.bottom) * 0.9)
-  if ((width * 9) / 16 > maxHeight) width = (maxHeight * 16) / 9
-  width = Math.max(width, 160)
-  return { width, height: (width * 9) / 16 }
-}
-
-function clampSpan(start: number, size: number, min: number, max: number): number {
-  if (max - min < size) return min + (max - min - size) / 2
-  return Math.min(Math.max(start, min), max - size)
-}
-
-/** A card of `size` centred on `centre`, moved inside the margins. */
-export function placeRect(centre: { x: number; y: number }, size: { width: number; height: number }, vp: Viewport, m: Margins = focusMargins(vp)): Rect {
-  return {
-    left: clampSpan(centre.x - size.width / 2, size.width, m.side, vp.width - m.side),
-    top: clampSpan(centre.y - size.height / 2, size.height, m.top, vp.height - m.bottom),
-    width: size.width,
-    height: size.height,
-  }
-}
-
-/**
- * Where a card brought forward from outside goes: the side of `anchor` (the lesson link with focus)
- * with the most room for it, so it never covers that link when there is room elsewhere. With no
- * anchor, the middle of the screen.
- */
-export function centreAwayFrom(anchor: Rect | null, size: { width: number; height: number }, vp: Viewport, m: Margins = focusMargins(vp)): { x: number; y: number } {
-  const area = { left: m.side, top: m.top, right: vp.width - m.side, bottom: vp.height - m.bottom }
-  if (!anchor) return { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 }
-  const gap = 16
-  const aRight = anchor.left + anchor.width
-  const aBottom = anchor.top + anchor.height
-  const regions = [
-    { left: area.left, top: area.top, right: anchor.left - gap, bottom: area.bottom },
-    { left: aRight + gap, top: area.top, right: area.right, bottom: area.bottom },
-    { left: area.left, top: area.top, right: area.right, bottom: anchor.top - gap },
-    { left: area.left, top: aBottom + gap, right: area.right, bottom: area.bottom },
-  ]
-  let best = regions[0]
-  let bestFit = -Infinity
-  for (const r of regions) {
-    const fit = Math.min((r.right - r.left) / size.width, (r.bottom - r.top) / size.height)
-    if (fit > bestFit + 1e-9) {
-      best = r
-      bestFit = fit
-    }
-  }
-  const anchorX = anchor.left + anchor.width / 2
-  const anchorY = anchor.top + anchor.height / 2
-  // keep close to the link along the free side: beside it at its height, or above or below it in line
-  const sideways = best === regions[0] || best === regions[1]
-  return {
-    x: sideways ? (best.left + best.right) / 2 : Math.min(Math.max(anchorX, best.left + size.width / 2), best.right - size.width / 2),
-    y: sideways ? Math.min(Math.max(anchorY, best.top + size.height / 2), best.bottom - size.height / 2) : (best.top + best.bottom) / 2,
-  }
-}
-
-/** The narrowest card worth placing in a room beside a list; a narrower room gets no card. */
-export const ROOM_MIN_WIDTH = 260
-
-/**
- * A card brought forward into `room`: the empty space a list leaves beside its items (the units
- * list: between the longest lesson title and the minutes column), so the card covers none of the
- * list's text. As wide as the room allows, up to the usual size and 16:9; centred across the room;
- * level with `anchor` (the focused link) but kept inside the room and the margins. Null when the
- * visible part of the room is too small for a card ROOM_MIN_WIDTH wide.
- */
-export function placeInRoom(room: Rect, anchor: Rect | null, vp: Viewport, m: Margins = focusMargins(vp)): Rect | null {
-  const gap = 16
-  const left = Math.max(room.left, m.side) + gap
-  const right = Math.min(room.left + room.width, vp.width - m.side) - gap
-  const top = Math.max(room.top, m.top)
-  const bottom = Math.min(room.top + room.height, vp.height - m.bottom)
-  const width = Math.min(focusCardSize(vp, m).width, right - left, ((bottom - top) * 16) / 9)
-  if (!(width >= ROOM_MIN_WIDTH)) return null
-  const height = (width * 9) / 16
-  const wantY = anchor ? anchor.top + anchor.height / 2 : (top + bottom) / 2
-  return {
-    left: (left + right - width) / 2,
-    top: Math.min(Math.max(wantY - height / 2, top), bottom - height),
-    width,
-    height,
-  }
+  out.top = 76
+  out.bottom = Math.max(24, covered + BOTTOM_GAP)
+  out.side = Math.max(16, vp.width * 0.03)
+  return out
 }
 
 export function pointInRect(x: number, y: number, r: Rect, pad = 0): boolean {
   return x >= r.left - pad && x <= r.left + r.width + pad && y >= r.top - pad && y <= r.top + r.height + pad
+}
+
+/** Whether `inner` lies inside `outer`, give or take `tolerance` px. */
+export function rectInside(inner: Rect, outer: Rect, tolerance = 0): boolean {
+  return (
+    inner.left >= outer.left - tolerance &&
+    inner.top >= outer.top - tolerance &&
+    inner.left + inner.width <= outer.left + outer.width + tolerance &&
+    inner.top + inner.height <= outer.top + outer.height + tolerance
+  )
+}
+
+// ---- Where a card may open: the browse section only --------------------------------------------
+
+/** How much of the setting must be the browse section's before a card opens (0..1). */
+export const BROWSE_MIN = 0.85
+
+/** How much of the screen between the header and the bottom the browse section must fill. */
+export const BROWSE_MIN_COVER = 0.8
+
+/**
+ * The part of the screen where a card may open: the browse section's visible part, once it fills
+ * BROWSE_MIN_COVER of the screen between the margins; null otherwise (text from the sections around
+ * it would be on screen).
+ */
+export function browseZone(section: Rect | null, vp: Viewport, m: Margins, out: Rect = { left: 0, top: 0, width: 0, height: 0 }): Rect | null {
+  if (!section) return null
+  const top = Math.max(section.top, m.top)
+  const bottom = Math.min(section.top + section.height, vp.height - m.bottom)
+  const usable = vp.height - m.top - m.bottom
+  if (!(usable > 0) || bottom - top < BROWSE_MIN_COVER * usable) return null
+  out.left = 0
+  out.top = top
+  out.width = vp.width
+  out.height = bottom - top
+  return out
+}
+
+/** How much of a card must show inside the browse section for it to open (px, across and down). */
+export const OPEN_MIN_SHOWN = 20
+
+/**
+ * Whether a card may open: only in the browse section (`browse`, its share of the setting, at least
+ * BROWSE_MIN, and a zone from browseZone), and only a card that shows there (`rest`, its box on
+ * screen where it rests, at least OPEN_MIN_SHOWN px of it inside the zone each way). Opening, it
+ * is kept inside the zone however much it grows (keepInside), so it never opens over the text of
+ * another section and a card at the screen's edge opens too, moved in.
+ */
+export function hoverAllowed(browse: number, zone: Rect | null, rest: Rect | null): boolean {
+  if (!(browse >= BROWSE_MIN) || zone === null || rest === null) return false
+  const across = Math.min(rest.left + rest.width, zone.left + zone.width) - Math.max(rest.left, zone.left)
+  const down = Math.min(rest.top + rest.height, zone.top + zone.height) - Math.max(rest.top, zone.top)
+  return across >= OPEN_MIN_SHOWN && down >= OPEN_MIN_SHOWN
+}
+
+// ---- The caption beside the open card -----------------------------------------------------------
+
+/** Space between the card and its caption. */
+export const CAPTION_GAP = 18
+
+/** Where the caption of the open card goes, and which of placeCaption's places that is. */
+export interface CaptionPlace {
+  left: number
+  top: number
+  side: 'right' | 'left' | 'below' | 'above'
+  /** the place's number in placeCaption's order (-1: no place clear of the card) */
+  slot: number
+}
+
+/** The other cards on screen, for the caption to keep off: boxes as left, top, right, bottom (px). */
+export interface CaptionAvoid {
+  boxes: ArrayLike<number>
+  count: number
+  /** the open card's own box (index), not counted */
+  skip: number
+  /** the caption's place last frame (CaptionPlace.slot), kept unless another covers clearly less */
+  prev: number
+}
+
+/** The caption keeps last frame's place unless another covers less of the other cards by this share of its own area. */
+const CAPTION_STAY = 0.03
+
+/** 12 places: right, left (level, top-aligned, bottom-aligned), below, above (centred, left-aligned, right-aligned). */
+const CAPTION_SLOTS = 12
+const CAPTION_SIDES: CaptionPlace['side'][] = ['right', 'left', 'below', 'above']
+
+/** How much the caption covers of the avoided boxes (px squared). */
+function coverage(left: number, top: number, w: number, h: number, avoid: CaptionAvoid | undefined): number {
+  if (!avoid) return 0
+  let sum = 0
+  for (let k = 0; k < avoid.count; k++) {
+    if (k === avoid.skip) continue
+    const ox = Math.min(left + w, avoid.boxes[k * 4 + 2]) - Math.max(left, avoid.boxes[k * 4])
+    const oy = Math.min(top + h, avoid.boxes[k * 4 + 3]) - Math.max(top, avoid.boxes[k * 4 + 1])
+    if (ox > 0 && oy > 0) sum += ox * oy
+  }
+  return sum
+}
+
+/**
+ * Where the caption of the open card goes, inside the margins and never over the card: beside it
+ * (right, else left), else under it, else over it, in that order of preference, each aligned three
+ * ways; with `avoid`, the place covering least of the other cards (the neighbours just pushed apart),
+ * keeping last frame's place unless another covers clearly less, so it does not hop about.
+ */
+export function placeCaption(
+  card: Rect,
+  size: { width: number; height: number },
+  vp: Viewport,
+  m: Margins,
+  out: CaptionPlace = { left: 0, top: 0, side: 'right', slot: -1 },
+  avoid?: CaptionAvoid,
+): CaptionPlace {
+  const minTop = m.top
+  const maxTop = Math.max(minTop, vp.height - m.bottom - size.height)
+  const minLeft = m.side
+  const maxLeft = Math.max(minLeft, vp.width - m.side - size.width)
+  const clampTop = (t: number) => Math.min(Math.max(t, minTop), maxTop)
+  const clampLeft = (l: number) => Math.min(Math.max(l, minLeft), maxLeft)
+  let best = -1
+  let bestScore = Infinity
+  let bestLeft = 0
+  let bestTop = 0
+  let prevScore = Infinity
+  let prevLeft = 0
+  let prevTop = 0
+  for (let slot = 0; slot < CAPTION_SLOTS; slot++) {
+    const side = Math.floor(slot / 3)
+    const align = slot % 3
+    let left: number
+    let top: number
+    if (side < 2) {
+      left = side === 0 ? card.left + card.width + CAPTION_GAP : card.left - CAPTION_GAP - size.width
+      if (left < minLeft - 0.5 || left + size.width > vp.width - m.side + 0.5) continue
+      top = clampTop(align === 0 ? card.top + card.height / 2 - size.height / 2 : align === 1 ? card.top : card.top + card.height - size.height)
+    } else {
+      top = side === 2 ? card.top + card.height + CAPTION_GAP : card.top - CAPTION_GAP - size.height
+      if (top < minTop - 0.5 || top + size.height > vp.height - m.bottom + 0.5) continue
+      left = clampLeft(align === 0 ? card.left + card.width / 2 - size.width / 2 : align === 1 ? card.left : card.left + card.width - size.width)
+    }
+    const score = coverage(left, top, size.width, size.height, avoid)
+    if (score < bestScore - 1e-6) {
+      best = slot
+      bestScore = score
+      bestLeft = left
+      bestTop = top
+    }
+    if (avoid && slot === avoid.prev) {
+      prevScore = score
+      prevLeft = left
+      prevTop = top
+    }
+  }
+  if (best < 0) {
+    const x = clampLeft(card.left + card.width / 2 - size.width / 2)
+    out.left = x
+    out.top = maxTop
+    out.side = 'below'
+    out.slot = -1
+    return out
+  }
+  // last frame's place stays unless another covers clearly less of the other cards
+  if (avoid && avoid.prev >= 0 && prevScore <= bestScore + CAPTION_STAY * size.width * size.height) {
+    best = avoid.prev
+    bestLeft = prevLeft
+    bestTop = prevTop
+  }
+  out.left = bestLeft
+  out.top = bestTop
+  out.side = CAPTION_SIDES[Math.floor(best / 3)]
+  out.slot = best
+  return out
 }
 
 // ---- Cover atlas ---------------------------------------------------------------------------
@@ -677,19 +1838,6 @@ export function spriteInner(sprite: CoverSprite, px = 1): Rect {
   return { left: sprite.x + px, top: sprite.y + px, width: sprite.width - 2 * px, height: sprite.height - 2 * px }
 }
 
-/**
- * The CSS background size and position (px) that show a sprite's cell (spriteInner) covering a
- * box of `width` x `height`, centred, like object-fit: cover.
- */
-export function spriteBackground(sprite: CoverSprite, width: number, height: number): { size: [number, number]; position: [number, number] } {
-  const inner = spriteInner(sprite)
-  const s = Math.max(width / inner.width, height / inner.height)
-  return {
-    size: [sprite.imageWidth * s, sprite.imageHeight * s],
-    position: [(width - inner.width * s) / 2 - inner.left * s, (height - inner.height * s) / 2 - inner.top * s],
-  }
-}
-
 // ---- Colours -------------------------------------------------------------------------------
 
 /** "#rgb", "#rrggbb", "rgb(r g b)" or "rgb(r, g, b[, a])" as 0..1 channels (alpha ignored); null for anything else. */
@@ -749,15 +1897,15 @@ export function cssAlpha(value: string): number {
   return 1
 }
 
-// ---- Hover: a card that just went back stays back --------------------------------------------
+// ---- Hover in the browse section -----------------------------------------------------------------
 
-/** The pointer moves this far from where it was when a card went back before any card is picked again. */
+/** The pointer moves this far from where it was when a card was sent back before any card is picked again. */
 export const HELD_BACK_MOVE_PX = 24
 
 /**
- * A hovered card that went back (Escape, a scroll, the pointer leaving it), kept from coming
- * straight forward again: the card in front is centred on its place on the ring, so the pointer
- * usually still rests over that place.
+ * A hovered card sent back by Escape or a scroll, kept from opening straight again: it grows in
+ * place, so the pointer usually still rests over it. (A card that closes because the pointer left
+ * it is not held: coming back to it opens it again.)
  */
 export interface HeldBack {
   card: number
@@ -771,15 +1919,194 @@ export interface HeldBack {
 /**
  * Which card the pointer may pick while `held` is kept back (`card`: the card under the pointer,
  * -1 for none), and whether it still is:
- * - nothing is picked until the pointer has moved away from where it was, so neither the card on
- *   its way home nor the card behind it comes forward under a pointer that only nudged;
- * - the held card itself is never picked while held;
- * - the hold ends once the held card is back on the ring (`landed`) and the moved pointer is seen
- *   off it (over another card or none).
+ * - nothing is picked until the pointer has moved away from where it was, so neither the card going
+ *   back nor the card behind it opens under a pointer that only nudged;
+ * - the held card is not picked while the pointer stays on it;
+ * - the hold ends as soon as the moved pointer is seen off the held card (over another card or none),
+ *   so coming back to it opens it again.
  */
-export function pickPastHeld(held: HeldBack, pointer: { x: number; y: number }, card: number, landed: boolean): { card: number; held: HeldBack | null } {
+export function pickPastHeld(held: HeldBack, pointer: { x: number; y: number }, card: number): { card: number; held: HeldBack | null } {
   const moved = held.moved || Math.hypot(pointer.x - held.x, pointer.y - held.y) > HELD_BACK_MOVE_PX
   const next = moved === held.moved ? held : { ...held, moved }
   if (!moved || card === held.card) return { card: -1, held: next }
-  return { card, held: landed ? null : next }
+  return { card, held: null }
+}
+
+/** A resting mouse opens the card under it after this long (sweeping across the ring does nothing); the open card closes this long after the pointer leaves it (time to reach its caption). */
+export const HOVER = { dwellMs: 90, leaveGraceMs: 240 } as const
+
+/** What hover is doing: the card it opened (-1 none), the card the mouse is resting on, a card held back. */
+export interface HoverState {
+  open: number
+  candidate: number
+  candidateSince: number
+  /** when the pointer left the open card (0: it has not) */
+  leaveSince: number
+  held: HeldBack | null
+}
+
+export function newHoverState(): HoverState {
+  return { open: -1, candidate: -1, candidateSince: 0, leaveSince: 0, held: null }
+}
+
+/** One frame of what the pointer is doing, as the engine sees it. */
+export interface HoverInput {
+  now: number
+  /** a mouse over the ring where cards may open (the browse section, not over text or a control) */
+  active: boolean
+  /** the pointer is in the window */
+  inside: boolean
+  /** the mouse moved lately (not the page scrolling or the ring turning under a resting mouse) */
+  intent: boolean
+  x: number
+  y: number
+  /** the topmost card under the pointer, -1 for none */
+  under: number
+  /** the pointer is over the open card (with a little slack) */
+  overOpen: boolean
+  /** the pointer is over the caption, or it has keyboard focus: the open card stays */
+  holding: boolean
+  /** whether a card may open: grown to the full, it stays inside the browse section */
+  canOpen(card: number): boolean
+}
+
+/** The open card closes once the pointer has been off it LEAVE grace; true while waiting. */
+function closeAfterGrace(s: HoverState, inp: HoverInput): boolean {
+  if (s.open < 0) return false
+  if (inp.holding) {
+    s.leaveSince = 0
+    return false
+  }
+  if (!s.leaveSince) s.leaveSince = inp.now
+  if (inp.now - s.leaveSince >= HOVER.leaveGraceMs) {
+    s.open = -1
+    s.leaveSince = 0
+    return false
+  }
+  return true
+}
+
+/**
+ * One frame of hover (in place, on `s`):
+ * - a card opens once the moving mouse has rested on it HOVER.dwellMs, and moving onto another card
+ *   opens that one instead;
+ * - the open card stays while the pointer is over it or its caption, and closes HOVER.leaveGraceMs
+ *   after the pointer leaves it, without any hold: coming back to it opens it again, also while it
+ *   is still closing, and so does going to another card and back;
+ * - a card sent back by Escape or a scroll (holdBack) stays back as pickPastHeld says.
+ * Returns true while it waits for something (a dwell, a grace).
+ */
+export function stepHover(s: HoverState, inp: HoverInput): boolean {
+  if (s.held && !inp.inside) s.held = null
+  if (!inp.active) {
+    s.candidate = -1
+    return closeAfterGrace(s, inp)
+  }
+  if (s.open >= 0 && (inp.overOpen || inp.holding)) {
+    s.leaveSince = 0
+    s.candidate = -1
+    return false
+  }
+  let card = inp.intent ? inp.under : -1
+  if (s.held) {
+    const past = pickPastHeld(s.held, inp, inp.under)
+    s.held = past.held
+    if (past.card < 0) card = -1
+  }
+  if (card >= 0 && card !== s.open && !inp.canOpen(card)) card = -1
+  if (card < 0 || card === s.open) {
+    s.candidate = -1
+    return closeAfterGrace(s, inp)
+  }
+  s.leaveSince = 0
+  if (card !== s.candidate) {
+    s.candidate = card
+    s.candidateSince = inp.now
+  }
+  if (inp.now - s.candidateSince >= HOVER.dwellMs) {
+    s.open = card
+    s.candidate = -1
+    return false
+  }
+  return true
+}
+
+/**
+ * Whether the open card (`open`, -1 none) stays open under the pointer: while the pointer rests on
+ * its own resting place (`resting`: the topmost card whose resting place is under the pointer, -1
+ * none), or on its grown image (`overGrown`) away from every other card's resting place. Over
+ * another card's resting place, also where the open card has grown over it, that card is the one
+ * the pointer rests on, and it opens after the dwell (stepHover).
+ */
+export function keepsOpen(open: number, resting: number, overGrown: boolean): boolean {
+  return open >= 0 && (resting === open || (resting < 0 && overGrown))
+}
+
+/** Sends the open card back and holds it (Escape, a scroll): see pickPastHeld. */
+export function holdBack(s: HoverState, x: number, y: number, inside: boolean): void {
+  if (s.open >= 0) s.held = { card: s.open, x, y, moved: !inside }
+  s.open = -1
+  s.candidate = -1
+  s.leaveSince = 0
+}
+
+// ---- Unit labels -------------------------------------------------------------------------------
+
+/**
+ * How far the box (px: left, top, width, height, on screen) is from the nearest of `count` rects in
+ * `rects` (left, top, right, bottom each, in page coordinates: on screen plus the scroll `sx`, `sy`),
+ * up to `cap` (0: they touch or overlap).
+ */
+export function boxDistance(left: number, top: number, width: number, height: number, rects: ArrayLike<number>, count: number, sx: number, sy: number, cap: number): number {
+  const l = left + sx
+  const t = top + sy
+  const r = l + width
+  const b = t + height
+  let best = cap
+  for (let k = 0; k < count && best > 0; k++) {
+    const o = k * 4
+    const dx = Math.max(rects[o] - r, l - rects[o + 2], 0)
+    const dy = Math.max(rects[o + 1] - b, t - rects[o + 3], 0)
+    if (dx >= best || dy >= best) continue
+    const d = Math.hypot(dx, dy)
+    if (d < best) best = d
+  }
+  return best
+}
+
+/**
+ * A unit label near page text fades with its distance from it: gone within `touch` px (so it never
+ * shows over text, however fast the page scrolls), whole from `touch + fade` px.
+ */
+export const LABEL_TEXT_CLEAR = { touch: 4, fade: 40 } as const
+
+/** How much of a label shows at `distance` px from the nearest page text (0..1). */
+export function textClearance(distance: number): number {
+  return smoothstep((distance - LABEL_TEXT_CLEAR.touch) / LABEL_TEXT_CLEAR.fade)
+}
+
+/**
+ * A label is either shown or hidden, never left part way (a faint label over a card, with the
+ * page at rest half way through a morph): it turns on once what it should show (`want`, 0..1: the
+ * setting's labels, the morph, the edges of the screen, the open card) passes `on` and it is clear
+ * of page text by LABEL_TEXT_CLEAR's whole fade and `clear` px more; it stays on until `want` drops
+ * below `off` or it comes nearer the text than the whole fade. Between the two it keeps what it
+ * was, so it never flickers at a threshold. Only the change fades (fadeToward).
+ */
+export const LABEL_HYSTERESIS = { on: 0.65, off: 0.35, clear: 12 } as const
+
+/** Whether a label shows (see LABEL_HYSTERESIS), at `distance` px from the nearest page text, `was`: whether it showed. */
+export function labelOn(want: number, distance: number, was: boolean): boolean {
+  const whole = LABEL_TEXT_CLEAR.touch + LABEL_TEXT_CLEAR.fade
+  if (was) return want > LABEL_HYSTERESIS.off && distance >= whole
+  return want > LABEL_HYSTERESIS.on && distance >= whole + LABEL_HYSTERESIS.clear
+}
+
+/** A label's opacity eases towards its target: out in this long, in in this long (s, for a full change). */
+export const LABEL_FADE = { out: 0.15, in: 0.22 } as const
+
+/** One step of a label's opacity towards `target` (dt in seconds). */
+export function fadeToward(current: number, target: number, dt: number): number {
+  if (target < current) return Math.max(target, current - dt / LABEL_FADE.out)
+  return Math.min(target, current + dt / LABEL_FADE.in)
 }

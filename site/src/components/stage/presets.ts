@@ -1,19 +1,43 @@
+import type { StageSectionOptions } from './store'
 import type { StageConfig } from './types'
 
 /**
+ * How the setting of a section right after the browse section blends in (useStageSection's
+ * options): over 85% of the screen's height instead of 65%, since the browse section's cards turn
+ * from facing the viewer back into the ring there (by up to half a turn) and should turn calmly, at
+ * about 30 degrees per 100 px of scroll or less on a laptop screen (stageMath.test.ts).
+ */
+export const AFTER_BROWSE: StageSectionOptions = { span: 0.85 }
+
+/**
+ * How the browse section's own setting blends in: once its top is 60% down the screen, not at the
+ * bottom. By then the last lesson row of the units list above it has passed the reading line, so
+ * every row, the last one included, opens its card in the array before the ring leaves it.
+ */
+export const BROWSE_SECTION: StageSectionOptions = { from: 0.6 }
+
+/**
  * Starting settings for the pages (docs/REDESIGN.md section 5). Spread one and change what a page
- * needs, for example a unit page's own covers: `{ ...STAGE_PRESETS.unit, set: { unit: unit.id } }`.
- * - hero: the home page's first screen; a slow ring across the screen, covers clearly visible.
- * - units: behind the units list; bigger, leaning, livelier.
- * - unit: a unit's page or row (set its `set` to the unit).
+ * needs, for example a unit page's own group: `{ ...STAGE_PRESETS.unit, set: { unit: unit.id } }`.
+ * - hero: the home page's first screen; a slow rolodex ring across the screen, covers clearly visible.
+ * - array: the units list (home page and Units page): the covers as a long tilted array down the
+ *   right half, grouped and named by unit; the lesson row in view opens its card.
+ * - browse: the home page's empty section after the units, where the ring is the subject: every
+ *   cover on a slowly turning ring seen from above, grouped and named by unit, each card facing the
+ *   viewer, upright and fanned out a little (`facing`), so all of them read as covers all the time
+ *   and none is ever edge on; it opens a card on hover or tap. Its twist, tilt and face only shape
+ *   the way in and out of it (close to its neighbours', so cards turn little on the way).
+ * - units: a bigger, leaning, livelier ring (the Units page's default, a unit page's lower half).
+ * - unit: a unit's page (set its `set` to the unit: its group comes forward, the others recede).
  * - mono: greyscale, for "Tests and exam" and "How Tangent works".
  * - quiet: a large dim ring around the camera, behind reading-heavy parts (404, Privacy, quotes).
  *
  * White page text sits over the ring and the covers are white whiteboards, so no preset dims less
  * than 0.5 (half brightness): white text then stays at 4.5:1 over every cover's brightest 1 percent,
- * bevelled edges and glass sides included (stageContrast.test.ts).
+ * bevelled edges and glass sides included (stageContrast.test.ts). Only a card that opens where no
+ * text is (the browse section, the array beside the text) is drawn at full brightness.
  */
-export const STAGE_PRESETS: Record<'hero' | 'units' | 'unit' | 'mono' | 'quiet', StageConfig> = {
+export const STAGE_PRESETS: Record<'hero' | 'array' | 'browse' | 'units' | 'unit' | 'mono' | 'quiet', StageConfig> = {
   hero: {
     set: 'all',
     scale: 2,
@@ -23,6 +47,31 @@ export const STAGE_PRESETS: Record<'hero' | 'units' | 'unit' | 'mono' | 'quiet',
     spin: 0.2,
     tilt: 0,
     dim: 0.5,
+  },
+  array: {
+    set: 'all',
+    layout: 'array',
+    scale: 2.3,
+    position: { x: 1.1, y: 0 },
+    rotation: { x: -0.3, y: 0.4 },
+    speed: 0.15,
+    spin: 0.15,
+    tilt: 0.3,
+    dim: 0.5,
+    labels: true,
+  },
+  browse: {
+    set: 'all',
+    scale: 1.6,
+    position: { x: 0, y: 0.15 },
+    rotation: { x: -0.05, y: 0.5 },
+    speed: 0.2,
+    spin: 0,
+    tilt: 0.3,
+    dim: 0.5,
+    facing: 1,
+    labels: true,
+    browse: true,
   },
   units: {
     set: 'all',

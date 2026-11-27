@@ -1,14 +1,24 @@
 /**
  * The ring itself (three.js). Loaded lazily by StageProvider after the first paint, so three never
- * reaches the entry chunk. One InstancedMesh of RING.count thin 16:9 cards, one draw call, our own
- * shader (shaders.ts). Each frame the cards' poses come from stageMath (ringCardPose), are sorted
- * back to front (cards coming forward last) and written to the instance buffers.
+ * reaches the entry chunk. One InstancedMesh with one card per published lesson (in unit groups,
+ * stageMath cardSlots), one draw call, our own shader (shaders.ts). Each frame:
+ * - the section settings ease towards the scroll's blend (the store's StageFrame), so the ring
+ *   morphs continuously from one section's setting to the next, ring to array and back;
+ * - every card's pose comes from stageMath's CardPoser: its place on the ring and in the array
+ *   (with its neighbours making room for an open card), blended by the layout, then grown in place
+ *   by how open it is, its orientation never jumping from one frame to the next;
+ * - the cards are sorted back to front (open cards last) and written to the instance buffers;
+ * - the unit labels and the open card's caption are placed beside their cards (HTML, aria-hidden
+ *   labels kept off the page's text and off each other; the caption is a link, kept off the other
+ *   cards).
  *
- * Hover (mouse): the card under the pointer leaves the ring, turns to face the screen and grows to
- * about 40 vw (MOTION.card.duration, the house ease) while the ring slows; once it faces the screen,
- * onOverlay hands its lesson and screen rectangle to the HTML overlay. Touch: a tap brings a card
- * forward, a tap anywhere but the overlay sends it back. focusLesson brings a lesson's card forward
- * from outside (a lesson link with focus), placed clear of that link.
+ * Opening a card: in the browse section only (hoverAllowed), a resting mouse over a card, or a tap,
+ * opens it in place: it grows, comes a little forward and turns towards the viewer, its neighbours
+ * ease apart, the ring slows, its caption fades in beside it and its teaser plays on it (a video
+ * texture, one at a time; not with reduced motion or Save-Data). Hover follows stageMath stepHover.
+ * Everywhere else cards open only from a lesson row (focusLesson), and only while one section's
+ * setting holds the ring (no transition under way): in the array, which slides the card to the
+ * middle, or in place on a ring, which turns it into view.
  */
 import {
   BoxGeometry,
@@ -22,73 +32,91 @@ import {
   Matrix4,
   PerspectiveCamera,
   Quaternion,
-  Raycaster,
   Scene,
   ShaderMaterial,
   SRGBColorSpace,
   Vector2,
   Vector3,
   Vector4,
+  VideoTexture,
   WebGLRenderer,
-  type Intersection,
-  type Object3D,
+  type Texture,
 } from 'three'
-import { cubicBezier, EASE_OUT_POINTS, MOTION } from '../../lib/motion/timing'
 import { buildAtlas } from './atlas'
+import { stageGroups } from './lessons'
+import { createTextObstacles } from './obstacles'
 import { createPickTest } from './pick'
-import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders'
+import { FRAGMENT_SHADER, SHADE, VERTEX_SHADER } from './shaders'
 import {
-  assignBands,
+  arrayFrame,
+  blendConfigs,
+  BROWSE_MIN,
+  browseZone,
   CAMERA,
-  centreAwayFrom,
-  placeInRoom,
+  CARD_SPRING,
+  CardPoser,
+  cardQuad,
+  cardSlots,
   CONFIG_FIELDS,
+  configKey,
   configVector,
   easeInOutCubic,
-  focusCardSize,
+  fadeToward,
+  fitShape,
   focusMargins,
+  holdBack,
+  hoverAllowed,
+  keepsOpen,
   IDLE,
-  lerpPose,
+  LABEL_TEXT_CLEAR,
+  labelOn,
   lessonIndicesForSet,
+  mix,
+  newHoverState,
   newPose,
   parseCssRgb,
-  pickPastHeld,
-  placeRect,
-  pointInRect,
-  poseForRect,
+  placeCaption,
   projectPoint,
+  quadArea,
+  quadBounds,
+  quadContains,
+  quadDistance,
+  quatRotate,
   RING,
   ringCardPose,
   ringShape,
-  sameSet,
+  facingEnds,
+  SETTLED_MIN,
+  SHIFT_SPRING,
+  smoothstep,
   SPRING,
-  stepSprings,
-  tweenAt,
-  tweenDone,
-  tweenStep,
-  tweenTo,
-  viewportFit,
+  stepHover,
+  stepSpring,
+  textClearance,
+  wrapCentred,
+  type ArrayFrame,
   type BottomChrome,
-  type ConfigVector,
-  type HeldBack,
-  type Pose,
+  type CaptionAvoid,
+  type CaptionPlace,
+  type HoverInput,
+  type Margins,
   type RingMotion,
-  type Tween,
+  type RingShape,
+  type ScreenPoint,
+  type Vec3,
   type Viewport,
 } from './stageMath'
-import type { LessonRoom, OverlayState, Rect, StageConfig, StageLesson, StageSet } from './types'
+import type { StageFrame } from './store'
+import type { CaptionState, Rect, StageLesson, StageSet } from './types'
 
 export interface StageEngine {
-  /** the active setting; null hides the ring (it sleeps once the layer has faded out) */
-  setConfig(config: StageConfig | null): void
+  /** the scroll's blend of the page's settings; null hides the ring (it sleeps once the layer has faded out) */
+  setFrame(frame: StageFrame | null): void
   setReducedMotion(reduced: boolean): void
-  /**
-   * bring a lesson's card forward from outside the ring, or let it go back (null); with `room`, the
-   * card goes only into that space (placeInRoom), and stays in the ring while the space is too small
-   */
-  focusLesson(lessonId: string | null, room?: LessonRoom | null): void
-  /** the pointer is over the overlay, or the overlay's link has keyboard focus: keep the card in front */
-  holdOverlay(kind: 'pointer' | 'focus', on: boolean): void
+  /** open a lesson's card in place from a lesson row, or let it go back (null); `open` false: the array only centres on it */
+  focusLesson(lessonId: string | null, open?: boolean): void
+  /** the pointer is over the caption, or its link has keyboard focus: keep the card open */
+  holdCaption(kind: 'pointer' | 'focus', on: boolean): void
   dispose(): void
 }
 
@@ -97,54 +125,65 @@ export interface StageEngineOptions {
   container: HTMLElement
   lessons: readonly StageLesson[]
   reducedMotion: boolean
-  /** the card in front faces the screen (show the overlay), or it is going back (null: hide it) */
-  onOverlay(state: OverlayState | null): void
+  /** the caption beside the open card, and one label per unit group (stageGroups order): the engine places them each frame */
+  dom: { caption(): HTMLElement | null; labels(): readonly (HTMLElement | null)[] }
+  /** the caption's lesson, and whether it shows (null: none) */
+  onCaption(state: CaptionState | null): void
+  /** a click on an open card (or a second tap on it): go to its lesson, in a new tab when asked (ctrl, cmd or shift) */
+  onOpen(lesson: StageLesson, newTab: boolean): void
   /** WebGL failed: show the static collage instead */
   onFail(): void
 }
 
-type Mode = 'hover' | 'touch' | 'external'
+type Mode = 'hover' | 'touch'
 
-interface Focused {
-  card: number
-  mode: Mode
-  rect: Rect
-  shown: boolean
-  scrollY: number
-  anchor: Rect | null
-  /** brought forward from a list: the space it must stay inside, measured at every placing */
-  room: LessonRoom | null
-  /** the focused link, measured again with the room so the card stays level with it */
-  anchorEl: Element | null
-}
-
-const N = RING.count
-/** how far in front of the camera the card in front sits (it draws over the ring whatever the depth) */
-const FOCUS_DISTANCE = 2.6
-/** the pointer rests on a card this long before it comes forward (sweeping across the ring does nothing) */
-const DWELL_MS = 110
-/** only a mouse that moved this recently picks a card (not one resting while the page scrolls or the ring turns under it) */
+/** only a mouse that moved this recently opens a card (not one resting while the page scrolls or the ring turns under it) */
 const INTENT_MS = 700
-/** the pointer may leave the card in front this long before it goes back */
-const LEAVE_GRACE_MS = 160
-/** the overlay's fade out (stage.css) before the card flies back */
-const OVERLAY_FADE_MS = 180
-const SET_FADE_SEC = 0.25
+/** the caption fades out (stage.css) before it takes the next card */
+const CAPTION_SWAP_MS = 170
+/** the caption fades in once its card is this far open */
+const CAPTION_AT = 0.5
+/** a card seen this edge on (less than this many px squared on screen) is not picked */
+const MIN_PICK_AREA = 900
+/** a tap this near a card (px) opens it: the nearest card, when the tap is on none */
+const TAP_SLOP = 20
+/** an open card in the browse section stays this far inside it (px, top and bottom) */
+const KEEP_IN_PAD = 8
 const REVEAL_SEC = 2
 const REVEAL_AGAIN_SEC = 1.2
 /** after the ring is hidden, keep drawing while the layer fades out, then sleep */
 const SLEEP_AFTER_HIDE_MS = 500
-/** reduced motion: the ring holds this pose */
+/** reduced motion: the ring holds this pose, and a new setting comes in as a quick crossfade */
 const STILL = { ringPhase: 0.55, twistPhase: 0.12 }
+const REDUCED_FADE_SEC = 0.16
 /** pointer parallax, radians at the screen's edge */
 const PARALLAX = { yaw: 0.05, pitch: 0.035 }
-/** the ring turns this much slower while a card is in front */
-const SLOW_WHILE_FOCUSED = 0.15
+/** the ring turns this much slower while a card is open */
+const SLOW_WHILE_OPEN = 0.15
+/** a ring turning an open card into view (rate per second) */
+const STEER_RATE = 1.4
+/** px between a unit's label and the top of its group's cards on the ring, or the corner of its first card in the array */
+const LABEL_GAP = 6
+/** tan of half the camera's vertical field of view */
+const TAN_HALF_FOV = Math.tan(((CAMERA.fovY / 2) * Math.PI) / 180)
+/** px over which a label turns off as it reaches the header or the tab bar */
+const LABEL_EDGE = 12
+/** px kept between two labels */
+const LABEL_PAD = 8
+/** the teaser starts once its card has been open this long, and fades in over this */
+const VIDEO_DWELL_MS = 300
+const VIDEO_FADE_SEC = 0.35
 
-const ease = cubicBezier(...EASE_OUT_POINTS)
+interface NetworkInformationLike {
+  saveData?: boolean
+}
+
+function saveDataOn(): boolean {
+  return (navigator as Navigator & { connection?: NetworkInformationLike }).connection?.saveData === true
+}
 
 function noopEngine(): StageEngine {
-  return { setConfig() {}, setReducedMotion() {}, focusLesson() {}, holdOverlay() {}, dispose() {} }
+  return { setFrame() {}, setReducedMotion() {}, focusLesson() {}, holdCaption() {}, dispose() {} }
 }
 
 function colourViaCanvas(value: string): [number, number, number] | null {
@@ -167,27 +206,16 @@ function readCanvasColour(): [number, number, number] {
   return fromToken ?? parseCssRgb(getComputedStyle(document.body).backgroundColor) ?? [0.43, 0.43, 0.43]
 }
 
-function copyPose(from: Pose, to: Pose): Pose {
-  to.p[0] = from.p[0]
-  to.p[1] = from.p[1]
-  to.p[2] = from.p[2]
-  to.q[0] = from.q[0]
-  to.q[1] = from.q[1]
-  to.q[2] = from.q[2]
-  to.q[3] = from.q[3]
-  to.s = from.s
-  return to
-}
-
 export function createStageEngine(opts: StageEngineOptions): StageEngine {
   const { container, lessons } = opts
+  const N = lessons.length
   const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false
   let reduced = opts.reducedMotion
 
   const canvas = document.createElement('canvas')
   canvas.className = 'tg-stage-canvas'
   canvas.setAttribute('aria-hidden', 'true')
-  container.appendChild(canvas)
+  container.prepend(canvas)
   // the phone tab bar's height as the page states it (--app-tabbar-h: 0 when hidden, safe area included)
   const tabBarProbe = document.createElement('div')
   tabBarProbe.className = 'tg-stage-probe'
@@ -210,14 +238,31 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   camera.position.set(0, 0, CAMERA.z)
   camera.updateMatrixWorld()
 
+  // ---- the cards' places: one per lesson, in unit groups ----
+  const slots = cardSlots(lessons.map((l) => l.unitId))
+  const groups = stageGroups(lessons)
+  const G = groups.length
+  // each set's cards, worked out once
+  const setMembers = new Map<string, Uint8Array>()
+  function membersOf(set: StageSet): Uint8Array {
+    const key = typeof set === 'object' ? `unit:${set.unit}` : set
+    let m = setMembers.get(key)
+    if (!m) {
+      m = new Uint8Array(N)
+      for (const i of lessonIndicesForSet(lessons, set)) m[i] = 1
+      setMembers.set(key, m)
+    }
+    return m
+  }
+
   // ---- cards ----
   const geometry = new BoxGeometry(RING.cardW, RING.cardH, RING.cardT)
-  const slotData = new Float32Array(N * 3)
-  const stateData = new Float32Array(N * 4)
-  const slotAttr = new InstancedBufferAttribute(slotData, 3).setUsage(DynamicDrawUsage)
-  const stateAttr = new InstancedBufferAttribute(stateData, 4).setUsage(DynamicDrawUsage)
-  geometry.setAttribute('aSlot', slotAttr)
-  geometry.setAttribute('aState', stateAttr)
+  const cardData = new Float32Array(N * 4)
+  const shadeData = new Float32Array(N * 2)
+  const cardAttr = new InstancedBufferAttribute(cardData, 4).setUsage(DynamicDrawUsage)
+  const shadeAttr = new InstancedBufferAttribute(shadeData, 2).setUsage(DynamicDrawUsage)
+  geometry.setAttribute('aCard', cardAttr)
+  geometry.setAttribute('aShade', shadeAttr)
 
   let textureDirty = false
   let atlasReady = false
@@ -235,53 +280,91 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
 
   const L = atlas.layout
   const uniforms = {
-    uAtlas: { value: texture },
+    uAtlas: { value: texture as Texture },
+    uVideo: { value: texture as Texture },
     uGrid: { value: new Vector3(L.cols, (L.cellW + 2 * L.gutter) / L.width, (L.cellH + 2 * L.gutter) / L.height) },
     uCell: { value: new Vector4(L.gutter / L.width, L.gutter / L.height, L.cellW / L.width, L.cellH / L.height) },
     uBg: { value: new Vector3(0.43, 0.43, 0.43) },
     uCardSize: { value: new Vector2(RING.cardW, RING.cardH) },
     uDepthRange: { value: new Vector2(2, 8) },
-    uDim: { value: 0.4 },
+    uDim: { value: 0.5 },
     uSpot: { value: 0 },
     uTime: { value: 0 },
-    uGrain: { value: 0.05 },
+    uGrain: { value: SHADE.grain * 2 },
     uReveal: { value: 0 },
+    uFade: { value: 1 },
     uBevel: { value: RING.cardH * 0.22 },
+    uVideoSlot: { value: -10 },
+    uVideoMix: { value: 0 },
   }
   const material = new ShaderMaterial({ uniforms, vertexShader: VERTEX_SHADER, fragmentShader: FRAGMENT_SHADER, transparent: true })
-  const mesh = new InstancedMesh(geometry, material, N)
+  const mesh = new InstancedMesh(geometry, material, Math.max(1, N))
+  mesh.count = N
   mesh.instanceMatrix.setUsage(DynamicDrawUsage)
   mesh.frustumCulled = false
   mesh.visible = false
   scene.add(mesh)
 
   // ---- per-card state ----
-  const slotFrom = new Float32Array(N)
-  const slotTo = new Float32Array(N)
-  const fade = new Float32Array(N).fill(1)
-  const monoFrom = new Float32Array(N)
-  const monoTo = new Float32Array(N)
-  const setSlot = new Int32Array(N)
-  const overridden = new Uint8Array(N)
-  const focusTween: Tween[] = Array.from({ length: N }, () => tweenAt(0))
-  const focusValue = new Float32Array(N)
-  const targets: (Pose | null)[] = Array.from({ length: N }, () => null)
-  const backAt = new Float64Array(N).fill(-1)
-  const ringPoses: Pose[] = Array.from({ length: N }, newPose)
-  const poses: Pose[] = Array.from({ length: N }, newPose)
+  const open = new Float64Array(N)
+  const openV = new Float64Array(N)
+  const emph = new Float64Array(N).fill(1)
+  const emphV = new Float64Array(N)
+  const emphT = new Float64Array(N).fill(1)
+  const lit = new Float64Array(N)
+  const poser = new CardPoser(slots)
+  const poses = poser.poses
+  const quads = new Float64Array(N * 8)
+  const quadOk = new Uint8Array(N)
+  /** each card's quad where it rests (before it opens): what hover picks, so the pointer resting on a card's place opens it */
+  const restQuads = new Float64Array(N * 8)
+  const restOk = new Uint8Array(N)
+  /** the resting cards, back to front */
+  const restOrder = Array.from({ length: N }, (_, i) => i)
+  const restKey = new Float64Array(N)
+  const byRestDepth = (a: number, b: number) => restKey[a] - restKey[b]
+  /** each card's box on screen (left, top, right, bottom), for the caption to keep off */
+  const boxes = new Float64Array(N * 4)
   const order = Array.from({ length: N }, (_, i) => i)
-  const drawn = new Int32Array(N).map((_, i) => i)
   const sortKey = new Float64Array(N)
+  /** back to front, open cards last */
+  const byDepth = (a: number, b: number) => sortKey[a] - sortKey[b]
+  const ringPose = newPose()
+  /** where an open card in the browse section must stay (keepInside) */
+  const keepZone: Rect = { left: 0, top: 0, width: 0, height: 0 }
+  const keep = { card: -1, vp: { width: 1, height: 1 } as Viewport, zone: keepZone }
 
   // ---- the setting, sprung ----
-  const values = new Float64Array(CONFIG_FIELDS.length)
-  const velocities = new Float64Array(CONFIG_FIELDS.length)
-  let targetVec: ConfigVector | null = null
-  let currentSet: StageSet | null = null
+  const F = CONFIG_FIELDS.length
+  const values = new Float64Array(F)
+  const velocities = new Float64Array(F)
+  const target = new Float64Array(F)
+  /** the blend of the settings whose cards do not face the viewer (StageBlend.rest), sprung alike: what the cards turn from */
+  const restValues = new Float64Array(F)
+  const restVelocities = new Float64Array(F)
+  const restTarget = new Float64Array(F)
+  let hasTarget = false
+  let lastFrame: StageFrame | null = null
+  /** the dominant setting's share of the scroll's blend: lesson rows open cards only at 1 (SETTLED_MIN) */
+  let settled = 1
+  /** scalars: 0 greyscale, 1 the array's slide */
+  const sc = new Float64Array(2)
+  const scV = new Float64Array(2)
+  const scT = new Float64Array(2)
+  let dominantKey = ''
+  let dominantUnit: number[] | null = null
   const shape = ringShape(values)
+  const restShapeOut = ringShape(values)
+  const facedShapeOut = ringShape(values)
   const motion: RingMotion = { ringPhase: STILL.ringPhase, twistPhase: STILL.twistPhase, yaw: 0, pitchOffset: 0 }
   let speedMul = 1
-  let spot = 0
+  let browseEl: HTMLElement | null = null
+  let zone: Rect | null = null
+  let frameA: ArrayFrame = arrayFrame({ width: 1, height: 1 })
+
+  // reduced motion: a new setting fades the ring out, jumps, and fades it in
+  let fadeDir = 0
+  let fade = 1
 
   // ---- lifecycle ----
   let visible = false
@@ -294,29 +377,84 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   let revealT = 0
   let revealDur = REVEAL_SEC
   let vp: Viewport = { width: 1, height: 1 }
+  const margins: Margins = focusMargins(vp)
+  const chrome: BottomChrome = { belowVisible: 0, bar: 0 }
   let sizeDirty = true
-  /** the visible viewport changed while a card is in front: place it again */
-  let placeDirty = false
   let lastWindowWidth = window.innerWidth
   let bgDirty = true
   let failTimer = 0
 
-  // ---- focus and pointer ----
-  let focused: Focused | null = null
+  // ---- open cards and the pointer ----
+  /** the card opened by hover or tap (browse section), and how */
+  let presented = -1
+  let presentedMode: Mode = 'hover'
+  let presentedScrollY = 0
+  /** the card a lesson row asks for: the array centres on it, and it opens if `externalOpen` */
+  let external = -1
+  let externalOpen = true
   const hold = { pointer: false, focus: false }
-  let leaveSince = 0
-  let candidate = -1
-  let candidateSince = 0
-  let held: HeldBack | null = null
-  let externalWanted: string | null = null
-  let externalRoom: LessonRoom | null = null
-  let externalPending = false
+  const hover = newHoverState()
   const pointer = { x: 0, y: 0, inside: false, type: '', eligible: false, stale: false, movedAt: -Infinity }
   let tap: { id: number; x: number; y: number; t: number } | null = null
+  /** the kind of pointer that last went down (a click after a touch is the tap's, handled on pointerup) */
+  let downType = ''
+  /** the browse section shows a pointer cursor over a card a click opens */
+  let cursorEl: HTMLElement | null = null
   const pick = createPickTest()
 
+  // ---- the caption ----
+  let capCard = -1
+  let capShown = false
+  let capSwapAt = 0
+  const capSize = { width: 0, height: 0 }
+  const capBox: Rect = { left: 0, top: 0, width: 0, height: 0 }
+  const capAt: CaptionPlace = { left: 0, top: 0, side: 'right', slot: -1 }
+  const capAvoid: CaptionAvoid = { boxes, count: N, skip: -1, prev: -1 }
+  const scratchBox: Rect = { left: 0, top: 0, width: 0, height: 0 }
+  const browseBox: Rect = { left: 0, top: 0, width: 0, height: 0 }
+  const zoneBox: Rect = { left: 0, top: 0, width: 0, height: 0 }
+  let capLeft = NaN
+  let capTop = NaN
+  let capSide = ''
+
+  // ---- the labels ----
+  const labelW = new Float64Array(G)
+  const labelH = new Float64Array(G)
+  /** where each label goes this frame, how much it wants to show, its depth, and what it shows now */
+  const labelNX = new Float64Array(G)
+  const labelNY = new Float64Array(G)
+  const labelWant = new Float64Array(G)
+  const labelDepth = new Float64Array(G)
+  const labelX = new Float64Array(G).fill(NaN)
+  const labelY = new Float64Array(G).fill(NaN)
+  const labelO = new Float64Array(G)
+  /** whether each label is on (stageMath labelOn: shown or hidden, with hysteresis, never left part way) */
+  const labelShown = new Uint8Array(G)
+  /** how far each label is from page text this frame (px, up to the clearance it needs) */
+  const labelClear = new Float64Array(G)
+  const labelWritten = new Float64Array(G).fill(-1)
+  const labelOrder = Array.from({ length: G }, (_, g) => g)
+  const labelRank = new Float64Array(G)
+  const byLabelRank = (a: number, b: number) => labelRank[a] - labelRank[b]
+  const placedBoxes = new Float64Array(G * 4)
+  const openBox: Rect = { left: 0, top: 0, width: 0, height: 0 }
+  let labelsMeasured = false
+  const obstacles = createTextObstacles()
+  const anchorArray: Vec3 = [0, 0, 0]
+  const onScreen: ScreenPoint = { x: 0, y: 0, depth: 0 }
+  const side: Vec3 = [0, 0, 0]
+
+  // ---- the teaser ----
+  let video: HTMLVideoElement | null = null
+  let videoTexture: VideoTexture | null = null
+  let videoCard = -1
+  let videoReady = false
+  let videoMix = 0
+  let videoWantSince = 0
+  let videoWant = -1
+
   function running(): boolean {
-    return !disposed && !contextLost && !document.hidden && targetVec !== null && (visible || performance.now() - hiddenAt < SLEEP_AFTER_HIDE_MS)
+    return !disposed && !contextLost && !document.hidden && hasTarget && (visible || performance.now() - hiddenAt < SLEEP_AFTER_HIDE_MS)
   }
 
   let inFrame = false
@@ -339,7 +477,8 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     renderer.setSize(vp.width, vp.height, false)
     camera.aspect = vp.width / vp.height
     camera.updateProjectionMatrix()
-    if (focused) replaceFocus(focused)
+    frameA = arrayFrame(vp)
+    labelsMeasured = false
   }
 
   const clearColour = new Color()
@@ -352,251 +491,210 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     pick.clear()
   }
 
-  // ---- covers per card ----
-  function fadeCard(i: number, slot: number, mono: number, animate: boolean) {
-    if (!animate) {
-      slotFrom[i] = slot
-      slotTo[i] = slot
-      monoFrom[i] = mono
-      monoTo[i] = mono
-      fade[i] = 1
-      return
-    }
-    if (slotTo[i] === slot && monoTo[i] === mono) return
-    slotFrom[i] = fade[i] < 0.5 ? slotFrom[i] : slotTo[i]
-    monoFrom[i] = monoFrom[i] + (monoTo[i] - monoFrom[i]) * fade[i]
-    slotTo[i] = slot
-    monoTo[i] = mono
-    fade[i] = 0
-  }
-
-  function applySet(set: StageSet, animate: boolean) {
-    const bands = assignBands(N, lessonIndicesForSet(lessons, set))
-    const mono = set === 'mono' ? 1 : 0
-    for (let i = 0; i < N; i++) {
-      setSlot[i] = bands[i]
-      fadeCard(i, overridden[i] ? slotTo[i] : bands[i], mono, animate)
-    }
-    currentSet = set
-  }
-
-  // ---- the card in front ----
   /**
    * What hides the bottom of the canvas: the canvas is 100lvh tall, so while a phone's toolbar
    * shows, its bottom is below the visible viewport, and the tab bar is fixed to the visible bottom.
    */
   function bottomChrome(): BottomChrome {
-    const visible = window.visualViewport?.height ?? window.innerHeight
-    return { belowVisible: Math.max(0, vp.height - visible), bar: tabBarProbe.getBoundingClientRect().height }
+    const seen = window.visualViewport?.height ?? window.innerHeight
+    chrome.belowVisible = Math.max(0, vp.height - seen)
+    chrome.bar = tabBarProbe.offsetHeight
+    return chrome
   }
 
-  function rectOf(el: Element | null): Rect | null {
-    if (!el || !el.isConnected) return null
-    const r = el.getBoundingClientRect()
-    return { left: r.left, top: r.top, width: r.width, height: r.height }
-  }
-
-  /** Where a card brought forward into `room` goes now, or null when the room has no space for one. */
-  function roomRect(room: LessonRoom, anchorEl: Element | null): Rect | null {
-    const r = room()
-    return r ? placeInRoom(r, rectOf(anchorEl), vp, focusMargins(vp, bottomChrome())) : null
-  }
-
-  /** Works out where the card in front goes; false when its room has no space left (it should go back). */
-  function placeFocus(f: Focused): boolean {
-    const m = focusMargins(vp, bottomChrome())
-    const size = focusCardSize(vp, m)
-    if (f.room) {
-      const rect = roomRect(f.room, f.anchorEl)
-      if (!rect) return false
-      f.rect = rect
-    } else {
-      let centre: { x: number; y: number }
-      if (f.mode === 'external') centre = centreAwayFrom(f.anchor, size, vp, m)
-      else {
-        const c = projectPoint(ringPoses[f.card].p, vp)
-        centre = { x: c.x, y: c.y }
-      }
-      f.rect = placeRect(centre, size, vp, m)
+  // ---- the setting from the store ----
+  function applyTargets(frameIn: StageFrame) {
+    const blend = frameIn.blend
+    const dom = blend.dominant
+    const vec = reduced ? configVector(dom) : blend.vector
+    for (let k = 0; k < F; k++) target[k] = vec[k]
+    const restVec = reduced ? blendConfigs([], 1, dom)?.rest ?? vec : blend.rest
+    for (let k = 0; k < F; k++) restTarget[k] = restVec[k]
+    settled = blend.settled
+    emphT.fill(0)
+    let mono = 0
+    const sets = reduced ? [{ set: dom.set, weight: 1 }] : blend.sets
+    for (const s of sets) {
+      const m = membersOf(s.set)
+      for (let i = 0; i < N; i++) if (m[i]) emphT[i] += s.weight
+      if (s.set === 'mono') mono += s.weight
     }
-    targets[f.card] = poseForRect(f.rect, vp, FOCUS_DISTANCE, targets[f.card] ?? newPose())
-    return true
+    scT[0] = mono
+    dominantUnit = typeof dom.set === 'object' ? lessonIndicesForSet(lessons, dom.set) : null
   }
 
-  /** Places the card in front again (resize, scroll, toolbar); sends it back when its room is gone. */
-  function replaceFocus(f: Focused) {
-    if (!placeFocus(f)) releaseFocus()
-    else if (f.shown) emitOverlay()
+  function snapAll() {
+    values.set(target)
+    velocities.fill(0)
+    restValues.set(restTarget)
+    restVelocities.fill(0)
+    emph.set(emphT)
+    emphV.fill(0)
+    sc[0] = scT[0]
+    scV[0] = 0
+    // a jump: the cards take the short way to their new places
+    poser.reset()
   }
 
-  function emitOverlay() {
-    const f = focused
-    if (!f) return
-    const slot = slotTo[f.card]
-    const lesson = lessons[slot]
-    if (lesson) opts.onOverlay({ lesson, rect: { ...f.rect }, interactive: f.mode !== 'external', sprite: atlas.sprites[slot] ?? null })
-  }
-
-  function focusCard(card: number, mode: Mode, anchor: Rect | null, room: LessonRoom | null = null, anchorEl: Element | null = null) {
-    if (focused && focused.card === card) {
-      focused.mode = mode
-      if (mode === 'external') {
-        focused.room = room
-        focused.anchorEl = anchorEl
-        focused.anchor = anchor
-        replaceFocus(focused)
-      }
+  // ---- opening cards ----
+  function present(card: number, mode: Mode) {
+    hover.open = mode === 'hover' ? card : -1
+    if (hover.held?.card === card) hover.held = null
+    if (presented === card) {
+      presentedMode = mode
       return
     }
-    if (focused) releaseFocus()
-    if (held?.card === card) held = null
-    backAt[card] = -1
-    const f: Focused = { card, mode, rect: { left: 0, top: 0, width: 0, height: 0 }, shown: false, scrollY: window.scrollY, anchor, room, anchorEl }
-    placeFocus(f)
-    focused = f
-    leaveSince = 0
-    candidate = -1
-    focusTween[card] = tweenTo(focusValue[card], 1, reduced ? 0 : MOTION.card.duration)
+    presented = card
+    presentedMode = mode
+    presentedScrollY = window.scrollY
+    hover.leaveSince = 0
+    hover.candidate = -1
     wake()
   }
 
-  function releaseFocus(immediate = false) {
-    const f = focused
-    if (!f) return
-    focused = null
+  /** Lets the hovered or tapped card go back; `holdIt`: Escape or a scroll, so it does not open again straight under a resting pointer (stageMath pickPastHeld). */
+  function release(holdIt: boolean) {
+    if (presented < 0) return
+    hover.open = presentedMode === 'hover' ? presented : -1
+    if (holdIt) holdBack(hover, pointer.x, pointer.y, pointer.inside)
+    else {
+      hover.open = -1
+      hover.candidate = -1
+      hover.leaveSince = 0
+    }
+    presented = -1
     hold.pointer = false
     hold.focus = false
-    leaveSince = 0
-    candidate = -1
-    // kept back until it is home and the pointer has moved off it (stageMath pickPastHeld)
-    if (f.mode === 'hover') held = { card: f.card, x: pointer.x, y: pointer.y, moved: !pointer.inside }
-    if (f.shown) opts.onOverlay(null)
-    backAt[f.card] = performance.now() + (f.shown && !reduced && !immediate ? OVERLAY_FADE_MS : 0)
     wake()
   }
 
-  function focusLesson(lessonId: string | null, room: LessonRoom | null = null) {
-    externalWanted = lessonId
-    externalRoom = room
-    externalPending = false
-    if (lessonId === null) {
-      if (focused?.mode === 'external') releaseFocus()
-      return
-    }
-    if (!visible || !atlasReady) {
-      externalPending = true
-      return
-    }
-    const slot = lessons.findIndex((l) => l.id === lessonId)
-    if (slot < 0) return
-    const active = document.activeElement
-    const anchorEl = active && active !== document.body && active !== document.documentElement ? active : null
-    // a list with no space beside it for a card (a narrow screen): the card stays in the ring
-    if (room && !roomRect(room, anchorEl)) {
-      if (focused?.mode === 'external') releaseFocus()
-      return
-    }
-    if (focused?.mode === 'external' && slotTo[focused.card] === slot) {
-      if (room !== focused.room || anchorEl !== focused.anchorEl) focusCard(focused.card, 'external', rectOf(anchorEl), room, anchorEl)
-      return
-    }
-    // the card already showing this lesson nearest the viewer, else the nearest card, showing it
-    let best = -1
-    let bestZ = -Infinity
-    for (let i = 0; i < N; i++) {
-      if (slotTo[i] === slot && focusValue[i] < 0.01 && ringPoses[i].p[2] > bestZ) {
-        best = i
-        bestZ = ringPoses[i].p[2]
-      }
-    }
-    if (best < 0) {
-      for (let i = 0; i < N; i++) {
-        if (focusValue[i] < 0.01 && backAt[i] < 0 && ringPoses[i].p[2] > bestZ) {
-          best = i
-          bestZ = ringPoses[i].p[2]
-        }
-      }
-      if (best < 0) return
-      overridden[best] = 1
-      fadeCard(best, slot, monoTo[best], !reduced)
-    }
-    focusCard(best, 'external', rectOf(anchorEl), room, anchorEl)
+  function focusLesson(lessonId: string | null, openIt = true) {
+    external = lessonId === null ? -1 : lessons.findIndex((l) => l.id === lessonId)
+    externalOpen = openIt
+    wake()
   }
 
   // ---- picking ----
-  const raycaster = new Raycaster()
-  const ndc = new Vector2()
-  const hits: Intersection<Object3D>[] = []
+  /** The topmost card drawn under (x, y) on screen, -1 for none (cards seen nearly edge on are skipped). */
   function cardAt(x: number, y: number): number {
     if (!atlasReady || !mesh.visible || uniforms.uReveal.value < 0.5) return -1
-    ndc.set((x / vp.width) * 2 - 1, -(y / vp.height) * 2 + 1)
-    raycaster.setFromCamera(ndc, camera)
-    mesh.computeBoundingSphere()
-    hits.length = 0
-    mesh.raycast(raycaster, hits)
-    hits.sort((a, b) => a.distance - b.distance)
-    for (const hit of hits) {
-      if (hit.instanceId === undefined) continue
-      const card = drawn[hit.instanceId]
-      if (focusValue[card] > 0.01 || backAt[card] >= 0) continue
-      return card
+    for (let k = N - 1; k >= 0; k--) {
+      const i = order[k]
+      if (!quadOk[i] || quadArea(quads, i * 8) < MIN_PICK_AREA) continue
+      if (quadContains(quads, x, y, i * 8)) return i
     }
     return -1
   }
 
-  /** Hover: pick the card under a resting mouse; let the card in front go when the mouse leaves it. */
+  /** The card a tap at (x, y) is on: the topmost one drawn there, else the nearest within TAP_SLOP px; -1 for none. */
+  function cardNear(x: number, y: number): number {
+    const on = cardAt(x, y)
+    if (on >= 0 || !atlasReady || !mesh.visible || uniforms.uReveal.value < 0.5) return on
+    let best = -1
+    let bestD = TAP_SLOP
+    for (let i = 0; i < N; i++) {
+      if (!quadOk[i] || quadArea(quads, i * 8) < MIN_PICK_AREA) continue
+      const d = quadDistance(quads, x, y, i * 8)
+      if (d <= bestD) {
+        best = i
+        bestD = d
+      }
+    }
+    return best
+  }
+
+  /** The topmost card whose resting place (before it opens) is under (x, y), -1 for none: what a resting mouse opens. */
+  function restingAt(x: number, y: number): number {
+    if (!atlasReady || !mesh.visible || uniforms.uReveal.value < 0.5) return -1
+    for (let k = N - 1; k >= 0; k--) {
+      const i = restOrder[k]
+      if (!restOk[i] || quadArea(restQuads, i * 8) < MIN_PICK_AREA) continue
+      if (quadContains(restQuads, x, y, i * 8)) return i
+    }
+    return -1
+  }
+
+  /** May this card open here: in the browse section, and showing there where it rests (it is kept inside it as it grows). */
+  function mayOpen(card: number): boolean {
+    if (card < 0 || !restOk[card]) return false
+    return hoverAllowed(shape.browse, zone, quadBounds(restQuads, scratchBox, card * 8))
+  }
+
+  function insideOpen(card: number, x: number, y: number): boolean {
+    if (!quadOk[card]) return false
+    const b = quadBounds(quads, scratchBox, card * 8)
+    return x >= b.left - 10 && x <= b.left + b.width + 10 && y >= b.top - 10 && y <= b.top + b.height + 10
+  }
+
+  const hoverIn: HoverInput = {
+    now: 0,
+    active: false,
+    inside: false,
+    intent: false,
+    x: 0,
+    y: 0,
+    under: -1,
+    overOpen: false,
+    holding: false,
+    canOpen: mayOpen,
+  }
+
+  /** Hover in the browse section (stageMath stepHover). True while it waits for something. */
   function updatePointer(now: number): boolean {
     if (!visible || !atlasReady) return false
+    const allowed = shape.browse >= BROWSE_MIN && zone !== null
     if (pointer.stale && pointer.inside && pointer.type === 'mouse') {
       pointer.stale = false
-      pointer.eligible = pick.allows(document.elementFromPoint(pointer.x, pointer.y))
+      const el = document.elementFromPoint(pointer.x, pointer.y)
+      pointer.eligible = pick.allows(el) && !!browseEl && !!el && browseEl.contains(el)
     }
-    if (focused && focused.mode === 'hover') {
-      const inside = (pointer.inside && pointInRect(pointer.x, pointer.y, focused.rect, 8)) || hold.pointer || hold.focus
-      if (inside) {
-        leaveSince = 0
-        return false
-      }
-      if (!leaveSince) leaveSince = now
-      if (now - leaveSince >= LEAVE_GRACE_MS) {
-        releaseFocus()
-        return false
-      }
-      return true
-    }
-    if (focused) return false
-    // a card that just went back: home yet, and has the pointer left the window since?
-    const landed = held !== null && focusValue[held.card] === 0 && backAt[held.card] < 0
-    if (held && !pointer.inside) {
-      if (landed) held = null
-      else if (!held.moved) held = { ...held, moved: true }
-    }
-    if (pointer.type !== 'mouse' || !pointer.inside || !pointer.eligible) {
-      candidate = -1
+    if (presented >= 0 && !allowed) {
+      // scrolled out of the browse section: the card goes back, and stays back under a resting pointer
+      release(true)
       return false
     }
-    const intent = now - pointer.movedAt <= INTENT_MS
-    // once a held card is home, look under a moved pointer even at rest, to see it off that card
-    let card = intent || (held !== null && held.moved && landed) ? cardAt(pointer.x, pointer.y) : -1
-    if (held) {
-      const past = pickPastHeld(held, pointer, card, landed)
-      held = past.held
-      card = past.card
+    const mouse = pointer.type === 'mouse' && pointer.inside
+    hover.open = presented >= 0 && presentedMode === 'hover' ? presented : -1
+    const before = hover.open
+    hoverIn.now = now
+    hoverIn.active = allowed && mouse && pointer.eligible
+    hoverIn.inside = pointer.inside
+    hoverIn.intent = now - pointer.movedAt <= INTENT_MS
+    hoverIn.x = pointer.x
+    hoverIn.y = pointer.y
+    // a resting mouse opens the card whose place it rests on, also where the open card has grown over it
+    hoverIn.under = hoverIn.active ? restingAt(pointer.x, pointer.y) : -1
+    hoverIn.overOpen = mouse && keepsOpen(before, hoverIn.under, before >= 0 && insideOpen(before, pointer.x, pointer.y))
+    hoverIn.holding = hold.pointer || hold.focus
+    const waiting = stepHover(hover, hoverIn)
+    if (hover.open !== before) {
+      if (hover.open >= 0) present(hover.open, 'hover')
+      else if (presented >= 0 && presentedMode === 'hover') {
+        // the pointer left it: it closes, with no hold, so coming back opens it again
+        presented = -1
+        hold.pointer = false
+        hold.focus = false
+      }
     }
-    if (!intent) {
-      candidate = -1
-      return false
-    }
-    if (card !== candidate) {
-      candidate = card
-      candidateSince = now
-    }
-    if (candidate < 0) return false
-    if (now - candidateSince >= DWELL_MS) {
-      focusCard(candidate, 'hover', null)
-      return true
-    }
-    return true
+    return waiting
+  }
+
+  /** The card a click at (x, y) opens: the open card, else a card that may open there; -1 for none. */
+  function cardToOpen(x: number, y: number): number {
+    if (presented >= 0 && quadOk[presented] && quadContains(quads, x, y, presented * 8)) return presented
+    const card = cardAt(x, y)
+    return card >= 0 && mayOpen(card) ? card : -1
+  }
+
+  /** A pointer cursor exactly where a click opens a lesson (in the browse section only). */
+  function updateCursor() {
+    const mouse = pointer.inside && pointer.type === 'mouse' && pointer.eligible
+    const on = mouse && browseEl !== null && zone !== null && shape.browse >= BROWSE_MIN && cardToOpen(pointer.x, pointer.y) >= 0
+    const el = on ? browseEl : null
+    if (el === cursorEl) return
+    if (cursorEl) cursorEl.style.cursor = ''
+    if (el) el.style.cursor = 'pointer'
+    cursorEl = el
   }
 
   // ---- each frame ----
@@ -604,48 +702,363 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   const v3 = new Vector3()
   const q4 = new Quaternion()
   const s3 = new Vector3()
+  const poseInput = { shape, motion, frame: frameA, open, emph, shift: 0, rest: null as RingShape | null, faced: null as RingShape | null, keep: null as typeof keep | null }
 
-  function computePoses() {
+  function computePoses(dt: number) {
+    poseInput.frame = frameA
+    poseInput.shift = sc[1]
+    // a card opened in the browse section grows only as far as the section's part of the screen allows, moved in from an edge
+    if (presented >= 0 && zone) {
+      keep.card = presented
+      keep.vp = vp
+      keepZone.left = margins.side
+      keepZone.width = Math.max(1, vp.width - 2 * margins.side)
+      keepZone.top = zone.top + KEEP_IN_PAD
+      keepZone.height = Math.max(1, zone.height - 2 * KEEP_IN_PAD)
+      poseInput.keep = keep
+    } else poseInput.keep = null
+    poser.compute(poseInput, reduced ? Infinity : dt)
     let dMin = Infinity
     let dMax = -Infinity
     for (let i = 0; i < N; i++) {
-      const ring = ringCardPose(i, N, shape, motion, ringPoses[i])
-      const f = focusValue[i]
-      const t = targets[i]
-      if (f > 0 && t) lerpPose(ring, t, f, poses[i])
-      else copyPose(ring, poses[i])
-      const depth = CAMERA.z - ring.p[2]
+      const p = poses[i]
+      const depth = CAMERA.z - p.p[2]
       if (depth < dMin) dMin = depth
       if (depth > dMax) dMax = depth
-      sortKey[i] = f > 0.001 ? 1e6 + f : -depth
+      sortKey[i] = open[i] > 0.001 ? 1e6 + open[i] : -depth
+      quadOk[i] = cardQuad(p, vp, quads, i * 8) ? 1 : 0
+      const rest = poser.bases[i]
+      restKey[i] = rest.p[2]
+      restOk[i] = cardQuad(rest, vp, restQuads, i * 8) ? 1 : 0
     }
-    const reach = (Math.hypot(RING.cardW, RING.cardH) / 2) * Math.abs(shape.scale)
+    restOrder.sort(byRestDepth)
+    const reach = (Math.hypot(RING.cardW, RING.cardH) / 2) * Math.max(1, shape.scale * 1.6, frameA.s)
     uniforms.uDepthRange.value.set(Math.max(0.1, dMin - reach), dMax + reach)
-    order.sort((a, b) => sortKey[a] - sortKey[b])
+    order.sort(byDepth)
   }
 
-  function writeInstances() {
+  function writeInstances(litAllowed: number) {
+    const mono = sc[0]
+    const band = frameA.narrow ? 1 : 0
+    // on a phone the page's text covers most of the screen and the cards are drawn large: the whole
+    // ring is a step darker there (not the browse section, where no text is)
+    const phone = frameA.narrow ? mix(SHADE.phone, 1, shape.browse) : 1
+    let spot = 0
+    for (let i = 0; i < N; i++) {
+      lit[i] = open[i] * litAllowed
+      if (lit[i] > spot) spot = lit[i]
+    }
     for (let k = 0; k < N; k++) {
       const i = order[k]
-      drawn[k] = i
       const p = poses[i]
       v3.set(p.p[0], p.p[1], p.p[2])
       q4.set(p.q[0], p.q[1], p.q[2], p.q[3])
       s3.setScalar(p.s)
       m4.compose(v3, q4, s3)
       mesh.setMatrixAt(k, m4)
-      slotData[k * 3] = slotFrom[i]
-      slotData[k * 3 + 1] = slotTo[i]
-      slotData[k * 3 + 2] = fade[i]
-      const f = focusValue[i]
-      stateData[k * 4] = f
-      stateData[k * 4 + 1] = f
-      stateData[k * 4 + 2] = monoFrom[i] + (monoTo[i] - monoFrom[i]) * fade[i]
-      stateData[k * 4 + 3] = 1
+      cardData[k * 4] = i
+      cardData[k * 4 + 1] = lit[i]
+      cardData[k * 4 + 2] = mono
+      cardData[k * 4 + 3] = 1
+      shadeData[k * 2] = Math.min(1, open[i] * 3)
+      // on a phone the band behind the text is darker still, all but its active card (stageContrast.test.ts checks both)
+      shadeData[k * 2 + 1] = mix(SHADE.recede, 1, Math.min(1, emph[i])) * mix(1, SHADE.band, poser.morph[i] * band * (1 - open[i])) * phone
     }
+    uniforms.uSpot.value = spot
     mesh.instanceMatrix.needsUpdate = true
-    slotAttr.needsUpdate = true
-    stateAttr.needsUpdate = true
+    cardAttr.needsUpdate = true
+    shadeAttr.needsUpdate = true
+  }
+
+  // ---- labels ----
+  /**
+   * The unit labels: above each group on a ring, a tab on its first card in the array. Each one is
+   * on or off (stageMath labelOn, with hysteresis, so a label at rest is shown or hidden, never left
+   * faint) and its opacity eases there (fadeToward, about 0.2 s): off while the cards morph between
+   * the ring and the array, where the open card has grown, under the header or the tab bar, near
+   * page text, or over a label nearer the viewer (the open card's group and the nearest group go
+   * first). Near page text, a link or a control (obstacles.ts) it also fades with its distance from
+   * it, at once, gone before it touches (textClearance): never over text, however fast the page
+   * scrolls. True while a label is still fading.
+   */
+  function placeLabels(dt: number, now: number): boolean {
+    const els = opts.dom.labels()
+    // the labels come in late in a section's blend, once its setting has taken over
+    const show = smoothstep((shape.labels - 0.65) / 0.35) * uniforms.uReveal.value * fade
+    // and rest while the cards morph between the ring and the array (they would sweep across the page)
+    const morphing = Math.min(shape.layout, 1 - shape.layout)
+    // on a narrow screen the array is behind the text: no labels there
+    const base = show * (1 - smoothstep(morphing / 0.12)) * (frameA.narrow ? 1 - shape.layout : 1)
+    let anyShown = false
+    for (let g = 0; g < G; g++) if (labelO[g] > 0) anyShown = true
+    if (base <= 0.001 && !anyShown) {
+      labelShown.fill(0)
+      return false
+    }
+
+    // a label the open card has grown under steps aside until it closes
+    let openCard = -1
+    for (let i = 0; i < N; i++) if (open[i] > 0.02 && (openCard < 0 || open[i] > open[openCard])) openCard = i
+    if (openCard >= 0 && quadOk[openCard]) quadBounds(quads, openBox, openCard * 8)
+    else openCard = -1
+    if (!labelsMeasured && base > 0.001) {
+      labelsMeasured = true
+      for (let g = 0; g < G; g++) {
+        labelW[g] = els[g]?.offsetWidth ?? 0
+        labelH[g] = els[g]?.offsetHeight ?? 0
+      }
+    }
+    obstacles.refresh(now)
+
+    const layoutT = shape.layout
+    for (let g = 0; g < G; g++) {
+      labelWant[g] = 0
+      if (base <= 0.001) continue
+      const grp = slots.groups[g]
+      // the ring: centred on the middle of the group, just above its topmost card on screen (a
+      // group on the ring's side stands as a column of cards facing the viewer)
+      const u = grp.mid + poser.pushAt(grp.mid, -1, true, open, frameA.narrow)
+      ringCardPose(u, slots.ringLength, shape, motion, ringPose)
+      const mid = projectPoint(ringPose.p, vp, onScreen)
+      const ringX = mid.x
+      const ringDepth = mid.depth
+      let ringY = mid.y - (RING.cardH * ringPose.s * vp.height) / (2 * Math.max(0.2, mid.depth) * TAN_HALF_FOV * 2)
+      for (let i = grp.first; i <= grp.last; i++) {
+        if (!restOk[i]) continue
+        for (let k = 0; k < 4; k++) ringY = Math.min(ringY, restQuads[i * 8 + 2 * k + 1])
+      }
+      // the array: a tab on the top left corner of the group's first card, as it is pushed and grown
+      const first = poses[grp.first]
+      side[0] = (-RING.cardW * first.s) / 2
+      side[1] = (RING.cardH * first.s) / 2
+      side[2] = 0
+      quatRotate(first.q, side, side)
+      anchorArray[0] = first.p[0] + side[0]
+      anchorArray[1] = first.p[1] + side[1]
+      anchorArray[2] = first.p[2] + side[2]
+      const c = projectPoint(anchorArray, vp, onScreen)
+      // centred above the group on the ring, left-aligned on the card's corner in the array
+      const cx = mix(ringX - labelW[g] / 2, c.x, layoutT)
+      const cy = mix(ringY, c.y, layoutT)
+      // kept on screen sideways; faded out under the header and the tab bar
+      const x = Math.round(Math.min(Math.max(cx, margins.side), vp.width - margins.side - labelW[g]))
+      const y = Math.round(cy - labelH[g] - LABEL_GAP)
+      labelNX[g] = x
+      labelNY[g] = y
+      const depth = mix(ringDepth, c.depth, layoutT)
+      labelDepth[g] = depth
+      // (off once it reaches the header or the tab bar: labels are on or off, so a narrow band will do)
+      const edge = smoothstep((y - margins.top) / LABEL_EDGE) * smoothstep((vp.height - margins.bottom - labelH[g] - y) / LABEL_EDGE)
+      const inView = depth > 0.2 ? edge : 0
+      // (a tab on the open card itself moves with it)
+      const covered =
+        openCard >= 0 &&
+        openCard !== grp.first &&
+        x < openBox.left + openBox.width &&
+        x + labelW[g] > openBox.left &&
+        y < openBox.top + openBox.height &&
+        y + labelH[g] > openBox.top
+          ? open[openCard]
+          : 0
+      // nor under the open card's caption (it is drawn over the labels)
+      const underCaption =
+        capShown &&
+        capSize.width > 0 &&
+        x - LABEL_PAD < capLeft + capSize.width &&
+        x + labelW[g] + LABEL_PAD > capLeft &&
+        y - LABEL_PAD < capTop + capSize.height &&
+        y + labelH[g] + LABEL_PAD > capTop
+      labelWant[g] = underCaption ? 0 : base * inView * (1 - covered)
+      // who goes first where two would overlap: the open card's group, then the nearest; a label
+      // already showing keeps its place a little longer, so two never swap back and forth
+      const mine = openCard >= grp.first && openCard <= grp.last
+      labelRank[g] = (mine ? -1e3 : 0) + depth - (labelO[g] > 0.5 ? 0.35 : 0)
+    }
+    labelOrder.sort(byLabelRank)
+    let placed = 0
+    let fading = false
+    for (let r = 0; r < G; r++) {
+      const g = labelOrder[r]
+      const el = els[g]
+      if (!el) continue
+      const x = labelNX[g]
+      const y = labelNY[g]
+      const reach = LABEL_TEXT_CLEAR.touch + LABEL_TEXT_CLEAR.fade + 16
+      labelClear[g] = labelWant[g] > 0.001 || labelO[g] > 0 || labelShown[g] ? obstacles.distance(x, y, labelW[g], labelH[g], reach) : reach
+      // on or off, with hysteresis: a label at rest is shown or hidden, never left part way
+      let on = labelOn(labelWant[g], labelClear[g], labelShown[g] === 1)
+      if (on) {
+        // over a label already placed (nearer, or the open card's group): this one gives way
+        for (let k = 0; k < placed; k++) {
+          const o = k * 4
+          if (x - LABEL_PAD < placedBoxes[o + 2] && x + labelW[g] + LABEL_PAD > placedBoxes[o] && y - LABEL_PAD < placedBoxes[o + 3] && y + labelH[g] + LABEL_PAD > placedBoxes[o + 1]) {
+            on = false
+            break
+          }
+        }
+        if (on) {
+          const o = placed * 4
+          placedBoxes[o] = x
+          placedBoxes[o + 1] = y
+          placedBoxes[o + 2] = x + labelW[g]
+          placedBoxes[o + 3] = y + labelH[g]
+          placed++
+        }
+      }
+      labelShown[g] = on ? 1 : 0
+      const want = on ? 1 : 0
+      const next = fadeToward(labelO[g], want, dt)
+      if (next !== want) fading = true
+      labelO[g] = next < 0.005 && want === 0 ? 0 : next
+      // near text it fades with the distance, straight away (not over time): only while it moves
+      // past text, since a label that stays near text turns off
+      const shown = Math.min(labelO[g], textClearance(labelClear[g]))
+      const opacity = shown < 0.005 ? 0 : shown
+      // it moves with its group while it shows or fades
+      const moved = opacity > 0 && (x !== labelX[g] || y !== labelY[g])
+      if (Math.abs(opacity - labelWritten[g]) > 0.002 || moved) {
+        el.style.opacity = opacity.toFixed(3)
+        if (opacity > 0) {
+          el.style.transform = `translate3d(${x}px, ${y}px, 0)`
+          labelX[g] = x
+          labelY[g] = y
+        }
+        labelWritten[g] = opacity
+      }
+    }
+    return fading
+  }
+
+  // ---- the caption ----
+  function emitCaption(card: number, shown: boolean) {
+    const lesson = lessons[card]
+    if (lesson) opts.onCaption({ lesson, shown })
+  }
+
+  function updateCaption(now: number) {
+    const want = presented
+    if (want !== capCard) {
+      if (capShown) {
+        capShown = false
+        emitCaption(capCard, false)
+        capSwapAt = now + CAPTION_SWAP_MS
+      } else if (now >= capSwapAt) {
+        capCard = want
+        capLeft = NaN
+        capAt.slot = -1
+        if (want >= 0) emitCaption(want, false)
+        else opts.onCaption(null)
+      }
+    } else if (capCard >= 0 && !capShown && open[capCard] >= CAPTION_AT) {
+      capShown = true
+      emitCaption(capCard, true)
+    }
+  }
+
+  function placeCaptionEl() {
+    const el = opts.dom.caption()
+    if (!el || capCard < 0 || !quadOk[capCard]) return
+    capSize.width = el.offsetWidth
+    capSize.height = el.offsetHeight
+    if (!capSize.width) return
+    // the other cards on screen, so the caption covers as little of them as it can
+    for (let i = 0; i < N; i++) {
+      const o = i * 4
+      if (quadOk[i]) {
+        quadBounds(quads, scratchBox, i * 8)
+        boxes[o] = scratchBox.left
+        boxes[o + 1] = scratchBox.top
+        boxes[o + 2] = scratchBox.left + scratchBox.width
+        boxes[o + 3] = scratchBox.top + scratchBox.height
+      } else boxes[o] = boxes[o + 1] = boxes[o + 2] = boxes[o + 3] = 0
+    }
+    capAvoid.skip = capCard
+    capAvoid.prev = capAt.slot
+    quadBounds(quads, capBox, capCard * 8)
+    const at = placeCaption(capBox, capSize, vp, margins, capAt, capAvoid)
+    const left = Math.round(at.left)
+    const top = Math.round(at.top)
+    if (left !== capLeft || top !== capTop) {
+      el.style.transform = `translate3d(${left}px, ${top}px, 0)`
+      capLeft = left
+      capTop = top
+    }
+    if (at.side !== capSide) {
+      el.dataset.side = at.side
+      capSide = at.side
+    }
+  }
+
+  // ---- the teaser on the open card ----
+  function ensureVideo(): HTMLVideoElement {
+    if (video) return video
+    const v = document.createElement('video')
+    v.muted = true
+    v.defaultMuted = true
+    v.playsInline = true
+    v.loop = true
+    v.preload = 'none'
+    v.setAttribute('aria-hidden', 'true')
+    v.addEventListener('playing', () => {
+      videoReady = true
+      wake()
+    })
+    v.addEventListener('error', () => {
+      videoReady = false
+    })
+    video = v
+    const tex = new VideoTexture(v)
+    tex.flipY = false
+    tex.generateMipmaps = false
+    tex.minFilter = LinearFilter
+    tex.magFilter = LinearFilter
+    videoTexture = tex
+    return v
+  }
+
+  function updateVideo(now: number, dt: number): boolean {
+    let want = -1
+    let best = 0.92
+    for (let i = 0; i < N; i++) {
+      if (lit[i] >= best && lessons[i].teaser) {
+        best = lit[i]
+        want = i
+      }
+    }
+    if (reduced || saveDataOn()) want = -1
+    if (want !== videoWant) {
+      videoWant = want
+      videoWantSince = now
+    }
+    let busy = false
+    if (videoCard >= 0 && videoCard !== want) {
+      // fade out, then stop
+      videoMix = Math.max(0, videoMix - dt / (VIDEO_FADE_SEC * 0.6))
+      busy = true
+      if (videoMix <= 0) {
+        video?.pause()
+        videoCard = -1
+        videoReady = false
+      }
+    } else if (videoCard < 0 && want >= 0 && now - videoWantSince >= VIDEO_DWELL_MS) {
+      const v = ensureVideo()
+      const src = lessons[want].teaser ?? ''
+      if (v.getAttribute('src') !== src) v.src = src
+      videoReady = false
+      v.currentTime = 0
+      void v.play().catch(() => {
+        videoReady = false
+      })
+      videoCard = want
+      busy = true
+    } else if (videoCard >= 0 && videoReady && videoMix < 1) {
+      videoMix = Math.min(1, videoMix + dt / VIDEO_FADE_SEC)
+      busy = true
+    } else if (want >= 0 && videoCard < 0) busy = true
+    uniforms.uVideo.value = videoReady && videoTexture ? videoTexture : texture
+    uniforms.uVideoSlot.value = videoCard >= 0 && videoReady ? videoCard : -10
+    uniforms.uVideoMix.value = videoReady ? videoMix : 0
+    return busy
   }
 
   function frame(now: number) {
@@ -666,33 +1079,77 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     lastNow = now
     clock += dt
     if (sizeDirty) applySize()
-    else if (placeDirty && focused) replaceFocus(focused)
-    placeDirty = false
     if (bgDirty) readBackground()
     if (textureDirty) {
       textureDirty = false
       texture.needsUpdate = true
     }
+    focusMargins(vp, bottomChrome(), margins)
 
     let busy = false
-    if (targetVec) {
+    // the setting: eased towards the scroll's blend, or (reduced motion) a quick crossfade to the new one
+    if (hasTarget) {
       if (reduced) {
-        values.set(targetVec)
-        velocities.fill(0)
-      } else if (!stepSprings(values, velocities, targetVec, dt)) busy = true
+        if (fadeDir < 0) {
+          fade = Math.max(0, fade - dt / REDUCED_FADE_SEC)
+          if (fade <= 0) {
+            snapAll()
+            fadeDir = 1
+          }
+          busy = true
+        } else if (fadeDir > 0) {
+          fade = Math.min(1, fade + dt / REDUCED_FADE_SEC)
+          if (fade >= 1) fadeDir = 0
+          busy = true
+        } else snapAll()
+      } else {
+        fade = 1
+        fadeDir = 0
+        for (let k = 0; k < F; k++) if (!stepSpring(values, velocities, k, target[k], dt, SPRING)) busy = true
+        for (let k = 0; k < F; k++) if (!stepSpring(restValues, restVelocities, k, restTarget[k], dt, SPRING)) busy = true
+        for (let i = 0; i < N; i++) if (!stepSpring(emph, emphV, i, emphT[i], dt, SPRING)) busy = true
+        if (!stepSpring(sc, scV, 0, scT[0], dt, SPRING)) busy = true
+      }
     }
     ringShape(values, shape)
-    const fit = viewportFit(vp)
-    shape.scale *= fit
-    shape.x *= fit
+    // smaller on a narrow screen; the browse ring fitted to the screen
+    fitShape(shape, vp)
+    // what the cards turn from and towards as they face the viewer (the browse section's neighbours alone, and its own setting)
+    const ends = facingEnds(restValues, values, restShapeOut, facedShapeOut)
+    if (ends.rest) fitShape(ends.rest, vp)
+    if (ends.faced) fitShape(ends.faced, vp)
+    poseInput.rest = ends.rest
+    poseInput.faced = ends.faced
 
-    const anyFocus = focused !== null
-    const speedTarget = anyFocus ? SLOW_WHILE_FOCUSED : 1
-    speedMul += (speedTarget - speedMul) * (1 - Math.exp(-4 * dt))
-    const spotTarget = anyFocus ? 1 : 0
-    spot += (spotTarget - spot) * (1 - Math.exp(-6 * dt))
-    if (Math.abs(spot - spotTarget) < 0.002) spot = spotTarget
-    else busy = true
+    // where cards may open: the browse section's part of the screen
+    zone = shape.browse > 0.01 && browseEl?.isConnected ? browseZone(rectOf(browseEl, browseBox), vp, margins, zoneBox) : null
+    if (presented >= 0 && presentedMode === 'touch' && (shape.browse < BROWSE_MIN || !zone)) release(false)
+
+    if (updatePointer(now)) busy = true
+
+    // how open each card is: the hovered or tapped one, and the one a lesson row opened while one
+    // section's setting holds the ring (it closes as soon as the next section starts to blend in)
+    const rowCard = settled >= SETTLED_MIN && externalOpen ? external : -1
+    for (let i = 0; i < N; i++) {
+      const want = i === presented || i === rowCard ? 1 : 0
+      if (reduced) {
+        open[i] = want
+        openV[i] = 0
+      } else if (!stepSpring(open, openV, i, want, dt, CARD_SPRING)) busy = true
+    }
+    // the array slides the row's card to the middle; with none, the unit brought out, else the
+    // first unit a little below the middle (so its label shows above it)
+    const unitMid =
+      dominantUnit && dominantUnit.length > 0 ? (slots.pos[dominantUnit[0]] + slots.pos[dominantUnit[dominantUnit.length - 1]]) / 2 : (slots.groups[0]?.mid ?? 0) - 1
+    scT[1] = external >= 0 ? slots.pos[external] : unitMid
+    if (reduced) {
+      sc[1] = scT[1]
+      scV[1] = 0
+    } else if (!stepSpring(sc, scV, 1, scT[1], dt, SHIFT_SPRING)) busy = true
+
+    let anyOpen = 0
+    for (let i = 0; i < N; i++) if (open[i] > anyOpen) anyOpen = open[i]
+    speedMul += (mix(1, SLOW_WHILE_OPEN, anyOpen) - speedMul) * (1 - Math.exp(-4 * dt))
 
     if (reduced) {
       motion.ringPhase = STILL.ringPhase
@@ -700,8 +1157,18 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
       motion.yaw = 0
       motion.pitchOffset = 0
     } else {
-      motion.ringPhase = (motion.ringPhase + IDLE.turn * shape.speed * speedMul * dt) % (2 * Math.PI)
-      motion.twistPhase = (motion.twistPhase + IDLE.twist * shape.spin * speedMul * dt) % 1
+      motion.ringPhase += IDLE.turn * shape.speed * speedMul * dt
+      // a card opened from a lesson row on a ring turns into view: the left of a rolodex, the front of a carousel
+      if (rowCard >= 0 && presented < 0) {
+        const at = shape.face < 0.5 ? Math.PI : -Math.PI / 2
+        const want = at - (2 * Math.PI * slots.pos[rowCard]) / slots.ringLength
+        motion.ringPhase += wrapCentred(want - motion.ringPhase, 2 * Math.PI) * (1 - Math.exp(-STEER_RATE * dt)) * (1 - shape.layout)
+      }
+      motion.ringPhase = wrapCentred(motion.ringPhase, 2 * Math.PI)
+      // the twist travels (slowly, with the setting's spin; in the browse section the cards face the
+      // viewer instead, whatever their twist, so nothing there turns them in their own planes)
+      motion.twistPhase += IDLE.twist * shape.spin * speedMul * dt
+      motion.twistPhase -= Math.floor(motion.twistPhase)
       const mouse = pointer.inside && pointer.type === 'mouse'
       const px = mouse ? (pointer.x / vp.width) * 2 - 1 : 0
       const py = mouse ? (pointer.y / vp.height) * 2 - 1 : 0
@@ -711,39 +1178,10 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
       busy = true // the idle turn and the grain never rest
     }
 
-    for (let i = 0; i < N; i++) {
-      if (fade[i] < 1) {
-        fade[i] = Math.min(1, fade[i] + dt / SET_FADE_SEC)
-        busy = true
-      }
-      if (backAt[i] >= 0) {
-        if (now >= backAt[i]) {
-          backAt[i] = -1
-          focusTween[i] = tweenTo(focusValue[i], 0, reduced ? 0 : MOTION.card.duration)
-        }
-        busy = true
-      }
-      const before = focusValue[i]
-      focusValue[i] = tweenStep(focusTween[i], dt, ease)
-      if (!tweenDone(focusTween[i])) busy = true
-      if (before > 0 && focusValue[i] === 0 && backAt[i] < 0 && focused?.card !== i) {
-        targets[i] = null
-        if (overridden[i]) {
-          overridden[i] = 0
-          fadeCard(i, setSlot[i], currentSet === 'mono' ? 1 : 0, !reduced)
-          busy = true
-        }
-      }
-    }
-
-    if (atlasReady && visible && externalPending && externalWanted) focusLesson(externalWanted, externalRoom)
-    if (updatePointer(now)) busy = true
-    computePoses()
-
-    if (focused && !focused.shown && tweenDone(focusTween[focused.card])) {
-      focused.shown = true
-      emitOverlay()
-    }
+    // the caption's size, read before anything on the page is written this frame
+    computePoses(dt)
+    updateCaption(now)
+    placeCaptionEl()
 
     if (atlasReady) {
       mesh.visible = true
@@ -754,29 +1192,49 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
       }
       uniforms.uReveal.value = easeInOutCubic(revealT / revealDur)
     }
+    // an open card is lit (full brightness and colour) only where no text is over it: the browse
+    // section, and the desktop array once it has fully formed beside the text
+    const arrayLit = frameA.narrow ? 0 : smoothstep((shape.layout - 0.9) / 0.1)
+    writeInstances(Math.max(shape.browse, arrayLit))
+    if (placeLabels(dt, now)) busy = true
+    updateCursor()
+    if (updateVideo(now, dt)) busy = true
     uniforms.uDim.value = shape.dim
-    uniforms.uSpot.value = spot
+    uniforms.uFade.value = fade
     uniforms.uTime.value = reduced ? 0 : clock
-    writeInstances()
     renderer.render(scene, camera)
 
-    return busy
+    return busy || presented >= 0 || capCard >= 0
+  }
+
+  function rectOf(el: Element, out: Rect): Rect {
+    const r = el.getBoundingClientRect()
+    out.left = r.left
+    out.top = r.top
+    out.width = r.width
+    out.height = r.height
+    return out
   }
 
   // ---- events ----
+  function eligibleTarget(target: EventTarget | null): boolean {
+    return pick.allows(target) && !!browseEl && target instanceof Node && browseEl.contains(target)
+  }
   function onPointerMove(e: PointerEvent) {
+    // a move the browser makes up after a scroll, at the same place, is not the mouse moving
+    const still = e.clientX === pointer.x && e.clientY === pointer.y && pointer.inside
     pointer.x = e.clientX
     pointer.y = e.clientY
     pointer.type = e.pointerType
     pointer.inside = true
     if (e.pointerType !== 'mouse') return
-    pointer.movedAt = performance.now()
+    if (!still) pointer.movedAt = performance.now()
     if (!visible || !atlasReady) {
       // no ring to pick from (a lesson, practice or test page): updatePointer works it out once it shows
       pointer.stale = true
       return
     }
-    pointer.eligible = pick.allows(e.target)
+    pointer.eligible = eligibleTarget(e.target)
     pointer.stale = false
     wake()
   }
@@ -787,8 +1245,18 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     }
   }
   function onPointerDown(e: PointerEvent) {
+    downType = e.pointerType
     if (e.pointerType === 'mouse' || !e.isPrimary) return
     tap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }
+  }
+  /** A mouse click on a card in the browse section opens its lesson (the caption's link does too). */
+  function onClick(e: MouseEvent) {
+    if (downType !== 'mouse' || e.button !== 0 || e.defaultPrevented) return
+    if (!visible || !atlasReady || !eligibleTarget(e.target)) return
+    const card = cardToOpen(e.clientX, e.clientY)
+    if (card < 0) return
+    e.preventDefault()
+    opts.onOpen(lessons[card], e.ctrlKey || e.metaKey || e.shiftKey)
   }
   function onPointerUp(e: PointerEvent) {
     if (e.pointerType === 'mouse') return
@@ -796,35 +1264,40 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     tap = null
     if (!t || t.id !== e.pointerId) return
     if (Math.hypot(e.clientX - t.x, e.clientY - t.y) > 10 || performance.now() - t.t > 600) return
-    const target = e.target
-    // a tap on the overlay is its link's
-    if (target instanceof Element && target.closest('[data-stage-overlay]')) return
-    if (focused) {
-      releaseFocus()
+    const tgt = e.target
+    // a tap on the caption is its link's
+    if (tgt instanceof Element && tgt.closest('[data-stage-overlay]')) return
+    pointer.type = e.pointerType
+    // the card tapped, or the nearest within a finger's width
+    const card = visible && atlasReady && eligibleTarget(tgt) ? cardNear(e.clientX, e.clientY) : -1
+    // a second tap on the open card goes to its lesson, like its caption's link
+    if (card >= 0 && card === presented && open[card] > 0.5) {
+      opts.onOpen(lessons[card], false)
       return
     }
-    if (!visible || !atlasReady || !pick.allows(target)) return
-    pointer.type = e.pointerType
-    const card = cardAt(e.clientX, e.clientY)
-    if (card >= 0) focusCard(card, 'touch', null)
+    if (card >= 0 && card !== presented && mayOpen(card)) {
+      present(card, 'touch')
+      return
+    }
+    // a tap anywhere else sends the open card back
+    if (presented >= 0) release(false)
   }
   function onPointerCancel() {
     tap = null
   }
   function onScroll() {
     pointer.stale = true
-    if (focused && focused.mode !== 'external' && Math.abs(window.scrollY - focused.scrollY) > vp.height * 0.25) releaseFocus()
-    // a card in a list's room moves with the list (and goes back once the room scrolls away)
-    else if (focused?.room) placeDirty = true
+    if (presented >= 0 && Math.abs(window.scrollY - presentedScrollY) > vp.height * 0.25) release(true)
     wake()
   }
   function onKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && focused && focused.mode !== 'external') releaseFocus()
+    if (e.key === 'Escape' && presented >= 0) release(true)
   }
   function onVisibility() {
     if (document.hidden) {
       cancelAnimationFrame(raf)
       raf = 0
+      video?.pause()
     } else wake()
   }
   function onThemeChange() {
@@ -833,18 +1306,12 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   }
   function onResize() {
     sizeDirty = true
-    // a new width lays the page out again: let a hovered or tapped card go; a new height (a phone's
-    // toolbar or keyboard coming or going) only moves it clear of the tab bar (applySize)
+    // a new width lays the page out again: let a hovered or tapped card go
     const width = window.innerWidth
     if (width !== lastWindowWidth) {
       lastWindowWidth = width
-      if (focused && focused.mode !== 'external') releaseFocus(true)
+      release(false)
     }
-    wake()
-  }
-  function onVisualViewportResize() {
-    if (!focused) return
-    placeDirty = true
     wake()
   }
   function onContextLost(e: Event) {
@@ -871,9 +1338,9 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   window.addEventListener('pointerdown', onPointerDown, passive)
   window.addEventListener('pointerup', onPointerUp, passive)
   window.addEventListener('pointercancel', onPointerCancel, passive)
+  window.addEventListener('click', onClick)
   window.addEventListener('scroll', onScroll, passive)
   window.addEventListener('resize', onResize, passive)
-  window.visualViewport?.addEventListener('resize', onVisualViewportResize, passive)
   window.addEventListener('keydown', onKeyDown)
   document.addEventListener('visibilitychange', onVisibility)
   canvas.addEventListener('webglcontextlost', onContextLost)
@@ -892,55 +1359,81 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     if (atlasReady || disposed) return
     atlasReady = true
     textureDirty = true
-    if (externalWanted) externalPending = true
     wake()
   }
   // start the reveal once every cover is in (or after a few seconds with what has arrived)
   const readyTimer = window.setTimeout(markReady, 3500)
   void atlas.settled.then(markReady)
 
+  // dev only: what the browser checks read (each card's quad and pose on screen, how open it is, the setting, the labels)
+  if (import.meta.env.DEV) {
+    ;(window as unknown as { __tgStage?: unknown }).__tgStage = {
+      quads,
+      quadOk,
+      open,
+      values,
+      fields: CONFIG_FIELDS,
+      lessons: lessons.map((l) => l.id),
+      poses,
+      restQuads,
+      alpha: poser.alpha,
+      labels: labelO,
+      lit,
+      state: () => ({ presented, external, externalOpen, rowCard: settled >= SETTLED_MIN && externalOpen ? external : -1, settled, capCard, capShown, videoCard, videoReady, videoMix, zone, reduced, held: hover.held }),
+    }
+  }
+
   return {
-    setConfig(config) {
+    setFrame(frameIn) {
       if (disposed) return
-      if (!config) {
+      if (!frameIn) {
         if (visible) {
           visible = false
           hiddenAt = performance.now()
-          releaseFocus(true)
+          release(false)
         }
         wake()
         return
       }
-      const vec = configVector(config)
-      const first = targetVec === null
+      const first = !hasTarget
       const asleep = !visible && !first && performance.now() - hiddenAt > SLEEP_AFTER_HIDE_MS
-      if (first || reduced || asleep) {
-        values.set(vec)
-        velocities.fill(0)
+      browseEl = frameIn.browse
+      lastFrame = frameIn
+      applyTargets(frameIn)
+      hasTarget = true
+      const key = configKey(frameIn.blend.dominant)
+      if (first || asleep) {
+        snapAll()
+        fade = 1
+        fadeDir = 0
+      } else if (reduced && key !== dominantKey) {
+        // reduced motion: fade out, jump to the new setting, fade in
+        fadeDir = -1
       }
+      dominantKey = key
       if (asleep) {
         // shown again after a page without the ring: reveal again, quicker
         revealT = 0
         revealDur = REVEAL_AGAIN_SEC
       }
-      targetVec = vec
       visible = true
-      if (!currentSet || !sameSet(currentSet, config.set)) {
-        if (focused && focused.mode !== 'external') releaseFocus()
-        applySet(config.set, !first && !asleep)
-      }
       wake()
     },
     setReducedMotion(next) {
+      if (next === reduced) return
       reduced = next
-      if (next && targetVec) {
-        values.set(targetVec)
-        velocities.fill(0)
+      // the targets depend on it (the dominant setting, or the scroll's blend): work them out again
+      // now, so the ring never stays half way between two sections until the next scroll
+      if (lastFrame) applyTargets(lastFrame)
+      if (next) {
+        fadeDir = 0
+        fade = 1
+        snapAll()
       }
       wake()
     },
     focusLesson,
-    holdOverlay(kind, on) {
+    holdCaption(kind, on) {
       hold[kind] = on
       wake()
     },
@@ -956,9 +1449,9 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
       window.removeEventListener('pointerdown', onPointerDown)
       window.removeEventListener('pointerup', onPointerUp)
       window.removeEventListener('pointercancel', onPointerCancel)
+      window.removeEventListener('click', onClick)
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onResize)
-      window.visualViewport?.removeEventListener('resize', onVisualViewportResize)
       window.removeEventListener('keydown', onKeyDown)
       document.removeEventListener('visibilitychange', onVisibility)
       canvas.removeEventListener('webglcontextlost', onContextLost)
@@ -966,8 +1459,17 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
       darkQuery?.removeEventListener('change', onThemeChange)
       themeObserver.disconnect()
       sizeObserver.disconnect()
-      if (focused?.shown) opts.onOverlay(null)
-      focused = null
+      obstacles.dispose()
+      if (capCard >= 0) opts.onCaption(null)
+      if (cursorEl) cursorEl.style.cursor = ''
+      cursorEl = null
+      presented = -1
+      if (video) {
+        video.pause()
+        video.removeAttribute('src')
+        video.load()
+      }
+      videoTexture?.dispose()
       geometry.dispose()
       material.dispose()
       texture.dispose()

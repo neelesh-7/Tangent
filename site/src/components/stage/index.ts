@@ -1,18 +1,21 @@
 /**
- * The 3D ring of lesson covers behind the page (docs/REDESIGN.md section 5).
+ * The 3D ring of lesson covers behind the page (docs/REDESIGN.md section 5): one card per published
+ * lesson, in unit groups.
  *
  * Mount <StageProvider> once around the app's routes (it owns the single fixed canvas). Then:
  * - useStagePage(config | null): the page's default setting (null: no ring on this page);
- * - useStageSection(ref, config): a section's setting, active once its top passes the bottom of the
- *   viewport (the last such section wins);
- * - useFocusLesson(): bring a lesson's card forward from outside, e.g. on a lesson link's focus;
+ * - useStageSection(ref, config): a section's setting, blended in as the section scrolls in;
+ * - useFocusLesson(): open a lesson's card in place from outside, e.g. from a lesson row;
+ * - useStageSectionHolds(ref): whether that section's setting holds the ring by itself (no
+ *   transition under way), when a lesson list may open its active row's card;
  * - STAGE_PRESETS: starting settings to spread.
  *
- * Hover picks a card only where the ring shows through the page: not over text, links, controls or
- * panels with a background. Add `data-stage-ignore` to an element to keep the pointer from picking
- * cards through it.
+ * Cards open on hover or tap only in a section whose setting has `browse` (the home page's browse
+ * section), never where text is on screen; and there only where the ring shows through the page:
+ * not over text, links, controls or panels with a background. Add `data-stage-ignore` to an element
+ * to keep the pointer from picking cards through it.
  */
 export { StageProvider } from './StageProvider'
-export { useFocusLesson, useStagePage, useStageSection } from './hooks'
-export { STAGE_PRESETS } from './presets'
-export type { LessonRoom, Rect, StageConfig, StageSet } from './types'
+export { useFocusLesson, useStagePage, useStageSection, useStageSectionHolds } from './hooks'
+export { AFTER_BROWSE, BROWSE_SECTION, STAGE_PRESETS } from './presets'
+export type { Rect, StageConfig, StageLayout, StageSet } from './types'

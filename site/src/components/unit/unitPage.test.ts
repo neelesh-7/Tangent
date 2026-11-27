@@ -105,6 +105,21 @@ describe('the Unit page, for a new visitor', () => {
         expect(text).toContain(unit.summary)
       })
 
+      it('sets the unit title one size down from huge, so a long one stays within two lines (owner, Nov 26)', () => {
+        const h1 = /<h1 [^>]*class="([^"]*)"/.exec(html)?.[1].split(' ') ?? []
+        expect(h1).toEqual(expect.arrayContaining(['text-medium', 'sm:text-large']))
+        expect(h1).not.toContain('text-huge')
+      })
+
+      it('sets every section title in the unit title’s size, never larger than the h1', () => {
+        const h2s = [...html.matchAll(/<h2 [^>]*class="([^"]*)"[^>]*>([^<]*)<\/h2>/g)].map((m) => ({ title: m[2], cls: m[1].split(' ') }))
+        expect(h2s.map((h) => h.title)).toEqual(expect.arrayContaining(['Lessons', 'Skills', 'Unit test', 'Unit resources']))
+        for (const h of h2s.filter((x) => ['Lessons', 'Skills', 'Unit test', 'Unit resources'].includes(x.title))) {
+          expect(h.cls, h.title).toEqual(expect.arrayContaining(['text-medium', 'sm:text-large']))
+          expect(h.cls.filter((c) => /(^|:)text-(huge|large)$/.test(c)), h.title).toEqual(['sm:text-large'])
+        }
+      })
+
       it('keeps every section, in order', () => {
         const ids = ['lessons-heading', 'skills-heading', 'test-heading', 'resources-heading']
         const at = ids.map((id) => html.indexOf(`id="${id}"`))

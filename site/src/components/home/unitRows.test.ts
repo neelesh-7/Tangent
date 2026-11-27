@@ -1,7 +1,8 @@
 /**
- * The units list (UnitsOverview, on the home and Units pages) as rows whose lessons slide down,
- * rendered to static markup: every published lesson is a link built with `paths`, a coming-soon
- * lesson is not, each unit has a disclosure button for its lessons, and the facts read right.
+ * The units list (UnitsOverview, on the home and Units pages) rendered to static markup: the text
+ * column beside the ring's array, each unit with a modest title and its published lessons listed
+ * as compact rows (number, title linking through `paths`, minutes), a coming-soon lesson not a link,
+ * and the facts reading right.
  */
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -45,20 +46,38 @@ describe('the units list', () => {
     for (const href of links) expect(href.toLowerCase()).not.toContain('mcv4u')
   })
 
-  it('gives each unit a button that shows and hides its lessons', () => {
-    const buttons = [...html.matchAll(/<button ([^>]*)>/g)].map((m) => m[1])
-    expect(buttons).toHaveLength(course.units.length)
-    course.units.forEach((unit, i) => {
-      const b = buttons[i]
-      expect(b).toContain('aria-expanded="false"')
-      expect(b).toContain(`aria-label="Lessons in ${unitLabel(unit)}: ${unit.title.replace(/&/g, '&amp;')}"`)
-      const id = /aria-controls="([^"]+)"/.exec(b)?.[1]
-      expect(id).toBeTruthy()
-      // the panel is the unit's lesson list, in the markup but hidden until opened
-      const panel = new RegExp(`<ol id="${id}" hidden=""[^>]*>(.*?)</ol>`).exec(html)
-      expect(panel, unit.title).not.toBeNull()
-      for (const lesson of unit.lessons) expect(panel?.[1]).toContain(`href="${paths.lesson(course, unit, lesson)}"`)
-    })
+  it('lists each unit’s lessons under it, shown (no disclosure), one compact row each', () => {
+    expect(html).not.toContain('<button')
+    expect(html).not.toContain('hidden=""')
+    for (const unit of course.units) {
+      const list = new RegExp(`<ol [^>]*aria-label="Lessons in ${unitLabel(unit)}: ${unit.title.replace(/&/g, '&amp;')}"[^>]*>(.*?)</ol>`).exec(html)
+      expect(list, unit.title).not.toBeNull()
+      const rows = [...(list?.[1] ?? '').matchAll(/<li [^>]*data-lesson-row="([^"]+)"[^>]*>(.*?)<\/li>/g)]
+      expect(rows.map((r) => r[1])).toEqual(unit.lessons.map((l) => l.id))
+      rows.forEach((row, i) => {
+        const lesson = unit.lessons[i]
+        // number, title (the link), minutes
+        expect(row[2]).toContain(`>${unit.number}.${i + 1}</span>`)
+        expect(row[2]).toContain(`href="${paths.lesson(course, unit, lesson)}"`)
+        expect(row[2]).toMatch(/<span class="text-sm whitespace-nowrap text-ink">\d+ min</)
+      })
+    }
+  })
+
+  it('keeps unit titles small: medium at most, never the huge size', () => {
+    for (const unit of course.units) {
+      const title = new RegExp(`<h3 class="([^"]*)"><a [^>]*href="${paths.unit(course, unit)}"`).exec(html)
+      expect(title, unit.title).not.toBeNull()
+      const cls = (title?.[1] ?? '').split(' ')
+      expect(cls).toContain('text-medium')
+      expect(cls.some((c) => /text-(large|huge)$/.test(c))).toBe(false)
+    }
+    expect(html).not.toMatch(/md:text-huge/)
+  })
+
+  it('keeps the text in the left column, beside the ring’s array, and starts with no lesson active', () => {
+    expect(html).toContain('tg-units-column')
+    expect(html).not.toContain('data-active')
   })
 
   it('keeps the curriculum note, the counts, the strands and the one coming-soon line', () => {
