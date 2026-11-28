@@ -2,7 +2,7 @@ import type { Lesson, NotesBlock } from '../../types'
 import { HIGHER_ORDER_SKILL_IDS as SKILL } from '../skills/higher-order-derivatives'
 
 /**
- * Second & Higher-Order Derivatives — video by the teacher (recorded 2026-11-04), edited from the raw
+ * Second & Higher-Order Derivatives — video (recorded 2026-11-04), edited from the raw
  * clips IMG_7708_12MB, IMG_7708_358MB and IMG_7709_508MB (see media/edl/higher-order-derivatives.json
  * and media/analysis/). Practice skills live in ../skills/higher-order-derivatives.ts and follow
  * the method used in the video. No lesson quiz (owner decision).

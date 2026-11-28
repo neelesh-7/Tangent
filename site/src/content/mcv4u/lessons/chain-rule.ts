@@ -2,7 +2,7 @@ import type { Lesson, NotesBlock } from '../../types'
 import { CHAIN_RULE_SKILL_IDS as SKILL } from '../skills/chain-rule'
 
 /**
- * The Chain Rule — video by the teacher (recorded 2026-11-03), edited from three raw clips (see
+ * The Chain Rule — video (recorded 2026-11-03), edited from three raw clips (see
  * media/edl/chain-rule.json): the intro take IMG_7686(1), the examples clip newbatch1 and the last
  * example newbatch4. Practice skills live in ../skills/chain-rule.ts and follow his method.
  * There is no lesson quiz (owner decision): practice, then the unit test and the course exam.

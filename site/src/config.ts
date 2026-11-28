@@ -19,7 +19,9 @@ export const DISCLAIMER = 'Not affiliated with the Ontario Ministry of Education
 
 /** Contact details for the footer ("Contact us" opens an email to this address; null hides the link). */
 export const CONTACT: { email: string | null; label: string } = {
-  email: '[removed]',
+  // none since Nov 28 2026: the old address was the former partner's, and the owner asked to remove
+  // the link until he gives a new one (null hides "Contact us" in the footer and the Privacy page)
+  email: null,
   label: 'Contact us',
 }
 

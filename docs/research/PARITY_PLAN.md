@@ -1295,6 +1295,6 @@ Members inactive for 13 months are auto-deleted.
 1. **Mastered only under timed conditions.** The plan caps mastery challenges at Proficient, so only quizzes, unit tests and exams reach Mastered. Khan lets challenges reach Mastered. Keep our stricter rule?
 2. **Teacher snapshots on our server.** This stores opt-in data about minors: a display name, skill levels and scores. The plan keeps it for 13 months of inactivity, or until the student stops sharing or the class is deleted. Is that retention acceptable, and do we need a school-board privacy note?
 3. **Full exam pause.** The plan allows pausing the 3-hour exam and reports the paused time; the real exam has no pause. Keep it, or make the full exam strict?
-4. **Credit line.** Show "Taught by the teacher" (or another name) on every lesson, as 3B credits its authors?
+4. **Credit line.** Show a "Taught by" credit with a name on every lesson, as 3B credits its authors?
 5. **Forgotten passwords.** With no email, a forgotten password means a lost account (local progress survives). Accept this, or show a one-time recovery code at sign-up?
 6. **Unit-test pass bar for "Up next".** The plan treats Level 3 (70%) as "done" before moving on to the next unit. Is that the right standard?

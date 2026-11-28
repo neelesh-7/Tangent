@@ -1,6 +1,6 @@
 /**
  * Skills for the lesson in ../lessons/product-rule.ts. Every generator follows the method
- * The teacher uses in the video (media/analysis/newbatch3_274MB.json, newbatch2_495MB.json):
+ * the teacher uses in the video (media/analysis/newbatch3_274MB.json, newbatch2_495MB.json):
  *
  *   (f·g)' = f'g + fg'  ("the derivative of the first times the second plus the derivative
  *                         of the second times the first")

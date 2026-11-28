@@ -311,7 +311,7 @@ Every full-solution skill must output the house layout: let statements with unit
 | 11 | **Set-up only** (test section): let statements, diagram, restrictions, one-variable objective expanded | 2–3 | Stop before differentiating. Grade the objective function and the interval. Types: box, cylinder, wire split (watch for a max at an endpoint), fencing. |
 | 12 | **Full-solution communication drill:** a given solution is missing items | 1–2 | Check against the 8-item test checklist: lets, diagram, restrictions, objective, critical numbers, testing, conclusion, units/rounding. |
 
-Suggested video gaps, since the teacher currently has only first principles, the power rule and the quotient rule:
+Suggested video gaps, since the videos currently cover only first principles, the power rule and the quotient rule:
 - the closed-interval method
 - the 8-step optimization template (fencing)
 - the open-box quadratic-formula problem

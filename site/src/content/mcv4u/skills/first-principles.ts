@@ -1,6 +1,6 @@
 /**
  * Skills for the lesson in ../lessons/first-principles.ts ("The Derivative from
- * First Principles", video by the teacher). Every generator follows the method he uses
+ * First Principles" video). Every generator follows the method the teacher uses
  * on the board (media/analysis/IMG_7673_1_761MB.json and IMG_7673_1018MB.json):
  *
  *  1. find f(x+h) FIRST, on its own line: rewrite f, erase every x and put

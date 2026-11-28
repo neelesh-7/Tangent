@@ -2,7 +2,7 @@ import type { Lesson, NotesBlock } from '../../types'
 import { POWER_RULE_SKILL_IDS as S } from '../skills/power-rule'
 
 /**
- * The Power Rule — video by the teacher (recorded 2026-11-03), edited from the raw clips
+ * The Power Rule — video (recorded 2026-11-03), edited from the raw clips
  * (see media/edl/power-rule.json). Practice skills live in
  * ../skills/power-rule.ts and follow the method used in the video.
  * There is no lesson quiz (owner decision): practice, then the unit test and the course exam.

@@ -2,7 +2,7 @@ import type { Lesson, NotesBlock } from '../../types'
 import { RELATED_RATES_SPHERES_SKILL_IDS as SKILL } from '../skills/related-rates-circles-spheres-squares'
 
 /**
- * Related rates, part 1: the growing balloon. Video by the teacher (recorded 2026-11-04), edited from
+ * Related rates, part 1: the growing balloon. Video (recorded 2026-11-04), edited from
  * the raw clips IMG_7710 (intro) and IMG_7713 (see media/edl/related-rates-spheres.json and
  * media/analysis/IMG_7713_1159MB.json). He recorded related rates as one long lesson; this is its
  * first example. Practice skills live in ../skills/related-rates-circles-spheres-squares.ts and

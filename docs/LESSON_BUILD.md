@@ -70,7 +70,7 @@ Then:
 4. `python media/pipeline/verify_cuts.py <edl> --rendered` re-transcribes the render and diffs it against the EDL's words.
 5. `python media/pipeline/web720.py <id>` makes the 720p copy (under 90 MB) for GitHub Pages: `deploy/web-videos/<id>-720p.mp4`, copied to `site/media/videos/`.
 
-**Caption rules:** fix Whisper's mistakes in the `.vtt`, and **bracket** every editorial change, for example `[denominator]`. The teacher's name is spelled **The teacher**. render.py already fixes "the teacher".
+**Caption rules:** fix Whisper's mistakes in the `.vtt`, and **bracket** every editorial change, for example `[denominator]`. Leave the teacher's name out of the captions (owner, Nov 28); render.py doesn't remove it, so do it by hand.
 
 All callout and chapter times are **final-video seconds**. Map them through `<id>.render.json` and check them against frame grabs of the render.
 
@@ -111,7 +111,7 @@ Copy the structure of `skills/quotient-rule.ts`: seeded `Skill.generate`, diffic
 - **Never copy** a worksheet or test question or function exactly. Reject them in the generator, along with the video's own board examples (see `isWorksheetQuotient` and the video-example filters).
 
 **How to solve them (the video):**
-- Every solution, hint and feedback line follows **The teacher's method from the video**: his steps, his order, his notation (for example, f and g found first and then plugged in, Leibniz layout where he uses it).
+- Every solution, hint and feedback line follows **the teacher's method from the video**: his steps, his order, his notation (for example, f and g found first and then plugged in, Leibniz layout where he uses it).
 - If a handout uses another method, keep the problem *type* but solve it his way.
 
 **What to leave out:**

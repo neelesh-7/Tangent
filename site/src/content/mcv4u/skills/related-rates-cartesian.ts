@@ -1,5 +1,5 @@
 /**
- * Skills for ../lessons/related-rates-cartesian.ts: the teacher's two-cars video
+ * Skills for ../lessons/related-rates-cartesian.ts: the two-cars video
  * (media/analysis/IMG_7716_1431MB.json). His example: car A leaves an intersection heading south
  * at 20 km/h; one hour later car B leaves heading east at 30 km/h; how fast is the distance
  * between them changing 2 h after A leaves? (a = 40 km, b = 30 km, c = 50 km, dc/dt = 34 km/h.)

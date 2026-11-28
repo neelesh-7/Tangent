@@ -2,7 +2,7 @@ import type { Lesson, NotesBlock } from '../../types'
 import { PRODUCT_RULE_SKILL_IDS as SKILL } from '../skills/product-rule'
 
 /**
- * The Product Rule — video by the teacher, edited from three raw clips (see media/edl/product-rule.json):
+ * The Product Rule — video, edited from three raw clips (see media/edl/product-rule.json):
  * the Nov 3 greeting (IMG_7684, only "Bismillahirrahmanirrahim. Welcome back calculus students.",
  * so nothing promises the quotient rule) and the Nov 4 examples (newbatch3, newbatch2). Practice
  * skills live in ../skills/product-rule.ts and follow the method used in the video.

@@ -1,5 +1,5 @@
 /**
- * Skills for ../lessons/related-rates-circles-spheres-squares.ts: the teacher's balloon video
+ * Skills for ../lessons/related-rates-circles-spheres-squares.ts: the balloon video
  * (media/analysis/IMG_7713_1159MB.json). His example: a spherical balloon's radius grows at
  * 0.5 cm/s; find the rate of change of the surface area when SA = 100π cm² (20π cm²/s).
  *

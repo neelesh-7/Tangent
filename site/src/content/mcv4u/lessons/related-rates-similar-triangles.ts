@@ -2,7 +2,7 @@ import type { Lesson, NotesBlock } from '../../types'
 import { RELATED_RATES_CONES_SKILL_IDS as SKILL } from '../skills/related-rates-similar-triangles'
 
 /**
- * Related rates, part 3: filling a conical tank. Video by the teacher (recorded 2026-11-05), edited from
+ * Related rates, part 3: filling a conical tank. Video (recorded 2026-11-05), edited from
  * the five IMG_7721 clips in content order 826MB → 107MB → 8MB (pickup) → 234MB → 153MB (all five
  * share one creation time; see media/edl/related-rates-cones.json and
  * media/analysis/IMG_7721_826MB.json). He solves it two ways: the product rule with

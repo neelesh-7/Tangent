@@ -2,7 +2,7 @@ import type { Lesson, NotesBlock } from '../../types'
 import { E_SKILL_IDS as S } from '../skills/the-number-e'
 
 /**
- * The Number e: video by the teacher (recorded 2026-11-05), edited from the raw clips IMG_7724_15MB (greeting),
+ * The Number e: video (recorded 2026-11-05), edited from the raw clips IMG_7724_15MB (greeting),
  * IMG_7724_289MB (the rule and Examples 1-3) and IMG_7724_464MB (Examples 4-5 and the sign-off); see
  * media/edl/the-number-e.json. Practice skills live in ../skills/the-number-e.ts and follow the method
  * used in the video. There is no lesson quiz (owner decision): practice, then the unit test and the exam.
