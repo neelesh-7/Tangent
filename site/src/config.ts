@@ -16,11 +16,13 @@ export const ABOUT_LINE =
   `${SITE_NAME} is a free study site for Ontario high-school math: short video lessons, practice with instant feedback, timed unit tests, a practice exam and review built from your own mistakes.`
 
 export const DISCLAIMER =
-  'Independent project. Not affiliated with the Ontario Ministry of Education or any school board.'
+  'Not affiliated with the Ontario Ministry of Education or any school board.'
 
 /** Contact details for the footer ("Contact us" opens an email to this address; null hides the link). */
 export const CONTACT: { email: string | null; label: string } = {
-  email: '[removed]',
+  // none since Nov 28 2026: the old address was the former partner's, and the owner asked to remove
+  // the link until he gives a new one (null hides "Contact us" in the footer and the Privacy page)
+  email: null,
   label: 'Contact us',
 }
 

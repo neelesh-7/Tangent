@@ -1,7 +1,7 @@
 import type { Lesson, NotesBlock } from '../../types'
 
 /**
- * The Derivative from First Principles — video by the teacher (recorded 2026-11-03), edited from the raw clips
+ * The Derivative from First Principles — video (recorded 2026-11-03), edited from the raw clips
  * (see media/edl/first-principles.json). Practice skills live in
  * ../skills/first-principles.ts and follow the method used in the video.
  * There is no lesson quiz (owner decision): practice, then the unit test and the course exam.

@@ -2,7 +2,7 @@ import type { Lesson, NotesBlock } from '../../types'
 import { B_TO_THE_X_SKILL_IDS as S } from '../skills/derivative-of-b-to-the-x'
 
 /**
- * Derivative of the Exponential Function aˣ — video by the teacher (recorded 2026-11-05), edited from the raw
+ * Derivative of the Exponential Function aˣ — video (recorded 2026-11-05), edited from the raw
  * clips IMG_7725_15MB (greeting), IMG_7726_230MB and IMG_7726_323MB (see media/edl/derivative-of-a-to-the-x.json).
  * Practice skills live in ../skills/derivative-of-b-to-the-x.ts and follow the method used in the video.
  * There is no lesson quiz (owner decision): practice, then the unit test and the course exam.

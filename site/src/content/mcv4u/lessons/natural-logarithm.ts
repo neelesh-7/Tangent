@@ -2,7 +2,7 @@ import type { Lesson, NotesBlock } from '../../types'
 import { LN_SKILL_IDS as S } from '../skills/natural-logarithm'
 
 /**
- * The Natural Logarithm — video by the teacher (recorded 2026-11-05), edited from the raw clips IMG_7725_14MB
+ * The Natural Logarithm — video (recorded 2026-11-05), edited from the raw clips IMG_7725_14MB
  * (greeting), IMG_7725_221MB (the rule, Examples 1-2) and IMG_7725_443MB (Examples 3-4, recap); see
  * media/edl/natural-logarithm.json. Practice skills live in ../skills/natural-logarithm.ts and follow the
  * method used in the video. There is no lesson quiz (owner decision): practice, then the unit test and the

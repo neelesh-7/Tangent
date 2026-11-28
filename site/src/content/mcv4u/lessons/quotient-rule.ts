@@ -2,7 +2,7 @@ import type { Lesson, NotesBlock } from '../../types'
 import { QUOTIENT_RULE_SKILL_IDS as SKILL } from '../skills/quotient-rule'
 
 /**
- * The Quotient Rule — video by the teacher (recorded 2026-11-03), edited from the raw clips
+ * The Quotient Rule — video (recorded 2026-11-03), edited from the raw clips
  * (see media/edl/quotient-rule.json). Practice skills live in
  * ../skills/quotient-rule.ts and follow the method used in the video.
  * There is no lesson quiz (owner decision): practice, then the unit test and the course exam.

@@ -22,7 +22,7 @@ The owner asked for it so a new session can carry on without asking him anything
 | Tests | The full suite passed on `eea4bdc` (tsc clean, no lint warnings, 99 files, 2,047 tests); the pipeline tests (189) last passed on `590d525`. Run `bash site/scripts/check-committed.sh` (with `REF=<commit>`) in the background; keep the laptop awake, or timed tests fail when it sleeps. |
 | Published | 3 units, 14 lessons, 69 skills, about 117.5 min of video, one timed test per unit (45 min each) and one timed practice exam (135 min). |
 | Last owner request | Nov 26 (evening), while reviewing the redesign preview: "make sure that everywhere in the site its spelled practice not practise" and "also change it on the live site" (live, `ca13ddf`); show sign-in and the admin on the preview with "Use the live server" (live API `eea4bdc`); and redesign feedback on the preview (one 3D cover per published video grouped by unit, smoother hover and section transitions, the units section as text left and covers right, remove the home graph, smaller unit titles), in progress on `redesign`. Before it, Nov 25 (late evening): "Yes, fix it", the faint checked checkboxes and radios on student pages in dark mode (11.2 #8). Done and live early Nov 26 (`b59e3d7`, then `fab392e` for what a review found it missed; Pages `719637b`). Next, the same morning: the owner asked for a full redesign in the style of https://imdday.ch/ (in progress on a branch; see `docs/REDESIGN.md`). Before it, Nov 25 (evening): "Yes, fix them", the check's six low leftovers (11.2 #8). Done and live the same evening (`6495316`). Before it, Nov 25: finish the dashboard browser check (11.2 #8), fix what it finds, release. Done and live the same day (`ec4b29d`). Before that, Nov 17, two requests, both live Nov 19 (`3e31a37`, `f301995`): run the admin dashboard on the main site, reached from an admin's account menu, and "make the admin dashboard look like this, but with the color theme/fonts/etc of the current site" (a dashboard with a collapsible sidebar; built with the site's own icons and tokens, no new dependencies, real figures only). Before that, Nov 17: "let the admin reupload the current videos that are up as well, and show analytics for every single thing" (visitors, videos watched per unit and lesson, how far into practice and unit tests, accounts, and more). Built and live Nov 17 (`bee9bb1` to `4aedba8`; docs/REUPLOAD.md, docs/ANALYTICS.md). Before that, Nov 16: the CV brief, "Find a free option" and "Yes, use Oracle". |
-| Biggest new finding | **Both Nov 17 features passed full local end-to-end runs**: analytics from site events to every dashboard tab, and a Quotient Rule video replacement from upload through re-timing (every proposal exact on a 2.0 s shift) to a dry-run publish that left the repo unchanged. Still not done live: the first real replacement, and the first real dashboard lesson (both need a recording uploaded and approved by the owner or the teacher, with the worker running on the laptop in `WORKER_PUBLISH=live`). |
+| Biggest new finding | **Both Nov 17 features passed full local end-to-end runs**: analytics from site events to every dashboard tab, and a Quotient Rule video replacement from upload through re-timing (every proposal exact on a 2.0 s shift) to a dry-run publish that left the repo unchanged. Still not done live: the first real replacement, and the first real dashboard lesson (both need a recording uploaded and approved by the owner, with the worker running on the laptop in `WORKER_PUBLISH=live`). |
 | Constraints | GitHub Pages: about 938 MB published of the 1 GB limit, so lessons made through the dashboard put their video on the media host instead (7.5); `deploy-pages.mjs` refuses a site over 990,000,000 bytes. The VM has 1 GB of memory (plus 2 GB swap) and 96 GB of disk. Oracle may reclaim an idle Always Free VM (7.6). |
 
 ---
@@ -32,8 +32,8 @@ The owner asked for it so a new session can carry on without asking him anything
 Tangent is a free learning site for Ontario Grade 12 Calculus & Vectors, modelled on Khan Academy. The calculus half comes first and vectors later. The owner's founding brief (Nov 4) asked for three things: work like khanacademy.org, be as straight to the point as jensenmath.ca, and need no sign-up.
 
 - Every lesson has:
-  - an edited whiteboard video by the teacher;
-  - about 20 minutes of practice with instant feedback that explains why an answer is wrong, solved the teacher's way;
+  - an edited whiteboard video;
+  - about 20 minutes of practice with instant feedback that explains why an answer is wrong, solved the video's way;
   - lesson notes and printables.
 - Each unit has a timed unit test, and the course has one timed practice exam.
 - Progress saves in the browser.
@@ -46,7 +46,7 @@ All of it was built between Nov 4 and Nov 6 2026. "Tangent" began as a placehold
 | Who | Role | Notes |
 |---|---|---|
 | Owner: Neelesh Sirdana (GitHub `neelesh-7`) | Product owner, university engineering student | Sends short messages, often numbered annotated screenshots, and decides everything. He passes requests on to the teacher. He wants university engineering courses eventually, but nothing about them may appear on the site now. |
-| The teacher (always **The teacher**, never "the teacher") | Teaches in the videos; the owner calls him "my friend" | **Job:** the owner never stated it. An early brief (Nov 4) called him "a university student". The site never mentions his job; keep it that way. **Filming:** whiteboard videos on an iPhone 16 in a classroom. Each opens with an Islamic greeting ("Bismillah, alhamdulillah ...") and then "Hello calculus students". **Habits:** says "lawn" for ln; frequent verbal slips (for example "power rule" for the product rule, "metres squared" for m³); often blocks the board. **His method is the authority for every solution.** Drive account `[removed]`. |
+| The teacher | Teaches in the videos; the owner calls him "my friend". Not a partner (owner, Nov 28: "its just me"), so the owner alone decides | **Name:** never write it anywhere (owner, Nov 28). He said it aloud in the Power Rule intro (about 0:05) and Whisper heard it in First Principles (about 0:24); since Nov 28 the captions leave it out and the published audio is silenced there (originals kept outside the repo). **Access:** his GitHub accounts' write access, the GitHub branch named after him, his admin listing on the live server and the footer contact address (his) were removed on Nov 28 at the owner's request. **Job:** the owner never stated it. An early brief (Nov 4) called him "a university student". The site never mentions his job; keep it that way. **Filming:** whiteboard videos on an iPhone 16 in a classroom. Each opens with an Islamic greeting ("Bismillah, alhamdulillah ...") and then "Hello calculus students". **Habits:** says "lawn" for ln; frequent verbal slips (for example "power rule" for the product rule, "metres squared" for m³); often blocks the board. **His method is the authority for every solution.** |
 | "My friend" who got the first preview | Unclear | The owner said "deploy it so my friend can see it" (Nov 5). He also calls the teacher "my friend" in the founding brief, so this is probably the teacher, but it was never confirmed. That person has the old `neelesh-7.github.io` link, which now 301-redirects to the domain. The founding brief also mentions a friend in electrical engineering. |
 | Other Drive owners | Own class materials shared with the owner | The course Drive unit folders belong to `guhaniyer05@gmail.com`. The tests folder (titled "CALC" in Drive) belongs to `nathanhuang314159314159314159@gmail.com`. These are students' filled-in handouts and marked tests, not teacher keys. |
 
@@ -61,7 +61,7 @@ Never type passwords and never sign in for the owner.
 | Domain and DNS | Cloudflare account "Neeleshsirdana28@gmail.com's Account" (id `27b4faa244f1590d70b8e7b4dabdc644`), zone `stayonthetangent.ca` | **Nameservers:** `leonidas.ns.cloudflare.com` and `teresa.ns.cloudflare.com`. **Don't touch** the unrelated domain on the same account, `mynutribox.ca`. **DNS page:** `https://dash.cloudflare.com/27b4faa244f1590d70b8e7b4dabdc644/stayonthetangent.ca/dns/records`. |
 | Google Drive | Owner's Google account `neeleshsirdana28@gmail.com` | The teacher's and the classmates' folders are shared with it. Drive is reached through the Google Drive connector (`mcp__8ef9a84f-b5f5-4d8b-909d-2ad6665032f8__*`): `search_files` with `parentId = '<id>'`, plus `get_file_metadata`. Downloads are capped at 10 MB, so **the owner downloads video zips himself.** |
 | Git identity for commits | Author name `Tangent` (a session convention, not an owner rule) | **Command:** `git -c user.name="Tangent" commit ...`. **Email so far:** taken from the harness's reported user email, which changed during the conversation. The first 10 commits used `avyuktmohan15@gmail.com` (don't use it again), the next 25 `neeleshsirdana1@gmail.com`, and HEAD `2ca250b` used the global `~/.gitconfig` address `neeleshsirdana28@gmail.com` (the repo has no local user setting). Either of the last two is fine; the simplest is to let the global email apply. |
-| Footer contact | `[removed]` ("Contact us" mailto) | The owner gave it on Nov 5. Set in `site/src/config.ts` `CONTACT`. |
+| Footer contact | None since Nov 28: the address given on Nov 5 belonged to the former partner, so the owner asked to remove "Contact us" until he gives a new address (`site/src/config.ts` `CONTACT.email` is `null`, which hides the footer link and the Privacy page's Questions line). | Set a new address there when the owner gives one. |
 | Railway CLI | Installed, login expired | Not used. |
 | Khan Academy | The owner's logged-in account | Explored once, read-only, on Nov 4 for feature parity. Never answer, start or change anything there. |
 | Chrome extension | The owner's real Chrome | **Its connection comes and goes:**<br>• Nov 4 12:47 EST: wouldn't connect.<br>• Nov 4 16:49 EST: connected, used for the Khan, 3Blue1Brown and Jensen exploration.<br>• Nov 5: not connected.<br>• Nov 6 00:21 EST: no browser found.<br>• Nov 6 00:23 EST: reconnected for Cloudflare DNS.<br>Check `list_connected_browsers` every time and never assume it is there. |
@@ -75,7 +75,7 @@ Never type passwords and never sign in for the owner.
 
 1. **The teacher's video is the authority.** Practice steps, worked solutions, hints, feedback and notes follow his steps, order, notation and layout (Leibniz where he uses it; related rates in his four steps). If a handout or the research suggests another method, the video wins.
    - History: founding brief ("the way he solves it is how you should solve it"), restated Nov 4 ("make sure that it follows the way the video is teaching it").
-   - Example: Ontario Ministry material prefers the product rule over the quotient rule; we keep the teacher's quotient rule.
+   - Example: Ontario Ministry material prefers the product rule over the quotient rule; we keep the video's quotient rule.
 2. **Worksheet-similar, never copied.**
    - Practice matches the class handouts and tests: same problem types, part structure, function families, number sizes, answer forms and wording ("Differentiate ...", "Determine dy/dx ...").
    - Generators reject the handouts' own functions and the teacher's board examples (the `isWorksheet*` and `isListed*` filters).
@@ -92,7 +92,7 @@ Never type passwords and never sign in for the owner.
 
 ### 2.2 Assessments
 
-1. **Lesson practice is about 20 minutes** with instant feedback: what is wrong, why, and the full correct solution in the teacher's method.
+1. **Lesson practice is about 20 minutes** with instant feedback: what is wrong, why, and the full correct solution in the video's method.
 2. **No lesson quizzes anywhere.** The founding brief wanted a timed quiz per lesson. On Nov 4 19:56 EST he said "remove the lesson quizzes". `/quiz/...` now redirects to practice.
 3. **One unit test per unit, target about 30 min; one course exam, target about 1 h 30 min, one sitting, no pause.**
    - Owner, Nov 4 19:50 EST: "20mins for each lesson, 30min test for each unit, and a 1hr 30mins exam for each course (time may vary because just make sure that every kind of question taught shows up, so it may be more or less wtv)".
@@ -183,7 +183,7 @@ Never type passwords and never sign in for the owner.
 | Accounts | Server-backed optional account built Nov 4. The static live site had none (Nov 5 hosting choice). Live since Nov 16 through the API host (the CV brief). |
 | Analytics | PARITY_PLAN skipped analytics, since they would need a banner. Nov 17: the owner asked for analytics, built as anonymous counts with no cookie or ID (so no banner), a Privacy page and a Settings switch (2.3 #5). |
 | Publishing | Owner-requested deploys at first, then publishing each checked batch and telling him (2.5 #1). |
-| Teacher name | Captions said "the teacher". Owner, Nov 5: "its the teacher". `render.py` now fixes it automatically. |
+| Teacher name | Captions misspelled the teacher's name. Owner, Nov 5, gave the right spelling, and `render.py` fixed it automatically. Nov 28: the owner asked for the name to be removed everywhere ("its just me"); the captions no longer name him and `render.py` has no name fix. |
 
 ---
 
@@ -443,7 +443,7 @@ Run these from `site/` unless noted.
 - **Generation:**
   - A skill is `{id, title, lessonId, misconceptionIds, generate(rng, opts)}`.
   - A problem is regenerated deterministically from `{skillId, seed, difficulty 1|2|3, targetMisconception}`.
-  - A `Problem` has a stem, parts with answers, misconceptions (with `wrongAnswer`) and teacher-method steps, plus hint, video link, `estSeconds`, `category` (KU/APP/TH/COM), `marks`, and `meta` (SymPy facts).
+  - A `Problem` has a stem, parts with answers, misconceptions (with `wrongAnswer`) and steps in the video's method, plus hint, video link, `estSeconds`, `category` (KU/APP/TH/COM), `marks`, and `meta` (SymPy facts).
   - Code: `generate.ts`, `rng.ts` (splitmix32); helpers in `author.ts` and `fmt.ts`.
 - **Checking:**
   - `check.ts`: numeric answers within 1e-6; expressions compared at 32 seeded sample points.
@@ -493,7 +493,7 @@ Run these from `site/` unless noted.
 - **Analytics (Nov 17, 2.3 #5):** `POST /api/stats` takes the anonymous counts: `text/plain`, no cookie, mounted before the CSRF guard and the session with its own Origin, type and size checks; bots, GPC and DNT get a 204 and nothing is counted. Counts are written every 60 s to `stats_daily` (kept 400 days) and `stats_total`, with per-day and total caps. The admin analytics routes `GET /api/admin/analytics`, `/api/admin/analytics/live` and `/api/admin/analytics/series` sit behind the admin gate; the report is cached 60 s and leaves admins' accounts out. Account facts (`account_facts`, one small summary per account) are built on each save and by an hourly backfill. Before a report is sent, a score, level or mastery spread with any group under 5 is hidden whole (account spreads as `null`, anonymous ones as one `[metric, key, -1, n]` row), and the series route answers `400 invalid_metric` for those metrics. Account ids must match `ID_RE`; each account keeps at most 400 lessons, 600 skills, 60 units, 10 courses and 200 mistakes, and the report at most 5,000 ids of each kind.
 - **Replacing a live lesson's video (Nov 17):** `POST /api/admin/uploads` with `replaces`, `GET /api/admin/jobs/:id/retime`, and the new answers `stale_base`, `retime_incomplete` and `already_live`.
 - **Docs:** `site/server/README.md` (every route, setting and limit, "Usage counts" included), `docs/ANALYTICS.md` (every analytics figure, its source, what is hidden and how long it is kept), `docs/REUPLOAD.md` (replacing a live lesson's video, end to end).
-- **Admins:** `ADMIN_USERNAMES=neelesh-admin,teacher-admin` (in `/etc/tangent/tangent.env`, root-only). An account counts only if it existed before its name was first listed, so a listed name nobody holds can't be claimed by signing up. neelesh-admin existed first. The teacher signs up as teacher-admin with a 16+ character password, then run the `admin-relist.ts` one-liner in the VM README.
+- **Admins:** `ADMIN_USERNAMES` (in `/etc/tangent/tangent.env`, root-only) lists only `neelesh-admin` since Nov 28 (the teacher's name, which never had an account, was taken off the list and out of `admin_names` at the owner's request after a backup; a pre-change copy of the env file sits next to it). An account counts only if it existed before its name was first listed, so a listed name nobody holds can't be claimed by signing up. To add an admin later: they sign up first, then list the name and run the `admin-relist.ts` one-liner in the VM README.
 - **CORS and CSRF:** `CORS_ORIGINS=https://stayonthetangent.ca`; other origins get no CORS headers and a 403 on any write. Admin paths carry CORS for that origin too (the dashboard is a page of the site), preflights for its JSON and chunk `PUT`s included; worker paths never do. **Security note:** the admin API now trusts requests from the site's origin, so the site must stay free of injectable HTML (it is: no user-generated HTML is ever rendered); anything that could run script there could act as a signed-in admin.
 - **Sessions and passwords:** cookie `tg_session` (httpOnly, Secure, SameSite=Lax: the site and `api.` are the same site, so it still goes along; 30 days sliding); scrypt N=16384.
 - **Rate limits:** login 10 failures per 10 min; sign-ups 300 per IP per hour; reports 20 per IP per hour; usage counts 6,000 requests per IP and 60,000 overall per hour; 10 bad worker tokens then 429. The sign-up, sign-in, report and count limits key on a daily-rotating HMAC of the IP, never the IP itself.
@@ -513,7 +513,7 @@ Run these from `site/` unless noted.
 | `transcribe.py <clip_id>\|all` | faster-whisper large-v3-turbo on the GPU (float16; CPU int8 fallback) with word timestamps. Skips clips that already have a transcript. |
 | `align.py` | Finds overlapping and repeated word runs (last run Nov 4, first batch only). |
 | `verify_cuts.py <edl> [--snap \| --rendered]` | Reports cuts that land inside a word, snaps cuts into pauses, or re-transcribes the render and compares it. |
-| `render.py <edl> [--preview]` | **Renders** 1080p30 with h264_nvenc, cleaned audio (highpass, denoise, loudnorm −16 LUFS) and 30 ms fades.<br>**Writes** `site/media/videos/<id>.mp4`, the poster, the `.vtt` captions (fixes the teacher → the teacher) and `media/edl/<id>.render.json` (source-to-final time map).<br>**Re-running it overwrites the hand-fixed captions and the poster;** restore the captions from git afterwards.<br>`--encoder h264_nvenc|libx264`; refuses to overwrite a finished video without `--force`. |
+| `render.py <edl> [--preview]` | **Renders** 1080p30 with h264_nvenc, cleaned audio (highpass, denoise, loudnorm −16 LUFS) and 30 ms fades.<br>**Writes** `site/media/videos/<id>.mp4`, the poster, the `.vtt` captions (with the `WORD_FIXES` spellings, none at present) and `media/edl/<id>.render.json` (source-to-final time map).<br>**Re-running it overwrites the hand-fixed captions and the poster;** restore the captions from git afterwards.<br>`--encoder h264_nvenc|libx264`; refuses to overwrite a finished video without `--force`. |
 | `web720.py <id>` | Two-pass x264 1280x720, at most 1000 kbps video, sized to stay under 90 MiB, AAC 96k. Writes `deploy/web-videos/<id>-720p.mp4` (what gets published) and a copy in `site/media/videos/`. |
 | `check_answers.py` | SymPy checks: `--problems <file>` (every committed practice problem, from `npx tsx scripts/export-problems.ts`), `--analysis` (the worked examples in `media/analysis`), `--job <answers.json>` (a dashboard job's board examples). Exit 0 pass, 1 a check failed, 2 bad input, 3 crash. |
 | `autocut.py <clip_id> --id <media-id>` | A first-draft EDL with a reason for every decision: trims dead air at the ends, plays silences of 3 s or more at 2x (board writing is never dropped), drops an earlier take when 12+ words are spoken again within 90 s. |
@@ -539,13 +539,13 @@ Follow **`docs/LESSON_BUILD.md`** exactly:
    - `render.py`;
    - `verify_cuts.py --rendered`;
    - `web720.py <id>`.
-4. **Fix the captions:** bracket every editorial change, and spell it the teacher.
+4. **Fix the captions:** bracket every editorial change, and leave the teacher's name out (owner, Nov 28).
 5. **Write the lesson** in `site/src/content/mcv4u/lessons/<slug>.ts`, copying `quotient-rule.ts`.
    - Chapters and callouts use **final-video seconds**, mapped through `render.json`.
    - notesDoc is built only from the video. Tips not in the video are labelled "From us (not in the video)".
    - The lesson summary and the unit summary describe what the video actually teaches.
 6. **Write the skills** in `skills/<slug>.ts` plus a `.test.ts`.
-   - Worksheet-style, the teacher's method, rejecting copies, with misconceptions, `t` links, category, marks, and SymPy meta.
+   - Worksheet-style, the video's method, rejecting copies, with misconceptions, `t` links, category, marks, and SymPy meta.
    - Register them in `skills/index.ts` and replace the `soon(...)` entry in `course.ts`, editing only those lines.
 7. **Check:** `measure-assessments` (about 20 min of practice), `tsc -b`, `oxlint`, and the contract test plus `src/content`, then the full suite in the background.
 8. **Main session only:** commit, then publish (2.5 #1).
@@ -614,7 +614,7 @@ Raw footage lives in `C:\Users\neele\Downloads\HighschoolVids\highschool calc vi
 
 - Ingest then reported "FOUND highschool unit 3-20261106T033059Z-1-002.zip: 3 new clip(s)" for a zip that holds 5 videos, and the owner was told "3 of the 6 Unit 3 clips are now filed" without anyone noticing.
 - From Nov 5 23:17 EST onward, the owner was told the e and ln explanation "isn't in the Drive".
-- On Nov 6 02:08 EST he was asked to "Ask the teacher whether IMG_7724 is still on his phone". He may have done so.
+- On Nov 6 02:08 EST he was asked to "Ask [the teacher] whether IMG_7724 is still on his phone". He may have done so.
 
 **The 5 clips** (the Drive title of every one is lowercase `IMG_7724.mov` or `IMG_7725.mov`):
 
@@ -814,11 +814,11 @@ New lessons made through the dashboard are served from `https://media.stayonthet
 - **Drive searches:**
   - Compare **createdTime**, not modifiedTime. In Unit 1, newbatch1-4 were created up to 18:53:14Z but modified up to 18:57:41Z, and a `modifiedTime >` query on Nov 14 even returned files outside the range.
   - List the whole folder and compare.
-  - The owner's own backup copy of the project in My Drive (`HighschoolVids`, id `1jmWqzidQEGOyy3ID0rT3Uvg6itqt6xX6`) duplicates the clips. Filter by owner `[removed]` or by the folder ids.
+  - The owner's own backup copy of the project in My Drive (`HighschoolVids`, id `1jmWqzidQEGOyy3ID0rT3Uvg6itqt6xX6`) duplicates the clips. Filter by the video folders' owner or by the folder ids.
 - **The teacher keeps adding files after sharing a folder.** Re-list the folder right before the owner downloads, and compare `unzip -l` with the manifest after each download.
 - **Disk:** C: is the only drive, 99% full, with 19 GB free of 929 GB on Nov 14, and it keeps falling while the owner works. Re-check before ingesting or rendering. A 1080p render is 100-500 MB; extracting the 5 clips needs about 1 GB.
 - **Whisper mishearings:** the board decides. Watch for:
-  - "the teacher";
+  - the teacher's name (leave it out of the captions);
   - "Calculi students" and "Calculate students";
   - "log" for ln; "one function" for ln function;
   - "code" for cone;
@@ -877,7 +877,7 @@ New lessons made through the dashboard are served from `https://media.stayonthet
 - Worksheet-matched practice for the first three lessons (`0fa4ae5`); the later lessons were built worksheet-matched from the start.
 - No cities or course codes, slug URLs, no em dashes, the new headline, the owner's Nov 6 page list, and the `/units` page.
 - Custom domain, HTTPS, redirects, and a CNAME on every deploy.
-- Contact email in the footer. The teacher's name is spelled the teacher in the captions and the pipeline.
+- Contact email in the footer. The teacher's name was spelled right in the captions and the pipeline (since Nov 28 they don't name him at all).
 - Related rates split into 3 lessons (the owner never objected).
 - Safe publish and check scripts are in the repo (`2ca250b`) and were tested on Nov 14.
 - This handoff, rewritten memory notes and the corrected IMG_7724 line in `docs/RESHOOT_LIST.md` (Nov 14).
@@ -967,7 +967,9 @@ New lessons made through the dashboard are served from `https://media.stayonthet
 
 ### 11.3 Waiting on the teacher (the owner relays)
 
-- **Admin account:** sign up on the site as `teacher-admin` with a 16+ character password and confirm it to the owner, who then runs the `admin-relist.ts` one-liner (`site/ops/oracle-vm/README.md`). Until then only `neelesh-admin` can use the dashboard. The dashboard has been on the site since Nov 19: after that, sign in on the site and pick "Admin dashboard" in the account menu (https://stayonthetangent.ca/admin).
+Nov 28: the owner says the teacher is no longer a partner ("its just me"); ask the owner whether any item below still stands.
+
+- **Admin account:** no longer needed: the teacher is not a partner since Nov 28, and his name is off `ADMIN_USERNAMES`; only `neelesh-admin` uses the dashboard. The dashboard has been on the site since Nov 19: after that, sign in on the site and pick "Admin dashboard" in the account menu (https://stayonthetangent.ca/admin).
 - **Product Rule Example 1 re-record.**
 - **The recordings in 6.5,** Equations of Tangents first, plus the class-test add-ons.
 - **No e or ln re-record is needed.** The owner may already have asked the teacher about IMG_7724 after Nov 6; tell him to call that off.
@@ -1058,7 +1060,7 @@ Don't run the full vitest suite in the foreground. Don't start, stop or publish 
 | 22f3a39, 2d5351f | Nov 5 03:49-04:00 | Unit tests, exam, challenges, notes and printables, progress v3; f′(a) held back |
 | e290944, ceda5cb | Nov 5 11:52-14:43 | Dev port fix; GitHub Pages deploy script |
 | 6f648a0, 0ae0bee | Nov 5 15:46-16:03 | Stripped redesign (later reverted) |
-| 3938898, d112ba9, 4bd8aa5 | Nov 5 20:33-22:32 | Contact email and the teacher spelling; ingest.py; Node import fix |
+| 3938898, d112ba9, 4bd8aa5 | Nov 5 20:33-22:32 | Contact email and the teacher's name spelling; ingest.py; Node import fix |
 | 2ffd32e, 51e6f73, 57f0e9a | Nov 5 23:11-23:17 | Original design back; How it works removed; LESSON_BUILD.md |
 | 0fa4ae5 | Nov 5 23:27 | Worksheet-matched practice for the first 3 lessons |
 | 7542125, 469a0c3, 8eac2eb, 8bd5971 | Nov 6 00:05-00:34 | No cities or codes; publish only referenced videos; slug URLs; CNAME |
@@ -1085,7 +1087,7 @@ Don't run the full vitest suite in the foreground. Don't start, stop or publish 
 
 ### 15.2 Drive ids
 
-**Video folders (owner `[removed]`):**
+**Video folders (the teacher's, shared with the owner):**
 - Unit 1 "highschool calc videos " (the name ends with a space): `1hQlSg1Iega1f0DlzTP71UVTF82UqeiPW`
 - Unit 2 "highschool calc unit 2": `1lK6Vv1kzf00f9082v9OMVIjTWSmj9oc6`
 - Unit 3 "highschool unit 3": `1ww3QQmu8ZrWUAbUq4q6MDHvOHw14BvLI`

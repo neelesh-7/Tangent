@@ -2,7 +2,7 @@ import type { Lesson, NotesBlock } from '../../types'
 import { RELATED_RATES_CARTESIAN_SKILL_IDS as SKILL } from '../skills/related-rates-cartesian'
 
 /**
- * Related rates, part 2: two cars leaving an intersection. Video by the teacher (recorded 2026-11-04),
+ * Related rates, part 2: two cars leaving an intersection. Video (recorded 2026-11-04),
  * edited from IMG_7716 (see media/edl/related-rates-cartesian.json and
  * media/analysis/IMG_7716_1431MB.json): the second example of his related-rates lesson, trimmed
  * so it stands alone (no "on to our next / third and final question"). He says it is "the same

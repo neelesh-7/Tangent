@@ -1,4 +1,4 @@
-# Tangent: Recording Plan for the teacher (MCV4U Units 1–5.5)
+# Tangent: Recording Plan (MCV4U Units 1–5.5)
 
 This is every video needed for Units 1–5.5, in teaching order: the Drive's unit order and the class notes' day order. Lesson numbers refer to `COURSE_MAP.md`. The board layouts follow `METHODS_AND_NOTATION.md`.
 

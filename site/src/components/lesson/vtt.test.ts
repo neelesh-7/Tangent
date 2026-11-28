@@ -39,7 +39,7 @@ describe('parseVtt', () => {
       '',
       'intro-1',
       '00:00:00.200 --> 00:00:04.350 align:start position:10%',
-      '<v the teacher>Welcome back</v> calculus',
+      '<v Teacher>Welcome back</v> calculus',
       'students. &amp; friends &lt;3',
       '',
       '00:04.200 --> 00:08.880',

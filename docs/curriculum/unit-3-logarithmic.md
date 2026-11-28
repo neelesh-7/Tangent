@@ -511,7 +511,7 @@ Difficulty is on a 1–5 scale. "Mirror" names the exact layout to reproduce.
 | S18 | "Show that" / proofs: y = Ae^{kx} + Be^{−kx} satisfies y'' = k²y; derive d/dx ln x (from e^y = x), d/dx b^x (from ln of both sides), d/dx log_b x (3 ways) | 3–5 | Exactly the steps in §2. The ln x proof and the b^x derivation are flagged as test-eligible. |
 | S19 | Conceptual: e as the limit of (1 + 1/n)^n via compound interest; e^x as its own derivative from a table of slopes | 1–2 | Fill tables, observe convergence. Low priority, and good for a concept video. |
 
-**Suggested videos for the teacher,** in order:
+**Suggested videos,** in order:
 1. e and d/dx e^x
 2. Chain rule with e^{g(x)}: composition layout vs Leibniz layout
 3. ln x: definition, the proof of d/dx ln x, and ln(stuff)

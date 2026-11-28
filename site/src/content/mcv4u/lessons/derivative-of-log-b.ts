@@ -2,7 +2,7 @@ import type { Lesson, NotesBlock } from '../../types'
 import { LOG_B_SKILL_IDS as S } from '../skills/derivative-of-log-b'
 
 /**
- * Derivative of the Logarithmic Function logₐ x — video by the teacher (recorded 2026-11-05), edited from the raw
+ * Derivative of the Logarithmic Function logₐ x — video (recorded 2026-11-05), edited from the raw
  * clips IMG_7727_15MB (greeting) and IMG_7727_762MB (see media/edl/derivative-of-log-a.json).
  * Practice skills live in ../skills/derivative-of-log-b.ts and follow the method used in the video.
  * There is no lesson quiz (owner decision): practice, then the unit test and the course exam.

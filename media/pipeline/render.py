@@ -101,8 +101,8 @@ def fmt_vtt(t: float) -> str:
     return f"{int(h):02d}:{int(m):02d}:{s:06.3f}"
 
 
-# Whisper's spellings that the captions must not keep (the teacher spells his name "the teacher").
-WORD_FIXES = {"the teacher": "the teacher"}
+# Whisper's spellings that the captions must not keep, as {wrong: right} (none at present).
+WORD_FIXES: dict[str, str] = {}
 
 
 def fix_word(word: str) -> str:

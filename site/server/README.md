@@ -364,7 +364,7 @@ changes in "Replacing a live lesson's video" below; the whole path is in
 - **Deleting an admin account:** an account whose name is on `ADMIN_USERNAMES` can't be deleted from the site
   (`409 admin_account` from `/api/auth/delete-account`), so nobody locks the dashboard by mistake or frees a listed
   name. Take the name off the list and restart first; the account can then be deleted like any other.
-- **A name listed before its account existed** (on the live VM: `teacher-admin`): once the person has signed up and
+- **A name listed before its account existed** (on the live VM: the teacher's): once the person has signed up and
   confirms they made that account (they sign in to it themselves; nobody else needs their password), run
   `scripts/admin-relist.ts <name>` against the live database and restart. It forgets when the name was first
   listed, so the restart lists it afresh and the account, now older than the listing, gets in. It does nothing

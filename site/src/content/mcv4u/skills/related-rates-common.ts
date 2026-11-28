@@ -1,5 +1,5 @@
 /**
- * Shared pieces for the three related-rates lessons (the teacher's balloon, two-cars and conical-tank
+ * Shared pieces for the three related-rates lessons (the balloon, two-cars and conical-tank
  * videos). Every solution follows the steps he uses in all three videos ("the same systematic
  * process"):
  *

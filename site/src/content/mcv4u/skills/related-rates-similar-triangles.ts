@@ -1,5 +1,5 @@
 /**
- * Skills for ../lessons/related-rates-similar-triangles.ts: the teacher's conical-tank video
+ * Skills for ../lessons/related-rates-similar-triangles.ts: the conical-tank video
  * (media/analysis/IMG_7721_826MB.json and the four IMG_7721 pickup clips). His example: a conical
  * tank 9 m deep with a 3 m radius at the top fills at 4 m³/min; how fast is the depth changing
  * when the water is 6 m deep? (r = h/3, dV/dt = (1/9)πh² dh/dt, dh/dt = 1/π m/min.)

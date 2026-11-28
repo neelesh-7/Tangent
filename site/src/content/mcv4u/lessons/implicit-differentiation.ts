@@ -2,7 +2,7 @@ import type { Lesson, NotesBlock } from '../../types'
 import { IMPLICIT_SKILL_IDS as SKILL } from '../skills/implicit-differentiation'
 
 /**
- * Implicit Differentiation — video by the teacher (recorded 2026-11-05), edited from the raw clips
+ * Implicit Differentiation — video (recorded 2026-11-05), edited from the raw clips
  * IMG_7722_15MB, IMG_7723_209MB and IMG_7723_734MB (see media/edl/implicit-differentiation.json and
  * media/analysis/). Practice skills live in ../skills/implicit-differentiation.ts and follow the
  * method used in the video (Leibniz layout, his order of steps). No lesson quiz (owner decision).
