@@ -7,7 +7,7 @@ import { BookIcon, ClockIcon } from '../ui/Icon'
 
 /**
  * Friendly state for an unknown lesson id or a lesson whose practice isn't ready yet (no video yet: no content).
- * On the practice page it is the whole page (a huge title, like the other start screens); on the
+ * On the practice page it is the whole page (a page title, like the other start screens); on the
  * worksheet it stays a panel inside the print frame.
  */
 export function LessonUnavailable({ loc, what }: { loc: LessonLocation | undefined; what: 'practice' | 'worksheet' }) {

@@ -1,78 +1,31 @@
 /**
- * Read-only facts about unit tests, the course exam, mastery challenges and
- * skill counts, for cards, the skill grid and `nextStep`.
+ * Read-only facts about unit tests and the course exam, for cards, the home page's test rows and
+ * `nextStep`.
  *
- * The assessment blueprints (`unitTestBlueprint`, `examBlueprint`, engine) and
- * the progress selectors (`proficientOrHigher`, `challengeStatus`) are the
- * source of truth; this module only shapes their numbers for the course pages.
- * (It imports engine/assessments directly, not engine/api, so the answer
- * checker stays out of the course-page bundles.)
+ * The assessment blueprints (`unitTestBlueprint`, `examBlueprint`, engine) and the progress
+ * selectors are the source of truth; this module only shapes their numbers for the course pages.
+ * (It imports engine/assessments directly, not engine/api, so the answer checker stays out of the
+ * course-page bundles.)
  */
 import type { Course, Lesson, Unit } from '../../content/types'
-import { challengeEstimateMinutes, EXAM_TARGET_MINUTES, examBlueprint, UNIT_TEST_TARGET_MINUTES, unitTestBlueprint } from '../../engine/assessments'
-import { challengeStatus, ontarioLevel, proficientOrHigher, sessionScorePct, type OntarioLevel } from '../../lib/progress/selectors'
+import { examBlueprint, unitTestBlueprint } from '../../engine/assessments'
+import { ontarioLevel, sessionScorePct, type OntarioLevel } from '../../lib/progress/selectors'
 import type { ProgressState, SessionRecord } from '../../lib/progress/types'
-
-export { EXAM_TARGET_MINUTES, UNIT_TEST_TARGET_MINUTES }
-/** Mastery challenge: 6 questions on 3 skills (WP1.3). */
-export const CHALLENGE_QUESTIONS = 6
 
 // ---------------------------------------------------------------------------
 // Scope helpers
 // ---------------------------------------------------------------------------
 
-export const isReady = (lesson: Lesson): boolean => lesson.status === 'ready'
+const isReady = (lesson: Lesson): boolean => lesson.status === 'ready'
 
 export function readyLessonsOf(scope: Course | Unit): Lesson[] {
   const lessons = 'units' in scope ? scope.units.flatMap((u) => u.lessons) : scope.lessons
   return lessons.filter(isReady)
 }
 
-/** Distinct skill ids of the ready lessons in a course, unit or lesson, in lesson order. */
-export function readySkillIdsOf(scope: Course | Unit | Lesson): string[] {
-  const lessons = 'units' in scope ? readyLessonsOf(scope) : 'lessons' in scope ? readyLessonsOf(scope) : isReady(scope) ? [scope] : []
-  const out: string[] = []
-  const seen = new Set<string>()
-  for (const l of lessons)
-    for (const id of l.skills)
-      if (!seen.has(id)) {
-        seen.add(id)
-        out.push(id)
-      }
-  return out
-}
-
 /** Units that have at least one ready lesson. */
 export function unitsWithReadyLessons(course: Course): Unit[] {
   return course.units.filter((u) => u.lessons.some(isReady))
-}
-
-// ---------------------------------------------------------------------------
-// "X of Y skills Proficient or higher"
-// ---------------------------------------------------------------------------
-
-export interface SkillStats {
-  count: number
-  total: number
-  pct: number
-}
-
-/** "X of Y skills Proficient or higher" over the ready lessons of a course, unit or lesson. */
-export function skillStats(s: ProgressState, scope: Course | Unit | Lesson): SkillStats {
-  return proficientOrHigher(s, scope)
-}
-
-/**
- * True once any skill of the scope's ready lessons has a checked answer (level above Not started).
- * Until then mastery numbers stay hidden: a new visitor sees no "0%" (no-nagging rule).
- */
-export function hasSkillActivity(s: ProgressState, scope: Course | Unit | Lesson): boolean {
-  return readySkillIdsOf(scope).some((id) => (s.skills[id]?.level ?? 'not-started') !== 'not-started')
-}
-
-export function skillStatsLine(stats: SkillStats): string {
-  if (stats.total === 0) return 'No skills yet'
-  return `${stats.count} of ${stats.total} ${stats.total === 1 ? 'skill' : 'skills'} Proficient or higher`
 }
 
 // ---------------------------------------------------------------------------
@@ -112,7 +65,7 @@ function fromBlueprint(scope: Course | Unit, b: { questions: number; minutes: nu
   }
 }
 
-/** Questions, time and coverage of a unit's test (every skill of every ready lesson at least once). */
+/** Questions, time and coverage of a unit's test (every ready lesson, at least one question each). */
 export function unitTestInfo(unit: Unit): AssessmentInfo {
   const hit = unitCache.get(unit.id)
   if (hit) return hit
@@ -121,7 +74,7 @@ export function unitTestInfo(unit: Unit): AssessmentInfo {
   return info
 }
 
-/** Questions, time and coverage of the course exam (one sitting, ~90 min, every skill of every ready lesson). */
+/** Questions, time and coverage of the course exam (one sitting, ~90 min, every ready lesson). */
 export function examInfo(course: Course): AssessmentInfo {
   const hit = examCache.get(course.id)
   if (hit) return hit
@@ -195,29 +148,3 @@ export function levelLabel(r: Pick<BestResult, 'pct' | 'level'>): string {
 
 const SHORT_DATE = new Intl.DateTimeFormat('en-CA', { month: 'short', day: 'numeric' })
 export const shortDate = (t: number): string => SHORT_DATE.format(new Date(t))
-
-// ---------------------------------------------------------------------------
-// Mastery challenge
-// ---------------------------------------------------------------------------
-
-export interface ChallengeInfo {
-  unlocked: boolean
-  familiarOrHigher: number
-  proficientOrHigher: number
-  doneToday: boolean
-}
-
-/** Unlocks at 3 skills Familiar or higher and 1 Proficient or higher (Khan's rule); at most one per 12 hours. */
-export function challengeInfo(s: ProgressState, course: Course, now: number = Date.now()): ChallengeInfo {
-  return challengeStatus(s, course, now)
-}
-
-/**
- * "about 14 min": the expected length of the challenge the learner would get
- * now (its 3 skills at their last practiced difficulty and one above), the
- * same number the challenge intro shows.
- */
-export function challengeMinutesLabel(s: ProgressState, course: Course, now: number = Date.now()): string {
-  const minutes = challengeEstimateMinutes(s, course, now)
-  return minutes > 0 ? `about ${Math.max(1, Math.round(minutes))} min` : 'untimed'
-}

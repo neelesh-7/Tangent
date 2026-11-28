@@ -63,7 +63,7 @@ export function UnitTestRow({ unit, progress }: { unit: Unit; progress: Progress
         <>
           <p className="font-medium">{best ? 'Take the unit test again' : 'Ready for the unit test?'}</p>
           <p className="mt-1 max-w-[52ch]">
-            At least one question on every skill in this unit, timed like a real test. You’ll see your marks and every solution when you hand it in.
+            At least one question on every lesson in this unit, timed like a real test. You’ll see your marks and every solution when you hand it in.
           </p>
           <p className="mt-3 font-medium">{assessmentMeta(info, { marks: true })} · timed</p>
           {covers ? <p className="mt-1 max-w-[52ch]">{covers}</p> : null}

@@ -90,7 +90,6 @@ function grid(fgs: (theme: Theme) => string[], bgs: (theme: Theme) => string[]):
 const PAGE = ['canvas', 'surface', 'surface-2']
 const TEXT = ['ink', 'muted', 'faint', 'brand-ink', 'accent-ink', 'success', 'danger', 'warning', 'accent-700']
 const TINTS = ['brand-50', 'brand-100', 'accent-soft', 'success-soft', 'danger-soft', 'warning-soft']
-const MASTERY = ['mastery-attempted', 'mastery-familiar', 'mastery-proficient', 'mastery-mastered']
 // marks whose meaning is a hue: right, wrong, warning
 const HUE_MARKS = ['success-mark', 'danger-mark', 'warning-mark']
 // the player's fixed colours
@@ -188,8 +187,8 @@ describe('borders and marks', () => {
     expect(far).toEqual([])
   })
 
-  it('draws every mastery level at 3:1 against the page and both panels', () => {
-    expect(below(3, grid(() => MASTERY, () => PAGE))).toEqual([])
+  it('draws the graphs’ blue curve at 3:1 against the page and both panels', () => {
+    expect(below(3, grid(() => ['graph-blue'], () => PAGE))).toEqual([])
   })
 
   it('shows the focus outline (brand-500) at 3:1 on the page, the panels and a selected tint', () => {

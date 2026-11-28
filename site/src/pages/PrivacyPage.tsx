@@ -1,13 +1,15 @@
 // /privacy: what Tangent keeps, where, and for how long. The facts behind each line:
 // the 30-day cookie (server/auth.ts SESSION_TTL_MS), Google Fonts (index.html), the nightly
 // backups (server/README.md, scripts/backup-db.ts), the anonymous counts (lib/stats: what a count
-// can say is every key and bucket in contract.ts METRICS; the 2-minute "beat" is in server memory
+// can say is every key and bucket in contract.ts METRICS: "which kind of question" is a `skill` key,
+// a question generator's id, and "the level reached" its `mastery` bucket, which lib/stats/derive.ts
+// still sends; the 2-minute "beat" is in server memory
 // only, server/stats.ts), account facts (server/accountFacts.ts: built from saved progress whatever
 // the switch or GPC say), the hiding of small score and level spreads (adminAnalytics.ts MIN_CELL) and
 // deleting an account (the button on /account; server/auth.ts /auth/delete-account, which leaves the
 // backups alone until they rotate out). The review preview's hosting: scripts/publish-preview.sh.
 //
-// The new look (docs/REDESIGN.md section 6): a huge title over the 3D ring (the quiet preset, dimmed
+// The new look (docs/REDESIGN.md section 6): a page title over the 3D ring (the quiet preset, dimmed
 // so white text keeps 4.5:1 over every cover, stageContrast.test.ts), then each part as a row with
 // its heading in the left column and the text beside it in a reading measure. All text here is white
 // (text-ink): the dark theme's muted grey is not checked against the covers.
@@ -98,13 +100,13 @@ function Parts({ settings }: { settings: ReactNode }) {
             test was handed in’. Along with what happened, a count can say:
           </p>
           <ul className="list-disc space-y-1 pl-5">
-            <li>the kind of page, and the lesson, unit or skill</li>
+            <li>the kind of page, the lesson, unit or course, and which kind of question</li>
             <li>how far you got: how much of a video was played, how many questions were answered, how much of a test was done</li>
             <li>
               for a question: its difficulty, whether the first try was right, how long it took, whether it was left blank or a hint was used, and
               which common mistake it matched
             </li>
-            <li>a score, rounded down to a band like 70 to 79%, or the level reached in a skill</li>
+            <li>a score, rounded down to a band like 70 to 79%, or the level reached on one kind of question</li>
             <li>
               the kind of device (phone, tablet or computer), the kind of site you came from (a search engine, social media or a school tool, never
               its address), the hour of day, roughly how long since your last visit, and whether this browser is signed in

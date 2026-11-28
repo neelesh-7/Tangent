@@ -50,15 +50,7 @@
  * When old history has been folded into `state.baseline` (state.ts), replays
  * start from its skills and skip everything at or before `baseline.at`.
  */
-import {
-  MASTERY_POINTS,
-  type Attempt,
-  type MasteryLevel,
-  type ProgressBaseline,
-  type ProgressState,
-  type SessionRecord,
-  type SkillProgress,
-} from './types'
+import type { Attempt, MasteryLevel, ProgressBaseline, ProgressState, SessionRecord, SkillProgress } from './types'
 
 export const MASTERY_LEVELS: readonly MasteryLevel[] = ['not-started', 'attempted', 'familiar', 'proficient', 'mastered']
 
@@ -108,13 +100,6 @@ export function lowestLevel(levels: readonly MasteryLevel[]): MasteryLevel {
 export function isLevelUp(before: MasteryLevel, after: MasteryLevel): boolean {
   const floor = levelRank('attempted')
   return Math.max(floor, levelRank(after)) > Math.max(floor, levelRank(before))
-}
-
-/** Average mastery points (0..100) for the list (0 for an empty list). */
-export function averagePoints(levels: readonly MasteryLevel[]): number {
-  if (levels.length === 0) return 0
-  const sum = levels.reduce((acc, l) => acc + MASTERY_POINTS[l], 0)
-  return sum / levels.length
 }
 
 export function emptySkill(skillId: string): SkillProgress {

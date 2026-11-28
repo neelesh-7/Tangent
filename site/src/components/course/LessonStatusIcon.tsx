@@ -11,6 +11,28 @@ const labels: Record<LessonState, string> = {
   complete: 'Complete',
 }
 
+/**
+ * How far along a started lesson is, for its ring: half for the video (by how much is watched), half
+ * for its practice (a finished set fills it, a started one half of it). Never under 8 %, so a just
+ * started lesson still shows an arc.
+ */
+function lessonRingValue(status: LessonStatus): number {
+  const practice = status.practiceBest !== null ? 100 : status.practiceStarted ? 50 : 0
+  return Math.max(8, Math.round((status.videoPct + practice) / 2))
+}
+
+/**
+ * "In progress: 40% watched · practice best 80%": what the ring stands for, in words. A lesson only
+ * started through a test or a review says "some questions answered".
+ */
+function inProgressLabel(status: LessonStatus): string {
+  const parts: string[] = []
+  if (status.videoPct > 0) parts.push(`${status.videoPct}% watched`)
+  if (status.practiceBest !== null) parts.push(`practice best ${Math.round(status.practiceBest)}%`)
+  else if (status.practiceStarted) parts.push('practice started')
+  return `${labels['in-progress']}: ${parts.length > 0 ? parts.join(' · ') : 'some questions answered'}`
+}
+
 /** 40 px status disc at the start of a lesson row. */
 export function LessonStatusIcon({ state, status, size = 40 }: { state: LessonState; status: LessonStatus | null; size?: number }) {
   const box = { width: size, height: size }
@@ -22,9 +44,8 @@ export function LessonStatusIcon({ state, status, size = 40 }: { state: LessonSt
     )
   }
   if (state === 'in-progress' && status) {
-    const value = Math.max(status.points, status.videoPct * 0.3, 8)
     return (
-      <ProgressRing value={value} size={size} thickness={3.5} label={`${labels[state]}: ${Math.round(status.points)}% mastery`}>
+      <ProgressRing value={lessonRingValue(status)} size={size} thickness={3.5} label={inProgressLabel(status)}>
         <PlayIcon size={size * 0.34} className="ml-0.5 text-brand-ink" />
       </ProgressRing>
     )

@@ -116,7 +116,7 @@ function PracticeView() {
   )
 }
 
-/** Marks every fixture skill as due for spaced review (what the progress builder's scheduler would do). */
+/** Marks the first fixture question types as due for spaced review (what the progress builder's scheduler would do). */
 function seedDue() {
   const s = getProgress()
   const now = Date.now()
@@ -150,7 +150,7 @@ export function OntarioHarness({ view }: { view: string }) {
           ))}
           {view === 'review' ? (
             <Button size="sm" variant="ghost" onClick={seedDue}>
-              Seed due skills
+              Seed due review
             </Button>
           ) : null}
           <Button

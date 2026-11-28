@@ -181,11 +181,11 @@ export function KitGallery() {
             <div className="flex flex-wrap gap-2">
               <Badge tone="outline">9 lessons</Badge>
               <Badge tone="success" icon={<CheckIcon size={12} />}>
-                3 mastered
+                3 complete
               </Badge>
             </div>
           </PageHeader>
-          <PageHeader level={2} eyebrow="Unit 3" title="Derivatives of Exponential & Logarithmic Functions" titleSize="large" description="A long unit title, one size down from huge." reveal={false} />
+          <PageHeader level={2} eyebrow="Unit 3" title="Derivatives of Exponential & Logarithmic Functions" titleSize="large" description="A long unit title, one size down on phones." reveal={false} />
         </div>
 
         <Section id="kit-buttons" title="Buttons">

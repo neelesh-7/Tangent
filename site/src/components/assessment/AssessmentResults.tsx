@@ -7,18 +7,19 @@ import { cx } from '../ui/cx'
 import { AlertIcon, ArrowLeftIcon, CheckIcon, ChevronDownIcon, RotateIcon, TargetIcon, XIcon } from '../ui/Icon'
 import { HalfIcon, MinusIcon } from '../problem/icons'
 import { formatClock } from '../problem/format'
+import { GoOverLessons } from '../problem/GoOverLessons'
 import { CategoryMarksTable, CategoryName, LevelBadge, MarksTag } from '../problem/Marks'
 import { awardedMarks, itemMarks, marksPercent, ontarioLevel } from '../problem/ontario'
 import type { ProblemEntry } from '../problem/problemSet'
 import { ProblemCard } from '../problem/ProblemCard'
+import { missedLessons } from '../problem/missedLessons'
 import { isProblemStarted } from '../problem/responses'
 import { ScoreHeader } from '../problem/ScoreHeader'
-import { SkillBreakdown } from '../problem/SkillBreakdown'
 import { assessmentMarks, type AssessmentLayout, type AssessmentSection } from './layout'
-import { missedSkills, reviewHref, skillRowsWithChanges } from './results'
+import { reviewHref } from './results'
 import { reviewBodyEstimate, useBuildWhenNear } from './reviewBody'
 import { WIDE_COLUMN } from './introParts'
-import { GoOverThese, ResultsSection, UpNextButton } from './resultsParts'
+import { ResultsSection, UpNextButton } from './resultsParts'
 import type { AssessmentRef, AssessmentResultsState } from './storage'
 
 export interface AssessmentResultsProps {
@@ -40,9 +41,9 @@ type Filter = 'all' | 'wrong'
 
 /**
  * Ontario-style results for a unit test or the exam: overall marks and level,
- * marks by category (and by part on the exam), each skill's level before →
- * after, "Go over these" for every missed skill, the Up next step, and a
- * question-by-question review with full worked solutions.
+ * marks by category (and by part on the exam), "Go over these" for the lesson
+ * of every missed question (its video moment and the lesson's practice), the
+ * Up next step, and a question-by-question review with full worked solutions.
  */
 export function AssessmentResults({ state, entries, layout, noun, eyebrow, course, nextFrom, onRetake, back }: AssessmentResultsProps) {
   const progress = useProgress()
@@ -66,9 +67,8 @@ export function AssessmentResults({ state, entries, layout, noun, eyebrow, cours
   const total = state.results.length
   const anyWrong = correct < total
   const usedSec = Math.min(state.timeLimitSec, Math.max(0, (state.submittedAt - state.startedAt) / 1000))
-  const checked = entries.map((e, i) => ({ skillId: e.problem.skillId, problem: e.problem, correct: Boolean(state.results[i]?.correct) }))
-  const rows = rest ? skillRowsWithChanges(progress, state.sessionId, checked) : []
-  const missed = missedSkills(checked)
+  const checked = entries.map((e, i) => ({ problem: e.problem, correct: Boolean(state.results[i]?.correct) }))
+  const missed = missedLessons(checked)
   const step = course ? nextStep(progress, course, nextFrom) : null
 
   const partRows = layout.parts.map((p) => {
@@ -131,7 +131,7 @@ export function AssessmentResults({ state, entries, layout, noun, eyebrow, cours
           >
             <p className="max-w-[62ch] text-body font-medium text-ink">{level.explanation}</p>
             <p className="max-w-[62ch] text-body text-muted">
-              {anyWrong ? 'Review the skills you missed below. Each question shows what went wrong and how to solve it.' : 'Full marks. Your skill levels are below.'}
+              {anyWrong ? 'Go over the questions you missed below. Each one shows what went wrong and how to solve it.' : 'Full marks. Every question and its worked solution are below.'}
             </p>
           </ScoreHeader>
         </div>
@@ -179,7 +179,7 @@ export function AssessmentResults({ state, entries, layout, noun, eyebrow, cours
               </ul>
               {weakest && weakest.pct < 100 ? (
                 <p className="mt-4 max-w-[62ch] text-body text-ink">
-                  Your weakest part: <strong className="font-medium">Part {weakest.number} · {weakest.title}</strong>. The skills to go over are listed below.
+                  Your weakest part: <strong className="font-medium">Part {weakest.number} · {weakest.title}</strong>. The lessons to go over are listed below.
                 </p>
               ) : null}
             </ResultsSection>
@@ -189,13 +189,16 @@ export function AssessmentResults({ state, entries, layout, noun, eyebrow, cours
             <CategoryMarksTable marks={marks} className="mt-5" />
           </ResultsSection>
 
-          <ResultsSection title="Skills" lead={`Questions fully correct on each skill, and your level before → after this ${Noun}.`}>
-            <SkillBreakdown rows={rows} className="mt-5" />
-          </ResultsSection>
-
           {missed.length > 0 ? (
-            <ResultsSection title="Go over these" lead="Rewatch the moment in the video, then practice the skill with 4 new questions.">
-              <GoOverThese skills={missed} className="mt-5" />
+            <ResultsSection
+              title="Go over these"
+              lead={
+                missed.some((m) => m.moments.length > 0)
+                  ? 'Rewatch the moment in the video, then practice the lesson with new questions.'
+                  : 'Practice the lesson with new questions.'
+              }
+            >
+              <GoOverLessons lessons={missed} className="mt-5" />
             </ResultsSection>
           ) : null}
 

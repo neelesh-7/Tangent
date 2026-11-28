@@ -1,8 +1,9 @@
 /**
  * On-device preferences set on the Settings page that belong to the progress
  * package: reduce motion, hide the weekly streak, and which Progress tab was
- * open last. Theme and video defaults keep their own keys (config.ts
- * STORAGE_KEYS, read by the theme module and the video player).
+ * open last, plus the day this browser first opened the site (My progress's
+ * Days active calendar starts there). Theme and video defaults keep their own
+ * keys (config.ts STORAGE_KEYS, read by the theme module and the video player).
  *
  * Everything here works signed out and never leaves the device. Storage can
  * be unavailable (private mode): reads then fall back to the defaults.
@@ -23,6 +24,8 @@ export const PREF_KEYS = {
   streakHidden: 'tangent.streak.hidden',
   /** last Progress page tab */
   progressTab: 'tangent.progress.tab',
+  /** ms epoch of the first time this browser opened the site */
+  firstVisit: 'tangent.firstVisit',
 } as const
 
 /** Attribute set on <html> when motion should always be reduced (the CSS reads it). */
@@ -105,3 +108,41 @@ export function readPref(key: string): string | null {
 export function writePref(key: string, value: string | null): void {
   writeStorage(key, value)
 }
+
+// ---------------------------------------------------------------------------
+// First visit
+// ---------------------------------------------------------------------------
+
+/**
+ * When this browser first opened the site (ms epoch), or null before it is noted. My progress's Days
+ * active calendar starts at the earlier of this and the first answer or video in the progress.
+ *
+ * It has its own key instead of a field in ProgressState because the API keeps only the progress
+ * fields it knows (server/progress.ts, sanitizeProgressState): a new field would be dropped on the
+ * first sync. The progress itself (and so its earliest activity) does sync, and creating an account
+ * leaves this key where it is.
+ */
+export function readFirstVisit(): number | null {
+  const raw = readStorage(PREF_KEYS.firstVisit)
+  const at = raw === null ? Number.NaN : Number(raw)
+  return Number.isFinite(at) && at > 0 ? at : null
+}
+
+/**
+ * Notes `now` as the first visit unless an earlier one is already kept, and returns the one kept.
+ * Runs once on every page load (below: main.tsx imports this module before the app renders), so the
+ * day counts even when nothing is watched or answered on it.
+ */
+export function recordFirstVisit(now: number = Date.now()): number {
+  const kept = readFirstVisit()
+  if (kept !== null && kept <= now) return kept
+  writeStorage(PREF_KEYS.firstVisit, String(now))
+  return now
+}
+
+/** "Reset all progress" in Settings deletes everything on this device: the calendar starts again today. */
+export function restartFirstVisit(now: number = Date.now()): void {
+  writeStorage(PREF_KEYS.firstVisit, String(now))
+}
+
+recordFirstVisit()

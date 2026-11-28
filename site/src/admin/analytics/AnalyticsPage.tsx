@@ -1,7 +1,8 @@
 /**
  * Analytics: anonymous counts and account-holder figures for the site, in tabs (overview,
- * lessons, one lesson, tests, skills, accounts, site). Loaded lazily by AdminView (Dashboard.tsx)
- * (#/analytics/<tab>[/<lesson slug>][?range=&from=&to=&unit=&source=]).
+ * lessons, one lesson, tests, accounts, site). Loaded lazily by AdminView (Dashboard.tsx)
+ * (#/analytics/<tab>[/<lesson slug>][?range=&from=&to=&unit=&source=]). Any other tab, such as an
+ * old link to the Skills tab the dashboard no longer has, shows the overview.
  *
  * The report for the chosen days comes from GET /api/admin/analytics (cached 60 s by the server);
  * while a new range loads, the old figures stay on screen, dimmed. A 401 signs the page out.
@@ -25,12 +26,11 @@ import { LessonsTab } from './LessonsTab'
 import { Counts, STANDING_NOTE, filtersQuery, outline, parseFilters, type Filters, type TabContext } from './model'
 import { Overview } from './Overview'
 import { SiteTab } from './SiteTab'
-import { SkillsTab } from './SkillsTab'
 import { TestsTab } from './TestsTab'
 import { revealScrollLeft } from './tabStrip'
 
 export interface AnalyticsPageProps {
-  /** 'overview', 'lessons', 'lesson', 'tests', 'skills', 'accounts' or 'site' (anything else: the page decides) */
+  /** 'overview', 'lessons', 'lesson', 'tests', 'accounts' or 'site' (anything else shows the overview) */
   tab: string
   /** the lesson of the 'lesson' tab */
   id?: string
@@ -44,7 +44,6 @@ const TABS = [
   { id: 'overview', label: 'Overview' },
   { id: 'lessons', label: 'Lessons' },
   { id: 'tests', label: 'Tests' },
-  { id: 'skills', label: 'Skills' },
   { id: 'accounts', label: 'Accounts' },
   { id: 'site', label: 'Site' },
 ] as const
@@ -206,9 +205,9 @@ export function AnalyticsPage({ tab, id, query, onAuthLost }: AnalyticsPageProps
 
       {/* the kit's line tabs: the current one has a white underline (a shape, not only a colour, since
           in grey the muted text is near white too) and aria-current. Every tab is at least 44 by 44 px
-          and the underline spans its whole width. Below lg the tabs wrap onto a second line, so all six
+          and the underline spans its whole width. Below lg the tabs wrap onto a second line, so all five
           are always in view (a strip scrolled sideways can hide whole tabs, or cut one, with nothing to
-          say so: a tablet's column, beside the expanded sidebar, is about as wide as the six); from lg
+          say so); from lg
           the strip scrolls sideways if it ever runs out of room. The focus outline sits just inside
           each tab, so the scroll box never clips it */}
       <nav
@@ -268,8 +267,6 @@ export function AnalyticsPage({ tab, id, query, onAuthLost }: AnalyticsPageProps
             <LessonDetail ctx={ctx} lessonKey={id} />
           ) : view === 'tests' ? (
             <TestsTab ctx={ctx} />
-          ) : view === 'skills' ? (
-            <SkillsTab ctx={ctx} />
           ) : view === 'accounts' ? (
             <AccountsTab ctx={ctx} />
           ) : view === 'site' ? (

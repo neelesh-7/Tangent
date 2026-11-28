@@ -14,7 +14,7 @@
   --graph-2: var(--color-success-mark);
   --graph-3: var(--color-danger-mark);
   --graph-4: var(--color-warning-mark);
-  --graph-5: var(--color-mastery-proficient);
+  --graph-5: var(--color-graph-blue);
   --graph-label-1: var(--color-brand-600);
   --graph-label-2: var(--color-success);
   --graph-label-3: var(--color-danger);

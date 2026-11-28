@@ -1,10 +1,10 @@
 /**
  * Pure read-only helpers over ProgressState (contract). Owned by the progress builder.
  */
-import type { Course, Lesson, Unit } from '../../content/types'
+import type { Course, Lesson } from '../../content/types'
 import type { AchievementCategory } from '../../engine/types'
 import { addDays, dayKey, startOfDay } from './dates'
-import { MASTERY_LEVELS, averagePoints, isLevelUp, isScheduled, levelRank, lowestLevel, replayProgress, type Replay, type SessionLevelChange } from './mastery'
+import { isLevelUp, isScheduled, levelRank, lowestLevel, replayProgress, type Replay } from './mastery'
 import type { Attempt, MasteryLevel, ProgressState, SessionRecord } from './types'
 
 export interface LessonStatus {
@@ -13,43 +13,14 @@ export interface LessonStatus {
   practiceBest: number | null // best % on a finished lesson practice set (skill practice not included)
   /** a lesson practice set has at least one answer, finished or not (skill practice not included) */
   practiceStarted: boolean
-  level: MasteryLevel // lowest level across the lesson's skills (Khan-style)
-  points: number // 0..100 average mastery points across the lesson's skills (for progress rings)
-  /** skills at Proficient or higher, of `totalSkills` (the mastery % everywhere) */
-  proficientOrHigher: number
-  totalSkills: number
-  /** 0..100: proficientOrHigher / totalSkills */
-  pct: number
-}
-
-export interface MasterySummary {
-  /** 0..100: skills at Proficient or higher / all skills in ready lessons ("X of Y skills Proficient or higher") */
-  pct: number
-  /** X in "X of Y skills Proficient or higher" */
-  proficientOrHigher: number
-  counts: Record<MasteryLevel, number>
-  totalSkills: number
+  /** the engine's own record (never shown): above Not started once any question on the lesson was answered, in any mode */
+  level: MasteryLevel
 }
 
 /** Whole-number percentage, 0 when there is nothing to count. */
 export function percent(count: number, total: number): number {
   return total > 0 ? Math.round((count / total) * 100) : 0
 }
-
-const isProficientPlus = (level: MasteryLevel) => levelRank(level) >= levelRank('proficient')
-
-export interface WeakSkill {
-  skillId: string
-  lessonId: string
-  accuracy: number // 0..1 over recent attempts
-  wrong: number
-  topMisconceptions: { id: string; label: string; count: number }[]
-}
-
-/** How many of a skill's latest attempts count as "recent" for weak spots. */
-export const RECENT_ATTEMPTS = 10
-/** Recent accuracy below this makes a skill a weak spot (open misconceptions always do). */
-export const WEAK_ACCURACY = 0.8
 
 // ---------------------------------------------------------------------------
 // Small helpers
@@ -153,26 +124,6 @@ export function misconceptionLabels(s: ProgressState): Map<string, string> {
   return labels
 }
 
-function readySkillIds(lessons: readonly Lesson[]): string[] {
-  const ids = new Set<string>()
-  for (const l of lessons) if (l.status === 'ready') for (const id of l.skills) ids.add(id)
-  return [...ids]
-}
-
-function summarize(s: ProgressState, skillIds: readonly string[]): MasterySummary {
-  const counts = Object.fromEntries(MASTERY_LEVELS.map((l) => [l, 0])) as Record<MasteryLevel, number>
-  for (const id of skillIds) counts[skillLevel(s, id)] += 1
-  const proficientOrHigher = counts.proficient + counts.mastered
-  return { pct: percent(proficientOrHigher, skillIds.length), proficientOrHigher, counts, totalSkills: skillIds.length }
-}
-
-/** Skills of the ready lessons in a course, unit or single lesson. */
-export function scopeSkillIds(scope: Course | Unit | Lesson): string[] {
-  if ('units' in scope) return readySkillIds(scope.units.flatMap((u) => u.lessons))
-  if ('lessons' in scope) return readySkillIds(scope.lessons)
-  return readySkillIds([scope])
-}
-
 /** Last time anything happened in each lesson (attempts, sessions, video). */
 export function lessonTouchTimes(s: ProgressState): Map<string, number> {
   const out = new Map<string, number>()
@@ -202,7 +153,6 @@ export function lessonStatus(s: ProgressState, lesson: Lesson): LessonStatus {
   // lesson practice sets, finished or left part-way (one only opened has no answers and doesn't count)
   const sets = s.sessions.filter((x) => x.lessonId === lesson.id && x.mode === 'practice' && x.scope?.kind !== 'skill')
   const levels = lesson.skills.map((id) => skillLevel(s, id))
-  const proficientOrHigher = levels.filter(isProficientPlus).length
 
   return {
     videoPct,
@@ -210,21 +160,7 @@ export function lessonStatus(s: ProgressState, lesson: Lesson): LessonStatus {
     practiceBest: bestScore(sets.filter((x) => x.finishedAt !== null)),
     practiceStarted: sets.some((x) => x.finishedAt !== null || x.attemptIds.length > 0),
     level: lowestLevel(levels),
-    points: Math.round(averagePoints(levels)),
-    proficientOrHigher,
-    totalSkills: levels.length,
-    pct: percent(proficientOrHigher, levels.length),
   }
-}
-
-/** Mastery over the skills of the unit's ready lessons. */
-export function unitMastery(s: ProgressState, unit: Unit): MasterySummary {
-  return summarize(s, readySkillIds(unit.lessons))
-}
-
-/** Mastery over the skills of all ready lessons in the course. */
-export function courseMastery(s: ProgressState, course: Course): MasterySummary {
-  return summarize(s, readySkillIds(course.units.flatMap((u) => u.lessons)))
 }
 
 /** Wrong attempts, newest first. */
@@ -240,54 +176,6 @@ export function mistakes(s: ProgressState, filter?: { lessonId?: string; skillId
   }
   // attempts are stored oldest-first, but be robust to hand-edited/merged input
   return out.sort((a, b) => b.ts - a.ts)
-}
-
-/**
- * Skills that need work: recent accuracy (last RECENT_ATTEMPTS answers) below
- * WEAK_ACCURACY, or any open misconception. Worst first.
- */
-export function weakSkills(s: ProgressState, limit = 5): WeakSkill[] {
-  const bySkill = new Map<string, Attempt[]>()
-  for (const a of s.attempts) {
-    const list = bySkill.get(a.skillId)
-    if (list) list.push(a)
-    else bySkill.set(a.skillId, [a])
-  }
-  const labels = misconceptionLabels(s)
-
-  const scored: { weak: WeakSkill; score: number; lastSeen: number }[] = []
-  for (const [skillId, list] of bySkill) {
-    const recent = list.slice(-RECENT_ATTEMPTS)
-    const accuracy = recent.filter((a) => a.correct).length / recent.length
-    const sk = s.skills[skillId]
-    const open = sk?.openMisconceptions ?? []
-    if (accuracy >= WEAK_ACCURACY && open.length === 0) continue
-
-    const counts: Record<string, number> = { ...(sk?.misconceptions ?? {}) }
-    if (!sk) {
-      for (const a of list) for (const p of a.parts) if (!p.correct && p.misconceptionId) counts[p.misconceptionId] = (counts[p.misconceptionId] ?? 0) + 1
-    }
-    const topMisconceptions = Object.entries(counts)
-      .filter(([, n]) => n > 0)
-      .sort(([a, na], [b, nb]) => Number(open.includes(b)) - Number(open.includes(a)) || nb - na || (a < b ? -1 : 1))
-      .slice(0, 3)
-      .map(([id, count]) => ({ id, label: labels.get(id) ?? humanizeId(id), count }))
-
-    const last = list[list.length - 1]
-    scored.push({
-      weak: {
-        skillId,
-        lessonId: last.lessonId,
-        accuracy,
-        wrong: sk ? sk.total - sk.correct : list.filter((a) => !a.correct).length,
-        topMisconceptions,
-      },
-      score: 1 - accuracy + 0.1 * open.length,
-      lastSeen: last.ts,
-    })
-  }
-  scored.sort((a, b) => b.score - a.score || b.lastSeen - a.lastSeen || (a.weak.skillId < b.weak.skillId ? -1 : 1))
-  return scored.slice(0, Math.max(0, limit)).map((x) => x.weak)
 }
 
 /** Sessions for a lesson (optionally one mode), newest first. Includes unfinished ones. */
@@ -413,6 +301,22 @@ export function hasActivity(s: ProgressState): boolean {
   return s.attempts.length > 0 || s.sessions.some((x) => x.finishedAt !== null) || Object.keys(s.videos).length > 0
 }
 
+/**
+ * The earliest moment the progress records anything (an answer, a set started, a video watched),
+ * or null for a new learner. Old answers folded into the baseline are gone, but the fold's time is
+ * after them, so it still bounds the start. With the first visit kept on the device
+ * (preferences.ts), where the Days active calendar begins: the progress syncs, so this carries the
+ * start to a new device.
+ */
+export function firstActivityAt(s: ProgressState): number | null {
+  let first = Number.POSITIVE_INFINITY
+  for (const a of s.attempts) if (a.ts > 0 && a.ts < first) first = a.ts
+  for (const x of s.sessions) if (x.startedAt > 0 && x.startedAt < first) first = x.startedAt
+  for (const v of Object.values(s.videos)) if (v.watchedSec > 0 && v.updatedAt > 0 && v.updatedAt < first) first = v.updatedAt
+  if (s.baseline && s.baseline.at > 0 && s.baseline.at < first) first = s.baseline.at
+  return Number.isFinite(first) ? first : null
+}
+
 /** True if the learner has touched any lesson in the course. */
 export function courseStarted(s: ProgressState, course: Course): boolean {
   const touched = lessonTouchTimes(s)
@@ -455,8 +359,7 @@ export function upcomingReviews(s: ProgressState, now: number = Date.now()): Sch
 }
 
 // ---------------------------------------------------------------------------
-// CONTRACT additions (WP4): "X of Y", level changes, mastery challenges,
-// the weekly streak and the activity log
+// CONTRACT additions (WP4): the weekly streak and the activity log
 // ---------------------------------------------------------------------------
 
 /**
@@ -474,29 +377,6 @@ function replayOf(s: Pick<ProgressState, 'attempts' | 'sessions' | 'baseline'>):
   return replay
 }
 
-/** "X of Y skills Proficient or higher" for a course, unit or lesson (ready lessons only). */
-export function proficientOrHigher(s: ProgressState, scope: Course | Unit | Lesson): { count: number; total: number; pct: number } {
-  const ids = scopeSkillIds(scope)
-  let count = 0
-  for (const id of ids) if (isProficientPlus(skillLevel(s, id))) count += 1
-  return { count, total: ids.length, pct: percent(count, ids.length) }
-}
-
-/**
- * Level of each skill in a finished session: `before` = just before the
- * session's first answer on it, `after` = right after the session ended.
- * Skills in the order they first came up. [] for unknown or unfinished sessions.
- */
-export function levelChanges(s: ProgressState, sessionId: string): { skillId: string; before: MasteryLevel; after: MasteryLevel }[] {
-  return replayOf(s).changes.get(sessionId) ?? []
-}
-
-export interface LevelChangeSummary {
-  up: number
-  down: number
-  same: number
-}
-
 /**
  * Whether a level change counts as up, down or the same. Not started →
  * Attempted is "the same": answering (even wrongly) moves a skill to
@@ -505,53 +385,6 @@ export interface LevelChangeSummary {
 export function changeDirection(before: MasteryLevel, after: MasteryLevel): 'up' | 'down' | 'same' {
   if (isLevelUp(before, after)) return 'up'
   return isLevelUp(after, before) ? 'down' : 'same'
-}
-
-export function summarizeLevelChanges(list: readonly SessionLevelChange[]): LevelChangeSummary {
-  const out = { up: 0, down: 0, same: 0 }
-  for (const c of list) out[changeDirection(c.before, c.after)] += 1
-  return out
-}
-
-/** Khan's unlock rule for mastery challenges. */
-export const CHALLENGE_MIN_FAMILIAR = 3
-export const CHALLENGE_MIN_PROFICIENT = 1
-/** A challenge finished within this long counts as "done today". */
-export const CHALLENGE_DONE_MS = 12 * 60 * 60 * 1000
-
-export interface ChallengeStatus {
-  /** at least 3 skills Familiar or higher and at least 1 Proficient or higher (ready lessons of the course) */
-  unlocked: boolean
-  familiarOrHigher: number
-  proficientOrHigher: number
-  /** a challenge on this course was finished in the last 12 hours */
-  doneToday: boolean
-  /** the most recent finished challenge on this course, if any (for "Done today: 2 skills up, 1 the same") */
-  lastSessionId?: string
-}
-
-export function challengeStatus(s: ProgressState, course: Course, now: number = Date.now()): ChallengeStatus {
-  let familiarOrHigher = 0
-  let proficient = 0
-  for (const id of scopeSkillIds(course)) {
-    const rank = levelRank(skillLevel(s, id))
-    if (rank >= levelRank('familiar')) familiarOrHigher += 1
-    if (rank >= levelRank('proficient')) proficient += 1
-  }
-  let last: SessionRecord | null = null
-  for (const x of s.sessions) {
-    if (x.mode !== 'challenge' || x.finishedAt === null) continue
-    if (x.scope && x.scope.id !== course.id) continue
-    if (!last || x.finishedAt > (last.finishedAt ?? 0)) last = x
-  }
-  const out: ChallengeStatus = {
-    unlocked: familiarOrHigher >= CHALLENGE_MIN_FAMILIAR && proficient >= CHALLENGE_MIN_PROFICIENT,
-    familiarOrHigher,
-    proficientOrHigher: proficient,
-    doneToday: last !== null && (last.finishedAt ?? 0) > now - CHALLENGE_DONE_MS,
-  }
-  if (last) out.lastSessionId = last.id
-  return out
 }
 
 // ---------------------------------------------------------------------------
@@ -632,10 +465,13 @@ export function weeklyStreak(s: ProgressState, now: number = Date.now()): Weekly
 // Activity log
 // ---------------------------------------------------------------------------
 
-/** 'quiz' rows are lesson quizzes saved before quizzes were removed ("Lesson quiz (old)"). */
-export type ActivityType = 'video' | 'practice' | 'review' | 'unit-test' | 'exam' | 'challenge' | 'quiz'
+/**
+ * 'quiz' rows are lesson quizzes saved before quizzes were removed ("Lesson quiz (old)"). Sets saved
+ * by the removed mastery challenge have no row (their answers still count everywhere else).
+ */
+export type ActivityType = 'video' | 'practice' | 'review' | 'unit-test' | 'exam' | 'quiz'
 
-export const ACTIVITY_TYPES: readonly ActivityType[] = ['practice', 'review', 'unit-test', 'exam', 'challenge', 'video', 'quiz']
+export const ACTIVITY_TYPES: readonly ActivityType[] = ['practice', 'review', 'unit-test', 'exam', 'video', 'quiz']
 
 export interface ActivityRow {
   /** stable key: the session id, or "video:<lessonId>" */
@@ -644,7 +480,7 @@ export interface ActivityRow {
   type: ActivityType
   title: string
   href?: string
-  /** one line, e.g. "9/11 · 2 up · 1 same · 14 min" */
+  /** one line, e.g. "9/11 · 14 min" */
   detail: string
   sessionId?: string
   lessonId?: string | null
@@ -655,7 +491,6 @@ export interface ActivityRow {
   /** false for a practice set left part-way (its answers still count) */
   finished: boolean
   score?: { correct: number; total: number; pct: number | null; marks?: { earned: number; possible: number }; level?: OntarioLevel }
-  levels?: LevelChangeSummary
 }
 
 /** Display names for ids (the UI passes content lookups; ids are humanized otherwise). */
@@ -663,7 +498,6 @@ export interface ActivityNames {
   lesson?: (lessonId: string) => string
   unit?: (unitId: string) => string
   course?: (courseId: string) => string
-  skill?: (skillId: string) => string
   href?: (row: ActivityRow) => string | undefined
 }
 
@@ -677,24 +511,25 @@ export interface ActivityFilter {
 
 const lastSegment = (id: string) => humanizeId(id.split('.').pop() ?? id)
 
-/** Activity type of a session (null for a mode saved by a newer app version). */
-const SESSION_ACTIVITY: readonly string[] = ['practice', 'review', 'unit-test', 'exam', 'challenge', 'quiz']
+/** Activity type of a session (null for a removed mode, or one saved by a newer app version). */
+const SESSION_ACTIVITY: readonly string[] = ['practice', 'review', 'unit-test', 'exam', 'quiz']
 
 export function activityTypeOf(session: Pick<SessionRecord, 'mode'>): ActivityType | null {
   return SESSION_ACTIVITY.includes(session.mode) ? (session.mode as ActivityType) : null
 }
 
-/** "Practice · The Power Rule", "Unit test · Derivatives", "Mastery challenge", "Lesson quiz (old) · …". */
+/** "Practice · The Power Rule", "Unit test · Derivatives", "Lesson quiz (old) · …". */
 export function sessionTitle(x: SessionRecord, names: ActivityNames = {}): string {
   const lesson = x.lessonId ? (names.lesson?.(x.lessonId) ?? lastSegment(x.lessonId)) : null
-  const scopeName = (kind: 'unit' | 'course' | 'skill', fallback: string) => {
+  const scopeName = (kind: 'unit' | 'course', fallback: string) => {
     if (!x.scope || x.scope.kind !== kind) return fallback
-    const fn = kind === 'unit' ? names.unit : kind === 'course' ? names.course : names.skill
+    const fn = kind === 'unit' ? names.unit : names.course
     return fn?.(x.scope.id) ?? lastSegment(x.scope.id)
   }
   switch (x.mode) {
     case 'practice':
-      return x.scope?.kind === 'skill' ? `Skill practice · ${scopeName('skill', lesson ?? 'One skill')}` : `Practice · ${lesson ?? 'Mixed'}`
+      // a short set saved by the removed per-topic practice reads as practice on its lesson
+      return `Practice · ${lesson ?? 'Mixed'}`
     case 'review':
       return `Review · ${lesson ?? 'Mixed'}`
     case 'unit-test':
@@ -702,7 +537,8 @@ export function sessionTitle(x: SessionRecord, names: ActivityNames = {}): strin
     case 'exam':
       return `Course exam · ${scopeName('course', 'Course')}`
     case 'challenge':
-      return 'Mastery challenge'
+      // saved by the removed mastery challenge: a mixed set of questions
+      return 'Mixed practice'
     case 'quiz':
       return `Lesson quiz (old) · ${lesson ?? 'Lesson'}`
     default:
@@ -726,15 +562,6 @@ export function minutesLabel(seconds: number): string {
   if (min < 60) return `${min} min`
   const rest = min % 60
   return rest ? `${Math.floor(min / 60)} h ${rest} min` : `${Math.floor(min / 60)} h`
-}
-
-/** "2 up · 1 same" (zeros left out). */
-export function levelSummaryLabel(l: LevelChangeSummary): string {
-  const bits: string[] = []
-  if (l.up) bits.push(`${l.up} up`)
-  if (l.down) bits.push(`${l.down} down`)
-  if (l.same) bits.push(`${l.same} same`)
-  return bits.join(' · ')
 }
 
 /**
@@ -782,14 +609,11 @@ export function activityLog(s: ProgressState, f: ActivityFilter = {}, names: Act
     }
     if (x.scope) row.scope = x.scope
     if (x.variant) row.variant = x.variant
-    if (finished) row.levels = summarizeLevelChanges(levelChanges(s, x.id))
 
     const bits: string[] = []
     if (!finished) bits.push('Not finished')
     if (score.marks) bits.push(`${score.marks.earned}/${score.marks.possible} marks${score.level ? ` · Level ${score.level}` : ''}`)
     else bits.push(`${score.correct}/${score.total}`)
-    const lv = row.levels ? levelSummaryLabel(row.levels) : ''
-    if (lv) bits.push(lv)
     bits.push(minutesLabel(seconds))
     row.detail = bits.join(' · ')
     const href = names.href?.(row)
@@ -821,7 +645,7 @@ export function activityLog(s: ProgressState, f: ActivityFilter = {}, names: Act
   return rows.sort((a, b) => b.ts - a.ts || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }
 
-/** Totals for an activity range: answering time (practice, review, tests, challenges) and everything incl. video. */
+/** Totals for an activity range: answering time (practice, review, tests) and everything incl. video. */
 export function activityTotals(rows: readonly ActivityRow[]): { practiceSec: number; totalSec: number } {
   let practiceSec = 0
   let totalSec = 0
@@ -832,14 +656,12 @@ export function activityTotals(rows: readonly ActivityRow[]): { practiceSec: num
   return { practiceSec, totalSec }
 }
 
-/** Finished unit tests, exams, challenges and old lesson quizzes, newest first. */
+/** Finished unit tests, exams and old lesson quizzes, newest first (sets of the removed mastery challenge are left out). */
 export function assessmentHistory(s: ProgressState): SessionRecord[] {
-  return s.sessions
-    .filter((x) => x.finishedAt !== null && (x.mode === 'unit-test' || x.mode === 'exam' || x.mode === 'challenge' || x.mode === 'quiz'))
-    .sort(newestFirst)
+  return s.sessions.filter((x) => x.finishedAt !== null && (x.mode === 'unit-test' || x.mode === 'exam' || x.mode === 'quiz')).sort(newestFirst)
 }
 
-/** Finished lesson practice, skill practice and review sets, newest first. */
+/** Finished practice and review sets, newest first. */
 export function practiceHistory(s: ProgressState): SessionRecord[] {
   return s.sessions.filter((x) => x.finishedAt !== null && (x.mode === 'practice' || x.mode === 'review')).sort(newestFirst)
 }

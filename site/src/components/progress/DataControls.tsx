@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { useAccount } from '../../lib/progress/account'
+import { restartFirstVisit } from '../../lib/progress/preferences'
 import { getProgress, resetProgress } from '../../lib/progress/store'
 import { IMPORT_PROBLEM_COPY, MAX_IMPORT_BYTES, importProgress, parseProgressFile, previewImport, type ImportSummary } from '../../lib/progress/transfer'
 import type { ProgressState } from '../../lib/progress/types'
@@ -42,6 +43,8 @@ export function DataControls({ afterReset }: { afterReset?: () => HTMLElement | 
       // Signed in: sign out first so the account copy stays safe and doesn't refill this device.
       if (account) await signOut()
       resetProgress()
+      // the Days active calendar starts again today (it began at this browser's first visit)
+      restartFirstVisit()
       showToast('Progress on this device was reset.', 'info')
     } finally {
       setBusy(false)
@@ -163,7 +166,7 @@ export function DataControls({ afterReset }: { afterReset?: () => HTMLElement | 
               <strong className="text-ink">{pending.fileName}</strong> has {plural(pending.summary.answers, 'answer')} and {plural(pending.summary.sessions, 'session')}.{' '}
               {plural(pending.summary.newAnswers, 'answer')} and {plural(pending.summary.newSessions, 'session')} are new to this device.
             </p>
-            <p>They’ll be added to your progress here and your skill levels recalculated. Nothing is deleted.</p>
+            <p>They’ll be added to your progress here. Nothing is deleted.</p>
           </>
         ) : null}
       </ConfirmDialog>

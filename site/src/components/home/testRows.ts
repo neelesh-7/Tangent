@@ -1,16 +1,14 @@
 /**
  * The home page's "Tests and exam" rows (imdday's timetable): one per unit test, then the course
- * exam and the mastery challenge, each with its facts and, where this browser knows them, the
- * learner's best result, a test left running, or whether the challenge is unlocked. Pure (apart
- * from reading a running test from storage), so the rows and their links can be tested.
+ * exam, each with its facts and, where this browser knows them, the learner's best result or a test
+ * left running. Pure (apart from reading a running test from storage), so the rows and their links
+ * can be tested.
  */
 import type { Course } from '../../content/types'
 import type { ProgressState } from '../../lib/progress/types'
 import { assessmentKeys, resumeLabel, runningAssessment } from '../assessment/storage'
+import { CALCULUS_EXAM_TITLE } from '../course/AssessmentCards'
 import {
-  CHALLENGE_QUESTIONS,
-  challengeInfo,
-  challengeMinutesLabel,
   examBest,
   examInfo,
   formatDuration,
@@ -22,7 +20,6 @@ import {
   type BestResult,
 } from '../course/assessmentInfo'
 import { paths, unitLabel } from '../course/courseHelpers'
-import { CHALLENGE_MIN_FAMILIAR, CHALLENGE_MIN_PROFICIENT } from '../../lib/progress/selectors'
 
 export interface TestRow {
   key: string
@@ -31,7 +28,7 @@ export interface TestRow {
   title: string
   /** lines of facts under or beside the title */
   facts: string[]
-  /** the learner's state: best result, a test to resume, locked or done today; null when there is nothing to say */
+  /** the learner's state: best result, a test to resume, or locked; null when there is nothing to say */
   status: string | null
   /** where the row goes; null when it is locked */
   href: string | null
@@ -79,34 +76,19 @@ export function testRows(course: Course, progress: ProgressState, now: number = 
 
   const exam = examInfo(course)
   if (exam.questions === 0) {
-    rows.push({ key: 'exam', label: '', title: 'Course exam', facts: [], status: LOCKED_TEST, href: null })
+    rows.push({ key: 'exam', label: '', title: CALCULUS_EXAM_TITLE, facts: [], status: LOCKED_TEST, href: null })
   } else {
     const running = runningAssessment(assessmentKeys.exam(course.id), progress, now)
     const covers = exam.lessons.length === 1 ? 'Covers the 1 recorded lesson' : `Covers the ${exam.lessons.length} recorded lessons`
     rows.push({
       key: 'exam',
       label: keepTogether(formatDuration(exam.minutes)),
-      title: 'Course exam',
+      title: CALCULUS_EXAM_TITLE,
       facts: [covers, questionsLine(exam)],
       status: running ? resumeLabel(running) : bestLine(examBest(progress, course)),
       href: paths.exam(course.id),
     })
   }
-
-  const challenge = challengeInfo(progress, course, now)
-  const minutes = challengeMinutesLabel(progress, course, now)
-  rows.push({
-    key: 'challenge',
-    label: challenge.unlocked && minutes !== 'untimed' ? keepTogether(minutes) : '',
-    title: 'Mastery challenge',
-    facts: [`${CHALLENGE_QUESTIONS} questions on 3 skills you’ve already practiced`, 'untimed'],
-    status: !challenge.unlocked
-      ? `Locked: unlocks when ${CHALLENGE_MIN_FAMILIAR} skills are Familiar and ${CHALLENGE_MIN_PROFICIENT} is Proficient`
-      : challenge.doneToday
-        ? 'Done today. Another one is ready whenever you are.'
-        : 'Unlocked',
-    href: challenge.unlocked ? paths.challenge(course.id) : null,
-  })
 
   return rows
 }

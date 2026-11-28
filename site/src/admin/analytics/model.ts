@@ -2,18 +2,23 @@
  * The analytics dashboard's data model: filters in the hash query, the course outline from the
  * bundled content (lessons are grouped by the unit they sit in, never by parsing ids), and the
  * figures each tab shows, from the report's anonymous counts ("Everyone") or account facts
- * ("Account holders"). Pure apart from reading the bundled course and skills.
+ * ("Account holders"). Pure apart from reading the bundled course and its question generators.
  *
  * Ids are shown by title. An id the bundled course doesn't know (a lesson published after this
  * dashboard was built) is listed under "Not in this dashboard build", by its last part only, so no
  * course code is shown.
+ *
+ * Answers and mistakes are counted by question generator (the contract's `skill` keys). The
+ * dashboard never shows those: it adds them up by the lesson each generator belongs to, by mode,
+ * or for the whole site. Mastery levels and the retired practice modes (one generator's practice,
+ * the course-wide challenge) are not shown either; their old answers count as practice.
  */
-import { courses as publishedCourses, skills as skillRegistry } from '../../content/index'
+import { courses as publishedCourses, skills as generatorRegistry } from '../../content/index'
 import type { Course } from '../../content/types'
 import { generateWith } from '../../engine/generate'
 import type { Skill } from '../../engine/types'
 import { BANDS, CATEGORIES, MODE, PAGE_KINDS, type AnalyticsReport, type StatRow } from '../../lib/stats/contract'
-import { levelsOfBands, reachCurve, share, suppress } from './chartMath'
+import { fmtCount, levelsOfBands, reachCurve, share, suppress } from './chartMath'
 
 /** What the counts are, and aren't: on the Analytics page, and under the dashboard home's quick stats. */
 export const STANDING_NOTE = 'Counts are browsers, not people. Nothing here identifies a student. Turn off counting on your own devices in Settings.'
@@ -143,7 +148,6 @@ export interface OutlineLesson {
   number: number
   unitId: string
   courseId: string
-  skills: string[]
 }
 export interface OutlineUnit {
   id: string
@@ -162,12 +166,13 @@ export interface Outline {
   units: OutlineUnit[]
   lessons: Map<string, OutlineLesson>
   unitById: Map<string, OutlineUnit>
-  skills: Map<string, { id: string; title: string; lessonId: string }>
+  /** each published question generator's lesson (generator id → lesson id), to add answers up by lesson */
+  generatorLessons: Map<string, string>
 }
 
 /** Published units and lessons, in course order; a lesson belongs to the unit that lists it. */
-export function buildOutline(courses: readonly Course[], skills: Record<string, Skill>): Outline {
-  const out: Outline = { courses: [], units: [], lessons: new Map(), unitById: new Map(), skills: new Map() }
+export function buildOutline(courses: readonly Course[], generators: Record<string, Skill>): Outline {
+  const out: Outline = { courses: [], units: [], lessons: new Map(), unitById: new Map(), generatorLessons: new Map() }
   for (const course of courses) {
     out.courses.push({ id: course.id, title: course.title })
     let n = 0
@@ -181,7 +186,6 @@ export function buildOutline(courses: readonly Course[], skills: Record<string, 
           number: ++n,
           unitId: unit.id,
           courseId: course.id,
-          skills: [...lesson.skills],
         }
         u.lessons.push(l)
         out.lessons.set(l.id, l)
@@ -190,8 +194,8 @@ export function buildOutline(courses: readonly Course[], skills: Record<string, 
       out.unitById.set(u.id, u)
     }
   }
-  for (const s of Object.values(skills)) {
-    if (out.lessons.has(s.lessonId)) out.skills.set(s.id, { id: s.id, title: s.title, lessonId: s.lessonId })
+  for (const g of Object.values(generators)) {
+    if (out.lessons.has(g.lessonId)) out.generatorLessons.set(g.id, g.lessonId)
   }
   return out
 }
@@ -199,7 +203,7 @@ export function buildOutline(courses: readonly Course[], skills: Record<string, 
 let built: Outline | null = null
 /** The outline of the course bundled into this dashboard. */
 export function outline(): Outline {
-  built ??= buildOutline(publishedCourses, skillRegistry)
+  built ??= buildOutline(publishedCourses, generatorRegistry)
   return built
 }
 
@@ -223,8 +227,10 @@ export function unitTitle(id: string, o: Outline = outline()): string {
 export function courseTitle(id: string, o: Outline = outline()): string {
   return o.courses.find((c) => c.id === id)?.title ?? 'A course not in this dashboard build'
 }
-export function skillTitle(id: string, o: Outline = outline()): string {
-  return o.skills.get(id)?.title ?? shortId(id)
+
+/** The lesson a question generator (an `answer`, `hint`, `blank` or `mistake` key) belongs to, or null when this build doesn't know it. */
+export function lessonOfGenerator(id: string, o: Outline = outline()): string | null {
+  return o.generatorLessons.get(id) ?? null
 }
 
 /** A lesson from the route: its slug (what the dashboard links to) or its id. */
@@ -304,9 +310,9 @@ export interface Spread {
 }
 
 /**
- * The bucket of the one row the server sends in place of a hidden score or mastery spread
- * (server/adminAnalytics.ts HIDDEN_BUCKET, the same value): `[metric, key, -1, n]`, where n is how
- * many were counted in it (hand-ins, finished sets), or 0 for mastery.
+ * The bucket of the one row the server sends in place of a hidden spread (server/adminAnalytics.ts
+ * HIDDEN_BUCKET, the same value): `[metric, key, -1, n]`, where n is how many were counted in it
+ * (hand-ins, finished sets). It also hides the `mastery` levels, which the dashboard doesn't show.
  */
 export const HIDDEN_BUCKET = -1
 
@@ -345,13 +351,6 @@ export function combinedSpread(counts: Counts, metric: string): Spread {
 export function spreadOfHidden(bands: readonly (number | null)[] | undefined): Spread {
   const b = bands && bands.length === BANDS.length ? suppress(bands) : BANDS.map(() => null)
   return { bands: b, levels: levelsOfBands(b) }
-}
-
-/** Browsers that reached familiar, proficient and mastered (`mastery` 2, 3, 4), hidden whole like a spread. */
-export function masterySpread(m: Map<number, number>): [number | null, number | null, number | null] {
-  if (m.has(HIDDEN_BUCKET)) return [null, null, null]
-  const [a, b, c] = suppress([2, 3, 4].map((level) => m.get(level) ?? 0))
-  return [a, b, c]
 }
 
 // ---------------------------------------------------------------------------
@@ -636,19 +635,22 @@ export function testUnitIds(counts: Counts, report: AnalyticsReport, unitFilter:
 }
 
 // ---------------------------------------------------------------------------
-// Skills, answers and mistakes
+// Answers and mistakes, by lesson, by mode and for the whole site
 // ---------------------------------------------------------------------------
 
+/** The modes the site has now, in the order the dashboard lists them. */
 export const MODE_LABELS: Record<number, string> = {
   [MODE.practice]: 'Practice',
-  [MODE.skill]: 'Skill practice',
   [MODE.review]: 'Review',
-  [MODE.challenge]: 'Challenge',
   [MODE.utest]: 'Untimed test',
   [MODE.test]: 'Unit test',
   [MODE.exam]: 'Exam',
 }
 export const MODES = Object.keys(MODE_LABELS).map(Number)
+
+/** Answers from the retired practice modes (one generator's practice, the course-wide challenge) count as practice. */
+const RETIRED_MODES: ReadonlySet<number> = new Set([MODE.skill, MODE.challenge])
+const modeShown = (mode: number): number => (RETIRED_MODES.has(mode) ? MODE.practice : mode)
 
 export interface Tally {
   n: number
@@ -661,74 +663,88 @@ export function decodeAnswer(bucket: number): { mode: number; difficulty: number
   return { mode: Math.floor(bucket / 100), difficulty: Math.floor(bucket / 10) % 10, correct: bucket % 10 === 1 }
 }
 
-export interface SkillStats {
-  id: string
-  name: string
-  lessonId: string | null
-  lessonName: string
-  known: boolean
-  /** first tries */
+/** First tries added up over some question generators. */
+export interface AnswerStats {
+  /** first tries, every mode */
   all: Tally
-  /** difficulty 1, 2, 3 */
+  /** difficulty 1, 2, 3 (easier, standard, harder) */
   byDifficulty: [Tally, Tally, Tally]
+  /** by mode (MODES; the retired modes' answers under practice) */
   byMode: Record<number, Tally>
-  secPerAnswer: number | null
+  /** seconds spent answering, by mode */
+  secByMode: Record<number, number>
   hints: number
-  blanks: number
-  /** browsers that reached familiar, proficient, mastered (null: hidden, a cell held 1 to 4) */
-  mastery: [number | null, number | null, number | null]
-  /** account holders: not started, attempted, familiar, proficient, mastered (small cells hidden) */
-  accounts: (number | null)[] | null
+  /** blank answers or "Show me how", by mode */
+  blanksByMode: Record<number, number>
+  /** first tries from the retired practice modes (counted under practice) */
+  retired: number
 }
 
-export function skillStats(counts: Counts, report: AnalyticsReport, o: Outline = outline()): SkillStats[] {
-  const ids = new Set<string>([...o.skills.keys()])
-  for (const m of ['answer', 'answer.sec', 'hint', 'blank', 'mastery']) for (const k of counts.keys(m)) ids.add(k)
-  for (const k of Object.keys(report.learners.skills)) ids.add(k)
-  const out: SkillStats[] = []
+const noAnswers = (): AnswerStats => ({
+  all: { n: 0, correct: 0 },
+  byDifficulty: [
+    { n: 0, correct: 0 },
+    { n: 0, correct: 0 },
+    { n: 0, correct: 0 },
+  ],
+  byMode: {},
+  secByMode: {},
+  hints: 0,
+  blanksByMode: {},
+  retired: 0,
+})
+
+const ANSWER_METRICS = ['answer', 'answer.sec', 'hint', 'blank'] as const
+
+const addTo = (r: Record<number, number>, key: number, n: number) => {
+  r[key] = (r[key] ?? 0) + n
+}
+
+/**
+ * First tries added up into groups: `group` names each counted generator's group, or null to leave
+ * it out (by lesson: lessonOfGenerator; the whole site: one group for every generator).
+ */
+export function answerStats(counts: Counts, group: (generatorId: string) => string | null): Map<string, AnswerStats> {
+  const out = new Map<string, AnswerStats>()
+  const ids = new Set(ANSWER_METRICS.flatMap((m) => counts.keys(m)))
   for (const id of ids) {
-    const all: Tally = { n: 0, correct: 0 }
-    const byDifficulty: [Tally, Tally, Tally] = [
-      { n: 0, correct: 0 },
-      { n: 0, correct: 0 },
-      { n: 0, correct: 0 },
-    ]
-    const byMode: Record<number, Tally> = {}
+    const g = group(id)
+    if (g === null) continue
+    let a = out.get(g)
+    if (!a) out.set(g, (a = noAnswers()))
     for (const [bucket, n] of counts.buckets('answer', id)) {
-      const a = decodeAnswer(bucket)
-      const c = a.correct ? n : 0
-      all.n += n
-      all.correct += c
-      const d = byDifficulty[a.difficulty - 1]
+      const { mode, difficulty, correct } = decodeAnswer(bucket)
+      const c = correct ? n : 0
+      a.all.n += n
+      a.all.correct += c
+      const d = a.byDifficulty[difficulty - 1]
       if (d) {
         d.n += n
         d.correct += c
       }
-      const m = (byMode[a.mode] ??= { n: 0, correct: 0 })
+      const m = (a.byMode[modeShown(mode)] ??= { n: 0, correct: 0 })
       m.n += n
       m.correct += c
+      if (RETIRED_MODES.has(mode)) a.retired += n
     }
-    const info = o.skills.get(id)
-    const lessonId = info?.lessonId ?? null
-    out.push({
-      id,
-      name: skillTitle(id, o),
-      lessonId,
-      lessonName: lessonId ? lessonTitle(lessonId, o) : NOT_IN_BUILD,
-      known: info !== undefined,
-      all,
-      byDifficulty,
-      byMode,
-      secPerAnswer: all.n > 0 ? counts.sum('answer.sec', id) / all.n : null,
-      hints: counts.sum('hint', id),
-      blanks: counts.sum('blank', id),
-      mastery: masterySpread(counts.buckets('mastery', id)),
-      accounts: Object.hasOwn(report.learners.skills, id) ? suppress(report.learners.skills[id]) : null,
-    })
+    for (const [mode, sec] of counts.buckets('answer.sec', id)) addTo(a.secByMode, modeShown(mode), sec)
+    for (const [mode, n] of counts.buckets('blank', id)) addTo(a.blanksByMode, modeShown(mode), n)
+    a.hints += counts.sum('hint', id)
   }
-  const order = (s: SkillStats) => (s.lessonId ? (o.lessons.get(s.lessonId)?.number ?? 9999) : 9999)
-  return out.sort((a, b) => order(a) - order(b) || (a.known === b.known ? 0 : a.known ? -1 : 1) || a.name.localeCompare(b.name))
+  return out
 }
+
+/** Every first try of the generators `keep` keeps (default every one) as one total. */
+export function answerTotals(counts: Counts, keep: (generatorId: string) => boolean = () => true): AnswerStats {
+  return answerStats(counts, (id) => (keep(id) ? '' : null)).get('') ?? noAnswers()
+}
+
+const sumValues = (r: Record<number, number>): number => Object.values(r).reduce((x, y) => x + y, 0)
+
+/** Seconds per first try, every mode; null with none. */
+export const secPerAnswer = (a: AnswerStats): number | null => (a.all.n > 0 ? sumValues(a.secByMode) / a.all.n : null)
+/** Blank answers and "Show me how", every mode. */
+export const blankAnswers = (a: AnswerStats): number => sumValues(a.blanksByMode)
 
 /** "forgot-chain-rule" → "Forgot chain rule". */
 export function humanize(id: string): string {
@@ -739,18 +755,18 @@ export function humanize(id: string): string {
 const labelCache = new Map<string, string>()
 
 /**
- * A mistake's label from the bundled skills: problems generated with that mistake as the target
- * carry its label. Falls back to the id in words when the skill doesn't produce it any more.
+ * A mistake's label from the bundled generators: problems generated with that mistake as the
+ * target carry its label. Falls back to the id in words when the generator doesn't produce it any more.
  */
-export function mistakeLabel(skillId: string, misconceptionId: string): string {
-  const key = `${skillId}:${misconceptionId}`
+export function mistakeLabel(generatorId: string, misconceptionId: string): string {
+  const key = `${generatorId}:${misconceptionId}`
   const hit = labelCache.get(key)
   if (hit !== undefined) return hit
   let label: string | null = null
   for (const difficulty of [2, 1, 3] as const) {
     for (const seed of [1, 2, 3]) {
       try {
-        const p = generateWith(skillId, seed, { difficulty, targetMisconception: misconceptionId })
+        const p = generateWith(generatorId, seed, { difficulty, targetMisconception: misconceptionId })
         label = p.parts.flatMap((part) => part.misconceptions).find((m) => m.id === misconceptionId)?.label ?? null
       } catch {
         label = null
@@ -765,93 +781,115 @@ export function mistakeLabel(skillId: string, misconceptionId: string): string {
 }
 
 export interface MistakeRow {
+  /** the first counted key it stands for (`<generator>:<mistake>`) */
   key: string
-  skillId: string
-  skillName: string
+  /** the lesson it came from, or null when this build doesn't know it */
+  lessonId: string | null
+  lessonName: string
   label: string
   /** times made (Everyone: wrong parts counted; accounts: summed from their histories) */
   times: number
   /** accounts that made it (account holders only) */
   accounts: number | null
+  /**
+   * true when the row joins the same mistake from more than one generator of a lesson: `accounts`
+   * is then the most from any one of them (an account can be in more than one), so at least that many
+   */
+  atLeast: boolean
 }
 
 export interface MistakeOptions {
-  /** labels a mistake (default mistakeLabel, which generates problems: only rows shown are labelled) */
-  label?: (skillId: string, misconceptionId: string) => string
+  /** labels a mistake (default mistakeLabel, which generates problems: only rows looked at are labelled) */
+  label?: (generatorId: string, misconceptionId: string) => string
   o?: Outline
-  /** most rows returned */
+  /** most counted keys looked at (each is labelled), largest first */
   limit?: number
-  /** keeps only the mistakes of these skills (default every skill) */
-  keep?: (skillId: string) => boolean
+  /** keeps only the mistakes from these lessons (null: a lesson this build doesn't know); default every one */
+  keep?: (lessonId: string | null) => boolean
 }
 
-/** The most common mistakes, largest first: filtered and cut to `limit` before any is labelled. */
+const splitMistake = (key: string): { generatorId: string; mid: string } => {
+  const i = key.indexOf(':')
+  return i === -1 ? { generatorId: key, mid: '' } : { generatorId: key.slice(0, i), mid: key.slice(i + 1) }
+}
+
+/**
+ * The most common mistakes, largest first: filtered and cut to `limit` before any is labelled, then
+ * the same mistake in the same lesson (from two of its generators) joined into one row.
+ */
 export function mistakeRows(counts: Counts, report: AnalyticsReport, source: Source, opts: MistakeOptions = {}): MistakeRow[] {
   const { label = mistakeLabel, o = outline(), limit = 30, keep } = opts
   const raw: [key: string, times: number, accounts: number | null][] =
     source === 'accounts' ? report.learners.mistakes.map(([k, t, a]) => [k, t, a]) : counts.keys('mistake').map((k) => [k, counts.sum('mistake', k), null])
-  const split = (key: string) => {
-    const i = key.indexOf(':')
-    return i === -1 ? { skillId: key, mid: '' } : { skillId: key.slice(0, i), mid: key.slice(i + 1) }
-  }
-  return raw
-    .filter(([key, t]) => t > 0 && (!keep || keep(split(key).skillId)))
+  const looked = raw
+    .filter(([key, t]) => t > 0 && (!keep || keep(lessonOfGenerator(splitMistake(key).generatorId, o))))
     .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
     .slice(0, Math.max(0, limit))
-    .map(([key, times, accounts]) => {
-      const { skillId, mid } = split(key)
-      return { key, skillId, skillName: skillTitle(skillId, o), label: label(skillId, mid), times, accounts }
-    })
+  const rows: MistakeRow[] = []
+  const joined = new Map<string, MistakeRow>()
+  for (const [key, times, accounts] of looked) {
+    const { generatorId, mid } = splitMistake(key)
+    const lessonId = lessonOfGenerator(generatorId, o)
+    const text = label(generatorId, mid)
+    const same = lessonId === null ? undefined : joined.get(`${lessonId}|${text}`)
+    if (same) {
+      same.times += times
+      if (accounts !== null) {
+        same.accounts = Math.max(same.accounts ?? 0, accounts)
+        same.atLeast = true
+      }
+      continue
+    }
+    const row: MistakeRow = { key, lessonId, lessonName: lessonId ? lessonTitle(lessonId, o) : NOT_IN_BUILD, label: text, times, accounts, atLeast: false }
+    rows.push(row)
+    if (lessonId !== null) joined.set(`${lessonId}|${text}`, row)
+  }
+  // joining can move a row up; the sort is stable, so equal counts keep their order
+  return rows.sort((a, b) => b.times - a.times)
+}
+
+/** "12 accounts", or "at least 12 accounts" for a joined row; undefined for the anonymous counts. */
+export function mistakeAccounts(m: MistakeRow): string | undefined {
+  if (m.accounts === null) return undefined
+  return `${m.atLeast ? 'at least ' : ''}${fmtCount(m.accounts)} ${m.accounts === 1 ? 'account' : 'accounts'}`
 }
 
 // ---------------------------------------------------------------------------
-// Other practice modes: skill practice, review and the mastery challenge
+// Review: practice your mistakes, and check-ins on questions answered right a while ago
 // ---------------------------------------------------------------------------
 
-export type OtherArea = 'skill' | 'review' | 'challenge'
-export const OTHER_AREAS: readonly { area: OtherArea; label: string }[] = [
-  { area: 'skill', label: 'Skill practice' },
-  { area: 'review', label: 'Review' },
-  { area: 'challenge', label: 'Mastery challenge' },
-]
-
-export interface AreaStats {
-  area: OtherArea
-  label: string
-  /** sets started and finished, every set (`<area>.start`, `<area>.done`) */
+export interface ReviewStats {
+  /** review sets started and finished, every set (`review.start`, `review.done`) */
   sets: number
   done: number
-  /** browsers that started and finished, once per skill, lesson or course, first reached in these dates */
+  /** browsers that started and finished one: once per lesson's review and once for a mixed one, first reached in these dates */
   started: number
   finished: number
-  /** every skill, lesson or course together: [bucket, at least this far] (0 started, k answered, 100 finished) */
+  /** every review together: [bucket, at least this far] (0 started, k answered, 100 finished) */
   reach: { bucket: number; value: number }[]
   /** scores of every finished set, small bands hidden */
   scores: Spread
-  /** account holders that started and finished one (review and challenge; the report has no skill-practice field) */
-  accounts: [started: number, finished: number] | null
+  /** account holders that started and finished one */
+  accounts: [started: number, finished: number]
 }
 
-/** One of the other practice modes, from the anonymous counts (and account facts where the report has them). */
-export function areaStats(counts: Counts, report: AnalyticsReport, area: OtherArea): AreaStats {
+/** Review, from the anonymous counts and the account facts. */
+export function reviewStats(counts: Counts, report: AnalyticsReport): ReviewStats {
   let started = 0
   let finished = 0
-  for (const key of counts.keys(`${area}.reach`)) {
-    const curve = kReach(counts.buckets(`${area}.reach`, key))
+  for (const key of counts.keys('review.reach')) {
+    const curve = kReach(counts.buckets('review.reach', key))
     started += curve[0]?.value ?? 0
     finished += curve[curve.length - 1]?.value ?? 0
   }
-  const L = report.learners
   return {
-    area,
-    label: OTHER_AREAS.find((a) => a.area === area)?.label ?? area,
-    sets: counts.sum(`${area}.start`),
-    done: counts.sum(`${area}.done`),
+    sets: counts.sum('review.start'),
+    done: counts.sum('review.done'),
     started,
     finished,
-    reach: kReach(counts.bucketTotals(`${area}.reach`)),
-    scores: combinedSpread(counts, `${area}.done`),
-    accounts: area === 'review' ? L.review : area === 'challenge' ? L.challenge : null,
+    reach: kReach(counts.bucketTotals('review.reach')),
+    scores: combinedSpread(counts, 'review.done'),
+    accounts: report.learners.review,
   }
 }
 
@@ -893,16 +931,21 @@ export const SOURCE_LABELS: Record<string, string> = {
   other: 'Another site',
 }
 
+/**
+ * What each kind of page is called. A practice link for part of a lesson (the contract's
+ * 'skill-practice') now opens the lesson's whole set, so it is Practice too; the course-wide
+ * challenge page was taken off the site and its address redirects.
+ */
 export const PAGE_LABELS: Record<(typeof PAGE_KINDS)[number], string> = {
   home: 'Home',
   units: 'Units',
   unit: 'A unit',
   lesson: 'A lesson',
   practice: 'Practice',
-  'skill-practice': 'Skill practice',
+  'skill-practice': 'Practice',
   test: 'Unit test',
   exam: 'Exam',
-  challenge: 'Challenge',
+  challenge: 'Removed page',
   review: 'Review',
   progress: 'My progress',
   account: 'Account',
@@ -915,20 +958,33 @@ export const PAGE_LABELS: Record<(typeof PAGE_KINDS)[number], string> = {
 }
 export const pageLabel = (kind: string): string => (Object.hasOwn(PAGE_LABELS, kind) ? PAGE_LABELS[kind as keyof typeof PAGE_LABELS] : humanize(kind))
 
-/** Items of a keyed metric (bucket 0 or every bucket), largest first. */
-export function keyed(counts: Counts, metric: string, label: (key: string) => string): { key: string; label: string; value: number }[] {
-  return counts
-    .keys(metric)
-    .map((key) => ({ key, label: label(key), value: counts.sum(metric, key) }))
-    .filter((x) => x.value > 0)
-    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))
+export interface LabelledCount {
+  key: string
+  label: string
+  value: number
+}
+
+/** Items that share a label added up into one (the first one's key), largest first; empty ones left out. */
+export function byLabel(items: readonly LabelledCount[]): LabelledCount[] {
+  const out = new Map<string, LabelledCount>()
+  for (const x of items) {
+    const same = out.get(x.label)
+    if (same) same.value += x.value
+    else out.set(x.label, { ...x })
+  }
+  return [...out.values()].filter((x) => x.value > 0).sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))
+}
+
+/** Items of a keyed metric (bucket 0 or every bucket), keys with the same label added up, largest first. */
+export function keyed(counts: Counts, metric: string, label: (key: string) => string): LabelledCount[] {
+  return byLabel(counts.keys(metric).map((key) => ({ key, label: label(key), value: counts.sum(metric, key) })))
 }
 
 // ---------------------------------------------------------------------------
 // Ranked lists (overview)
 // ---------------------------------------------------------------------------
 
-/** Fewest starts (or answers) a lesson or skill needs before it is ranked. */
+/** Fewest starts a lesson needs before it is ranked (first tries: 4 times as many). */
 export const RANK_MIN = 5
 
 export interface Ranked {
@@ -957,9 +1013,10 @@ export function ranked(
     .map((l) => ({ id: l.id, name: l.name, rate: 1 - (l.practiceRate ?? 0), base: l.practiceStarted }))
     .sort((a, b) => b.rate - a.rate || b.base - a.base)
     .slice(0, top)
-  const lowAccuracy = skillStats(counts, report, o)
-    .filter((s) => s.all.n >= 4 * RANK_MIN)
-    .map((s) => ({ id: s.id, name: s.name, rate: accuracy(s.all) ?? 0, base: s.all.n }))
+  // first tries at each lesson's questions, every mode (only the anonymous counts have them)
+  const lowAccuracy = [...answerStats(counts, (id) => lessonOfGenerator(id, o))]
+    .filter(([, a]) => a.all.n >= 4 * RANK_MIN)
+    .map(([id, a]) => ({ id, name: lessonTitle(id, o), rate: accuracy(a.all) ?? 0, base: a.all.n }))
     .sort((a, b) => a.rate - b.rate || b.base - a.base)
     .slice(0, top)
   return { dropOff, lowAccuracy, abandoned }

@@ -1,4 +1,4 @@
-// "My progress" (docs/REDESIGN.md section 6): a huge title, the numbers as columns, then the
+// "My progress" (docs/REDESIGN.md section 6): the title, the numbers as columns, then the
 // Overview, Activity and Mistakes tabs, each a list of imdday rows. No ring here: students read.
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -10,7 +10,7 @@ import { Container } from '../components/layout/Container'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { ActivityCalendar } from '../components/progress/ActivityCalendar'
 import { ActivityLog } from '../components/progress/ActivityLog'
-import { CourseMasteryCard } from '../components/progress/CourseMasteryCard'
+import { CourseLessons } from '../components/progress/CourseLessons'
 import { plural } from '../components/progress/format'
 import { AlertIcon, ArrowRightIcon, ChartIcon, CloudIcon, CogIcon, TargetIcon } from '../components/progress/icons'
 import { MistakesLog } from '../components/progress/MistakesLog'
@@ -23,24 +23,23 @@ import { StatCard } from '../components/progress/StatCard'
 import { buttonClass, cx } from '../components/progress/styles'
 import { useVisibleStreak } from '../components/progress/streak'
 import { StreakStat } from '../components/progress/WeeklyStreak'
-import { WeakSpots } from '../components/progress/WeakSpots'
 import { PageHeader } from '../components/ui/PageHeader'
 import { Row, RowList } from '../components/ui/Rows'
 import { Tabs } from '../components/ui/Tabs'
 import { courses, lessonPath } from '../content'
 import { useStaggerIn } from '../lib/motion'
 import { useAccount } from '../lib/progress/account'
-import { PREF_KEYS, readPref, writePref } from '../lib/progress/preferences'
+import { PREF_KEYS, readPref, recordFirstVisit, writePref } from '../lib/progress/preferences'
 import {
   assessmentHistory,
   continueLesson,
   courseStarted,
   dailyActivity,
+  firstActivityAt,
   hasActivity,
   openMisconceptionCount,
   practiceHistory,
   totals,
-  weakSkills,
 } from '../lib/progress/selectors'
 import { isProgressPersistent, useProgress } from '../lib/progress/store'
 import type { ProgressState } from '../lib/progress/types'
@@ -71,7 +70,6 @@ export default function ProgressPage() {
       <PageHeader
         title="My progress"
         titleId={PAGE_TITLE_ID}
-        description="What you’ve watched, practiced and tested, and what to work on next."
         actions={
           <Link to="/settings" className={buttonClass('ghost', 'md', '-ml-2.5')}>
             <CogIcon size={18} />
@@ -139,8 +137,10 @@ function Dashboard({ state }: { state: ProgressState }) {
 function Overview({ state, openMistakes }: { state: ProgressState; openMistakes: number }) {
   const t = useMemo(() => totals(state), [state])
   const started = useMemo(() => courses.filter((c) => c.status === 'ready' && courseStarted(state, c)), [state])
-  const weak = useMemo(() => weakSkills(state, 5), [state])
   const activity = useMemo(() => dailyActivity(state), [state])
+  // the calendar starts at this browser's first visit, or the first activity if that was earlier (another device)
+  const [visit] = useState(() => recordFirstVisit())
+  const firstDay = useMemo(() => Math.min(visit, firstActivityAt(state) ?? visit), [visit, state])
   const tests = useMemo(() => assessmentHistory(state), [state])
   const practice = useMemo(() => practiceHistory(state), [state])
   const practiceSec = useMemo(() => {
@@ -171,32 +171,25 @@ function Overview({ state, openMistakes }: { state: ProgressState; openMistakes:
       </div>
 
       {started.length > 0 ? (
-        <PageSection
-          title="Course mastery"
-          description="One square per skill. Practice can take a skill to Proficient; unit tests, the course exam and mastery challenges take it to Mastered."
-        >
+        <PageSection title="Lessons">
           <div className="space-y-[calc(2.5rem+3vw)]">
             {started.map((c) => (
-              <CourseMasteryCard key={c.id} course={c} state={state} />
+              <CourseLessons key={c.id} course={c} state={state} />
             ))}
           </div>
         </PageSection>
       ) : null}
 
-      <PageSection title="Your weak spots" description="Skills where recent answers keep going wrong, and the mistakes behind them.">
-        <WeakSpots state={state} weak={weak} />
-      </PageSection>
-
-      <PageSection title="Tests & exams" description="Unit tests, the course exam and mastery challenges: marks, Ontario level, and which skills moved. Open one for the breakdown.">
-        <TestsHistory sessions={tests} state={state} />
+      <PageSection title="Tests & exams">
+        <TestsHistory sessions={tests} />
       </PageSection>
 
       <PageSection title="Practice history">
         <PracticeHistory sessions={practice} practiceSec={practiceSec} />
       </PageSection>
 
-      <PageSection title="Days active" description="Days you watched or practiced, over the last 10 weeks.">
-        <ActivityCalendar activity={activity} />
+      <PageSection title="Days active">
+        <ActivityCalendar activity={activity} firstDay={firstDay} />
       </PageSection>
 
       <PageSection title="Your data">
@@ -218,7 +211,6 @@ function Overview({ state, openMistakes }: { state: ProgressState; openMistakes:
 function ActivityPanel({ state }: { state: ProgressState }) {
   return (
     <section aria-label="Activity log" className="mt-4">
-      <p className="mb-6 max-w-[62ch] text-body text-muted">Your practice, tests and videos, newest first, including any you haven’t finished. Open a finished test or practice set to see which skills moved.</p>
       <ActivityLog state={state} />
     </section>
   )
@@ -227,7 +219,6 @@ function ActivityPanel({ state }: { state: ProgressState }) {
 function MistakesPanel({ state }: { state: ProgressState }) {
   return (
     <section aria-label="Mistakes log" className="mt-4">
-      <p className="mb-6 max-w-[62ch] text-body text-muted">Every question you got wrong, with why and how to do it.</p>
       <MistakesLog state={state} />
     </section>
   )
@@ -290,7 +281,7 @@ function EmptyState({ state }: { state: ProgressState }) {
   const next = course ? continueLesson(state, course) : null
   return (
     <ActionRow icon={<ChartIcon size={20} />} title="Your progress shows up here" titleAs="h2">
-      <p>Watch a lesson and try the practice questions. Skill levels, test results and a log of your mistakes build up as you go.</p>
+      <p>Watch a lesson and try the practice questions. Your scores, test results and a log of your mistakes build up as you go.</p>
       <div className="mt-6 flex flex-wrap gap-3">
         {next ? (
           <Link to={lessonPath(next.id)} className={buttonClass('primary')}>

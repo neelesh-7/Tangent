@@ -49,7 +49,8 @@ function hasWebGL2(): boolean {
  *
  * Page content renders above the ring in a positioned wrapper; the caption of a card open on the
  * ring is above the content (below the header and the tab bar). A click on an open card (or a
- * second tap on it) goes to its lesson, like the caption's link.
+ * second tap on it) goes to its lesson, like the caption's link. The card the mouse opens in the
+ * units array is handed to the units list (usePointedLesson), which marks its row.
  */
 export function StageProvider({ children }: { children: ReactNode }): JSX.Element {
   const lessons = useMemo(() => stageLessons(), [])
@@ -109,6 +110,7 @@ export function StageProvider({ children }: { children: ReactNode }): JSX.Elemen
           reducedMotion: reducedRef.current,
           dom: { caption: () => captionRef.current, labels: () => labelRefs.current },
           onCaption: setCaption,
+          onPoint: (lessonId: string | null) => store.point(lessonId),
           onOpen: (lesson: StageLesson, newTab: boolean) => {
             if (newTab) window.open(lesson.href, '_blank', 'noopener')
             else void navigateRef.current(lesson.href)
@@ -130,6 +132,7 @@ export function StageProvider({ children }: { children: ReactNode }): JSX.Elemen
         engine.dispose()
         engineRef.current = null
         setCaption(null)
+        store.point(null)
       }
     }
   }, [wanted, failed, lessons, store])

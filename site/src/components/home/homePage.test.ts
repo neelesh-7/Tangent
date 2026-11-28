@@ -10,12 +10,14 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_COURSE_SLUG, FEATURES } from '../../config'
 import { getCourse } from '../../content'
 import type { Course } from '../../content/types'
+import { createEmptyProgress } from '../../lib/progress/state'
 import HomePage from '../../pages/HomePage'
 import { paths } from '../course/courseHelpers'
 import containerSrc from '../layout/Container.tsx?raw'
 import { STAGE_PRESETS } from '../stage/presets'
 import accountStripSrc from './AccountStrip.tsx?raw'
 import howItWorksSrc from './HowItWorks.tsx?raw'
+import { KeepGoing } from './KeepGoing'
 import keepGoingSrc from './KeepGoing.tsx?raw'
 import quotesSrc from './Quotes.tsx?raw'
 import testsAndExamSrc from './TestsAndExam.tsx?raw'
@@ -93,6 +95,36 @@ describe('the home page', () => {
     }
     // Keep going's setting is registered before its early return, so the hook order never changes
     expect(keepGoingSrc.indexOf('useStageSection(')).toBeLessThan(keepGoingSrc.indexOf('return null'))
+  })
+
+  it('sets the section titles at the medium size, with the headline as it was (owner, Nov 28)', () => {
+    for (const t of ['Units', 'Tests and exam', 'How Tangent works']) expect(html, t).toMatch(new RegExp(`<h2 [^>]*class="text-medium text-ink[ "][^>]*>${t}</h2>`))
+    expect(html).not.toMatch(/<h[23] [^>]*text-huge/)
+    expect(html).toMatch(/<h1 [^>]*class="max-w-\[15em\] text-large text-ink"/)
+  })
+
+  it('says nothing about skills, mastery levels or a challenge, and names the exam “Practice Calculus Final Exam”', () => {
+    expect(text).not.toMatch(/skill|mastery|challenge|proficient|familiar|mastered/i)
+    expect(html).not.toMatch(/href="[^"]*(challenge|skill=)/)
+    expect(html).toMatch(/href="\/exam\/[^"]+"[^>]*>Practice Calculus Final Exam<\/a><\/h3>/)
+    expect(text).not.toContain('Course exam ')
+  })
+
+  it('shows a returning visitor the Calculus exam and the Vectors exam as coming soon, under a hidden heading (owner, Nov 28)', () => {
+    const kg = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(KeepGoing, { course, progress: createEmptyProgress('t', 0), step: null })))
+    expect(kg).toMatch(/<h2 [^>]*class="sr-only"[^>]*>Keep going<\/h2>/)
+    expect(kg.match(/<h2/g)).toHaveLength(1)
+    expect(kg).toContain('>Practice Calculus Final Exam</h3>')
+    expect(kg).toContain('>Practice Vectors Final Exam</h3>')
+    expect(kg).not.toContain('Practice the final exam')
+    // the Vectors card: the exam card's eyebrow, a Coming soon badge, one line, and nothing to press or focus
+    const at = kg.indexOf('aria-label="Practice Vectors Final Exam"')
+    const vectors = kg.slice(at, kg.indexOf('</section>', at))
+    expect(vectors).toContain('>Course exam</p>')
+    expect(vectors).toContain('>Coming soon</span>')
+    expect(vectors).toContain('Opens once the Vectors lessons are recorded.')
+    expect(vectors).not.toMatch(/<a |<button|tabindex/)
+    expect(kg.replace(/<[^>]+>/g, ' ')).not.toMatch(/skill|mastery|challenge|proficient|familiar|mastered/i)
   })
 
   it('names Vectors as the one thing coming soon', () => {

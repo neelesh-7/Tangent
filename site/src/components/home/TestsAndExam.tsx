@@ -10,7 +10,7 @@ import { testRows } from './testRows'
 
 /**
  * "Tests and exam", for every visitor (imdday's timetable): one row per unit test, then the course
- * exam and the mastery challenge. The left column says how long each takes; the title links to it
+ * exam. The left column says how long each takes; the title links to it
  * (the whole row is the link); its facts and the learner's best result sit beside the title on
  * wide screens. A locked row is not a link. The ring turns greyscale here.
  */

@@ -279,7 +279,7 @@ describe('jobs', () => {
     expect(routeHash({ view: 'analytics', tab: 'lesson', id: 'mcv4u.u2.power-rule', query: 'from=2026-11-01' })).toBe(
       '#/analytics/lesson/mcv4u.u2.power-rule?from=2026-11-01',
     )
-    for (const hash of ['#/analytics/skills', '#/analytics/lesson/mcv4u.u1.chain-rule?from=2026-11-01&to=2026-11-17&source=everyone', '#/replace/mcv4u.u1.chain-rule']) {
+    for (const hash of ['#/analytics/accounts', '#/analytics/lesson/mcv4u.u1.chain-rule?from=2026-11-01&to=2026-11-17&source=everyone', '#/replace/mcv4u.u1.chain-rule']) {
       expect(routeHash(parseRoute(hash))).toBe(hash)
     }
   })

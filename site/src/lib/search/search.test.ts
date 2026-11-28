@@ -58,10 +58,9 @@ describe('site search ranking', () => {
     expect(hits[0].doc.comingSoon).toBe(false)
   })
 
-  it('"power rule" ranks the lesson above its skills', () => {
+  it('"power rule" puts the lesson first', () => {
     const hits = searchSite('power rule', { limit: 10 })
     expect(hits[0].doc.title).toBe('The Power Rule')
-    expect(hits.slice(1).some((h) => h.doc.kind === 'skill')).toBe(true)
   })
 
   it('indexes only published lessons: nothing that is still coming soon (e.g. limit laws)', () => {
@@ -80,10 +79,13 @@ describe('site search ranking', () => {
     expect(searchSite('example 3')[0].doc.kind).toBe('moment')
   })
 
-  it('finds skills and links them to 4-question skill practice', () => {
-    const skills = groupHits(searchSite('negative exponents')).skills
-    expect(skills[0].doc.title).toBe('Power rule with negative exponents')
-    expect(skills[0].doc.href).toBe('/practice/power-rule?skill=negative-exponents')
+  it('finds a lesson by the name of one of its kinds of question, with no skill results or skill links', () => {
+    const hits = searchSite('negative exponents')
+    expect(hits[0].doc.title).toBe('The Power Rule')
+    expect(hits[0].doc.kind).toBe('lesson')
+    const index = siteSearchIndex()
+    expect(index.every((d) => d.kind === 'lesson' || d.kind === 'unit' || d.kind === 'moment')).toBe(true)
+    expect(index.some((d) => /[?&]skill=/.test(d.href))).toBe(false)
   })
 
   it('matches notes text and shows the matching snippet', () => {

@@ -25,14 +25,11 @@ describe('engine api', () => {
       'examBlueprint',
       'buildUnitTest',
       'buildExam',
-      'buildSkillPractice',
-      'buildMasteryChallenge',
-      'challengeAvailability',
     ] as const) {
       expect(typeof engine[name], name).toBe('function')
     }
-    // lesson quizzes were removed (owner decision)
-    expect('buildQuiz' in engine).toBe(false)
+    // lesson quizzes, skill practice and the mastery challenge were removed (owner decisions)
+    for (const gone of ['buildQuiz', 'buildSkillPractice', 'buildMasteryChallenge', 'challengeAvailability']) expect(gone in engine, gone).toBe(false)
   })
 
   it('warms up the parser without throwing', () => {

@@ -25,7 +25,7 @@ function scrollBehavior(): ScrollBehavior {
 
 const fingerprint = (p: Problem): string => `${p.stem}\u0000${p.parts.map((part) => part.prompt).join('\u0000')}`
 
-/** A fresh problem from the same skill at the same difficulty, not identical to any question in the set. */
+/** A fresh problem of the same kind at the same difficulty, not identical to any question in the set. */
 function buildBonus(missed: ProblemEntry, all: readonly ProblemEntry[]): ProblemEntry | null {
   const seen = new Set(all.map((e) => fingerprint(e.problem)))
   let fallback: ProblemEntry | null = null
@@ -76,15 +76,15 @@ function resultAnnouncement(problem: Problem, r: ProblemResult, opts: { hint: bo
  */
 type Stage = 'answer' | 'hint' | 'retry' | 'done'
 
-export type RunnerMode = Extract<SessionRecord['mode'], 'practice' | 'review' | 'unit-test' | 'challenge'>
+export type RunnerMode = Extract<SessionRecord['mode'], 'practice' | 'review' | 'unit-test'>
 
 export interface PracticeRunnerProps {
-  /** practice (lesson set or skill practice), review, the untimed unit test, or a mastery challenge */
+  /** a lesson's practice set, review, or the untimed unit test */
   mode: RunnerMode
   refs: ProblemRef[]
-  /** lesson the session belongs to; null for cross-lesson sessions (review, unit test, challenge) */
+  /** lesson the session belongs to; null for cross-lesson sessions (review, unit test) */
   lessonId: string | null
-  /** what the session covers when it isn't a whole lesson (skill practice, unit, course) */
+  /** what the session covers when it isn't a whole lesson (a unit) */
   scope?: SessionRecord['scope']
   /** the untimed unit test is `variant: 'untimed'` */
   variant?: SessionRecord['variant']
@@ -101,14 +101,18 @@ export interface PracticeRunnerProps {
    * block takes focus, so a screen reader reads the question before its answer box, and
    * the box doesn't take focus by itself (it is the next Tab stop). Questions 2 onwards
    * work as usual. With focusOnStart (Practice again) the page also goes back to the top.
+   * Opening the page isn't starting the set: the progress session (and with it the
+   * anonymous practice.start count) begins with the first checked answer or "Show me how",
+   * so a quick look leaves no empty unfinished set behind.
    */
   opensOnQuestion?: boolean
 }
 
 /**
  * One problem at a time with instant feedback. Starts a progress session on
- * mount and records an attempt on the FIRST Check of each problem (that is
- * what counts for the score and mastery). A wrong first answer gets a hint
+ * mount (opening on question 1: at the first Check or "Show me how") and
+ * records an attempt on the FIRST Check of each problem (that is what counts
+ * for the score and for review). A wrong first answer gets a hint
  * (the likely mistake, a self-check and the video moment) and one "Try again";
  * a second miss — or "Show me how" — shows the full worked solution. The
  * session finishes after the last question, then the summary shows. A
@@ -130,9 +134,8 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
   const [nudge, setNudge] = useState(false)
   /** the latest checked result in words, for the polite live region */
   const [announcement, setAnnouncement] = useState('')
-  /** the closed session's id once the set is finished (shown by the summary) */
-  const [finishedId, setFinishedId] = useState<string | null>(null)
-  const finished = finishedId !== null
+  /** the set is finished: the summary shows */
+  const [finished, setFinished] = useState(false)
   /** the one missed question, while the bonus is on offer */
   const [bonusOffer, setBonusOffer] = useState<number | null>(null)
   const [bonus, setBonus] = useState<{ entry: ProblemEntry; missedIndex: number } | null>(null)
@@ -156,13 +159,19 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
   const result = results[index] ?? null
   const isBonus = bonus !== null && index === entries.length
 
-  // One session per runner instance (the ref survives StrictMode's double effect run).
-  useEffect(() => {
-    if (sessionId.current || entries.length === 0) return
+  // One session per runner instance (the ref survives StrictMode's double effect run). Behind a
+  // Start button it begins on mount; a page that opens on question 1 begins it with the first answer.
+  const ensureSession = useCallback((): string | null => {
+    if (sessionId.current) return sessionId.current
+    if (entries.length === 0) return null
     // scope/variant go to the progress store with the session (non-literal: older store signatures ignore them)
     const opts = { total: entries.length, scope, variant }
     sessionId.current = startSession(mode, lessonId, opts).id
+    return sessionId.current
   }, [entries, mode, lessonId, scope, variant])
+  useEffect(() => {
+    if (!opensOnQuestion) ensureSession()
+  }, [opensOnQuestion, ensureSession])
 
   // Each new problem: restart the clock and bring the question into view.
   useEffect(() => {
@@ -241,15 +250,18 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
     setNudge(false)
   }, [])
 
-  /** First check of a question: recorded (score + mastery). */
+  /** First check of a question: recorded (the score, and what review brings back). */
   const submitFirst = useCallback(
     (reveal = false) => {
-      if (!entry || recorded.current.has(index) || !sessionId.current) return
+      if (!entry || recorded.current.has(index)) return
       const current = responsesRef.current
       if (!reveal && !isProblemAnswered(entry.problem, current)) {
         setNudge(true)
         return
       }
+      // the set starts here when the page opened on question 1
+      const session = ensureSession()
+      if (!session) return
       recorded.current.add(index)
       checkedAt.current = performance.now()
       // "Show me how" before answering counts as a skip (blank), whatever was half-typed
@@ -267,7 +279,7 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
           ref: entry.ref,
           responses: normalised,
           result: checked,
-          sessionId: sessionId.current,
+          sessionId: session,
           mode,
           lessonId: lessonId ?? skillLesson ?? entry.problem.video?.lessonId ?? '',
           timeSec,
@@ -281,7 +293,7 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
       setAnnouncement(resultAnnouncement(entry.problem, checked, { hint: toHint, retry: false }))
       setStage(toHint ? 'hint' : 'done')
     },
-    [entry, index, stopwatch, mode, lessonId, usedHint],
+    [entry, index, stopwatch, mode, lessonId, usedHint, ensureSession],
   )
 
   /** Second try: checked for feedback only (the first answer already counted). */
@@ -317,7 +329,7 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
     closed.current = true
     setBonusOffer(null)
     if (sessionId.current) finishSession(sessionId.current, bonusRedeemed ? { bonusRedeemed: true } : undefined)
-    setFinishedId(sessionId.current ?? '')
+    setFinished(true)
     window.scrollTo({ top: 0, behavior: scrollBehavior() })
   }, [])
 
@@ -392,7 +404,6 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
     return (
       <SessionSummary
         mode={mode}
-        sessionId={finishedId ?? ''}
         entries={entries}
         results={mainResults}
         times={times}
@@ -406,8 +417,6 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
   }
 
   if (bonusOffer !== null) {
-    const missed = entries[bonusOffer]
-    const skillTitle = missed ? getSkill(missed.problem.skillId)?.title : undefined
     return (
       <div className="max-w-[48rem] animate-rise pt-[calc(var(--row-pad)*1.25)] motion-reduce:animate-none">
         {/* focus lands here when the offer appears (no outline-none: a keyboard user sees where it went) */}
@@ -418,14 +427,8 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
           </p>
           <h2 className="mt-3 text-large text-ink">Get it right and it counts as a perfect set</h2>
           <p className="mt-5 max-w-[62ch] text-body text-muted">
-            You got every question but one. Here’s one more on the same skill
-            {skillTitle ? (
-              <>
-                {' '}
-                (<strong className="font-medium text-ink">{skillTitle}</strong>)
-              </>
-            ) : null}
-            , at the same difficulty as question {bonusOffer + 1}, with new numbers. Answer it correctly and your missed question is forgiven.
+            You got every question but one. Here’s one more like question {bonusOffer + 1}, at the same difficulty, with new numbers. Answer it correctly
+            and your missed question is forgiven.
           </p>
         </div>
         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">

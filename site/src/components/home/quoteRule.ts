@@ -1,8 +1,8 @@
 /**
- * The home page quotes (docs/REDESIGN.md section 1): one from the owner and one from the teacher, signed
- * with a first name and a short role on Tangent (never the teacher's job). These words were drafted and
- * neither has approved them yet, so the live site shows nothing until QUOTES_APPROVED
- * (src/config.ts) is true; in development they show with a "Draft" label so they can be reviewed.
+ * The home page quote (docs/REDESIGN.md section 1): one from the owner, who makes Tangent on his own,
+ * signed with his first name and a short role. These words were drafted and he hasn't approved them
+ * yet, so the live site shows nothing until QUOTES_APPROVED (src/config.ts) is true; in development
+ * and in a review preview build it shows with a "Draft" label so it can be reviewed.
  */
 
 export interface Quote {
@@ -12,24 +12,17 @@ export interface Quote {
   role: string
 }
 
-/** Draft words, exactly as proposed to the owner and the teacher (not approved yet). */
-export const QUOTES: readonly Quote[] = [
-  {
-    text: 'I built Tangent because I wanted one place where calculus finally made sense: watch it explained, try it yourself, and see exactly where you went wrong.',
-    name: 'Neelesh',
-    role: 'builds Tangent',
-  },
-  {
-    text: 'Every lesson starts with why the idea works, not just the steps. Once you understand the why, applying it gets a lot easier.',
-    name: 'the teacher',
-    role: 'teaches the lessons',
-  },
-]
+/** Draft words, exactly as proposed to the owner (not approved yet). */
+export const QUOTE: Quote = {
+  text: 'I made Tangent so you can understand the idea first, then apply it. When you get a question wrong, it shows you why. And it’s free, in the same order school teaches it.',
+  name: 'Neelesh',
+  role: 'who makes Tangent',
+}
 
 export const DRAFT_LABEL = 'Draft: hidden on the live site until approved'
 
 /**
- * How the quotes show: 'live' once approved; 'draft' (with DRAFT_LABEL) in development before
+ * How the quote shows: 'live' once approved; 'draft' (with DRAFT_LABEL) in development before
  * that; 'hidden' (nothing at all) on a production build before that.
  */
 export function quotesMode(approved: boolean, dev: boolean): 'live' | 'draft' | 'hidden' {

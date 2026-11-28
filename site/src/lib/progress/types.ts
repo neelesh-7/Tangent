@@ -144,14 +144,6 @@ export interface SkillProgress {
   firstProficientAt?: number
 }
 
-export const MASTERY_POINTS: Record<MasteryLevel, number> = {
-  'not-started': 0,
-  attempted: 0,
-  familiar: 50,
-  proficient: 80,
-  mastered: 100,
-}
-
 export const MAX_ATTEMPTS = 3000
 
 export interface Account {

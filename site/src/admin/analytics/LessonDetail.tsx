@@ -1,15 +1,29 @@
 /**
  * One lesson: how far into the video people got (a curve by tenths), who studied it each day,
  * Rewatch and shared-link jumps, load errors, its practice set question by question with the score
- * spread, and its skills' first-try accuracy and mistakes.
+ * spread, and how its questions go: first tries right, by difficulty, time, hints, blanks (every
+ * mode added up) and the most common mistakes.
  */
 import { BANDS } from '../../lib/stats/contract'
 import { Notice, Panel } from '../parts'
 import { useSeries } from './analyticsApi'
-import { Bars, ChartBlock, DataTable, Empty, HIDDEN, Histogram, LineChart, MasterySpread, ReachCurve, StatGrid, StatTile } from './charts'
-import { BAND_LABELS, EMPTY, LEVEL_LABELS, fmtCount, fmtDay, fmtDuration, fmtPct, reachLabel } from './chartMath'
+import { Bars, ChartBlock, Histogram, LineChart, ReachCurve, StatGrid, StatTile } from './charts'
+import { BAND_LABELS, LEVEL_LABELS, fmtCount, fmtDay, fmtDuration, fmtPct, reachLabel } from './chartMath'
 import type { BarItem } from './charts'
-import { accuracy, lessonFromRoute, lessonStats, mistakeRows, skillStats, unitTitle, type Spread, type TabContext } from './model'
+import {
+  accuracy,
+  answerTotals,
+  blankAnswers,
+  lessonFromRoute,
+  lessonOfGenerator,
+  lessonStats,
+  mistakeAccounts,
+  mistakeRows,
+  secPerAnswer,
+  unitTitle,
+  type Spread,
+  type TabContext,
+} from './model'
 
 export function LessonDetail({ ctx, lessonKey }: { ctx: TabContext; lessonKey: string | undefined }) {
   const { filters, href, o } = ctx
@@ -34,9 +48,8 @@ function LessonView({ ctx: c, lessonId }: { ctx: TabContext; lessonId: string })
   const everyone = c.filters.source === 'everyone'
   const l = lessonStats(lessonId, counts, report, c.filters.source, o)
   const lesson = o.lessons.get(lessonId)
-  const skills = skillStats(counts, report, o).filter((s) => s.lessonId === lessonId)
-  const skillIds = new Set(lesson?.skills ?? [])
-  const mistakes = mistakeRows(counts, report, c.filters.source, { o, limit: 10, keep: (id) => skillIds.has(id) })
+  const answers = answerTotals(counts, (id) => lessonOfGenerator(id, o) === lessonId)
+  const mistakes = mistakeRows(counts, report, c.filters.source, { o, limit: 10, keep: (id) => id === lessonId })
   const unit = lesson ? unitTitle(lesson.unitId, o) : ''
   const who = everyone ? 'browsers' : 'accounts'
   // account figures cover all time, not the dates chosen
@@ -110,34 +123,29 @@ function LessonView({ ctx: c, lessonId }: { ctx: TabContext; lessonId: string })
         </div>
       </Panel>
 
-      <Panel title="Skills in this lesson">
-        {skills.length === 0 ? (
-          <Empty>No skills counted.</Empty>
-        ) : (
-          <DataTable
-            head={['Skill', 'First tries', 'Right first time', 'Easier', 'Standard', 'Harder', 'Hints', everyone ? 'Reached proficient' : 'Accounts by level']}
-            rows={skills.map((s) => [
-              s.name,
-              fmtCount(s.all.n),
-              fmtPct(accuracy(s.all)),
-              fmtPct(accuracy(s.byDifficulty[0])),
-              fmtPct(accuracy(s.byDifficulty[1])),
-              fmtPct(accuracy(s.byDifficulty[2])),
-              fmtCount(s.hints),
-              // a hidden mastery spread is null: say so, not the empty dash
-              everyone ? (s.mastery[1] === null ? HIDDEN : fmtCount(s.mastery[1])) : s.accounts ? <MasterySpread key="m" cells={s.accounts} /> : EMPTY,
-            ])}
-          />
-        )}
-        <div className="mt-5">
-          <ChartBlock title="Most common mistakes" note={everyone ? 'Wrong answers that matched a known mistake.' : 'Times made, summed over accounts.'}>
+      <Panel title={everyone ? 'Questions' : 'Mistakes'}>
+        {everyone ? (
+          <>
+            <StatGrid>
+              <StatTile label="First tries" value={fmtCount(answers.all.n)} hint="in practice, review and tests" />
+              <StatTile
+                label="Right first time"
+                value={fmtPct(accuracy(answers.all))}
+                hint={`Easier ${fmtPct(accuracy(answers.byDifficulty[0]))} · Standard ${fmtPct(accuracy(answers.byDifficulty[1]))} · Harder ${fmtPct(accuracy(answers.byDifficulty[2]))}`}
+              />
+              <StatTile label="Time per question" value={fmtDuration(secPerAnswer(answers))} />
+              <StatTile label="Hints used" value={fmtCount(answers.hints)} hint={`${fmtCount(blankAnswers(answers))} left blank or “Show me how”`} />
+            </StatGrid>
+            <p className="mt-2 text-xs text-faint">Every question from this lesson answered for the first time in these dates, in any mode.</p>
+          </>
+        ) : null}
+        <div className={everyone ? 'mt-5' : undefined}>
+          <ChartBlock
+            title="Most common mistakes"
+            note={everyone ? 'Wrong answers that matched a known mistake.' : 'Times made, summed over accounts, with how many accounts made it.'}
+          >
             <Bars
-              items={mistakes.map((m): BarItem => ({
-                key: m.key,
-                label: `${m.label} (${m.skillName})`,
-                value: m.times,
-                note: m.accounts !== null ? `${fmtCount(m.accounts)} accounts` : undefined,
-              }))}
+              items={mistakes.map((m): BarItem => ({ key: m.key, label: m.label, value: m.times, note: mistakeAccounts(m) }))}
               valueHead="Times"
               empty="No mistakes counted."
             />

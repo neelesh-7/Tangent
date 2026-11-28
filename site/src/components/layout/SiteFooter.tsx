@@ -9,9 +9,6 @@ import { Container } from './Container'
 
 const YEAR = new Date().getFullYear()
 
-/** The disclaimer without its "Independent project." opening, which the owner had taken off the footer. */
-const NOT_AFFILIATED = DISCLAIMER.replace(/^Independent project\.\s*/, '')
-
 /** The gap between columns from 768 px: the grid's own, plus the width of the arrows hanging into it. */
 const wideGap = 'md:gap-x-[calc(var(--col-gap)+1.5em)]'
 
@@ -134,7 +131,7 @@ export function SiteFooter() {
             <p>
               © {YEAR} {SITE_NAME} · Free for every student.
             </p>
-            <p>{NOT_AFFILIATED}</p>
+            <p>{DISCLAIMER}</p>
           </div>
         </div>
       </Container>

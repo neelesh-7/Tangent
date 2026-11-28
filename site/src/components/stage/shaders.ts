@@ -10,6 +10,9 @@
  *   only where no text is over it (`lit`: the browse section, the array beside the units text); the
  *   whole ring sheds the dim while no page text is on screen (`bright`, stageMath ringBright: the
  *   browse section's hold);
+ * - the units array's open card carries its play overlay on its face (cardOverlay.ts: up to three
+ *   at once, one texture each, so a card closing keeps its own as it fades), drawn over its cover or
+ *   teaser after the dim, so its white text keeps its contrast on its own dark backing;
  * - the mono set is greyscale; film grain; a load reveal that fades cards in from the page
  *   colour, nearest first; and an overall fade (`uFade`) for reduced motion's crossfades.
  * An open card has its depth pulled towards the near plane so it draws over its neighbours.
@@ -111,6 +114,12 @@ uniform float uFade;
 uniform float uBevel;
 uniform float uVideoSlot;
 uniform float uVideoMix;
+uniform sampler2D uOver0;
+uniform sampler2D uOver1;
+uniform sampler2D uOver2;
+uniform vec3 uOverCard;  // the card each overlay is on (-10: none)
+uniform vec3 uOverMix;   // how much of each shows, 0..1
+uniform float uOverShare; // the share of the face's height, from its bottom, an overlay covers
 
 varying vec2 vUv;
 varying vec2 vLocal;
@@ -162,6 +171,19 @@ void main() {
   // glass sides: lighter in the same way, and see-through
   col = mix(col, vec3(level), ${f(SHADE.sideLift)} * vSide);
   alpha = mix(alpha, 0.8, vSide);
+
+  // the play overlay, on the face of the units array's open card (sampled everywhere, used on its card only)
+  vec2 ouv = vec2(uv.x, clamp((uOverShare - uv.y) / uOverShare, 0.0, 1.0));
+  float face = (1.0 - vSide) * step(uv.y, uOverShare);
+  vec4 o0 = texture2D(uOver0, ouv);
+  vec4 o1 = texture2D(uOver1, ouv);
+  vec4 o2 = texture2D(uOver2, ouv);
+  float w0 = uOverMix.x * (1.0 - step(0.5, abs(vCard.x - uOverCard.x))) * face;
+  float w1 = uOverMix.y * (1.0 - step(0.5, abs(vCard.x - uOverCard.y))) * face;
+  float w2 = uOverMix.z * (1.0 - step(0.5, abs(vCard.x - uOverCard.z))) * face;
+  float oa = o0.a * w0 + o1.a * w1 + o2.a * w2;
+  col = col * (1.0 - oa) + o0.rgb * o0.a * w0 + o1.rgb * o1.a * w1 + o2.rgb * o2.a * w2;
+  alpha = mix(alpha, 1.0, oa);
 
   // film grain
   col += (hash(gl_FragCoord.xy + floor(uTime * 24.0) * 17.0) - 0.5) * uGrain;

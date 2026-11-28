@@ -1,13 +1,10 @@
 /**
  * What the lesson page needs to know about its unit's test: whether it can be
- * taken, a short "N questions · M min" line, and the learner's best timed
- * result. Lesson quizzes were removed (owner decision); the unit test is the
- * timed step after lesson practice.
+ * taken and a short "N questions · M min" line. Lesson quizzes were removed
+ * (owner decision); the unit test is the timed step after lesson practice.
  */
 import type { Lesson, Unit } from '../../content/types'
 import { unitTestBlueprint, type Blueprint } from '../../engine/assessments'
-import { ontarioLevel, sessionScorePct, type OntarioLevel } from '../../lib/progress/selectors'
-import type { ProgressState } from '../../lib/progress/types'
 
 export interface UnitTestInfo {
   available: boolean
@@ -62,31 +59,4 @@ function safeBlueprint(unit: Unit): Blueprint | null {
   } catch {
     return null
   }
-}
-
-/** "Covers the 2 lessons that are ready: The Power Rule, The Quotient Rule." */
-export function partialCoverage(info: UnitTestInfo): string | null {
-  if (!info.partial || info.readyLessons.length === 0) return null
-  const n = info.readyLessons.length
-  const titles = info.readyLessons.map((l) => l.title).join(', ')
-  return n === 1 ? `Covers the 1 lesson that’s ready: ${titles}.` : `Covers the ${n} lessons that are ready: ${titles}.`
-}
-
-export interface BestUnitTest {
-  pct: number
-  level: OntarioLevel
-  attempts: number
-}
-
-/** Best finished timed attempt at this unit's test, or null. */
-export function bestUnitTest(state: ProgressState, unitId: string): BestUnitTest | null {
-  const done = state.sessions.filter(
-    (s) => s.mode === 'unit-test' && s.finishedAt !== null && s.variant !== 'untimed' && s.scope?.kind === 'unit' && s.scope.id === unitId,
-  )
-  let best: number | null = null
-  for (const s of done) {
-    const pct = sessionScorePct(s)
-    if (pct !== null && (best === null || pct > best)) best = pct
-  }
-  return best === null ? null : { pct: best, level: ontarioLevel(best), attempts: done.length }
 }

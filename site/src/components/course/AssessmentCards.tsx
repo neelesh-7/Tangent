@@ -1,14 +1,12 @@
 import type { ReactNode } from 'react'
 import type { Course } from '../../content/types'
 import type { ProgressState } from '../../lib/progress/types'
+import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { cx } from '../ui/cx'
-import { GraduationIcon, LockIcon, SparkleIcon, type IconComponent } from '../ui/Icon'
+import { GraduationIcon, LockIcon, type IconComponent } from '../ui/Icon'
 import {
-  CHALLENGE_QUESTIONS,
   assessmentMeta,
-  challengeInfo,
-  challengeMinutesLabel,
   examBest,
   examInfo,
   levelLabel,
@@ -61,6 +59,11 @@ function Shell({ children, locked, className, label }: { children: ReactNode; lo
 // Course exam
 // ---------------------------------------------------------------------------
 
+/** The course exam's name on its card and in Tests and exam (owner, Nov 28). */
+export const CALCULUS_EXAM_TITLE = 'Practice Calculus Final Exam'
+/** The Vectors exam, shown as coming soon until its lessons are recorded (owner, Nov 28). */
+export const VECTORS_EXAM_TITLE = 'Practice Vectors Final Exam'
+
 export interface ExamCardProps {
   course: Course
   progress: ProgressState
@@ -76,11 +79,11 @@ export function ExamCard({ course, progress, primary = false, className, heading
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
   if (info.questions === 0) {
     return (
-      <Shell locked label="Course exam" className={className}>
+      <Shell locked label={CALCULUS_EXAM_TITLE} className={className}>
         <div className="flex items-center gap-3.5">
           <Tile icon={LockIcon} tone="muted" />
           <div>
-            <Heading className="font-sans text-base font-semibold tracking-normal text-ink">Course exam</Heading>
+            <Heading className="font-sans text-base font-semibold tracking-normal text-ink">{CALCULUS_EXAM_TITLE}</Heading>
             <p className="text-sm text-muted">Unlocks when lessons are recorded.</p>
           </div>
         </div>
@@ -95,12 +98,12 @@ export function ExamCard({ course, progress, primary = false, className, heading
     return u ? `${l.title} (Lesson ${lessonNumber(u, l)})` : l.title
   })
   return (
-    <Shell label="Course exam" className={cx('p-5 sm:p-6', className)}>
+    <Shell label={CALCULUS_EXAM_TITLE} className={cx('p-5 sm:p-6', className)}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-3.5">
         <Tile icon={GraduationIcon} tone="accent" />
         <div className="min-w-0 flex-1">
           <p className="text-xs font-bold uppercase tracking-[0.12em] text-accent-ink">Course exam</p>
-          <Heading className="mt-1 text-xl font-bold text-ink">Practice the final exam</Heading>
+          <Heading className="mt-1 text-xl font-bold text-ink">{CALCULUS_EXAM_TITLE}</Heading>
           <p className="mt-1.5 text-sm leading-relaxed text-muted">
             One timed sitting with no pause. Every kind of question from the recorded lessons appears at least once. You’ll see your marks and every
             solution when you hand it in.
@@ -123,34 +126,38 @@ export function ExamCard({ course, progress, primary = false, className, heading
   )
 }
 
-// ---------------------------------------------------------------------------
-// Mastery challenge
-// ---------------------------------------------------------------------------
-
-/** Shown only once unlocked (3 skills Familiar, 1 Proficient). */
-export function ChallengeCard({ course, progress, primary = false, className }: { course: Course; progress: ProgressState; primary?: boolean; className?: string }) {
-  const c = challengeInfo(progress, course)
-  if (!c.unlocked) return null
+/**
+ * A course exam that isn't open yet (the Vectors one), in the exam card's style with a "Coming soon"
+ * badge: no button, not a link and not focusable, one short line on when it opens.
+ */
+export function UpcomingExamCard({
+  title,
+  note,
+  className,
+  headingLevel = 3,
+}: {
+  title: string
+  note: string
+  className?: string
+  /** heading level of the card title; default 3 */
+  headingLevel?: 2 | 3
+}) {
+  const Heading = headingLevel === 2 ? 'h2' : 'h3'
   return (
-    <Shell label="Mastery challenge" className={className}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-        <div className="flex min-w-0 flex-1 items-start gap-3.5">
-          <Tile icon={SparkleIcon} tone="accent" />
-          <div className="min-w-0">
-            <h3 className="font-sans text-base font-semibold tracking-normal text-ink">Mastery challenge</h3>
-            <p className="text-sm leading-relaxed text-muted">
-              {c.doneToday
-                ? 'Done today. Another one is ready whenever you are.'
-                : `${CHALLENGE_QUESTIONS} questions on 3 skills you’ve already practiced. Get both right on a skill to move it up a level.`}
-            </p>
-            <p className="mt-0.5 text-xs font-medium text-muted">
-              {CHALLENGE_QUESTIONS} questions · {challengeMinutesLabel(progress, course)} · untimed
-            </p>
+    <Shell label={title} className={cx('p-5 sm:p-6', className)}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-3.5">
+        <Tile icon={GraduationIcon} tone="muted" />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <p className="text-xs font-bold uppercase tracking-[0.12em] text-accent-ink">Course exam</p>
+            {/* -my-1: the badge doesn't make the eyebrow's line taller, so the title lines up with the exam card's */}
+            <Badge tone="outline" className="-my-1">
+              Coming soon
+            </Badge>
           </div>
+          <Heading className="mt-1 text-xl font-bold text-ink">{title}</Heading>
+          <p className="mt-1.5 text-sm leading-relaxed text-muted">{note}</p>
         </div>
-        <Button to={paths.challenge(course.id)} size="sm" variant={primary && !c.doneToday ? 'primary' : 'secondary'} className="self-start sm:self-center">
-          {c.doneToday ? 'Another challenge' : 'Start challenge'}
-        </Button>
       </div>
     </Shell>
   )

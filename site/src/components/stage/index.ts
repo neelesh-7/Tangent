@@ -8,14 +8,18 @@
  * - useFocusLesson(): open a lesson's card in place from outside, e.g. from a lesson row;
  * - useStageSectionHolds(ref): whether that section's setting holds the ring by itself (no
  *   transition under way), when a lesson list may open its active row's card;
+ * - usePointedLesson(): the lesson whose card the mouse is over in the units array;
  * - STAGE_PRESETS: starting settings to spread.
  *
- * Cards open on hover or tap only in a section whose setting has `browse` (the home page's browse
- * section), never where text is on screen; and there only where the ring shows through the page:
+ * Cards open on hover or tap in a section whose setting has `browse` (the home page's browse
+ * section), and on hover in the units array beside the text (a mouse, from 768 px), never where text
+ * is on screen; and there only where the ring shows through the page:
  * not over text, links, controls or panels with a background. Add `data-stage-ignore` to an element
- * to keep the pointer from picking cards through it.
+ * to keep the pointer from picking cards through it. The units array's open card carries a play
+ * overlay on the card itself (cardOverlay.ts; a click on the card opens its lesson), the browse
+ * section's a caption beside it.
  */
 export { StageProvider } from './StageProvider'
-export { useFocusLesson, useStagePage, useStageSection, useStageSectionHolds } from './hooks'
+export { useFocusLesson, usePointedLesson, useStagePage, useStageSection, useStageSectionHolds } from './hooks'
 export { AFTER_BROWSE, BROWSE_SECTION, STAGE_PRESETS, UNITS_SECTION } from './presets'
 export type { Rect, StageConfig, StageLayout, StageSet } from './types'

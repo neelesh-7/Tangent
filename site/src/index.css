@@ -10,7 +10,8 @@
  * Two monochrome themes (docs/REDESIGN.md section 3): "grey" (light: white text on a mid grey, the
  * grey darkened just enough for white text to pass) and "graphite" (dark). The brand is white:
  * brand-500/600 are the white pills, focus rings and selected fills, with on-brand text (the page
- * grey) on them. Hue is kept only where it means something: success, danger, warning and mastery.
+ * grey) on them. Hue is kept only where it means something: success, danger, warning and the graphs'
+ * blue curve.
  *
  * Text colour rules of thumb (all AA, 4.5:1, on surface, canvas and surface-2 in both themes):
  *   body text → text-ink · secondary → text-muted · tertiary (meta, "Coming later") → text-faint
@@ -21,7 +22,7 @@
  *   the -soft fills) take ink, muted and faint at 4.5:1
  * Form fields (inputs, selects, math answers, answer choices) take border-field: 3:1 against
  * the page (WCAG 1.4.11). border-line / border-line-strong are for decoration only.
- * Marks that carry meaning (switch tracks, checked fills, mastery squares, bars, status dots) keep
+ * Marks that carry meaning (switch tracks, checked fills, bars, status dots, graph curves) keep
  * 3:1 against the page and the panels. src/designTokens.test.ts checks every one of these pairs.
  * Marks whose meaning is a hue (right, wrong, warning: status dots, score bars, chart lines, the
  * danger button's fill) take success-mark / danger-mark / warning-mark, not the text colours: in grey
@@ -71,7 +72,8 @@
   /*
    * Fluid type scale (imdday's sizes at 1440 px, never under 16 px for reading on a phone):
    * text-body, text-label (left-column labels), text-medium (row and column titles),
-   * text-large (quotes, About), text-huge (page and section titles, unit names).
+   * text-large (page titles, quotes, About), text-huge (no longer used: titles were made smaller,
+   * owner, Nov 28).
    */
   --text-body: clamp(1rem, 0.86rem + 0.45vw, 1.25rem);
   --text-body--line-height: 1.35;
@@ -160,12 +162,8 @@
   --color-player-focus: #767676;
   --color-player-keystep: #96a9ff;
 
-  /* mastery scale (Khan-style): brighter is further along, white is mastered */
-  --color-mastery-none: #545454;
-  --color-mastery-attempted: #ffb8a1;
-  --color-mastery-familiar: #ffbd38;
-  --color-mastery-proficient: #b9c7ff;
-  --color-mastery-mastered: #ffffff;
+  /* the graphs' fifth curve (graph/graph.css), a blue at 3:1 or more on the page and both panels */
+  --color-graph-blue: #b9c7ff;
 
   --radius-card: 14px;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.1), 0 4px 16px rgb(0 0 0 / 0.06);
@@ -274,8 +272,7 @@
       --color-success-mark: #3fcf8e;
       --color-danger-mark: #ff6b72;
       --color-warning-mark: #ffb84d;
-      --color-mastery-none: #2e2e2e;
-      --color-mastery-proficient: #7b93ff;
+      --color-graph-blue: #7b93ff;
       --color-brand-50: #2a2a2a;
       --color-brand-100: #333333;
       --color-brand-200: #4f4f4f;
@@ -317,8 +314,7 @@
     --color-success-mark: #3fcf8e;
     --color-danger-mark: #ff6b72;
     --color-warning-mark: #ffb84d;
-    --color-mastery-none: #2e2e2e;
-    --color-mastery-proficient: #7b93ff;
+    --color-graph-blue: #7b93ff;
     --color-brand-50: #2a2a2a;
     --color-brand-100: #333333;
     --color-brand-200: #4f4f4f;

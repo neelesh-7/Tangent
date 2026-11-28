@@ -18,6 +18,29 @@
   }
 }
 
+/*
+ * Each unit's turn (UnitsOverview; activeLesson.ts trackRow): its block (label, title, facts and
+ * lesson rows) is held below the header while its track scrolls by, one stretch of scroll per
+ * lesson (--tg-dwell, 19% of the screen's height: about 170 px at 900 px tall), so each lesson's row
+ * and its card in the array stay active that long; then the block moves on and the next unit's
+ * comes up. Plain sticky positioning: the page scrolls as ever. A block taller than the room below
+ * the header is held higher (its height, --tg-block-h, set by activeLesson.ts), so its last rows
+ * stay on screen above the tab bar.
+ */
+.tg-unit-track {
+  --tg-dwell: 19svh;
+}
+
+/* (a sticky block moves only within its track's content, never into padding: the stretch is an element) */
+.tg-unit-dwell {
+  height: calc(var(--tg-lessons, 0) * var(--tg-dwell));
+}
+
+.tg-unit-block {
+  position: sticky;
+  top: min(calc(var(--app-header-h) + 1.25rem), calc(100svh - var(--app-tabbar-h) - 0.75rem - var(--tg-block-h, 0px)));
+}
+
 /* a unit's title link: 44 px tall on a touch screen, the layout unchanged */
 @media (pointer: coarse) {
   .tg-unit-title-link {

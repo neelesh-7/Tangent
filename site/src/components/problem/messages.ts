@@ -36,7 +36,7 @@ export const HINT_FALLBACK_COPY = 'Something went off track. Go back through you
 
 export const TRY_AGAIN_NOTE = 'Fix it and check again. Your first answer is the one that counts for your score.'
 
-export const RETRY_CORRECT_LINE = 'This one still counts as missed, and we’ll bring the skill back in your review.'
+export const RETRY_CORRECT_LINE = 'This one still counts as missed, and a question like it will come back in your review.'
 
 /**
  * The checker reread a power the answer box ended too early (3^2x shows as 3²x) or too late (after a

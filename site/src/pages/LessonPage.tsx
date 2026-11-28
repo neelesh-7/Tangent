@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { ComingSoonLesson as ComingSoonLessonView } from '../components/course/ComingSoonLesson'
-import { adjacentReadyLessons, lessonLevels, lessonNumber, paths, questionCount, unitOf } from '../components/course/courseHelpers'
+import { adjacentReadyLessons, lessonNumber, paths, questionCount, unitOf } from '../components/course/courseHelpers'
 import { LessonBreadcrumb } from '../components/course/LessonBreadcrumb'
 import { LessonPager, ReviewCard } from '../components/course/LessonCards'
 import { ExtensionBadge } from '../components/course/LessonRow'
@@ -11,10 +11,11 @@ import { Container } from '../components/layout/Container'
 import { NotFoundView } from '../components/layout/NotFoundView'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { LessonGoals } from '../components/lesson/LessonGoals'
-import { LessonMastery } from '../components/lesson/LessonMastery'
 import { LessonNotes } from '../components/lesson/LessonNotes'
+import { LessonProgress } from '../components/lesson/LessonProgress'
 import { LessonTabs, type LessonTab } from '../components/lesson/LessonTabs'
 import { createPlaybackTime } from '../components/lesson/playbackTime'
+import { lessonProgressFacts } from '../components/lesson/progressFacts'
 import { Transcript, TranscriptSkeleton } from '../components/lesson/Transcript'
 import { unitTestInfo } from '../components/lesson/unitTest'
 import { UpNextBar } from '../components/lesson/UpNextBar'
@@ -50,7 +51,7 @@ const NBSP = ' '
 
 /**
  * The text column from 768 px up: the rows' title column (the left label column plus the gap), where
- * the huge title starts, so the notes, the tabs and the report link line up under it. Full width on phones.
+ * the title starts, so the notes, the tabs and the report link line up under it. Full width on phones.
  */
 const TEXT_COLUMN = 'md:pl-[calc(var(--left-col)+var(--col-gap))]'
 
@@ -84,8 +85,8 @@ function LessonEyebrow({ unit, lesson }: { unit: Unit; lesson: Lesson }) {
 
 /**
  * A ready lesson (docs/REDESIGN.md section 6), on the site's grid with no 3D ring: the breadcrumb, the
- * page header ("Lesson N.M" in the left column, the huge title, what you'll learn and the lesson's
- * mastery), the video across the content width (its dark chrome is the player's own), Up next (it
+ * page header ("Lesson N.M" in the left column, the title, what you'll learn and the learner's
+ * own progress: the video watched and the best practice score), the video across the content width (its dark chrome is the player's own), Up next (it
  * pins to the bottom on phones) and the review card, the Notes and Transcript tabs in the text
  * column, then the previous and next lessons as rows, and Report a mistake.
  */
@@ -99,7 +100,7 @@ function ReadyLesson({ loc }: { loc: LessonLocation }) {
   useEffect(() => {
     if (startAt !== undefined) statsVideoJump(lesson.id)
   }, [lesson.id, startAt])
-  const levels = lessonLevels(progress, lesson)
+  const facts = lessonProgressFacts(progress, lesson)
   const mistakeCount = mistakes(progress, { lessonId: lesson.id }).length
   const { prev, next, nextAny } = adjacentReadyLessons(course, lesson.id)
   const unitTest = unitTestInfo(unit)
@@ -165,10 +166,10 @@ function ReadyLesson({ loc }: { loc: LessonLocation }) {
 
       {/* the breadcrumb already sits above it: less room over the title than a page that starts with one */}
       <PageHeader eyebrow={<LessonEyebrow unit={unit} lesson={lesson} />} title={lesson.title} className="-mt-[calc(var(--row-pad)*0.9)]">
-        {hasGoals || levels.length > 0 ? (
+        {hasGoals || facts.length > 0 ? (
           <div className="grid gap-x-col-gap gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(13rem,auto)]">
             {hasGoals ? <LessonGoals goals={lesson.goals ?? []} /> : null}
-            {levels.length > 0 ? <LessonMastery levels={levels} /> : null}
+            <LessonProgress facts={facts} />
           </div>
         ) : null}
       </PageHeader>

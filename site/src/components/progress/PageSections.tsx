@@ -5,30 +5,27 @@ import { useReveal } from '../../lib/motion'
 import { cx } from './styles'
 
 /**
- * A section of My progress: its title in the huge size at the content edge (as the home page's
- * section titles, components/home/SectionTitle.tsx), rising into place line by line as it scrolls in
- * (at once with motion reduced), a line of description, then its rows.
+ * A section of My progress: its title in the medium size at the content edge (owner, Nov 28: the
+ * titles much smaller and no line of description under them), rising into place line by line as it
+ * scrolls in (at once with motion reduced), then its rows.
  */
 export function PageSection({
   title,
-  description,
   children,
 }: {
   /** plain text (the reveal splits it into lines) */
   title: string
-  description?: ReactNode
   children: ReactNode
 }) {
   const id = useId()
   const ref = useRef<HTMLHeadingElement>(null)
   useReveal(ref, { deps: [title] })
   return (
-    <section aria-labelledby={id} className="mt-[calc(3.5rem+4vw)]">
-      <h2 ref={ref} id={id} className="min-w-0 text-huge text-ink">
+    <section aria-labelledby={id} className="mt-[calc(3rem+3vw)]">
+      <h2 ref={ref} id={id} className="min-w-0 text-medium text-ink">
         {title}
       </h2>
-      {description ? <p className="mt-4 max-w-[62ch] text-body text-muted">{description}</p> : null}
-      <div className="mt-[calc(1.25rem+1.5vw)]">{children}</div>
+      <div className="mt-[calc(1rem+1vw)]">{children}</div>
     </section>
   )
 }

@@ -3,11 +3,11 @@ import { makeAttempt, makeCourse, makeLesson, makeSession, makeState, makeUnit, 
 import { emptySkill, recomputeSkills } from './mastery'
 import {
   continueLesson,
-  courseMastery,
   courseStarted,
   dailyActivity,
   dueSkills,
   finishedSessions,
+  firstActivityAt,
   hasActivity,
   humanizeId,
   isLessonComplete,
@@ -20,9 +20,7 @@ import {
   sessionsFor,
   skillLevel,
   totals,
-  unitMastery,
   upcomingReviews,
-  weakSkills,
 } from './selectors'
 import type { MasteryLevel, ProgressState, SkillProgress } from './types'
 
@@ -57,21 +55,17 @@ describe('lessonStatus', () => {
       practiceBest: null,
       practiceStarted: false,
       level: 'not-started',
-      points: 0,
-      proficientOrHigher: 0,
-      totalSkills: 2,
-      pct: 0,
     })
   })
 
-  it('level is the lowest across skills; points the average', () => {
+  it('level (the engine’s own record) is the lowest across the lesson’s questions', () => {
     const s = makeState({ skills: levels({ S1: 'mastered', S2: 'familiar' }) })
-    expect(lessonStatus(s, lesson)).toMatchObject({ level: 'familiar', points: 75 })
+    expect(lessonStatus(s, lesson)).toMatchObject({ level: 'familiar' })
   })
 
-  it('a lesson without skills is not-started with 0 points', () => {
+  it('a lesson without questions is not-started', () => {
     const s = makeState({ skills: levels({ S1: 'mastered' }) })
-    expect(lessonStatus(s, makeLesson('L9', []))).toMatchObject({ level: 'not-started', points: 0 })
+    expect(lessonStatus(s, makeLesson('L9', []))).toMatchObject({ level: 'not-started' })
   })
 
   it('reports video progress, capped and 100 when completed', () => {
@@ -115,35 +109,6 @@ describe('lessonStatus', () => {
   })
 })
 
-describe('unit and course mastery', () => {
-  const ready = makeLesson('L1', ['S1', 'S2'])
-  const alsoReady = makeLesson('L2', ['S2', 'S3'])
-  const soon = makeLesson('L3', ['S4'], { status: 'coming-soon' })
-  const unit = makeUnit('U1', [ready, alsoReady, soon])
-  const course = makeCourse([unit, makeUnit('U2', [makeLesson('L4', ['S5'])])])
-
-  it('counts each skill of ready lessons once', () => {
-    const s = makeState({ skills: levels({ S1: 'mastered', S2: 'familiar', S4: 'mastered' }) })
-    const summary = unitMastery(s, unit)
-    expect(summary.totalSkills).toBe(3)
-    expect(summary.counts).toEqual({ 'not-started': 1, attempted: 0, familiar: 1, proficient: 0, mastered: 1 })
-    // "1 of 3 skills Proficient or higher"
-    expect(summary.proficientOrHigher).toBe(1)
-    expect(summary.pct).toBe(33)
-  })
-
-  it('course mastery spans every unit', () => {
-    const s = makeState({ skills: levels({ S1: 'mastered', S2: 'mastered', S3: 'mastered', S5: 'proficient' }) })
-    expect(courseMastery(s, course)).toMatchObject({ totalSkills: 4, proficientOrHigher: 4, pct: 100 })
-    const some = makeState({ skills: levels({ S1: 'mastered', S2: 'familiar', S3: 'attempted', S5: 'proficient' }) })
-    expect(courseMastery(some, course)).toMatchObject({ totalSkills: 4, proficientOrHigher: 2, pct: 50 })
-  })
-
-  it('is 0 % when nothing is ready', () => {
-    expect(unitMastery(makeState(), makeUnit('U', [soon]))).toMatchObject({ pct: 0, totalSkills: 0 })
-  })
-})
-
 describe('mistakes', () => {
   const s = makeState({
     attempts: [
@@ -165,57 +130,9 @@ describe('mistakes', () => {
   })
 })
 
-describe('weakSkills', () => {
-  it('uses the last 10 attempts for accuracy and labels misconceptions', () => {
-    // 10 old wrong answers, then 10 right ones: recent accuracy 100 %, so not weak
-    const recovered = sessionWith(
-      Array.from({ length: 20 }, (_, i) => ({ correct: i >= 10 })),
-      { start: 1_000 },
-    )
-    const struggling = sessionWith(
-      [
-        { skillId: 'S2', correct: false, misconceptionId: 'forgot-chain-rule' },
-        { skillId: 'S2', correct: false, misconceptionId: 'forgot-chain-rule' },
-        { skillId: 'S2', correct: false, misconceptionId: 'sign-slip' },
-        { skillId: 'S2', correct: true },
-      ],
-      { start: 50_000, lessonId: 'L2' },
-    )
-    const s = stateFrom([recovered, struggling])
-    const weak = weakSkills(s)
-    expect(weak).toHaveLength(1)
-    expect(weak[0]).toMatchObject({ skillId: 'S2', lessonId: 'L2', accuracy: 0.25, wrong: 3 })
-    expect(weak[0].topMisconceptions).toEqual([
-      { id: 'forgot-chain-rule', label: 'Label for forgot-chain-rule', count: 2 },
-      { id: 'sign-slip', label: 'Label for sign-slip', count: 1 },
-    ])
-  })
-
-  it('an open misconception keeps a skill on the list even with good accuracy', () => {
-    const h = sessionWith([{ correct: false, misconceptionId: 'm1' }, ...Array.from({ length: 9 }, () => ({ correct: true }))])
-    const weak = weakSkills(stateFrom([h]))
-    expect(weak.map((w) => w.skillId)).toEqual(['S1'])
-    expect(weak[0].accuracy).toBeCloseTo(0.9)
-  })
-
-  it('sorts worst first and respects the limit', () => {
-    const h = sessionWith([
-      { skillId: 'A', correct: false },
-      { skillId: 'A', correct: true },
-      { skillId: 'B', correct: false },
-      { skillId: 'B', correct: false },
-      { skillId: 'C', correct: true },
-    ])
-    const s = stateFrom([h])
-    expect(weakSkills(s).map((w) => w.skillId)).toEqual(['B', 'A'])
-    expect(weakSkills(s, 1).map((w) => w.skillId)).toEqual(['B'])
-  })
-
-  it('falls back to a readable label when none was stored', () => {
-    const a = makeAttempt({ correct: false, misconceptionId: 'dropped-the-exponent' })
-    a.parts[0].misconceptionLabel = undefined
-    const s = makeState({ attempts: [a], skills: recomputeSkills({ attempts: [a], sessions: [] }) })
-    expect(weakSkills(s)[0].topMisconceptions[0].label).toBe('Dropped the exponent')
+describe('humanizeId', () => {
+  it('turns an id into a readable label when no label was stored', () => {
+    expect(humanizeId('dropped-the-exponent')).toBe('Dropped the exponent')
     expect(humanizeId('a.b_c')).toBe('A b c')
   })
 })
@@ -343,6 +260,22 @@ describe('activity helpers', () => {
     const answered = [...days.values()].reduce((n, d) => n + d.questions, 0)
     expect(answered).toBe(1)
     expect(totals(s).questions).toBe(answered)
+  })
+
+  it('firstActivityAt is the earliest answer, set started or video watched (null for a new learner)', () => {
+    expect(firstActivityAt(makeState())).toBeNull()
+    const s = makeState({
+      attempts: [makeAttempt({ ts: 9_000 }), makeAttempt({ ts: 7_000 })],
+      sessions: [makeSession({ startedAt: 8_000 })],
+      videos: {
+        L1: makeVideo({ lessonId: 'L1', watchedSec: 40, updatedAt: 6_000 }),
+        // opened but never played: not activity
+        L2: makeVideo({ lessonId: 'L2', watchedSec: 0, updatedAt: 1_000 }),
+      },
+    })
+    expect(firstActivityAt(s)).toBe(6_000)
+    // answers folded into the baseline are gone, but the fold's time still bounds the start
+    expect(firstActivityAt({ ...s, baseline: { at: 5_000, skills: {}, ups: [] } })).toBe(5_000)
   })
 
   it('courseStarted works with ids shaped like the real course', () => {

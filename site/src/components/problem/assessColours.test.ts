@@ -1,7 +1,7 @@
 /**
- * Practice, unit tests, the exam, mastery challenges and review in the grey and graphite themes
- * (docs/REDESIGN.md sections 3 and 6): right, partly right and wrong take the mark colours with
- * near-black text and always an icon or words; the bars, the timer and the graph keep 3:1 against
+ * Practice, unit tests, the exam and review in the grey and graphite themes (docs/REDESIGN.md
+ * sections 3 and 6): right, partly right and wrong take the mark colours with near-black text and
+ * always an icon or words; the score ring, the timer and the graph keep 3:1 against
  * what they sit on; every focus target shows a ring; the dev pages load the site's fonts; and the
  * start screens keep every fact and rule as rows.
  */
@@ -80,7 +80,7 @@ function tokens(source: string, prefix: string): string[] {
   return [...new Set([...source.matchAll(new RegExp(`(?<![\\w:-])${prefix}([a-z][\\w-]*?)(?=[\\s'"\`/]|$)`, 'g'))].map((m) => m[1]))]
 }
 
-const sources = import.meta.glob<string>(['./*.tsx', '../assessment/*.tsx', '../math/*.tsx', '../graph/*.tsx', '../../pages/{Practice,UnitTest,Exam,Challenge,Review}Page.tsx'], {
+const sources = import.meta.glob<string>(['./*.tsx', '../assessment/*.tsx', '../math/*.tsx', '../graph/*.tsx', '../../pages/{Practice,UnitTest,Exam,Review}Page.tsx'], {
   query: '?raw',
   import: 'default',
   eager: true,
@@ -198,16 +198,7 @@ describe('the timer', () => {
   })
 })
 
-describe('bars and the graph', () => {
-  it('fill skill bars with the marks, at 3:1 against their track, the page and both panels', () => {
-    const text = src('./SkillBreakdown.tsx')
-    const fills = /function barTone[\s\S]*?\n\}/.exec(text)?.[0].match(/bg-[\w-]+/g)?.map((c) => c.slice(3)) ?? []
-    expect(fills.sort()).toEqual(['danger-mark', 'success-mark', 'warning-mark'])
-    const track = /rounded-full (bg-[\w-]+)">/.exec(text)?.[1]?.slice(3)
-    expect(track).toBe('line-strong')
-    expect(below(3, fills.flatMap((f) => [track as string, ...SURFACES].map((bg): [string, string] => [f, bg])))).toEqual([])
-  })
-
+describe('the score ring and the graph', () => {
   it('draw the results score ring at 3:1 against its track, the page and both panels, at every score band', () => {
     const ring = (pct: number) => renderToStaticMarkup(createElement(ScoreHeader, { eyebrow: 'Practice', correct: pct, total: 100, timeSec: 60 }))
     const fails = [100, 90, 70, 69, 64, 40, 39, 10, 1].flatMap((pct) => {
@@ -219,7 +210,7 @@ describe('bars and the graph', () => {
       return below(3, [track as string, ...SURFACES].map((bg): [string, string] => [arc as string, bg])).map((f) => `${pct}%: ${f}`)
     })
     expect(fails).toEqual([])
-    // the ring takes the skill bars' colours: the success mark from 70%, the warning mark from 40%
+    // the ring takes the mark colours: the success mark from 70%, the warning mark from 40%
     expect(ring(70)).toContain('text-success-mark')
     expect(ring(69)).toContain('text-warning-mark')
     expect(ring(40)).toContain('text-warning-mark')
@@ -250,7 +241,7 @@ describe('bars and the graph', () => {
     const paper = block(sheet, '.tg-worksheet,\n.tg-sheet {')
     const pens = vars(/\.tg-worksheet \.tg-graph,\s*\.tg-sheet \.tg-graph \{([^}]*)\}/.exec(sheet)?.[1] ?? '')
     // black, black, green, red, blue: the colours the sheets printed before the redesign
-    expect([1, 2, 3, 4, 5].map((i) => pens[`graph-${i}`])).toEqual(['brand-600', 'accent-500', 'success', 'danger', 'mastery-proficient'])
+    expect([1, 2, 3, 4, 5].map((i) => pens[`graph-${i}`])).toEqual(['brand-600', 'accent-500', 'success', 'danger', 'graph-blue'])
     for (let i = 1; i <= 5; i++) {
       const hex = paper[pens[`graph-${i}`] as string] as string
       expect(contrast(hex, paper.surface as string), `curve ${i} on paper`).toBeGreaterThanOrEqual(3)
@@ -290,7 +281,7 @@ describe('focus', () => {
     expect(src('./ProblemCard.tsx')).toMatch(/ref=\{focusHint\}\s*tabIndex=\{-1\}/)
   })
 
-  it('never removes an outline without a ring in its place, anywhere in practice, tests, the exam, challenges or review', () => {
+  it('never removes an outline without a ring in its place, anywhere in practice, tests, the exam or review', () => {
     const uncommented = (text: string) => text.replace(/\{\/\*[\s\S]*?\*\/\}|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '')
     const offenders = Object.entries(sources).flatMap(([file, text]) =>
       [...uncommented(text).matchAll(/(?<![\w-])(focus:|focus-visible:)?outline-none(?![\w-])/g)].map(() => file),
@@ -379,7 +370,7 @@ describe('start screens', () => {
     expect(exam).toMatch(/grid-row-cols[^>]*><div class="[^"]*text-label[^"]*">2 h 15 min<\/div>/)
     expect(said(exam)).toContain(`Time limit: ${time} · Total: 216 marks`)
     // longer than the target: coverage set the length
-    expect(said(timeNote(135, 90, 'exam', false, true) ?? '')).toBe(`This exam runs ${time} instead of the usual 1 h 30 min so that every skill gets at least one question.`)
+    expect(said(timeNote(135, 90, 'exam', false, true) ?? '')).toBe(`This exam runs ${time} instead of the usual 1 h 30 min so that it covers every part of each lesson.`)
     // shorter: only some lessons are recorded
     expect(said(timeNote(30, 45, 'test', true, false) ?? '')).toBe('Shorter than the usual 45 min because only some lessons are recorded so far.')
     expect(timeNote(45, 45, 'test', true, true)).toBeNull()

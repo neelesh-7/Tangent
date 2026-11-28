@@ -1,7 +1,7 @@
 /**
- * The pieces every start screen shares (practice, review, unit tests, the exam, the mastery
- * challenge), in the homepage's grammar (docs/REDESIGN.md sections 3 and 6): a back link, the
- * PageHeader (eyebrow in the left column, huge title), the facts as rows like the homepage's
+ * The pieces every start screen shares (practice, review, unit tests, the exam), in the
+ * homepage's grammar (docs/REDESIGN.md sections 3 and 6): a back link, the
+ * PageHeader (eyebrow in the left column, the page title), the facts as rows like the homepage's
  * "Tests and exam" (the value in the left column, what it is in the wide column), then blocks in
  * the wide column, each a medium heading over rows divided by 1 px lines. Focus mode: nothing here
  * moves on scroll.
@@ -116,7 +116,7 @@ export function IntroList({ items, className }: { items: { key: string; content:
   )
 }
 
-/** Rows that are links (the lessons a test covers, a lesson's skills): the whole row is the link, an arrow on the right. */
+/** Rows that are links (the lessons a test covers): the whole row is the link, an arrow on the right. */
 export function IntroLinks({ items, className }: { items: { key: string; title: ReactNode; href?: string }[]; className?: string }) {
   return (
     <ul role="list" className={cx('mt-5 border-t border-line', className)}>
@@ -153,9 +153,9 @@ export interface StateScreenProps {
 }
 
 /**
- * A not-found, locked or not-yet state as the whole page ("Nothing to review yet", "Mastery
- * challenge is locked"), in the same grammar as the start screens and the 404: the icon in the left
- * column, the huge title, the reason under it, then the buttons. Same props as ui/EmptyState, so a
+ * A not-found, locked or not-yet state as the whole page ("Nothing to review yet", "Unit test
+ * unlocks when lessons are recorded"), in the same grammar as the start screens and the 404: the icon in the left
+ * column, the page title, the reason under it, then the buttons. Same props as ui/EmptyState, so a
  * state can move between the two. Focus mode: the title does not reveal.
  */
 export function StateScreen({ icon, title, children, actions, level = 1 }: StateScreenProps) {

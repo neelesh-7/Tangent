@@ -10,7 +10,7 @@
  *   until it closes.
  * - The header bar beside the mark: a bell while a job needs attention, the light/dark switch and
  *   the account menu (View site, Sign out), like the site header's right end.
- * - Under it, in <main id="main">: the section's title (the page's only h1, in the redesign's huge
+ * - Under it, in <main id="main">: the section's title (the page's only h1, at the site's page-title
  *   size, AdminTitle) and subtitle, the upload strip (UploadViews.tsx) and the page (AdminView).
  *   Like the rest of the admin it has no ring and no scroll effects: the title does not reveal.
  * - After <main>, in the same column: the host's `card` (the session-ended card), inert with it.
@@ -204,7 +204,7 @@ const ADMIN_GUTTER = 'w-full max-w-[96rem] px-4 sm:px-6 lg:px-8 xl:px-10'
 
 /**
  * The section's title (the page's only h1) and the line under it, as the site's PageHeader sets a
- * page's: huge, left-aligned at the content edge. Never revealed (the admin has no scroll effects).
+ * page's: the large size, left-aligned at the content edge. Never revealed (the admin has no scroll effects).
  * Exported for its render test (shell.test.ts).
  */
 export function AdminTitle({ route }: { route: Route }) {

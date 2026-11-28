@@ -71,3 +71,16 @@ export function useStageSectionHolds(ref: RefObject<HTMLElement | null>): boolea
     () => true,
   )
 }
+
+const noPoint = () => null
+
+/**
+ * The lesson whose card the mouse is over in the units array (after a real move; the engine opens
+ * it there), or null: the units list marks its row and keeps it the active lesson while it lasts.
+ * Null outside a StageProvider.
+ */
+export function usePointedLesson(): string | null {
+  const registry = useContext(StageContext)
+  const subscribe = useCallback((listener: () => void) => (registry ? registry.watchPointed(listener) : noWatch()), [registry])
+  return useSyncExternalStore(subscribe, registry ? registry.pointed : noPoint, noPoint)
+}

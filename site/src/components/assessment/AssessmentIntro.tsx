@@ -50,7 +50,7 @@ export interface AssessmentIntroProps {
 }
 
 /**
- * Start screen for a unit test, the exam or a mastery challenge (focus mode, no scroll effects):
+ * Start screen for a unit test or the exam (focus mode, no scroll effects):
  * the title, the facts as rows (time, questions, marks and, on a timed test, the instructions
  * printed at the top of an Ontario test), what it covers, its sections, the rules, then Start.
  */

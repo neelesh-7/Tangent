@@ -23,6 +23,10 @@ export interface StageRegistry {
   holds(ref: RefObject<HTMLElement | null>): boolean
   /** hear every change of what holds the ring; returns the cleanup */
   watchHolds(listener: () => void): () => void
+  /** the lesson whose card the mouse is over in the units array (the engine says), or null */
+  pointed(): string | null
+  /** hear every change of it; returns the cleanup */
+  watchPointed(listener: () => void): () => void
 }
 
 /** How a section's setting blends in (useStageSection). */
@@ -36,10 +40,12 @@ export interface StageSectionOptions {
   span?: number
 }
 
-/** What the engine gets on every scroll frame: the blend, and the browse section (where cards open), if the page has one. */
+/** What the engine gets on every scroll frame: the blend, the browse section and the units section (where cards open), if the page has them. */
 export interface StageFrame {
   blend: StageBlend
   browse: HTMLElement | null
+  /** the section whose setting is the array (the units section): a mouse over a card there opens it */
+  array: HTMLElement | null
 }
 
 interface Section {
@@ -64,6 +70,8 @@ export class StageStore {
   /** the section (by its ref) that holds the ring by itself, if any */
   private holder: RefObject<HTMLElement | null> | null = null
   private holdListeners = new Set<() => void>()
+  private pointedLesson: string | null = null
+  private pointListeners = new Set<() => void>()
 
   readonly registry: StageRegistry = {
     setPage: (id, config) => {
@@ -91,6 +99,18 @@ export class StageStore {
       this.holdListeners.add(listener)
       return () => this.holdListeners.delete(listener)
     },
+    pointed: () => this.pointedLesson,
+    watchPointed: (listener) => {
+      this.pointListeners.add(listener)
+      return () => this.pointListeners.delete(listener)
+    },
+  }
+
+  /** The engine: the mouse is over this lesson's card in the units array now (null: none). */
+  point(lessonId: string | null) {
+    if (lessonId === this.pointedLesson) return
+    this.pointedLesson = lessonId
+    for (const listener of [...this.pointListeners]) listener()
   }
 
   /** Starts listening to the page; returns the cleanup. `listener` hears every change of the dominant setting. */
@@ -139,6 +159,7 @@ export class StageStore {
     const triggers: StageTrigger<StageConfig>[] = []
     const refs: RefObject<HTMLElement | null>[] = []
     let browse: HTMLElement | null = null
+    let array: HTMLElement | null = null
     if (!explicitNone) {
       for (const section of this.sections.values()) {
         const el = section.ref.current
@@ -146,6 +167,7 @@ export class StageStore {
         triggers.push({ top: el.getBoundingClientRect().top, order: section.order, config: section.config, from: section.from, span: section.span })
         refs.push(section.ref)
         if (section.config.browse && !browse) browse = el
+        if (section.config.layout === 'array' && !array) array = el
       }
     }
     const vh = window.innerHeight
@@ -156,7 +178,7 @@ export class StageStore {
       for (const listener of [...this.holdListeners]) listener()
     }
     const blend = explicitNone ? null : blendConfigs(triggers, vh, fallback)
-    this.frame = blend ? { blend, browse } : null
+    this.frame = blend ? { blend, browse, array } : null
     this.engine?.setFrame(this.frame)
     const dominant = blend?.dominant ?? null
     const key = configKey(dominant)

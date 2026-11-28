@@ -2,24 +2,13 @@
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { addDays, startOfDay } from '../../lib/progress/dates'
-import {
-  activityLog,
-  activityTotals,
-  levelChanges,
-  levelSummaryLabel,
-  minutesLabel,
-  weekStart,
-  type ActivityRow,
-  type ActivityType,
-} from '../../lib/progress/selectors'
+import { activityLog, activityTotals, minutesLabel, weekStart, type ActivityRow, type ActivityType } from '../../lib/progress/selectors'
 import type { ProgressState } from '../../lib/progress/types'
 import { RowArrow, RowList } from '../ui/Rows'
 import { formatDay, formatTime, plural } from './format'
-import { BoltIcon, ClipboardIcon, PencilIcon, PlayCircleIcon, RefreshIcon } from './icons'
-import { LevelChangeList } from './LevelChangeList'
+import { ClipboardIcon, PencilIcon, PlayCircleIcon, RefreshIcon } from './icons'
 import { activityNames } from './names'
 import { OntarioLevelBadge } from './OntarioLevelBadge'
-import { panelIndentClass, rowButtonClass } from './pageStyles'
 import { buttonClass, cx, inputClass } from './styles'
 import { useMinuteClock } from './useMinuteClock'
 
@@ -35,7 +24,6 @@ const TYPE_LABEL: Record<TypeFilter, string> = {
   review: 'Review',
   'unit-test': 'Unit tests',
   exam: 'Exam',
-  challenge: 'Challenges',
   video: 'Videos',
   quiz: 'Lesson quizzes (old)',
 }
@@ -45,7 +33,6 @@ const TYPE_ICON: Record<ActivityType, (p: { size?: number; className?: string })
   review: RefreshIcon,
   'unit-test': ClipboardIcon,
   exam: ClipboardIcon,
-  challenge: BoltIcon,
   video: PlayCircleIcon,
   quiz: ClipboardIcon,
 }
@@ -151,7 +138,7 @@ export function ActivityLog({ state }: { state: ProgressState }) {
         <RowList as="ul" className="mt-4">
           {visible.map((r) => (
             <li key={r.id} className="border-b border-line">
-              <Row row={r} state={state} />
+              <Row row={r} />
             </li>
           ))}
         </RowList>
@@ -180,35 +167,49 @@ function ScoreBits({ row }: { row: ActivityRow }) {
   )
 }
 
+/** Where a row's link goes, said to a screen reader after its title. */
+const GO_AGAIN: Record<ActivityType, string> = {
+  practice: 'practice again',
+  review: 'review again',
+  'unit-test': 'take it again with new questions',
+  exam: 'take it again with new questions',
+  video: 'open the lesson',
+  quiz: 'open the lesson',
+}
+
 /**
  * One thing done, as a row: its kind's icon in the label column, the title with when and how it
- * went, the score in the arrow column. A finished set that moved skills is one button that opens
- * the skills before → after and a way to go again.
+ * went, the score in the arrow column. A row with somewhere to go (practice again, the test again
+ * with new questions, the lesson of a video) is a link whose click area is the whole row.
  */
-function Row({ row, state }: { row: ActivityRow; state: ProgressState }) {
-  const [open, setOpen] = useState(false)
-  const panelId = useId()
+function Row({ row }: { row: ActivityRow }) {
   const Icon = TYPE_ICON[row.type]
-  const changes = useMemo(() => (open && row.sessionId ? levelChanges(state, row.sessionId) : []), [open, row.sessionId, state])
-  const expandable = row.sessionId !== undefined && row.finished && (row.levels?.up ?? 0) + (row.levels?.down ?? 0) + (row.levels?.same ?? 0) > 0
   const meta: string[] = [`${formatDay(row.ts)}, ${formatTime(row.ts)}`]
   if (row.type === 'video') meta.push(row.detail)
   else {
     if (!row.finished) meta.push('Not finished')
-    const lv = row.levels ? levelSummaryLabel(row.levels) : ''
-    if (lv) meta.push(lv)
     meta.push(minutesLabel(row.seconds))
   }
 
-  const head = (
-    <>
+  return (
+    <div className="group/row relative grid-row-cols min-h-16 items-start py-4">
       <span className="pt-0.5">
         <span className={cx('grid size-10 place-items-center rounded-full border', row.type === 'video' ? 'border-line-strong text-muted' : 'border-field text-ink')}>
           <Icon size={18} />
         </span>
       </span>
       <span className="min-w-0 self-center">
-        <span className={cx('block font-medium text-ink', expandable && 'decoration-1 underline-offset-[0.15em] group-hover/row:underline')}>{row.title}</span>
+        {row.href ? (
+          <Link
+            to={row.href}
+            className="block rounded-sm font-medium text-ink decoration-1 underline-offset-[0.15em] group-hover/row:underline after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-[-2px] focus-visible:after:outline-brand-500"
+          >
+            {row.title}
+            <span className="sr-only">, {GO_AGAIN[row.type]}</span>
+          </Link>
+        ) : (
+          <span className="block font-medium text-ink">{row.title}</span>
+        )}
         <span className="mt-0.5 block text-sm text-muted">
           <time dateTime={new Date(row.ts).toISOString()}>{meta[0]}</time>
           {meta.slice(1).map((m) => (
@@ -219,35 +220,12 @@ function Row({ row, state }: { row: ActivityRow; state: ProgressState }) {
       <span className="flex items-center gap-3 self-center">
         <ScoreBits row={row} />
         {row.score?.level ? <OntarioLevelBadge level={row.score.level} size="sm" className="hidden sm:inline-flex" /> : null}
-        {expandable ? (
+        {row.href ? (
           <span aria-hidden="true" className="grid min-h-11 place-items-center text-medium text-ink">
-            <RowArrow className={open ? 'rotate-90' : undefined} />
+            <RowArrow className="group-hover/row:-rotate-45" />
           </span>
         ) : null}
       </span>
-    </>
-  )
-
-  if (!expandable) {
-    return <div className="grid-row-cols min-h-16 items-start py-4">{head}</div>
-  }
-  return (
-    <>
-      <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((v) => !v)} className={cx(rowButtonClass, 'min-h-16 py-4')}>
-        {head}
-      </button>
-      {open ? (
-        <div id={panelId} className={cx('space-y-5 pb-6', panelIndentClass)}>
-          <LevelChangeList changes={changes} title="Skills, before → after" className="max-w-3xl" />
-          {row.href ? (
-            <Link to={row.href} className={buttonClass('secondary', 'md')}>
-              {row.type === 'unit-test' || row.type === 'exam' ? 'Retake with new questions' : row.type === 'challenge' ? 'Another challenge' : 'Practice again'}
-            </Link>
-          ) : null}
-        </div>
-      ) : (
-        <div id={panelId} hidden />
-      )}
-    </>
+    </div>
   )
 }

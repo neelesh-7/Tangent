@@ -32,8 +32,7 @@ export default function HomePage() {
   const progress = useProgress()
   const flagship = getCourse(DEFAULT_COURSE_SLUG) ?? courses[0]
   const returning = hasCourseActivity(progress, flagship)
-  // home only: a due mastery challenge may take the Up next slot
-  const step = useMemo(() => nextStep(progress, flagship, undefined, { challenge: true }), [progress, flagship])
+  const step = useMemo(() => nextStep(progress, flagship), [progress, flagship])
 
   return (
     <div ref={rootRef} className="tg-ring-text">

@@ -24,8 +24,8 @@ interface HeaderCta {
 
 /**
  * The white pill's target, by the homepage's own rule: a new visitor starts the flagship course's
- * first unit; a returning one (hasCourseActivity) continues at their next step (nextStep, with a
- * due mastery challenge allowed to take it, as on the homepage), or the units once nothing is left.
+ * first unit; a returning one (hasCourseActivity) continues at their next step (nextStep), or the
+ * units once nothing is left.
  */
 function useHeaderCta(): HeaderCta {
   const progress = useProgress()
@@ -36,7 +36,7 @@ function useHeaderCta(): HeaderCta {
       const first = flagship.units[0]
       return { label: 'Start learning', to: first ? paths.unit(flagship, first) : paths.units() }
     }
-    const step = nextStep(progress, flagship, undefined, { challenge: true })
+    const step = nextStep(progress, flagship)
     return step ? { label: 'Continue', to: step.href, detail: step.label } : { label: 'Continue', to: paths.units() }
   }, [progress, flagship])
 }

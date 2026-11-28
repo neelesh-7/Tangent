@@ -6,7 +6,7 @@ import type { ProgressState } from '../../lib/progress/types'
 import { plural } from './format'
 import { useMinuteClock } from './useMinuteClock'
 
-export const STREAK_RULE = 'Move any skill up a level each week (Monday to Sunday) to keep it going.'
+export const STREAK_RULE = 'Improve on a practice set or a test each week (Monday to Sunday) to keep it going.'
 
 const endFmt = new Intl.DateTimeFormat('en-CA', { weekday: 'long', hour: 'numeric', minute: '2-digit' })
 

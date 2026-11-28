@@ -52,11 +52,7 @@
   --color-danger-mark: #c3303a;
   --color-warning-mark: #a05405;
   --color-on-mark: #ffffff;
-  --color-mastery-none: #e0e0e0;
-  --color-mastery-attempted: #f2b8a6;
-  --color-mastery-familiar: #f5a524;
-  --color-mastery-proficient: #6680fb;
-  --color-mastery-mastered: #2636ad;
+  --color-graph-blue: #6680fb;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 16px rgb(0 0 0 / 0.04);
   --shadow-pop: 0 8px 30px rgb(0 0 0 / 0.12);
   --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.05), 0 12px 32px rgb(0 0 0 / 0.08);
@@ -71,12 +67,12 @@
   --graph-2: var(--color-accent-500);
   --graph-3: var(--color-success);
   --graph-4: var(--color-danger);
-  --graph-5: var(--color-mastery-proficient);
+  --graph-5: var(--color-graph-blue);
   --graph-label-1: var(--color-brand-600);
   --graph-label-2: var(--color-accent-700);
   --graph-label-3: var(--color-success);
   --graph-label-4: var(--color-danger);
-  --graph-label-5: var(--color-mastery-proficient);
+  --graph-label-5: var(--color-graph-blue);
 }
 
 /* the page behind and around the sheet (overscroll, short pages) matches the paper's surround */

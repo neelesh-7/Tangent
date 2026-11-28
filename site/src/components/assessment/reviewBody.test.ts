@@ -81,7 +81,7 @@ describe('handing in', () => {
     expect(html).toContain('Unit 1 test results')
     expect(html).toContain('Retake with new questions')
     expect(html).toContain(`Practice my mistakes (${entries.length})`)
-    for (const later of ['By category', 'Skills', 'Question by question', 'Question 1', 'How to solve it']) expect(html).not.toContain(later)
+    for (const later of ['By category', 'Go over these', 'Question by question', 'Question 1', 'How to solve it']) expect(html).not.toContain(later)
     expect(html).not.toContain('class="katex')
   })
 })

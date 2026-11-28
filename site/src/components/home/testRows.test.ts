@@ -1,6 +1,6 @@
 /**
- * "Tests and exam" on the home page: one row per unit test, then the course exam and the mastery
- * challenge, each linking through `paths` (the challenge only once unlocked), with their facts.
+ * "Tests and exam" on the home page: one row per unit test, then the course exam ("Practice
+ * Calculus Final Exam"), each linking through `paths`, with their facts. No mastery challenge.
  */
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -9,10 +9,9 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_COURSE_SLUG } from '../../config'
 import { getCourse } from '../../content'
 import type { Course } from '../../content/types'
-import { emptySkill } from '../../lib/progress/mastery'
 import { createEmptyProgress } from '../../lib/progress/state'
 import type { ProgressState } from '../../lib/progress/types'
-import { readySkillIdsOf } from '../course/assessmentInfo'
+import { CALCULUS_EXAM_TITLE } from '../course/AssessmentCards'
 import { paths, unitLabel } from '../course/courseHelpers'
 import { keepTogether, testRows } from './testRows'
 import { TestsAndExam } from './TestsAndExam'
@@ -21,25 +20,15 @@ const course = getCourse(DEFAULT_COURSE_SLUG) as Course
 const NOW = Date.UTC(2026, 10, 26, 15)
 const fresh = () => createEmptyProgress('t', NOW)
 
-/** Progress with 3 skills Familiar and 1 Proficient: the mastery challenge unlocks. */
-function unlocked(): ProgressState {
-  const s = fresh()
-  readySkillIdsOf(course)
-    .slice(0, 4)
-    .forEach((id, i) => {
-      s.skills[id] = { ...emptySkill(id), level: i === 0 ? 'proficient' : 'familiar', lastSeen: NOW - 86_400_000 }
-    })
-  return s
-}
-
 function render(progress: ProgressState): string {
   return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(TestsAndExam, { course, progress })))
 }
 
 describe('Tests and exam rows', () => {
-  it('lists every unit test, then the course exam and the mastery challenge', () => {
+  it('lists every unit test, then the course exam as “Practice Calculus Final Exam”', () => {
     const rows = testRows(course, fresh(), NOW)
-    expect(rows.map((r) => r.title)).toEqual([...course.units.map((u) => `${unitLabel(u)} test`), 'Course exam', 'Mastery challenge'])
+    expect(CALCULUS_EXAM_TITLE).toBe('Practice Calculus Final Exam')
+    expect(rows.map((r) => r.title)).toEqual([...course.units.map((u) => `${unitLabel(u)} test`), 'Practice Calculus Final Exam'])
   })
 
   it('links each unit test and the exam through paths, and says how long each takes', () => {
@@ -56,20 +45,18 @@ describe('Tests and exam rows', () => {
     for (const r of rows) if (r.href) expect(r.href.toLowerCase()).not.toContain('mcv4u')
   })
 
-  it('keeps a locked challenge unlinked and says how it unlocks', () => {
-    const challenge = testRows(course, fresh(), NOW).at(-1)
-    expect(challenge?.href).toBeNull()
-    expect(challenge?.status).toBe('Locked: unlocks when 3 skills are Familiar and 1 is Proficient')
-    const html = render(fresh())
-    expect(html).not.toContain(paths.challenge(course.id))
-    expect(html).toContain('Mastery challenge')
-  })
-
-  it('links the challenge once it is unlocked', () => {
-    const challenge = testRows(course, unlocked(), NOW).at(-1)
-    expect(challenge?.href).toBe(paths.challenge(course.id))
-    expect(challenge?.status).toBe('Unlocked')
-    expect(render(unlocked())).toContain(`href="${paths.challenge(course.id)}"`)
+  it('has no mastery challenge and no skill wording, whatever the progress', () => {
+    const s = fresh()
+    s.skills.x = { skillId: 'x', level: 'proficient', correct: 4, total: 4, streak: 4, lastSeen: NOW - 86_400_000, misconceptions: {}, openMisconceptions: [] }
+    for (const progress of [fresh(), s]) {
+      const rows = testRows(course, progress, NOW)
+      expect(rows.some((r) => r.key === 'challenge')).toBe(false)
+      const words = rows.map((r) => [r.title, ...r.facts, r.status ?? ''].join(' ')).join(' ')
+      expect(words).not.toMatch(/skill|mastery|challenge|proficient|familiar|mastered/i)
+      const html = render(progress)
+      expect(html).not.toContain('/challenge/')
+      expect(html.replace(/<[^>]+>/g, ' ')).not.toMatch(/skill|mastery|challenge|proficient|familiar|mastered/i)
+    }
   })
 
   it('shows the best unit test result this browser has', () => {

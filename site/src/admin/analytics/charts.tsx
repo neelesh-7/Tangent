@@ -1,7 +1,6 @@
 /**
  * Hand-drawn charts for the analytics page (no chart library): a line chart with a crosshair
- * tooltip, a sparkline, bars, a funnel, a histogram (columns), a reach curve, a mastery spread and
- * stat tiles. Colours come from the site's tokens, so dark mode follows; marks carry colour and
+ * tooltip, a sparkline, bars, a funnel, a histogram (columns), a reach curve and stat tiles. Colours come from the site's tokens, so dark mode follows; marks carry colour and
  * text stays in ink tokens. Every chart has a "Show as table" with the same numbers.
  *
  * Series marks (chartTones.ts; docs/REDESIGN.md section 6, rechecked on the redesign's surfaces by
@@ -12,9 +11,7 @@
  */
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { StatCard } from '../../components/progress/StatCard'
-import { ATTEMPTED_STRIPES, LEVEL_FILL, LEVEL_LABEL } from '../../components/progress/masteryLevels'
 import { cx } from '../../components/ui/cx'
-import type { MasteryLevel } from '../../lib/progress/types'
 import {
   EMPTY,
   TICK_FONT,
@@ -52,17 +49,10 @@ export const HIDDEN_NOTE = 'A spread is hidden when any group in it has fewer th
 // Frames
 // ---------------------------------------------------------------------------
 
-/** A heading row across the whole table (e.g. a lesson above its skills). */
-export interface GroupRow {
-  group: ReactNode
-}
-
 export interface TableData {
   head: string[]
-  rows: (ReactNode[] | GroupRow)[]
+  rows: ReactNode[][]
 }
-
-const isGroup = (row: ReactNode[] | GroupRow): row is GroupRow => !Array.isArray(row)
 
 export function DataTable({ head, rows, className }: TableData & { className?: string }) {
   return (
@@ -80,29 +70,21 @@ export function DataTable({ head, rows, className }: TableData & { className?: s
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, r) =>
-            isGroup(row) ? (
-              <tr key={r} className="border-b border-line">
-                <th scope="colgroup" colSpan={head.length} className="px-0 pt-5 pb-2 text-sm font-medium text-ink">
-                  {row.group}
-                </th>
-              </tr>
-            ) : (
-              <tr key={r} className="border-b border-line last:border-b-0">
-                {row.map((cell, i) =>
-                  i === 0 ? (
-                    <th key={i} scope="row" className="px-2 py-2 pl-0 font-medium text-ink">
-                      {cell}
-                    </th>
-                  ) : (
-                    <td key={i} className="px-2 py-2 text-right tabular-nums text-muted">
-                      {cell}
-                    </td>
-                  ),
-                )}
-              </tr>
-            ),
-          )}
+          {rows.map((row, r) => (
+            <tr key={r} className="border-b border-line last:border-b-0">
+              {row.map((cell, i) =>
+                i === 0 ? (
+                  <th key={i} scope="row" className="px-2 py-2 pl-0 font-medium text-ink">
+                    {cell}
+                  </th>
+                ) : (
+                  <td key={i} className="px-2 py-2 text-right tabular-nums text-muted">
+                    {cell}
+                  </td>
+                ),
+              )}
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>
@@ -588,7 +570,7 @@ export function Histogram({
 }
 
 // ---------------------------------------------------------------------------
-// Reach curve and mastery spread
+// Reach curve
 // ---------------------------------------------------------------------------
 
 /**
@@ -623,42 +605,5 @@ export function ReachCurve({
       ariaLabel={ariaLabel}
       height={150}
     />
-  )
-}
-
-const LEVELS: readonly MasteryLevel[] = ['not-started', 'attempted', 'familiar', 'proficient', 'mastered']
-
-/**
- * Accounts per mastery level (5 cells, small ones hidden) as one segmented bar. When any level is
- * hidden the bar would mislead (its parts wouldn't add up), so only the levels that show are listed.
- */
-export function MasterySpread({ cells }: { cells: readonly (number | null)[] }) {
-  if (allHidden(cells)) return <span className="text-xs text-faint">{HIDDEN}</span>
-  const words = (i: number) => `${fmtCount(cells[i])} ${LEVEL_LABEL[LEVELS[i]].toLowerCase()}`
-  if (cells.some((c) => c === null)) {
-    const shown = LEVELS.map((_, i) => i).filter((i) => i > 0 && (cells[i] ?? 0) > 0)
-    return <span className="text-xs text-muted">{[...shown.map(words), 'others hidden'].join(', ')}</span>
-  }
-  const total = (cells as readonly number[]).reduce((a, b) => a + b, 0)
-  const label = LEVELS.map((_, i) => words(i)).join(', ')
-  return (
-    <div className="min-w-32">
-      <div role="img" aria-label={label} className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-surface-2 ring-1 ring-line ring-inset">
-        {LEVELS.map((level, i) => {
-          const v = cells[i] ?? 0
-          if (level === 'not-started' || v === 0 || total === 0) return null
-          return (
-            <span
-              key={level}
-              className={cx('h-full first:rounded-l-full', LEVEL_FILL[level])}
-              style={{ width: `${(v / total) * 100}%`, ...(level === 'attempted' ? { backgroundImage: ATTEMPTED_STRIPES } : {}) }}
-            />
-          )
-        })}
-      </div>
-      <span aria-hidden="true" className="mt-0.5 block text-[0.7rem] text-faint">
-        {words(3)}, {words(4)}
-      </span>
-    </div>
   )
 }

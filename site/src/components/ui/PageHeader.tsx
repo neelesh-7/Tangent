@@ -5,14 +5,15 @@ import { cx } from './cx'
 export interface PageHeaderProps {
   /** a short label in the left column on wide screens, above the title on phones ("Lesson 1.5") */
   eyebrow?: ReactNode
-  /** the page title, in the huge size; pass a string so a new title re-runs its reveal */
+  /** the page title, in the large size; pass a string so a new title re-runs its reveal */
   title: ReactNode
   /**
-   * "huge" (default) for page titles; "large" for long names such as a unit's title: the large size
-   * from 640 px up and the medium size on phones, so "Derivatives of Exponential & Logarithmic
-   * Functions" takes two lines at 1440 px and two at 375 px instead of four
+   * "page" (default): the large size at every width, for page titles (owner, Nov 28: "make all
+   * these title size much smaller", down from the huge size). "large" for long names such as a
+   * unit's title: the same large size from 640 px up but the medium size on phones, so
+   * "Derivatives of Exponential & Logarithmic Functions" takes two lines at 375 px instead of four
    */
-  titleSize?: 'huge' | 'large'
+  titleSize?: 'page' | 'large'
   /** heading level of the title; default 1 */
   level?: 1 | 2 | 3
   /** a line or two under the title (a string becomes a paragraph) */
@@ -44,12 +45,12 @@ export interface PageHeaderProps {
 export const LARGE_TITLE = 'text-medium sm:text-large'
 
 /** The title's type size for each `titleSize`. */
-const TITLE_SIZE = { huge: 'text-huge', large: LARGE_TITLE } as const
+const TITLE_SIZE = { page: 'text-large', large: LARGE_TITLE } as const
 
 export function PageHeader({
   eyebrow,
   title,
-  titleSize = 'huge',
+  titleSize = 'page',
   level = 1,
   description,
   descriptionSize = 'body',

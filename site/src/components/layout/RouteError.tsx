@@ -12,7 +12,7 @@ import { useDocumentTitle } from './useDocumentTitle'
  * Shown instead of a page that crashed while rendering (React Router's
  * errorElement). Plain words, no stack trace; the learner's progress is safe
  * in the browser, so the way out is a reload, the home page or the units.
- * A huge title in the new look (docs/REDESIGN.md section 6), with no motion
+ * A page title in the new look (docs/REDESIGN.md section 6), with no motion
  * and no ring: nothing here loads more code than the page already has.
  */
 export function RouteError() {

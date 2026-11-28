@@ -448,7 +448,7 @@ export function SearchIcon(props: IconProps) {
   )
 }
 
-/** Unit test marker in the skill grid. */
+/** Unit test marker (the Up next card). */
 export function StarIcon(props: IconProps) {
   return (
     <IconBase {...props}>

@@ -4,15 +4,16 @@
  * lesson → unit test (when every ready lesson of the unit is practiced) →
  * exam. Returns null for brand-new visitors (no nagging).
  *
- * Rules (pure, no clock except for the optional challenge check):
+ * Rules (pure, no clock):
  * - Only ready lessons count. A course with none → null. No activity in the
  *   course yet (a watched video or a checked answer; opening a page or
  *   pressing Start doesn't count) → null.
  * - A lesson is done when its practice is done (a finished set, scoring 70 %+,
  *   or a second finished set), or every one of its skills is Proficient or
- *   higher. Until then: the video if it is under 90 % watched and no practice
- *   set is finished yet, else practice. A lesson nobody has opened yet is
- *   offered as a whole ("Lesson 1.7 · The Quotient Rule").
+ *   higher (the engine's own record, never shown to the learner). Until then:
+ *   the video if it is under 90 % watched and no practice set is finished
+ *   yet, else practice. A lesson nobody has opened yet is offered as a whole
+ *   ("Lesson 1.7 · The Quotient Rule").
  * - Start from `from.lessonId`, else the most recently touched lesson of
  *   `from.unitId`, else the most recently touched ready lesson anywhere
  *   ("touched" = its video, or answers in its own practice or review; a unit
@@ -23,16 +24,11 @@
  *   so one hard unit never blocks the course), then the following units the
  *   same way.
  * - When every unit with ready lessons has its unit test done: the course
- *   exam, until one is finished. Then a mastery challenge if unlocked and not
- *   done today; otherwise null (nothing left to recommend).
- * - With `opts.challenge` (home page only), an unlocked, not-done-today
- *   challenge with at least one skill due for review wins over everything.
+ *   exam, until one is finished; then null (nothing left to recommend). Review
+ *   that is due has its own reminder (ReviewDueChip), not this step.
  */
 import {
-  CHALLENGE_QUESTIONS,
   assessmentMeta,
-  challengeInfo,
-  challengeMinutesLabel,
   examInfo,
   finishedExams,
   finishedUnitTests,
@@ -43,11 +39,12 @@ import {
 } from '../components/course/assessmentInfo'
 import { formatClock, lessonNumber, paths } from '../components/course/courseHelpers'
 import type { Course, Lesson, Unit } from '../content/types'
-import { dueSkills, sessionScorePct, skillLevel } from './progress/selectors'
+import { sessionScorePct, skillLevel } from './progress/selectors'
 import type { ProgressState, SessionRecord } from './progress/types'
 
 export type NextStep = {
-  kind: 'video' | 'practice' | 'unit-test' | 'challenge' | 'lesson' | 'exam'
+  /** never a challenge or a skill (both removed, owner, Nov 28) */
+  kind: 'video' | 'practice' | 'unit-test' | 'lesson' | 'exam'
   /** self-contained label: "Practice · The Power Rule", "Unit 1 test", "Course exam" */
   label: string
   /** "11 questions · ~20 min", "4 min left", "19 questions · 35 min" */
@@ -55,17 +52,10 @@ export type NextStep = {
   href: string
   lessonId?: string
   unitId?: string
-  /** button text: "Watch", "Resume", "Start", "Try again", "Go" */
+  /** button text: "Watch", "Resume", "Start practice", "Try again", "Start", "Go" */
   action?: string
   /** label without the lesson title, for pages that already show it: "Practice", "Finish the video" */
   short?: string
-}
-
-export interface NextStepOptions {
-  /** home page: let a due mastery challenge take precedence */
-  challenge?: boolean
-  /** clock for the challenge check (tests) */
-  now?: number
 }
 
 /** Practice counts as done at this best score… */
@@ -77,7 +67,7 @@ export const UNIT_TEST_PASS_PCT = 70
 /** …or after this many finished timed attempts, so a hard unit never blocks the course. */
 export const UNIT_TEST_MAX_ATTEMPTS = 2
 
-/** Modes whose answers span several lessons: they don't say which lesson the learner is on. */
+/** Modes whose answers span several lessons: they don't say which lesson the learner is on ('challenge': old saved sets). */
 const CROSS_LESSON_MODES: ReadonlySet<string> = new Set(['unit-test', 'exam', 'challenge'])
 const ownsLesson = (mode: string) => !CROSS_LESSON_MODES.has(mode)
 
@@ -87,7 +77,7 @@ const PROFICIENT = new Set(['proficient', 'mastered'])
 // Facts about one lesson
 // ---------------------------------------------------------------------------
 
-/** Finished full practice sets for a lesson (4-question skill practice doesn't count). */
+/** Finished full practice sets for a lesson (the short sets older versions saved with a narrower scope don't count). */
 export function finishedPracticeSets(s: ProgressState, lesson: Lesson): SessionRecord[] {
   return s.sessions.filter((x) => x.mode === 'practice' && x.lessonId === lesson.id && x.finishedAt !== null && x.scope?.kind !== 'skill')
 }
@@ -153,7 +143,7 @@ export function practiceStepFor(s: ProgressState, unit: Unit, lesson: Lesson): N
     short: 'Practice',
     meta: retry && top !== null ? `Best ${top}% · aim for ${PRACTICE_PASS_PCT}% on a new set` : practiceMeta(lesson),
     href: paths.practice(lesson.id),
-    action: retry ? 'Try again' : 'Start',
+    action: retry ? 'Try again' : 'Start practice',
   }
 }
 
@@ -191,14 +181,14 @@ function lessonStep(s: ProgressState, course: Course, unit: Unit, lesson: Lesson
       short: 'Practice',
       meta: retry && top !== null ? `Best ${top}% · aim for ${PRACTICE_PASS_PCT}% on a new set` : practiceMeta(lesson),
       href: paths.practice(lesson.id),
-      action: retry ? 'Try again' : 'Start',
+      action: retry ? 'Try again' : 'Start practice',
     }
   }
   return null
 }
 
 // ---------------------------------------------------------------------------
-// Unit test, exam, challenge
+// Unit test, exam
 // ---------------------------------------------------------------------------
 
 /** True when the unit's test needs nothing more: a timed attempt at Level 3 (70 %) or better, or two finished attempts. */
@@ -218,22 +208,6 @@ function unitTestStep(s: ProgressState, unit: Unit): NextStep {
 
 function examStep(course: Course): NextStep {
   return { kind: 'exam', label: 'Course exam', short: 'Course exam', meta: `${assessmentMeta(examInfo(course))} · timed`, href: paths.exam(course.id), action: 'Start' }
-}
-
-function challengeStep(s: ProgressState, course: Course, now: number): NextStep {
-  return {
-    kind: 'challenge',
-    label: 'Mastery challenge',
-    short: 'Mastery challenge',
-    meta: `${CHALLENGE_QUESTIONS} questions · ${challengeMinutesLabel(s, course, now)}`,
-    href: paths.challenge(course.id),
-    action: 'Start',
-  }
-}
-
-function challengeAvailable(s: ProgressState, course: Course, now: number): boolean {
-  const c = challengeInfo(s, course, now)
-  return c.unlocked && !c.doneToday
 }
 
 // ---------------------------------------------------------------------------
@@ -261,13 +235,10 @@ export function hasCourseActivity(s: ProgressState, course: Course): boolean {
 // Contract
 // ---------------------------------------------------------------------------
 
-export function nextStep(s: ProgressState, course: Course, from?: { lessonId?: string; unitId?: string }, opts: NextStepOptions = {}): NextStep | null {
+export function nextStep(s: ProgressState, course: Course, from?: { lessonId?: string; unitId?: string }): NextStep | null {
   const units = unitsWithReadyLessons(course)
   if (units.length === 0) return null
   if (!hasCourseActivity(s, course)) return null
-
-  const now = opts.now ?? Date.now()
-  if (opts.challenge && challengeAvailable(s, course, now) && dueSkills(s, now).length > 0) return challengeStep(s, course, now)
 
   // Where to start walking.
   let startUnit = 0
@@ -325,6 +296,5 @@ export function nextStep(s: ProgressState, course: Course, from?: { lessonId?: s
   }
 
   if (finishedExams(s, course).length === 0) return examStep(course)
-  if (challengeAvailable(s, course, now)) return challengeStep(s, course, now)
   return null
 }

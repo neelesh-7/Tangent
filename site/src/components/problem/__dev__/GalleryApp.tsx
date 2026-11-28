@@ -16,7 +16,6 @@ import { QuizNavigator } from '../QuizNavigator'
 import { QuizTimer } from '../QuizTimer'
 import { isProblemAnswered, normaliseResponses, type Responses } from '../responses'
 import { SessionProgress } from '../SessionProgress'
-import { SkillBreakdown } from '../SkillBreakdown'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -122,19 +121,12 @@ export function GalleryApp() {
             </div>
           </Section>
 
-          <Section title="Levels and skill bars">
+          <Section title="Ontario levels">
             <div className="flex flex-wrap gap-2">
               {[85, 74, 64, 55, 30].map((pct) => (
                 <LevelBadge key={pct} level={ontarioLevel(pct)} size="md" />
               ))}
             </div>
-            <SkillBreakdown
-              rows={[
-                { skillId: 'fixture.power-rule', correct: 3, total: 3, levelBefore: 'familiar', levelAfter: 'proficient' },
-                { skillId: 'fixture.tangent-slope', correct: 1, total: 2, levelBefore: 'proficient', levelAfter: 'familiar' },
-                { skillId: 'fixture.concept', correct: 0, total: 2, levelAfter: 'attempted' },
-              ]}
-            />
           </Section>
 
           <Section title="Feedback: every outcome">

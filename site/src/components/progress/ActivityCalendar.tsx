@@ -1,37 +1,36 @@
-import { useMemo } from 'react'
-import { addDays, dayKey, startOfDay } from '../../lib/progress/dates'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ACTIVITY_LEVELS, activityLevel } from './activityLevels'
-import { formatDay, plural } from './format'
+import { calendarGrid, calendarYears, isActiveDay, type CalendarCell, type CalendarView, type DayActivity } from './calendarGrid'
+import { CheckIcon } from './icons'
+import { formatFullDate, plural } from './format'
 import { cx } from './styles'
 import { useToday } from './useToday'
 
-export interface DayActivity {
-  /** questions answered (one left blank isn't answered, as in selectors.totals) */
-  questions: number
-  /** questions left blank ("Show me how" first, or a timed test ran out): the day is active, nothing answered */
-  blank?: number
-  videos: number
-}
-
-const isActive = (a: DayActivity | undefined): a is DayActivity => !!a && (a.questions > 0 || (a.blank ?? 0) > 0 || a.videos > 0)
+export type { DayActivity } from './calendarGrid'
 
 /** The day's shade: by questions answered, and at least the lightest one on any active day. */
-const shade = (a: DayActivity | undefined) => (isActive(a) ? Math.max(1, activityLevel(a)) : 0)
+const shade = (a: DayActivity | undefined) => (isActiveDay(a) ? Math.max(1, activityLevel(a)) : 0)
+
+/** A day before the learner's first visit: there, but faint (no ring, no tooltip). */
+const BEFORE = 'bg-surface-2 opacity-40'
 
 export interface ActivityCalendarProps {
   /** activity keyed by local "YYYY-MM-DD" (see selectors.dailyActivity) */
   activity: Map<string, DayActivity>
-  weeks?: number
+  /** the learner's first visit (any time on that day): the calendar starts there */
+  firstDay: number
   /** any time on the last day to show; defaults to today */
   now?: number
+  /** the view to open on; defaults to the last 12 months */
+  initialView?: CalendarView
   className?: string
 }
 
 const WEEKDAY_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', ''] as const
-const monthFmt = new Intl.DateTimeFormat('en-CA', { month: 'short' })
+const dayFmt = new Intl.DateTimeFormat('en-CA', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
 
 function describe(a: DayActivity | undefined): string {
-  if (!isActive(a)) return 'no activity'
+  if (!isActiveDay(a)) return 'no activity'
   const parts: string[] = []
   if (a.questions > 0) parts.push(`${plural(a.questions, 'question')} answered`)
   if (a.blank) parts.push(`${plural(a.blank, 'question')} left blank`)
@@ -39,63 +38,96 @@ function describe(a: DayActivity | undefined): string {
   return parts.join(', ')
 }
 
-interface Cell {
-  key: string
-  ts: number
-  future: boolean
-  activity: DayActivity | undefined
-}
-
-/** GitHub-style grid of the last `weeks` weeks (Sunday-first columns, today in the last one). */
-export function ActivityCalendar({ activity, weeks = 10, now, className }: ActivityCalendarProps) {
+/**
+ * Days active, the way GitHub draws contributions (owner, Nov 28): one rounded square per day in
+ * Sunday-first week columns across the whole content width, month names on top, Mon, Wed and Fri on
+ * the left, the Less to More key under it and a heading that counts the questions answered. It
+ * opens on the last 12 months; the years beside it (above it on a phone), from the learner's first
+ * visit to this one, show a calendar year instead. Days before the first visit are faint and say
+ * nothing; days after today aren't drawn.
+ *
+ * The squares share the row (they grow to fill it) down to a readable size; where that no longer
+ * fits (a phone) the grid scrolls sideways inside its own box, opened at today. The grid is one
+ * image to a screen reader, named by its summary; each day says what it was in its tooltip.
+ */
+export function ActivityCalendar({ activity, firstDay, now, initialView = { kind: 'recent' }, className }: ActivityCalendarProps) {
   const currentDay = useToday()
-  const end = now ?? currentDay
-  const { columns, activeDays, questions, months } = useMemo(() => {
-    const today = startOfDay(end)
-    const firstSunday = addDays(today, -today.getDay() - (weeks - 1) * 7)
-    const cols: Cell[][] = []
-    let active = 0
-    let total = 0
-    for (let w = 0; w < weeks; w++) {
-      const col: Cell[] = []
-      for (let d = 0; d < 7; d++) {
-        const date = addDays(firstSunday, w * 7 + d)
-        const key = dayKey(date.getTime())
-        const future = date.getTime() > today.getTime()
-        const a = future ? undefined : activity.get(key)
-        if (isActive(a)) active += 1
-        total += a?.questions ?? 0
-        col.push({ key, ts: date.getTime(), future, activity: a })
-      }
-      cols.push(col)
-    }
-    const monthLabels = cols.map((col, i) => {
-      const m = new Date(col[0].ts).getMonth()
-      return i === 0 || m !== new Date(cols[i - 1][0].ts).getMonth() ? monthFmt.format(col[0].ts) : ''
-    })
-    return { columns: cols, activeDays: active, questions: total, months: monthLabels }
-  }, [activity, weeks, end])
+  const today = now ?? currentDay
+  const [view, setView] = useState<CalendarView>(initialView)
+  const grid = useMemo(() => calendarGrid(view, { today, firstDay, activity }), [view, today, firstDay, activity])
+  const years = useMemo(() => calendarYears(firstDay, today), [firstDay, today])
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const [scrolls, setScrolls] = useState(false)
 
-  const summary = `Active on ${plural(activeDays, 'day')} in the last ${weeks} weeks, ${plural(questions, 'question')} answered.`
+  const where = view.kind === 'year' ? `in ${view.year}` : 'in the last year'
+  const heading = `${plural(grid.questions, 'question')} answered ${where}`
+  const summary = `Days active ${where}: active on ${plural(grid.activeDays, 'day')}, ${plural(grid.questions, 'question')} answered.`
+
+  // whether the grid is wider than its box (a phone): then the box scrolls and takes keyboard focus
+  useLayoutEffect(() => {
+    const box = scrollRef.current
+    if (!box || typeof ResizeObserver === 'undefined') return
+    const check = () => setScrolls(box.scrollWidth > box.clientWidth + 1)
+    check()
+    const ro = new ResizeObserver(check)
+    ro.observe(box)
+    return () => ro.disconnect()
+  }, [])
+
+  // open each view at its latest day: today's week at the right edge (the year's end for a past year)
+  useLayoutEffect(() => {
+    const box = scrollRef.current
+    if (!box) return
+    const mark = box.querySelector<HTMLElement>('[data-today]')
+    box.scrollLeft = mark ? Math.max(0, mark.offsetLeft + mark.offsetWidth - box.clientWidth + 4) : box.scrollWidth
+  }, [view, today, scrolls])
+
+  const choose = (next: CalendarView) => setView(next)
+  const pressed = (v: CalendarView) => (v.kind === 'recent' ? view.kind === 'recent' : view.kind === 'year' && view.year === v.year)
 
   return (
-    <figure className={cx('m-0', className)}>
-      <div role="img" aria-label={summary} className="w-full max-w-xl">
-        <div className="grid gap-1" style={{ gridTemplateColumns: `2.25rem repeat(${weeks}, minmax(0, 1fr))` }}>
-          <span aria-hidden="true" />
-          {months.map((m, i) => (
-            <span key={i} aria-hidden="true" className="truncate text-xs leading-5 text-muted">
+    <div className={cx('grid grid-cols-1 gap-y-4 xl:grid-cols-[minmax(0,1fr)_auto] xl:gap-x-col-gap', className)}>
+      <h3 className="font-sans text-body font-medium tracking-normal text-ink xl:col-start-1 xl:row-start-1">{heading}</h3>
+
+      <div role="group" aria-label="Choose a year" className="flex flex-wrap gap-2 xl:col-start-2 xl:row-span-3 xl:row-start-1 xl:w-40 xl:flex-col">
+        <YearButton pressed={pressed({ kind: 'recent' })} onClick={() => choose({ kind: 'recent' })}>
+          Last 12 months
+        </YearButton>
+        {years.map((y) => (
+          <YearButton key={y} pressed={pressed({ kind: 'year', year: y })} onClick={() => choose({ kind: 'year', year: y })}>
+            {y}
+          </YearButton>
+        ))}
+      </div>
+
+      <div
+        ref={scrollRef}
+        // a box that scrolls can be scrolled from the keyboard too (arrow keys once it has focus)
+        tabIndex={scrolls ? 0 : undefined}
+        role={scrolls ? 'region' : undefined}
+        aria-label={scrolls ? 'Days active, scrolls sideways' : undefined}
+        className="relative min-w-0 overflow-x-auto overscroll-x-contain rounded-sm pb-1 [--cal-cell:0.875rem] focus-visible:outline-offset-2 sm:[--cal-cell:0.5625rem] xl:col-start-1"
+      >
+        <div
+          role="img"
+          aria-label={summary}
+          className="grid w-full min-w-max gap-[3px] sm:gap-0.5 xl:gap-1"
+          style={{ gridTemplateColumns: `2rem repeat(${grid.weeks.length}, minmax(var(--cal-cell), 1fr))` }}
+        >
+          <span aria-hidden="true" className="sticky left-0 z-10 bg-canvas" />
+          {grid.months.map((m, i) => (
+            // no width of its own: a name runs on over the next weeks instead of widening its column
+            <span key={i} aria-hidden="true" className="w-0 overflow-visible text-xs leading-5 whitespace-nowrap text-muted">
               {m}
             </span>
           ))}
           {WEEKDAY_LABELS.map((label, row) => (
-            <Row key={row} label={label} cells={columns.map((col) => col[row])} />
+            <WeekdayRow key={row} label={label} cells={grid.weeks.map((week) => week[row])} />
           ))}
         </div>
       </div>
-      <figcaption className="mt-4 flex max-w-xl flex-wrap items-center justify-between gap-x-6 gap-y-2 text-sm text-muted">
-        {/* already the grid's accessible name */}
-        <span aria-hidden="true">{summary}</span>
+
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-sm text-muted xl:col-start-1">
         <span className="inline-flex items-center gap-1.5" aria-hidden="true">
           Less
           {ACTIVITY_LEVELS.map((cls, i) => (
@@ -103,22 +135,48 @@ export function ActivityCalendar({ activity, weeks = 10, now, className }: Activ
           ))}
           More
         </span>
-      </figcaption>
-    </figure>
+        {grid.hasBefore ? (
+          <span className="inline-flex items-center gap-1.5" aria-hidden="true">
+            <span className={cx('inline-block size-3.5 rounded-[3px]', BEFORE)} />
+            Before your first visit ({formatFullDate(firstDay)})
+          </span>
+        ) : null}
+      </div>
+    </div>
   )
 }
 
-function Row({ label, cells }: { label: string; cells: Cell[] }) {
+function YearButton({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: string | number }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={cx(
+        'inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-colors motion-reduce:transition-none xl:w-full',
+        pressed ? 'border-brand-600 bg-brand-600 text-on-brand' : 'border-field text-ink hover:bg-brand-50',
+      )}
+    >
+      {/* the chosen one carries a tick as well as its fill */}
+      {pressed ? <CheckIcon size={16} /> : null}
+      {children}
+    </button>
+  )
+}
+
+function WeekdayRow({ label, cells }: { label: string; cells: CalendarCell[] }) {
   return (
     <>
-      <span aria-hidden="true" className="self-center text-xs leading-none text-muted">
-        {label}
+      {/* the label covers the squares that scroll under it; its text takes no height, so a row is as tall as a square */}
+      <span aria-hidden="true" className="sticky left-0 z-10 bg-canvas">
+        <span className="absolute inset-y-0 left-0 flex items-center text-xs leading-none text-muted">{label}</span>
       </span>
       {cells.map((c) => (
         <span
           key={c.key}
-          title={c.future ? undefined : `${formatDay(c.ts)}: ${describe(c.activity)}`}
-          className={cx('aspect-square w-full max-w-8 rounded-[4px]', c.future ? 'invisible' : ACTIVITY_LEVELS[shade(c.activity)])}
+          data-today={c.today ? '' : undefined}
+          title={c.kind === 'day' ? `${dayFmt.format(c.ts)}: ${describe(c.activity)}` : undefined}
+          className={cx('aspect-square w-full rounded-[3px]', c.kind === 'hidden' ? 'invisible' : c.kind === 'before' ? BEFORE : ACTIVITY_LEVELS[shade(c.activity)])}
         />
       ))}
     </>

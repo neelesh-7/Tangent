@@ -1,134 +1,10 @@
-import { useRef, type ReactNode } from 'react'
+import { useRef } from 'react'
 import type { Course, Lesson, Unit } from '../../content/types'
-import { getSkill } from '../../content'
 import { useStaggerIn } from '../../lib/motion'
-import type { LessonStatus } from '../../lib/progress/selectors'
-import type { MasteryLevel } from '../../lib/progress/types'
-import { MasterySquares } from '../progress/MasterySquares'
 import { Button } from '../ui/Button'
-import { cx } from '../ui/cx'
-import { ArrowRightIcon, PencilIcon, StopwatchIcon, TargetIcon } from '../ui/Icon'
+import { ArrowRightIcon, TargetIcon } from '../ui/Icon'
 import { Row, RowArrow, RowList } from '../ui/Rows'
-import { partialCoverage, type BestUnitTest, type UnitTestInfo } from '../lesson/unitTest'
-import { lessonNumber, paths, questionCount } from './courseHelpers'
-
-function ActionCard({
-  icon,
-  tone,
-  title,
-  meta,
-  footer,
-  action,
-}: {
-  icon: ReactNode
-  tone: 'brand' | 'accent'
-  title: string
-  meta: ReactNode
-  footer: ReactNode
-  action: ReactNode
-}) {
-  return (
-    <section aria-label={title} className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
-      <div className="flex items-start gap-3.5 p-5">
-        <span
-          className={cx(
-            'grid size-11 shrink-0 place-items-center rounded-xl',
-            tone === 'brand' ? 'bg-brand-50 text-brand-ink' : 'bg-accent-soft text-accent-ink',
-          )}
-        >
-          {icon}
-        </span>
-        <div className="min-w-0">
-          <h2 className="font-sans text-lg font-bold tracking-normal text-ink">{title}</h2>
-          <p className="mt-0.5 text-sm leading-relaxed text-muted">{meta}</p>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface-2/60 px-5 py-3">
-        <div className="text-sm text-muted">{footer}</div>
-        {action}
-      </div>
-    </section>
-  )
-}
-
-const pct = (n: number) => `${Math.round(n)}%`
-
-export function PracticeCard({ lesson, status }: { lesson: Lesson; status: LessonStatus }) {
-  if (!lesson.practice) return null
-  const n = questionCount(lesson.practice)
-  const tried = status.practiceBest !== null
-  return (
-    <ActionCard
-      icon={<PencilIcon size={22} />}
-      tone="brand"
-      title="Practice"
-      meta={
-        <>
-          ~{n} questions · ~{lesson.practice.targetMinutes} min · instant feedback with worked solutions
-        </>
-      }
-      footer={tried ? <>Best <strong className="font-semibold text-ink">{pct(status.practiceBest ?? 0)}</strong></> : 'Not tried yet'}
-      action={
-        <Button to={paths.practice(lesson.id)} size="sm" trailing={<ArrowRightIcon size={16} />}>
-          {tried ? 'Practice again' : 'Start practice'}
-        </Button>
-      }
-    />
-  )
-}
-
-/**
- * The unit test, the timed step after lesson practice (lesson quizzes were
- * removed). Shown disabled, with the reason, when the unit has no test yet.
- */
-export function UnitTestCard({ unit, info, best }: { unit: Unit; info: UnitTestInfo; best: BestUnitTest | null }) {
-  const coverage = partialCoverage(info)
-  const title = `Unit ${unit.number} test`
-  if (!info.available) {
-    return (
-      <ActionCard
-        icon={<StopwatchIcon size={22} />}
-        tone="brand"
-        title={title}
-        meta={<>At least one question on every skill in this unit, timed like a real test.</>}
-        footer={info.reason}
-        action={
-          <Button size="sm" variant="secondary" disabled>
-            Not available yet
-          </Button>
-        }
-      />
-    )
-  }
-  return (
-    <ActionCard
-      icon={<StopwatchIcon size={22} />}
-      tone="brand"
-      title={title}
-      meta={
-        <>
-          {info.length} · at least one question on every skill in this unit, timed like a real test
-          {coverage ? <span className="mt-1 block">{coverage}</span> : null}
-        </>
-      }
-      footer={
-        best ? (
-          <>
-            Best <strong className="font-semibold text-ink">Level {best.level} ({pct(best.pct)})</strong>
-          </>
-        ) : (
-          'No attempts yet'
-        )
-      }
-      action={
-        // secondary: the lesson's filled buttons are Up next and Practice; the test comes after practice
-        <Button to={paths.unitTest(unit.id)} size="sm" variant="secondary" trailing={<ArrowRightIcon size={16} />}>
-          {best ? 'Retake unit test' : 'Start unit test'}
-        </Button>
-      }
-    />
-  )
-}
+import { lessonNumber, paths } from './courseHelpers'
 
 /** Under the lesson video once a learner has mistakes here: a flat panel in the accent tint, like Up next. */
 export function ReviewCard({ lessonId, count }: { lessonId: string; count: number }) {
@@ -148,36 +24,6 @@ export function ReviewCard({ lessonId, count }: { lessonId: string; count: numbe
           </Button>
         </div>
       </div>
-    </section>
-  )
-}
-
-const LEVEL_LABEL: Record<MasteryLevel, string> = {
-  'not-started': 'Not started',
-  attempted: 'Attempted',
-  familiar: 'Familiar',
-  proficient: 'Proficient',
-  mastered: 'Mastered',
-}
-
-export function SkillsCard({ lesson, levels }: { lesson: Lesson; levels: MasteryLevel[] }) {
-  return (
-    <section aria-label="Skills in this lesson" className="rounded-card border border-line bg-surface p-5">
-      <h2 className="font-sans text-sm font-bold uppercase tracking-[0.1em] text-muted">Skills in this lesson</h2>
-      <ul className="mt-3 space-y-2.5">
-        {lesson.skills.map((id, i) => {
-          const level = levels[i] ?? 'not-started'
-          return (
-            <li key={id} className="flex items-center gap-3 text-sm">
-              <span aria-hidden="true">
-                <MasterySquares levels={[level]} size="md" />
-              </span>
-              <span className="min-w-0 flex-1 leading-snug text-ink">{getSkill(id)?.title ?? id}</span>
-              <span className="shrink-0 text-xs font-semibold text-muted">{LEVEL_LABEL[level]}</span>
-            </li>
-          )
-        })}
-      </ul>
     </section>
   )
 }

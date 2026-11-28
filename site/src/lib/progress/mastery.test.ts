@@ -7,7 +7,6 @@ import {
   applyAttemptToSkills,
   applySessionEnd,
   atLeast,
-  averagePoints,
   bonusApplies,
   emptySkill,
   isReviewDue,
@@ -46,12 +45,9 @@ describe('level helpers', () => {
     expect(stepLevel('familiar', -1, { min: 'attempted' })).toBe('attempted')
   })
 
-  it('lowestLevel and averagePoints', () => {
+  it('lowestLevel', () => {
     expect(lowestLevel([])).toBe('not-started')
     expect(lowestLevel(['mastered', 'familiar', 'proficient'])).toBe('familiar')
-    expect(averagePoints([])).toBe(0)
-    expect(averagePoints(['familiar', 'mastered'])).toBe(75)
-    expect(averagePoints(['attempted', 'not-started'])).toBe(0)
   })
 })
 

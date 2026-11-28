@@ -1,26 +1,28 @@
-import { courseKey, lessonKey, skillKey, unitKey } from '../../content'
+import { courseKey, lessonKey, unitKey } from '../../content'
 import type { Course, Lesson, Unit } from '../../content/types'
-import { lessonStatus, skillLevel, type LessonStatus } from '../../lib/progress/selectors'
-import type { MasteryLevel, ProgressState } from '../../lib/progress/types'
+import { lessonStatus, type LessonStatus } from '../../lib/progress/selectors'
+import type { ProgressState } from '../../lib/progress/types'
 
 export { formatClock, formatMinutes } from '../ui/format'
 
 /** Where a learner is with one lesson, for the status icon on lesson rows. */
 export type LessonState = 'coming-soon' | 'not-started' | 'in-progress' | 'complete'
 
+/**
+ * Complete once what the learner can see is done: the video watched to the end and, when the lesson
+ * has practice, a practice set finished (as "Continue learning" counts it, isLessonComplete). In
+ * progress once any of it is started, or once a test question on the lesson has been answered.
+ */
 export function lessonState(lesson: Lesson, status: LessonStatus | null): LessonState {
   if (lesson.status !== 'ready') return 'coming-soon'
   if (!status) return 'not-started'
-  if (status.level === 'proficient' || status.level === 'mastered') return 'complete'
-  if (status.videoPct > 0 || status.practiceBest !== null || status.level !== 'not-started') {
+  const watched = !lesson.video || status.videoCompleted
+  const practiced = !lesson.practice || status.practiceBest !== null
+  if ((lesson.video || lesson.practice) && watched && practiced) return 'complete'
+  if (status.videoPct > 0 || status.practiceBest !== null || status.practiceStarted || status.level !== 'not-started') {
     return 'in-progress'
   }
   return 'not-started'
-}
-
-/** Mastery level of each skill in a lesson, in lesson order. */
-export function lessonLevels(state: ProgressState, lesson: Lesson): MasteryLevel[] {
-  return lesson.skills.map((id) => skillLevel(state, id))
 }
 
 export function safeLessonStatus(state: ProgressState, lesson: Lesson): LessonStatus | null {
@@ -124,9 +126,6 @@ export const paths = {
   worksheet: (lessonId: string) => `/worksheet/${encodeURIComponent(lessonKey(lessonId))}`,
   unitTest: (unitId: string, untimed = false) => `/test/${encodeURIComponent(unitKey(unitId))}${untimed ? '?mode=untimed' : ''}`,
   exam: (courseId: string) => `/exam/${encodeURIComponent(courseKey(courseId))}`,
-  challenge: (courseId: string) => `/challenge/${encodeURIComponent(courseKey(courseId))}`,
-  skillPractice: (lessonId: string, skillId: string) =>
-    `/practice/${encodeURIComponent(lessonKey(lessonId))}?skill=${encodeURIComponent(skillKey(skillId))}`,
   notesPrint: (lessonId: string, v: 'blank' | 'filled' = 'filled') => `/print/notes/${encodeURIComponent(lessonKey(lessonId))}?v=${v}`,
   unitPrint: (unitId: string, kind: 'notes' | 'notes-filled' | 'workbook' | 'workbook-solutions') =>
     `/print/unit/${encodeURIComponent(unitKey(unitId))}?kind=${kind}`,

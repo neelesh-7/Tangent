@@ -67,3 +67,37 @@ describe('weekly streak visibility', () => {
     expect(p.isStreakHidden()).toBe(true)
   })
 })
+
+describe('the first visit (where the Days active calendar starts)', () => {
+  it('is noted as soon as the site loads, before anything is watched or answered, and kept after', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 1, 10, 9) })
+    try {
+      const p = await load()
+      const first = new Date(2026, 1, 10, 9).getTime()
+      expect(storage.getItem(p.PREF_KEYS.firstVisit)).toBe(String(first))
+      expect(p.readFirstVisit()).toBe(first)
+      // a later page load keeps the first one
+      vi.setSystemTime(new Date(2026, 10, 28, 12))
+      const later = await load()
+      expect(later.readFirstVisit()).toBe(first)
+      expect(later.recordFirstVisit()).toBe(first)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('takes the earlier time when the kept one lies ahead (a clock that was set wrong), and ignores junk', async () => {
+    const p = await load()
+    storage.setItem(p.PREF_KEYS.firstVisit, String(Date.now() + 86_400_000))
+    const now = Date.now()
+    expect(p.recordFirstVisit(now)).toBe(now)
+    storage.setItem(p.PREF_KEYS.firstVisit, 'not a time')
+    expect(p.readFirstVisit()).toBeNull()
+  })
+
+  it('starts again today after a reset', async () => {
+    const p = await load()
+    p.restartFirstVisit(5_000)
+    expect(p.readFirstVisit()).toBe(5_000)
+  })
+})

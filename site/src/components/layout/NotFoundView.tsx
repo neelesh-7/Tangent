@@ -19,7 +19,7 @@ export interface NotFoundViewProps {
 /**
  * Friendly 404 body, used by the catch-all route and by pages with unknown slugs (a lesson or unit
  * that isn't there). The new look (docs/REDESIGN.md section 6): "Error 404" in the label column, a
- * huge title, plain words and the way home and to the units, over the quiet 3D ring (dimmed so
+ * large title, plain words and the way home and to the units, over the quiet 3D ring (dimmed so
  * white text keeps 4.5:1 over every cover; all text here is white, as the dark theme's muted grey
  * is not checked against the covers). The graph-paper picture drifts a little with the scroll on
  * wide screens (parallax on a picture only, never with motion reduced).

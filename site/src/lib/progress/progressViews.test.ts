@@ -1,28 +1,9 @@
-// WP4 selectors: "X of Y", level changes, challenge unlock, weekly streak, activity log.
+// WP4 selectors: the weekly streak and the activity log (no skills or challenges shown).
 import { describe, expect, it } from 'vitest'
-import { makeCourse, makeLesson, makeSession, makeState, makeUnit, makeVideo, sessionWith } from './fixtures'
-import { emptySkill, recomputeSkills } from './mastery'
-import {
-  activityLog,
-  activityTotals,
-  assessmentHistory,
-  challengeStatus,
-  changeDirection,
-  courseMastery,
-  levelChanges,
-  practiceHistory,
-  proficientOrHigher,
-  sessionTitle,
-  shiftWeeks,
-  summarizeLevelChanges,
-  unitMastery,
-  weekStart,
-  weeklyStreak,
-} from './selectors'
-import type { MasteryLevel, ProgressState, SessionRecord, SkillProgress } from './types'
-
-const levels = (map: Record<string, MasteryLevel>): Record<string, SkillProgress> =>
-  Object.fromEntries(Object.entries(map).map(([id, level]) => [id, { ...emptySkill(id), level }]))
+import { makeSession, makeState, makeVideo, sessionWith } from './fixtures'
+import { emptySkill, recomputeSkills, replayProgress } from './mastery'
+import { activityLog, activityTotals, assessmentHistory, changeDirection, practiceHistory, sessionTitle, shiftWeeks, weekStart, weeklyStreak } from './selectors'
+import type { ProgressState, SessionRecord } from './types'
 
 function stateFrom(history: ReturnType<typeof sessionWith>[], over: Partial<ProgressState> = {}): ProgressState {
   const attempts = history.flatMap((h) => h.attempts).sort((a, b) => a.ts - b.ts)
@@ -34,32 +15,10 @@ const local = (y: number, m: number, d: number, h = 12, min = 0, sec = 0, ms = 0
 
 // ---------------------------------------------------------------------------
 
-describe('proficientOrHigher', () => {
-  const l1 = makeLesson('L1', ['S1', 'S2'])
-  const l2 = makeLesson('L2', ['S2', 'S3'])
-  const soon = makeLesson('L3', ['S4'], { status: 'coming-soon' })
-  const u1 = makeUnit('U1', [l1, l2, soon])
-  const course = makeCourse([u1, makeUnit('U2', [makeLesson('L4', ['S5'])])])
-  const s = makeState({ skills: levels({ S1: 'mastered', S2: 'proficient', S3: 'familiar', S4: 'mastered', S5: 'attempted' }) })
+describe('the replay’s level changes (the engine’s own record, behind the weekly streak)', () => {
+  const changes = (s: ProgressState, id: string) => replayProgress(s).changes.get(id) ?? []
 
-  it('counts Proficient and Mastered skills of ready lessons, each skill once', () => {
-    expect(proficientOrHigher(s, course)).toEqual({ count: 2, total: 4, pct: 50 })
-    expect(proficientOrHigher(s, u1)).toEqual({ count: 2, total: 3, pct: 67 })
-    expect(proficientOrHigher(s, l2)).toEqual({ count: 1, total: 2, pct: 50 })
-  })
-
-  it('a coming-soon lesson has nothing to count', () => {
-    expect(proficientOrHigher(s, soon)).toEqual({ count: 0, total: 0, pct: 0 })
-  })
-
-  it('agrees with courseMastery / unitMastery', () => {
-    expect(courseMastery(s, course)).toMatchObject({ proficientOrHigher: 2, totalSkills: 4, pct: 50 })
-    expect(unitMastery(s, u1)).toMatchObject({ proficientOrHigher: 2, totalSkills: 3, pct: 67 })
-  })
-})
-
-describe('levelChanges', () => {
-  it('gives before → after for a finished session and [] otherwise', () => {
+  it('gives before → after for a finished session and nothing otherwise', () => {
     const practice = sessionWith([{ correct: true }, { correct: true }], { start: 1_000 })
     const test = sessionWith(
       [
@@ -70,64 +29,25 @@ describe('levelChanges', () => {
     )
     const open = sessionWith([{ correct: true }], { start: 3_000, finished: false })
     const s = stateFrom([practice, test, open])
-    expect(levelChanges(s, test.session.id)).toEqual([
+    expect(changes(s, test.session.id)).toEqual([
       { skillId: 'S1', before: 'proficient', after: 'mastered' },
       { skillId: 'S2', before: 'not-started', after: 'attempted' },
     ])
-    expect(levelChanges(s, open.session.id)).toEqual([])
-    expect(levelChanges(s, 'nope')).toEqual([])
+    expect(changes(s, open.session.id)).toEqual([])
+    expect(changes(s, 'nope')).toEqual([])
     // not started → attempted (a wrong first answer) is not progress
-    expect(summarizeLevelChanges(levelChanges(s, test.session.id))).toEqual({ up: 1, down: 0, same: 1 })
+    expect(changeDirection('not-started', 'attempted')).toBe('same')
     expect(changeDirection('not-started', 'familiar')).toBe('up')
     expect(changeDirection('familiar', 'attempted')).toBe('down')
   })
 
-  it('reflects the latest state after a new session is added', () => {
+  it('reflects the latest state after a new session is added (an old saved challenge set still counts)', () => {
     const a = sessionWith([{ correct: true }, { correct: true }], { start: 1_000 })
     const s1 = stateFrom([a])
-    expect(levelChanges(s1, a.session.id)).toEqual([{ skillId: 'S1', before: 'not-started', after: 'proficient' }])
+    expect(changes(s1, a.session.id)).toEqual([{ skillId: 'S1', before: 'not-started', after: 'proficient' }])
     const b = sessionWith([{ correct: false }, { correct: false }], { mode: 'challenge', start: 2_000 })
     const s2 = stateFrom([a, b])
-    expect(levelChanges(s2, b.session.id)).toEqual([{ skillId: 'S1', before: 'proficient', after: 'familiar' }])
-  })
-})
-
-describe('challengeStatus', () => {
-  const course = makeCourse([makeUnit('U1', [makeLesson('L1', ['A', 'B', 'C', 'D'])])])
-  const now = local(2026, 11, 4, 18)
-
-  it('unlocks at 3 Familiar+ and 1 Proficient+', () => {
-    expect(challengeStatus(makeState({ skills: levels({ A: 'familiar', B: 'familiar', C: 'familiar' }) }), course, now)).toMatchObject({
-      unlocked: false,
-      familiarOrHigher: 3,
-      proficientOrHigher: 0,
-    })
-    expect(challengeStatus(makeState({ skills: levels({ A: 'familiar', B: 'proficient' }) }), course, now)).toMatchObject({
-      unlocked: false,
-      familiarOrHigher: 2,
-      proficientOrHigher: 1,
-    })
-    expect(challengeStatus(makeState({ skills: levels({ A: 'familiar', B: 'familiar', C: 'mastered' }) }), course, now)).toMatchObject({
-      unlocked: true,
-      familiarOrHigher: 3,
-      proficientOrHigher: 1,
-      doneToday: false,
-    })
-  })
-
-  it('only counts skills of the course’s ready lessons', () => {
-    expect(challengeStatus(makeState({ skills: levels({ X: 'mastered', Y: 'mastered', Z: 'mastered' }) }), course, now).unlocked).toBe(false)
-  })
-
-  it('doneToday = a challenge on this course finished in the last 12 hours', () => {
-    const ch = (finishedAt: number, scope?: SessionRecord['scope']) =>
-      makeSession({ mode: 'challenge', lessonId: null, startedAt: finishedAt - 60_000, finishedAt, attemptIds: ['x'], total: 6, ...(scope ? { scope } : {}) })
-    const recent = ch(now - 11 * 3600_000, { kind: 'course', id: 'C' })
-    expect(challengeStatus(makeState({ sessions: [recent] }), course, now)).toMatchObject({ doneToday: true, lastSessionId: recent.id })
-    expect(challengeStatus(makeState({ sessions: [ch(now - 13 * 3600_000)] }), course, now).doneToday).toBe(false)
-    expect(challengeStatus(makeState({ sessions: [ch(now - 3600_000, { kind: 'course', id: 'OTHER' })] }), course, now).doneToday).toBe(false)
-    const unfinished = makeSession({ mode: 'challenge', lessonId: null, startedAt: now - 1000, finishedAt: null, attemptIds: ['x'] })
-    expect(challengeStatus(makeState({ sessions: [unfinished] }), course, now).doneToday).toBe(false)
+    expect(changes(s2, b.session.id)).toEqual([{ skillId: 'S1', before: 'proficient', after: 'familiar' }])
   })
 })
 
@@ -241,8 +161,10 @@ describe('activityLog', () => {
   const halfway = sessionWith([{ skillId: 'S3', correct: false }], { start: local(2026, 11, 4, 8), finished: false, total: 10 })
   const empty = makeSession({ startedAt: local(2026, 11, 4, 9), finishedAt: local(2026, 11, 4, 9, 1) })
   const oldQuiz = sessionWith([{ correct: true }], { mode: 'quiz', start: local(2026, 9, 1) })
-  const s = stateFrom([practice, unitTest, halfway, oldQuiz], {
-    sessions: [practice.session, unitTest.session, halfway.session, empty, oldQuiz.session],
+  // saved by the removed mastery challenge: its answers count, but it has no row
+  const challenge = sessionWith([{ skillId: 'S1', correct: true }], { mode: 'challenge', start: local(2026, 11, 3, 10) })
+  const s = stateFrom([practice, unitTest, halfway, oldQuiz, challenge], {
+    sessions: [practice.session, unitTest.session, halfway.session, empty, oldQuiz.session, challenge.session],
     videos: {
       L1: makeVideo({ lessonId: 'L1', watchedSec: 380, maxWatchedSec: 90, durationSec: 100, completed: true, updatedAt: local(2026, 11, 1, 20) }),
       L2: makeVideo({ lessonId: 'L2', watchedSec: 30, updatedAt: local(2026, 11, 1, 21) }),
@@ -254,24 +176,24 @@ describe('activityLog', () => {
     href: (row: { type: string }) => (row.type === 'unit-test' ? '/test/mcv4u.u1' : undefined),
   }
 
-  it('lists real activity newest first; opening a page (no answers) adds nothing', () => {
+  it('lists real activity newest first; opening a page (no answers) adds nothing, nor does an old mastery challenge', () => {
     const rows = activityLog(s, {}, names)
     expect(rows.map((r) => r.type)).toEqual(['practice', 'unit-test', 'practice', 'video', 'quiz'])
+    expect(rows.some((r) => r.sessionId === challenge.session.id)).toBe(false)
     expect(rows.some((r) => r.sessionId === empty.id)).toBe(false)
     expect(rows.some((r) => r.lessonId === 'L2')).toBe(false) // under a minute of video
   })
 
-  it('describes a finished unit test with marks, level and level changes', () => {
+  it('describes a finished unit test with its marks and Ontario level, never skill levels', () => {
     const row = activityLog(s, { types: ['unit-test'] }, names)[0]
     expect(row).toMatchObject({
       title: 'Unit test · Derivatives',
       href: '/test/mcv4u.u1',
       finished: true,
       score: { correct: 2, total: 2, pct: 80, marks: { earned: 16, possible: 20 }, level: '4' },
-      // S1 familiar (old quiz) → proficient; S2 not started → familiar
-      levels: { up: 2, down: 0, same: 0 },
     })
-    expect(row.detail).toBe('16/20 marks · Level 4 · 2 up · 1 min')
+    expect(row).not.toHaveProperty('levels')
+    expect(row.detail).toBe('16/20 marks · Level 4 · 1 min')
   })
 
   it('labels practice, unfinished practice, videos and old lesson quizzes', () => {
@@ -280,9 +202,8 @@ describe('activityLog', () => {
     // scored on what was answered (1 of the planned 10)
     expect(rows[0].score).toMatchObject({ correct: 0, total: 1, pct: 0 })
     expect(rows[0].detail).toBe('Not finished · 0/1 · 1 min')
-    // 2 of 3 is below 70 %, so S1 stays Familiar (from the old quiz)
-    expect(rows[2]).toMatchObject({ title: 'Practice · Lesson L1', finished: true, levels: { up: 0, down: 0, same: 1 } })
-    expect(rows[2].detail).toBe('2/3 · 1 same · 2 min')
+    expect(rows[2]).toMatchObject({ title: 'Practice · Lesson L1', finished: true })
+    expect(rows[2].detail).toBe('2/3 · 2 min')
     expect(rows[3]).toMatchObject({ title: 'Watched 6 min of Lesson L1', detail: 'Video finished', seconds: 380 })
     expect(rows[4].title).toBe('Lesson quiz (old) · Lesson L1')
   })
@@ -307,18 +228,19 @@ describe('activityLog', () => {
 })
 
 describe('session titles and history lists', () => {
-  const t = (over: Partial<SessionRecord>) => sessionTitle(makeSession(over), { lesson: () => 'The Power Rule', skill: () => 'Power rule with roots', course: () => 'Calculus & Vectors' })
-  it('names each kind of session', () => {
+  const t = (over: Partial<SessionRecord>) => sessionTitle(makeSession(over), { lesson: () => 'The Power Rule', course: () => 'Calculus & Vectors' })
+  it('names each kind of session, without skills or challenges', () => {
     expect(t({})).toBe('Practice · The Power Rule')
-    expect(t({ scope: { kind: 'skill', id: 'x' } })).toBe('Skill practice · Power rule with roots')
+    // a short set saved by the removed per-topic practice reads as its lesson's practice
+    expect(t({ scope: { kind: 'skill', id: 'x' } })).toBe('Practice · The Power Rule')
     expect(t({ mode: 'review', lessonId: null })).toBe('Review · Mixed')
     expect(t({ mode: 'unit-test', variant: 'untimed', lessonId: null, scope: { kind: 'unit', id: 'mcv4u.u1' } })).toBe('Unit test (untimed) · U1')
     expect(t({ mode: 'exam', lessonId: null, scope: { kind: 'course', id: 'mcv4u' } })).toBe('Course exam · Calculus & Vectors')
-    expect(t({ mode: 'challenge', lessonId: null })).toBe('Mastery challenge')
+    expect(t({ mode: 'challenge', lessonId: null })).toBe('Mixed practice')
     expect(t({ mode: 'quiz' })).toBe('Lesson quiz (old) · The Power Rule')
   })
 
-  it('splits finished sessions into tests & exams and practice', () => {
+  it('splits finished sessions into tests & exams and practice, leaving out old mastery challenges', () => {
     const sessions = [
       makeSession({ id: 'p', finishedAt: 5 }),
       makeSession({ id: 'r', mode: 'review', finishedAt: 6 }),
@@ -329,7 +251,7 @@ describe('session titles and history lists', () => {
       makeSession({ id: 'open', mode: 'unit-test' }),
     ]
     const s = makeState({ sessions })
-    expect(assessmentHistory(s).map((x) => x.id)).toEqual(['c', 'e', 'u', 'q'])
+    expect(assessmentHistory(s).map((x) => x.id)).toEqual(['e', 'u', 'q'])
     expect(practiceHistory(s).map((x) => x.id).sort()).toEqual(['p', 'r'])
   })
 })

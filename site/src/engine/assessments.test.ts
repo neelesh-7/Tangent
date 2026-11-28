@@ -3,16 +3,11 @@ import { getSkill } from '../content/index'
 import { mcv4u } from '../content/mcv4u/course'
 import type { Course, Lesson, Unit } from '../content/types'
 import { createEmptyProgress } from '../lib/progress/state'
-import type { MasteryLevel, ProgressState, SessionRecord, SkillProgress } from '../lib/progress/types'
+import type { MasteryLevel, ProgressState, SkillProgress } from '../lib/progress/types'
 import type { ProblemRef } from './api'
 import {
   buildExam,
-  buildMasteryChallenge,
-  buildSkillPractice,
   buildUnitTest,
-  CHALLENGE_COOLDOWN_MS,
-  challengeAvailability,
-  challengeSkills,
   courseReadyLessons,
   examBlueprint,
   MAX_PER_SKILL,
@@ -335,23 +330,8 @@ describe('course exam', () => {
   })
 })
 
-describe('buildSkillPractice', () => {
-  it('builds 4 questions on one skill at difficulties 1, 2, 2, 3', () => {
-    const id = POWER.skills[0] as string
-    const refs = buildSkillPractice(id, { rng: createRng(1) })
-    expect(refs.map((r) => r.skillId)).toEqual([id, id, id, id])
-    expect(refs.map((r) => r.difficulty)).toEqual([1, 2, 2, 3])
-    expect(new Set(refs.map(fingerprint)).size).toBe(4)
-    expect(buildSkillPractice(id, { rng: createRng(1) })).toEqual(refs)
-  })
-
-  it('returns [] for an unknown skill', () => {
-    expect(buildSkillPractice('nope.unknown')).toEqual([])
-  })
-})
-
 // ---------------------------------------------------------------------------
-// Mastery challenge
+// Learner state for the "same plan whatever the progress" check above
 // ---------------------------------------------------------------------------
 
 function skillState(skillId: string, level: MasteryLevel, extra: Partial<SkillProgress> = {}): SkillProgress {
@@ -363,109 +343,3 @@ function withSkills(s: ProgressState, levels: Record<string, MasteryLevel>, extr
   for (const [id, level] of Object.entries(levels)) skills[id] = skillState(id, level, extra[id])
   return { ...s, skills }
 }
-
-const challengeSession = (finishedAt: number, scope?: SessionRecord['scope']): SessionRecord => ({
-  id: `ch-${finishedAt}`,
-  mode: 'challenge',
-  lessonId: null,
-  startedAt: finishedAt - HOUR / 6,
-  finishedAt,
-  total: 6,
-  correct: 4,
-  attemptIds: ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'],
-  ...(scope ? { scope } : {}),
-})
-
-describe('mastery challenge', () => {
-  const S = courseSkills(mcv4u)
-  const base = () => createEmptyProgress('dev', NOW)
-  const unlockedState = () => withSkills(base(), { [S[0] as string]: 'proficient', [S[1] as string]: 'familiar', [S[2] as string]: 'familiar', [S[3] as string]: 'attempted' })
-
-  it('is locked below 3 Familiar+ or without a Proficient+, and returns []', () => {
-    const a = withSkills(base(), { [S[0] as string]: 'familiar', [S[1] as string]: 'familiar', [S[2] as string]: 'familiar' })
-    expect(challengeAvailability(a, mcv4u, NOW)).toMatchObject({ unlocked: false, familiarOrHigher: 3, proficientOrHigher: 0, meetsSkillRule: false })
-    expect(buildMasteryChallenge(a, mcv4u, { now: NOW })).toEqual([])
-    const b = withSkills(base(), { [S[0] as string]: 'mastered', [S[1] as string]: 'familiar' })
-    expect(challengeAvailability(b, mcv4u, NOW)).toMatchObject({ unlocked: false, familiarOrHigher: 2, proficientOrHigher: 1 })
-    expect(buildMasteryChallenge(b, mcv4u, { now: NOW })).toEqual([])
-    expect(buildMasteryChallenge(base(), mcv4u, { now: NOW })).toEqual([])
-  })
-
-  it('ignores skills that are not in ready lessons', () => {
-    const s = withSkills(unlockedState(), { 'mcv4u.u1.l1.power-rule': 'mastered' })
-    expect(challengeAvailability(s, mcv4u, NOW).familiarOrHigher).toBe(3)
-  })
-
-  it('unlocked: exactly 6 questions on 3 distinct skills, 2 each, never back to back', () => {
-    for (let i = 0; i < 15; i++) {
-      const refs = buildMasteryChallenge(unlockedState(), mcv4u, { now: NOW, rng: createRng(i) })
-      expect(refs).toHaveLength(6)
-      const counts = countBy(refs, (r) => r.skillId)
-      expect(Object.values(counts)).toEqual([2, 2, 2])
-      expect(refs.filter((r, k) => k > 0 && refs[k - 1]?.skillId === r.skillId)).toHaveLength(0)
-      expect(Object.keys(counts).every((id) => ['familiar', 'proficient', 'mastered'].includes(unlockedState().skills[id]?.level ?? ''))).toBe(true)
-      expect(new Set(refs.map(fingerprint)).size).toBe(6)
-    }
-  })
-
-  it('asks one question at the last practiced difficulty and one a level higher (max 3)', () => {
-    const s = unlockedState()
-    const attempt = (skillId: string, difficulty: 1 | 2 | 3, i: number) => ({
-      id: `a${i}`,
-      ts: NOW - HOUR * (10 - i),
-      sessionId: 'x',
-      mode: 'practice' as const,
-      lessonId: getSkill(skillId)?.lessonId ?? '',
-      skillId,
-      seed: i,
-      difficulty,
-      correct: true,
-      timeSec: 30,
-      parts: [],
-      stemSnapshot: '',
-    })
-    const st: ProgressState = { ...s, attempts: [attempt(S[0] as string, 1, 1), attempt(S[1] as string, 3, 2)] }
-    const refs = buildMasteryChallenge(st, mcv4u, { now: NOW, rng: createRng(1) })
-    const ds = (id: string) => refs.filter((r) => r.skillId === id).map((r) => r.difficulty).sort()
-    expect(ds(S[0] as string)).toEqual([1, 2])
-    expect(ds(S[1] as string)).toEqual([3, 3])
-    expect(ds(S[2] as string)).toEqual([2, 3]) // no attempt stored: starts at 2
-  })
-
-  it('chooses due skills first, then open misconceptions, then Familiar, then Proficient', () => {
-    const ids = S.slice(0, 6) as string[]
-    const [due, misc, fam1, fam2, prof, mast] = ids as [string, string, string, string, string, string]
-    const misconception = getSkill(misc)?.misconceptionIds[0] as string
-    const s = withSkills(
-      base(),
-      { [due]: 'proficient', [misc]: 'proficient', [fam1]: 'familiar', [fam2]: 'familiar', [prof]: 'proficient', [mast]: 'mastered' },
-      {
-        [due]: { reviewStage: 1, nextReviewAt: NOW - HOUR, lastSeen: NOW - HOUR },
-        [misc]: { openMisconceptions: [misconception], lastSeen: NOW - HOUR },
-        [fam1]: { lastSeen: NOW - 2 * HOUR },
-        [fam2]: { lastSeen: NOW - 9 * HOUR },
-      },
-    )
-    expect(challengeSkills(s, mcv4u, NOW)).toEqual([due, misc, fam2])
-    const refs = buildMasteryChallenge(s, mcv4u, { now: NOW, rng: createRng(2) })
-    expect(new Set(refs.map((r) => r.skillId))).toEqual(new Set([due, misc, fam2]))
-    expect(refs.filter((r) => r.skillId === misc).some((r) => r.targetMisconception === misconception)).toBe(true)
-  })
-
-  it('opens once per 12 hours', () => {
-    const s = unlockedState()
-    const recent = { ...s, sessions: [challengeSession(NOW - 2 * HOUR, { kind: 'course', id: mcv4u.id })] }
-    const av = challengeAvailability(recent, mcv4u, NOW)
-    expect(av).toMatchObject({ unlocked: false, meetsSkillRule: true })
-    expect(av.cooldownEndsAt).toBe(NOW - 2 * HOUR + CHALLENGE_COOLDOWN_MS)
-    expect(buildMasteryChallenge(recent, mcv4u, { now: NOW })).toEqual([])
-    const old = { ...s, sessions: [challengeSession(NOW - 13 * HOUR)] }
-    expect(challengeAvailability(old, mcv4u, NOW)).toMatchObject({ unlocked: true, cooldownEndsAt: null })
-    // another course's challenge doesn't count
-    const other = { ...s, sessions: [challengeSession(NOW - HOUR, { kind: 'course', id: 'other' })] }
-    expect(challengeAvailability(other, mcv4u, NOW).unlocked).toBe(true)
-    // an unfinished or empty challenge doesn't start the cooldown
-    const open = { ...s, sessions: [{ ...challengeSession(NOW - HOUR), finishedAt: null }] }
-    expect(challengeAvailability(open, mcv4u, NOW).unlocked).toBe(true)
-  })
-})

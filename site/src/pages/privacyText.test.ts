@@ -35,13 +35,13 @@ describe('the Privacy page', () => {
 
   it('lists everything a count can say, and what it never has', () => {
     for (const part of [
-      'the kind of page, and the lesson, unit or skill',
+      'the kind of page, the lesson, unit or course, and which kind of question',
       'how much of a video was played',
       'how many questions were answered',
       'whether the first try was right',
       'how long it took',
       'which common mistake it matched',
-      'a score, rounded down to a band like 70 to 79%, or the level reached in a skill',
+      'a score, rounded down to a band like 70 to 79%, or the level reached on one kind of question',
       'the kind of device (phone, tablet or computer)',
       'never its address',
       'the hour of day',
@@ -52,8 +52,13 @@ describe('the Privacy page', () => {
     ]) {
       expect(text, part).toContain(part)
     }
-    // the level is what the `mastery` count sends (familiar, proficient or mastered)
+    // "which kind of question" is a question generator's id (the contract's `skill` keys), and the
+    // level is what the `mastery` count still sends for one (2 to 4); the course is the exam's key
+    expect(metricSpec('answer')).toMatchObject({ key: 'skill' })
     expect(metricSpec('mastery')).toMatchObject({ key: 'skill', buckets: [2, 3, 4] })
+    expect(metricSpec('exam.done')).toMatchObject({ key: 'course' })
+    // students no longer see skills or mastery levels, so the page never names them
+    expect(text).not.toMatch(/skill|mastery|challenge|proficient|familiar|mastered/i)
     // the old wording said a count names only the lesson, unit or skill, and has no answers
     expect(text).not.toContain('names only')
     expect(text).not.toContain('no answers')

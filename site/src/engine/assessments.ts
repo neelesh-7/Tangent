@@ -1,8 +1,8 @@
 /**
- * CONTRACT (WP1): unit tests, the course exam, skill practice and mastery
- * challenges. Coverage beats the clock: every skill of every READY lesson in
- * scope appears at least once; the time limit is derived from the items'
- * estimated times and stays close to the target (30 min unit test, 90 min exam).
+ * CONTRACT (WP1): unit tests and the course exam. Coverage beats the clock:
+ * every skill of every READY lesson in scope appears at least once; the time
+ * limit is derived from the items' estimated times and stays close to the
+ * target (30 min unit test, 90 min exam).
  *
  * How a unit test / the exam is planned (`planAssessment`):
  *  1. one item per skill of every ready lesson, in lesson order, at difficulty 2;
@@ -29,8 +29,7 @@
  */
 import { getSkill } from '../content/index'
 import type { Course, Lesson, SetItem, Unit } from '../content/types'
-import { dueSkills } from '../lib/progress/selectors'
-import type { MasteryLevel, ProgressState } from '../lib/progress/types'
+import type { ProgressState } from '../lib/progress/types'
 import type { ProblemRef } from './api'
 import { tryGenerateProblem } from './generate'
 import { createRng, randomSeed } from './rng'
@@ -79,15 +78,6 @@ export const EXAM_TARGET_MINUTES = 90
 export const MAX_PER_SKILL = 2
 /** time limits are rounded up to this many minutes */
 export const LIMIT_STEP_MINUTES = 5
-export const SKILL_PRACTICE_DIFFICULTIES: readonly Difficulty[] = [1, 2, 2, 3]
-export const CHALLENGE_SKILLS = 3
-export const CHALLENGE_PER_SKILL = 2
-/** a mastery challenge unlocks at this many skills Familiar or higher … */
-export const CHALLENGE_MIN_FAMILIAR = 3
-/** … and this many Proficient or higher */
-export const CHALLENGE_MIN_PROFICIENT = 1
-/** one mastery challenge per 12 hours */
-export const CHALLENGE_COOLDOWN_MS = 12 * 60 * 60 * 1000
 
 const PREFERRED_DIFFICULTY: Difficulty = 2
 const DEFAULT_EST_SECONDS = 90
@@ -95,8 +85,6 @@ const DEFAULT_EST_SECONDS = 90
 const SAMPLE_SEEDS = 6
 /** …and for a skill whose time or marks change with the case drawn, enough for a steady average. */
 const VARIABLE_SAMPLE_SEEDS = 96
-
-const RANK: Record<MasteryLevel, number> = { 'not-started': 0, attempted: 1, familiar: 2, proficient: 3, mastered: 4 }
 
 /** Time limit for a set of items: the estimated total rounded up to 5 minutes (at least 5). */
 export function timeLimitMinutes(estimatedSeconds: number): number {
@@ -462,127 +450,4 @@ export function buildExam(course: Course, opts: BuildOptions & { progress?: Prog
       factory,
     ).map((ref) => ({ ...ref, partId: unit.id })),
   )
-}
-
-// ---------------------------------------------------------------------------
-// Skill practice (4 questions on one skill)
-// ---------------------------------------------------------------------------
-
-/** 4 questions on one skill at difficulties 1, 2, 2, 3 (fresh seeds, no repeats); [] for an unknown skill. */
-export function buildSkillPractice(skillId: string, opts: BuildOptions = {}): ProblemRef[] {
-  if (!getSkill(skillId)) return []
-  const factory = new RefFactory(seedSource(opts.rng ?? createRng(randomSeed())))
-  return SKILL_PRACTICE_DIFFICULTIES.map((d) => factory.make(skillId, d))
-}
-
-// ---------------------------------------------------------------------------
-// Mastery challenge (6 questions: 3 skills × 2)
-// ---------------------------------------------------------------------------
-
-export interface ChallengeAvailability {
-  unlocked: boolean
-  /** skills of ready lessons at Familiar or higher */
-  familiarOrHigher: number
-  /** skills of ready lessons at Proficient or higher */
-  proficientOrHigher: number
-  /** the skill counts are enough (before the 12-hour cooldown) */
-  meetsSkillRule: boolean
-  /** ms epoch when the next challenge opens (a challenge was finished less than 12 h ago), else null */
-  cooldownEndsAt: number | null
-}
-
-function courseSkillIds(course: Course): string[] {
-  return coverage(course.units).map((s) => s.skillId)
-}
-
-/** Unlock rule: ≥ 3 skills Familiar+ and ≥ 1 Proficient+ (ready lessons only), and no challenge finished in the last 12 h. */
-export function challengeAvailability(progress: ProgressState, course: Course, now: number = Date.now()): ChallengeAvailability {
-  const ids = courseSkillIds(course)
-  const rank = (id: string) => RANK[progress.skills[id]?.level ?? 'not-started']
-  const familiarOrHigher = ids.filter((id) => rank(id) >= RANK.familiar).length
-  const proficientOrHigher = ids.filter((id) => rank(id) >= RANK.proficient).length
-  const meetsSkillRule = familiarOrHigher >= CHALLENGE_MIN_FAMILIAR && proficientOrHigher >= CHALLENGE_MIN_PROFICIENT
-  let last = -Infinity
-  for (const s of progress.sessions) {
-    if (s.mode !== 'challenge' || s.finishedAt === null || s.attemptIds.length === 0) continue
-    if (s.scope && s.scope.id !== course.id) continue
-    last = Math.max(last, s.finishedAt)
-  }
-  const cooldownEndsAt = last + CHALLENGE_COOLDOWN_MS > now ? last + CHALLENGE_COOLDOWN_MS : null
-  return { unlocked: meetsSkillRule && cooldownEndsAt === null, familiarOrHigher, proficientOrHigher, meetsSkillRule, cooldownEndsAt }
-}
-
-/**
- * The 3 skills a challenge would use, best first: due for spaced review (most
- * overdue first), then open misconceptions, then Familiar, Proficient and
- * Mastered skills — each group least recently seen first. Familiar or higher only.
- */
-export function challengeSkills(progress: ProgressState, course: Course, now: number = Date.now()): string[] {
-  const eligible = courseSkillIds(course).filter((id) => RANK[progress.skills[id]?.level ?? 'not-started'] >= RANK.familiar)
-  const set = new Set(eligible)
-  const lastSeen = (id: string) => progress.skills[id]?.lastSeen ?? 0
-  const byAge = (ids: string[]) => [...ids].sort((a, b) => lastSeen(a) - lastSeen(b) || eligible.indexOf(a) - eligible.indexOf(b))
-  const due = dueSkills(progress, now)
-    .filter((d) => set.has(d.skillId))
-    .sort((a, b) => a.dueSince - b.dueSince)
-    .map((d) => d.skillId)
-  const open = byAge(eligible.filter((id) => openMisconception(progress, id) !== undefined))
-  const at = (level: MasteryLevel) => byAge(eligible.filter((id) => progress.skills[id]?.level === level))
-  const ordered = [...due, ...open, ...at('familiar'), ...at('proficient'), ...at('mastered')]
-  return [...new Set(ordered)].slice(0, CHALLENGE_SKILLS)
-}
-
-function openMisconception(progress: ProgressState, skillId: string): string | undefined {
-  const valid = new Set(getSkill(skillId)?.misconceptionIds ?? [])
-  return (progress.skills[skillId]?.openMisconceptions ?? []).find((m) => valid.has(m))
-}
-
-/**
- * Expected length in minutes of the challenge `buildMasteryChallenge` would
- * build now (average times of its 6 questions), so cards, Up next and the
- * intro all show the same "about N min". 0 when fewer than 3 skills qualify.
- */
-export function challengeEstimateMinutes(progress: ProgressState, course: Course, now: number = Date.now()): number {
-  const chosen = challengeSkills(progress, course, now)
-  if (chosen.length < CHALLENGE_SKILLS) return 0
-  let sec = 0
-  for (const skillId of chosen) {
-    const d = lastDifficulty(progress, skillId)
-    sec += (estimate(skillId, d)?.estSec ?? DEFAULT_EST_SECONDS) + (estimate(skillId, clampDifficulty(d + 1))?.estSec ?? DEFAULT_EST_SECONDS)
-  }
-  return sec / 60
-}
-
-/** Difficulty of the learner's latest attempt on the skill (2 if none is stored). */
-function lastDifficulty(progress: ProgressState, skillId: string): Difficulty {
-  for (let i = progress.attempts.length - 1; i >= 0; i--) {
-    const a = progress.attempts[i]
-    if (a && a.skillId === skillId) return clampDifficulty(a.difficulty)
-  }
-  return PREFERRED_DIFFICULTY
-}
-
-/**
- * 6 questions on 3 skills (2 each: one at the last practiced difficulty, one a
- * level higher, capped at 3; an open misconception is targeted on the first),
- * interleaved so a skill never comes twice in a row. [] when not unlocked.
- */
-export function buildMasteryChallenge(progress: ProgressState, course: Course, opts: BuildOptions & { now?: number } = {}): ProblemRef[] {
-  const now = opts.now ?? Date.now()
-  if (!challengeAvailability(progress, course, now).unlocked) return []
-  const chosen = challengeSkills(progress, course, now)
-  if (chosen.length < CHALLENGE_SKILLS) return []
-  const rng = rngOf(opts)
-  const factory = new RefFactory(seedSource(rng))
-  const perSkill = new Map(
-    chosen.map((skillId) => {
-      const d = lastDifficulty(progress, skillId)
-      const target = openMisconception(progress, skillId)
-      return [skillId, [factory.make(skillId, d, target), factory.make(skillId, clampDifficulty(d + 1))]] as const
-    }),
-  )
-  const first = rng.shuffle(chosen)
-  let second = rng.shuffle(chosen)
-  if (second[0] === first[first.length - 1]) second = [...second.slice(1), second[0] as string]
-  return [...first.map((id) => perSkill.get(id)?.[0]), ...second.map((id) => perSkill.get(id)?.[1])].filter((r): r is ProblemRef => r !== undefined)
 }

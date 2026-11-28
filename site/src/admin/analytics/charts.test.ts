@@ -165,10 +165,11 @@ describe('the ranked lists on the Overview', () => {
     range: { from: TODAY, to: TODAY, days: [TODAY] },
     uniques: { today: 0, yesterday: 0, thisWeek: 0, lastWeek: 0, thisMonth: 0, lastMonth: 0 },
     daily: { 'visit.day': [0], 'visit.day:0': [0] },
-    learners: { accounts: 0, lessons: {}, units: {}, exam: {}, skills: {}, mistakes: [] },
+    learners: { accounts: 0, lessons: {}, units: {}, exam: {}, mistakes: [] },
   } as unknown as AnalyticsReport
   const rank = (rows: StatRow[]) => ranked(new Counts(rows), report, 'everyone')
-  const SKILL = 'mcv4u.first-principles.fxh'
+  /** a question generator of the first lesson */
+  const GENERATOR = 'mcv4u.first-principles.fxh'
   const LESSON = 'mcv4u.u2.power-rule'
   /** the fewest counted that ranked() ranks, found by trying */
   const fewest = (rows: (n: number) => StatRow[], list: 'dropOff' | 'lowAccuracy' | 'abandoned'): number => {
@@ -178,8 +179,8 @@ describe('the ranked lists on the Overview', () => {
   const text = (html: string) => html.replace(/<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
   it('name the minimum ranked() uses, in the note and when nothing is ranked yet', () => {
-    // n first tries at one skill (mode 1, difficulty 2), a quarter of them right
-    const accuracy = fewest((n) => [['answer', SKILL, 120, n - Math.floor(n / 4)], ['answer', SKILL, 121, Math.floor(n / 4)]], 'lowAccuracy')
+    // n first tries at one lesson's questions (mode 1, difficulty 2), a quarter of them right
+    const accuracy = fewest((n) => [['answer', GENERATOR, 120, n - Math.floor(n / 4)], ['answer', GENERATOR, 121, Math.floor(n / 4)]], 'lowAccuracy')
     const dropOff = fewest((n) => [['video.reach', LESSON, 0, n]], 'dropOff')
     const abandoned = fewest((n) => [['practice.reach', LESSON, 0, n]], 'abandoned')
     expect([dropOff, accuracy, abandoned]).toEqual([RANK_MIN, 4 * RANK_MIN, RANK_MIN])
@@ -194,8 +195,8 @@ describe('the ranked lists on the Overview', () => {
       onAuthLost: () => {},
     } as unknown as TabContext
     const page = text(renderToStaticMarkup(createElement(Overview, { ctx })))
-    expect(page).toContain(`Skills with at least ${accuracy} first tries.`)
-    expect(page).toContain(`Not enough counted yet: a skill needs at least ${accuracy} first tries.`)
+    expect(page).toContain(`Lessons whose questions had at least ${accuracy} first tries, in any mode.`)
+    expect(page).toContain(`Not enough counted yet: a lesson needs at least ${accuracy} first tries.`)
     expect(page).toContain(`Not enough counted yet: a video needs at least ${dropOff} starts.`)
     expect(page).toContain(`Not enough counted yet: a set needs at least ${abandoned} starts.`)
   })

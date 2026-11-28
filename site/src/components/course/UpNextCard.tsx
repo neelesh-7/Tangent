@@ -1,16 +1,16 @@
 import type { NextStep } from '../../lib/nextStep'
 import { Button } from '../ui/Button'
 import { cx } from '../ui/cx'
-import { ArrowRightIcon, GraduationIcon, PencilIcon, PlayIcon, SparkleIcon, StarIcon, type IconComponent } from '../ui/Icon'
+import { ArrowRightIcon, GraduationIcon, PencilIcon, PlayIcon, StarIcon, type IconComponent } from '../ui/Icon'
 import { VisuallyHidden } from '../ui/VisuallyHidden'
 
+/** The icon of each kind of step. */
 const ICON: Record<NextStep['kind'], IconComponent> = {
   video: PlayIcon,
   lesson: PlayIcon,
   practice: PencilIcon,
   'unit-test': StarIcon,
   exam: GraduationIcon,
-  challenge: SparkleIcon,
 }
 
 export interface UpNextCardProps {

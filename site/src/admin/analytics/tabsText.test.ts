@@ -1,0 +1,166 @@
+/**
+ * Every analytics tab rendered to static markup (the tests run without a DOM) from a report full of
+ * the counts the site sends, or once sent, about its question generators, mastery levels and the
+ * retired practice modes: no text on screen, aria-label or title may name them, and nothing links to
+ * the Skills tab the dashboard no longer has. An old link to it shows the overview. The counts are
+ * made up.
+ */
+import { createElement, type ReactElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { BANDS, MODE, PAGE_KINDS, type AnalyticsReport, type StatRow } from '../../lib/stats/contract'
+import { FIXTURE_DAY, makeReport } from '../home/fixtures'
+import { AccountsTab } from './AccountsTab'
+import { AnalyticsPage } from './AnalyticsPage'
+import { LessonDetail } from './LessonDetail'
+import { LessonsTab } from './LessonsTab'
+import { Counts, outline, parseFilters, type Source, type TabContext } from './model'
+import { Overview } from './Overview'
+import { SiteTab } from './SiteTab'
+import { TestsTab } from './TestsTab'
+
+const RETIRED_WORDS = /skill|mastery|challenge|proficient|familiar|mastered/i
+const o = outline()
+const generators = [...o.generatorLessons.keys()]
+const lessonIds = [...o.lessons.keys()]
+const unitIds = o.units.map((u) => u.id)
+const COURSE = o.courses[0].id
+
+/** Six of everything the counts can say, retired modes and levels included. */
+function rows(): StatRow[] {
+  const out: StatRow[] = []
+  for (const g of generators) {
+    for (const mode of Object.values(MODE)) {
+      for (const d of [1, 2, 3]) out.push(['answer', g, mode * 100 + d * 10 + 1, 6], ['answer', g, mode * 100 + d * 10, 6])
+      out.push(['answer.sec', g, mode, 60], ['blank', g, mode, 6])
+    }
+    out.push(['hint', g, 0, 6], ['mastery', g, 2, 6], ['mastery', g, 3, 6], ['mastery', g, 4, 6])
+    out.push(['skill.start', g, 0, 6], ['skill.reach', g, 0, 6], ['skill.reach', g, 100, 6])
+    for (const b of BANDS) out.push(['skill.done', g, b, 6])
+  }
+  // a few mistakes (labelling one generates problems)
+  for (const g of generators.slice(0, 6)) out.push(['mistake', `${g}:made-up-slip`, 0, 9])
+  for (const id of lessonIds) {
+    for (const b of [0, 10, 50, 90, 100]) out.push(['video.reach', id, b, 6])
+    out.push(['lesson.open', id, 0, 6], ['lesson.view', id, 0, 6], ['practice.reach', id, 0, 6], ['practice.reach', id, 100, 6])
+    for (const b of BANDS) out.push(['practice.done', id, b, 6])
+    out.push(['review.start', id, 0, 6], ['review.reach', id, 0, 6], ['review.reach', id, 100, 6])
+    for (const b of BANDS) out.push(['review.done', id, b, 6])
+  }
+  for (const u of unitIds) {
+    out.push(['test.start', u, 0, 6], ['utest.reach', u, 0, 6])
+    for (const b of BANDS) out.push(['test.done', u, b, 6])
+  }
+  out.push(['challenge.start', COURSE, 0, 6], ['challenge.reach', COURSE, 0, 6], ['challenge.reach', COURSE, 100, 6])
+  for (const b of BANDS) out.push(['challenge.done', COURSE, b, 6])
+  for (const kind of PAGE_KINDS) out.push(['page', kind, 0, 6], ['error', kind, 0, 6])
+  return out
+}
+
+function report(): AnalyticsReport {
+  const r = makeReport(rows())
+  return {
+    ...r,
+    learners: {
+      ...r.learners,
+      accounts: 12,
+      review: [6, 3],
+      challenge: [6, 3],
+      skills: Object.fromEntries(generators.map((g) => [g, [6, 6, 6, 6, 6]])),
+      mistakes: generators.slice(0, 6).map((g) => [`${g}:made-up-slip`, 9, 6]),
+    },
+  }
+}
+
+const REPORT = report()
+
+function ctx(source: Source, unit: string | null = null): TabContext {
+  return {
+    report: REPORT,
+    counts: new Counts(REPORT.rows),
+    totals: new Counts(REPORT.totals),
+    filters: { ...parseFilters(source === 'accounts' ? 'source=accounts' : '', FIXTURE_DAY, o), unit },
+    o,
+    href: (tab, id) => `#/analytics/${tab}${id ? `/${id}` : ''}`,
+    onAuthLost: () => {},
+  }
+}
+
+/** The page's text, and every aria-label, title and link it has. */
+function read(el: ReactElement): { text: string; attrs: string[]; links: string[] } {
+  const html = renderToStaticMarkup(el)
+  return {
+    text: html
+      .replace(/<!-- -->/g, '')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' '),
+    attrs: [...html.matchAll(/\s(?:aria-label|title)="([^"]*)"/g)].map((m) => m[1]),
+    links: [...html.matchAll(/\shref="([^"]*)"/g)].map((m) => m[1]),
+  }
+}
+
+function expectClean(el: ReactElement) {
+  const { text, attrs, links } = read(el)
+  const hit = RETIRED_WORDS.exec(text)
+  // the words around it, to say where
+  expect(hit ? text.slice(Math.max(0, hit.index - 80), hit.index + 80) : null).toBeNull()
+  for (const a of attrs) expect(a).not.toMatch(RETIRED_WORDS)
+  for (const l of links) expect(l).not.toMatch(/skills|challenge/)
+  return text
+}
+
+describe('the analytics tabs never name a question generator, a mastery level or a retired mode', () => {
+  const lessonSlug = o.lessons.get(lessonIds[1])!.slug
+
+  for (const source of ['everyone', 'accounts'] as const) {
+    it(`with ${source === 'everyone' ? 'the anonymous counts' : 'account holders’ figures'}`, () => {
+      const c = ctx(source)
+      expectClean(createElement(Overview, { ctx: c }))
+      expectClean(createElement(LessonsTab, { ctx: c }))
+      expectClean(createElement(LessonsTab, { ctx: ctx(source, unitIds[0]) }))
+      expectClean(createElement(LessonDetail, { ctx: c, lessonKey: lessonSlug }))
+      expectClean(createElement(TestsTab, { ctx: c }))
+      expectClean(createElement(AccountsTab, { ctx: c }))
+      expectClean(createElement(SiteTab, { ctx: c }))
+    })
+  }
+
+  it('keeps what still means something: answers by mode, mistakes by lesson, review and a lesson’s questions', () => {
+    const lessons = expectClean(createElement(LessonsTab, { ctx: ctx('everyone') }))
+    expect(lessons).toContain('First tries per day')
+    expect(lessons).toContain('Mode First tries Right first time')
+    // the retired modes' answers count under practice, and it says so
+    expect(lessons).toMatch(/Practice includes [\d,]+ first tries from practice pages the site no longer has\./)
+    expect(lessons).toContain('Made up slip (')
+    expect(lessons).toContain('Practice your mistakes, plus check-ins on questions answered right a while ago.')
+
+    const lesson = expectClean(createElement(LessonDetail, { ctx: ctx('everyone'), lessonKey: o.lessons.get(lessonIds[1])!.slug }))
+    expect(lesson).toContain('Questions')
+    expect(lesson).toContain('Right first time')
+    expect(lesson).toContain('Easier ')
+    expect(lesson).toContain('Most common mistakes')
+
+    const accounts = expectClean(createElement(LessonsTab, { ctx: ctx('accounts') }))
+    expect(accounts).toContain('Accounts that started one')
+    expect(accounts).toContain('6 accounts')
+    const tab = expectClean(createElement(AccountsTab, { ctx: ctx('everyone') }))
+    expect(tab).toContain('Started a review')
+
+    // the retired page's views are still counted, under a plain name (the two kinds of practice page
+    // are one row: model.test.ts)
+    expect(expectClean(createElement(SiteTab, { ctx: ctx('everyone') }))).toContain('Removed page')
+  })
+
+  it('has no Skills tab; an old link to it shows the overview', () => {
+    const html = renderToStaticMarkup(createElement(AnalyticsPage, { tab: 'skills', query: '', onAuthLost: () => {} }))
+    const tabs = [...html.matchAll(/<a href="#\/analytics\/([a-z]+)[^"]*"( aria-current="page")?/g)].map((m) => [m[1], m[2] !== undefined])
+    expect(tabs).toEqual([
+      ['overview', true],
+      ['lessons', false],
+      ['tests', false],
+      ['accounts', false],
+      ['site', false],
+    ])
+    expect(html).not.toMatch(RETIRED_WORDS)
+  })
+})

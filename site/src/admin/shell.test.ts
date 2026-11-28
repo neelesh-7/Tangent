@@ -46,7 +46,7 @@ describe('sections', () => {
     expect(routeSection({ view: 'job', id: 'abc' })).toBe('jobs')
     expect(routeSection({ view: 'new' })).toBe('new')
     expect(routeSection({ view: 'replace', lessonId: 'x.y' })).toBe('replace')
-    for (const tab of ['overview', 'lessons', 'lesson', 'tests', 'skills', 'accounts', 'site']) {
+    for (const tab of ['overview', 'lessons', 'lesson', 'tests', 'accounts', 'site']) {
       expect(routeSection({ view: 'analytics', tab, query: '' })).toBe('analytics')
     }
   })
@@ -238,7 +238,7 @@ describe('the sidebar', () => {
     expect(current({ view: 'job', id: 'abc' })).toEqual(['Jobs'])
     expect(current({ view: 'new' })).toEqual(['New lesson'])
     expect(current({ view: 'replace', lessonId: 'x.y' })).toEqual(['Replace a video'])
-    expect(current({ view: 'analytics', tab: 'skills', query: 'from=2026-11-01' })).toEqual(['Analytics'])
+    expect(current({ view: 'analytics', tab: 'accounts', query: 'from=2026-11-01' })).toEqual(['Analytics'])
     expect(current({ view: 'analytics', tab: 'lesson', id: 'x', query: '' })).toEqual(['Analytics'])
   })
 
@@ -318,10 +318,10 @@ describe('the sidebar', () => {
 describe('the section title', () => {
   const render = (route: Route) => renderToStaticMarkup(createElement(AdminTitle, { route }))
 
-  it('is the page’s only h1, in the huge size: the section’s title, with its subtitle', () => {
+  it('is the page’s only h1, at the site’s page-title size: the section’s title, with its subtitle', () => {
     const html = render({ view: 'jobs' })
     expect([...html.matchAll(/<h1[^>]*>(.*?)<\/h1>/g)].map((m) => m[1])).toEqual(['Jobs'])
-    expect(html).toMatch(/<h1 class="[^"]*\btext-huge\b/)
+    expect(html).toMatch(/<h1 class="[^"]*\btext-large\b/)
     expect(html).toMatch(/<p [^>]*>Uploads and lessons waiting for review<\/p>/)
     // a job's page: the title only, the page says which job
     const job = render({ view: 'job', id: 'abc' })

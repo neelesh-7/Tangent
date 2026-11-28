@@ -15,8 +15,7 @@ export const REGION_LINE = 'Built for Ontario high-school students'
 export const ABOUT_LINE =
   `${SITE_NAME} is a free study site for Ontario high-school math: short video lessons, practice with instant feedback, timed unit tests, a practice exam and review built from your own mistakes.`
 
-export const DISCLAIMER =
-  'Independent project. Not affiliated with the Ontario Ministry of Education or any school board.'
+export const DISCLAIMER = 'Not affiliated with the Ontario Ministry of Education or any school board.'
 
 /** Contact details for the footer ("Contact us" opens an email to this address; null hides the link). */
 export const CONTACT: { email: string | null; label: string } = {
@@ -59,13 +58,13 @@ export const FEATURES = {
   reports: !STATIC_SITE,
   /** university courses are listed as "coming soon" until this flips */
   universityCourses: false,
-  /** hide the mobile bottom tab bar on focus-mode routes (practice, unit tests, the exam, challenges) */
-  focusModeRoutes: ['/practice/', '/test/', '/exam/', '/challenge/'] as readonly string[],
+  /** hide the mobile bottom tab bar on focus-mode routes (practice, unit tests, the exam) */
+  focusModeRoutes: ['/practice/', '/test/', '/exam/'] as readonly string[],
 } as const
 
 /**
- * The homepage quotes (one from the owner, one from the teacher) stay hidden in production until the
- * owner and the teacher approve the exact words. Flip to true only after both have said yes.
+ * The homepage quote (the owner's, src/components/home/quoteRule.ts) stays hidden in production
+ * until the owner approves the exact words. Flip to true only after he has said yes.
  */
 export const QUOTES_APPROVED: boolean = false
 

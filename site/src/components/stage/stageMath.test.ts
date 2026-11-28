@@ -93,7 +93,11 @@ import {
   spread,
   springStep,
   SPRING,
-  staggeredMorph,
+  MORPH,
+  morphRoom,
+  newUnroll,
+  unrollFrame,
+  unrollPoint,
   stepSpring,
   stepSprings,
   transitionProgress,
@@ -109,6 +113,7 @@ import {
   type HoverInput,
   type Pose,
   type Quat,
+  type Vec3,
   type RingShape,
   type RingMotion,
   type SpringParams,
@@ -212,21 +217,24 @@ interface HomeSection {
   span?: number
 }
 
-/** The home page's sections as they sit on the page at 1440 x 900 for a new visitor (px from the page's top, measured Nov 27). */
+/**
+ * The home page's sections as they sit on the page at 1440 x 900 for a new visitor (px from the
+ * page's top, measured Nov 27, with each unit's block held while its lessons take turns).
+ */
 const HOME: HomeSection[] = [
-  { name: 'units', top: 900, height: 2407, config: STAGE_PRESETS.array, ...UNITS_SECTION },
-  { name: 'browse', top: 3307, height: 1125, config: STAGE_PRESETS.browse, ...BROWSE_SECTION },
-  { name: 'tests', top: 4432, height: 1175, config: STAGE_PRESETS.mono, ...AFTER_BROWSE },
-  { name: 'how', top: 5607, height: 850, config: { ...STAGE_PRESETS.quiet, set: 'mono' } },
-  { name: 'quotes', top: 6457, height: 1430, config: STAGE_PRESETS.quiet },
-  { name: 'account', top: 7887, height: 437, config: STAGE_PRESETS.quiet },
+  { name: 'units', top: 900, height: 4801, config: STAGE_PRESETS.array, ...UNITS_SECTION },
+  { name: 'browse', top: 5701, height: 1125, config: STAGE_PRESETS.browse, ...BROWSE_SECTION },
+  { name: 'tests', top: 6826, height: 1175, config: STAGE_PRESETS.mono, ...AFTER_BROWSE },
+  { name: 'how', top: 8001, height: 850, config: { ...STAGE_PRESETS.quiet, set: 'mono' } },
+  { name: 'quotes', top: 8850, height: 1429, config: STAGE_PRESETS.quiet },
+  { name: 'account', top: 10279, height: 437, config: STAGE_PRESETS.quiet },
 ]
-const PAGE_END = 7887
+const PAGE_END = 10279
 
 /** The same for a returning visitor: Keep going comes between the browse section and Tests and exam. */
 const RETURNING: HomeSection[] = [
   ...HOME.slice(0, 2),
-  { name: 'keep going', top: 4432, height: 780, config: STAGE_PRESETS.quiet, ...AFTER_BROWSE },
+  { name: 'keep going', top: 6826, height: 780, config: STAGE_PRESETS.quiet, ...AFTER_BROWSE },
   ...HOME.slice(2).map((s) => ({ ...s, top: s.top + 780 })),
 ]
 
@@ -621,22 +629,57 @@ describe('the units array', () => {
     expect(above.y).toBeLessThan(mid.y)
   })
 
-  it('morphs from the ring card by card, starting and ending together, with no jump', () => {
-    for (let i = 0; i < 14; i++) {
-      expect(staggeredMorph(0, i, 14)).toBe(0)
-      expect(staggeredMorph(1, i, 14)).toBe(1)
-      let prev = 0
-      for (let t = 0.001; t <= 1; t += 0.001) {
-        const next = staggeredMorph(t, i, 14)
-        expect(next).toBeGreaterThanOrEqual(prev)
-        expect(next - prev).toBeLessThan(0.01)
-        prev = next
+  it('unrolls from the ring into its line: on the ring at the start, in the array at the end, continuous, in course order, neighbours never closing in', () => {
+    const cards = stageLessons()
+    const slots = cardSlots(cards.map((c) => c.unitId))
+    const n = slots.pos.length
+    const mid = (slots.pos[0] + slots.pos[n - 1]) / 2
+    for (const vp of [desktop, laptop, phone]) {
+      const frame = arrayFrame(vp)
+      const shape = fitShape(ringShape(configVector(STAGE_PRESETS.hero)), vp)
+      for (let r = 0; r < 12; r++) {
+        const motion: RingMotion = { ringPhase: (r / 12) * 2 * Math.PI, twistPhase: 0, yaw: 0, pitchOffset: 0 }
+        const shift = slots.pos[r % n]
+        const f = newUnroll()
+        const at = (e: number, i: number): Vec3 => unrollPoint(unrollFrame(e, mid, slots.ringLength, shape, motion, frame, shift, f), slots.pos[i], slots.pos[i], [0, 0, 0])
+        for (let i = 0; i < n; i++) {
+          const ring = ringCardPose(slots.pos[i], slots.ringLength, shape, motion).p
+          const arr = arrayCardPose(slots.pos[i] - shift, frame).p
+          const start = at(0, i)
+          const end = at(1, i)
+          for (let k = 0; k < 3; k++) {
+            close(start[k], ring[k], 1e-6)
+            close(end[k], arr[k], 1e-6)
+          }
+        }
+        // a thousand steps: no card jumps, and each card stays at least the nearer of the two
+        // ends' spacings from the next (sent straight across, as before, they met mid-way)
+        const ringStep = (2 * Math.PI * RING.radius * shape.scale) / slots.ringLength
+        const arrayStep = Math.hypot(...frame.step)
+        let prev: Vec3[] = []
+        const steps: number[][] = Array.from({ length: n }, () => [])
+        for (let k = 0; k <= 1000; k++) {
+          const e = k / 1000
+          const now = Array.from({ length: n }, (_, i) => at(e, i))
+          for (let i = 0; i < n; i++) {
+            if (k > 0) steps[i].push(Math.hypot(now[i][0] - prev[i][0], now[i][1] - prev[i][1], now[i][2] - prev[i][2]))
+            if (i > 0) {
+              const gap = Math.hypot(now[i][0] - now[i - 1][0], now[i][1] - now[i - 1][1], now[i][2] - now[i - 1][2])
+              expect(gap, `${vp.width} r${r} e ${e} cards ${i - 1}-${i}`).toBeGreaterThan(0.9 * Math.min(ringStep, arrayStep) * (slots.pos[i] - slots.pos[i - 1]))
+            }
+          }
+          prev = now
+        }
+        // no step of a thousandth of the morph moves a card more than 1% of its whole way
+        for (let i = 0; i < n; i++) expect(Math.max(...steps[i])).toBeLessThan(0.01 * steps[i].reduce((a, b) => a + b, 0))
       }
     }
-    const ring = ringCardPose(3, 18.5, { ...flat, scale: 2 }, still)
-    const arr = arrayCardPose(0, arrayFrame(desktop))
-    const mid = lerpPose(ring, arr, 0.5)
-    close(mid.s, (ring.s + arr.s) / 2)
+    // room in the middle of the morph, none at its ends
+    expect(morphRoom(0)).toBe(0)
+    expect(morphRoom(1)).toBe(0)
+    expect(morphRoom(0.5)).toBe(1)
+    expect(MORPH.stretch).toBeGreaterThan(0)
+    expect(MORPH.dip).toBeLessThanOrEqual(0.3)
   })
 })
 
@@ -1015,7 +1058,7 @@ describe('orientation through every transition', () => {
         let q = poser.poses[i].q
         if (naive) {
           // the old blend: plain shortest-way slerp between ring and array, then the stateless grow
-          const t = shape.layout <= 0 ? 0 : shape.layout >= 1 ? 1 : staggeredMorph(shape.layout, i, n)
+          const t = shape.layout <= 0 ? 0 : shape.layout >= 1 ? 1 : smoothstep(shape.layout * 1.35 - (0.35 * i) / (n - 1))
           const ring = ringCardPose(slots.pos[i], slots.ringLength, shape, motion)
           const arr = arrayCardPose(slots.pos[i] - shift, frame)
           lerpPose(ring, arr, t, base)
@@ -1196,11 +1239,11 @@ describe('the browse ring', () => {
       for (let r = 0; r < 24; r++) {
         const motion: RingMotion = { ringPhase: (r / 24) * 2 * Math.PI, twistPhase: r / 24, yaw: 0, pitchOffset: 0 }
         poser.compute({ shape, motion, frame: arrayFrame(vp), open: closed, emph: ones, shift: 0 }, 1 / 60)
+        const nearFirst = [...poser.poses.keys()].sort((a, b) => poser.poses[b].p[2] - poser.poses[a].p[2])
         const quads = poser.poses.map((p) => {
           const q = new Float64Array(8)
           return cardQuad(p, vp, q) ? q : null
         })
-        const nearFirst = [...poser.poses.keys()].sort((a, b) => poser.poses[b].p[2] - poser.poses[a].p[2])
         for (let i = 0; i < n; i++) {
           const at = `${vp.width}x${vp.height}, card ${i}, ring at ${r}/24`
           const pose = poser.poses[i]
@@ -1650,19 +1693,19 @@ describe('the browse ring', () => {
 describe('the ring where no page text is on screen', () => {
   /**
    * The home page around the browse section for a new visitor (page y, measured in the browser
-   * Nov 27): the bottom of the last text above it, the section's top and bottom, the top of the
-   * first text below it (Tests and exam).
+   * Nov 27, each unit's block held while its lessons take turns): the bottom of the last text above
+   * it, the section's top and bottom, the top of the first text below it (Tests and exam).
    */
   const LAYOUTS: Record<string, { vh: number; above: number; browse: number; end: number; below: number }> = {
-    '1440x900': { vh: 900, above: 3114, browse: 3307, end: 4432, below: 4528 },
-    '1280x720': { vh: 720, above: 2893, browse: 3064, end: 3964, below: 4054 },
-    '1920x1080': { vh: 1080, above: 3411, browse: 3645, end: 4995, below: 5110 },
-    '1024x768': { vh: 768, above: 2879, browse: 3039, end: 3999, below: 4083 },
-    '900x900': { vh: 900, above: 2852, browse: 3015, end: 4140, below: 4220 },
-    '414x896': { vh: 896, above: 2652, browse: 2789, end: 3909, below: 3975 },
-    '375x812': { vh: 812, above: 2607, browse: 2735, end: 3750, below: 3815 },
-    '375x667': { vh: 667, above: 2462, browse: 2579, end: 3412, below: 3477 },
-    '320x568': { vh: 568, above: 2438, browse: 2544, end: 3254, below: 3316 },
+    '1440x900': { vh: 900, above: 5508, browse: 5701, end: 6826, below: 6922 },
+    '1280x720': { vh: 720, above: 4808, browse: 4979, end: 5879, below: 5969 },
+    '1920x1080': { vh: 1080, above: 6284, browse: 6518, end: 7868, below: 7983 },
+    '1024x768': { vh: 768, above: 4922, browse: 5082, end: 6042, below: 6126 },
+    '900x900': { vh: 900, above: 5246, browse: 5409, end: 6534, below: 6614 },
+    '414x896': { vh: 896, above: 5035, browse: 5172, end: 6292, below: 6358 },
+    '375x812': { vh: 812, above: 4767, browse: 4895, end: 5910, below: 5975 },
+    '375x667': { vh: 667, above: 4236, browse: 4353, end: 5186, below: 5251 },
+    '320x568': { vh: 568, above: 3949, browse: 4055, end: 4765, below: 4827 },
   }
   const BROWSE_K = CONFIG_FIELDS.indexOf('browse')
 

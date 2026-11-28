@@ -1,7 +1,7 @@
 /**
  * My progress, Settings, Account, Privacy, the 404 and the route error screen in the new look
- * (docs/REDESIGN.md section 6), rendered to static markup (the tests run without a DOM): one huge
- * title each, the ways out of the error pages, 44 px choices with a tick on the chosen one, lesson
+ * (docs/REDESIGN.md section 6), rendered to static markup (the tests run without a DOM): one title
+ * each, in the large size (owner, Nov 28: much smaller than the huge one it was), the ways out of the error pages, 44 px choices with a tick on the chosen one, lesson
  * rows whose link covers the row, errors in words with an icon, no em dashes, and no focus outline
  * taken away without a replacement.
  */
@@ -10,9 +10,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { RouteError } from '../components/layout/RouteError'
-import { CourseMasteryCard } from '../components/progress/CourseMasteryCard'
+import { CourseLessons } from '../components/progress/CourseLessons'
 import { PracticeHistory } from '../components/progress/SessionHistory'
-import { WeakSpots } from '../components/progress/WeakSpots'
 import * as syncStatus from '../components/account/syncStatus'
 import { courses } from '../content'
 import { createEmptyProgress } from '../lib/progress/state'
@@ -33,8 +32,8 @@ const textOf = (html: string) =>
     .replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ')
     .trim()
-/** The text of the page's h1, if it is in the huge size. */
-const hugeTitle = (html: string) => /<h1[^>]*class="[^"]*\btext-huge\b[^"]*"[^>]*>([^<]*)<\/h1>/.exec(html)?.[1]
+/** The text of the page's h1, if it is in the large size. */
+const pageTitle = (html: string) => /<h1[^>]*class="[^"]*\btext-large\b[^"]*"[^>]*>([^<]*)<\/h1>/.exec(html)?.[1]
 
 const PAGES: { name: string; page: ComponentType; title: string }[] = [
   { name: 'My progress', page: ProgressPage, title: 'My progress' },
@@ -46,17 +45,19 @@ const PAGES: { name: string; page: ComponentType; title: string }[] = [
 
 describe('the pages', () => {
   for (const { name, page, title } of PAGES) {
-    it(`${name}: one h1, in the huge size, and no em dashes`, () => {
+    it(`${name}: one h1, in the large size (never the huge one), and no em dashes`, () => {
       const html = render(page)
       expect(html.match(/<h1/g), name).toHaveLength(1)
-      expect(hugeTitle(html), name).toBe(title)
+      expect(pageTitle(html), name).toBe(title)
+      expect(html, name).not.toMatch(/<h1[^>]*\btext-huge\b/)
       expect(textOf(html), name).not.toContain(EM_DASH)
     })
   }
 
-  it('My progress, for a new student: the way to Settings and where to start', () => {
+  it('My progress, for a new student: the way to Settings and where to start, and no line under the title', () => {
     const html = render(ProgressPage)
     expect(textOf(html)).toContain('Your progress shows up here')
+    expect(textOf(html)).not.toContain('What you’ve watched, practiced and tested')
     expect(html).toMatch(/<a [^>]*href="\/settings"[^>]*>.*Settings<\/a>/)
     expect(html).toMatch(/<a [^>]*href="\/units"[^>]*>All units<\/a>/)
   })
@@ -71,7 +72,7 @@ describe('the error pages', () => {
     expect(html).toMatch(/<a [^>]*href="\/units"[^>]*>.*All units.*<\/a>/)
   })
 
-  it('the route error screen: a huge title, plain words, a reload and links home and to the units', async () => {
+  it('the route error screen: a large title, plain words, a reload and links home and to the units', async () => {
     const router = createMemoryRouter([
       {
         path: '/',
@@ -85,7 +86,7 @@ describe('the error pages', () => {
     for (let i = 0; i < 50 && !router.state.initialized; i++) await new Promise((r) => setTimeout(r, 10))
     const html = renderToStaticMarkup(createElement(RouterProvider, { router }))
     router.dispose()
-    expect(hugeTitle(html)).toBe('Something went wrong on this page.')
+    expect(pageTitle(html)).toBe('Something went wrong on this page.')
     const text = textOf(html)
     expect(text).toContain('Your progress is still saved on this device.')
     expect(text).toContain('Reload the page')
@@ -109,11 +110,11 @@ describe('touch targets', () => {
     for (const [, classes, inner] of labels) if (!classes.split(' ').includes('bg-brand-600')) expect(inner).not.toContain('<svg')
   })
 
-  it('My progress: each lesson in course mastery is a row at least 48 px tall that its link covers', () => {
+  it('My progress: each lesson in Lessons is a row at least 48 px tall that its link covers', () => {
     const course = courses[0]
-    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(CourseMasteryCard, { course, state: createEmptyProgress() })))
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(CourseLessons, { course, state: createEmptyProgress() })))
     const ready = course.units.flatMap((u) => u.lessons.filter((l) => l.status === 'ready'))
-    // a lesson's row is a list item on the row grid (its unit's item holds the unit's title and bar)
+    // a lesson's row is a list item on the row grid (its unit's item holds the unit's title and counts)
     const rows = [...html.matchAll(/<li class="([^"]*\bgrid-row-cols\b[^"]*)">(?:(?!<\/li>).)*?<a [^>]*class="([^"]*)"[^>]*>([^<]*)<\/a>/g)]
     expect(rows.map((m) => m[3].replace(/&amp;/g, '&'))).toEqual(ready.map((l) => l.title))
     for (const [, li, link] of rows) {
@@ -124,38 +125,7 @@ describe('touch targets', () => {
 })
 
 describe('My progress rows', () => {
-  const lesson = courses[0].units.flatMap((u) => u.lessons).find((l) => l.status === 'ready' && l.skills.length > 0)!
-  const skillId = lesson.skills[0]
-
-  it('weak spots: the ×N count on a mistake chip is drawn at full strength (80% fell under 4.5:1)', () => {
-    const state = createEmptyProgress()
-    state.skills[skillId] = {
-      skillId,
-      level: 'attempted',
-      correct: 1,
-      total: 4,
-      streak: 0,
-      lastSeen: 1,
-      misconceptions: { 'test.open': 3, 'test.fixed': 2 },
-      openMisconceptions: ['test.open'],
-    }
-    const weak = [
-      {
-        skillId,
-        lessonId: lesson.id,
-        accuracy: 0.25,
-        wrong: 3,
-        topMisconceptions: [
-          { id: 'test.open', label: 'Open mistake', count: 3 },
-          { id: 'test.fixed', label: 'Fixed mistake', count: 2 },
-        ],
-      },
-    ]
-    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(WeakSpots, { state, weak })))
-    const counts = [...html.matchAll(/<span aria-hidden="true" class="([^"]*)">×(\d+)<\/span>/g)]
-    expect(counts.map((m) => m[2])).toEqual(['3', '2'])
-    for (const [, classes] of counts) expect(classes).not.toMatch(/(^|\s)opacity-/)
-  })
+  const lesson = courses[0].units.flatMap((u) => u.lessons).find((l) => l.status === 'ready')!
 
   it('practice history: the score says "right" and the time says what it is to a screen reader', () => {
     const session: SessionRecord = {

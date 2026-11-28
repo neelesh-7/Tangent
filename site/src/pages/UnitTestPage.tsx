@@ -31,10 +31,10 @@ function findUnit(unitId: string): { course: Course; unit: Unit } | undefined {
 }
 
 /**
- * /test/:unitId — timed unit test (~30 min): every skill of every recorded
- * lesson in the unit at least once, Ontario sections and marks, Level results.
+ * /test/:unitId — timed unit test (~30 min): at least one question on every
+ * recorded lesson in the unit, Ontario sections and marks, Level results.
  * ?mode=untimed — the practice version: same kind of test, no clock, instant
- * feedback, no effect on skill levels.
+ * feedback, and it doesn't count toward the best result.
  */
 export default function UnitTestPage() {
   const { unitId: unitParam = '' } = useParams()
@@ -141,7 +141,7 @@ function TimedUnitTest({ course, unit }: { course: Course; unit: Unit }) {
         back={{ to: paths.unit(course, unit), label: `Unit ${unit.number}: ${unit.title}` }}
         eyebrow={`${course.code ? `${course.code} · ` : ''}${label}`}
         title={unit.title}
-        lead="At least one question on every skill in this unit, timed like a real test. You’ll see your marks and every solution when you hand it in."
+        lead="At least one question on every lesson in this unit, timed like a real test. You’ll see your marks and every solution when you hand it in."
         notice={notice}
         questions={draft.length}
         marks={marks}
@@ -190,7 +190,7 @@ function TimedUnitTest({ course, unit }: { course: Course; unit: Unit }) {
   )
 }
 
-/** The practice version: same kind of test, no clock, instant feedback, no effect on levels. */
+/** The practice version: same kind of test, no clock, instant feedback, not counted toward the best result. */
 function UntimedUnitTest({ course, unit }: { course: Course; unit: Unit }) {
   const [run, setRun] = useState<{ id: number; refs: ProblemRef[] } | null>(null)
   const scope = useMemo(() => ({ kind: 'unit' as const, id: unit.id }), [unit.id])
@@ -214,15 +214,15 @@ function UntimedUnitTest({ course, unit }: { course: Course; unit: Unit }) {
       back={{ to: paths.unit(course, unit), label: `Unit ${unit.number}: ${unit.title}` }}
       eyebrow={`Unit ${unit.number} test · practice version`}
       title={unit.title}
-      lead="The same kind of test with no clock and instant feedback after each question. It doesn’t change your skill levels."
+      lead="The same kind of test with no clock and instant feedback after each question. It doesn’t count toward your best result."
       questions={blueprint.questions}
       minutes={null}
       aboutMinutes={blueprint.minutes}
       coverage={coverage(course, unit)}
       rules={[
-        'At least one question on every skill in the unit’s recorded lessons, in the order of a real test.',
+        'At least one question on every recorded lesson in the unit, in the order of a real test.',
         'Miss one and you’ll see what probably went wrong, then get one more try before the full solution.',
-        'Your levels only change on the timed test.',
+        'Only the timed test counts toward your best result.',
       ]}
       startLabel="Start practice version"
       onStart={start}

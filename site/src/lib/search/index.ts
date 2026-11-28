@@ -1,15 +1,15 @@
 /**
  * Client-side search over the content registry: lessons (titles, summaries,
- * goals, notes), units, video chapters ("video moments") and skills.
+ * goals, notes, the names of their kinds of question), units and video chapters ("video moments").
  * Coming-soon lessons are included and flagged so the UI can label them.
  *
  * Scoring: every query token must prefix-match a word somewhere in the
  * document (stop words ignored). Each token scores its best field weight
  * (title 3, video chapter 2, everything else 1; an exact word beats a prefix),
- * plus a bonus when the whole query appears in the title. Video moments and
- * skills must match on their own title too. Lessons rank above
- * units, video moments and skills on ties; coming-soon items rank a little
- * lower than ready ones.
+ * plus a bonus when the whole query appears in the title. Video moments must
+ * match on their own title too. Lessons rank above units and video moments on
+ * ties; coming-soon items rank a little lower than ready ones. Skills have no
+ * results of their own (taken off the site, owner, Nov 28).
  */
 import { lessonNumber, paths, unitHeading } from '../../components/course/courseHelpers'
 import { formatClock } from '../../components/ui/format'
@@ -19,13 +19,12 @@ import { foldText, plainText, queryTokens, snippetAround, tokenize } from './nor
 
 export { highlight, queryTokens, type TextSegment } from './normalize'
 
-export type SearchKind = 'lesson' | 'unit' | 'moment' | 'skill'
-export type SearchGroup = 'lessons' | 'moments' | 'skills'
+export type SearchKind = 'lesson' | 'unit' | 'moment'
+export type SearchGroup = 'lessons' | 'moments'
 
 export const SEARCH_GROUPS: { id: SearchGroup; label: string }[] = [
   { id: 'lessons', label: 'Lessons' },
   { id: 'moments', label: 'Video moments' },
-  { id: 'skills', label: 'Skills' },
 ]
 
 interface IndexedField {
@@ -66,7 +65,7 @@ export interface SearchHit {
 const W_TITLE = 3
 const W_CHAPTER = 2
 const W_TEXT = 1
-const KIND_WEIGHT: Record<SearchKind, number> = { lesson: 1, unit: 0.9, moment: 0.8, skill: 0.7 }
+const KIND_WEIGHT: Record<SearchKind, number> = { lesson: 1, unit: 0.9, moment: 0.8 }
 const COMING_SOON_WEIGHT = 0.85
 
 const field = (text: string, weight: number, snippet = false): IndexedField => ({ text, tokens: tokenize(text), weight, snippet })
@@ -180,30 +179,11 @@ function lessonDocs(course: Course, unit: Unit, lesson: Lesson, skills: Readonly
       }),
     )
   }
-  for (const id of lesson.skills) {
-    const sk = skills[id]
-    if (!sk) continue
-    out.push(
-      make({
-        id: `${lesson.id}~${id}`,
-        kind: 'skill',
-        group: 'skills',
-        title: sk.title,
-        context: `Lesson ${num} · ${lesson.title}`,
-        summary: sk.description,
-        href: paths.skillPractice(lesson.id, id),
-        comingSoon: false,
-        extension: false,
-        order: nextOrder(),
-        fields: [field(sk.title, W_TITLE), field(sk.description, W_TEXT, true), field(lesson.title, 0.5)],
-      }),
-    )
-  }
   return out
 }
 
-/** Video moments and skills must match on their own title, not only on their lesson's name. */
-const NEEDS_TITLE_MATCH: ReadonlySet<SearchKind> = new Set(['moment', 'skill'])
+/** Video moments must match on their own title, not only on their lesson's name. */
+const NEEDS_TITLE_MATCH: ReadonlySet<SearchKind> = new Set(['moment'])
 
 function matchesTitle(doc: SearchDoc, tokens: readonly string[]): boolean {
   const title = doc.fields[0]
@@ -263,9 +243,9 @@ export function searchDocs(docs: readonly SearchDoc[], query: string, opts: { li
   return limited
 }
 
-/** Hits split into Lessons · Video moments · Skills, each keeping rank order. */
+/** Hits split into Lessons · Video moments, each keeping rank order. */
 export function groupHits(hits: readonly SearchHit[]): Record<SearchGroup, SearchHit[]> {
-  const out: Record<SearchGroup, SearchHit[]> = { lessons: [], moments: [], skills: [] }
+  const out: Record<SearchGroup, SearchHit[]> = { lessons: [], moments: [] }
   for (const h of hits) out[h.doc.group].push(h)
   return out
 }

@@ -1,12 +1,11 @@
-import { useId, useMemo, useState } from 'react'
+import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { levelChanges, quizResult, sessionScorePct, type QuizResult } from '../../lib/progress/selectors'
-import type { ProgressState, SessionRecord } from '../../lib/progress/types'
+import { quizResult, sessionScorePct, type QuizResult } from '../../lib/progress/selectors'
+import type { SessionRecord } from '../../lib/progress/types'
 import { RowArrow, RowList } from '../ui/Rows'
 import { formatClock, formatDate, formatDuration, formatTime, plural } from './format'
 import { AlertIcon } from './icons'
-import { LevelChangeList } from './LevelChangeList'
-import { courseTitle, findUnit, numberedLessonTitle, sessionHref, skillTitle, unitTitle } from './names'
+import { courseTitle, findUnit, numberedLessonTitle, sessionHref, unitTitle } from './names'
 import { OntarioLevelBadge } from './OntarioLevelBadge'
 import { CATEGORY_LABEL, LEVEL_BAND, levelText } from './ontarioLevels'
 import { panelIndentClass, rowButtonClass } from './pageStyles'
@@ -52,44 +51,39 @@ function usedSec(s: SessionRecord): number {
 }
 
 // ---------------------------------------------------------------------------
-// Tests & exams (unit tests, the course exam, mastery challenges, old lesson quizzes)
+// Tests & exams (unit tests, the course exam, old lesson quizzes)
 // ---------------------------------------------------------------------------
 
 const KIND_LABEL: Partial<Record<SessionRecord['mode'], string>> = {
   'unit-test': 'Unit test',
   exam: 'Course exam',
-  challenge: 'Mastery challenge',
   quiz: 'Lesson quiz (old)',
 }
 
 /** The name under the kind label: the unit, course or lesson the session covered. */
 function coveredName(s: SessionRecord): string {
-  if (s.mode === 'challenge') return s.scope?.kind === 'course' ? courseTitle(s.scope.id) : 'Skills you’ve practiced'
   if (s.scope?.kind === 'unit') return unitTitle(s.scope.id)
   if (s.scope?.kind === 'course') return courseTitle(s.scope.id)
   return numberedLessonTitle(s.lessonId)
 }
 
-/** Ontario levels are for tests, the exam and old quizzes, not for challenges. */
-const showsLevel = (s: SessionRecord) => s.mode !== 'challenge'
-
 /**
- * Finished unit tests, exams, challenges and old lesson quizzes, newest first, as rows (the date
- * in the label column): marks, %, Ontario level. A row is one button that opens the marks by part
- * and by category, the time, and each skill's level before → after.
+ * Finished unit tests, exams and old lesson quizzes, newest first, as rows (the date in the label
+ * column): marks, %, Ontario level. A row is one button that opens the marks by part and by
+ * category, the time, and a way to take it again.
  */
-export function TestsHistory({ sessions, state }: { sessions: SessionRecord[]; state: ProgressState }) {
+export function TestsHistory({ sessions }: { sessions: SessionRecord[] }) {
   const [all, setAll] = useState(false)
   const listId = useId()
   if (sessions.length === 0) {
-    return <EmptyLine>No tests yet. Each unit has a timed unit test and the course has a final exam. Mastery challenges show up here too.</EmptyLine>
+    return <EmptyLine>No tests yet. Each unit has a timed unit test and the course has a final exam.</EmptyLine>
   }
   const visible = all ? sessions : sessions.slice(0, INITIAL_ROWS)
   return (
     <div>
       <RowList as="ul" id={listId} aria-label="Tests and exams">
         {visible.map((s) => (
-          <TestRow key={s.id} session={s} state={state} />
+          <TestRow key={s.id} session={s} />
         ))}
       </RowList>
       <ShowMore count={sessions.length} all={all} onToggle={() => setAll((v) => !v)} controls={listId} />
@@ -97,7 +91,7 @@ export function TestsHistory({ sessions, state }: { sessions: SessionRecord[]; s
   )
 }
 
-function TestRow({ session, state }: { session: SessionRecord; state: ProgressState }) {
+function TestRow({ session }: { session: SessionRecord }) {
   const [open, setOpen] = useState(false)
   const panelId = useId()
   const result = quizResult(session)
@@ -124,7 +118,7 @@ function TestRow({ session, state }: { session: SessionRecord; state: ProgressSt
                   <span className="sr-only"> {unit},</span>
                 </span>
                 <span className="text-muted tabular-nums">{result.pct}%</span>
-                {showsLevel(session) ? <OntarioLevelBadge level={result.level} /> : null}
+                <OntarioLevelBadge level={result.level} />
               </>
             ) : (
               <span className="text-muted">No questions</span>
@@ -143,7 +137,7 @@ function TestRow({ session, state }: { session: SessionRecord; state: ProgressSt
       </button>
       {open ? (
         <div id={panelId} className={cx('pb-row-pad', panelIndentClass)}>
-          <TestDetails session={session} result={result} state={state} />
+          <TestDetails session={session} result={result} />
         </div>
       ) : null}
     </li>
@@ -208,10 +202,9 @@ function MarksTable({ caption, rows }: { caption: string; rows: MarksRow[] }) {
   )
 }
 
-function TestDetails({ session, result, state }: { session: SessionRecord; result: QuizResult | null; state: ProgressState }) {
-  const changes = useMemo(() => levelChanges(state, session.id), [state, session.id])
+function TestDetails({ session, result }: { session: SessionRecord; result: QuizResult | null }) {
   const facts: string[] = []
-  if (result && showsLevel(session)) facts.push(`${levelText(result.level)} (${LEVEL_BAND[result.level]})`)
+  if (result) facts.push(`${levelText(result.level)} (${LEVEL_BAND[result.level]})`)
   facts.push(`${session.correct} of ${plural(session.total, 'question')} right`)
   if (session.timeLimitSec) {
     facts.push(`${formatClock(usedSec(session))} used of ${formatClock(session.timeLimitSec)}${session.timedOut ? ', ran out of time' : ''}`)
@@ -242,11 +235,9 @@ function TestDetails({ session, result, state }: { session: SessionRecord; resul
           {result?.byMarks ? 'No category breakdown for this one.' : 'Marks by category (K/U, Application, Thinking, Communication) weren’t saved for this one.'}
         </p>
       ) : null}
-      {session.variant === 'untimed' ? <p className="text-body text-muted">Untimed practice tests don’t change skill levels. The timed test does.</p> : null}
-      <LevelChangeList changes={changes} title="Skills, before → after" className="max-w-3xl" />
       {again ? (
         <Link to={again} className={buttonClass('secondary', 'md')}>
-          {session.mode === 'challenge' ? 'Another challenge' : 'Retake with new questions'}
+          Retake with new questions
         </Link>
       ) : null}
     </div>
@@ -260,9 +251,9 @@ function TestDetails({ session, result, state }: { session: SessionRecord; resul
 const PRACTICE_TAG = 'ml-2 inline-block rounded-full bg-brand-50 px-2 py-0.5 align-[0.1em] text-xs font-medium whitespace-nowrap text-brand-ink'
 
 /**
- * Finished practice, skill practice and review sets, newest first, as rows: the date in the label
- * column, then the lesson or skill, the score, the number of questions and the time spent.
- * `practiceSec` maps session id → seconds spent answering.
+ * Finished practice and review sets, newest first, as rows: the date in the label column, then the
+ * lesson, the score, the number of questions and the time spent. `practiceSec` maps session id →
+ * seconds spent answering.
  */
 export function PracticeHistory({ sessions, practiceSec }: { sessions: SessionRecord[]; practiceSec: Map<string, number> }) {
   const [all, setAll] = useState(false)
@@ -279,9 +270,8 @@ export function PracticeHistory({ sessions, practiceSec }: { sessions: SessionRe
             </span>
             <div className="min-w-0">
               <p className="font-medium text-ink">
-                {s.scope?.kind === 'skill' ? skillTitle(s.scope.id) : numberedLessonTitle(s.lessonId)}
+                {numberedLessonTitle(s.lessonId)}
                 {s.mode === 'review' ? <span className={PRACTICE_TAG}>Review</span> : null}
-                {s.scope?.kind === 'skill' ? <span className={PRACTICE_TAG}>Skill practice</span> : null}
               </p>
               <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-body text-muted">
                 <ScorePill session={s} />

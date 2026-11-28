@@ -404,9 +404,10 @@ function header(props: PageHeaderProps): string {
 }
 
 describe('PageHeader', () => {
-  it('renders an h1 in the huge size by default, with the eyebrow in the left column before it', () => {
+  it('renders an h1 in the large size by default (owner, Nov 28: page titles much smaller), with the eyebrow in the left column before it', () => {
     const html = header({ eyebrow: 'Lesson 1.5', title: 'The derivative from first principles', titleId: 'page-title' })
-    expect(html).toMatch(/<p class="text-label [^"]*">Lesson 1\.5<\/p><h1 id="page-title" class="text-huge text-ink md:row-start-1 md:col-start-2">The derivative from first principles<\/h1>/)
+    expect(html).toMatch(/<p class="text-label [^"]*">Lesson 1\.5<\/p><h1 id="page-title" class="text-large text-ink md:row-start-1 md:col-start-2">The derivative from first principles<\/h1>/)
+    expect(html).not.toContain('text-huge')
     expect(classAttr(html, 'div')).toContain('md:grid-cols-[var(--left-col)_minmax(0,1fr)]')
     expect(html.match(/<h[1-6]\b/g)).toEqual(['<h1'])
   })
@@ -417,13 +418,13 @@ describe('PageHeader', () => {
     expect(html).not.toContain('text-huge')
     // the eyebrow keeps its place in the left column
     expect(html).toMatch(/<p class="text-label [^"]*">Unit 3<\/p><h1 /)
-    expect(header({ title: 'Units', titleSize: 'huge' })).toContain('<h1 class="text-huge ')
+    expect(header({ title: 'Units', titleSize: 'page' })).toContain('<h1 class="text-large ')
     // the same size, exported for a page's own section titles (the Unit page's "Lessons")
     expect(LARGE_TITLE).toBe('text-medium sm:text-large')
   })
 
   it('takes a heading level', () => {
-    expect(header({ title: 'Your data', level: 2 })).toMatch(/<h2 class="text-huge text-ink md:row-start-1 md:col-span-2">Your data<\/h2>/)
+    expect(header({ title: 'Your data', level: 2 })).toMatch(/<h2 class="text-large text-ink md:row-start-1 md:col-span-2">Your data<\/h2>/)
     expect(header({ title: 'Units', level: 3 })).toContain('<h3 ')
   })
 

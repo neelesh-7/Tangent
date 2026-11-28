@@ -1,15 +1,20 @@
 /**
  * The analytics model against the bundled course and seeded fixture counts (no real data): filters
- * and presets, unit grouping from the course (not from ids), lessons, tests, skills, mistakes, the
- * journey, ranked lists and how hidden spreads come through.
+ * and presets, unit grouping from the course (not from ids), lessons, tests, answers added up by
+ * lesson and by mode, mistakes, review, page names, the journey, ranked lists and how hidden
+ * spreads come through. Nothing the dashboard names may be a question generator, a mastery level or
+ * a retired practice mode.
  */
 import { describe, expect, it } from 'vitest'
-import { BANDS, SERIES, levelOfBand, type AnalyticsReport, type StatRow } from '../../lib/stats/contract'
+import { BANDS, PAGE_KINDS, SERIES, levelOfBand, type AnalyticsReport, type StatRow } from '../../lib/stats/contract'
 import {
   Counts,
   HIDDEN_BUCKET,
+  MODE_LABELS,
   NOT_IN_BUILD,
-  areaStats,
+  answerStats,
+  answerTotals,
+  blankAnswers,
   decodeAnswer,
   examStats,
   filtersQuery,
@@ -17,17 +22,22 @@ import {
   isReport,
   journey,
   kReach,
+  keyed,
   lessonFromRoute,
   lessonGroups,
+  lessonOfGenerator,
   lessonStats,
+  mistakeAccounts,
   mistakeLabel,
   mistakeRows,
   outline,
+  pageLabel,
   parseFilters,
   presetRange,
   ranked,
+  reviewStats,
+  secPerAnswer,
   shortId,
-  skillStats,
   spreadOf,
   testUnitIds,
   unitTestStats,
@@ -38,6 +48,12 @@ const TODAY = '2026-11-17'
 const POWER = 'mcv4u.u2.power-rule'
 const FIRST = 'mcv4u.u1.first-principles'
 const FUTURE = 'mcv4u.u9.a-lesson-from-later'
+/** two question generators of the first lesson, and one this build doesn't know */
+const FXH = 'mcv4u.first-principles.fxh'
+const POLY = 'mcv4u.first-principles.poly-derivative'
+const GONE = 'mcv4u.gone.old-generator'
+/** words the dashboard never shows */
+const RETIRED_WORDS = /skill|mastery|challenge|proficient|familiar|mastered/i
 
 type Learners = AnalyticsReport['learners']
 
@@ -158,6 +174,14 @@ describe('the outline', () => {
     // a unit filter shows that unit only
     expect(lessonGroups(new Counts(rows), report(rows), 'everyone', 'mcv4u.u2').map((g) => g.unitId)).toEqual(['mcv4u.u2'])
     expect(shortId('mcv4u.u1')).toBe('u1')
+  })
+
+  it('knows the lesson of each question generator', () => {
+    expect(lessonOfGenerator(FXH)).toBe(FIRST)
+    expect(lessonOfGenerator(POLY)).toBe(FIRST)
+    expect(lessonOfGenerator(GONE)).toBeNull()
+    // every one belongs to a published lesson
+    for (const lessonId of outline().generatorLessons.values()) expect(outline().lessons.has(lessonId)).toBe(true)
   })
 
   it('finds a lesson from its slug or id', () => {
@@ -394,134 +418,192 @@ describe('tests and the exam', () => {
   })
 })
 
-describe('skills and mistakes', () => {
-  const skill = 'mcv4u.first-principles.fxh'
-
+describe('answers and mistakes', () => {
   it('decodes answer buckets', () => {
     expect(decodeAnswer(121)).toEqual({ mode: 1, difficulty: 2, correct: true })
     expect(decodeAnswer(730)).toEqual({ mode: 7, difficulty: 3, correct: false })
   })
 
-  it('first-try accuracy by difficulty and mode, time, hints and mastery', () => {
+  it('adds first tries up by lesson: by difficulty and by mode, time, hints and blanks', () => {
     const rows: StatRow[] = [
-      ['answer', skill, 121, 6],
-      ['answer', skill, 120, 4],
-      ['answer', skill, 611, 2],
-      ['answer.sec', skill, 1, 120],
-      ['hint', skill, 0, 3],
-      ['blank', skill, 1, 1],
-      ['mastery', skill, 3, 2],
-      ['answer', 'mcv4u.gone.old-skill', 111, 1],
+      ['answer', FXH, 121, 6],
+      ['answer', FXH, 120, 4],
+      ['answer', FXH, 611, 2],
+      ['answer', POLY, 131, 1],
+      ['answer.sec', FXH, 1, 120],
+      ['answer.sec', POLY, 6, 40],
+      ['hint', FXH, 0, 3],
+      ['blank', FXH, 1, 1],
+      ['blank', POLY, 6, 2],
+      ['answer', GONE, 111, 1],
     ]
-    const all = skillStats(new Counts(rows), report(rows, { skills: { [skill]: [0, 5, 0, 6, 0] } }))
-    const s = all.find((x) => x.id === skill)
-    expect(s).toMatchObject({
-      name: 'Find f(x + h)',
-      lessonId: FIRST,
-      lessonName: '1. The Derivative from First Principles',
-      all: { n: 12, correct: 8 },
+    const byLesson = answerStats(new Counts(rows), (id) => lessonOfGenerator(id))
+    // a generator this build doesn't know is in no lesson
+    expect([...byLesson.keys()]).toEqual([FIRST])
+    const a = byLesson.get(FIRST)
+    expect(a).toEqual({
+      all: { n: 13, correct: 9 },
       byDifficulty: [
         { n: 2, correct: 2 },
         { n: 10, correct: 6 },
-        { n: 0, correct: 0 },
+        { n: 1, correct: 1 },
       ],
-      byMode: { 1: { n: 10, correct: 6 }, 6: { n: 2, correct: 2 } },
-      secPerAnswer: 10,
+      byMode: { 1: { n: 11, correct: 7 }, 6: { n: 2, correct: 2 } },
+      secByMode: { 1: 120, 6: 40 },
       hints: 3,
-      blanks: 1,
-      // 2 browsers reached proficient: fewer than 5, so the whole mastery spread is hidden
-      mastery: [null, null, null],
-      accounts: [0, 5, 0, 6, 0],
+      blanksByMode: { 1: 1, 6: 2 },
+      retired: 0,
     })
-    const enough: StatRow[] = [...rows.filter((r) => r[0] !== 'mastery'), ['mastery', skill, 2, 9], ['mastery', skill, 3, 5]]
-    expect(skillStats(new Counts(enough), report(enough)).find((x) => x.id === skill)).toMatchObject({ mastery: [9, 5, 0], accounts: null })
-    // account levels an older server hid only in part: hidden whole
-    const partly = skillStats(new Counts(rows), report(rows, { skills: { [skill]: [2, null, null, 6, 0] } }))
-    expect(partly.find((x) => x.id === skill)?.accounts).toEqual([null, null, null, null, null])
-    // every bundled skill is listed; an unknown one comes last
-    expect(all.length).toBe(outline().skills.size + 1)
-    expect(all.at(-1)).toMatchObject({ id: 'mcv4u.gone.old-skill', known: false, name: 'gone.old-skill' })
+    expect(secPerAnswer(a!)).toBeCloseTo(160 / 13)
+    expect(blankAnswers(a!)).toBe(3)
+    // the whole site: every generator, the unknown one too
+    expect(answerTotals(new Counts(rows)).all).toEqual({ n: 14, correct: 10 })
+    expect(answerTotals(new Counts(rows), (id) => id === POLY).all).toEqual({ n: 1, correct: 1 })
+    expect(answerTotals(new Counts([])).all).toEqual({ n: 0, correct: 0 })
+    expect(secPerAnswer(answerTotals(new Counts([])))).toBeNull()
   })
 
-  it('labels mistakes from the bundled skills, or in words', () => {
-    expect(mistakeLabel(skill, 'binomial-square')).not.toBe(humanize('binomial-square'))
-    expect(mistakeLabel(skill, 'binomial-square').length).toBeGreaterThan(3)
-    expect(mistakeLabel('mcv4u.gone.old-skill', 'forgot-the-inside')).toBe('Forgot the inside')
+  it('counts the retired practice modes as practice', () => {
+    // mode 2 was one generator's practice, mode 4 the course-wide challenge
     const rows: StatRow[] = [
-      ['mistake', `${skill}:binomial-square`, 0, 4],
-      ['mistake', `${skill}:f-plus-h`, 0, 9],
+      ['answer', FXH, 121, 5],
+      ['answer', FXH, 221, 3],
+      ['answer', FXH, 420, 2],
+      ['answer.sec', FXH, 2, 30],
+      ['answer.sec', FXH, 4, 20],
+      ['blank', FXH, 4, 1],
     ]
-    const label = (s: string, m: string) => `${s}|${m}`
-    expect(mistakeRows(new Counts(rows), report(rows), 'everyone', { label })).toEqual([
-      { key: `${skill}:f-plus-h`, skillId: skill, skillName: 'Find f(x + h)', label: `${skill}|f-plus-h`, times: 9, accounts: null },
-      { key: `${skill}:binomial-square`, skillId: skill, skillName: 'Find f(x + h)', label: `${skill}|binomial-square`, times: 4, accounts: null },
-    ])
-    const f = mistakeRows(new Counts([]), report([], { mistakes: [[`${skill}:f-plus-h`, 12, 5]] }), 'accounts', { label })
-    expect(f).toEqual([{ key: `${skill}:f-plus-h`, skillId: skill, skillName: 'Find f(x + h)', label: `${skill}|f-plus-h`, times: 12, accounts: 5 }])
+    const a = answerTotals(new Counts(rows))
+    expect(a.byMode).toEqual({ 1: { n: 10, correct: 8 } })
+    expect(a.secByMode).toEqual({ 1: 50 })
+    expect(a.blanksByMode).toEqual({ 1: 1 })
+    expect(a.retired).toBe(5)
+    // the modes the dashboard lists are the ones the site has now
+    expect(Object.values(MODE_LABELS)).toEqual(['Practice', 'Review', 'Untimed test', 'Unit test', 'Exam'])
   })
 
-  it('labels only the mistakes it returns, after keeping and cutting', () => {
+  it('labels mistakes from the bundled generators, or in words, with the lesson they came from', () => {
+    expect(mistakeLabel(FXH, 'binomial-square')).not.toBe(humanize('binomial-square'))
+    expect(mistakeLabel(FXH, 'binomial-square').length).toBeGreaterThan(3)
+    expect(mistakeLabel(GONE, 'forgot-the-inside')).toBe('Forgot the inside')
     const rows: StatRow[] = [
-      ...Array.from({ length: 300 }, (_, i): StatRow => ['mistake', `mcv4u.gone.skill-${i}:retired-${i}`, 0, 1000 - i]),
-      ['mistake', `${skill}:f-plus-h`, 0, 2],
-      ['mistake', `${skill}:binomial-square`, 0, 1],
+      ['mistake', `${FXH}:binomial-square`, 0, 4],
+      ['mistake', `${FXH}:f-plus-h`, 0, 9],
+      ['mistake', `${GONE}:forgot-the-inside`, 0, 2],
+    ]
+    const label = (g: string, m: string) => `${g}|${m}`
+    const lessonName = '1. The Derivative from First Principles'
+    expect(mistakeRows(new Counts(rows), report(rows), 'everyone', { label })).toEqual([
+      { key: `${FXH}:f-plus-h`, lessonId: FIRST, lessonName, label: `${FXH}|f-plus-h`, times: 9, accounts: null, atLeast: false },
+      { key: `${FXH}:binomial-square`, lessonId: FIRST, lessonName, label: `${FXH}|binomial-square`, times: 4, accounts: null, atLeast: false },
+      { key: `${GONE}:forgot-the-inside`, lessonId: null, lessonName: NOT_IN_BUILD, label: `${GONE}|forgot-the-inside`, times: 2, accounts: null, atLeast: false },
+    ])
+    const f = mistakeRows(new Counts([]), report([], { mistakes: [[`${FXH}:f-plus-h`, 12, 5]] }), 'accounts', { label })
+    expect(f).toEqual([{ key: `${FXH}:f-plus-h`, lessonId: FIRST, lessonName, label: `${FXH}|f-plus-h`, times: 12, accounts: 5, atLeast: false }])
+    expect(mistakeAccounts(f[0])).toBe('5 accounts')
+    expect(mistakeAccounts({ ...f[0], accounts: 1 })).toBe('1 account')
+    expect(mistakeAccounts(mistakeRows(new Counts(rows), report(rows), 'everyone', { label })[0])).toBeUndefined()
+  })
+
+  it('joins the same mistake from two generators of a lesson into one row', () => {
+    const rows: StatRow[] = [
+      ['mistake', `${FXH}:sign`, 0, 5],
+      ['mistake', `${POLY}:sign-slip`, 0, 3],
+      ['mistake', `${FXH}:other`, 0, 6],
+    ]
+    const label = (_g: string, m: string) => (m.startsWith('sign') ? 'Sign error' : 'Another mistake')
+    expect(mistakeRows(new Counts(rows), report(rows), 'everyone', { label }).map((m) => [m.label, m.times, m.atLeast])).toEqual([
+      ['Sign error', 8, false],
+      ['Another mistake', 6, false],
+    ])
+    // account holders: an account can have made both, so only "at least" the larger count
+    const r = report([], {
+      mistakes: [
+        [`${FXH}:sign`, 12, 5],
+        [`${POLY}:sign-slip`, 4, 3],
+      ],
+    })
+    const joined = mistakeRows(new Counts([]), r, 'accounts', { label })
+    expect(joined).toEqual([expect.objectContaining({ key: `${FXH}:sign`, label: 'Sign error', times: 16, accounts: 5, atLeast: true })])
+    expect(mistakeAccounts(joined[0])).toBe('at least 5 accounts')
+  })
+
+  it('labels only the mistakes it looks at, after keeping by lesson and cutting', () => {
+    const rows: StatRow[] = [
+      ...Array.from({ length: 300 }, (_, i): StatRow => ['mistake', `mcv4u.gone.gen-${i}:retired-${i}`, 0, 1000 - i]),
+      ['mistake', `${FXH}:f-plus-h`, 0, 2],
+      ['mistake', `${FXH}:binomial-square`, 0, 1],
     ]
     const labelled: string[] = []
-    const label = (_skillId: string, m: string) => {
+    const label = (_g: string, m: string) => {
       labelled.push(m)
       return m
     }
-    const kept = mistakeRows(new Counts(rows), report(rows), 'everyone', { label, limit: 1, keep: (id) => id === skill })
-    expect(kept.map((m) => m.key)).toEqual([`${skill}:f-plus-h`])
+    const kept = mistakeRows(new Counts(rows), report(rows), 'everyone', { label, limit: 1, keep: (lessonId) => lessonId === FIRST })
+    expect(kept.map((m) => m.key)).toEqual([`${FXH}:f-plus-h`])
     expect(labelled).toEqual(['f-plus-h'])
     labelled.length = 0
     expect(mistakeRows(new Counts(rows), report(rows), 'everyone', { label, limit: 20 })).toHaveLength(20)
     expect(labelled).toHaveLength(20)
+    // the lessons this build doesn't know are kept as null
+    expect(mistakeRows(new Counts(rows), report(rows), 'everyone', { label, limit: 5, keep: (lessonId) => lessonId === null })).toHaveLength(5)
   })
 })
 
-describe('other practice modes', () => {
-  it('skill practice, review and challenge: started, how far, finished and scores', () => {
-    const a = 'mcv4u.first-principles.fxh'
-    const b = 'mcv4u.power-rule.basic-polynomial'
+describe('review', () => {
+  it('sets and browsers started, how far, finished, scores and accounts', () => {
     const rows: StatRow[] = [
-      ['skill.start', a, 0, 9],
-      ['skill.start', b, 0, 3],
-      ['skill.reach', a, 0, 6],
-      ['skill.reach', a, 1, 5],
-      ['skill.reach', a, 2, 4],
-      ['skill.reach', a, 100, 3],
-      ['skill.reach', b, 0, 2],
-      ['skill.reach', b, 1, 1],
-      ['skill.reach', b, 100, 1],
-      ['skill.done', a, 80, 5],
-      ['skill.done', b, 90, 1],
-      ['review.reach', 'mixed', 0, 4],
+      ['review.start', 'mixed', 0, 9],
+      ['review.start', POWER, 0, 3],
+      ['review.reach', 'mixed', 0, 6],
+      ['review.reach', 'mixed', 1, 5],
+      ['review.reach', 'mixed', 2, 4],
+      ['review.reach', 'mixed', 100, 3],
+      ['review.reach', POWER, 0, 2],
+      ['review.reach', POWER, 1, 1],
+      ['review.reach', POWER, 100, 1],
+      ['review.done', 'mixed', 80, 5],
+      ['review.done', POWER, 90, 1],
     ]
-    const r = report(rows, { review: [7, 5], challenge: [2, 0] })
-    const s = areaStats(new Counts(rows), r, 'skill')
-    expect(s).toMatchObject({ label: 'Skill practice', sets: 12, done: 6, started: 8, finished: 4, accounts: null })
-    // every skill together, at least this far
+    const r = report(rows, { review: [7, 5] })
+    const s = reviewStats(new Counts(rows), r)
+    expect(s).toMatchObject({ sets: 12, done: 6, started: 8, finished: 4, accounts: [7, 5] })
+    // every review together, at least this far
     expect(s.reach).toEqual([
       { bucket: 0, value: 8 },
       { bucket: 1, value: 6 },
       { bucket: 2, value: 4 },
       { bucket: 100, value: 4 },
     ])
-    // one skill's 90s band holds 1: that skill's spread is hidden, so the sum of every skill is too
+    // one lesson's 90s band holds 1: its spread is hidden, so the sum of every review is too
     expect(s.scores).toEqual(HIDDEN)
-    const more: StatRow[] = [...rows.filter((r) => r[0] !== 'skill.done'), ['skill.done', a, 80, 5], ['skill.done', b, 90, 6], ['skill.done', b, 80, 5]]
-    expect(areaStats(new Counts(more), r, 'skill').scores).toEqual({ bands: [0, 0, 0, 0, 10, 6, 0], levels: [0, 0, 0, 0, 16] })
-    expect(areaStats(new Counts(rows), r, 'review')).toMatchObject({ started: 4, finished: 0, accounts: [7, 5] })
-    expect(areaStats(new Counts(rows), r, 'challenge')).toMatchObject({ sets: 0, started: 0, accounts: [2, 0] })
+    const more: StatRow[] = [...rows.filter((x) => x[0] !== 'review.done'), ['review.done', 'mixed', 80, 5], ['review.done', POWER, 90, 6], ['review.done', POWER, 80, 5]]
+    expect(reviewStats(new Counts(more), r).scores).toEqual({ bands: [0, 0, 0, 0, 10, 6, 0], levels: [0, 0, 0, 0, 16] })
+  })
+})
+
+describe('page names', () => {
+  it('never name a retired page or mode, and join kinds that share a name', () => {
+    for (const kind of PAGE_KINDS) expect(pageLabel(kind), kind).not.toMatch(RETIRED_WORDS)
+    for (const label of Object.values(MODE_LABELS)) expect(label).not.toMatch(RETIRED_WORDS)
+    const rows: StatRow[] = [
+      ['page', 'practice', 0, 10],
+      ['page', 'skill-practice', 0, 4],
+      ['page', 'challenge', 0, 2],
+      ['page', 'home', 0, 12],
+    ]
+    expect(keyed(new Counts(rows), 'page', pageLabel)).toEqual([
+      { key: 'practice', label: 'Practice', value: 14 },
+      { key: 'home', label: 'Home', value: 12 },
+      { key: 'challenge', label: 'Removed page', value: 2 },
+    ])
   })
 })
 
 describe('spreads the server hid', () => {
   // what the server sends in place of a small spread: one row, bucket -1, n = how many were counted
-  // in it (0 for mastery)
+  // in it
   const U1 = 'mcv4u.u1'
-  const skill = 'mcv4u.first-principles.fxh'
   const rows: StatRow[] = [
     ['practice.reach', POWER, 0, 8],
     ['practice.reach', POWER, 100, 3],
@@ -535,9 +617,8 @@ describe('spreads the server hid', () => {
     ['exam.done', 'mcv4u', -1, 1],
     ['exam.part', U1, -1, 1],
     ['exam.cat', 'mcv4u:TH', -1, 1],
-    ['skill.done', skill, -1, 4],
     ['review.done', 'mixed', 90, 6],
-    ['mastery', skill, -1, 0],
+    ['review.done', POWER, -1, 3],
     ['test.done', 'mcv4u.u9', -1, 2],
   ]
   const c = new Counts(rows)
@@ -566,11 +647,9 @@ describe('spreads the server hid', () => {
     expect(e.parts?.[0].scores).toEqual(HIDDEN)
     expect(e.categories?.TH).toEqual(HIDDEN)
 
-    const skillArea = areaStats(c, r, 'skill')
-    expect(skillArea).toMatchObject({ done: 4, scores: HIDDEN })
-    expect(areaStats(c, r, 'review').scores).toEqual({ bands: [0, 0, 0, 0, 0, 6, 0], levels: [0, 0, 0, 0, 6] })
-
-    expect(skillStats(c, r).find((s) => s.id === skill)?.mastery).toEqual([null, null, null])
+    // one lesson's review hidden: the sum of every review is too, the sets still counted
+    expect(reviewStats(c, r)).toMatchObject({ done: 9, scores: HIDDEN })
+    expect(reviewStats(new Counts(rows.filter((x) => x[1] !== POWER)), r).scores).toEqual({ bands: [0, 0, 0, 0, 0, 6, 0], levels: [0, 0, 0, 0, 6] })
     // a unit known only from a hidden row is still listed
     expect(testUnitIds(c, r, null).at(-1)).toBe('mcv4u.u9')
   })
@@ -594,7 +673,7 @@ describe('visitors, the journey and ranked lists', () => {
     expect(visitorMix(new Counts(rows))).toEqual({ firstVisits: 30, returning: 25, gaps: [20, 0, 0, 5] })
   })
 
-  it('ranks drop-off, low accuracy and unfinished sets, from at least 5', () => {
+  it('ranks lessons by drop-off, low accuracy and unfinished sets, from at least 5', () => {
     const rows: StatRow[] = [
       ['video.reach', POWER, 0, 10],
       ['video.reach', POWER, 90, 2],
@@ -603,8 +682,12 @@ describe('visitors, the journey and ranked lists', () => {
       ['video.reach', 'mcv4u.u1.chain-rule', 0, 4], // too few to rank
       ['practice.reach', POWER, 0, 6],
       ['practice.reach', POWER, 100, 3],
-      ['answer', 'mcv4u.first-principles.fxh', 120, 15],
-      ['answer', 'mcv4u.first-principles.fxh', 121, 5],
+      // the first lesson's questions: two generators added up, 20 first tries
+      ['answer', FXH, 120, 10],
+      ['answer', FXH, 121, 5],
+      ['answer', POLY, 620, 5],
+      // too few to rank (19)
+      ['answer', 'mcv4u.power-rule.basic-polynomial', 121, 19],
     ]
     const r = ranked(new Counts(rows), report(rows), 'everyone')
     expect(r.dropOff.map((x) => [x.id, x.rate, x.base])).toEqual([
@@ -612,7 +695,7 @@ describe('visitors, the journey and ranked lists', () => {
       [FIRST, 0.25, 20],
     ])
     expect(r.abandoned.map((x) => [x.id, x.rate])).toEqual([[POWER, 0.5]])
-    expect(r.lowAccuracy.map((x) => [x.id, x.rate, x.base])).toEqual([['mcv4u.first-principles.fxh', 0.25, 20]])
+    expect(r.lowAccuracy.map((x) => [x.id, x.name, x.rate, x.base])).toEqual([[FIRST, '1. The Derivative from First Principles', 0.25, 20]])
   })
 })
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Publish a COMMITTED version of the site to the review preview, https://preview.stayonthetangent.ca,
 # on the Oracle VM. Never the live site: that is publish-committed.sh. For showing work (for example
-# a redesign) to the owner and the teacher before it goes live; run it again to update the preview.
+# a redesign) to the owner before it goes live; run it again to update the preview.
 #
 #   bash site/scripts/publish-preview.sh             # publish HEAD
 #   bash site/scripts/publish-preview.sh <commit>    # publish another commit or branch

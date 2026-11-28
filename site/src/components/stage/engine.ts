@@ -13,13 +13,23 @@
  *   labels kept off the page's text, off each other and off every open card; the caption is a link,
  *   kept off the other cards).
  *
- * Opening a card: in the browse section only (hoverAllowed), a resting mouse over a card, or a tap,
+ * Opening a card: in the browse section (hoverAllowed), a resting mouse over a card, or a tap,
  * opens it in place: it grows, comes a little forward and turns towards the viewer, its neighbours
  * ease apart, the ring slows, its caption fades in beside it and its teaser plays on it (a video
  * texture, one at a time; not with reduced motion or Save-Data). Hover follows stageMath stepHover.
- * Everywhere else cards open only from a lesson row (focusLesson), and only while one section's
- * setting holds the ring (no transition under way): in the array, which slides the card to the
- * middle, or in place on a ring, which turns it into view.
+ * In the units array beside the text (from 768 px, a mouse, while the units section holds the
+ * ring) a mouse resting on a card opens it the same way, where it is: the array keeps still under
+ * the mouse, the card stays right of the text column (kept inside that part of the screen), and the
+ * units list marks its row (onPoint), which makes it the active lesson. Everywhere else cards open
+ * only from a lesson row (focusLesson), and only while one section's setting holds the ring (no
+ * transition under way): in the array, which slides the card to the middle, or in place on a ring,
+ * which turns it into view.
+ *
+ * The array's open card (from a row or the mouse) carries its play overlay on its face instead of a
+ * caption beside it (cardOverlay.ts, drawn by the shader, so it moves, turns and fades with the
+ * card); a click on it (any button that opens links, ctrl, cmd or shift for a new tab) or a tap on it
+ * on a wide touch screen opens its lesson. On a phone the array is a dimmed band behind the text:
+ * no overlay and no taps there (the rows are the links).
  */
 import {
   BoxGeometry,
@@ -44,12 +54,14 @@ import {
   type Texture,
 } from 'three'
 import { buildAtlas } from './atlas'
+import { CARD_OVERLAY, drawCardOverlay, overlayShown, type OverlayFonts } from './cardOverlay'
 import { stageGroups } from './lessons'
 import { createTextObstacles } from './obstacles'
 import { createPickTest } from './pick'
 import { FRAGMENT_SHADER, SHADE, VERTEX_SHADER } from './shaders'
 import {
   arrayFrame,
+  arrayKeepZone,
   blendConfigs,
   BROWSE_FACE,
   BROWSE_MIN,
@@ -134,6 +146,8 @@ export interface StageEngineOptions {
   dom: { caption(): HTMLElement | null; labels(): readonly (HTMLElement | null)[] }
   /** the caption's lesson, and whether it shows (null: none) */
   onCaption(state: CaptionState | null): void
+  /** the lesson whose card the mouse has opened in the units array, or null (the units list marks its row) */
+  onPoint?(lessonId: string | null): void
   /** a click on an open card (or a second tap on it): go to its lesson, in a new tab when asked (ctrl, cmd or shift) */
   onOpen(lesson: StageLesson, newTab: boolean): void
   /** WebGL failed: show the static collage instead */
@@ -182,6 +196,15 @@ const LABEL_OPEN_FADE = 4
 /** the teaser starts once its card has been open this long, and fades in over this */
 const VIDEO_DWELL_MS = 300
 const VIDEO_FADE_SEC = 0.35
+/**
+ * play overlays at once (one texture each): the open card's, and the ones closing as the active
+ * lesson moves on, so each fades with its own card and none swaps text while it shows
+ */
+const OVER_SLOTS = 3
+/** an overlay is drawn again when its card's width on screen changes by more than this share */
+const OVER_REDRAW = 1 / 6
+/** an open card in the array this open (or more) takes the pointer over its neighbours' places, and a click or tap on it opens its lesson */
+const ARRAY_OPEN_AT = 0.5
 
 interface NetworkInformationLike {
   saveData?: boolean
@@ -306,6 +329,12 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     uBevel: { value: RING.cardH * 0.22 },
     uVideoSlot: { value: -10 },
     uVideoMix: { value: 0 },
+    uOver0: { value: texture as Texture },
+    uOver1: { value: texture as Texture },
+    uOver2: { value: texture as Texture },
+    uOverCard: { value: new Vector3(-10, -10, -10) },
+    uOverMix: { value: new Vector3(0, 0, 0) },
+    uOverShare: { value: CARD_OVERLAY.share },
   }
   const material = new ShaderMaterial({ uniforms, vertexShader: VERTEX_SHADER, fragmentShader: FRAGMENT_SHADER, transparent: true })
   const mesh = new InstancedMesh(geometry, material, Math.max(1, N))
@@ -348,6 +377,9 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   const keep = { vp: { width: 1, height: 1 } as Viewport, zone: keepZone }
   /** whether cards opened in the browse section are kept inside it: while one is open there, and until every card has closed */
   let keeping = false
+  /** where an open card in the units array must stay: right of the text column, below the header (keepInside) */
+  const arrayZone: Rect = { left: 0, top: 0, width: 0, height: 0 }
+  const keepArray = { vp: { width: 1, height: 1 } as Viewport, zone: arrayZone }
 
   // ---- the setting, sprung ----
   const F = CONFIG_FIELDS.length
@@ -378,6 +410,10 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   const motion: RingMotion = { ringPhase: STILL.ringPhase, twistPhase: STILL.twistPhase, yaw: 0, pitchOffset: 0 }
   let speedMul = 1
   let browseEl: HTMLElement | null = null
+  /** the units section (its setting the array), where a mouse over a card opens it */
+  let arrayEl: HTMLElement | null = null
+  /** whether the mouse may open a card in the array now: the units section holds the ring, its cards in place, a wide screen */
+  let arrayNow = false
   /**
    * the browse section's share of the blend where the page is scrolled now (not sprung): cards open
    * by the scroll position, so a tap works as soon as the section holds the ring, and nothing opens
@@ -414,6 +450,12 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   let presented = -1
   let presentedMode: Mode = 'hover'
   let presentedScrollY = 0
+  /** the open card was opened in the units array (not the browse section) */
+  let presentedInArray = false
+  /** the lesson last told to the units list as opened in the array (onPoint) */
+  let pointedCard = -1
+  /** the array keeps its slide where it is after a card opened in it closes, until a lesson row asks for another card */
+  let holdShift = false
   /** the card a lesson row asks for: the array centres on it, and it opens if `externalOpen` */
   let external = -1
   let externalOpen = true
@@ -479,6 +521,17 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   let videoMix = 0
   let videoWantSince = 0
   let videoWant = -1
+
+  // ---- the play overlay on the array's open card ----
+  /** the card each overlay texture is drawn for (-1: none), and the card's width on screen it was drawn at (px) */
+  const overCard = new Int32Array(OVER_SLOTS).fill(-1)
+  const overPx = new Float64Array(OVER_SLOTS)
+  const overTex: (CanvasTexture | null)[] = Array.from({ length: OVER_SLOTS }, () => null)
+  const overUniform = [uniforms.uOver0, uniforms.uOver1, uniforms.uOver2]
+  /** this frame's card and share shown for each overlay (the shader's uOverCard, uOverMix) */
+  const overAt = new Float64Array(OVER_SLOTS)
+  const overShow = new Float64Array(OVER_SLOTS)
+  let overFonts: OverlayFonts | null = null
 
   function running(): boolean {
     return !disposed && !contextLost && !document.hidden && hasTarget && (visible || performance.now() - hiddenAt < SLEEP_AFTER_HIDE_MS)
@@ -574,9 +627,21 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     presented = card
     presentedMode = mode
     presentedScrollY = window.scrollY
+    presentedInArray = arrayNow && mode === 'hover'
     hover.leaveSince = 0
     hover.candidate = -1
+    syncPointed()
     wake()
+  }
+
+  /** Tells the units list which card the mouse has opened in the array (none once it goes back). */
+  function syncPointed() {
+    const card = presented >= 0 && presentedInArray ? presented : -1
+    if (card === pointedCard) return
+    // the array stays where it is while the mouse is over it, and until a row asks for another card
+    if (pointedCard >= 0 && card < 0) holdShift = true
+    pointedCard = card
+    opts.onPoint?.(card >= 0 ? lessons[card].id : null)
   }
 
   /** Lets the hovered or tapped card go back; `holdIt`: Escape or a scroll, so it does not open again straight under a resting pointer (stageMath pickPastHeld). */
@@ -592,11 +657,15 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     presented = -1
     hold.pointer = false
     hold.focus = false
+    syncPointed()
     wake()
   }
 
   function focusLesson(lessonId: string | null, openIt = true) {
-    external = lessonId === null ? -1 : lessons.findIndex((l) => l.id === lessonId)
+    const card = lessonId === null ? -1 : lessons.findIndex((l) => l.id === lessonId)
+    // a row asking for another card than the one the mouse had open in the array: the array slides to it
+    if (card !== external && card !== pointedCard) holdShift = false
+    external = card
     externalOpen = openIt
     wake()
   }
@@ -641,10 +710,44 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     return -1
   }
 
-  /** May this card open here: in the browse section, and showing there where it rests (it is kept inside it as it grows). */
-  function mayOpen(card: number): boolean {
+  /** The topmost card at least ARRAY_OPEN_AT open whose drawn place is under (x, y), -1 for none. */
+  function openCardAt(x: number, y: number): number {
+    if (!atlasReady || !mesh.visible || uniforms.uReveal.value < 0.5) return -1
+    // (open cards are drawn last, the most open on top)
+    for (let k = N - 1; k >= 0; k--) {
+      const i = order[k]
+      if (!(open[i] >= ARRAY_OPEN_AT)) break
+      if (quadOk[i] && quadContains(quads, x, y, i * 8)) return i
+    }
+    return -1
+  }
+
+  /**
+   * The units array's open card under (x, y), when a click or tap there opens its lesson: a wide
+   * screen, the units section holding the ring with its cards in place, the card well open (its play
+   * overlay showing) and the ring showing through the page there; -1 for none.
+   */
+  function arrayCardAt(el: EventTarget | null, x: number, y: number): number {
+    if (frameA.narrow || !arrayEl?.isConnected || settled < SETTLED_MIN || shape.layout < 0.98 || target[LAYOUT_K] < 1 - 1e-6) return -1
+    if (!(el instanceof Node) || !arrayEl.contains(el) || !pick.allows(el)) return -1
+    return openCardAt(x, y)
+  }
+
+  /**
+   * May this card open here: in the browse section, or (a mouse, not a tap) in the units array,
+   * showing in that part of the screen where it rests (it is kept inside it as it grows).
+   */
+  function mayOpen(card: number, touch = false): boolean {
     if (card < 0 || !restOk[card]) return false
-    return hoverAllowed(browseNow, zone, quadBounds(restQuads, scratchBox, card * 8))
+    const rest = quadBounds(restQuads, scratchBox, card * 8)
+    if (hoverAllowed(browseNow, zone, rest)) return true
+    return !touch && arrayNow && hoverAllowed(1, arrayZone, rest)
+  }
+
+  /** The section where the pointer may open a card now: the browse section, the units section (its array), or none. */
+  function hoverSection(): HTMLElement | null {
+    if (browseNow >= BROWSE_MIN && zone !== null) return browseEl
+    return arrayNow ? arrayEl : null
   }
 
   function insideOpen(card: number, x: number, y: number): boolean {
@@ -669,14 +772,14 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   /** Hover in the browse section (stageMath stepHover). True while it waits for something. */
   function updatePointer(now: number): boolean {
     if (!visible || !atlasReady) return false
-    const allowed = browseNow >= BROWSE_MIN && zone !== null
+    const section = hoverSection()
+    const allowed = section !== null
     if (pointer.stale && pointer.inside && pointer.type === 'mouse') {
       pointer.stale = false
-      const el = document.elementFromPoint(pointer.x, pointer.y)
-      pointer.eligible = pick.allows(el) && !!browseEl && !!el && browseEl.contains(el)
+      pointer.eligible = eligibleTarget(document.elementFromPoint(pointer.x, pointer.y))
     }
-    if (presented >= 0 && !allowed) {
-      // scrolled out of the browse section: the card goes back, and stays back under a resting pointer
+    if (presented >= 0 && (!allowed || presentedInArray !== (section === arrayEl && section !== browseEl))) {
+      // scrolled out of the section it opened in: the card goes back, and stays back under a resting pointer
       release(true)
       return false
     }
@@ -689,8 +792,14 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     hoverIn.intent = now - pointer.movedAt <= INTENT_MS
     hoverIn.x = pointer.x
     hoverIn.y = pointer.y
-    // a resting mouse opens the card whose place it rests on, also where the open card has grown over it
+    // a resting mouse opens the card whose place it rests on, also where the open card has grown over
+    // it; but in the units array the open card as drawn comes first (its play button may lie over a
+    // neighbour's place), so the mouse on it makes it the one hovered
     hoverIn.under = hoverIn.active ? restingAt(pointer.x, pointer.y) : -1
+    if (hoverIn.active && section === arrayEl && section !== browseEl) {
+      const drawn = openCardAt(pointer.x, pointer.y)
+      if (drawn >= 0) hoverIn.under = drawn
+    }
     hoverIn.overOpen = mouse && keepsOpen(before, hoverIn.under, before >= 0 && insideOpen(before, pointer.x, pointer.y))
     hoverIn.holding = hold.pointer || hold.focus
     const waiting = stepHover(hover, hoverIn)
@@ -701,6 +810,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
         presented = -1
         hold.pointer = false
         hold.focus = false
+        syncPointed()
       }
     }
     return waiting
@@ -716,8 +826,8 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   /** A pointer cursor exactly where a click opens a lesson (in the browse section only). */
   function updateCursor() {
     const mouse = pointer.inside && pointer.type === 'mouse' && pointer.eligible
-    const on = mouse && browseEl !== null && zone !== null && browseNow >= BROWSE_MIN && cardToOpen(pointer.x, pointer.y) >= 0
-    const el = on ? browseEl : null
+    const section = hoverSection()
+    const el = mouse && section !== null && cardToOpen(pointer.x, pointer.y) >= 0 ? section : null
     if (el === cursorEl) return
     if (cursorEl) cursorEl.style.cursor = ''
     if (el) el.style.cursor = 'pointer'
@@ -729,7 +839,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   const v3 = new Vector3()
   const q4 = new Quaternion()
   const s3 = new Vector3()
-  const poseInput = { shape, motion, frame: frameA, open, emph, shift: 0, rest: null as RingShape | null, faced: null as RingShape | null, keep: null as typeof keep | null }
+  const poseInput = { shape, motion, frame: frameA, open, emph, shift: 0, rest: null as RingShape | null, faced: null as RingShape | null, keep: null as typeof keep | null, keepArray: null as typeof keepArray | null }
   /** the nearest and furthest resting card this frame (distance from the camera), for the browse ring's depth shading */
   let restNear = 0
   let restFar = 1
@@ -753,6 +863,8 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
       keeping = anyOpen
     }
     poseInput.keep = keeping ? keep : null
+    // and one open in the units array stays right of the text column, below the header (wide screens)
+    poseInput.keepArray = frameA.narrow ? null : keepArray
     poser.compute(poseInput, reduced ? Infinity : dt)
     let dMin = Infinity
     let dMax = -Infinity
@@ -1013,7 +1125,8 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   }
 
   function updateCaption(now: number) {
-    const want = presented
+    // (the array's open card carries its play overlay instead)
+    const want = presentedInArray ? -1 : presented
     if (want !== capCard) {
       if (capShown) {
         capShown = false
@@ -1138,6 +1251,118 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     return busy
   }
 
+  // ---- the play overlay on the array's open card ----
+  /** The page's fonts for the overlay; once they have loaded (they may still be on their way), every overlay is drawn again. */
+  function overlayFonts(): OverlayFonts {
+    if (overFonts) return overFonts
+    const style = getComputedStyle(document.documentElement)
+    const sans = style.getPropertyValue('--font-sans').trim() || 'system-ui, sans-serif'
+    const display = style.getPropertyValue('--font-display').trim() || sans
+    const fonts: OverlayFonts = { sans, display }
+    overFonts = fonts
+    const set = document.fonts
+    if (set && !(set.check(`500 32px ${display}`) && set.check(`400 16px ${sans}`))) {
+      Promise.all([set.load(`500 32px ${display}`), set.load(`400 16px ${sans}`)]).then(
+        () => {
+          if (disposed) return
+          overPx.fill(0)
+          wake()
+        },
+        () => {},
+      )
+    }
+    return fonts
+  }
+
+  /** The card's width on screen fully open (px; its quad's top and bottom edges, averaged), 0 when not on screen. */
+  function openWidth(card: number): number {
+    const q = fullOk[card] ? fullQuads : quadOk[card] ? quads : null
+    if (!q) return 0
+    const o = card * 8
+    return (Math.hypot(q[o + 2] - q[o], q[o + 3] - q[o + 1]) + Math.hypot(q[o + 4] - q[o + 6], q[o + 5] - q[o + 7])) / 2
+  }
+
+  /** Draws `card`'s overlay into `slot` for a card `px` wide on screen, at the screen's resolution. */
+  function drawOverlay(slot: number, card: number, px: number) {
+    const w = Math.min(1536, Math.max(512, Math.ceil((px * pixelRatio()) / 64) * 64))
+    const h = Math.round(((w * RING.cardH) / RING.cardW) * CARD_OVERLAY.share)
+    let tex = overTex[slot]
+    if (tex) {
+      const old = tex.image as HTMLCanvasElement
+      if (old.width !== w || old.height !== h) {
+        // a new size: a new texture (an uploaded texture keeps its size)
+        tex.dispose()
+        tex = null
+      }
+    }
+    const canvas = tex ? (tex.image as HTMLCanvasElement) : document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    drawCardOverlay(ctx, lessons[card], px, overlayFonts())
+    if (!tex) {
+      tex = new CanvasTexture(canvas)
+      tex.flipY = false
+      tex.generateMipmaps = true
+      tex.minFilter = LinearMipmapLinearFilter
+      tex.magFilter = LinearFilter
+      tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
+      overTex[slot] = tex
+      overUniform[slot].value = tex
+    }
+    tex.needsUpdate = true
+    overCard[slot] = card
+    overPx[slot] = px
+  }
+
+  /**
+   * The play overlays: one for each card open in the units array beside the text (`shown`: how far
+   * the array has formed there, 0 on a phone's band, on a ring and in the browse section), drawn
+   * once for its card and again only if its size on screen changes a lot; each shows as its card
+   * opens and fades as it closes, with its own card. A card that opens while three are still
+   * closing takes the least open one's.
+   */
+  function updateOverlays(shown: number) {
+    const allowed = shown > 0.001 && !frameA.narrow && atlasReady
+    for (let s = 0; s < OVER_SLOTS; s++) {
+      const c = overCard[s]
+      if (c >= 0 && !(allowed && open[c] > 0.001)) overCard[s] = -1
+    }
+    if (allowed) {
+      for (let i = 0; i < N; i++) {
+        if (!(open[i] > 0.001)) continue
+        const px = openWidth(i)
+        if (px < 1) continue
+        let slot = -1
+        for (let s = 0; s < OVER_SLOTS; s++) if (overCard[s] === i) slot = s
+        if (slot >= 0) {
+          if (Math.abs(px - overPx[slot]) > overPx[slot] * OVER_REDRAW) drawOverlay(slot, i, px)
+          continue
+        }
+        // a free slot, else the least open card's, if it is less open than this one
+        for (let s = 0; s < OVER_SLOTS && slot < 0; s++) if (overCard[s] < 0) slot = s
+        if (slot < 0) {
+          let least = open[i]
+          for (let s = 0; s < OVER_SLOTS; s++) {
+            if (open[overCard[s]] < least) {
+              least = open[overCard[s]]
+              slot = s
+            }
+          }
+        }
+        if (slot >= 0) drawOverlay(slot, i, px)
+      }
+    }
+    for (let s = 0; s < OVER_SLOTS; s++) {
+      const c = overCard[s]
+      overShow[s] = c >= 0 ? overlayShown(open[c]) * shown : 0
+      overAt[s] = c >= 0 ? c : -10
+    }
+    uniforms.uOverCard.value.set(overAt[0], overAt[1], overAt[2])
+    uniforms.uOverMix.value.set(overShow[0], overShow[1], overShow[2])
+  }
+
   function frame(now: number) {
     raf = 0
     if (!running()) return
@@ -1204,6 +1429,12 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     browseNow = Math.min(1, Math.max(0, target[BROWSE_K]))
     zone = browseNow > 0.01 && browseEl?.isConnected ? browseZone(rectOf(browseEl, browseBox), vp, margins, zoneBox) : null
     if (presented >= 0 && presentedMode === 'touch' && (browseNow < BROWSE_MIN || !zone)) release(false)
+    // the units array: a mouse opens a card there while the units section holds the ring by itself
+    // (by the scroll position) and its cards are in place, on a wide screen; the open card stays
+    // right of the text column and below the header
+    arrayNow = !coarse && !frameA.narrow && !!arrayEl?.isConnected && target[LAYOUT_K] >= 1 - 1e-6 && settled >= SETTLED_MIN && shape.layout >= 0.98
+    arrayKeepZone(vp, margins, KEEP_IN_PAD, arrayZone)
+    keepArray.vp = vp
 
     if (updatePointer(now)) busy = true
 
@@ -1222,7 +1453,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     // blend holds the array: while the cards morph between it and a ring its place stays put, so a
     // slide does not throw their turn about (the list's reading line runs off its last row just as
     // the browse section blends in)
-    if (target[LAYOUT_K] >= 1 - 1e-6 || !shiftSet) {
+    if ((target[LAYOUT_K] >= 1 - 1e-6 && !(presented >= 0 && presentedInArray) && !holdShift) || !shiftSet) {
       const unitMid =
         dominantUnit && dominantUnit.length > 0 ? (slots.pos[dominantUnit[0]] + slots.pos[dominantUnit[dominantUnit.length - 1]]) / 2 : (slots.groups[0]?.mid ?? 0) - 1
       scT[1] = external >= 0 ? slots.pos[external] : unitMid
@@ -1282,6 +1513,8 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     // section, and the desktop array once it has fully formed beside the text
     const arrayLit = frameA.narrow ? 0 : smoothstep((shape.layout - 0.9) / 0.1)
     writeInstances(Math.max(shape.browse, arrayLit))
+    // and there it carries its play overlay
+    updateOverlays(arrayLit * (1 - shape.browse))
     if (placeLabels(dt, now)) busy = true
     updateCursor()
     if (updateVideo(now, dt)) busy = true
@@ -1317,7 +1550,8 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
 
   // ---- events ----
   function eligibleTarget(target: EventTarget | null): boolean {
-    return pick.allows(target) && !!browseEl && target instanceof Node && browseEl.contains(target)
+    const section = hoverSection() ?? browseEl
+    return pick.allows(target) && !!section && target instanceof Node && section.contains(target)
   }
   function onPointerMove(e: PointerEvent) {
     // a move the browser makes up after a scroll, at the same place, is not the mouse moving
@@ -1349,16 +1583,21 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     // the card is picked where the finger lands, from the cards as drawn then (the ring may still be
     // moving into place when the finger lifts: a tap never opens a card it did not land on)
     const card = visible && atlasReady && eligibleTarget(e.target) ? cardNear(e.clientX, e.clientY) : -1
-    tap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), card, ok: mayOpen(card) }
+    tap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), card, ok: mayOpen(card, true) }
   }
-  /** A mouse click on a card in the browse section opens its lesson (the caption's link does too). */
+  /**
+   * A mouse click on a card in the browse section opens its lesson (the caption's link does too), and
+   * so does one on the units array's open card or its play overlay; a middle click opens it in a new
+   * tab, as on a link.
+   */
   function onClick(e: MouseEvent) {
-    if (downType !== 'mouse' || e.button !== 0 || e.defaultPrevented) return
-    if (!visible || !atlasReady || !eligibleTarget(e.target)) return
-    const card = cardToOpen(e.clientX, e.clientY)
+    if (downType !== 'mouse' || e.defaultPrevented || (e.button !== 0 && e.button !== 1)) return
+    if (!visible || !atlasReady) return
+    const inArray = arrayCardAt(e.target, e.clientX, e.clientY)
+    const card = inArray >= 0 ? inArray : eligibleTarget(e.target) ? cardToOpen(e.clientX, e.clientY) : -1
     if (card < 0) return
     e.preventDefault()
-    opts.onOpen(lessons[card], e.ctrlKey || e.metaKey || e.shiftKey)
+    opts.onOpen(lessons[card], e.button === 1 || e.ctrlKey || e.metaKey || e.shiftKey)
   }
   function onPointerUp(e: PointerEvent) {
     if (e.pointerType === 'mouse') return
@@ -1370,6 +1609,13 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     // a tap on the caption is its link's
     if (tgt instanceof Element && tgt.closest('[data-stage-overlay]')) return
     pointer.type = e.pointerType
+    // a tap on the units array's open card (a wide touch screen: on a phone the array is a band
+    // behind the text, and the rows are the links) opens its lesson, like a click on its overlay
+    const inArray = visible && atlasReady ? arrayCardAt(tgt, e.clientX, e.clientY) : -1
+    if (inArray >= 0 && inArray === arrayCardAt(tgt, t.x, t.y)) {
+      opts.onOpen(lessons[inArray], false)
+      return
+    }
     // the card the finger landed on, or the nearest within a finger's width, as drawn then
     const card = visible && atlasReady && eligibleTarget(tgt) ? t.card : -1
     // a second tap on the open card goes to its lesson, like its caption's link
@@ -1380,7 +1626,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     // (allowed where the finger landed, or where it lifted: the ring may have carried it a little
     // way since; grown, it is kept inside the section, and it goes back at once if the page has
     // scrolled on to text)
-    if (card >= 0 && card !== presented && (t.ok || mayOpen(card))) {
+    if (card >= 0 && card !== presented && (t.ok || mayOpen(card, true))) {
       present(card, 'touch')
       return
     }
@@ -1444,6 +1690,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   window.addEventListener('pointerup', onPointerUp, passive)
   window.addEventListener('pointercancel', onPointerCancel, passive)
   window.addEventListener('click', onClick)
+  window.addEventListener('auxclick', onClick)
   window.addEventListener('scroll', onScroll, passive)
   window.addEventListener('resize', onResize, passive)
   window.addEventListener('keydown', onKeyDown)
@@ -1486,7 +1733,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
       lit,
       fullQuads,
       fullOk,
-      state: () => ({ presented, external, externalOpen, rowCard: settled >= SETTLED_MIN && externalOpen ? external : -1, settled, capCard, capShown, videoCard, videoReady, videoMix, zone, reduced, held: hover.held, bright: uniforms.uBright.value, tap: tap?.card ?? null }),
+      state: () => ({ presented, external, externalOpen, rowCard: settled >= SETTLED_MIN && externalOpen ? external : -1, settled, capCard, capShown, videoCard, videoReady, videoMix, zone, reduced, held: hover.held, bright: uniforms.uBright.value, tap: tap?.card ?? null, inArray: presentedInArray, arrayNow, holdShift, over: [...overCard], overShow: [...overShow], overPx: [...overPx] }),
     }
   }
 
@@ -1505,6 +1752,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
       const first = !hasTarget
       const asleep = !visible && !first && performance.now() - hiddenAt > SLEEP_AFTER_HIDE_MS
       browseEl = frameIn.browse
+      arrayEl = frameIn.array
       lastFrame = frameIn
       applyTargets(frameIn)
       hasTarget = true
@@ -1557,6 +1805,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
       window.removeEventListener('pointerup', onPointerUp)
       window.removeEventListener('pointercancel', onPointerCancel)
       window.removeEventListener('click', onClick)
+      window.removeEventListener('auxclick', onClick)
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onResize)
       window.removeEventListener('keydown', onKeyDown)
@@ -1571,12 +1820,14 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
       if (cursorEl) cursorEl.style.cursor = ''
       cursorEl = null
       presented = -1
+      if (pointedCard >= 0) opts.onPoint?.(null)
       if (video) {
         video.pause()
         video.removeAttribute('src')
         video.load()
       }
       videoTexture?.dispose()
+      for (const tex of overTex) tex?.dispose()
       geometry.dispose()
       material.dispose()
       texture.dispose()

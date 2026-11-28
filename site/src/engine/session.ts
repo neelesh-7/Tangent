@@ -1,8 +1,8 @@
 /**
  * Session builders: practice sets, sectioned (Ontario-style) test layouts and
  * the personalised review set (see "Sessions" in docs/ARCHITECTURE.md). Unit
- * tests, the course exam, skill practice and mastery challenges live in
- * ./assessments.ts and reuse the helpers exported here. All refs get fresh
+ * tests and the course exam live in ./assessments.ts and reuse the helpers
+ * exported here. All refs get fresh
  * seeds; pass `{ rng }` to make a build deterministic (tests, previews).
  */
 import { getLesson, getSkill } from '../content/index'

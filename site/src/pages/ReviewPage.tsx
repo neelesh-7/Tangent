@@ -9,6 +9,7 @@ import { Container } from '../components/layout/Container'
 import { paths } from '../components/course/courseHelpers'
 import { BackLink, IntroActions, IntroBlock, StateScreen } from '../components/assessment/introParts'
 import { MathText } from '../components/math/MathText'
+import { numberedLessonTitle } from '../components/progress/names'
 import { PracticeRunner } from '../components/problem/PracticeRunner'
 import { generateEntries } from '../components/problem/problemSet'
 import { warmUp } from '../components/problem/warmUp'
@@ -17,9 +18,10 @@ import { PageHeader } from '../components/ui/PageHeader'
 import { RotateIcon, SparkleIcon, TargetIcon } from '../components/ui/Icon'
 
 /**
- * /review (optional ?lessonId=) — a personalized set built from the learner's own mistakes, plus skills due for spaced review.
- * ?focus=due (the "Review due" card and chip) builds a spaced review of the due skills only.
- * Like practice: on the site's grid, no scroll effects.
+ * /review (optional ?lessonId=): a personalized set built from the learner's own mistakes, plus
+ * questions due for spaced review (like ones answered right a while ago). ?focus=due (the "Review
+ * due" row and chip) builds the spaced review only. The page speaks of questions and lessons only
+ * (owner, Nov 28: no skills anywhere). Like practice: on the site's grid, no scroll effects.
  */
 export default function ReviewPage() {
   const [params] = useSearchParams()
@@ -59,7 +61,7 @@ export function ReviewScreen({ lessonId, loc, focus }: { lessonId: string | unde
   useEffect(() => warmUp(), [])
 
   const groups = useMemo(() => describeSet(run.refs), [run.refs])
-  // "New review set" after a due-only review: due skills were just reviewed, so go back to the full set
+  // "New review set" after a due-only review: the due questions were just answered, so go back to the full set
   const restart = () => setRun((prev) => buildRun(lessonId, prev.id + 1))
 
   if (run.refs.length === 0) {
@@ -84,7 +86,9 @@ export function ReviewScreen({ lessonId, loc, focus }: { lessonId: string | unde
       >
         {cleared
           ? 'You fixed every mistake on your list and nothing is due for review. Keep it that way with a practice set or a unit test.'
-          : 'Your review set is built from your own mistakes, so every learner gets a different one. Do some practice or a unit test, and the questions you miss will show up here with fresh numbers. Skills you’ve learned come back here too when they’re due for a quick review.'}
+          : loc
+            ? 'Do this lesson’s practice first.'
+            : 'Do some practice or a unit test first.'}
       </StateScreen>
     )
   }
@@ -118,16 +122,16 @@ export function ReviewScreen({ lessonId, loc, focus }: { lessonId: string | unde
         title={title}
         description={
           <p>
-            This set of {n} question{n === 1 ? '' : 's'} was built from <em>your</em> answers: the same skills with new numbers.
+            This set of {n} question{n === 1 ? '' : 's'} was built from <em>your</em> answers: the same kinds of questions with new numbers.
             {mistake.count ? ' The first ones aim at the exact mistakes you made: get one right and that mistake comes off your list.' : ''}
-            {due.count ? ` ${mistake.count || weak.count ? 'Then' : 'It’s'} a quick check on skills you got right a while ago, so they stick.` : ''}
+            {due.count ? ` ${mistake.count || weak.count ? 'Then' : 'It’s'} a quick check on questions you got right a while ago, so they stick.` : ''}
           </p>
         }
         reveal={false}
       />
 
       {mistake.count || weak.count ? (
-        <ReasonGroup reason="mistake" title={mistake.count ? 'From your mistakes' : 'Skills that need another look'} count={mistake.count + weak.count}>
+        <ReasonGroup reason="mistake" title={mistake.count ? 'From your mistakes' : 'Questions to try again'} count={mistake.count + weak.count}>
           {mistake.targets.length ? (
             <ul role="list" className="mt-5 border-t border-line">
               {mistake.targets.map((t) => (
@@ -135,12 +139,12 @@ export function ReviewScreen({ lessonId, loc, focus }: { lessonId: string | unde
                   <span className="block max-w-[62ch] font-medium">
                     <MathText source={t.label} />
                   </span>
-                  {t.skillTitle ? <span className="block text-muted">{t.skillTitle}</span> : null}
+                  {t.lesson ? <span className="block text-muted">{t.lesson}</span> : null}
                 </li>
               ))}
             </ul>
           ) : null}
-          <SkillChips skills={[...mistake.skills, ...weak.skills]} />
+          <LessonChips lessons={[...mistake.lessons, ...weak.lessons]} />
         </ReasonGroup>
       ) : null}
 
@@ -151,7 +155,7 @@ export function ReviewScreen({ lessonId, loc, focus }: { lessonId: string | unde
           count={due.count}
           lead="You got these right before. Answering them again now, spaced out over days, is what makes them stick."
         >
-          <SkillChips skills={due.skills} />
+          <LessonChips lessons={due.lessons} />
         </ReasonGroup>
       ) : null}
 
@@ -187,12 +191,12 @@ function ReasonGroup({ reason, title, count, lead, children }: { reason: ReviewR
   )
 }
 
-/** The skills in a group, as outline chips (labels, not links). */
-function SkillChips({ skills }: { skills: string[] }) {
-  const unique = [...new Set(skills)]
+/** The lessons a group's questions come from, as outline chips (labels, not links). */
+function LessonChips({ lessons }: { lessons: string[] }) {
+  const unique = [...new Set(lessons)]
   if (unique.length === 0) return null
   return (
-    <ul role="list" className="mt-5 flex flex-wrap gap-2">
+    <ul role="list" aria-label="From these lessons" className="mt-5 flex flex-wrap gap-2">
       {unique.map((s) => (
         <li key={s} className="rounded-full border border-field px-3.5 py-1.5 text-body text-ink">
           {s}
@@ -204,17 +208,18 @@ function SkillChips({ skills }: { skills: string[] }) {
 
 interface ReasonSummary {
   count: number
-  /** targeted misconceptions (labels from the generated problems) */
-  targets: { key: string; label: string; skillTitle?: string }[]
-  skills: string[]
+  /** targeted misconceptions (labels from the generated problems), with the lesson each question is from */
+  targets: { key: string; label: string; lesson?: string }[]
+  /** "1.3 The Power Rule": the lessons the questions come from */
+  lessons: string[]
 }
 
-/** Per reason: how many questions, the misconceptions targeted and the skills involved. */
+/** Per reason: how many questions, the misconceptions targeted and the lessons involved. */
 function describeSet(refs: ReviewRef[]): Record<ReviewReason, ReasonSummary> {
   const out: Record<ReviewReason, ReasonSummary> = {
-    mistake: { count: 0, targets: [], skills: [] },
-    due: { count: 0, targets: [], skills: [] },
-    weak: { count: 0, targets: [], skills: [] },
+    mistake: { count: 0, targets: [], lessons: [] },
+    due: { count: 0, targets: [], lessons: [] },
+    weak: { count: 0, targets: [], lessons: [] },
   }
   const { entries } = generateEntries(refs)
   const seen = new Set<string>()
@@ -222,15 +227,16 @@ function describeSet(refs: ReviewRef[]): Record<ReviewReason, ReasonSummary> {
     const reason: ReviewReason = (ref as Partial<ReviewRef>).reason ?? 'mistake'
     const group = out[reason]
     group.count += 1
-    const title = getSkill(ref.skillId)?.title
-    if (title && !group.skills.includes(title)) group.skills.push(title)
+    const lessonId = getSkill(ref.skillId)?.lessonId
+    const lesson = lessonId && getLesson(lessonId) ? numberedLessonTitle(lessonId) : undefined
+    if (lesson && !group.lessons.includes(lesson)) group.lessons.push(lesson)
     const id = ref.targetMisconception
     if (!id) continue
     const key = `${ref.skillId}:${id}`
     if (seen.has(key)) continue
     seen.add(key)
     const m = problem.parts.flatMap((p) => p.misconceptions).find((x) => x.id === id)
-    if (m) group.targets.push({ key, label: m.label, skillTitle: title })
+    if (m) group.targets.push({ key, label: m.label, lesson })
   }
   return out
 }

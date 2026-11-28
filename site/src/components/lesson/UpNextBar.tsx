@@ -14,7 +14,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode,
 import type { NextStep } from '../../lib/nextStep'
 import { Button } from '../ui/Button'
 import { cx } from '../ui/cx'
-import { ArrowRightIcon, BookIcon, BoltIcon, GraduationIcon, PencilIcon, PlayIcon, StopwatchIcon } from '../ui/Icon'
+import { ArrowRightIcon, BookIcon, GraduationIcon, PencilIcon, PlayIcon, StopwatchIcon } from '../ui/Icon'
 import { useMediaQuery } from '../ui/useMediaQuery'
 
 export interface UpNextBarProps {
@@ -26,12 +26,12 @@ export interface UpNextBarProps {
   className?: string
 }
 
+/** Up next is only ever a video, practice, a lesson, a unit test or the exam. */
 const ICONS: Record<NextStep['kind'], ReactNode> = {
   video: <PlayIcon size={18} />,
   practice: <PencilIcon size={20} />,
   'unit-test': <StopwatchIcon size={20} />,
   exam: <GraduationIcon size={20} />,
-  challenge: <BoltIcon size={20} />,
   lesson: <BookIcon size={20} />,
 }
 

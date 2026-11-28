@@ -11,6 +11,7 @@
  * The text shadows are not counted: WCAG does not.
  */
 import { describe, expect, it } from 'vitest'
+import { CARD_OVERLAY } from './cardOverlay'
 import { STAGE_PRESETS } from './presets'
 import { FRAGMENT_SHADER, SHADE, shadeGrey } from './shaders'
 import { RING_BRIGHT, ringBright } from './stageMath'
@@ -86,6 +87,22 @@ describe('the text the ring shows', () => {
     }
     for (const part of ['tg-stage-caption-meta', 'tg-stage-caption-title', 'tg-stage-caption-cta']) expect(overlaySource, part).toContain(part)
     expect(overlaySource).toContain('Watch lesson')
+  })
+
+  it('the play overlay on the array’s open card: white on its dark backing, 4.5:1 over a pure white frame with the grain at its most', () => {
+    expect(CARD_OVERLAY.text).toBe('#ffffff')
+    // the text sits where the backing is at least `from` black (cardOverlay.test.ts); a white frame
+    // under it is a grey of 1 - from, and the film grain adds up to SHADE.grain
+    expect(onGrey(1 - CARD_OVERLAY.from + SHADE.grain)).toBeGreaterThanOrEqual(4.5)
+    expect(CARD_OVERLAY.to).toBeGreaterThanOrEqual(CARD_OVERLAY.from)
+    // laid over the card after its dim and lighting, so the card's own brightness never shows through the backing
+    const overlayAt = FRAGMENT_SHADER.indexOf('o0.rgb * o0.a * w0')
+    expect(overlayAt).toBeGreaterThan(FRAGMENT_SHADER.indexOf('col *= level'))
+    expect(overlayAt).toBeGreaterThan(FRAGMENT_SHADER.indexOf('glass sides'))
+    // the play button: its dark mark on a white disc (a white disc against white text's own contrast)
+    expect(CARD_OVERLAY.disc).toBe('#ffffff')
+    expect(CARD_OVERLAY.mark).toBe('#141414')
+    expect(onGrey(0x14 / 255)).toBeGreaterThan(4.5)
   })
 })
 

@@ -1,5 +1,5 @@
 // /account: create/sign in (signed out) or account details + sync (signed in). Owned by builder C.
-// The new look (docs/REDESIGN.md section 6): a huge title, then the details as rows on the imdday grid.
+// The new look (docs/REDESIGN.md section 6): a page title, then the details as rows on the imdday grid.
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FEATURES, SITE_NAME } from '../config'

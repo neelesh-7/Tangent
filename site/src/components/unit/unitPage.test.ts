@@ -12,7 +12,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { DEFAULT_COURSE_SLUG } from '../../config'
 import { getCourse } from '../../content'
 import type { Course, Unit } from '../../content/types'
-import { nextStep, type NextStep } from '../../lib/nextStep'
+import { nextStep } from '../../lib/nextStep'
 import { createEmptyProgress } from '../../lib/progress/state'
 import { getProgress, replaceProgress, resetProgress } from '../../lib/progress/store'
 import type { ProgressState } from '../../lib/progress/types'
@@ -22,7 +22,6 @@ import unitsPageSrc from '../../pages/UnitsPage.tsx?raw'
 import unitPageSrc from '../../pages/UnitPage.tsx?raw'
 import { formatClock, lessonNumber, paths, unitHeading, unitLabel } from '../course/courseHelpers'
 import { EXTENSION_HINT } from '../course/LessonRow'
-import { SkillGrid } from '../course/SkillGrid'
 import { notesPrintHref, worksheetHref } from '../print/printPaths'
 import { RowList } from '../ui/Rows'
 import { UnitLessonRow } from './UnitLessonRow'
@@ -32,7 +31,6 @@ import { UnitLessonRow } from './UnitLessonRow'
 const fsModule = 'node:fs'
 const fs = (await import(/* @vite-ignore */ fsModule)) as { readFileSync(path: URL, encoding: 'utf8'): string }
 const unitCss = fs.readFileSync(new URL('./unit.css', import.meta.url), 'utf8')
-const indexCss = fs.readFileSync(new URL('../../index.css', import.meta.url), 'utf8')
 
 const course = getCourse(DEFAULT_COURSE_SLUG) as Course
 
@@ -73,18 +71,14 @@ const attrWords = (html: string) =>
   )
 /** Each lesson row's markup: from its <li data-lesson-row> to the next row (the last one up to the next section). */
 const lessonRows = (html: string) => {
-  const end = html.search(/id="(?:skills|test)-heading"/)
+  const end = html.search(/id="test-heading"/)
   return (end > 0 ? html.slice(0, end) : html).split(/(?=<li [^>]*data-lesson-row="")/).slice(1)
 }
 /** City names never appear in student-facing text (the owner's rule). */
 const CITIES =
   /\b(?:Toronto|Mississauga|Brampton|Oakville|Milton|Burlington|Hamilton|Markham|Vaughan|Richmond Hill|Scarborough|Etobicoke|North York|Ottawa|London|Waterloo|Kitchener|Montreal|Montréal|Vancouver|Calgary|Edmonton|Winnipeg)\b/
-/** The skills grid's buttons (one per recorded lesson, plus the unit test star): label and classes. */
-const skillGridButtons = (html: string) =>
-  [...html.matchAll(/<button ([^>]*)>/g)]
-    .map((m) => ({ attrs: m[1], label: /aria-label="([^"]*)"/.exec(m[1])?.[1] ?? '' }))
-    .filter((b) => b.attrs.includes('aria-haspopup="dialog"') && /^(Lesson \d|Unit \d+ test)/.test(b.label))
-    .map((b) => ({ label: b.label, cls: classOf(b.attrs) }))
+/** Skills, mastery levels and the mastery challenge were taken off the site (owner, Nov 28): none of it may show. */
+const SKILL_WORDS = /skill|mastery|challenge|proficient|familiar|mastered/i
 
 afterAll(() => resetProgress())
 
@@ -105,28 +99,34 @@ describe('the Unit page, for a new visitor', () => {
         expect(text).toContain(unit.summary)
       })
 
-      it('sets the unit title one size down from huge, so a long one stays within two lines (owner, Nov 26)', () => {
+      it('sets the unit title in the large size (medium on phones), so a long one stays within two lines', () => {
         const h1 = /<h1 [^>]*class="([^"]*)"/.exec(html)?.[1].split(' ') ?? []
         expect(h1).toEqual(expect.arrayContaining(['text-medium', 'sm:text-large']))
         expect(h1).not.toContain('text-huge')
       })
 
-      it('sets every section title in the unit title’s size, never larger than the h1', () => {
+      it('sets every section title in the medium size, one step under the h1 (owner, Nov 28: much smaller titles)', () => {
         const h2s = [...html.matchAll(/<h2 [^>]*class="([^"]*)"[^>]*>([^<]*)<\/h2>/g)].map((m) => ({ title: m[2], cls: m[1].split(' ') }))
-        expect(h2s.map((h) => h.title)).toEqual(expect.arrayContaining(['Lessons', 'Skills', 'Unit test', 'Unit resources']))
-        for (const h of h2s.filter((x) => ['Lessons', 'Skills', 'Unit test', 'Unit resources'].includes(x.title))) {
-          expect(h.cls, h.title).toEqual(expect.arrayContaining(['text-medium', 'sm:text-large']))
-          expect(h.cls.filter((c) => /(^|:)text-(huge|large)$/.test(c)), h.title).toEqual(['sm:text-large'])
+        expect(h2s.map((h) => h.title)).toEqual(expect.arrayContaining(['Lessons', 'Unit test', 'Unit resources']))
+        for (const h of h2s.filter((x) => ['Lessons', 'Unit test', 'Unit resources'].includes(x.title))) {
+          expect(h.cls, h.title).toContain('text-medium')
+          expect(h.cls.filter((c) => /(^|:)text-(huge|large)$/.test(c)), h.title).toEqual([])
         }
+        // the previous and next units' rows are no bigger than the section titles either
+        const unitRowTitles = [...html.matchAll(/<p class="([^"]*)"><a [^>]*>Unit \d+(?:\.\d)?: /g)].map((m) => m[1].split(' '))
+        expect(unitRowTitles.length).toBeGreaterThan(0)
+        for (const cls of unitRowTitles) expect(cls.filter((c) => /(^|:)text-(huge|large)$/.test(c))).toEqual([])
       })
 
-      it('keeps every section, in order', () => {
-        const ids = ['lessons-heading', 'skills-heading', 'test-heading', 'resources-heading']
+      it('keeps every section, in order, and has no skills section', () => {
+        const ids = ['lessons-heading', 'test-heading', 'resources-heading']
         const at = ids.map((id) => html.indexOf(`id="${id}"`))
         for (const [i, id] of ids.entries()) expect(at[i], id).toBeGreaterThan(0)
         expect([...at].sort((a, b) => a - b)).toEqual(at)
-        for (const title of ['Lessons', 'Skills', 'Unit test', 'Unit resources']) expect(html).toContain(`>${title}</h2>`)
-        expect(html.indexOf('aria-label="Other units"')).toBeGreaterThan(at[3])
+        for (const title of ['Lessons', 'Unit test', 'Unit resources']) expect(html).toContain(`>${title}</h2>`)
+        expect(html).not.toContain('skills-heading')
+        expect(html).not.toContain('>Skills</h2>')
+        expect(html.indexOf('aria-label="Other units"')).toBeGreaterThan(at[2])
       })
 
       it('lets a new visitor start with the first lesson: the page’s one filled button', () => {
@@ -194,16 +194,10 @@ describe('the Unit page, for a new visitor', () => {
         expect(unitCss).toMatch(/\.tg-ring-text \.tg-unit-details\s*\{\s*text-shadow:\s*inherit;/)
       })
 
-      it('shows the skills grid with a square per skill and the unit test star', () => {
-        expect(html).toContain('aria-label="Skills by unit"')
-        for (const lesson of ready) expect(html).toContain(`aria-label="Lesson ${lessonNumber(unit, lesson)}, ${esc(lesson.title)}: 0 of ${lesson.skills.length} skills Proficient or higher"`)
-        expect(html).toContain(`aria-label="${unitLabel(unit)} test"`)
-      })
-
       it('keeps the unit test with its invitation, facts and both ways to take it', () => {
         expect(text).toContain(`${unitLabel(unit)} test`)
         expect(text).toContain('Ready for the unit test?')
-        expect(text).toContain('At least one question on every skill in this unit, timed like a real test. You’ll see your marks and every solution when you hand it in.')
+        expect(text).toContain('At least one question on every lesson in this unit, timed like a real test. You’ll see your marks and every solution when you hand it in.')
         expect(text).toMatch(/\d+ questions · [^·]+ · \d+ marks · timed/)
         expect(html).toMatch(new RegExp(`href="${paths.unitTest(unit.id)}"[^>]*>Start unit test</a>`))
         expect(links).toContain(paths.unitTest(unit.id, true))
@@ -248,23 +242,18 @@ describe('the Unit page, for a new visitor', () => {
         const resourceLinks = [...html.matchAll(/<a [^>]*target="_blank"[^>]*class="([^"]*)"/g)].map((m) => m[1])
         expect(resourceLinks.length).toBeGreaterThan(0)
         for (const cls of resourceLinks) expect(cls.split(' ')).toContain('min-h-11')
-        // wide as well as tall: the breadcrumb's short "Units" link and every skills grid button
+        // wide as well as tall: the breadcrumb's short "Units" link
         const crumb = /<nav aria-label="Breadcrumb"[^>]*>.*?<a ([^>]*)>Units<\/a>/.exec(html)?.[1] ?? ''
         expect(classOf(crumb)).toEqual(expect.arrayContaining(['min-h-11', 'min-w-11']))
-        const gridButtons = skillGridButtons(html)
-        expect(gridButtons).toHaveLength(ready.length > 0 ? ready.length + 1 : 0)
-        for (const b of gridButtons) {
-          const big = b.cls.includes('size-11') || (b.cls.includes('min-h-11') && b.cls.includes('min-w-11'))
-          expect(big, b.label).toBe(true)
-        }
       })
 
-      it('follows the wording rules: no em dashes, course codes, emojis, city names or coming-soon notes', () => {
+      it('follows the wording rules: no em dashes, course codes, emojis, city names, coming-soon notes or skills', () => {
         // the visible text and what screen readers and tooltips say (aria-label, title, alt)
         const labels = attrWords(html)
         expect(labels).toEqual(expect.arrayContaining([expect.stringMatching(/^Details of Lesson /)]))
         for (const words of [text, ...labels]) {
           expect(words).not.toMatch(/—/)
+          expect(words).not.toMatch(SKILL_WORDS)
           expect(words).not.toMatch(/MCV4U|MHF4U|MCR3U/i)
           expect(words).not.toMatch(/\p{Extended_Pictographic}/u)
           expect(words).not.toMatch(CITIES)
@@ -312,6 +301,16 @@ describe('the Unit page, for a returning learner', () => {
         durationSec: first.video?.durationSec ?? 600,
         completed: true,
         updatedAt: now - 60_000,
+      },
+      // the second lesson's video 40% watched
+      [second.id]: {
+        lessonId: second.id,
+        maxWatchedSec: Math.round((second.video?.durationSec ?? 600) * 0.4),
+        watchedSec: Math.round((second.video?.durationSec ?? 600) * 0.4),
+        lastPositionSec: Math.round((second.video?.durationSec ?? 600) * 0.4),
+        durationSec: second.video?.durationSec ?? 600,
+        completed: false,
+        updatedAt: now - 30_000,
       },
     },
     sessions: [
@@ -374,9 +373,17 @@ describe('the Unit page, for a returning learner', () => {
     expect(open[0]).toMatch(/<span class="[^"]*bg-brand-50[^"]*">Up next for you<\/span>/)
     expect(rows.filter((r) => r.includes('Up next for you'))).toEqual(open)
     expect(text).toContain(`Video · ${formatClock(second.video?.durationSec ?? 0)}`)
-    // the watched lesson is in progress (complete once its skills are Proficient)
-    expect(html).toContain('aria-label="In progress: ')
     expect(text).toContain('100% watched')
+    expect(text).toContain('40% watched')
+  })
+
+  it('marks a lesson complete once its video is watched and a practice set is finished, and says how far a started one is', () => {
+    const rows = lessonRows(html)
+    const row = (id: string) => rows.find((r) => r.includes(`data-lesson-id="${id}"`)) ?? ''
+    expect(row(first.id)).toContain('aria-label="Complete"')
+    // the ring says what it stands for in words: how much is watched, and the practice best once there is one
+    expect(row(second.id)).toContain('aria-label="In progress: 40% watched"')
+    for (const r of rows) expect(attrWords(r).join(' ')).not.toMatch(SKILL_WORDS)
   })
 
   it('shows the best practice score in the practiced lesson’s details', () => {
@@ -392,42 +399,6 @@ describe('the Unit page, for a returning learner', () => {
     expect(text).toMatch(/Best: Level 3 \(74%\) · /)
     expect(text).toContain('Retake with new questions')
   })
-})
-
-describe('the skills grid’s Up next highlight', () => {
-  const unit = course.units[0]
-  const lesson = unit.lessons.find((l) => l.status === 'ready')!
-  const grid = (upNext: NextStep) =>
-    renderToStaticMarkup(
-      createElement(MemoryRouter, null, createElement(SkillGrid, { course, progress: createEmptyProgress('t'), units: [unit], upNext, showTitles: false })),
-    )
-  const cases: [string, NextStep, string][] = [
-    ['an Up next lesson', { kind: 'practice', label: 'Practice', meta: '', href: '/', lessonId: lesson.id, unitId: unit.id }, `Lesson ${lessonNumber(unit, lesson)}, `],
-    ['an Up next unit test', { kind: 'unit-test', label: `${unitLabel(unit)} test`, meta: '', href: '/', unitId: unit.id }, `${unitLabel(unit)} test`],
-  ]
-
-  it('rests on the global focus ring: a 2 px white outline 2 px out', () => {
-    expect(indexCss).toMatch(/:focus-visible \{\s*outline: 2px solid var\(--color-brand-500\);\s*outline-offset: 2px;/)
-  })
-
-  for (const [name, upNext, label] of cases) {
-    it(`rings ${name} without an outline, so focus still adds a second ring outside it`, () => {
-      const buttons = skillGridButtons(grid(upNext))
-      const ringed = buttons.filter((b) => b.cls.some((c) => c.startsWith('ring-')))
-      expect(ringed.map((b) => b.label.slice(0, label.length))).toEqual([label])
-      const cls = ringed[0].cls
-      expect(cls).toEqual(expect.arrayContaining(['ring-2', 'ring-brand-500']))
-      // no resting outline of any kind: an outline utility would replace the focus ring, not add to it
-      expect(cls.filter((c) => c.startsWith('outline'))).toEqual([])
-      // focused, the outline moves 4 px out: a 2 px gap after the 2 px ring, then the 2 px focus ring
-      expect(cls).toContain('focus-visible:outline-offset-4')
-      expect(cls.filter((c) => c.startsWith('focus-visible:') && /outline-(none|hidden|0)\b/.test(c))).toEqual([])
-      // forced colours (Windows High Contrast) drop box shadows: there, and only there, the marker is a 2 px outline
-      expect(cls).toEqual(expect.arrayContaining(['forced-colors:outline-2', 'forced-colors:outline-solid']))
-      // every other button rests with no ring and no outline, and takes the plain focus ring
-      for (const b of buttons.filter((x) => x !== ringed[0])) expect(b.cls.filter((c) => /^(forced-colors:)?(ring|outline)/.test(c)), b.label).toEqual([])
-    })
-  }
 })
 
 describe('the Units page', () => {

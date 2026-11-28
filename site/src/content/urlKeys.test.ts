@@ -48,8 +48,6 @@ describe('web addresses use slugs, never internal ids', () => {
         paths.unitTest(unit.id),
         paths.unitPrint(unit.id, 'workbook'),
         paths.exam(course.id),
-        paths.challenge(course.id),
-        ...lesson.skills.map((s) => paths.skillPractice(lesson.id, s)),
       ]
       for (const href of hrefs) expect(href.toLowerCase(), href).not.toMatch(/mcv4u/)
     }

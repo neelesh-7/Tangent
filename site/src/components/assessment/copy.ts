@@ -54,12 +54,13 @@ export function coverageHeading(ready: number, total: number, where: 'unit' | 'c
 
 /**
  * A note when the derived limit differs from the target (coverage beats the clock).
- * `onePerSkill`: the questions are one per skill with nothing extra, so coverage alone set the length.
+ * `onePerSkill`: the engine put one question on each part of each lesson and nothing extra, so
+ * covering the lessons alone set the length (the note says so in terms of lessons).
  * Durations read as the start screen's facts do ("2 h 15 min", from formatDuration).
  */
 export function timeNote(minutes: number, target: number, noun: 'test' | 'exam', partial: boolean, onePerSkill: boolean): string | null {
   const time = (m: number) => keepTogether(formatDuration(m))
-  if (minutes >= target + 5 && onePerSkill) return `This ${noun} runs ${time(minutes)} instead of the usual ${time(target)} so that every skill gets at least one question.`
+  if (minutes >= target + 5 && onePerSkill) return `This ${noun} runs ${time(minutes)} instead of the usual ${time(target)} so that it covers every part of each lesson.`
   if (minutes <= target - 5 && partial) return `Shorter than the usual ${time(target)} because only some lessons are recorded so far.`
   return null
 }
@@ -71,7 +72,7 @@ export function timeNote(minutes: number, target: number, noun: 'test' | 'exam',
  */
 export { keepTogether }
 
-/** "Skill practice · The Power Rule" with a no-break space before each " · ", so a wrapped label never starts a line with the dot. */
+/** "Unit 1 test · practice version" with a no-break space before each " · ", so a wrapped label never starts a line with the dot. */
 export function keepSeparator(text: string): string {
   return text.replace(/ · /g, ' · ')
 }

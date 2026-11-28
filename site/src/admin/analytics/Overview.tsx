@@ -1,7 +1,7 @@
 /**
  * Overview: who is on the site now (polled every 30 s), visitors today, this week and this month,
  * visitors per day, how often they come back, the journey from a first visit to an account, and
- * the lessons and skills that most need a look.
+ * the lessons that most need a look.
  */
 import { useCallback, useRef, useState } from 'react'
 import { ApiError } from '../../lib/api'
@@ -12,9 +12,9 @@ import { Notice, Panel } from '../parts'
 import { LIVE_POLL_MS, analyticsApi } from './analyticsApi'
 import { Bars, ChartBlock, Funnel, Histogram, LineChart, StatGrid, StatTile } from './charts'
 import { fmtCount, fmtDay, fmtPct, funnel, share } from './chartMath'
-import { RANK_MIN, RETURN_GAPS, journey, pageLabel, ranked, visitorMix, type Ranked, type TabContext } from './model'
+import { RANK_MIN, RETURN_GAPS, byLabel, journey, pageLabel, ranked, visitorMix, type Ranked, type TabContext } from './model'
 
-/** The fewest a lesson or skill needs before it is ranked, as ranked() in model.ts filters them. */
+/** The fewest a lesson needs before it is ranked, as ranked() in model.ts filters them. */
 const RANKED_MIN = {
   dropOff: RANK_MIN,
   lowAccuracy: 4 * RANK_MIN,
@@ -89,11 +89,11 @@ export function Overview({ ctx }: { ctx: TabContext }) {
           />
           <RankedList
             title="Lowest first-try accuracy"
-            note={`Skills with at least ${RANKED_MIN.lowAccuracy} first tries.`}
+            note={`Lessons whose questions had at least ${RANKED_MIN.lowAccuracy} first tries, in any mode.`}
             items={top.lowAccuracy}
             base="first tries"
-            need={{ thing: 'skill', min: RANKED_MIN.lowAccuracy, per: 'first tries' }}
-            link={() => href('skills')}
+            need={{ thing: 'lesson', min: RANKED_MIN.lowAccuracy, per: 'first tries' }}
+            link={(r) => (lessonSlug(r.id) ? href('lesson', lessonSlug(r.id)) : undefined)}
           />
           <RankedList
             title="Most practice sets left unfinished"
@@ -109,7 +109,7 @@ export function Overview({ ctx }: { ctx: TabContext }) {
   )
 }
 
-/** What a lesson or skill needs before it is ranked, for the empty state. */
+/** What a lesson needs before it is ranked, for the empty state. */
 interface RankNeed {
   thing: string
   min: number
@@ -187,12 +187,8 @@ function LiveTile({ onAuthLost }: { onAuthLost: () => void }) {
   }, [onAuthLost])
   usePolling(() => void tick(), LIVE_POLL_MS)
 
-  const pages = live
-    ? Object.entries(live.byPage)
-        .filter(([, n]) => n > 0)
-        .sort((a, b) => b[1] - a[1])
-        .map(([kind, n]) => ({ key: kind, label: pageLabel(kind), value: n }))
-    : []
+  // kinds that share a name (two kinds of practice page) are one row
+  const pages = live ? byLabel(Object.entries(live.byPage).map(([kind, n]) => ({ key: kind, label: pageLabel(kind), value: n }))) : []
   const minutes = live?.perMinute ?? []
 
   return (

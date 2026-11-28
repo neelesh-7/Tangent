@@ -8,7 +8,7 @@ import { RowArrow } from '../ui/Rows'
 import { formatDate, formatTime } from './format'
 import { ArrowRightIcon, CheckIcon, CloseIcon } from './icons'
 import { explainPart, matchesSnapshot, mistakeHeadline, regenerateProblem, solutionSteps } from './mistakeDetails'
-import { lessonTitle, modeLabel, reviewHref, skillTitle } from './names'
+import { modeLabel, numberedLessonTitle, reviewHref } from './names'
 import { panelIndentClass, rowButtonClass } from './pageStyles'
 import { buttonClass, cx } from './styles'
 
@@ -27,7 +27,7 @@ function Answer({ part, value }: { part: AttemptPart; value: string }) {
 
 /**
  * One entry in the mistakes log, as a row: a cross in the danger mark in the label column (the
- * icon says "wrong" as well as the colour), the mistake, the skill and when. The row is one button
+ * icon says "wrong" as well as the colour), the mistake, its lesson and when. The row is one button
  * that opens the question, your answer next to the correct one, why, and how.
  */
 export function MistakeCard({ attempt, showLesson = true, defaultOpen = false }: MistakeCardProps) {
@@ -52,10 +52,9 @@ export function MistakeCard({ attempt, showLesson = true, defaultOpen = false }:
               source={mistakeHeadline(attempt)}
               className="block font-sans font-medium tracking-normal text-ink decoration-1 underline-offset-[0.15em] group-hover/row:underline"
             />
-            <span className="mt-1 block font-sans text-sm font-normal tracking-normal text-muted">
-              {skillTitle(attempt.skillId)}
-              {showLesson ? <> · {lessonTitle(attempt.lessonId)}</> : null}
-            </span>
+            {showLesson ? (
+              <span className="mt-1 block font-sans text-sm font-normal tracking-normal text-muted">{numberedLessonTitle(attempt.lessonId)}</span>
+            ) : null}
             <span className="mt-0.5 block font-sans text-sm font-normal tracking-normal text-muted">
               {modeLabel(attempt.mode)} · <time dateTime={new Date(attempt.ts).toISOString()}>{formatDate(attempt.ts)}, {formatTime(attempt.ts)}</time>
             </span>

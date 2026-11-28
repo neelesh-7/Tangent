@@ -996,11 +996,25 @@ export function ringCardPose(
       _pf[1] += f.y
       browseFacing(_pf, f, motion, _qf)
     }
-    slerpContinuous(out.q, _qf, facingTurn(facing), prev, out.q)
-    out.s = mix(out.s, shape.scale * shape.cardSize, facing)
+    const ft = facingTurn(facing)
+    slerpContinuous(out.q, _qf, ft, prev, out.q)
+    // the browse section's smaller cards, kept until most of the turn to or from the ring is done,
+    // and smaller still in the middle of it (FACING_ROOM), so none passes through its neighbour
+    const w = 1 - (1 - ft) ** FACING_ROOM.late
+    out.s = mix(out.s, shape.scale * shape.cardSize, w) * (1 - FACING_ROOM.dip * smoothstep(ft / FACING_ROOM.edge) * smoothstep((1 - ft) / FACING_ROOM.edge))
   }
   return out
 }
+
+/**
+ * Room for the cards while they turn between the browse section's ring and a neighbouring ring
+ * (ringCardPose): they keep the browse section's smaller size until most of the turn is done (the
+ * share of the size change is 1 - (1 - turn)^late), and are `dip` smaller still in the middle of
+ * the turn, easing in and out over its first and last `edge`. Turned part way between facing the
+ * viewer and their place on a rolodex, the larger ring cards used to cut through their neighbours
+ * (Nov 27).
+ */
+export const FACING_ROOM = { late: 3, dip: 0.3, edge: 0.2 } as const
 
 /** How squarely the camera sees a card: |cos| of the angle between its face's normal and the way to the camera (1 face on, 0 edge on). */
 export function faceOn(pose: Pose): number {
@@ -1220,6 +1234,19 @@ export function unitsTextRight(width: number): number {
 /** Space kept between the units text and any card of the array, the open one at its full size included (px). */
 export const ARRAY_TEXT_GAP = 28
 
+/**
+ * Where a card open in the units array stays (keepInside; the engine, a lesson row's card or one the
+ * mouse opened there): right of the text column by ARRAY_TEXT_GAP, `pad` px inside the room between
+ * the header and the bottom margin (`m`, focusMargins), and the side margin.
+ */
+export function arrayKeepZone(vp: Viewport, m: Margins, pad: number, out: Rect = { left: 0, top: 0, width: 0, height: 0 }): Rect {
+  out.left = unitsTextRight(vp.width) + ARRAY_TEXT_GAP
+  out.top = m.top + pad
+  out.width = Math.max(1, vp.width - m.side - out.left)
+  out.height = Math.max(1, vp.height - m.bottom - pad - out.top)
+  return out
+}
+
 const _fitPose = newPose()
 const _fitGrown = newPose()
 const _fitQuad = new Float64Array(8)
@@ -1309,13 +1336,135 @@ export function arrayCardPose(d: number, frame: ArrayFrame, out: Pose = newPose(
   return out
 }
 
+// ---- The ring unrolling into the array ---------------------------------------------------------
+
 /**
- * Card i's share of the ring-to-array morph at overall progress t: the cards leave in course order,
- * a little after one another (stagger: the delay of the last card, as a share of the morph).
+ * How the ring becomes the units array and back (CardPoser, unrollPoint): the ring's circle opens at
+ * the gap after the last unit and unrolls into the array's straight line, its curvature easing out,
+ * its turn easing from the ring's plane to the array's direction, so the cards keep their order
+ * along one curve and each keeps its distance from the next (sent straight from its place on the
+ * ring to its place in the array, as before, neighbours closed in on each other mid-way and cut
+ * through each other while they turned, Nov 27). In the middle of the morph the line is up to
+ * `stretch` times longer and the cards up to `dip` smaller than where they start and end, easing in
+ * and out over the first and last `edge` of it (morphRoom), so while they turn between their two
+ * orientations they have room: no card ever passes through another (stageCollide.test.ts).
  */
-export function staggeredMorph(t: number, i: number, n: number, stagger = 0.35): number {
-  const rank = n > 1 ? i / (n - 1) : 0
-  return smoothstep(t * (1 + stagger) - stagger * rank)
+export const MORPH = { stretch: 1, dip: 0.3, edge: 0.2 } as const
+
+/** How much of the morph's extra room (MORPH: the longer line, the smaller cards) there is at `e` (0 ring .. 1 array). */
+export function morphRoom(e: number): number {
+  return easeOutQuad(e / MORPH.edge) * easeOutQuad((1 - e) / MORPH.edge)
+}
+
+/** 0 at 0 rising at twice the even rate, 1 from 1 on (and its slope there 0). */
+function easeOutQuad(x: number): number {
+  const u = 1 - clamp01(x)
+  return 1 - u * u
+}
+
+/** The unrolling curve for one frame (unrollFrame): its anchor, tangent and inward normal, spacing and curvature. */
+interface Unroll {
+  /** the place along the course (card spacings) the anchor is at */
+  u: number
+  /** the anchor */
+  a: Vec3
+  /** the curve's way along the course at the anchor, and towards its centre of curvature */
+  t: Vec3
+  nIn: Vec3
+  /** scene units per card spacing along the curve */
+  spacing: number
+  /** curvature (1 / radius) */
+  k: number
+  /** the morph, 0 ring .. 1 array */
+  e: number
+  shift: number
+}
+
+const _ua: Vec3 = [0, 0, 0]
+const _ut: Vec3 = [0, 0, 0]
+const _un: Vec3 = [0, 0, 0]
+const _uq: Quat = [0, 0, 0, 1]
+const _uv: Vec3 = [0, 0, 0]
+
+/**
+ * The curve the cards lie on at morph `e` (0: the ring of `shape`, turned by `motion`; 1: the
+ * array's line, `frame`, centred on the place `shift`), anchored at the middle of the course
+ * (`mid`, card spacings) with the ring `length` spacings round, written into `out`.
+ */
+export function unrollFrame(e: number, mid: number, length: number, shape: RingShape, motion: RingMotion, frame: ArrayFrame, shift: number, out: Unroll): Unroll {
+  const rho = RING.radius * shape.scale
+  const at = (2 * Math.PI * mid) / length + motion.ringPhase
+  const g = ringRotation(shape, motion, _uq)
+  // on the ring: the anchor, the way along the course (the angle grows with the place) and inwards
+  _uv[0] = rho * Math.cos(at)
+  _uv[1] = 0
+  _uv[2] = -rho * Math.sin(at)
+  quatRotate(g, _uv, _ua)
+  _ua[0] += shape.x
+  _ua[1] += shape.y
+  _uv[0] = -Math.sin(at)
+  _uv[1] = 0
+  _uv[2] = -Math.cos(at)
+  quatRotate(g, _uv, _ut)
+  _uv[0] = -Math.cos(at)
+  _uv[1] = 0
+  _uv[2] = Math.sin(at)
+  quatRotate(g, _uv, _un)
+  // in the array: the line down its cards, longer in the middle of the morph
+  const step = Math.hypot(frame.step[0], frame.step[1], frame.step[2]) || 1
+  const tx = frame.step[0] / step
+  const ty = frame.step[1] / step
+  const tz = frame.step[2] / step
+  const stretch = 1 + MORPH.stretch * morphRoom(e)
+  // the curve's turn from the ring's way to the line's, the short way (the two are never opposite:
+  // the line runs down the screen, across the plane of every ring the array meets)
+  let ax = _ut[1] * tz - _ut[2] * ty
+  let ay = _ut[2] * tx - _ut[0] * tz
+  let az = _ut[0] * ty - _ut[1] * tx
+  const al = Math.hypot(ax, ay, az)
+  const cos = Math.max(-1, Math.min(1, _ut[0] * tx + _ut[1] * ty + _ut[2] * tz))
+  if (al > 1e-9) {
+    ax /= al
+    ay /= al
+    az /= al
+  } else {
+    ax = _un[0]
+    ay = _un[1]
+    az = _un[2]
+  }
+  quatAxisAngle(ax, ay, az, Math.acos(cos) * e, _uq)
+  quatRotate(_uq, _ut, out.t)
+  quatRotate(_uq, _un, out.nIn)
+  const ringSpacing = (rho * 2 * Math.PI) / length
+  out.spacing = (ringSpacing + (step - ringSpacing) * e) * stretch
+  // the curve's angle per spacing goes from the ring's to none, however long the line grows (so the
+  // opening ring never wraps past itself)
+  out.k = ((1 - e) * 2 * Math.PI) / length / out.spacing
+  const lineAt = stretch * (mid - shift)
+  for (let k = 0; k < 3; k++) out.a[k] = _ua[k] + (frame.step[k] * lineAt + (k === 0 ? frame.x : k === 1 ? frame.y : frame.z) - _ua[k]) * e
+  out.u = mid
+  out.e = e
+  out.shift = shift
+  return out
+}
+
+/**
+ * A card's place on the unrolling curve (unrollFrame): `ring` its place round the ring and `array`
+ * its place along the array (card spacings, before the array's slide), blended by the morph.
+ */
+export function unrollPoint(f: Unroll, ring: number, array: number, out: Vec3): Vec3 {
+  const w = ring + (array - ring) * f.e - f.u
+  const arc = f.spacing * w
+  const ks = f.k * arc
+  const along = Math.abs(ks) < 1e-6 ? arc : Math.sin(ks) / f.k
+  const inward = Math.abs(ks) < 1e-6 ? (f.k * arc * arc) / 2 : (1 - Math.cos(ks)) / f.k
+  for (let k = 0; k < 3; k++) out[k] = f.a[k] + f.t[k] * along + f.nIn[k] * inward
+  return out
+}
+
+/** A fresh unrolling curve to write into. */
+export function newUnroll(): Unroll {
+  return { u: 0, a: [0, 0, 0], t: [1, 0, 0], nIn: [0, 1, 0], spacing: 1, k: 0, e: 0, shift: 0 }
 }
 
 // ---- A card growing in place -------------------------------------------------------------------
@@ -1451,6 +1600,11 @@ export interface PoseInput {
    * none jumps back when it is no longer the open one
    */
   keep?: { vp: Viewport; zone: Rect } | null
+  /**
+   * cards open in the units array (a lesson row's, or one the mouse opened there), kept inside
+   * `zone` the same way: right of the text column, below the header
+   */
+  keepArray?: { vp: Viewport; zone: Rect } | null
 }
 
 const _ringP = newPose()
@@ -1527,12 +1681,245 @@ export function browseOpen(p: Vec3, rest: Quat, out: Quat = [0, 0, 0, 1]): Quat 
   return faceQuat(Math.cos(lean) * Math.sin(yaw), Math.sin(lean), Math.cos(lean) * Math.cos(yaw), out)
 }
 
+// ---- Cards never pass through each other -------------------------------------------------------
+
+/**
+ * `pose` moved along its lines of sight from the camera to `k` times its distance and drawn `k`
+ * times its size: it looks exactly the same on screen (every point of it moves straight towards or
+ * away from the camera), only nearer or further than the cards around it.
+ */
+export function towardsCamera(pose: Pose, k: number): Pose {
+  pose.p[0] *= k
+  pose.p[1] *= k
+  pose.p[2] = CAMERA.z - (CAMERA.z - pose.p[2]) * k
+  pose.s *= k
+  return pose
+}
+
+const _sa = new Float64Array(9)
+const _sb = new Float64Array(9)
+const _ha = new Float64Array(3)
+const _hb = new Float64Array(3)
+
+/** The card's own x, y and z (its width, its height, its face's normal) in the scene, from its orientation. */
+function cardAxes(q: Quat, out: Float64Array) {
+  const x = q[0]
+  const y = q[1]
+  const z = q[2]
+  const w = q[3]
+  out[0] = 1 - 2 * (y * y + z * z)
+  out[1] = 2 * (x * y + w * z)
+  out[2] = 2 * (x * z - w * y)
+  out[3] = 2 * (x * y - w * z)
+  out[4] = 1 - 2 * (x * x + z * z)
+  out[5] = 2 * (y * z + w * x)
+  out[6] = 2 * (x * z + w * y)
+  out[7] = 2 * (y * z - w * x)
+  out[8] = 1 - 2 * (x * x + y * y)
+}
+
+/** Edges this near parallel (the sine of their angle) count for less in cardClearance, down to nothing. */
+const CLEAR_EDGE_PARALLEL = 0.05
+
+/** How far apart the boxes `_sa`/`_ha` and `_sb`/`_hb`, `d` between their centres, are along the unit direction l, as a share of their reach along it. */
+function clearAlong(dx: number, dy: number, dz: number, lx: number, ly: number, lz: number): number {
+  let pa = 0
+  let pb = 0
+  for (let k = 0; k < 3; k++) {
+    pa += _ha[k] * Math.abs(_sa[3 * k] * lx + _sa[3 * k + 1] * ly + _sa[3 * k + 2] * lz)
+    pb += _hb[k] * Math.abs(_sb[3 * k] * lx + _sb[3 * k + 1] * ly + _sb[3 * k + 2] * lz)
+  }
+  return Math.abs(dx * lx + dy * ly + dz * lz) / Math.max(1e-9, pa + pb)
+}
+
+/**
+ * How clear of each other two cards are, as boxes of the card's size and thickness: a factor both
+ * could be drawn at (each about its own centre) and still not touch, so 1 or more means they do not
+ * intersect. A lower bound from separating axes (the faces' normals and the edges' cross products,
+ * the latter weighted down as two edges come parallel, where their cross product's direction is
+ * arbitrary), so it changes continuously as the cards move and turn.
+ */
+export function cardClearance(a: Pose, b: Pose): number {
+  _ha[0] = (RING.cardW * a.s) / 2
+  _ha[1] = (RING.cardH * a.s) / 2
+  _ha[2] = (RING.cardT * a.s) / 2
+  _hb[0] = (RING.cardW * b.s) / 2
+  _hb[1] = (RING.cardH * b.s) / 2
+  _hb[2] = (RING.cardT * b.s) / 2
+  const dx = b.p[0] - a.p[0]
+  const dy = b.p[1] - a.p[1]
+  const dz = b.p[2] - a.p[2]
+  const reach = Math.hypot(_ha[0], _ha[1], _ha[2]) + Math.hypot(_hb[0], _hb[1], _hb[2])
+  let best = Math.hypot(dx, dy, dz) / Math.max(1e-9, reach)
+  if (best >= 1.5) return best
+  cardAxes(a.q, _sa)
+  cardAxes(b.q, _sb)
+  for (let k = 0; k < 3; k++) {
+    best = Math.max(best, clearAlong(dx, dy, dz, _sa[3 * k], _sa[3 * k + 1], _sa[3 * k + 2]), clearAlong(dx, dy, dz, _sb[3 * k], _sb[3 * k + 1], _sb[3 * k + 2]))
+  }
+  for (let i = 0; i < 3; i++) {
+    for (let j = 0; j < 3; j++) {
+      const ax = _sa[3 * i]
+      const ay = _sa[3 * i + 1]
+      const az = _sa[3 * i + 2]
+      const bx = _sb[3 * j]
+      const by = _sb[3 * j + 1]
+      const bz = _sb[3 * j + 2]
+      const lx = ay * bz - az * by
+      const ly = az * bx - ax * bz
+      const lz = ax * by - ay * bx
+      const len = Math.hypot(lx, ly, lz)
+      if (len < 1e-6) continue
+      best = Math.max(best, clearAlong(dx, dy, dz, lx / len, ly / len, lz / len) * Math.min(1, len / CLEAR_EDGE_PARALLEL))
+    }
+  }
+  return best
+}
+
+/**
+ * Keeping cards apart (CardPoser keepApart), each moved only along its lines of sight from the
+ * camera and drawn to scale (towardsCamera), so it looks just the same on screen:
+ * - two cards that would intersect: one comes in front of the other wherever they overlap on
+ *   screen, the later in course order where either needs a move of less than `fan` (neighbours side
+ *   by side at the same distance, as on a phone's browse ring, whose covers are wider than their
+ *   spacing, used to cut through each other: now they overlap like a fanned hand, none covered from
+ *   both sides), else whichever needs the smaller move; pairs taken in course order, up to `passes`
+ *   times, as one move can bring a card to a third;
+ * - `front`: an open card comes towards the camera until it is in front of every card it would
+ *   touch, wherever they overlap on screen, by this share at least (for the cards' thickness), so it
+ *   grows over its neighbours instead of through them (the shader draws it over them too); a card
+ *   moves no nearer than `nearest` of its distance in one go;
+ * - `safe`: what is left (as a last resort, a card drawn a little smaller, about its own centre)
+ *   keeps every two cards at least this factor of touching apart.
+ */
+export const KEEP_APART = { passes: 4, fan: 0.03, front: 0.006, nearest: 0.2, safe: 0.98 } as const
+
+const _fa = new Float64Array(8)
+const _fb = new Float64Array(8)
+const _poly = new Float64Array(48)
+const _polyB = new Float64Array(48)
+const _na: Vec3 = [0, 0, 0]
+const _nbv: Vec3 = [0, 0, 0]
+const Z_UNIT: Vec3 = [0, 0, 1]
+const _ic: Vec3 = [0, 0, 0]
+const _iw: Vec3 = [0, 0, 0]
+const IMAGE_CORNERS: readonly [number, number][] = [
+  [-0.5, -0.5],
+  [0.5, -0.5],
+  [0.5, 0.5],
+  [-0.5, 0.5],
+]
+
+/**
+ * One face of the card (`side` +1 its front, -1 its back, half its thickness off its middle) seen
+ * from the camera: its corners as (x / distance, y / distance); false when one is behind it.
+ */
+function imageQuad(pose: Pose, side: number, out: Float64Array): boolean {
+  for (let k = 0; k < 4; k++) {
+    _ic[0] = IMAGE_CORNERS[k][0] * RING.cardW * pose.s
+    _ic[1] = IMAGE_CORNERS[k][1] * RING.cardH * pose.s
+    _ic[2] = (side * RING.cardT * pose.s) / 2
+    quatRotate(pose.q, _ic, _iw)
+    const depth = CAMERA.z - (pose.p[2] + _iw[2])
+    if (depth < 0.05) return false
+    out[2 * k] = (pose.p[0] + _iw[0]) / depth
+    out[2 * k + 1] = (pose.p[1] + _iw[1]) / depth
+  }
+  return true
+}
+
+/** Which side of the edge a to b the point (x, y) is on, times `sign` (positive: inside). */
+function edgeSide(ax: number, ay: number, bx: number, by: number, x: number, y: number, sign: number): number {
+  return sign * ((bx - ax) * (y - ay) - (by - ay) * (x - ax))
+}
+
+/** The convex quad `a` clipped by the convex quad `b` (both 4 points), left in `_poly`; how many points. */
+function overlapPolygon(a: Float64Array, b: Float64Array): number {
+  let area = 0
+  for (let k = 0; k < 4; k++) area += b[2 * k] * b[(2 * k + 3) % 8] - b[(2 * k + 2) % 8] * b[2 * k + 1]
+  if (Math.abs(area) < 1e-12) return 0
+  const sign = area > 0 ? 1 : -1
+  for (let k = 0; k < 8; k++) _poly[k] = a[k]
+  let n = 4
+  let src = _poly
+  let dst = _polyB
+  for (let e = 0; e < 4 && n > 0; e++) {
+    const ax = b[2 * e]
+    const ay = b[2 * e + 1]
+    const bx = b[(2 * e + 2) % 8]
+    const by = b[(2 * e + 3) % 8]
+    let m = 0
+    for (let k = 0; k < n && m < 22; k++) {
+      const px = src[2 * k]
+      const py = src[2 * k + 1]
+      const nx = src[2 * ((k + 1) % n)]
+      const ny = src[2 * ((k + 1) % n) + 1]
+      const sp = edgeSide(ax, ay, bx, by, px, py, sign)
+      const sn = edgeSide(ax, ay, bx, by, nx, ny, sign)
+      if (sp >= 0) {
+        dst[2 * m] = px
+        dst[2 * m + 1] = py
+        m++
+      }
+      if ((sp >= 0) !== (sn >= 0)) {
+        const t = sp / (sp - sn)
+        dst[2 * m] = px + (nx - px) * t
+        dst[2 * m + 1] = py + (ny - py) * t
+        m++
+      }
+    }
+    n = m
+    const swap = src
+    src = dst
+    dst = swap
+  }
+  if (src !== _poly) for (let k = 0; k < 2 * n; k++) _poly[k] = src[k]
+  return n
+}
+
+/**
+ * The most `a` may be scaled towards the camera by (towardsCamera) and still be in front of `b`
+ * wherever the two overlap on screen, KEEP_APART.front spare included; Infinity where they do not
+ * overlap on screen. Each face of each (their thickness) is taken in turn, so a card seen nearly
+ * edge on counts too. Two planes' distances along a line of sight differ most at a corner of their
+ * overlap (each plane's 1 / distance is linear across the screen), so its corners are enough.
+ */
+export function frontOf(a: Pose, b: Pose): number {
+  quatRotate(a.q, Z_UNIT, _na)
+  quatRotate(b.q, Z_UNIT, _nbv)
+  // each face's plane: n . (x - camera) = off; along the line of sight (u, v, -1) its distance is off / (n . (u, v, -1))
+  const offA = _na[0] * a.p[0] + _na[1] * a.p[1] + _na[2] * (a.p[2] - CAMERA.z)
+  const offB = _nbv[0] * b.p[0] + _nbv[1] * b.p[1] + _nbv[2] * (b.p[2] - CAMERA.z)
+  const ta = (RING.cardT * a.s) / 2
+  const tb = (RING.cardT * b.s) / 2
+  let most = Infinity
+  for (let fa = -1; fa <= 1; fa += 2) {
+    if (!imageQuad(a, fa, _fa)) return Infinity
+    for (let fb = -1; fb <= 1; fb += 2) {
+      if (!imageQuad(b, fb, _fb)) return Infinity
+      const count = overlapPolygon(_fa, _fb)
+      for (let k = 0; k < count; k++) {
+        const u = _poly[2 * k]
+        const v = _poly[2 * k + 1]
+        const da = _na[0] * u + _na[1] * v - _na[2]
+        const db = _nbv[0] * u + _nbv[1] * v - _nbv[2]
+        if (Math.abs(da) < 1e-9 || Math.abs(db) < 1e-9) continue
+        const depthA = (offA + fa * ta) / da
+        const depthB = (offB + fb * tb) / db
+        if (!(depthA > 0)) continue
+        most = Math.min(most, depthB / depthA)
+      }
+    }
+  }
+  return most * (1 - KEEP_APART.front)
+}
+
 /**
  * Every card's pose, one frame after another (the engine draws them; stageMath.test.ts steps it
  * through every transition): its place on the ring (on the browse section's ring there) and in the
- * array, with its neighbours making room for an open card, blended by the layout: its place card
- * by card (staggeredMorph), its orientation all together at the scroll's own pace (facingTurn), then
- * grown in place by how open it is. Orientations never jump between frames: the turn to the browse
+ * array, with its neighbours making room for an open card, blended by the layout: its place on the
+ * ring unrolling into the array's line (unrollFrame), its orientation all together at the scroll's
+ * own pace (facingTurn), then grown in place by how open it is. Orientations never jump between frames: the turn to the browse
  * section's ring and the ring-to-array blend each keep to one way round (slerpContinuous) while
  * they are under way, and meet the short way at their ends; an open card turns to its open pose the
  * short way, turning over at TURN_OVER_RATE when that changes, so it never stays off its pose. No
@@ -1563,6 +1950,14 @@ export class CardPoser {
   private readonly seenRing: Uint8Array
   /** the browse section's share of the ring's settings this frame (its own push and open pose) */
   private browse = 0
+  /** the ring unrolling into the array this frame (unrollFrame) */
+  private readonly unroll = newUnroll()
+  /** each card's unit's first card */
+  private readonly first: Int32Array
+  /** the open cards, least open first (keepApart) */
+  private readonly openOrder: Int32Array
+  /** how much smaller each card is drawn this frame to keep clear of the others, as a last resort (1: not at all) */
+  readonly squeeze: Float64Array
   /** how far each card's neighbours move for it on the browse section's ring at full (spacings): as much as it grows on screen */
   private readonly room: Float64Array
 
@@ -1586,6 +1981,10 @@ export class CardPoser {
     this.seen = new Uint8Array(n)
     this.seenRing = new Uint8Array(n)
     this.room = new Float64Array(n).fill(PUSH.ring.amount)
+    this.first = new Int32Array(n)
+    for (const g of slots.groups) for (let i = g.first; i <= g.last; i++) this.first[i] = g.first
+    this.openOrder = new Int32Array(n)
+    this.squeeze = new Float64Array(n).fill(1)
   }
 
   /** Forget the last frame (after a jump: the page changed, reduced motion snapped): the next frame takes the short way. */
@@ -1616,6 +2015,7 @@ export class CardPoser {
   compute(input: PoseInput, dt: number): void {
     const { shape, motion, frame, open, emph, shift } = input
     const keep = input.keep ?? null
+    const keepArray = input.keepArray ?? null
     const { pos, ringLength } = this.slots
     const n = this.n
     const layout = shape.layout
@@ -1630,10 +2030,14 @@ export class CardPoser {
     }
     // between the ring and the array every card turns at the scroll's own pace (the blend's
     // smoothstep undone), all together, so none turns faster than its whole turn spread evenly over
-    // the transition; their places move card by card, in course order
+    // the transition; and at the same pace the ring unrolls into the array's line (unrollFrame),
+    // longer and with smaller cards in the middle of the morph (MORPH), so none passes through another
     const turn = layout <= 0 ? 0 : layout >= 1 ? 1 : facingTurn(layout)
+    const t = turn
+    const morphing = layout > 0 && layout < 1
+    if (morphing) unrollFrame(t, (pos[0] + pos[n - 1]) / 2, ringLength, shape, motion, frame, shift, this.unroll)
+    const dip = 1 - MORPH.dip * morphRoom(t)
     for (let i = 0; i < n; i++) {
-      const t = layout <= 0 ? 0 : layout >= 1 ? 1 : staggeredMorph(layout, i, n)
       this.morph[i] = t
       const base = this.bases[i]
       const seen = this.seen[i] === 1
@@ -1643,15 +2047,15 @@ export class CardPoser {
         this.seenRing[i] = 1
       } else this.seenRing[i] = 0
       if (layout > 0) arrayCardPose(this.arrayD[i], frame, _arrP)
-      if (t <= 0) {
+      if (!morphing && layout <= 0) {
         for (let k = 0; k < 3; k++) base.p[k] = _ringP.p[k]
         base.s = _ringP.s
-      } else if (t >= 1) {
+      } else if (!morphing) {
         for (let k = 0; k < 3; k++) base.p[k] = _arrP.p[k]
         base.s = _arrP.s
       } else {
-        for (let k = 0; k < 3; k++) base.p[k] = _ringP.p[k] + (_arrP.p[k] - _ringP.p[k]) * t
-        base.s = _ringP.s + (_arrP.s - _ringP.s) * t
+        unrollPoint(this.unroll, this.ringU[i], this.arrayD[i] + shift, base.p)
+        base.s = (_ringP.s + (_arrP.s - _ringP.s) * t) * dip
       }
       if (turn <= 0) copyQuat(_ringP.q, base.q)
       else if (turn >= 1) copyQuat(_arrP.q, base.q)
@@ -1667,6 +2071,7 @@ export class CardPoser {
       // its growth in card widths, in spacings (a card's width is the same share of a spacing all round)
       if (grown > 0) this.room[i] = Math.min(PUSH.browse.most, PUSH.browse.amount + (PUSH.browse.share * (grown - 1) * shape.cardSize * RING.cardW * ringLength) / (2 * Math.PI * RING.radius))
       if (keep && browse > 0 && open[i] > 0) keepInside(pose, base.s, keep.vp, keep.zone)
+      else if (keepArray && t >= 1 && open[i] > 0) keepInside(pose, base.s, keepArray.vp, keepArray.zone)
       copyQuat(pose.q, this.prevOpen[i])
       this.seen[i] = 1
       // where an open card is growing to (or was, closing): fully open, straight to its pose
@@ -1674,8 +2079,85 @@ export class CardPoser {
       if (this.fullOk[i]) {
         this.openPose(i, base, 1, expand, browse, front, false, 0, this.full[i])
         if (keep && browse > 0) keepInside(this.full[i], base.s, keep.vp, keep.zone)
+        else if (keepArray && t >= 1) keepInside(this.full[i], base.s, keepArray.vp, keepArray.zone)
       }
     }
+    this.keepApart(open)
+  }
+
+  /**
+   * No card passes through another (KEEP_APART), each looking just as it would without
+   * (towardsCamera: moved along its lines of sight, drawn to scale): of two cards that would
+   * intersect, one comes in front of the other where they overlap (the later where both are nearly
+   * side by side, else whichever needs the smaller move); then each open card comes in front of
+   * every card it would touch (the least open first, so the most open is in front of all);
+   * and as a last resort two cards still nearly touching are drawn a little smaller (`squeeze`).
+   */
+  private keepApart(open: ArrayLike<number>): void {
+    const n = this.n
+    const poses = this.poses
+    for (let pass = 0; pass < KEEP_APART.passes; pass++) {
+      let moved = false
+      for (let i = 0; i < n; i++) {
+        if (open[i] > 0.001) continue
+        for (let j = i + 1; j < n; j++) {
+          if (open[j] > 0.001 || cardClearance(poses[i], poses[j]) * KEEP_APART.safe >= 1) continue
+          const iFront = frontOf(poses[i], poses[j])
+          const jFront = frontOf(poses[j], poses[i])
+          // the later card in front where either needs only a small move (neighbours side by side,
+          // overlapping like a fanned hand, so none is covered from both sides), else the one that
+          // needs the smaller move
+          const later = Math.min(iFront, jFront) >= 1 - KEEP_APART.fan
+          const front = later || jFront >= iFront ? j : i
+          // (already in front where their faces overlap, but their edges still nearly touch: a little nearer)
+          const k = Math.min(front === j ? jFront : iFront, 1 - 2 * KEEP_APART.front)
+          if (k < KEEP_APART.nearest) continue
+          // the front one comes nearer (so a row of them side by side, taken in course order, comes
+          // forward a step each in one pass)
+          towardsCamera(poses[front], k)
+          moved = true
+        }
+      }
+      if (!moved) break
+    }
+    // the open cards, least open first
+    let count = 0
+    for (let i = 0; i < n; i++) {
+      if (!(open[i] > 0.001)) continue
+      let at = count++
+      while (at > 0 && open[this.openOrder[at - 1]] > open[i]) {
+        this.openOrder[at] = this.openOrder[at - 1]
+        at--
+      }
+      this.openOrder[at] = i
+    }
+    for (let r = 0; r < count; r++) {
+      const a = this.openOrder[r]
+      // in front of each card it would touch, nearer each time as it may then reach another
+      for (let pass = 0; pass < KEEP_APART.passes; pass++) {
+        let k = 1
+        for (let j = 0; j < n; j++) {
+          if (j === a || cardClearance(poses[a], poses[j]) * KEEP_APART.safe >= 1) continue
+          // a more open card comes in front of this one in its turn
+          let later = false
+          for (let q = r + 1; q < count; q++) if (this.openOrder[q] === j) later = true
+          if (!later) k = Math.min(k, frontOf(poses[a], poses[j]))
+        }
+        if (!(k < 1) || k < KEEP_APART.nearest) break
+        towardsCamera(poses[a], k)
+      }
+    }
+    this.squeeze.fill(1)
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        const c = cardClearance(poses[i], poses[j]) * KEEP_APART.safe
+        if (c < 1) {
+          if (c < this.squeeze[i]) this.squeeze[i] = c
+          if (c < this.squeeze[j]) this.squeeze[j] = c
+        }
+      }
+    }
+    for (let i = 0; i < n; i++) if (this.squeeze[i] < 1) poses[i].s *= this.squeeze[i]
   }
 
   /**

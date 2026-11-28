@@ -1,15 +1,19 @@
 /**
  * The practice page has no start screen (owner, Nov 27): "Start practice" on a lesson, the end card,
- * a unit page, a direct link or a skill link opens straight onto question 1, under a compact header
- * (the link back to the lesson, then "Question 1 of 9"). No intro copy, facts, skill list or Start
- * button is left over.
+ * a unit page or a direct link opens straight onto question 1, under a compact header (the link back
+ * to the lesson, then "Question 1 of 9"). No intro copy, facts or Start button is left over. An old
+ * link with ?skill=… opens the same full set, with no skill wording (owner, Nov 28). Opening the page
+ * records nothing: the set starts with the first checked answer (PracticeRunner's opensOnQuestion).
  */
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { courses, getSkill, lessonKey, skillKey } from '../content'
+import { getProgress } from '../lib/progress/store'
 import PracticePage from './PracticePage'
+import runnerSrc from '../components/problem/PracticeRunner.tsx?raw'
+import pageSrc from './PracticePage.tsx?raw'
 
 const lesson = courses
   .flatMap((c) => c.units.flatMap((u) => u.lessons))
@@ -44,20 +48,31 @@ describe('the practice page', () => {
     expect(words).toContain('Show me how')
   })
 
-  it('opens a skill link on question 1 of 4, naming the skill', () => {
+  it('opens an old skill link on the lesson’s full set, as if the query weren’t there', () => {
     const title = getSkill(skillId)?.title ?? ''
-    const markup = page(`/practice/${lessonKey(lesson.id)}?skill=${skillKey(skillId)}`)
-    const words = text(markup)
-    expect(words).toContain('Question 1 of 4')
-    expect(markup).toMatch(new RegExp(`<h1 class="[^"]*">${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</h1>`))
-    expect(words).toContain('Get 3 right to level up, 4 for Proficient.')
-    expect(words).not.toContain('Start practice')
+    for (const query of [`?skill=${skillKey(skillId)}`, '?skill=no-such-skill']) {
+      const markup = page(`/practice/${lessonKey(lesson.id)}${query}`)
+      const words = text(markup)
+      expect(words, query).toContain(`Question 1 of ${setSize}`)
+      expect(markup, query).toContain(`<h1 class="sr-only">Practice: ${lesson.title}</h1>`)
+      if (title && !lesson.title.includes(title)) expect(markup, query).not.toContain(`>${title}<`)
+      expect(words, query).not.toMatch(/skill|mastery|challenge|proficient|familiar|mastered|level up/i)
+    }
   })
 
-  it('opens the full set, with a note, for a skill that isn’t in the lesson', () => {
-    const words = text(page(`/practice/${lessonKey(lesson.id)}?skill=no-such-skill`))
-    expect(words).toContain('That skill isn’t part of this lesson, so here’s the lesson’s full practice set.')
-    expect(words).toContain(`Question 1 of ${setSize}`)
+  it('says nothing about skills or levels anywhere on the page', () => {
+    const words = text(page(`/practice/${lessonKey(lesson.id)}`))
+    expect(words).not.toMatch(/skill|mastery|challenge|proficient|familiar|mastered|level up/i)
+    expect(pageSrc).not.toMatch(/buildSkillPractice|skillIdFromKey|useSearchParams/)
+  })
+
+  it('records nothing just for opening the page: the set starts with the first checked answer', () => {
+    const before = getProgress().sessions.length
+    page(`/practice/${lessonKey(lesson.id)}`)
+    expect(getProgress().sessions.length).toBe(before)
+    // the session begins in submitFirst (Check or "Show me how"); on mount only behind a Start button
+    expect(runnerSrc).toMatch(/if \(!opensOnQuestion\) ensureSession\(\)/)
+    expect(runnerSrc).toMatch(/const session = ensureSession\(\)/)
   })
 
   it('still says when a lesson can’t be found', () => {

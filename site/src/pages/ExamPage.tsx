@@ -18,7 +18,7 @@ import { BookIcon, ClockIcon } from '../components/ui/Icon'
 
 /**
  * /exam/:courseId — the course exam: one ~90-minute sitting with no pause,
- * every skill of every recorded lesson at least once (at most twice), one part
+ * at least one question on every recorded lesson, one part
  * per unit. While the course is only partly recorded it says which lessons it
  * covers (and is shorter when there isn't enough to fill 90 minutes).
  */
@@ -95,7 +95,7 @@ function CourseExam({ course }: { course: Course }) {
         back={{ to: paths.course(course), label: course.title }}
         eyebrow={`${course.code ? `${course.code} · ` : ''}Course exam`}
         title={`${course.title} exam`}
-        lead="Every skill from the recorded lessons, in one timed sitting like the final exam. One part per unit, with Ontario sections and marks."
+        lead="Every recorded lesson, in one timed sitting like the final exam. One part per unit, with Ontario sections and marks."
         notice={notice}
         questions={draft.length}
         marks={marks}

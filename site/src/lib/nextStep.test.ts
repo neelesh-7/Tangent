@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { challengeInfo, clearAssessmentCache } from '../components/course/assessmentInfo'
+import { clearAssessmentCache } from '../components/course/assessmentInfo'
 import { mcv4u } from '../content/mcv4u/course'
 import type { Course, Lesson, Unit } from '../content/types'
-import { hasCourseActivity, isLessonDone, nextStep } from './nextStep'
+import { hasCourseActivity, isLessonDone, nextStep, practiceStepFor } from './nextStep'
 import type { MasteryLevel, ProgressState, SessionRecord, SkillProgress, VideoProgress } from './progress/types'
 
 // ---------------------------------------------------------------------------
@@ -90,7 +90,12 @@ describe('nextStep', () => {
 
   it('goes to practice once the video is watched', () => {
     const s = state({ videos: video('L1', { maxWatchedSec: 600, completed: true }) })
-    expect(nextStep(s, C)).toMatchObject({ kind: 'practice', lessonId: 'L1', href: '/practice/L1', label: 'Practice · Title L1', action: 'Start', meta: '6 questions · ~20 min' })
+    expect(nextStep(s, C)).toMatchObject({ kind: 'practice', lessonId: 'L1', href: '/practice/L1', label: 'Practice · Title L1', action: 'Start practice', meta: '6 questions · ~20 min' })
+  })
+
+  it('names the lesson page’s practice action in full: "Start practice", then "Try again"', () => {
+    expect(practiceStepFor(state(), U1, L1)).toMatchObject({ kind: 'practice', short: 'Practice', href: '/practice/L1', action: 'Start practice' })
+    expect(practiceStepFor(state({ sessions: [practiced('L1', 4)] }), U1, L1)).toMatchObject({ action: 'Try again', meta: 'Best 40% · aim for 70% on a new set' })
   })
 
   it('does not send someone back to the video once they have finished a practice set', () => {
@@ -112,7 +117,7 @@ describe('nextStep', () => {
     expect(nextStep(s, C)?.lessonId).toBe('L2')
   })
 
-  it('ignores 4-question skill practice when deciding whether practice is done', () => {
+  it('ignores the short sets older versions saved with a narrower scope when deciding whether practice is done', () => {
     const s = state({ sessions: [session({ lessonId: 'L1', total: 4, correct: 4, scope: { kind: 'skill', id: 'a' } })] })
     expect(isLessonDone(s, L1)).toBe(false)
     expect(nextStep(s, C)).toMatchObject({ kind: 'video', lessonId: 'L1' })
@@ -205,18 +210,13 @@ describe('nextStep', () => {
     expect(nextStep(s, C)).toMatchObject({ kind: 'unit-test', unitId: 'U2' })
   })
 
-  it('returns null when everything is done and no challenge is unlocked', () => {
-    const s = state({ sessions: [practiced('L1'), practiced('L2'), practiced('L3'), unitTest('U1'), unitTest('U2'), session({ mode: 'exam', scope: { kind: 'course', id: 'C' } })] })
-    expect(nextStep(s, C, undefined, { now: 10_000 })).toBeNull()
-  })
-
-  it('offers a mastery challenge at the very end when it is unlocked', () => {
+  it('returns null when everything is done, whatever the engine’s own records say', () => {
     const skills = { a: skill('a', 'familiar'), b: skill('b', 'familiar'), c: skill('c', 'proficient') }
     const s = state({ skills, sessions: [practiced('L1'), practiced('L2'), practiced('L3'), unitTest('U1'), unitTest('U2'), session({ mode: 'exam', scope: { kind: 'course', id: 'C' } })] })
-    expect(nextStep(s, C, undefined, { now: 10_000 })).toMatchObject({ kind: 'challenge', href: '/challenge/C' })
+    expect(nextStep(s, C)).toBeNull()
   })
 
-  it('lets a due challenge win on the home page only', () => {
+  it('never offers a challenge, even with questions due for review', () => {
     const now = 100 * 86_400_000
     const skills = {
       a: skill('a', 'proficient', { reviewStage: 1, nextReviewAt: now - 1 }),
@@ -224,12 +224,24 @@ describe('nextStep', () => {
       c: skill('c', 'familiar'),
     }
     const s = state({ skills, videos: video('L3', { maxWatchedSec: 60, updatedAt: now - 5 }) })
-    expect(nextStep(s, C, undefined, { challenge: true, now })?.kind).toBe('challenge')
-    expect(nextStep(s, C, undefined, { now })?.kind).toBe('video')
-    // already done today → normal step
-    const done = { ...s, sessions: [session({ mode: 'challenge', lessonId: null, startedAt: now - 100, finishedAt: now - 50 })] }
-    expect(challengeInfo(done, C, now).doneToday).toBe(true)
-    expect(nextStep(done, C, undefined, { challenge: true, now })?.kind).toBe('video')
+    expect(nextStep(s, C)?.kind).toBe('video')
+    // an old finished challenge counts as nothing in particular: the steps go on as before
+    const old = { ...s, sessions: [session({ mode: 'challenge', lessonId: null, startedAt: now - 100, finishedAt: now - 50 })] }
+    expect(nextStep(old, C)?.kind).toBe('video')
+  })
+
+  it('keeps the steps to watch, practice, the unit test and the exam: never a challenge or a skill', () => {
+    const steps = [
+      state({ videos: video('L1', { maxWatchedSec: 60 }) }),
+      state({ videos: video('L1', { maxWatchedSec: 600, completed: true }) }),
+      state({ sessions: [practiced('L1'), practiced('L2', 10, 3_000)] }),
+      state({ sessions: [practiced('L1'), practiced('L2'), practiced('L3'), unitTest('U1'), unitTest('U2')] }),
+    ].map((s) => nextStep(s, C))
+    expect(steps.map((x) => x?.kind)).toEqual(['video', 'practice', 'unit-test', 'exam'])
+    for (const x of steps) {
+      expect(x?.href).not.toMatch(/challenge|skill=/)
+      expect(`${x?.label} ${x?.short} ${x?.meta} ${x?.action}`).not.toMatch(/skill|mastery|challenge|proficient|familiar|mastered/i)
+    }
   })
 
   it('starts from the most recently touched unfinished lesson', () => {

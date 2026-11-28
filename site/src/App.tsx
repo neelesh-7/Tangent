@@ -17,7 +17,6 @@ const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 const UnitPage = lazy(() => import('./pages/UnitPage'))
 const UnitTestPage = lazy(() => import('./pages/UnitTestPage'))
 const ExamPage = lazy(() => import('./pages/ExamPage'))
-const ChallengePage = lazy(() => import('./pages/ChallengePage'))
 const NotesPrintPage = lazy(() => import('./pages/NotesPrintPage'))
 const UnitPrintPage = lazy(() => import('./pages/UnitPrintPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
@@ -55,7 +54,8 @@ const router = createBrowserRouter([
           { path: '/quiz/:lessonId', element: <LegacyQuizRedirect /> },
           { path: '/test/:unitId', element: page(<UnitTestPage />) },
           { path: '/exam/:courseId', element: page(<ExamPage />) },
-          { path: '/challenge/:courseId', element: page(<ChallengePage />) },
+          // the mastery challenge was removed (owner): old links land on the home page
+          { path: '/challenge/*', element: <Navigate to="/" replace /> },
           { path: '/search', element: <Navigate to="/" replace /> },
           { path: '/settings', element: page(<SettingsPage />) },
           { path: '/review', element: page(<ReviewPage />) },

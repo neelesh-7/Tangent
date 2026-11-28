@@ -32,9 +32,9 @@ export { checkPart, checkProblem, responseToLatex, answerToLatex, genericHint } 
 export { buildPracticeSet, buildReviewSet, estimateMinutes, QUIZ_SECTION_ORDER, quizSectionOf, DUE_PER_SKILL } from './session'
 export type { ReviewRef, ReviewReason } from './session'
 
-// Unit tests (~30 min), the course exam (~90 min, one sitting), 4-question skill practice and
-// mastery challenges (./assessments.ts). Coverage beats the clock: every skill of every ready lesson
-// in scope appears at least once and the time limit is derived from the items' estimates.
+// Unit tests (~30 min) and the course exam (~90 min, one sitting) (./assessments.ts). Coverage beats
+// the clock: every skill of every ready lesson in scope appears at least once and the time limit is
+// derived from the items' estimates.
 // Pages that only show blueprints (cards, intros) may import ./assessments directly so the answer
 // checker stays out of their bundle.
 export {
@@ -42,10 +42,6 @@ export {
   examBlueprint,
   buildUnitTest,
   buildExam,
-  buildSkillPractice,
-  buildMasteryChallenge,
-  challengeAvailability,
-  challengeSkills,
   readyLessonsOf,
   courseReadyLessons,
   timeLimitMinutes,
@@ -53,7 +49,7 @@ export {
   EXAM_TARGET_MINUTES,
   MAX_PER_SKILL,
 } from './assessments'
-export type { Blueprint, ExamBlueprint, ExamPartBlueprint, ExamRef, ChallengeAvailability } from './assessments'
+export type { Blueprint, ExamBlueprint, ExamPartBlueprint, ExamRef } from './assessments'
 
 /** Warm up the answer parser (a few ms once) so the first answer check is instant. Safe to call repeatedly. */
 export { preloadEngine } from './parse'

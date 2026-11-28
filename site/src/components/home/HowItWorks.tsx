@@ -28,8 +28,8 @@ function columns(accounts: boolean): { title: string; points: Point[] }[] {
       points: [
         { lead: 'Practice that shows you why', rest: ' an answer is wrong, then the full solution.' },
         { lead: 'A timed test for each unit', rest: ' and a practice exam over every recorded lesson, with your marks and every solution when you hand it in.' },
-        { lead: 'Review built from your own mistakes', rest: ', with fresh numbers, and spaced review so skills stick for the exam.' },
-        { lead: 'A mastery level for every skill', rest: ', from Attempted to Mastered, and mastery challenges once you’re ready.' },
+        { lead: 'Review built from your own mistakes', rest: ', with new numbers, plus quick check-ins on questions you got right a while ago so they stay with you for the exam.' },
+        { lead: 'Results that show what to go over', rest: ': your marks in each Ontario achievement category and, for anything you missed, the moment in the video to rewatch.' },
         accounts
           ? { lead: 'Your progress saves in this browser.', rest: ' An optional account (no email needed) syncs it everywhere you sign in.' }
           : { lead: 'Your progress saves in this browser.', rest: ' No sign-up needed.' },
@@ -54,7 +54,8 @@ export function HowItWorks() {
       <div className="mt-[calc(1.5rem+2vw)] grid gap-x-col-gap gap-y-12 md:grid-cols-2">
         {columns(FEATURES.accounts).map((col) => (
           <div key={col.title} className="min-w-0">
-            <h3 className="text-medium text-ink">{col.title}</h3>
+            {/* under the section's medium title, the columns' names are small capitals (owner, Nov 28: smaller titles) */}
+            <h3 className="font-sans text-sm font-medium uppercase tracking-[0.12em] text-ink">{col.title}</h3>
             <ul className="mt-5 border-t border-line">
               {col.points.map((p) => (
                 <li key={p.lead} className="border-b border-line py-3.5 text-body text-ink">

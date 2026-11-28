@@ -5,19 +5,15 @@ import { paths } from '../course/courseHelpers'
 import { humanizeId, type ActivityNames, type ActivityRow } from '../../lib/progress/selectors'
 import type { SessionRecord } from '../../lib/progress/types'
 
-export function skillTitle(skillId: string): string {
-  return getSkill(skillId)?.title ?? humanizeId(skillId.split('.').pop() ?? skillId)
-}
-
 export function lessonTitle(lessonId: string | null): string {
   if (!lessonId) return 'Mixed review'
   return getLesson(lessonId)?.lesson.title ?? 'Removed lesson'
 }
 
 /**
- * The lesson to show for a skill: `lessonId` (e.g. where it was last
- * practiced) if that lesson still exists, else the lesson the skill belongs
- * to in the course content, else `lessonId` as given.
+ * The lesson a question on `skillId` belongs to: `lessonId` (e.g. where it
+ * was last practiced) if that lesson still exists, else the lesson the
+ * content files it under, else `lessonId` as given.
  */
 export function skillLessonId(skillId: string, lessonId: string | null = null): string | null {
   if (lessonId && getLesson(lessonId)) return lessonId
@@ -30,7 +26,7 @@ export function reviewHref(lessonId?: string | null): string {
   return paths.review(lessonId ?? undefined)
 }
 
-/** A spaced review of the skills that are due (not the mistakes list). */
+/** A spaced review of the questions that are due (not the mistakes list). */
 export function dueReviewHref(): string {
   return '/review?focus=due'
 }
@@ -62,20 +58,20 @@ export function numberedLessonTitle(lessonId: string | null): string {
   return `${loc.unit.number}.${loc.unit.lessons.indexOf(loc.lesson) + 1} ${loc.lesson.title}`
 }
 
-/** Where to go again for a session (retake, practice again). */
+/**
+ * Where to go again for a session (retake, practice again). A short set saved by the removed
+ * per-topic practice goes to its lesson's practice; the removed mastery challenge has nowhere to go.
+ */
 export function sessionHref(s: Pick<SessionRecord, 'mode' | 'lessonId' | 'scope'>): string | undefined {
   switch (s.mode) {
     case 'practice':
-      if (!s.lessonId) return undefined
-      return s.scope?.kind === 'skill' ? paths.skillPractice(s.lessonId, s.scope.id) : paths.practice(s.lessonId)
+      return s.lessonId ? paths.practice(s.lessonId) : undefined
     case 'review':
       return reviewHref(s.lessonId)
     case 'unit-test':
       return s.scope?.kind === 'unit' ? paths.unitTest(s.scope.id) : undefined
     case 'exam':
       return s.scope?.kind === 'course' ? paths.exam(s.scope.id) : undefined
-    case 'challenge':
-      return s.scope?.kind === 'course' ? paths.challenge(s.scope.id) : courses[0] ? paths.challenge(courses[0].id) : undefined
     case 'quiz':
       return s.lessonId && getLesson(s.lessonId) ? lessonPath(s.lessonId) : undefined
     default:
@@ -88,21 +84,23 @@ export const activityNames: ActivityNames = {
   lesson: numberedLessonTitle,
   unit: unitTitle,
   course: courseTitle,
-  skill: skillTitle,
   href: (row: ActivityRow) => {
     if (row.type === 'video') return row.lessonId && getLesson(row.lessonId) ? lessonPath(row.lessonId) : undefined
     return sessionHref({ mode: row.type, lessonId: row.lessonId ?? null, scope: row.scope })
   },
 }
 
-/** Where an answer was given. 'quiz' = a lesson quiz saved before quizzes were removed. */
+/**
+ * Where an answer was given. 'quiz' = a lesson quiz saved before quizzes were removed; 'challenge' =
+ * a mixed set saved by the removed mastery challenge.
+ */
 export const MODE_LABEL: Record<SessionRecord['mode'], string> = {
   practice: 'Practice',
   quiz: 'Lesson quiz (old)',
   review: 'Review',
   'unit-test': 'Unit test',
   exam: 'Course exam',
-  challenge: 'Mastery challenge',
+  challenge: 'Mixed practice',
 }
 
 /** Label for an attempt's or session's mode; modes saved by a newer app version read as practice. */

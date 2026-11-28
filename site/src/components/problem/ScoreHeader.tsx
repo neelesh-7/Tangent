@@ -35,9 +35,9 @@ export interface ScoreHeaderProps {
  */
 export function ScoreHeader({ eyebrow, correct, total, timeSec, timeNote, marks, badge, children, className }: ScoreHeaderProps) {
   const pct = marks ? percent(marks.earned, marks.possible) : percent(correct, total)
-  // the arc keeps 3:1 against its line-strong track in every theme, in SkillBreakdown's bar colours:
-  // the success mark from 70%, the warning mark from 40%, white below (the accent tone is near-black
-  // in grey, 2.1:1 on the track)
+  // the arc keeps 3:1 against its line-strong track in every theme, in the mark colours: the success
+  // mark from 70%, the warning mark from 40%, white below (the accent tone is near-black in grey,
+  // 2.1:1 on the track)
   const tone = pct >= 70 ? 'success' : pct >= 40 ? 'warning' : 'brand'
   return (
     <div className={cx('grid grid-cols-1 gap-x-col-gap gap-y-5 md:grid-cols-[var(--left-col)_minmax(0,1fr)]', className)}>

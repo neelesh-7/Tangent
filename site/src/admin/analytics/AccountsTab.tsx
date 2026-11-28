@@ -72,7 +72,6 @@ export function AccountsTab({ ctx }: { ctx: TabContext }) {
         <StatGrid>
           <StatTile label="Accounts with progress" value={fmtCount(L.accounts)} hint="admins left out" />
           <StatTile label="Started a review" value={fmtCount(L.review[0])} hint={`${fmtCount(L.review[1])} finished one`} />
-          <StatTile label="Started a challenge" value={fmtCount(L.challenge[0])} hint={`${fmtCount(L.challenge[1])} finished one`} />
         </StatGrid>
         <div className="mt-5 grid gap-6 lg:grid-cols-2">
           <ChartBlock
