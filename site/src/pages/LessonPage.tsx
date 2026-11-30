@@ -103,10 +103,10 @@ function ReadyLesson({ loc }: { loc: LessonLocation }) {
     if (startAt !== undefined) statsVideoJump(lesson.id)
   }, [lesson.id, startAt])
   const allFacts = lessonProgressFacts(progress, lesson)
-  // "Your progress" never appears, or gains a line, mid-visit above the playing video
-  // (lessonFactsShown): only the kinds of fact the page opened with (ReadyLesson is keyed by lesson.id)
-  const [kindsAtOpen] = useState(() => new Set(allFacts.map((f) => f.kind)))
-  const facts = lessonFactsShown(allFacts, kindsAtOpen)
+  // "Your progress" never appears, gains or loses a line, or disappears mid-visit above the playing video
+  // (lessonFactsShown): one line per fact the page opened with (ReadyLesson is keyed by lesson.id)
+  const [factsAtOpen] = useState(() => allFacts)
+  const facts = lessonFactsShown(allFacts, factsAtOpen)
   const mistakeCount = mistakes(progress, { lessonId: lesson.id }).length
   const { prev, next, nextAny } = adjacentReadyLessons(course, lesson.id)
   const unitTest = unitTestInfo(unit)

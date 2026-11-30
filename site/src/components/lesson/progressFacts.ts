@@ -11,16 +11,19 @@ export interface LessonFact {
 }
 
 /**
- * The lines "Your progress" shows on the lesson page: only the kinds of fact the page opened with
- * (`kindsAtOpen`, taken once when it opens), each with its current text. So the block never appears,
- * and never gains a line, in the middle of a visit: the first progress report of a first play used
- * to add it, or add "Video 2% watched" under a "Practice best" line, above the playing video, moving
- * the player and its controls (about 100 px, or 26 px for one more line; on a 375 px phone under the
- * bottom tab bar; 27 px even beside the goals from 1280 px). What is new shows on the next visit; a
- * line already shown updates in place ("Video 40% watched", then "Video watched"). Empty: no block.
+ * The lines "Your progress" shows on the lesson page: one per fact the page opened with
+ * (`factsAtOpen`, taken once when it opens), each with its current text, or the text it opened
+ * with while that fact is gone (progress reset in another tab, or that tab cleared the site's data).
+ * So the block never appears, never gains or loses a line and never disappears in the middle of a
+ * visit: the first progress report of a first play used to add it, or add "Video 2% watched" under
+ * a "Practice best" line, above the playing video, moving the player and its controls (about 100 px,
+ * or 26 px for one more line; on a 375 px phone under the bottom tab bar; 27 px even beside the
+ * goals from 1280 px), and a reset in another tab removed it and the next report brought it back
+ * (103 px up, then down). What is new shows on the next visit; a line already shown updates in
+ * place ("Video 40% watched", then "Video watched"). Empty: no block.
  */
-export function lessonFactsShown(facts: readonly LessonFact[], kindsAtOpen: ReadonlySet<LessonFactKind>): string[] {
-  return facts.filter((f) => kindsAtOpen.has(f.kind)).map((f) => f.text)
+export function lessonFactsShown(facts: readonly LessonFact[], factsAtOpen: readonly LessonFact[]): string[] {
+  return factsAtOpen.map((open) => facts.find((f) => f.kind === open.kind)?.text ?? open.text)
 }
 
 /**
