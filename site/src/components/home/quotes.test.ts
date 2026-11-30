@@ -1,6 +1,7 @@
 /**
- * The home page quote (the owner's, the only one) stays off the live site until he approves the
- * words (QUOTES_APPROVED in src/config.ts); in development it shows with a "Draft" label.
+ * The home page quote (the owner's, the only one) shows on the live site only once he approves the
+ * words (QUOTES_APPROVED in src/config.ts; approved Nov 30 2026); before that, in development, it
+ * shows with a "Draft" label.
  */
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -13,12 +14,12 @@ const render = (approved: boolean, dev: boolean) => renderToStaticMarkup(createE
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length
 
 describe('the quote', () => {
-  it('follows the approval rule, and is still a draft', () => {
+  it('follows the approval rule, and is approved', () => {
     expect(quotesMode(false, false)).toBe('hidden')
     expect(quotesMode(false, true)).toBe('draft')
     expect(quotesMode(true, false)).toBe('live')
     expect(quotesMode(true, true)).toBe('live')
-    expect(QUOTES_APPROVED).toBe(false)
+    expect(QUOTES_APPROVED).toBe(true)
   })
 
   it('renders nothing at all on a production build until approved', () => {
@@ -40,7 +41,7 @@ describe('the quote', () => {
     expect(html).toContain(`${QUOTE.name}, who makes Tangent`)
   })
 
-  it('is the owner’s drafted words, signed with his first name and a short role', () => {
+  it('is the owner’s approved words, signed with his first name and a short role', () => {
     expect(QUOTE.name).toBe('Neelesh')
     expect(QUOTE.role).toBe('who makes Tangent')
     expect(QUOTE.text).toBe(

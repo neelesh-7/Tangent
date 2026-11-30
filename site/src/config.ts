@@ -65,10 +65,11 @@ export const FEATURES = {
 } as const
 
 /**
- * The homepage quote (the owner's, src/components/home/quoteRule.ts) stays hidden in production
- * until the owner approves the exact words. Flip to true only after he has said yes.
+ * The homepage quote (the owner's, src/components/home/quoteRule.ts) shows in production only once
+ * the owner has approved the exact words: he did on Nov 30 2026 ("yea thats good put it on the
+ * website"). Set it back to false, or get a new yes, before changing the words.
  */
-export const QUOTES_APPROVED: boolean = false
+export const QUOTES_APPROVED: boolean = true
 
 /** Every localStorage key the shell, video player and admin dashboard use, in one place. */
 export const STORAGE_KEYS = {

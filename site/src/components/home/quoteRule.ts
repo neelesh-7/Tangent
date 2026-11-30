@@ -1,8 +1,8 @@
 /**
  * The home page quote (docs/REDESIGN.md section 1): one from the owner, who makes Tangent on his own,
- * signed with his first name and a short role. These words were drafted and he hasn't approved them
- * yet, so the live site shows nothing until QUOTES_APPROVED (src/config.ts) is true; in development
- * and in a review preview build it shows with a "Draft" label so it can be reviewed.
+ * signed with his first name and a short role. These words were drafted and he approved them on
+ * Nov 30 2026 (QUOTES_APPROVED in src/config.ts is true). While a quote is not approved the live site
+ * shows nothing, and development and a review preview build show it with a "Draft" label.
  */
 
 export interface Quote {
@@ -12,7 +12,7 @@ export interface Quote {
   role: string
 }
 
-/** Draft words, exactly as proposed to the owner (not approved yet; Nov 30 he asked for the goal, not "I made Tangent"). */
+/** The owner's approved words (Nov 30 2026: the goal, not "I made Tangent", then shorter, then "yea thats good"). */
 export const QUOTE: Quote = {
   text: 'Every student should understand the idea first and see why an answer went wrong. Free, in the order school teaches it.',
   name: 'Neelesh',
