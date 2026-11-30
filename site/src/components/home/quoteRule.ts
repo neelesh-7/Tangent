@@ -12,9 +12,9 @@ export interface Quote {
   role: string
 }
 
-/** Draft words, exactly as proposed to the owner (not approved yet). */
+/** Draft words, exactly as proposed to the owner (not approved yet; Nov 30 he asked for the goal, not "I made Tangent"). */
 export const QUOTE: Quote = {
-  text: 'I made Tangent so you can understand the idea first, then apply it. When you get a question wrong, it shows you why. And it’s free, in the same order school teaches it.',
+  text: 'Every student should understand the idea before applying it, and see exactly why an answer went wrong. For free, in the same order school teaches it.',
   name: 'Neelesh',
   role: 'who makes Tangent',
 }

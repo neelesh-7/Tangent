@@ -44,7 +44,7 @@ describe('the quote', () => {
     expect(QUOTE.name).toBe('Neelesh')
     expect(QUOTE.role).toBe('who makes Tangent')
     expect(QUOTE.text).toBe(
-      'I made Tangent so you can understand the idea first, then apply it. When you get a question wrong, it shows you why. And it’s free, in the same order school teaches it.',
+      'Every student should understand the idea before applying it, and see exactly why an answer went wrong. For free, in the same order school teaches it.',
     )
     expect(words(QUOTE.text)).toBeGreaterThanOrEqual(20)
     expect(words(QUOTE.text)).toBeLessThanOrEqual(35)
