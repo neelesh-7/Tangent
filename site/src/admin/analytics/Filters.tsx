@@ -6,24 +6,30 @@
  */
 import { useId, useState } from 'react'
 import { buttonClass, cx } from '../../components/progress/styles'
+import { SMALL_TARGET } from '../../components/ui/buttonClasses'
 import { fmtDay } from './chartMath'
 import { MAX_RANGE_DAYS, PRESETS, lessonName, presetRange, spanDays, unitName, type Filters, type Outline, type Preset } from './model'
 
 /**
- * The selects and date fields: a form-field border (3:1), and on keyboard focus the white outline
- * around it, like the kit's inputClass. No focus:outline-none: in Tailwind v4 it sets the outline's
- * style to none, and the focus-visible width alone then draws nothing.
+ * The selects and date fields: 44 px tall at any pointer, like the kit's inputClass (a native field
+ * can't take an invisible larger target), a form-field border (3:1), and on keyboard focus the white
+ * outline around it. No focus:outline-none: in Tailwind v4 it sets the outline's style to none, and
+ * the focus-visible width alone then draws nothing.
  */
 const selectClass =
-  'min-h-9 pointer-coarse:min-h-11 max-w-full rounded-lg border border-field bg-surface px-2.5 text-sm text-ink ' +
+  'min-h-11 max-w-full rounded-lg border border-field bg-surface px-2.5 text-sm text-ink ' +
   'focus:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-solid focus-visible:outline-brand-500'
 
 /**
  * A choice in a group (the date range, whose figures): the chosen one is a white pill (a filled shape,
  * 5:1 or more against the panel in both themes, contrast.test.ts) besides aria-pressed or aria-checked;
- * the others are plain words with a tint under the pointer.
+ * the others are plain words with a tint under the pointer. Drawn 36 px tall for a mouse with a 44 px
+ * target (the kit's SMALL_TARGET, an invisible ::before reaching 4 px past each edge), 44 px itself on
+ * touch screens; so a group's wrapped rows stand 8 px apart with a mouse (choiceGroupClass), and the
+ * targets never overlap.
  */
-const choiceClass = 'min-h-9 min-w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-full px-3 text-sm font-medium transition-colors'
+const choiceClass = 'relative min-h-9 min-w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-full px-3 text-sm font-medium transition-colors'
+const choiceGroupClass = 'flex flex-wrap gap-x-1 gap-y-2 pointer-coarse:gap-y-1'
 
 export function FilterBar({
   filters,
@@ -66,7 +72,7 @@ export function FilterBar({
   return (
     <div className="space-y-3 rounded-card border border-line bg-surface p-3 sm:p-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div role="group" aria-label="Date range" className="flex flex-wrap gap-1">
+        <div role="group" aria-label="Date range" className={choiceGroupClass}>
           {PRESETS.map((p) => {
             const active = p.id === 'custom' ? showCustom : !showCustom && filters.preset === p.id
             return (
@@ -75,7 +81,7 @@ export function FilterBar({
                 type="button"
                 aria-pressed={active}
                 onClick={() => pick(p.id)}
-                className={cx(choiceClass, active ? 'bg-brand-600 text-on-brand' : 'text-ink hover:bg-surface-2')}
+                className={cx(choiceClass, SMALL_TARGET, active ? 'bg-brand-600 text-on-brand' : 'text-ink hover:bg-surface-2')}
               >
                 {p.label}
               </button>
@@ -92,7 +98,7 @@ export function FilterBar({
 
       {showCustom ? (
         <form
-          className="flex flex-wrap items-end gap-2 border-t border-line pt-3"
+          className="flex flex-wrap items-center gap-2 border-t border-line pt-3"
           onSubmit={(e) => {
             e.preventDefault()
             if (customOk) onChange({ ...filters, preset: 'custom', from: custom.from, to: custom.to })
@@ -172,7 +178,7 @@ export function FilterBar({
           </select>
         </label>
         {showSource ? (
-          <div role="radiogroup" aria-label="Whose figures" className="flex flex-wrap gap-1">
+          <div role="radiogroup" aria-label="Whose figures" className={choiceGroupClass}>
             {(
               [
                 ['everyone', 'Everyone (anonymous counts)'],
@@ -185,7 +191,7 @@ export function FilterBar({
                 role="radio"
                 aria-checked={filters.source === value}
                 onClick={() => onChange({ ...filters, source: value })}
-                className={cx(choiceClass, filters.source === value ? 'bg-brand-600 text-on-brand' : 'text-ink hover:bg-surface-2')}
+                className={cx(choiceClass, SMALL_TARGET, filters.source === value ? 'bg-brand-600 text-on-brand' : 'text-ink hover:bg-surface-2')}
               >
                 {label}
               </button>

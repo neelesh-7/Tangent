@@ -5,12 +5,13 @@
  * rows whose link covers the row, errors in words with an icon, no em dashes, and no focus outline
  * taken away without a replacement.
  */
-import { createElement, type ComponentType } from 'react'
+import { createElement, type ComponentType, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { RouteError } from '../components/layout/RouteError'
 import { CourseLessons } from '../components/progress/CourseLessons'
+import { PageSection, SideSection } from '../components/progress/PageSections'
 import { PracticeHistory } from '../components/progress/SessionHistory'
 import * as syncStatus from '../components/account/syncStatus'
 import { courses } from '../content'
@@ -94,6 +95,82 @@ describe('the error pages', () => {
     expect(html).toMatch(/<a [^>]*href="\/"[^>]*>.*Back to home<\/a>/)
     expect(html).toMatch(/<a [^>]*href="\/units"[^>]*>.*All units.*<\/a>/)
     expect(text).not.toContain(EM_DASH)
+  })
+})
+
+/** Every h2 with its own classes, its parent's tag and classes, and every ancestor's classes (a small tag walk over the markup). */
+function h2Context(html: string): { cls: string[]; parent: string; parentCls: string[]; ancestorCls: string[] }[] {
+  const VOID = new Set(['input', 'br', 'img', 'hr', 'meta', 'link', 'source', 'col', 'area', 'wbr'])
+  const unescape = (s: string) => s.replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&')
+  const stack: { tag: string; cls: string[] }[] = []
+  const out: { cls: string[]; parent: string; parentCls: string[]; ancestorCls: string[] }[] = []
+  for (const [, close, tag, attrs, self] of html.matchAll(/<(\/?)([a-zA-Z][\w-]*)([^>]*?)(\/?)>/g)) {
+    if (close) {
+      const i = stack.map((s) => s.tag).lastIndexOf(tag)
+      if (i >= 0) stack.length = i
+      continue
+    }
+    const cls = unescape(/\bclass="([^"]*)"/.exec(attrs)?.[1] ?? '')
+      .split(/\s+/)
+      .filter(Boolean)
+    if (tag === 'h2') out.push({ cls, parent: stack.at(-1)?.tag ?? '', parentCls: stack.at(-1)?.cls ?? [], ancestorCls: stack.flatMap((s) => s.cls) })
+    if (!self && !VOID.has(tag)) stack.push({ tag, cls })
+  }
+  return out
+}
+
+/** A font-size utility at any breakpoint or variant: text-medium, md:text-label, sm:text-2xl, text-[1.375rem]... */
+const SIZE_CLASS = /^(?:[^:]+:)*text-(?:huge|large|medium|label|body|xs|sm|base|lg|\d?xl|\[[\d.]+(?:rem|px|em)\])$/
+/** An ancestor's arbitrary variant that reaches into a section's title or grid ([&>section>h2]:..., [&>section]:grid-cols-...). */
+const REACHES_IN = /\[&[^\]]*(?:h2|section)[^\]]*\]:/
+
+describe('section titles', () => {
+  // every section title is in the medium size at every width (owner, Nov 28) by its own classes alone:
+  // one size class, text-medium, with no smaller or larger size at any breakpoint, and no page reaching in
+  // to change it. A SideSection's title sits above its group below 85rem and in the left label column
+  // from 85rem, where "Anonymous" fits it in that size; never in that column from 768 px.
+  const LEFT_FROM_85REM = 'min-[85rem]:grid-cols-[var(--left-col)_minmax(0,1fr)]'
+  const pages = PAGES
+  for (const { name, page } of pages) {
+    it(`${name}: every h2 is a section title in the medium size at every width`, () => {
+      const headings = h2Context(render(page))
+      if (name === 'Settings' || name === 'Privacy') expect(headings.length, name).toBeGreaterThanOrEqual(4)
+      for (const h of headings) {
+        expect(h.cls.filter((c) => SIZE_CLASS.test(c)), name).toEqual(['text-medium'])
+        expect(h.ancestorCls.filter((c) => REACHES_IN.test(c)), name).toEqual([])
+      }
+    })
+  }
+
+  for (const { name, page } of PAGES.filter((p) => p.name === 'Settings' || p.name === 'Privacy')) {
+    it(`${name}: each group's title is above it below 85rem and in the left column from 85rem`, () => {
+      for (const h of h2Context(render(page))) {
+        expect(h.parent, name).toBe('section')
+        expect(h.parentCls, name).toEqual(expect.arrayContaining(['grid', 'grid-cols-1', LEFT_FROM_85REM]))
+        // a column layout at any smaller breakpoint would squeeze a medium title into the narrow column
+        expect(h.parentCls.filter((c) => /grid-cols-/.test(c) && c !== 'grid-cols-1' && c !== LEFT_FROM_85REM), name).toEqual([])
+      }
+    })
+  }
+
+  it('SideSection and PageSection title in the medium size on their own, wherever they are used', () => {
+    // (children as createElement's own argument; the cast is only for the props type, which lists them)
+    const titled = (title: string) => ({ title }) as { title: string; children: ReactNode }
+    const html = renderToStaticMarkup(
+      createElement('div', null, createElement(SideSection, titled('Anonymous counts'), 'x'), createElement(PageSection, titled('Lessons'), 'y')),
+    )
+    const headings = h2Context(html)
+    expect(headings).toHaveLength(2)
+    for (const h of headings) expect(h.cls.filter((c) => SIZE_CLASS.test(c))).toEqual(['text-medium'])
+    expect(headings[0].parentCls).toEqual(expect.arrayContaining(['grid-cols-1', LEFT_FROM_85REM]))
+  })
+
+  it('the size check itself sees the sizes it must reject', () => {
+    for (const c of ['md:text-label', 'text-label', 'sm:text-2xl', 'text-[1.375rem]', 'min-[85rem]:text-large', 'text-sm']) expect(SIZE_CLASS.test(c), c).toBe(true)
+    for (const c of ['text-ink', 'text-muted', 'text-brand-ink', 'text-left']) expect(SIZE_CLASS.test(c), c).toBe(false)
+    // (written in two parts so Tailwind, which scans this file too, doesn't build CSS for them)
+    expect(REACHES_IN.test('md:[&>section>h2]' + ':text-medium')).toBe(true)
+    expect(REACHES_IN.test('min-[85rem]:[&>section]' + ':grid-cols-1')).toBe(true)
   })
 })
 

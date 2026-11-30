@@ -2,15 +2,19 @@ import { MathText } from '../math/MathText'
 import { cx } from '../ui/cx'
 import { CheckIcon } from '../ui/Icon'
 
-/** "What you'll learn": the lesson's "I can …" goals, under the lesson title. */
+/**
+ * "What you'll learn": the lesson's "I can …" goals, under the lesson title. Its title is a section
+ * title, so it takes the medium size like every other one on the page (owner, Nov 28), with the
+ * list under it as under "Key ideas".
+ */
 export function LessonGoals({ goals, className }: { goals: readonly string[]; className?: string }) {
   if (goals.length === 0) return null
   return (
     <section aria-labelledby="lesson-goals" className={cx('min-w-0', className)}>
-      <h2 id="lesson-goals" className="font-sans text-sm font-medium uppercase tracking-[0.12em] text-muted">
+      <h2 id="lesson-goals" className="text-medium text-ink">
         What you’ll learn
       </h2>
-      <ul className="mt-3 max-w-[62ch] space-y-2">
+      <ul className="mt-4 max-w-[62ch] space-y-2">
         {goals.map((g) => (
           <li key={g} className="flex gap-3 text-body text-ink">
             {/* the tick sits on the first line of the goal (text-body is 1.35 lines high) */}

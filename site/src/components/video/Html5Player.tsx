@@ -99,6 +99,14 @@ const HIDE_AFTER_MS = 2600
 const ctrlBtn =
   'grid size-11 shrink-0 place-items-center rounded-lg text-white/90 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-player-focus'
 
+/**
+ * The poster's Resume and Start over pills: drawn 36 px tall with a mouse, their target 44 all the
+ * same (an invisible ::before reaching 4 px above and below, to the pill's own edge, and no wider, so
+ * the two never share a point); 44 px drawn on a touch screen, where the ::before adds nothing.
+ */
+const posterPill =
+  "relative h-9 pointer-coarse:h-11 rounded-full font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-player-focus before:absolute before:inset-x-0 before:inset-y-[min(0px,calc(50%_-_1.375rem))] before:content-['']"
+
 const rateLabel = (r: number) => (r === 1 ? 'Normal' : `${r}×`)
 
 function setTrackMode(track: TextTrack | undefined, mode: TextTrackMode) {
@@ -645,11 +653,12 @@ export function Html5Player({
         </div>
       ) : null}
 
-      {/* poster: play (or resume) plus the video's length and chapter count. On a touch phone the resume
-          pills grow to 44 px and the seek bar's hit area reaches 20 px above its track, so the column
-          sits higher: the length pill clears the track and the Resume pills clear the seek target. */}
+      {/* poster: play (or resume) plus the video's length and chapter count. The seek bar's 44 px target
+          reaches 20 px above its track (with a mouse too), so below sm the column sits higher, at any
+          pointer: the length pill clears the track and the Resume pills' 44 px targets (44 px drawn on a
+          touch screen) clear the seek target. */}
       {showPoster ? (
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-linear-to-t from-black/60 via-black/10 to-black/5 px-3 pb-10 sm:gap-3.5 sm:pb-14 max-sm:pointer-coarse:gap-1.5 max-sm:pointer-coarse:pb-16">
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-linear-to-t from-black/60 via-black/10 to-black/5 px-3 pb-16 sm:gap-3.5 sm:pb-14">
           {resumeOffer !== null ? (
             <div className="pointer-events-auto flex animate-pop-in items-center gap-1 rounded-full bg-black/80 p-1 text-sm shadow-pop backdrop-blur">
               <button
@@ -658,7 +667,7 @@ export function Html5Player({
                   play()
                   focusControls()
                 }}
-                className="h-9 pointer-coarse:h-11 rounded-full bg-player-accent px-3.5 font-semibold text-player-on-accent transition-colors hover:bg-player-accent/85 focus-visible:outline-2 focus-visible:outline-player-focus"
+                className={cx(posterPill, 'bg-player-accent px-3.5 text-player-on-accent hover:bg-player-accent/85')}
               >
                 Resume from {formatClock(resumeOffer)}
               </button>
@@ -668,7 +677,7 @@ export function Html5Player({
                   seek(0, true)
                   focusControls()
                 }}
-                className="inline-flex h-9 pointer-coarse:h-11 items-center gap-1.5 rounded-full px-3 font-semibold text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-player-focus"
+                className={cx(posterPill, 'inline-flex items-center gap-1.5 px-3 text-white/90 hover:bg-white/10')}
               >
                 <RotateIcon size={15} />
                 Start over
@@ -733,24 +742,32 @@ export function Html5Player({
         </div>
       ) : null}
 
-      {/* end screen (kept clear of the control bar, which stays up for scrubbing back) */}
+      {/* end screen: the scrim covers the whole picture; its content lives in a box that ends where the
+          seek bar's 44 px target begins (the control bar stays up for scrubbing back), so a card or
+          button can never sit on the seek target or the control row, however small the player, even
+          when the box has to scroll. The seek target's top is the control bar's bottom padding plus the
+          button row (44) plus the seek bar (44): 4 + 88 below sm, 8 + 88 from sm (playerLayout.test.ts).
+          Inside, 6 px at the top and 4 px at the bottom keep the cards' focus rings (2 px out, 2 px
+          wide) inside the box. */}
       {ended ? (
-        <div className="absolute inset-0 grid animate-fade-in place-items-center overflow-y-auto bg-black/75 px-3 pb-[4.75rem] pt-3 text-center backdrop-blur-[3px] sm:pb-[5.25rem] @md:px-6">
-          {typeof endScreen === 'function' ? (
-            <EndScreenSlot render={endScreen} replay={replay} />
-          ) : (
-            <div className="flex flex-col items-center gap-3">
-              {endScreen}
-              <button
-                type="button"
-                onClick={replay}
-                className="inline-flex h-10 pointer-coarse:h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
-              >
-                <RotateIcon size={16} />
-                Replay
-              </button>
-            </div>
-          )}
+        <div className="absolute inset-0 animate-fade-in bg-black/75 backdrop-blur-[3px]">
+          <div className="absolute inset-x-0 top-0 bottom-[5.75rem] grid place-items-center overflow-y-auto overscroll-contain px-3 pb-1 pt-1.5 text-center sm:bottom-[6rem] @md:px-6">
+            {typeof endScreen === 'function' ? (
+              <EndScreenSlot render={endScreen} replay={replay} />
+            ) : (
+              <div className="flex flex-col items-center gap-3">
+                {endScreen}
+                <button
+                  type="button"
+                  onClick={replay}
+                  className="inline-flex h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
+                >
+                  <RotateIcon size={16} />
+                  Replay
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       ) : null}
 
@@ -767,7 +784,7 @@ export function Html5Player({
                 setError(false)
                 videoRef.current?.load()
               }}
-              className="mt-4 inline-flex h-10 pointer-coarse:h-11 items-center gap-2 rounded-full bg-player-accent px-4 text-sm font-semibold text-player-on-accent hover:bg-player-accent/85 focus-visible:outline-2 focus-visible:outline-player-focus"
+              className="mt-4 inline-flex h-11 items-center gap-2 rounded-full bg-player-accent px-4 text-sm font-semibold text-player-on-accent hover:bg-player-accent/85 focus-visible:outline-2 focus-visible:outline-player-focus"
             >
               <RotateIcon size={16} />
               Try again
@@ -792,26 +809,38 @@ export function Html5Player({
         <div className="px-1.5">
           <SeekBar video={el} duration={duration} chapters={video.chapters} onSeek={(t) => seek(t)} />
         </div>
+        {/* The button row. Optional controls join it by the player's own width (container queries: the
+            player is a @container), widest first to go, so nothing ever overlaps at any width, with a
+            mouse or on a touch screen. The worst case is a mouse from sm, a lesson with two qualities
+            and picture-in-picture, a time like "14:20 / 14:23" (109 px) and "1.25×" (55 px) as the
+            speed; with 2 px gaps, a row of play, time, speed, captions, settings and fullscreen takes
+            356 px, and the row is the player less 24 px of padding (16 below sm). So: mute from 448
+            (needs 432), the 10 s skips from 528 (524), the volume slider from 608 (604, a mouse only),
+            picture-in-picture from 672 (650) and keyboard shortcuts from 768 (696, a mouse only); below
+            320 the time drops its "/ length" (the poster showed the length). The chapter title takes
+            what is left from 768 and truncates. playerLayout.test.ts holds these sums. */}
         <div className="flex items-center gap-0.5">
           <Tooltip content={playing ? 'Pause (k)' : 'Play (k)'} align="start">
             <button ref={playPauseRef} type="button" onClick={togglePlay} aria-label={playing ? 'Pause' : 'Play'} aria-keyshortcuts="k Space" className={ctrlBtn}>
               {playing ? <PauseIcon size={22} /> : <PlayIcon size={22} />}
             </button>
           </Tooltip>
-          <Tooltip content="Back 10 s (j)">
-            <button type="button" onClick={() => seekBy(-10)} aria-label="Back 10 seconds" aria-keyshortcuts="j" className={cx(ctrlBtn, 'hidden sm:grid')}>
-              <SkipBackIcon size={20} />
-            </button>
-          </Tooltip>
-          <Tooltip content="Forward 10 s (l)">
-            <button type="button" onClick={() => seekBy(10)} aria-label="Forward 10 seconds" aria-keyshortcuts="l" className={cx(ctrlBtn, 'hidden sm:grid')}>
-              <SkipForwardIcon size={20} />
-            </button>
-          </Tooltip>
+          <div data-player-skips="" className="hidden items-center gap-0.5 @min-[33rem]:flex">
+            <Tooltip content="Back 10 s (j)">
+              <button type="button" onClick={() => seekBy(-10)} aria-label="Back 10 seconds" aria-keyshortcuts="j" className={ctrlBtn}>
+                <SkipBackIcon size={20} />
+              </button>
+            </Tooltip>
+            <Tooltip content="Forward 10 s (l)">
+              <button type="button" onClick={() => seekBy(10)} aria-label="Forward 10 seconds" aria-keyshortcuts="l" className={ctrlBtn}>
+                <SkipForwardIcon size={20} />
+              </button>
+            </Tooltip>
+          </div>
           <VolumeControl muted={muted} volume={volume} onToggleMute={toggleMute} onVolume={changeVolume} buttonClassName={ctrlBtn} />
           <TimeReadout video={el} duration={duration} chapters={video.chapters} onChapterChange={onChapterChange} />
 
-          <div className="ml-auto flex items-center gap-0.5">
+          <div className="ml-auto flex shrink-0 items-center gap-0.5">
             {/* phones get speed from the settings menu */}
             <SelectMenu
               className="max-sm:hidden"
@@ -849,18 +878,23 @@ export function Html5Player({
               onRate={changeRate}
               buttonClassName={ctrlBtn}
             />
+            {/* hidden with their tooltip wrappers (display: contents once shown), so a hidden one leaves no gap */}
             {supportsPip ? (
-              <Tooltip content={pip ? 'Exit picture-in-picture' : 'Picture-in-picture'}>
-                <button type="button" onClick={togglePip} aria-label="Picture-in-picture" aria-pressed={pip} className={cx(ctrlBtn, 'hidden sm:grid')}>
-                  <PipIcon size={22} />
+              <span data-player-pip="" className="hidden @2xl:contents">
+                <Tooltip content={pip ? 'Exit picture-in-picture' : 'Picture-in-picture'}>
+                  <button type="button" onClick={togglePip} aria-label="Picture-in-picture" aria-pressed={pip} className={ctrlBtn}>
+                    <PipIcon size={22} />
+                  </button>
+                </Tooltip>
+              </span>
+            ) : null}
+            <span data-player-shortcuts="" className="hidden pointer-fine:@3xl:contents">
+              <Tooltip content="Keyboard shortcuts (?)">
+                <button type="button" onClick={openShortcuts} aria-label="Keyboard shortcuts" className={ctrlBtn}>
+                  <KeyboardIcon size={22} />
                 </button>
               </Tooltip>
-            ) : null}
-            <Tooltip content="Keyboard shortcuts (?)">
-              <button type="button" onClick={openShortcuts} aria-label="Keyboard shortcuts" className={cx(ctrlBtn, 'hidden pointer-fine:md:grid')}>
-                <KeyboardIcon size={22} />
-              </button>
-            </Tooltip>
+            </span>
             {supportsFs ? (
               <Tooltip content={fullscreen ? 'Exit fullscreen (f)' : 'Fullscreen (f)'} align="end">
                 <button type="button" onClick={toggleFs} aria-label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'} aria-keyshortcuts="f" className={ctrlBtn}>
@@ -902,21 +936,23 @@ function TimeReadout({
     onChapterChange?.(index)
   }, [index, onChapterChange])
 
+  // Two items of the button row: the time never shrinks (the row's container queries keep room for it),
+  // the chapter title takes what is left and truncates
   return (
-    <div className="ml-1.5 flex min-w-0 items-center gap-2 text-[0.8rem] sm:text-sm">
-      <span className="whitespace-nowrap font-mono tabular-nums text-white/90">
+    <>
+      <span data-player-time="" className="ml-1.5 shrink-0 whitespace-nowrap font-mono text-[0.8rem] tabular-nums text-white/90 sm:text-sm">
         {formatClock(time)}
-        <span className="text-white/60"> / {formatClock(duration)}</span>
+        <span className="text-white/60 @max-xs:hidden"> / {formatClock(duration)}</span>
       </span>
       {chapter ? (
-        <span className="hidden min-w-0 truncate text-white/75 md:inline">
+        <span className="ml-1.5 hidden min-w-0 truncate text-sm text-white/75 @3xl:inline">
           <span aria-hidden="true" className="mr-2 text-white/40">
             •
           </span>
           {chapter.title}
         </span>
       ) : null}
-    </div>
+    </>
   )
 }
 

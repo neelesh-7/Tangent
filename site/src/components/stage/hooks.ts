@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useId, useSyncExternalStore, type R
 import { StageContext } from './context'
 import { configKey } from './stageMath'
 import type { StageSectionOptions } from './store'
-import type { StageConfig } from './types'
+import type { Rect, StageConfig } from './types'
 
 const noop = () => {}
 
@@ -83,4 +83,16 @@ export function usePointedLesson(): string | null {
   const registry = useContext(StageContext)
   const subscribe = useCallback((listener: () => void) => (registry ? registry.watchPointed(listener) : noWatch()), [registry])
   return useSyncExternalStore(subscribe, registry ? registry.pointed : noPoint, noPoint)
+}
+
+const noBox = () => false
+
+/**
+ * The units array's open card on screen, for hover intent in the units list (hoverIntent.ts): call
+ * the returned function with a Rect to fill (px, viewport: the card as drawn and where it is
+ * growing to); it returns false when the array has no open card, or outside a StageProvider.
+ */
+export function useOpenCardBox(): (out: Rect) => boolean {
+  const registry = useContext(StageContext)
+  return registry ? registry.openCardBox : noBox
 }

@@ -200,7 +200,7 @@ function Overview({ state, openMistakes }: { state: ProgressState; openMistakes:
             titleClassName="text-medium text-ink"
             to="/settings"
             stretch
-            meta="In Settings. Progress is saved in this browser automatically."
+            meta="In Settings"
           />
         </RowList>
       </PageSection>
@@ -236,7 +236,7 @@ function MistakesCta({ count }: { count: number }) {
         </Link>
       }
     >
-      <p>{plural(count, 'mistake')} still to fix. You’ll get fresh questions aimed at exactly what went wrong.</p>
+      <p>{plural(count, 'mistake')} still to fix.</p>
     </ActionRow>
   )
 }
@@ -281,8 +281,7 @@ function EmptyState({ state }: { state: ProgressState }) {
   const next = course ? continueLesson(state, course) : null
   return (
     <ActionRow icon={<ChartIcon size={20} />} title="Your progress shows up here" titleAs="h2">
-      <p>Watch a lesson and try the practice questions. Your scores, test results and a log of your mistakes build up as you go.</p>
-      <div className="mt-6 flex flex-wrap gap-3">
+      <div className="mt-4 flex flex-wrap gap-3">
         {next ? (
           <Link to={lessonPath(next.id)} className={buttonClass('primary')}>
             Start with {next.title}

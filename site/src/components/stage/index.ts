@@ -9,6 +9,7 @@
  * - useStageSectionHolds(ref): whether that section's setting holds the ring by itself (no
  *   transition under way), when a lesson list may open its active row's card;
  * - usePointedLesson(): the lesson whose card the mouse is over in the units array;
+ * - useOpenCardBox(): where the units array's open card is on screen (hover intent, hoverIntent.ts);
  * - STAGE_PRESETS: starting settings to spread.
  *
  * Cards open on hover or tap in a section whose setting has `browse` (the home page's browse
@@ -20,6 +21,6 @@
  * section's a caption beside it.
  */
 export { StageProvider } from './StageProvider'
-export { useFocusLesson, usePointedLesson, useStagePage, useStageSection, useStageSectionHolds } from './hooks'
+export { useFocusLesson, useOpenCardBox, usePointedLesson, useStagePage, useStageSection, useStageSectionHolds } from './hooks'
 export { AFTER_BROWSE, BROWSE_SECTION, STAGE_PRESETS, UNITS_SECTION } from './presets'
 export type { Rect, StageConfig, StageLayout, StageSet } from './types'

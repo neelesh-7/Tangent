@@ -1609,6 +1609,7 @@ export interface PoseInput {
 
 const _ringP = newPose()
 const _arrP = newPose()
+const _slotP = newPose()
 const _turnQ: Quat = [0, 0, 0, 1]
 const _openQ: Quat = [0, 0, 0, 1]
 const _expandO: ExpandOptions = { grow: 1, pull: 0, turn: 0 }
@@ -1657,6 +1658,68 @@ export function keepInside(pose: Pose, rest: number, vp: Viewport, zone: Rect): 
   pose.p[1] -= ey * perPx
   return pose
 }
+
+/**
+ * How much a card open in the units array is kept inside its zone (keepInArray) at morph `t` (0 ring
+ * .. 1 array): all of it from `full` on, none below `from`, easing between, so a card open while the
+ * array forms or unrolls (one the mouse opened as it formed, a row's closing as the page scrolls back
+ * up) comes in or goes free gradually, never in one frame. The mouse opens a card only where it is
+ * all of it (ARRAY_HOVER.layout, stageMath.test.ts).
+ */
+export const ARRAY_KEEP = { from: 0.85, full: 0.95 } as const
+
+export function arrayKeepShare(t: number): number {
+  return smoothstep((t - ARRAY_KEEP.from) / (ARRAY_KEEP.full - ARRAY_KEEP.from))
+}
+
+const _keepFree = newPose()
+const _keepBase: Rect = { left: 0, top: 0, width: 0, height: 0 }
+const _keepRoom: Rect = { left: 0, top: 0, width: 0, height: 0 }
+
+/**
+ * keepInside for a card `x` open in the units array (`base`: its pose before it opens), by `share`
+ * (arrayKeepShare; below 1 its pose is mixed with where it would be free). Its box stays inside
+ * `zone` grown on each side by (1 - x) of what its resting box already sticks out there: fully open,
+ * inside the zone itself; less open, out at most as far as its resting place is, less what it has
+ * grown. So a card closing as the array slides on glides from where it was kept back to its place
+ * as it closes, and one opening at the zone's edge moves in as it grows, each as smoothly as it
+ * opens or closes. (Kept fully while open at all, a closing card stayed at the zone's edge while its
+ * place slid away, then jumped there in one frame as it finished closing, Nov 29.)
+ */
+export function keepInArray(pose: Pose, base: Pose, x: number, share: number, vp: Viewport, zone: Rect): Pose {
+  if (!(share > 0)) return pose
+  const free = share < 1 ? copyPose(pose, _keepFree) : null
+  const loose = 1 - clamp01(x)
+  const room = _keepRoom
+  room.left = zone.left
+  room.top = zone.top
+  let right = zone.left + zone.width
+  let bottom = zone.top + zone.height
+  if (loose > 0 && cardQuad(base, vp, _keepQuad)) {
+    const b = quadBounds(_keepQuad, _keepBase)
+    room.left -= loose * Math.max(0, zone.left - b.left)
+    room.top -= loose * Math.max(0, zone.top - b.top)
+    right += loose * Math.max(0, b.left + b.width - right)
+    bottom += loose * Math.max(0, b.top + b.height - bottom)
+  }
+  room.width = right - room.left
+  room.height = bottom - room.top
+  keepInside(pose, base.s, vp, room)
+  if (free) {
+    for (let k = 0; k < 3; k++) pose.p[k] = mix(free.p[k], pose.p[k], share)
+    pose.s = mix(free.s, pose.s, share)
+  }
+  return pose
+}
+
+/**
+ * When the mouse may open a card in the units array (the engine): once the array holds the ring
+ * (the layout, by the scroll and as sprung, at least `layout` of the way from the ring) and the card
+ * is within `slot` of its height of its place in the formed array at every corner (CardPoser
+ * offSlot): the array has formed and only settles the last of the way. (It waited for the scroll to
+ * end the whole blend, the Units title in the top quarter of the screen, Nov 29.)
+ */
+export const ARRAY_HOVER = { layout: 0.98, slot: 0.5 } as const
 
 /**
  * The orientation of a card opened on the browse section's ring at `p` (its open place), from its
@@ -1828,6 +1891,26 @@ function imageQuad(pose: Pose, side: number, out: Float64Array): boolean {
   return true
 }
 
+const _gc: Vec3 = [0, 0, 0]
+const _ga: Vec3 = [0, 0, 0]
+const _gb: Vec3 = [0, 0, 0]
+
+/** How far apart the same corner of two cards is at most (scene units). */
+export function poseCornerGap(a: Pose, b: Pose): number {
+  let most = 0
+  for (let k = 0; k < 4; k++) {
+    _gc[0] = IMAGE_CORNERS[k][0] * RING.cardW * a.s
+    _gc[1] = IMAGE_CORNERS[k][1] * RING.cardH * a.s
+    _gc[2] = 0
+    quatRotate(a.q, _gc, _ga)
+    _gc[0] = IMAGE_CORNERS[k][0] * RING.cardW * b.s
+    _gc[1] = IMAGE_CORNERS[k][1] * RING.cardH * b.s
+    quatRotate(b.q, _gc, _gb)
+    most = Math.max(most, Math.hypot(a.p[0] + _ga[0] - b.p[0] - _gb[0], a.p[1] + _ga[1] - b.p[1] - _gb[1], a.p[2] + _ga[2] - b.p[2] - _gb[2]))
+  }
+  return most
+}
+
 /** Which side of the edge a to b the point (x, y) is on, times `sign` (positive: inside). */
 function edgeSide(ax: number, ay: number, bx: number, by: number, x: number, y: number, sign: number): number {
   return sign * ((bx - ax) * (y - ay) - (by - ay) * (x - ax))
@@ -1960,6 +2043,12 @@ export class CardPoser {
   readonly squeeze: Float64Array
   /** how far each card's neighbours move for it on the browse section's ring at full (spacings): as much as it grows on screen */
   private readonly room: Float64Array
+  /**
+   * how far each card's resting place is from its place in the formed array (its slide and the
+   * room it makes for an open card included), at its furthest corner, in the card's heights there;
+   * Infinity on a ring (ARRAY_HOVER)
+   */
+  readonly offSlot: Float64Array
 
   readonly slots: CardSlots
 
@@ -1985,6 +2074,7 @@ export class CardPoser {
     for (const g of slots.groups) for (let i = g.first; i <= g.last; i++) this.first[i] = g.first
     this.openOrder = new Int32Array(n)
     this.squeeze = new Float64Array(n).fill(1)
+    this.offSlot = new Float64Array(n).fill(Infinity)
   }
 
   /** Forget the last frame (after a jump: the page changed, reduced motion snapped): the next frame takes the short way. */
@@ -2037,6 +2127,8 @@ export class CardPoser {
     const morphing = layout > 0 && layout < 1
     if (morphing) unrollFrame(t, (pos[0] + pos[n - 1]) / 2, ringLength, shape, motion, frame, shift, this.unroll)
     const dip = 1 - MORPH.dip * morphRoom(t)
+    // how much a card open in the units array is kept inside its zone (none on a ring)
+    const keepShare = keepArray && layout > 0 ? arrayKeepShare(t) : 0
     for (let i = 0; i < n; i++) {
       this.morph[i] = t
       const base = this.bases[i]
@@ -2060,8 +2152,14 @@ export class CardPoser {
       if (turn <= 0) copyQuat(_ringP.q, base.q)
       else if (turn >= 1) copyQuat(_arrP.q, base.q)
       else slerpContinuous(_ringP.q, _arrP.q, turn, seen ? this.prevBase[i] : null, base.q)
-      base.s *= mix(RECEDE_SCALE, 1, Math.min(1, emph[i]))
+      const recede = mix(RECEDE_SCALE, 1, Math.min(1, emph[i]))
+      base.s *= recede
       copyQuat(base.q, this.prevBase[i])
+      if (layout > 0) {
+        copyPose(_arrP, _slotP)
+        _slotP.s *= recede
+        this.offSlot[i] = poseCornerGap(base, _slotP) / (RING.cardH * _slotP.s)
+      } else this.offSlot[i] = Infinity
 
       const pose = this.poses[i]
       const browse = this.browse * (1 - t)
@@ -2071,7 +2169,7 @@ export class CardPoser {
       // its growth in card widths, in spacings (a card's width is the same share of a spacing all round)
       if (grown > 0) this.room[i] = Math.min(PUSH.browse.most, PUSH.browse.amount + (PUSH.browse.share * (grown - 1) * shape.cardSize * RING.cardW * ringLength) / (2 * Math.PI * RING.radius))
       if (keep && browse > 0 && open[i] > 0) keepInside(pose, base.s, keep.vp, keep.zone)
-      else if (keepArray && t >= 1 && open[i] > 0) keepInside(pose, base.s, keepArray.vp, keepArray.zone)
+      else if (keepArray && keepShare > 0 && open[i] > 0) keepInArray(pose, base, open[i], keepShare, keepArray.vp, keepArray.zone)
       copyQuat(pose.q, this.prevOpen[i])
       this.seen[i] = 1
       // where an open card is growing to (or was, closing): fully open, straight to its pose
@@ -2079,7 +2177,7 @@ export class CardPoser {
       if (this.fullOk[i]) {
         this.openPose(i, base, 1, expand, browse, front, false, 0, this.full[i])
         if (keep && browse > 0) keepInside(this.full[i], base.s, keep.vp, keep.zone)
-        else if (keepArray && t >= 1) keepInside(this.full[i], base.s, keepArray.vp, keepArray.zone)
+        else if (keepArray && keepShare > 0) keepInArray(this.full[i], base, 1, keepShare, keepArray.vp, keepArray.zone)
       }
     }
     this.keepApart(open)
@@ -2851,6 +2949,13 @@ export interface HoverInput {
   holding: boolean
   /** whether a card may open: grown to the full, it stays inside the browse section */
   canOpen(card: number): boolean
+  /**
+   * the pointer is travelling (the units array: heading for the open card, or moving fast;
+   * hoverIntent.ts `travels`): the card under it does not count as rested on, its dwell starts again
+   */
+  travelling?: boolean
+  /** how long the pointer rests on a card before it opens (HOVER.dwellMs unless given; the units array: HOVER_INTENT.switchMs) */
+  dwellMs?: number
 }
 
 /** The open card closes once the pointer has been off it LEAVE grace; true while waiting. */
@@ -2871,8 +2976,9 @@ function closeAfterGrace(s: HoverState, inp: HoverInput): boolean {
 
 /**
  * One frame of hover (in place, on `s`):
- * - a card opens once the moving mouse has rested on it HOVER.dwellMs, and moving onto another card
- *   opens that one instead;
+ * - a card opens once the moving mouse has rested on it HOVER.dwellMs (`dwellMs` if given), and
+ *   moving onto another card opens that one instead; while the pointer is `travelling` (hover intent
+ *   in the units array) no card counts as rested on, so the open card stays;
  * - the open card stays while the pointer is over it or its caption, and closes HOVER.leaveGraceMs
  *   after the pointer leaves it, without any hold: coming back to it opens it again, also while it
  *   is still closing, and so does going to another card and back;
@@ -2902,11 +3008,11 @@ export function stepHover(s: HoverState, inp: HoverInput): boolean {
     return closeAfterGrace(s, inp)
   }
   s.leaveSince = 0
-  if (card !== s.candidate) {
+  if (card !== s.candidate || inp.travelling) {
     s.candidate = card
     s.candidateSince = inp.now
   }
-  if (inp.now - s.candidateSince >= HOVER.dwellMs) {
+  if (inp.now - s.candidateSince >= (inp.dwellMs ?? HOVER.dwellMs)) {
     s.open = card
     s.candidate = -1
     return false

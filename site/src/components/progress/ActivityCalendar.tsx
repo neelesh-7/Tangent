@@ -82,6 +82,32 @@ export function ActivityCalendar({ activity, firstDay, now, initialView = { kind
     box.scrollLeft = mark ? Math.max(0, mark.offsetLeft + mark.offsetWidth - box.clientWidth + 4) : box.scrollWidth
   }, [view, today, scrolls])
 
+  // a month name that starts under the sticky weekday column would show cut ("ug" for Aug): hide it,
+  // at every scroll position (checked once a frame while the box scrolls, and when it resizes)
+  useLayoutEffect(() => {
+    const box = scrollRef.current
+    if (!box) return
+    const pending = { frame: 0 }
+    const update = () => {
+      pending.frame = 0
+      const corner = box.querySelector<HTMLElement>('[data-corner]')
+      const edge = box.scrollLeft + (corner?.offsetWidth ?? 0)
+      for (const label of box.querySelectorAll<HTMLElement>('[data-month]')) label.toggleAttribute('data-covered', label.offsetLeft < edge)
+    }
+    const later = () => {
+      if (!pending.frame) pending.frame = requestAnimationFrame(update)
+    }
+    update()
+    box.addEventListener('scroll', later, { passive: true })
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(later)
+    ro?.observe(box)
+    return () => {
+      box.removeEventListener('scroll', later)
+      ro?.disconnect()
+      cancelAnimationFrame(pending.frame)
+    }
+  }, [grid, scrolls])
+
   const choose = (next: CalendarView) => setView(next)
   const pressed = (v: CalendarView) => (v.kind === 'recent' ? view.kind === 'recent' : view.kind === 'year' && view.year === v.year)
 
@@ -114,10 +140,10 @@ export function ActivityCalendar({ activity, firstDay, now, initialView = { kind
           className="grid w-full min-w-max gap-[3px] sm:gap-0.5 xl:gap-1"
           style={{ gridTemplateColumns: `2rem repeat(${grid.weeks.length}, minmax(var(--cal-cell), 1fr))` }}
         >
-          <span aria-hidden="true" className="sticky left-0 z-10 bg-canvas" />
+          <span data-corner="" aria-hidden="true" className="sticky left-0 z-10 bg-canvas" />
           {grid.months.map((m, i) => (
             // no width of its own: a name runs on over the next weeks instead of widening its column
-            <span key={i} aria-hidden="true" className="w-0 overflow-visible text-xs leading-5 whitespace-nowrap text-muted">
+            <span key={i} data-month="" aria-hidden="true" className="w-0 overflow-visible text-xs leading-5 whitespace-nowrap text-muted data-covered:invisible">
               {m}
             </span>
           ))}

@@ -462,7 +462,7 @@ function ActiveRun({
 
       {/* sticky status bar across the screen: what this is, the timer, hand in. Once the test runs it
           holds the only visible copy of the title (the h1 is sr-only), so the title wraps instead of
-          being cut off: on a phone it takes a row of its own ("Exam · Calculus & Vectors") above the
+          being cut off: on a phone it takes a row of its own ("Exam · Calculus Final Exam") above the
           timer and Hand in; from sm up the label sits over it, beside them, as before. */}
       <div ref={statusRef} className="sticky top-(--app-header-h) z-20 border-b border-line bg-canvas/95 backdrop-blur-md">
         <Container className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2 sm:min-h-16 sm:flex-nowrap sm:py-2.5">

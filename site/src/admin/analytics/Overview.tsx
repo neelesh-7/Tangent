@@ -12,7 +12,7 @@ import { Notice, Panel } from '../parts'
 import { LIVE_POLL_MS, analyticsApi } from './analyticsApi'
 import { Bars, ChartBlock, Funnel, Histogram, LineChart, StatGrid, StatTile } from './charts'
 import { fmtCount, fmtDay, fmtPct, funnel, share } from './chartMath'
-import { RANK_MIN, RETURN_GAPS, byLabel, journey, pageLabel, ranked, visitorMix, type Ranked, type TabContext } from './model'
+import { PRACTICE_START_NOTE, RANK_MIN, RETURN_GAPS, byLabel, journey, pageLabel, ranked, visitorMix, type Ranked, type TabContext } from './model'
 
 /** The fewest a lesson needs before it is ranked, as ranked() in model.ts filters them. */
 const RANKED_MIN = {
@@ -72,7 +72,9 @@ export function Overview({ ctx }: { ctx: TabContext }) {
       </Panel>
 
       <Panel title="From a first visit to an account">
-        <p className="mb-3 text-sm text-muted">Browsers that reached each step for the first time in these dates. Steps don't have to happen in this order.</p>
+        <p className="mb-3 text-sm text-muted">
+          Browsers that reached each step for the first time in these dates. Steps don't have to happen in this order. {PRACTICE_START_NOTE}
+        </p>
         <Funnel steps={funnel(journey(counts))} pct={fmtPct} />
       </Panel>
 

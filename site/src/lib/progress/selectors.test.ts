@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeAttempt, makeCourse, makeLesson, makeSession, makeState, makeUnit, makeVideo, sessionWith } from './fixtures'
 import { emptySkill, recomputeSkills } from './mastery'
 import {
+  activityLog,
   continueLesson,
   courseStarted,
   dailyActivity,
@@ -69,14 +70,32 @@ describe('lessonStatus', () => {
   })
 
   it('reports video progress, capped and 100 when completed', () => {
-    const watching = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', maxWatchedSec: 45, durationSec: 100 }) } })
+    const watching = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', maxWatchedSec: 45, watchedSec: 45, durationSec: 100 }) } })
     expect(lessonStatus(watching, lesson)).toMatchObject({ videoPct: 45, videoCompleted: false })
-    const done = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', maxWatchedSec: 91, durationSec: 100, completed: true }) } })
+    const done = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', maxWatchedSec: 91, watchedSec: 91, durationSec: 100, completed: true }) } })
     expect(lessonStatus(done, lesson)).toMatchObject({ videoPct: 100, videoCompleted: true })
   })
 
+  it('shows only what was really played, and never 100 % before the video counts as watched', () => {
+    // furthest point at the end after a few seconds of playing (the old rule's seek to the end)
+    const seeked = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', maxWatchedSec: 100, watchedSec: 3, durationSec: 100 }) } })
+    expect(lessonStatus(seeked, lesson)).toMatchObject({ videoPct: 6, videoCompleted: false })
+    // played at 2x: 50 s of playing covers the whole 100 s
+    const fast = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', maxWatchedSec: 99.8, watchedSec: 50, durationSec: 100 }) } })
+    expect(lessonStatus(fast, lesson).videoPct).toBe(99)
+    // a video short of the rule's 90 % never reads 90 %; a few seconds played read 1 %
+    const almost = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', maxWatchedSec: 89.6, watchedSec: 89.6, durationSec: 100 }) } })
+    expect(lessonStatus(almost, lesson)).toMatchObject({ videoPct: 89, videoCompleted: false })
+    const started = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', maxWatchedSec: 6, watchedSec: 6, durationSec: 600 }) } })
+    expect(lessonStatus(started, lesson).videoPct).toBe(1)
+    expect(activityLog(makeState({ videos: { L1: makeVideo({ lessonId: 'L1', maxWatchedSec: 89.6, watchedSec: 89.6, durationSec: 100, updatedAt: 5_000 }) } }))[0]).toMatchObject({
+      detail: '89% of the video',
+      finished: false,
+    })
+  })
+
   it('falls back to the lesson duration when the stored one is unknown', () => {
-    const s = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', maxWatchedSec: 25, durationSec: 0 }) } })
+    const s = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', maxWatchedSec: 25, watchedSec: 25, durationSec: 0 }) } })
     expect(lessonStatus(s, lesson).videoPct).toBe(25)
   })
 

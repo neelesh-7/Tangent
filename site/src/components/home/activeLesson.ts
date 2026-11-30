@@ -23,9 +23,20 @@
  * array (the engine reports it, after a real move too) counts the same way, first. A hovered row
  * stays hovered while the mouse goes right of the list towards its card (hoverAfterMove), so the
  * card stays open to be clicked; moving off the rows anywhere else hands back to the scroll.
+ *
+ * Hover intent (stage/hoverIntent.ts): on its way from a row to that row's open card, the mouse
+ * often crosses the rows below or above it and the list's empty space; the hovered row stays while
+ * the mouse heads for its card, and another row (or none) takes over only once it has stopped doing
+ * so for HOVER_INTENT.switchMs (rowAfterMove), or at once when it clearly turns away from the card
+ * (travelledAfterMove). Moving along the list (up or down over the rows, anywhere along them) is a
+ * turn away unless its way reaches the card, so it still changes the row at once; and once such a
+ * move has brought the mouse onto another row it is walking the list (walkingAfterMove): the array
+ * slides that row's card into place across its way, and only turning or resting ends the walk.
+ * The engine does the same for the array's cards, so the card under the play button is the row's.
  */
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import { useFocusLesson, usePointedLesson } from '../stage'
+import { useFocusLesson, useOpenCardBox, usePointedLesson, type Rect } from '../stage'
+import { clearPointerTrail, courseFor, HOVER_INTENT, movesAlongList, newPointerTrail, pushPointer, type Course, type RowsSpan } from '../stage/hoverIntent'
 
 /** The reading line, as a share of the viewport's height from the top: the first lesson takes its turn once its row reaches it. */
 export const READING_LINE = 0.45
@@ -153,6 +164,45 @@ export function hoverAfterMove(row: string | null, hovered: string | null, x: nu
   return hovered !== null && x > listRight ? hovered : null
 }
 
+/** What hover intent leaves hovered after a move: the row, and when to look again should the mouse rest now (NaN: no need). */
+export interface RowIntent {
+  row: string | null
+  recheckAt: number
+}
+
+/**
+ * The hovered row with hover intent (stage/hoverIntent.ts): `next`, what hoverAfterMove says for the
+ * mouse now, unless a row is hovered and the mouse last headed for that row's open card under
+ * HOVER_INTENT.switchMs ago (`travelledAt`, ms, like `now`): then the hovered row stays, so its card
+ * stays open on the mouse's way to it, and the list looks again at `recheckAt` in case it rests.
+ */
+export function rowAfterMove(next: string | null, hovered: string | null, now: number, travelledAt: number): RowIntent {
+  if (next === hovered || hovered === null) return { row: next, recheckAt: NaN }
+  const until = travelledAt + HOVER_INTENT.switchMs
+  return now < until ? { row: hovered, recheckAt: until } : { row: next, recheckAt: NaN }
+}
+
+/**
+ * When the mouse last headed for the hovered row's open card, after a move at `now` going
+ * `course` (stage/hoverIntent.ts courseFor): now, towards it; never, once it has clearly turned away
+ * (along the list, up, down or back: the next row takes over at once); as before while unsure.
+ */
+export function travelledAfterMove(travelledAt: number, course: Course, now: number): number {
+  return course === 'towards' ? now : course === 'away' ? -Infinity : travelledAt
+}
+
+/**
+ * Whether the mouse is walking the list after a move: it moves along the list (`along`,
+ * stage/hoverIntent.ts movesAlongList) and was walking it already, or this move, going `course`,
+ * brought it onto another row (`changed`, the hovered row changed) by moving along the list away
+ * from the card. While it walks, its moves along the list are never heading for a card
+ * (courseFor): each row's card slides into place as the row takes over, and its box, moving, may
+ * well lie across the mouse's way. Turning (not along the list) or resting ends the walk.
+ */
+export function walkingAfterMove(walking: boolean, along: boolean, course: Course, changed: boolean): boolean {
+  return along && (walking || (changed && course === 'away'))
+}
+
 /** The lesson row (data-lesson-row="<lesson id>") an event happened in, if any. */
 function rowOf(target: EventTarget | null): string | null {
   if (!(target instanceof Element)) return null
@@ -190,6 +240,7 @@ function measureTracks(list: HTMLElement): UnitTrack[] {
 export function useActiveLesson(listRef: RefObject<HTMLElement | null>, holds = true): string | null {
   const focusLesson = useFocusLesson()
   const pointed = usePointedLesson()
+  const openCardBox = useOpenCardBox()
   const [active, setActive] = useState<string | null>(null)
   // `holds` and `pointed` change as the page scrolls and the mouse moves: they re-apply the sources, they do not reset them
   const holdsRef = useRef(holds)
@@ -243,22 +294,66 @@ export function useActiveLesson(listRef: RefObject<HTMLElement | null>, holds = 
     })
     for (const block of list.querySelectorAll<HTMLElement>('[data-unit-block]')) sizes?.observe(block)
 
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse' || !realMove(seen, e.clientX, e.clientY)) return
-      const under = e.target instanceof Node && list.contains(e.target) ? rowOf(e.target) : null
-      const row = hoverAfterMove(under, sources.hovered, e.clientX, under === null && sources.hovered !== null ? list.getBoundingClientRect().right : 0)
+    // hover intent: the mouse's last moves, when it last headed for the hovered row's open card,
+    // whether it is walking the list, and what was under it at its last move (looked at again should
+    // it rest there)
+    const trail = newPointerTrail()
+    const box: Rect = { left: 0, top: 0, width: 0, height: 0 }
+    // the list across the screen, its rows' left and right (up or down over them goes along the list)
+    const rows: RowsSpan = { left: 0, right: 0 }
+    const intent = { travelledAt: -Infinity, walking: false, timer: 0, under: null as string | null, x: 0, right: 0 }
+    const stopRecheck = () => {
+      window.clearTimeout(intent.timer)
+      intent.timer = 0
+    }
+    const decide = (now: number) => {
+      stopRecheck()
+      const next = hoverAfterMove(intent.under, sources.hovered, intent.x, intent.right)
+      const { row, recheckAt } = rowAfterMove(next, sources.hovered, now, intent.travelledAt)
+      if (Number.isFinite(recheckAt)) intent.timer = window.setTimeout(() => decide(performance.now()), Math.max(0, recheckAt - now) + 1)
       if (row === sources.hovered) return
       sources.hovered = row
       apply()
     }
+
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' || !realMove(seen, e.clientX, e.clientY)) return
+      const now = performance.now()
+      pushPointer(trail, e.clientX, e.clientY, now)
+      intent.under = e.target instanceof Node && list.contains(e.target) ? rowOf(e.target) : null
+      intent.x = e.clientX
+      intent.right = 0
+      const before = sources.hovered
+      if (before === null) {
+        intent.walking = false
+        decide(now)
+        return
+      }
+      const r = list.getBoundingClientRect()
+      rows.left = r.left
+      rows.right = r.right
+      intent.right = r.right
+      const along = movesAlongList(trail, now, rows)
+      const course = courseFor(trail, now, openCardBox(box) ? box : null, rows, intent.walking && along)
+      intent.travelledAt = travelledAfterMove(intent.travelledAt, course, now)
+      decide(now)
+      intent.walking = walkingAfterMove(intent.walking, along, course, sources.hovered !== before)
+    }
     const onOut = (e: PointerEvent) => {
       // the mouse left the window
-      if (e.pointerType !== 'mouse' || e.relatedTarget !== null || sources.hovered === null) return
+      if (e.pointerType !== 'mouse' || e.relatedTarget !== null) return
+      stopRecheck()
+      clearPointerTrail(trail)
+      intent.walking = false
+      if (sources.hovered === null) return
       sources.hovered = null
       apply()
     }
     const onScroll = () => {
       // the page moved under the mouse: the scroll leads until the mouse moves again
+      stopRecheck()
+      intent.travelledAt = -Infinity
+      intent.walking = false
       if (sources.hovered !== null) {
         sources.hovered = null
         apply()
@@ -292,10 +387,11 @@ export function useActiveLesson(listRef: RefObject<HTMLElement | null>, holds = 
       window.removeEventListener('resize', schedule)
       sizes?.disconnect()
       cancelAnimationFrame(at.raf)
+      stopRecheck()
       applyRef.current = () => {}
       if (at.centre !== null) focusLesson(null)
     }
-  }, [listRef, focusLesson])
+  }, [listRef, focusLesson, openCardBox])
 
   return active
 }

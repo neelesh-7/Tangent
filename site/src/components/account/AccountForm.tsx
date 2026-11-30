@@ -123,8 +123,10 @@ export function AccountForm({ initialMode = 'signup', onSuccess, autoFocus = fal
             onClick={() => switchMode(m)}
             onKeyDown={onTabKeyDown}
             className={cx(
-              // px-2 on a phone: "Create account" fits its pill in a 320 px dialog
-              'min-h-11 rounded-full px-2 text-body font-medium transition-colors focus-visible:outline-offset-2 sm:px-3',
+              // one line on a phone: "Create account" is 108 px in the body size, wider than its pill's
+              // 100 px of text room at 320 px (on the Account page and in the sign-in dialog alike), so
+              // under 360 px the labels take 15 px and a little less padding (101 px in 104 px)
+              'min-h-11 rounded-full px-1.5 text-[0.9375rem] font-medium whitespace-nowrap transition-colors focus-visible:outline-offset-2 min-[360px]:px-2 min-[360px]:text-body sm:px-3',
               mode === m ? 'bg-brand-600 text-on-brand' : 'text-ink hover:bg-brand-50',
             )}
           >

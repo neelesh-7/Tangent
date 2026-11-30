@@ -12,6 +12,7 @@ import { Button } from '../ui/Button'
 import { ClockIcon, PencilIcon, PlayIcon } from '../ui/Icon'
 import { Row } from '../ui/Rows'
 import { VisuallyHidden } from '../ui/VisuallyHidden'
+import { keepPlainMathTogether } from './plainMath'
 import './unit.css'
 
 /** The small capital labels inside an opened lesson ("Learn", "Practice"), like the home page's "Ontario curriculum". */
@@ -85,7 +86,7 @@ export function UnitLessonRow({ course, unit, lesson, progress, upNext = false, 
         )}
         {upNext ? <Badge tone="brand">Up next for you</Badge> : null}
       </span>
-      {ready ? null : <p className="mt-3 max-w-[52ch]">{lesson.summary}</p>}
+      {ready ? null : <p className="mt-3 max-w-[52ch]">{keepPlainMathTogether(lesson.summary)}</p>}
     </>
   )
 
@@ -114,7 +115,7 @@ function LessonDetails({ course, unit, lesson, progress }: { course: Course; uni
   return (
     <div data-stage-ignore="" className="tg-unit-details col-span-2 col-start-2 min-w-0 pb-row-pad">
       <div className="lg:max-w-[32rem]">
-        <p className="max-w-[52ch] text-body text-ink">{lesson.summary}</p>
+        <p className="max-w-[52ch] text-body text-ink">{keepPlainMathTogether(lesson.summary)}</p>
         <div className="mt-6 grid gap-x-col-gap gap-y-6 sm:grid-cols-2">
           <div className="min-w-0">
             <p className={DETAIL_LABEL}>Learn</p>

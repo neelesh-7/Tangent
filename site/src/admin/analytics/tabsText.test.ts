@@ -14,7 +14,7 @@ import { AccountsTab } from './AccountsTab'
 import { AnalyticsPage } from './AnalyticsPage'
 import { LessonDetail } from './LessonDetail'
 import { LessonsTab } from './LessonsTab'
-import { Counts, outline, parseFilters, type Source, type TabContext } from './model'
+import { Counts, PRACTICE_START_NOTE, outline, parseFilters, type Source, type TabContext } from './model'
 import { Overview } from './Overview'
 import { SiteTab } from './SiteTab'
 import { TestsTab } from './TestsTab'
@@ -162,5 +162,19 @@ describe('the analytics tabs never name a question generator, a mastery level or
       ['site', false],
     ])
     expect(html).not.toMatch(RETIRED_WORDS)
+  })
+})
+
+describe('practice starts', () => {
+  it('say what a started set is wherever they are counted: the journey, the lesson tables and a lesson', () => {
+    // the new design records a set at its first answer; the figures from the old design (the live site
+    // until it ships) were counted when Start practice was pressed, so the note says both
+    expect(PRACTICE_START_NOTE).toBe('A practice set counts as started at its first answer. Before the new design, it counted as soon as Start practice was pressed.')
+    const lessonSlug = o.lessons.get(lessonIds[1])!.slug
+    expect(read(createElement(Overview, { ctx: ctx('everyone') })).text).toContain(PRACTICE_START_NOTE)
+    for (const source of ['everyone', 'accounts'] as const) {
+      expect(read(createElement(LessonsTab, { ctx: ctx(source) })).text, source).toContain(PRACTICE_START_NOTE)
+      expect(read(createElement(LessonDetail, { ctx: ctx(source), lessonKey: lessonSlug })).text, source).toContain(PRACTICE_START_NOTE)
+    }
   })
 })

@@ -110,7 +110,7 @@ function PageLoadFailed() {
 export function AdminGate({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="mx-auto max-w-lg space-y-5 rounded-card border border-line bg-surface p-6 sm:p-8">
-      <h1 className="text-medium text-ink">{title}</h1>
+      <h1 className="text-large text-ink">{title}</h1>
       <div className="space-y-4 text-body text-muted">{children}</div>
     </div>
   )

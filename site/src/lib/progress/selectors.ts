@@ -4,8 +4,9 @@
 import type { Course, Lesson } from '../../content/types'
 import type { AchievementCategory } from '../../engine/types'
 import { addDays, dayKey, startOfDay } from './dates'
-import { isLevelUp, isScheduled, levelRank, lowestLevel, replayProgress, type Replay } from './mastery'
-import type { Attempt, MasteryLevel, ProgressState, SessionRecord } from './types'
+import { isLevelUp, isScheduled, levelRank, lowestLevel } from './mastery'
+import type { Attempt, MasteryLevel, ProgressState, SessionRecord, VideoProgress } from './types'
+import { VIDEO_COMPLETE_RATIO, playedReachSec } from './videoRule'
 
 export interface LessonStatus {
   videoPct: number // 0..100
@@ -20,6 +21,20 @@ export interface LessonStatus {
 /** Whole-number percentage, 0 when there is nothing to count. */
 export function percent(count: number, total: number): number {
   return total > 0 ? Math.round((count / total) * 100) : 0
+}
+
+/** The highest percent a video short of the rule's share can read (89). */
+const SHORT_OF_WATCHED_PCT = Math.round(VIDEO_COMPLETE_RATIO * 100) - 1
+
+/**
+ * How much of a video not yet counted as watched has really been played (the measure the rule uses,
+ * videoRule.ts playedReachSec), as a whole percent: under the rule's 90 % while short of it, and never
+ * 100 %, which only a watched video reads.
+ */
+function watchedPct(v: Pick<VideoProgress, 'maxWatchedSec' | 'watchedSec'>, durationSec: number): number {
+  if (!(durationSec > 0)) return 0
+  const share = playedReachSec(v) / durationSec
+  return Math.min(Math.round(share * 100), share >= VIDEO_COMPLETE_RATIO ? 99 : SHORT_OF_WATCHED_PCT)
 }
 
 // ---------------------------------------------------------------------------
@@ -148,7 +163,7 @@ export function lessonStatus(s: ProgressState, lesson: Lesson): LessonStatus {
   const video = s.videos[lesson.id]
   const duration = video && video.durationSec > 0 ? video.durationSec : (lesson.video?.durationSec ?? 0)
   const videoCompleted = video?.completed ?? false
-  const videoPct = videoCompleted ? 100 : video && duration > 0 ? Math.min(100, Math.round((video.maxWatchedSec / duration) * 100)) : 0
+  const videoPct = videoCompleted ? 100 : video ? watchedPct(video, duration) : 0
 
   // lesson practice sets, finished or left part-way (one only opened has no answers and doesn't count)
   const sets = s.sessions.filter((x) => x.lessonId === lesson.id && x.mode === 'practice' && x.scope?.kind !== 'skill')
@@ -189,8 +204,8 @@ export function finishedSessions(s: ProgressState, mode?: SessionRecord['mode'])
 }
 
 /**
- * A lesson is complete when every part it has is done: video watched (>= 90 %)
- * and a practice set finished (lesson quizzes were removed). A lesson with
+ * A lesson is complete when every part it has is done: video watched (most of it really played,
+ * videoRule.ts) and a practice set finished (lesson quizzes were removed). A lesson with
  * neither counts as complete once all its skills are at least proficient.
  */
 export function isLessonComplete(s: ProgressState, lesson: Lesson): boolean {
@@ -363,21 +378,6 @@ export function upcomingReviews(s: ProgressState, now: number = Date.now()): Sch
 // ---------------------------------------------------------------------------
 
 /**
- * A replay is a pure function of (attempts, sessions, baseline), and they
- * keep their identity until they change (a video update makes a new state but
- * reuses them), so cache by identity.
- */
-const replayCache = new WeakMap<readonly Attempt[], { sessions: readonly SessionRecord[]; baseline: ProgressState['baseline']; replay: Replay }>()
-
-function replayOf(s: Pick<ProgressState, 'attempts' | 'sessions' | 'baseline'>): Replay {
-  const hit = replayCache.get(s.attempts)
-  if (hit && hit.sessions === s.sessions && hit.baseline === s.baseline) return hit.replay
-  const replay = replayProgress(s)
-  replayCache.set(s.attempts, { sessions: s.sessions, baseline: s.baseline, replay })
-  return replay
-}
-
-/**
  * Whether a level change counts as up, down or the same. Not started →
  * Attempted is "the same": answering (even wrongly) moves a skill to
  * Attempted, which earns nothing, so it shouldn't read as progress.
@@ -406,21 +406,15 @@ export function shiftWeeks(weekStartMs: number, n: number): number {
 }
 
 /**
- * When a skill moved up a level (WP4.3: any level, by any mode; Not started →
- * Attempted doesn't count, see `changeDirection`): the end of every finished
- * session with such a move, plus each stored skill's `firstProficientAt` and
- * the moments kept with folded-away history (`baseline.ups`), which survive
- * the answers behind them being trimmed.
+ * When the learner finished something that counts for the weekly streak: a practice set, a review
+ * set, a unit test or the exam (old saved lesson quizzes and mixed sets count as the sets and tests
+ * they were). Opening a page records nothing; a set left part-way doesn't count. Plus the moments
+ * kept with folded-away history (`baseline.ups`: the ends of finished sessions), in case the oldest
+ * sessions themselves were dropped.
  */
-export function levelUpMoments(s: ProgressState): number[] {
+export function streakMoments(s: ProgressState): number[] {
   const out: number[] = []
-  const finishedAt = new Map(s.sessions.map((x) => [x.id, x.finishedAt]))
-  for (const [id, list] of replayOf(s).changes) {
-    const at = finishedAt.get(id)
-    if (at === null || at === undefined) continue
-    if (list.some((c) => changeDirection(c.before, c.after) === 'up')) out.push(at)
-  }
-  for (const sk of Object.values(s.skills)) if (sk.firstProficientAt !== undefined) out.push(sk.firstProficientAt)
+  for (const x of s.sessions) if (x.finishedAt !== null && x.attemptIds.length > 0) out.push(x.finishedAt)
   for (const t of s.baseline?.ups ?? []) out.push(t)
   return out
 }
@@ -436,15 +430,15 @@ export interface WeeklyStreak {
 }
 
 /**
- * A week counts when any skill moved up a level in it (effort alone — a
- * video, a wrong-only set — doesn't count). The current week never breaks the
+ * A week counts when the learner finished at least one practice set, review set, unit test or the
+ * exam in it (`streakMoments`; a video alone doesn't count). The current week never breaks the
  * streak before it ends. Quiet by design: `best === 0` means show nothing.
  */
 export function weeklyStreak(s: ProgressState, now: number = Date.now()): WeeklyStreak {
   const cur = weekStart(now)
   const next = shiftWeeks(cur, 1)
   const weeks = new Set<number>()
-  for (const t of levelUpMoments(s)) if (t < next) weeks.add(weekStart(t))
+  for (const t of streakMoments(s)) if (t < next) weeks.add(weekStart(t))
 
   const thisWeekDone = weeks.has(cur)
   let streak = 0
@@ -498,6 +492,8 @@ export interface ActivityNames {
   lesson?: (lessonId: string) => string
   unit?: (unitId: string) => string
   course?: (courseId: string) => string
+  /** the course exam's own name ("Calculus Final Exam", EXAM_NAME in components/assessment/copy.ts) */
+  exam?: (courseId: string | null) => string
   href?: (row: ActivityRow) => string | undefined
 }
 
@@ -518,7 +514,7 @@ export function activityTypeOf(session: Pick<SessionRecord, 'mode'>): ActivityTy
   return SESSION_ACTIVITY.includes(session.mode) ? (session.mode as ActivityType) : null
 }
 
-/** "Practice · The Power Rule", "Unit test · Derivatives", "Lesson quiz (old) · …". */
+/** "Practice · The Power Rule", "Unit test · Derivatives", "Calculus Final Exam", "Lesson quiz (old) · …". */
 export function sessionTitle(x: SessionRecord, names: ActivityNames = {}): string {
   const lesson = x.lessonId ? (names.lesson?.(x.lessonId) ?? lastSegment(x.lessonId)) : null
   const scopeName = (kind: 'unit' | 'course', fallback: string) => {
@@ -535,7 +531,8 @@ export function sessionTitle(x: SessionRecord, names: ActivityNames = {}): strin
     case 'unit-test':
       return `Unit test${x.variant === 'untimed' ? ' (untimed)' : ''} · ${scopeName('unit', lesson ?? 'Unit')}`
     case 'exam':
-      return `Course exam · ${scopeName('course', 'Course')}`
+      // the exam's own name from the UI (owner, Nov 28); without one, the course it covered
+      return names.exam?.(x.scope?.kind === 'course' ? x.scope.id : null) ?? `Final exam · ${scopeName('course', 'Course')}`
     case 'challenge':
       // saved by the removed mastery challenge: a mixed set of questions
       return 'Mixed practice'
@@ -625,7 +622,7 @@ export function activityLog(s: ProgressState, f: ActivityFilter = {}, names: Act
     for (const v of Object.values(s.videos)) {
       if (v.watchedSec < 60 || v.updatedAt <= 0 || !inRange(v.updatedAt)) continue
       const lesson = names.lesson?.(v.lessonId) ?? lastSegment(v.lessonId)
-      const pct = v.completed ? 100 : v.durationSec > 0 ? Math.min(100, Math.round((v.maxWatchedSec / v.durationSec) * 100)) : null
+      const pct = v.completed ? 100 : v.durationSec > 0 ? watchedPct(v, v.durationSec) : null
       const row: ActivityRow = {
         id: `video:${v.lessonId}`,
         ts: v.updatedAt,

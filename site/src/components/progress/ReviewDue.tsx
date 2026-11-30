@@ -1,18 +1,15 @@
 // Spaced review: "Review due: N questions" on the progress page, and a small chip for the home page.
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { getLesson } from '../../content'
 import { dueSkills, upcomingReviews } from '../../lib/progress/selectors'
 import type { ProgressState } from '../../lib/progress/types'
 import { formatDay, plural } from './format'
 import { ArrowRightIcon, RefreshIcon } from './icons'
-import { dueReviewHref, numberedLessonTitle, skillLessonId } from './names'
+import { dueReviewHref, numberedLessonTitle } from './names'
 import { ActionRow } from './PageSections'
-import { dueQuestionCount } from './reviewCount'
+import { dueQuestionCount, dueReviewLessons } from './reviewCount'
 import { buttonClass, cx } from './styles'
 import { useMinuteClock } from './useMinuteClock'
-
-const MAX_NAMED = 4
 
 function useReviews(state: ProgressState) {
   const now = useMinuteClock()
@@ -27,22 +24,15 @@ function reviewDueLabel(questions: number): string {
 
 /**
  * My progress: one row between lines (docs/REDESIGN.md section 6). A due review gets a call to
- * action (how many questions, the lessons they come from, the button in the arrow column);
+ * action (how many questions, the lessons they come from, the button in the arrow column; no line
+ * of description, owner, Nov 28): the
+ * same count and the same lessons, in course order, as /review?focus=due shows (reviewCount.ts);
  * otherwise a quiet line says when the next review falls due. Renders nothing before anything has
  * been scheduled. The home page's chip is ReviewDueChip below.
  */
 export function ReviewDueCard({ state, className }: { state: ProgressState; className?: string }) {
   const { due, questions, upcoming } = useReviews(state)
-  const lessons = useMemo(() => {
-    const ids: string[] = []
-    for (const d of due) {
-      const lesson = skillLessonId(d.skillId, d.lessonId)
-      if (lesson && !ids.includes(lesson)) ids.push(lesson)
-    }
-    // in course order, as the units list them
-    const order = (id: string) => getLesson(id)?.index ?? Number.MAX_SAFE_INTEGER
-    return ids.sort((a, b) => order(a) - order(b))
-  }, [due])
+  const lessons = useMemo(() => dueReviewLessons(due), [due])
   if (questions === 0 && upcoming.length === 0) return null
 
   if (questions === 0) {
@@ -60,8 +50,6 @@ export function ReviewDueCard({ state, className }: { state: ProgressState; clas
     )
   }
 
-  const named = lessons.slice(0, MAX_NAMED)
-  const more = lessons.length - named.length
   return (
     <ActionRow
       icon={<RefreshIcon size={20} />}
@@ -74,15 +62,13 @@ export function ReviewDueCard({ state, className }: { state: ProgressState; clas
         </Link>
       }
     >
-      <p>Fresh questions like ones you got right before, spaced about a day, a week, then three weeks apart, so they stick for the exam.</p>
-      {named.length > 0 ? (
+      {lessons.length > 0 ? (
         <ul className="mt-4 flex flex-wrap gap-2" aria-label="Lessons in this review">
-          {named.map((id) => (
+          {lessons.map((id) => (
             <li key={id} className="rounded-full border border-field px-3 py-1 text-sm font-medium text-ink">
               {numberedLessonTitle(id)}
             </li>
           ))}
-          {more > 0 ? <li className="px-1 py-1 text-sm font-medium text-muted">and {more} more</li> : null}
         </ul>
       ) : null}
     </ActionRow>

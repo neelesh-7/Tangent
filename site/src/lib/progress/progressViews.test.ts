@@ -1,7 +1,7 @@
 // WP4 selectors: the weekly streak and the activity log (no skills or challenges shown).
 import { describe, expect, it } from 'vitest'
 import { makeSession, makeState, makeVideo, sessionWith } from './fixtures'
-import { emptySkill, recomputeSkills, replayProgress } from './mastery'
+import { recomputeSkills, replayProgress } from './mastery'
 import { activityLog, activityTotals, assessmentHistory, changeDirection, practiceHistory, sessionTitle, shiftWeeks, weekStart, weeklyStreak } from './selectors'
 import type { ProgressState, SessionRecord } from './types'
 
@@ -55,8 +55,8 @@ describe('the replay’s level changes (the engine’s own record, behind the we
 // Weekly streak
 // ---------------------------------------------------------------------------
 
-/** A practice set finished at `t` that takes a fresh skill to Proficient (2 of 2), or only wrong answers. */
-function proficientAt(t: number, skillId: string, correct = true) {
+/** A practice set of two answers finished at `t` (right, or both wrong). */
+function setAt(t: number, skillId: string, correct = true) {
   return sessionWith(
     [
       { skillId, correct },
@@ -88,54 +88,57 @@ describe('weeklyStreak', () => {
     expect(weeklyStreak(makeState(), now)).toEqual({ weeks: 0, best: 0, thisWeekDone: false, weekEndsAt: local(2026, 11, 8, 23, 59, 59, 999) })
   })
 
-  it('counts this week once a skill reaches Proficient', () => {
-    expect(weeklyStreak(stateFrom([proficientAt(local(2026, 11, 3), 'A')]), now)).toMatchObject({ weeks: 1, best: 1, thisWeekDone: true })
+  it('counts this week once a practice set is finished', () => {
+    expect(weeklyStreak(stateFrom([setAt(local(2026, 11, 3), 'A')]), now)).toMatchObject({ weeks: 1, best: 1, thisWeekDone: true })
   })
 
-  it('a week with only wrong answers does not count', () => {
-    const wrong = proficientAt(local(2026, 11, 3), 'A', false)
-    expect(weeklyStreak(stateFrom([wrong]), now)).toMatchObject({ weeks: 0, best: 0, thisWeekDone: false })
+  it('a finished set counts whatever the score, even all wrong', () => {
+    const wrong = setAt(local(2026, 11, 3), 'A', false)
+    expect(weeklyStreak(stateFrom([wrong]), now)).toMatchObject({ weeks: 1, best: 1, thisWeekDone: true })
   })
 
-  it('any level up counts (WP4.3), e.g. a 3 of 4 set taking a skill to Familiar', () => {
-    const familiar = sessionWith(
-      [
-        { skillId: 'B', correct: true },
-        { skillId: 'B', correct: true },
-        { skillId: 'B', correct: true },
-        { skillId: 'B', correct: false },
-      ],
-      { start: local(2026, 11, 3, 13) },
-    )
-    expect(weeklyStreak(stateFrom([familiar]), now)).toMatchObject({ weeks: 1, best: 1, thisWeekDone: true })
+  it('a review set, a unit test (timed or untimed) and the exam each count', () => {
+    const t = local(2026, 11, 3)
+    const review = sessionWith([{ correct: true }], { mode: 'review', start: t })
+    const timed = sessionWith([{ correct: false }], { mode: 'unit-test', variant: 'timed', scope: { kind: 'unit', id: 'U1' }, start: t })
+    const untimed = sessionWith([{ correct: true }], { mode: 'unit-test', variant: 'untimed', scope: { kind: 'unit', id: 'U1' }, start: t })
+    const exam = sessionWith([{ correct: true }], { mode: 'exam', scope: { kind: 'course', id: 'C1' }, start: t })
+    for (const done of [review, timed, untimed, exam]) expect(weeklyStreak(stateFrom([done]), now), done.session.mode).toMatchObject({ weeks: 1, thisWeekDone: true })
+  })
+
+  it('a set left part-way, a page only opened and a video do not count', () => {
+    const t = local(2026, 11, 3)
+    const partWay = sessionWith([{ correct: true }], { start: t, finished: false })
+    const opened = makeSession({ startedAt: t, finishedAt: null })
+    const video = makeVideo({ lessonId: 'L1', maxWatchedSec: 100, watchedSec: 100, completed: true, updatedAt: t })
+    const s = stateFrom([partWay], { sessions: [partWay.session, opened], videos: { L1: video } })
+    expect(weeklyStreak(s, now)).toMatchObject({ weeks: 0, best: 0, thisWeekDone: false })
   })
 
   it('the current, not-yet-done week does not break the streak', () => {
-    const s = stateFrom([proficientAt(local(2026, 10, 20), 'A'), proficientAt(local(2026, 10, 28), 'B')])
+    const s = stateFrom([setAt(local(2026, 10, 20), 'A'), setAt(local(2026, 10, 28), 'B')])
     expect(weeklyStreak(s, now)).toMatchObject({ weeks: 2, best: 2, thisWeekDone: false })
   })
 
   it('Sunday 23:59:59 and Monday 00:00 across the DST change are consecutive weeks', () => {
-    const s = stateFrom([proficientAt(local(2026, 11, 1, 23, 59, 59), 'A'), proficientAt(local(2026, 11, 2, 0, 0, 0, 10), 'B')])
+    const s = stateFrom([setAt(local(2026, 11, 1, 23, 59, 59), 'A'), setAt(local(2026, 11, 2, 0, 0, 0, 10), 'B')])
     expect(weeklyStreak(s, now)).toMatchObject({ weeks: 2, best: 2, thisWeekDone: true })
   })
 
   it('a missed week resets it quietly; best is kept', () => {
-    const s = stateFrom([proficientAt(local(2026, 10, 7), 'A'), proficientAt(local(2026, 10, 14), 'B'), proficientAt(local(2026, 10, 21), 'C')])
+    const s = stateFrom([setAt(local(2026, 10, 7), 'A'), setAt(local(2026, 10, 14), 'B'), setAt(local(2026, 10, 21), 'C')])
     expect(weeklyStreak(s, now)).toMatchObject({ weeks: 0, best: 3, thisWeekDone: false })
   })
 
-  it('moving up to Mastered counts too; re-practicing a Proficient skill does not', () => {
-    const first = proficientAt(local(2026, 10, 28), 'A')
-    const again = proficientAt(local(2026, 11, 3), 'A')
-    expect(weeklyStreak(stateFrom([first, again]), now)).toMatchObject({ weeks: 1, thisWeekDone: false })
-    const test = sessionWith([{ skillId: 'A', correct: true }], { mode: 'unit-test', variant: 'timed', start: local(2026, 11, 3) })
-    expect(weeklyStreak(stateFrom([first, test]), now)).toMatchObject({ weeks: 2, thisWeekDone: true })
+  it('practicing the same lesson again counts again: it is the finishing that counts, not a level', () => {
+    const first = setAt(local(2026, 10, 28), 'A')
+    const again = setAt(local(2026, 11, 3), 'A')
+    expect(weeklyStreak(stateFrom([first, again]), now)).toMatchObject({ weeks: 2, thisWeekDone: true })
   })
 
-  it('uses stored firstProficientAt even when the answers behind it were trimmed', () => {
-    const s = makeState({ skills: { A: { ...emptySkill('A'), level: 'proficient', firstProficientAt: local(2026, 11, 2, 9) } } })
-    expect(weeklyStreak(s, now)).toMatchObject({ weeks: 1, thisWeekDone: true })
+  it('keeps the weeks of folded-away history (baseline.ups)', () => {
+    const s = makeState({ baseline: { at: local(2026, 11, 2, 10), skills: {}, ups: [local(2026, 10, 27, 9), local(2026, 11, 2, 9)] } })
+    expect(weeklyStreak(s, now)).toMatchObject({ weeks: 2, best: 2, thisWeekDone: true })
   })
 })
 
@@ -235,7 +238,11 @@ describe('session titles and history lists', () => {
     expect(t({ scope: { kind: 'skill', id: 'x' } })).toBe('Practice · The Power Rule')
     expect(t({ mode: 'review', lessonId: null })).toBe('Review · Mixed')
     expect(t({ mode: 'unit-test', variant: 'untimed', lessonId: null, scope: { kind: 'unit', id: 'mcv4u.u1' } })).toBe('Unit test (untimed) · U1')
-    expect(t({ mode: 'exam', lessonId: null, scope: { kind: 'course', id: 'mcv4u' } })).toBe('Course exam · Calculus & Vectors')
+    // the exam by its own name when the UI gives one (owner, Nov 28), else by the course it covered
+    const exam = makeSession({ mode: 'exam', lessonId: null, scope: { kind: 'course', id: 'mcv4u' } })
+    const examNames: Parameters<typeof sessionTitle>[1] = { course: () => 'Calculus & Vectors', exam: (id) => (id === 'mcv4u' ? 'Calculus Final Exam' : 'Wrong course') }
+    expect(sessionTitle(exam, examNames)).toBe('Calculus Final Exam')
+    expect(t({ mode: 'exam', lessonId: null, scope: { kind: 'course', id: 'mcv4u' } })).toBe('Final exam · Calculus & Vectors')
     expect(t({ mode: 'challenge', lessonId: null })).toBe('Mixed practice')
     expect(t({ mode: 'quiz' })).toBe('Lesson quiz (old) · The Power Rule')
   })

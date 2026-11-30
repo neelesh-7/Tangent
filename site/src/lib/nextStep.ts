@@ -37,6 +37,7 @@ import {
   unitTestInfo,
   unitsWithReadyLessons,
 } from '../components/course/assessmentInfo'
+import { EXAM_NAME } from '../components/assessment/copy'
 import { formatClock, lessonNumber, paths } from '../components/course/courseHelpers'
 import type { Course, Lesson, Unit } from '../content/types'
 import { sessionScorePct, skillLevel } from './progress/selectors'
@@ -45,7 +46,7 @@ import type { ProgressState, SessionRecord } from './progress/types'
 export type NextStep = {
   /** never a challenge or a skill (both removed, owner, Nov 28) */
   kind: 'video' | 'practice' | 'unit-test' | 'lesson' | 'exam'
-  /** self-contained label: "Practice · The Power Rule", "Unit 1 test", "Course exam" */
+  /** self-contained label: "Practice · The Power Rule", "Unit 1 test", "Calculus Final Exam" */
   label: string
   /** "11 questions · ~20 min", "4 min left", "19 questions · 35 min" */
   meta: string
@@ -207,7 +208,7 @@ function unitTestStep(s: ProgressState, unit: Unit): NextStep {
 }
 
 function examStep(course: Course): NextStep {
-  return { kind: 'exam', label: 'Course exam', short: 'Course exam', meta: `${assessmentMeta(examInfo(course))} · timed`, href: paths.exam(course.id), action: 'Start' }
+  return { kind: 'exam', label: EXAM_NAME, short: EXAM_NAME, meta:`${assessmentMeta(examInfo(course))} · timed`, href: paths.exam(course.id), action: 'Start' }
 }
 
 // ---------------------------------------------------------------------------

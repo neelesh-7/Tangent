@@ -483,6 +483,15 @@ export function lessonGroups(counts: Counts, report: AnalyticsReport, source: So
 
 export const NOT_IN_BUILD = 'Not in this dashboard build'
 
+/**
+ * What a started practice set is (lib/stats/derive.ts startEvents: `practice.start`, `practice.reach`
+ * 0, the journey's and a unit's "Started practice"). The new design records a set at its first
+ * answer; the old one (the live site until the redesign ships, and every figure saved before it)
+ * recorded it when Start practice was pressed, before any answer. Shown wherever the dashboard
+ * counts practice starts, so it has to be true of both.
+ */
+export const PRACTICE_START_NOTE = 'A practice set counts as started at its first answer. Before the new design, it counted as soon as Start practice was pressed.'
+
 /** Browsers per unit that played any video in it (`unit.reach` 1), and the other unit steps. */
 export const UNIT_STEPS = ['Opened a lesson', 'Played a video', 'Started practice', 'Finished a set', 'Started its test', 'Handed one in'] as const
 

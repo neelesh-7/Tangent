@@ -3,8 +3,8 @@ import { makeAttempt, makeSession, makeState, makeVideo, sessionWith } from './f
 import { recomputeSkills } from './mastery'
 import { mergeProgress } from './merge'
 import { progressFingerprint } from './fingerprint'
-import { compactSnapshots } from './state'
-import type { ProgressState } from './types'
+import { compactSnapshots, createEmptyProgress, normalizeProgress } from './state'
+import type { ProgressState, VideoProgress } from './types'
 
 function build(deviceId: string, history: ReturnType<typeof sessionWith>[], over: Partial<ProgressState> = {}): ProgressState {
   const attempts = history.flatMap((h) => h.attempts).sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1))
@@ -70,6 +70,65 @@ describe('mergeProgress', () => {
     // the same video (lengths within 1.5 s) is compared in seconds, as before
     const near = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', durationSec: 101, maxWatchedSec: 90, updatedAt: 100 }) } })
     expect(mergeProgress(near, newCopy).videos.L1?.maxWatchedSec).toBe(90)
+  })
+
+  it('keeps a lesson finished at 2x finished when merged with a copy of its longer replacement video', () => {
+    // finished the 600 s video at 2x on one device; the other copy has 5 s of the 720 s replacement
+    const finished = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', durationSec: 600, maxWatchedSec: 600, watchedSec: 300, lastPositionSec: 600, completed: true, updatedAt: 100 }) } })
+    const replaced = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', durationSec: 720, maxWatchedSec: 10, watchedSec: 5, lastPositionSec: 10, updatedAt: 200 }) } })
+    for (const [x, y] of [[finished, replaced], [replaced, finished]] as const) {
+      const m = mergeProgress(x, y)
+      // the share carried over stops at what the time played covers (not scaled: "time watched" stays 300 s)
+      expect(m.videos.L1).toMatchObject({ durationSec: 720, maxWatchedSec: 600, watchedSec: 300, lastPositionSec: 10, completed: true })
+      // loading the merged copy (a reload, or the server's copy on the next sync) gives it back unchanged
+      expect(normalizeProgress(JSON.parse(JSON.stringify(m)))?.videos).toEqual(m.videos)
+    }
+  })
+
+  it('keeps a replacement finished by the parts played finished when merged with the copy from before it', () => {
+    // 500 of the 600 s video at 2x on one device; on the other, the rest of the 720 s replacement too
+    const before = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', durationSec: 600, maxWatchedSec: 500, watchedSec: 250, lastPositionSec: 500, updatedAt: 100 }) } })
+    const after = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', durationSec: 720, maxWatchedSec: 620, watchedSec: 310, lastPositionSec: 720, completed: true, updatedAt: 200 }) } })
+    for (const [x, y] of [[before, after], [after, before]] as const) {
+      const m = mergeProgress(x, y)
+      expect(m.videos.L1).toMatchObject({ durationSec: 720, maxWatchedSec: 620, watchedSec: 310, lastPositionSec: 720, completed: true })
+      expect(normalizeProgress(JSON.parse(JSON.stringify(m)))?.videos).toEqual(m.videos)
+    }
+  })
+
+  it('counts merged numbers that meet the rule as watched', () => {
+    // the same video, one copy 95 s played (not yet marked, e.g. saved by an older version)
+    const a = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', maxWatchedSec: 95, watchedSec: 95, updatedAt: 100 }) } })
+    const b = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', maxWatchedSec: 20, watchedSec: 20, lastPositionSec: 20, updatedAt: 200 }) } })
+    expect(mergeProgress(a, b).videos.L1).toMatchObject({ maxWatchedSec: 95, watchedSec: 95, completed: true })
+  })
+
+  it('loading a merge of loaded copies changes none of their videos (normalize(merge(a, b)) is merge(a, b))', () => {
+    const raw: Partial<VideoProgress>[] = [
+      { maxWatchedSec: 600, watchedSec: 300, durationSec: 600, completed: true }, // finished at 2x
+      { maxWatchedSec: 600, watchedSec: 4, durationSec: 600, completed: true }, // old: seeked to the end
+      { maxWatchedSec: 610, watchedSec: 305, durationSec: 720, completed: true }, // finished, then a longer replacement
+      { maxWatchedSec: 620, watchedSec: 310, durationSec: 720, completed: true }, // 500 of 600 s at 2x, then the rest of the longer replacement (store.ts)
+      { maxWatchedSec: 500, watchedSec: 250, durationSec: 600 }, // the same before the replacement
+      { maxWatchedSec: 300, watchedSec: 300, durationSec: 720 },
+      { maxWatchedSec: 40, watchedSec: 25, durationSec: 300 }, // a shorter replacement, part-way
+      { maxWatchedSec: 90, watchedSec: 45, durationSec: 100 },
+      { maxWatchedSec: 12, watchedSec: 30, durationSec: 0 }, // length not known yet
+      { maxWatchedSec: 550, watchedSec: 549, durationSec: 601 },
+    ]
+    const loaded = raw.map((v, i) => {
+      const video = { lessonId: 'L1', lastPositionSec: i * 7, updatedAt: 100 + (i % 3) * 50, completed: false, ...v }
+      return normalizeProgress({ ...createEmptyProgress(`d${i}`, 0), videos: { L1: video } }) as ProgressState
+    })
+    for (const a of loaded) {
+      for (const b of loaded) {
+        const m = mergeProgress(a, b)
+        expect(normalizeProgress(JSON.parse(JSON.stringify(m)))?.videos).toEqual(m.videos)
+        expect(mergeProgress(b, a).videos).toEqual(m.videos)
+        // a finished copy stays finished
+        if (a.videos.L1.completed || b.videos.L1.completed) expect(m.videos.L1.completed).toBe(true)
+      }
+    }
   })
 
   it('recomputes skills from the merged history', () => {

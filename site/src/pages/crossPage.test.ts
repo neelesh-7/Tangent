@@ -60,6 +60,14 @@ describe('page-level states on practice, tests, the exam and review', () => {
     expect(markup).not.toContain('text-center')
   })
 
+  it('call a missing exam the final exam, in the title and the tab, never the course exam', () => {
+    const exam = pages['./ExamPage.tsx']
+    expect(exam).toContain('title="We couldn’t find that final exam"')
+    expect(exam).toContain("useDocumentTitle(course ? EXAM_NAME : 'Final exam')")
+    // the code without its comments never says "course exam"
+    expect(exam.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')).not.toMatch(/course exam/i)
+  })
+
   it('make practice that is not ready a page, but keep the worksheet’s panel inside its print frame', () => {
     const practice = html(createElement(LessonUnavailable, { loc: undefined, what: 'practice' }))
     expect(classesOf(practice, 'h1')[0]).toContain('text-large')

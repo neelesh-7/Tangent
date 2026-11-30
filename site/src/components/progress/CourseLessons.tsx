@@ -47,9 +47,9 @@ export function CourseLessons({ course, state }: { course: Course; state: Progre
 
   return (
     <section aria-labelledby={titleId}>
-      <div className="grid grid-cols-1 gap-y-1 md:grid-cols-[var(--left-col)_minmax(0,1fr)] md:gap-x-col-gap">
-        <p className="text-body text-muted">{course.level}</p>
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      {/* the course's title in the wide column, over its units' titles (no grade line: no description under a section title, owner, Nov 28) */}
+      <div className="grid grid-cols-1 md:grid-cols-[var(--left-col)_minmax(0,1fr)] md:gap-x-col-gap">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 md:col-start-2">
           <div className="min-w-0">
             <h3 id={titleId} className="font-sans text-body font-medium tracking-normal text-ink">
               {course.title}

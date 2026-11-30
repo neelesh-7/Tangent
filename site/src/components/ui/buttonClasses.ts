@@ -36,14 +36,26 @@ export const BUTTON_FEEL =
 
 const base = cx('relative inline-flex items-center justify-center gap-2', BUTTON_FEEL)
 
-// "sm" is 36 px for a mouse but grows to the 44 px touch target on touch screens (WCAG 2.5.5)
-// (the minimum widths keep a short ghost label, or one with only an icon, a full target too)
+/**
+ * The 44 px target of the small sizes with a mouse (owner: 44 px targets with a mouse too): an
+ * invisible ::before centred on the button, as tall and as wide as the button or 44 px, whichever is
+ * more (each inset is min(0, half the size less 22 px)). A 36 px button looks the same and takes
+ * clicks 4 px past each edge, so small buttons set side by side or in wrapping rows keep a gap of
+ * 8 px (gap-2) or more and their targets never overlap. On a touch screen the button itself is
+ * 44 px and the box adds nothing.
+ */
+export const SMALL_TARGET =
+  "before:absolute before:inset-x-[min(0px,calc(50%_-_1.375rem))] before:inset-y-[min(0px,calc(50%_-_1.375rem))] before:content-['']"
+
+// "sm" is drawn 36 px tall for a mouse (its target is 44, SMALL_TARGET) and grows to 44 px on touch
+// screens (WCAG 2.5.5); the minimum widths keep a short ghost label, or one with only an icon, a full
+// target too
 const sizes: Record<ButtonSize, string> = {
-  sm: 'h-9 min-w-9 pointer-coarse:h-11 pointer-coarse:min-w-11 rounded-full text-sm',
+  sm: cx('h-9 min-w-9 pointer-coarse:h-11 pointer-coarse:min-w-11 rounded-full text-sm', SMALL_TARGET),
   md: 'h-11 min-w-11 rounded-full text-base',
   lg: 'h-13 min-w-13 rounded-full text-[1.0625rem]',
   icon: 'size-11 rounded-full',
-  'icon-sm': 'size-9 pointer-coarse:size-11 rounded-full',
+  'icon-sm': cx('size-9 pointer-coarse:size-11 rounded-full', SMALL_TARGET),
 }
 
 /**
@@ -52,11 +64,11 @@ const sizes: Record<ButtonSize, string> = {
  * rounded box whose text stays clear of the corners.
  */
 const wrapSizes: Record<ButtonSize, string> = {
-  sm: 'min-h-9 min-w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-[1.375rem] py-1.5 text-sm',
+  sm: cx('min-h-9 min-w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-[1.375rem] py-1.5 text-sm', SMALL_TARGET),
   md: 'min-h-11 min-w-11 rounded-[1.375rem] py-2 text-base',
   lg: 'min-h-13 min-w-13 rounded-[1.625rem] py-2.5 text-[1.0625rem]',
   icon: 'size-11 rounded-full',
-  'icon-sm': 'size-9 pointer-coarse:size-11 rounded-full',
+  'icon-sm': cx('size-9 pointer-coarse:size-11 rounded-full', SMALL_TARGET),
 }
 
 /**

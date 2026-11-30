@@ -1,6 +1,7 @@
 /** Human names for content ids, with readable fallbacks when content has moved on. */
-import { courses, getCourse, getLesson, getSkill, lessonPath } from '../../content'
+import { courses, getCourse, getLesson, lessonPath } from '../../content'
 import type { Unit } from '../../content/types'
+import { EXAM_NAME } from '../assessment/copy'
 import { paths } from '../course/courseHelpers'
 import { humanizeId, type ActivityNames, type ActivityRow } from '../../lib/progress/selectors'
 import type { SessionRecord } from '../../lib/progress/types'
@@ -8,17 +9,6 @@ import type { SessionRecord } from '../../lib/progress/types'
 export function lessonTitle(lessonId: string | null): string {
   if (!lessonId) return 'Mixed review'
   return getLesson(lessonId)?.lesson.title ?? 'Removed lesson'
-}
-
-/**
- * The lesson a question on `skillId` belongs to: `lessonId` (e.g. where it
- * was last practiced) if that lesson still exists, else the lesson the
- * content files it under, else `lessonId` as given.
- */
-export function skillLessonId(skillId: string, lessonId: string | null = null): string | null {
-  if (lessonId && getLesson(lessonId)) return lessonId
-  const own = getSkill(skillId)?.lessonId
-  return own && getLesson(own) ? own : lessonId
 }
 
 /** "/review?lessonId=…" — personalised review narrowed to one lesson (or everything). */
@@ -84,6 +74,7 @@ export const activityNames: ActivityNames = {
   lesson: numberedLessonTitle,
   unit: unitTitle,
   course: courseTitle,
+  exam: () => EXAM_NAME,
   href: (row: ActivityRow) => {
     if (row.type === 'video') return row.lessonId && getLesson(row.lessonId) ? lessonPath(row.lessonId) : undefined
     return sessionHref({ mode: row.type, lessonId: row.lessonId ?? null, scope: row.scope })
@@ -99,7 +90,7 @@ export const MODE_LABEL: Record<SessionRecord['mode'], string> = {
   quiz: 'Lesson quiz (old)',
   review: 'Review',
   'unit-test': 'Unit test',
-  exam: 'Course exam',
+  exam: EXAM_NAME,
   challenge: 'Mixed practice',
 }
 

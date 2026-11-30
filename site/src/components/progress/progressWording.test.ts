@@ -250,3 +250,89 @@ describe('My progress without skills', () => {
     expect(practice).not.toContain('Mixed practice')
   })
 })
+
+describe('the exam’s name and no lines of description on My progress (owner, Nov 28)', () => {
+  const lesson = courses[0].units.flatMap((u) => u.lessons).find((l) => l.practice && l.skills.length > 0)!
+  const now = Date.now()
+  const state = createEmptyProgress()
+  state.attempts = [
+    {
+      id: 'e1',
+      ts: now - 60_000,
+      sessionId: 'exam',
+      mode: 'exam',
+      lessonId: lesson.id,
+      skillId: lesson.skills[0],
+      seed: 1,
+      difficulty: 1,
+      correct: false,
+      timeSec: 40,
+      parts: [{ partId: 'a', promptSnapshot: 'Differentiate.', correct: false, response: { kind: 'expression', latex: 'x' }, responseLatex: 'x', correctLatex: '2x' }],
+      stemSnapshot: 'Let $f(x) = x^2$.',
+    },
+  ]
+  state.sessions = [
+    {
+      id: 'exam',
+      mode: 'exam',
+      lessonId: null,
+      startedAt: now - 120_000,
+      finishedAt: now - 30_000,
+      total: 1,
+      correct: 0,
+      attemptIds: ['e1'],
+      variant: 'timed',
+      scope: { kind: 'course', id: courses[0].id },
+    },
+  ]
+  const said = (html: string) => textOf(html).replace(/&#x27;/g, '’')
+
+  it('names the exam “Calculus Final Exam” in the tests list, the activity log and the mistakes log, never “Course exam”', () => {
+    const tests = said(render(createElement(TestsHistory, { sessions: assessmentHistory(state) })))
+    expect(tests).toContain('Final exam Calculus Final Exam')
+    expect(tests).not.toContain(courses[0].title)
+    const log = said(render(createElement(ActivityLog, { state })))
+    expect(log).toContain('Calculus Final Exam')
+    const mistakesLog = said(render(createElement(MistakesLog, { state })))
+    expect(mistakesLog).toContain('Calculus Final Exam ·')
+    for (const text of [tests, log, mistakesLog]) expect(text).not.toMatch(/course exam/i)
+  })
+
+  it('says only “No tests yet.” before the first test', () => {
+    expect(said(render(createElement(TestsHistory, { sessions: [] })))).toBe('No tests yet.')
+  })
+
+  it('says only “No mistakes logged yet.” before the first mistake', () => {
+    expect(said(render(createElement(MistakesLog, { state: createEmptyProgress() })))).toBe('No mistakes logged yet.')
+  })
+
+  it('puts no grade line under the Lessons title: the course’s title comes first, in the wide column', () => {
+    const html = render(createElement(CourseLessons, { course: courses[0], state: createEmptyProgress() }))
+    expect(said(html)).not.toContain(courses[0].level)
+    expect(said(html).startsWith(courses[0].title)).toBe(true)
+    expect(html).toMatch(/<div class="[^"]*\bmd:col-start-2\b[^"]*"><div class="min-w-0"><h3 /)
+  })
+
+  it('gives the due review its count, its lessons and the button, and no line of description', () => {
+    const due = createEmptyProgress()
+    due.skills = {
+      [lesson.skills[0]]: {
+        skillId: lesson.skills[0],
+        level: 'familiar',
+        correct: 1,
+        total: 1,
+        streak: 1,
+        lastSeen: now - 3 * 86_400_000,
+        misconceptions: {},
+        openMisconceptions: [],
+        reviewStage: 1,
+        nextReviewAt: now - 86_400_000,
+      },
+    }
+    const html = render(createElement(ReviewDueCard, { state: due }))
+    expect(said(html)).toMatch(/^Review due: \d+ questions? .+ Start review$/)
+    // the title is the row's only paragraph: the chips are a list, the button a link
+    expect(html.match(/<p\b/g)).toHaveLength(1)
+    expect(said(html)).not.toMatch(/spaced|so they stick|got right before/i)
+  })
+})

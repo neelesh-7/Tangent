@@ -10,8 +10,10 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_COURSE_SLUG, FEATURES } from '../../config'
 import { getCourse } from '../../content'
 import type { Course } from '../../content/types'
+import type { NextStep } from '../../lib/nextStep'
 import { createEmptyProgress } from '../../lib/progress/state'
 import HomePage from '../../pages/HomePage'
+import { examInfo, formatDuration } from '../course/assessmentInfo'
 import { paths } from '../course/courseHelpers'
 import containerSrc from '../layout/Container.tsx?raw'
 import { STAGE_PRESETS } from '../stage/presets'
@@ -93,8 +95,8 @@ describe('the home page', () => {
       // the section's own element carries it
       expect(src, name).toMatch(/<section ref=\{sectionRef\}/)
     }
-    // Keep going's setting is registered before its early return, so the hook order never changes
-    expect(keepGoingSrc.indexOf('useStageSection(')).toBeLessThan(keepGoingSrc.indexOf('return null'))
+    // Keep going always shows (both cards, whatever Up next offers): no early return before or after its hooks
+    expect(keepGoingSrc).not.toContain('return null')
   })
 
   it('sets the section titles at the medium size, with the headline as it was (owner, Nov 28)', () => {
@@ -110,21 +112,54 @@ describe('the home page', () => {
     expect(text).not.toContain('Course exam ')
   })
 
+  const keepGoing = (step: NextStep | null) =>
+    renderToStaticMarkup(createElement(MemoryRouter, null, createElement(KeepGoing, { course, progress: createEmptyProgress('t', 0), step })))
+
   it('shows a returning visitor the Calculus exam and the Vectors exam as coming soon, under a hidden heading (owner, Nov 28)', () => {
-    const kg = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(KeepGoing, { course, progress: createEmptyProgress('t', 0), step: null })))
+    const kg = keepGoing(null)
     expect(kg).toMatch(/<h2 [^>]*class="sr-only"[^>]*>Keep going<\/h2>/)
     expect(kg.match(/<h2/g)).toHaveLength(1)
     expect(kg).toContain('>Practice Calculus Final Exam</h3>')
     expect(kg).toContain('>Practice Vectors Final Exam</h3>')
     expect(kg).not.toContain('Practice the final exam')
-    // the Vectors card: the exam card's eyebrow, a Coming soon badge, one line, and nothing to press or focus
-    const at = kg.indexOf('aria-label="Practice Vectors Final Exam"')
-    const vectors = kg.slice(at, kg.indexOf('</section>', at))
-    expect(vectors).toContain('>Course exam</p>')
+    // the Vectors card: the same eyebrow, a Coming soon label, one line, and nothing to press or focus
+    const at = kg.lastIndexOf('>Final exam</p>')
+    const vectors = kg.slice(at)
     expect(vectors).toContain('>Coming soon</span>')
+    expect(vectors).toContain('>Practice Vectors Final Exam</h3>')
     expect(vectors).toContain('Opens once the Vectors lessons are recorded.')
     expect(vectors).not.toMatch(/<a |<button|tabindex/)
     expect(kg.replace(/<[^>]+>/g, ' ')).not.toMatch(/skill|mastery|challenge|proficient|familiar|mastered/i)
+  })
+
+  it('keeps both cards when Up next already offers the exam (owner, Nov 28: both cards in Keep going)', () => {
+    const kg = keepGoing({ kind: 'exam', label: 'Calculus Final Exam', meta: '', href: paths.exam(course.id) })
+    expect(kg).toContain('>Practice Calculus Final Exam</h3>')
+    expect(kg).toContain('>Practice Vectors Final Exam</h3>')
+  })
+
+  it('draws the Keep going cards in the home page’s grammar: lines, medium titles, one facts line, a white pill, no lesson list', () => {
+    const kg = keepGoing(null)
+    const exam = examInfo(course)
+    // both titles at the medium size (medium weight from the size), like every other home title
+    const titles = [...kg.matchAll(/<h3 class="([^"]*)">([^<]*)<\/h3>/g)]
+    expect(titles.map((m) => m[2])).toEqual(['Practice Calculus Final Exam', 'Practice Vectors Final Exam'])
+    for (const [, cls] of titles) expect(cls.split(' ')).toEqual(['text-medium', 'text-ink'])
+    // each card's title, facts and pill sit between two 1 px lines; no panels, tiles or old eyebrow
+    expect(kg.match(/class="[^"]*\bborder-y border-line\b[^"]*"/g)).toHaveLength(2)
+    expect(kg.match(/>Final exam<\/p>/g)).toHaveLength(2)
+    expect(kg).not.toMatch(/rounded-card|rounded-xl|text-xl|font-bold|Course exam/)
+    // one facts line, each part on one line and a no-break space before each separator
+    const facts = kg.replace(/<[^>]+>/g, '')
+    expect(facts).toContain(`${exam.questions} questions · ${formatDuration(exam.minutes)} · timed`)
+    expect(kg).toContain(`<span class="whitespace-nowrap">${formatDuration(exam.minutes)}</span>`)
+    // the white pill to the exam
+    const pill = /<a [^>]*>Start the exam<\/a>/.exec(kg)?.[0] ?? ''
+    expect(pill).toContain(`href="${paths.exam(course.id)}"`)
+    expect(pill).toMatch(/class="[^"]*\bbg-brand-600\b/)
+    // no list of the recorded lessons (the exam page has it)
+    expect(facts).not.toMatch(/Covers |recorded lessons|\(Lesson \d/)
+    expect(kg.match(/<a /g)).toHaveLength(1)
   })
 
   it('names Vectors as the one thing coming soon', () => {

@@ -42,7 +42,7 @@ export function MistakesLog({ state }: { state: ProgressState }) {
   if (everything.length === 0) {
     return (
       <p className="border-y border-line py-row-pad text-body text-muted">
-        No mistakes logged yet. When you get a question wrong, it lands here with the reason and the full solution.
+        No mistakes logged yet.
       </p>
     )
   }

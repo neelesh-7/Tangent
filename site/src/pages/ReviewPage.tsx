@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { lessonIdFromKey } from '../content'
 import { useSearchParams } from 'react-router-dom'
 import { buildReviewSet, type ReviewReason, type ReviewRef } from '../engine/api'
-import { getLesson, getSkill, lessonPath, type LessonLocation } from '../content/index'
+import { getLesson, lessonPath, type LessonLocation } from '../content/index'
 import { getProgress } from '../lib/progress/store'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { Container } from '../components/layout/Container'
@@ -10,6 +10,8 @@ import { paths } from '../components/course/courseHelpers'
 import { BackLink, IntroActions, IntroBlock, StateScreen } from '../components/assessment/introParts'
 import { MathText } from '../components/math/MathText'
 import { numberedLessonTitle } from '../components/progress/names'
+import { inCourseOrder, reviewLessonOf, reviewSetLessons } from '../components/progress/reviewCount'
+import { reviewSetKind, reviewTitles } from '../components/progress/reviewTitles'
 import { PracticeRunner } from '../components/problem/PracticeRunner'
 import { generateEntries } from '../components/problem/problemSet'
 import { warmUp } from '../components/problem/warmUp'
@@ -21,7 +23,10 @@ import { RotateIcon, SparkleIcon, TargetIcon } from '../components/ui/Icon'
  * /review (optional ?lessonId=): a personalized set built from the learner's own mistakes, plus
  * questions due for spaced review (like ones answered right a while ago). ?focus=due (the "Review
  * due" row and chip) builds the spaced review only. The page speaks of questions and lessons only
- * (owner, Nov 28: no skills anywhere). Like practice: on the site's grid, no scroll effects.
+ * (owner, Nov 28: no skills anywhere) and says no more than a learner needs to start: each group's
+ * question count, the exact mistakes the set aims at (with their lessons), the lessons it draws on
+ * (in course order, the same list as My progress's "Review due" row) and the Start button (owner:
+ * no explanatory paragraph). Like practice: on the site's grid, no scroll effects.
  */
 export default function ReviewPage() {
   const [params] = useSearchParams()
@@ -29,7 +34,6 @@ export default function ReviewPage() {
   const lessonId = lessonParam ? lessonIdFromKey(lessonParam) : undefined
   const focus = params.get('focus') === 'due' ? 'due' : undefined
   const loc = lessonId ? getLesson(lessonId) : undefined
-  useDocumentTitle(loc ? `Review: ${loc.lesson.title}` : 'Review your mistakes')
 
   return (
     <Container className="pb-[calc(3rem+4vw)]">
@@ -61,6 +65,10 @@ export function ReviewScreen({ lessonId, loc, focus }: { lessonId: string | unde
   useEffect(() => warmUp(), [])
 
   const groups = useMemo(() => describeSet(run.refs), [run.refs])
+  const { mistake, due, weak } = groups
+  const titles = reviewTitles(reviewSetKind({ mistake: mistake.count, due: due.count, weak: weak.count }), loc?.lesson.title)
+  // the tab follows the set: "New review set" after a due-only review may bring a set of another kind
+  useDocumentTitle(run.refs.length === 0 ? (loc ? `Review: ${loc.lesson.title}` : 'Review') : titles.tab)
   // "New review set" after a due-only review: the due questions were just answered, so go back to the full set
   const restart = () => setRun((prev) => buildRun(lessonId, prev.id + 1))
 
@@ -85,7 +93,7 @@ export function ReviewScreen({ lessonId, loc, focus }: { lessonId: string | unde
         }
       >
         {cleared
-          ? 'You fixed every mistake on your list and nothing is due for review. Keep it that way with a practice set or a unit test.'
+          ? 'No mistakes left and nothing due for review.'
           : loc
             ? 'Do this lesson’s practice first.'
             : 'Do some practice or a unit test first.'}
@@ -93,69 +101,34 @@ export function ReviewScreen({ lessonId, loc, focus }: { lessonId: string | unde
     )
   }
 
-  const { mistake, due, weak } = groups
-
   if (started) {
     return (
       <>
-        <h1 className="sr-only">{mistake.count || weak.count ? 'Review your mistakes' : 'Spaced review'}</h1>
+        <h1 className="sr-only">{titles.heading}</h1>
         <PracticeRunner key={run.id} mode="review" refs={run.refs} lessonId={lessonId ?? null} onRestart={restart} focusOnStart />
       </>
     )
   }
-
-  const n = run.refs.length
-  const dueOnly = due.count > 0 && mistake.count === 0 && weak.count === 0
-  const title = dueOnly
-    ? loc
-      ? `Time to review ${loc.lesson.title}`
-      : 'Time for a quick review'
-    : loc
-      ? `Your mistakes in ${loc.lesson.title}`
-      : 'Practice your mistakes'
 
   return (
     <>
       <PageHeader
         // a long word in the narrow label column breaks with a hyphen instead of running into the title
         eyebrow={<span className="hyphens-auto">Personalized review</span>}
-        title={title}
-        description={
-          <p>
-            This set of {n} question{n === 1 ? '' : 's'} was built from <em>your</em> answers: the same kinds of questions with new numbers.
-            {mistake.count ? ' The first ones aim at the exact mistakes you made: get one right and that mistake comes off your list.' : ''}
-            {due.count ? ` ${mistake.count || weak.count ? 'Then' : 'It’s'} a quick check on questions you got right a while ago, so they stick.` : ''}
-          </p>
-        }
+        title={titles.heading}
         reveal={false}
       />
 
       {mistake.count || weak.count ? (
-        <ReasonGroup reason="mistake" title={mistake.count ? 'From your mistakes' : 'Questions to try again'} count={mistake.count + weak.count}>
-          {mistake.targets.length ? (
-            <ul role="list" className="mt-5 border-t border-line">
-              {mistake.targets.map((t) => (
-                <li key={t.key} className="border-b border-line py-3.5 text-body text-ink">
-                  <span className="block max-w-[62ch] font-medium">
-                    <MathText source={t.label} />
-                  </span>
-                  {t.lesson ? <span className="block text-muted">{t.lesson}</span> : null}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <LessonChips lessons={[...mistake.lessons, ...weak.lessons]} />
+        <ReasonGroup reason="mistake" title={mistake.count ? 'From your mistakes' : 'From your practice'} count={mistake.count + weak.count}>
+          <MistakeRows targets={mistake.targets} lessonId={lessonId} />
+          <LessonChips lessonIds={[...mistake.lessons, ...weak.lessons]} />
         </ReasonGroup>
       ) : null}
 
       {due.count ? (
-        <ReasonGroup
-          reason="due"
-          title="Due for review"
-          count={due.count}
-          lead="You got these right before. Answering them again now, spaced out over days, is what makes them stick."
-        >
-          <LessonChips lessons={due.lessons} />
+        <ReasonGroup reason="due" title="Due for review" count={due.count}>
+          <LessonChips lessonIds={due.lessons} />
         </ReasonGroup>
       ) : null}
 
@@ -169,7 +142,7 @@ export function ReviewScreen({ lessonId, loc, focus }: { lessonId: string | unde
 }
 
 /** One reason the set was built (mistakes, due for review): a medium heading with its icon and question count, in the wide column. */
-function ReasonGroup({ reason, title, count, lead, children }: { reason: ReviewReason; title: string; count: number; lead?: ReactNode; children: ReactNode }) {
+function ReasonGroup({ reason, title, count, children }: { reason: ReviewReason; title: string; count: number; children: ReactNode }) {
   const Icon = reason === 'due' ? RotateIcon : TargetIcon
   return (
     <IntroBlock
@@ -184,59 +157,87 @@ function ReasonGroup({ reason, title, count, lead, children }: { reason: ReviewR
           </span>
         </span>
       }
-      lead={lead}
     >
       {children}
     </IntroBlock>
   )
 }
 
-/** The lessons a group's questions come from, as outline chips (labels, not links). */
-function LessonChips({ lessons }: { lessons: string[] }) {
-  const unique = [...new Set(lessons)]
-  if (unique.length === 0) return null
+/**
+ * The exact mistakes the set aims at, one compact row each between 1 px lines: the mistake (with
+ * its math) and, under it or beside it from 1280 px up, the lesson it is from (left out in a review
+ * of that one lesson, whose title already names it).
+ */
+function MistakeRows({ targets, lessonId }: { targets: MistakeTarget[]; lessonId: string | undefined }) {
+  if (targets.length === 0) return null
   return (
-    <ul role="list" aria-label="From these lessons" className="mt-5 flex flex-wrap gap-2">
-      {unique.map((s) => (
-        <li key={s} className="rounded-full border border-field px-3.5 py-1.5 text-body text-ink">
-          {s}
+    <ul role="list" aria-label="The mistakes it aims at" className="mt-5 border-t border-line">
+      {targets.map((t) => (
+        <li key={t.key} className="border-b border-line py-3 text-body xl:grid xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-baseline xl:gap-x-col-gap">
+          {/* a formula never splits across lines (KaTeX would break after its + or =) */}
+          <span className="block max-w-[62ch] font-medium text-ink [&_.katex]:whitespace-nowrap">
+            <MathText source={t.label} />
+          </span>
+          {t.lessonId && t.lessonId !== lessonId ? <span className="mt-0.5 block text-muted xl:mt-0">{numberedLessonTitle(t.lessonId)}</span> : null}
         </li>
       ))}
     </ul>
   )
 }
 
+/** The lessons a group's questions come from, in course order, as outline chips (labels, not links). */
+function LessonChips({ lessonIds }: { lessonIds: string[] }) {
+  const ordered = inCourseOrder(lessonIds)
+  if (ordered.length === 0) return null
+  return (
+    <ul role="list" aria-label="From these lessons" className="mt-5 flex flex-wrap gap-2">
+      {ordered.map((id) => (
+        <li key={id} className="rounded-full border border-field px-3.5 py-1.5 text-body text-ink">
+          {numberedLessonTitle(id)}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** A mistake the set aims at: its label from the generated question (markdown with math) and the lesson it is from. */
+interface MistakeTarget {
+  key: string
+  label: string
+  lessonId: string | null
+}
+
 interface ReasonSummary {
   count: number
-  /** targeted misconceptions (labels from the generated problems), with the lesson each question is from */
-  targets: { key: string; label: string; lesson?: string }[]
-  /** "1.3 The Power Rule": the lessons the questions come from */
+  /** the mistakes its questions aim at, each once, grouped by lesson in course order (mistakes only) */
+  targets: MistakeTarget[]
+  /** the lessons the questions come from (ids, in course order): the same source as My progress's "Review due" row */
   lessons: string[]
 }
 
-/** Per reason: how many questions, the misconceptions targeted and the lessons involved. */
+/** Per reason: how many questions (those that could be built, as the runner shows them), the mistakes they aim at and their lessons. */
 function describeSet(refs: ReviewRef[]): Record<ReviewReason, ReasonSummary> {
-  const out: Record<ReviewReason, ReasonSummary> = {
-    mistake: { count: 0, targets: [], lessons: [] },
-    due: { count: 0, targets: [], lessons: [] },
-    weak: { count: 0, targets: [], lessons: [] },
-  }
-  const { entries } = generateEntries(refs)
+  const built: Record<ReviewReason, ReviewRef[]> = { mistake: [], due: [], weak: [] }
+  const targets: MistakeTarget[] = []
   const seen = new Set<string>()
-  for (const { ref, problem } of entries) {
+  for (const { ref, problem } of generateEntries(refs).entries) {
     const reason: ReviewReason = (ref as Partial<ReviewRef>).reason ?? 'mistake'
-    const group = out[reason]
-    group.count += 1
-    const lessonId = getSkill(ref.skillId)?.lessonId
-    const lesson = lessonId && getLesson(lessonId) ? numberedLessonTitle(lessonId) : undefined
-    if (lesson && !group.lessons.includes(lesson)) group.lessons.push(lesson)
+    built[reason].push(ref as ReviewRef)
     const id = ref.targetMisconception
-    if (!id) continue
+    if (reason !== 'mistake' || !id) continue
     const key = `${ref.skillId}:${id}`
     if (seen.has(key)) continue
     seen.add(key)
     const m = problem.parts.flatMap((p) => p.misconceptions).find((x) => x.id === id)
-    if (m) group.targets.push({ key, label: m.label, lesson })
+    if (m) targets.push({ key, label: m.label, lessonId: reviewLessonOf(ref.skillId) })
   }
-  return out
+  // grouped by lesson in course order, like the chips under them (the stable sort keeps the set's order within a lesson)
+  const order = inCourseOrder(targets.map((t) => t.lessonId))
+  const rank = (t: MistakeTarget) => {
+    const at = t.lessonId ? order.indexOf(t.lessonId) : -1
+    return at < 0 ? order.length : at
+  }
+  targets.sort((a, b) => rank(a) - rank(b))
+  const summary = (list: ReviewRef[], aims: MistakeTarget[] = []): ReasonSummary => ({ count: list.length, targets: aims, lessons: reviewSetLessons(list) })
+  return { mistake: summary(built.mistake, targets), due: summary(built.due), weak: summary(built.weak) }
 }

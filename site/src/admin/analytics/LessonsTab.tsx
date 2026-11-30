@@ -22,6 +22,7 @@ import {
   lessonOfGenerator,
   mistakeAccounts,
   mistakeRows,
+  PRACTICE_START_NOTE,
   reviewStats,
   type LessonStats,
   type TabContext,
@@ -59,12 +60,14 @@ export function LessonsTab({ ctx }: { ctx: TabContext }) {
               />
             </ChartBlock>
           </div>
+          {/* the unit tables below count practice starts */}
+          <p className="mt-4 text-xs text-faint">{PRACTICE_START_NOTE}</p>
         </Panel>
       ) : (
         <Panel title="Account holders">
           <p className="text-sm text-muted">
             Exact figures from {fmtCount(report.learners.accounts)} accounts with saved progress (admins left out), over everything they have done, not only the
-            dates above. Watching counts from where an account got furthest in each video.
+            dates above. Watching counts from where an account got furthest in each video. {PRACTICE_START_NOTE}
           </p>
         </Panel>
       )}

@@ -142,8 +142,11 @@ export function SettingsMenu({ quality, rate, onRate, buttonClassName }: Setting
         }}
         className={cx(
           // focus: a ring in the player's focus colour (the outline is off; the ring replaces it);
-          // 36 px with a mouse, the 44 px touch target on a touch screen
-          'h-9 pointer-coarse:h-11 pointer-coarse:min-w-11 shrink-0 whitespace-nowrap rounded-lg px-1.5 text-[0.8rem] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-player-focus',
+          // drawn 36 px tall with a mouse, its target still 44 (an invisible ::before reaching 4 px above
+          // and below; the rows keep 8 px apart when they wrap, so no two targets overlap); 44 px on a
+          // touch screen, where the ::before adds nothing
+          'relative h-9 pointer-coarse:h-11 pointer-coarse:min-w-11 shrink-0 whitespace-nowrap rounded-lg px-1.5 text-[0.8rem] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-player-focus',
+          "before:absolute before:inset-x-0 before:inset-y-[min(0px,calc(50%_-_1.375rem))] before:content-['']",
           it.group === 'speed' && 'min-w-9 font-mono tabular-nums',
           it.checked ? 'bg-player-accent text-player-on-accent' : 'text-white/85 hover:bg-white/12 hover:text-white focus-visible:bg-white/12',
         )}
@@ -232,7 +235,7 @@ function Group({ id, label, children }: { id: string; label: string; children: R
       <div id={id} className="px-1 pb-1 text-[0.66rem] font-bold uppercase tracking-[0.1em] text-white/60">
         {label}
       </div>
-      <div className="flex flex-wrap gap-1">{children}</div>
+      <div className="flex flex-wrap gap-x-1 gap-y-2 pointer-coarse:gap-y-1">{children}</div>
     </div>
   )
 }

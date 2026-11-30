@@ -19,6 +19,7 @@ import {
   lessonStats,
   mistakeAccounts,
   mistakeRows,
+  PRACTICE_START_NOTE,
   secPerAnswer,
   unitTitle,
   type Spread,
@@ -61,7 +62,7 @@ function LessonView({ ctx: c, lessonId }: { ctx: TabContext; lessonId: string })
         <a href={href('lessons')} className="inline-flex min-h-11 items-center text-body font-medium text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2">
           ← Every lesson
         </a>
-        <h2 className="mt-3 text-large text-ink [overflow-wrap:anywhere]">{l.name}</h2>
+        <h2 className="mt-3 text-medium text-ink [overflow-wrap:anywhere]">{l.name}</h2>
         {unit ? <p className="mt-3 text-body text-muted">{unit}</p> : null}
         {everyone ? null : (
           <p className="mt-1 text-xs text-faint">
@@ -105,6 +106,7 @@ function LessonView({ ctx: c, lessonId }: { ctx: TabContext; lessonId: string })
             <StatTile label="Saved by the bonus question" value={fmtCount(l.bonus)} hint="finished sets where it made up for the one miss" />
           ) : null}
         </StatGrid>
+        <p className="mt-2 text-xs text-faint">{PRACTICE_START_NOTE}</p>
         <div className="mt-5 grid gap-6 lg:grid-cols-2">
           <ChartBlock title="Question by question" note={`Share of ${who} who started the set and answered at least this many questions.`}>
             <ReachCurve

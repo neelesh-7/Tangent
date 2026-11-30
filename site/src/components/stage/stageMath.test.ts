@@ -6,6 +6,9 @@ import { shortUnitTitle, stageGroups, stageLessons } from './lessons'
 import { AFTER_BROWSE, BROWSE_SECTION, STAGE_PRESETS, UNITS_SECTION } from './presets'
 import {
   ARRAY_EXPAND,
+  ARRAY_HOVER,
+  ARRAY_KEEP,
+  arrayKeepShare,
   boxDistance,
   BROWSE_EDGE_SHOWN,
   BROWSE_EXPAND,
@@ -24,6 +27,7 @@ import {
   fadeToward,
   fitShape,
   holdBack,
+  keepInArray,
   keepInside,
   keepsOpen,
   LABEL_FADE,
@@ -44,6 +48,7 @@ import {
   wrapCentred,
   arrayCardPose,
   arrayFrame,
+  arrayKeepZone,
   atlasCell,
   atlasLayout,
   atlasSprites,
@@ -1772,6 +1777,194 @@ describe('the units array beside the text, at every desktop width', () => {
         cardQuad(expandPose(arrayCardPose(0, frame), 1, ARRAY_EXPAND), vp, q)
         const open = quadBounds(q)
         expect(open.left + open.width, `${width}x${height}`).toBeLessThanOrEqual(width)
+      }
+    }
+  })
+})
+
+describe('a card open in the units array, kept beside the text', () => {
+  const cards = stageLessons()
+  const slots = cardSlots(cards.map((c) => c.unitId))
+  const n = slots.pos.length
+  const ones = new Float64Array(n).fill(1)
+  const dt = 1 / 60
+  const q = new Float64Array(8)
+  const boxOf = (p: Pose, vp: Viewport): Rect | null => (cardQuad(p, vp, q) ? { ...quadBounds(q) } : null)
+  const edges = (b: Rect) => [b.left, b.top, b.left + b.width, b.top + b.height]
+  const onScreen = (b: Rect, vp: Viewport) => b.left + b.width > 0 && b.left < vp.width && b.top + b.height > 0 && b.top < vp.height
+
+  /**
+   * Steps the array through `rows` (a lesson row's card, how long it stays active, s) at 60 frames a
+   * second as the engine does (the card spring, the array sliding to the row's card) and returns the
+   * largest move of any card on screen in one frame (px, any edge of its box), and the most any card
+   * moved in one frame further than its resting place did (as the array slides its place moves too:
+   * that is the array's own motion, the same for every card).
+   */
+  function scroll(vp: Viewport, rows: [number, number][]) {
+    const frame = arrayFrame(vp)
+    const shape = fitShape(ringShape(configVector(STAGE_PRESETS.array)), vp)
+    const keepArray = { vp, zone: arrayKeepZone(vp, focusMargins(vp), 8) }
+    const poser = new CardPoser(slots)
+    const open = new Float64Array(n)
+    const openV = new Float64Array(n)
+    const shift = [slots.pos[rows[0][0]]]
+    const shiftV = [0]
+    let prev: (Rect | null)[] | null = null
+    let prevBase: (Rect | null)[] | null = null
+    let move = 0
+    let beyond = 0
+    const steps: number[] = []
+    for (const [card, secs] of rows) for (let f = 0; f < Math.round(secs / dt); f++) steps.push(card)
+    for (let f = 0; f < steps.length + 90; f++) {
+      const row = steps[Math.min(f, steps.length - 1)]
+      for (let i = 0; i < n; i++) stepSpring(open, openV, i, i === row ? 1 : 0, dt, CARD_SPRING)
+      stepSpring(shift, shiftV, 0, slots.pos[row], dt, SHIFT_SPRING)
+      poser.compute({ shape, motion: still, frame, open, emph: ones, shift: shift[0], keepArray }, dt)
+      const now = poser.poses.map((p) => boxOf(p, vp))
+      const base = poser.bases.map((p) => boxOf(p, vp))
+      if (prev && prevBase) {
+        for (let i = 0; i < n; i++) {
+          const a = prev[i]
+          const b = now[i]
+          const ra = prevBase[i]
+          const rb = base[i]
+          if (!a || !b || !ra || !rb || (!onScreen(a, vp) && !onScreen(b, vp))) continue
+          const ea = edges(a)
+          const eb = edges(b)
+          const pa = edges(ra)
+          const pb = edges(rb)
+          for (let k = 0; k < 4; k++) {
+            move = Math.max(move, Math.abs(eb[k] - ea[k]))
+            beyond = Math.max(beyond, Math.abs(eb[k] - ea[k]) - Math.abs(pb[k] - pa[k]))
+          }
+        }
+      }
+      prev = now
+      prevBase = base
+    }
+    return { move, beyond }
+  }
+
+  // down the list and back up, a row every so often (a slow read, about 550 px a second, a fling)
+  // and lingering at each unit's last row, as the page's rows are spaced
+  const pass = (order: number[], each: number): [number, number][] => order.map((c, k) => [c, k === order.length - 1 || cards[c].unitId !== cards[order[k + 1]].unitId ? 2.5 : each])
+  const down = Array.from({ length: n }, (_, i) => i)
+  const up = [...down].reverse()
+
+  it('glides back to its place as it closes, and comes in as it opens, never jumping in one frame, at every desktop size and scroll speed', () => {
+    for (const vp of [desktop, laptop, { width: 900, height: 900 }, { width: 1920, height: 1080 }]) {
+      for (const each of [0.4, 0.15, 0.06]) {
+        for (const order of [down, up]) {
+          const { move, beyond } = scroll(vp, pass(order, each))
+          const at = `${vp.width}x${vp.height}, a row every ${each} s, ${order === down ? 'down' : 'up'}, ${move.toFixed(1)} px a frame at most`
+          // further than its resting place, a card moves only as it grows or shrinks, and as it
+          // comes into the zone or goes free, a few px a frame (measured Nov 29: at most 11 px, 20
+          // in a fling at 1920 px; the old keep held a closing card at the zone's edge while its
+          // place slid away, then let it jump there in one frame as it finished closing, 50 to
+          // 1000 px here, and an opening card jumped into the zone as it started to open)
+          expect(beyond, at).toBeLessThan(each >= 0.15 ? 12 : 24)
+        }
+      }
+    }
+  })
+
+  it('opens a card the mouse rests on at the zone’s edge into the zone as it grows, never further out than it rests, all inside once open', () => {
+    for (const vp of [desktop, laptop]) {
+      const frame = arrayFrame(vp)
+      const shape = fitShape(ringShape(configVector(STAGE_PRESETS.array)), vp)
+      const zone = arrayKeepZone(vp, focusMargins(vp), 8)
+      // the array still, slid so that the card rests across the zone's top, or its bottom, a fifth to
+      // two thirds of it outside
+      const across: number[] = []
+      for (let d = -9; d <= 9; d += 0.25) {
+        const b = boxOf(arrayCardPose(d, frame), vp)
+        if (!b) continue
+        const out = Math.max(zone.top - b.top, b.top + b.height - zone.top - zone.height)
+        if (out > 0.2 * b.height && out < 0.67 * b.height) across.push(d)
+      }
+      expect(across.some((d) => d < 0) && across.some((d) => d > 0)).toBe(true)
+      for (const card of [2, 7, 11]) {
+        for (const off of across) {
+          const poser = new CardPoser(slots)
+          const open = new Float64Array(n)
+          const openV = new Float64Array(n)
+          const input = { shape, motion: still, frame, open, emph: ones, shift: slots.pos[card] - off, keepArray: { vp, zone } }
+          poser.compute(input, dt)
+          const rest = boxOf(poser.bases[card], vp)
+          expect(rest).not.toBeNull()
+          if (!rest) continue
+          let prev: Rect | null = null
+          for (let f = 0; f < 90; f++) {
+            stepSpring(open, openV, card, 1, dt, CARD_SPRING)
+            poser.compute(input, dt)
+            const box = boxOf(poser.poses[card], vp)
+            expect(box).not.toBeNull()
+            if (!box) continue
+            const at = `${vp.width}x${vp.height}, card ${card} ${off} spacings off the middle, frame ${f}`
+            expect(box.top, at).toBeGreaterThanOrEqual(Math.min(zone.top, rest.top) - 0.5)
+            expect(box.top + box.height, at).toBeLessThanOrEqual(Math.max(zone.top + zone.height, rest.top + rest.height) + 0.5)
+            expect(box.left, at).toBeGreaterThanOrEqual(Math.min(zone.left, rest.left) - 0.5)
+            // (growing on the card spring and coming in as it grows: an edge moves 16 px a frame at most,
+            // a big card near the bottom held in the zone's corner growing all one way, Nov 29)
+            if (prev) for (let k = 0; k < 4; k++) expect(Math.abs(edges(box)[k] - edges(prev)[k]), at).toBeLessThan(20)
+            prev = box
+          }
+          // (the old keep jumped it in as it started to open, by all it rested outside)
+          expect(prev && rectInside(prev, zone, 0.5), `${vp.width}x${vp.height}, card ${card} open`).toBe(true)
+        }
+      }
+    }
+  })
+
+  it('is kept in fully open, and barely at all as it starts to open or finishes closing', () => {
+    const vp = desktop
+    const frame = arrayFrame(vp)
+    const zone = arrayKeepZone(vp, focusMargins(vp), 8)
+    // a card resting part way above the zone's top
+    let d = 0
+    while (d > -12 && (boxOf(arrayCardPose(d, frame), vp)?.top ?? 0) > zone.top - 30) d -= 0.25
+    const base = arrayCardPose(d, frame)
+    const box = boxOf(base, vp)
+    expect(box && box.top < zone.top && box.top + box.height > zone.top).toBe(true)
+    const full = expandPose(base, 1, ARRAY_EXPAND)
+    const kept = keepInArray(expandPose(base, 1, ARRAY_EXPAND), base, 1, 1, vp, zone)
+    expect(kept).toEqual(keepInside(expandPose(base, 1, ARRAY_EXPAND), base.s, vp, zone))
+    expect(kept.p).not.toEqual(full.p)
+    const barely = expandPose(base, 1e-4, ARRAY_EXPAND)
+    const keptBarely = keepInArray(expandPose(base, 1e-4, ARRAY_EXPAND), base, 1e-4, 1, vp, zone)
+    for (let k = 0; k < 3; k++) close(keptBarely.p[k], barely.p[k], 1e-3)
+    // and not at all where it is not kept (on a ring), half where half is
+    const half = keepInArray(expandPose(base, 1, ARRAY_EXPAND), base, 1, 0.5, vp, zone)
+    for (let k = 0; k < 3; k++) close(half.p[k], (full.p[k] + kept.p[k]) / 2, 1e-9)
+    expect(keepInArray(expandPose(base, 1, ARRAY_EXPAND), base, 1, 0, vp, zone)).toEqual(full)
+  })
+
+  it('lets the mouse open a card only where a card open there is kept in fully, once it is near its place', () => {
+    // the array holding the ring that far into its blend: an open card kept inside the zone all the way
+    expect(arrayKeepShare(facingTurn(ARRAY_HOVER.layout))).toBe(1)
+    expect(arrayKeepShare(0)).toBe(0)
+    expect(arrayKeepShare(ARRAY_KEEP.from)).toBe(0)
+    // each card's distance from its place in the formed array: none there, less and less as the array forms
+    const va = configVector(STAGE_PRESETS.hero)
+    const vb = configVector(STAGE_PRESETS.array)
+    const layout = CONFIG_FIELDS.indexOf('layout')
+    for (const vp of [desktop, laptop]) {
+      const frame = arrayFrame(vp)
+      const poser = new CardPoser(slots)
+      const open = new Float64Array(n)
+      const shift = slots.groups[0].mid - 1
+      let last = Infinity
+      for (const s of [0, 0.5, 0.9, 0.97, 0.99, 0.999, 1]) {
+        const v = va.map((x, k) => x + (vb[k] - x) * s)
+        const shape = fitShape(ringShape(v), vp)
+        poser.compute({ shape, motion: still, frame, open, emph: ones, shift }, Infinity)
+        const off = poser.offSlot[0]
+        if (v[layout] <= 0) expect(off).toBe(Infinity)
+        else expect(off, `${vp.width} at ${s}`).toBeLessThanOrEqual(last)
+        if (s === 1) expect(off).toBeLessThan(1e-9)
+        // half way into the blend a card is far from its place: the mouse waits
+        if (s === 0.5) expect(off).toBeGreaterThan(ARRAY_HOVER.slot)
+        last = off
       }
     }
   })

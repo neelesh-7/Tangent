@@ -14,6 +14,7 @@ import { ArrowRightIcon, ChevronRightIcon, ClockIcon, PlayIcon, PrinterIcon } fr
 import { PageHeader } from '../components/ui/PageHeader'
 import { Row, RowArrow, RowList } from '../components/ui/Rows'
 import { UnitLessonRow } from '../components/unit/UnitLessonRow'
+import { keepPlainMathTogether } from '../components/unit/plainMath'
 import { UnitTestRow } from '../components/unit/UnitTestRow'
 import { getCourse } from '../content'
 import type { Course, Unit } from '../content/types'
@@ -54,8 +55,8 @@ function UnitSectionTitle({ id, children }: { id: string; children: string }) {
 
 /**
  * A unit's page over the 3D ring, which shows this unit's covers (docs/REDESIGN.md section 6): the
- * breadcrumb, the page header ("Unit 1" in the left column, the unit title in the large size so a
- * long one takes two lines, its summary and facts, and the page's one filled button: the Up next
+ * breadcrumb, the page header ("Unit 1" in the left column, the unit title in the large size at
+ * every width like every page title, its summary and facts, and the page's one filled button: the Up next
  * card, or "Start with Lesson 1.1" for a new visitor), then the lessons as rows that open into their
  * details (how much of the video is watched, the best practice score), the unit test as a row, the
  * unit's printables and the previous and next units as rows. The section titles are one size under
@@ -103,8 +104,7 @@ function UnitView({ course, unit }: { course: Course; unit: Unit }) {
         <PageHeader
           eyebrow={<span className="text-ink">{unitLabel(unit)}</span>}
           title={unit.title}
-          titleSize="large"
-          description={<p className="text-ink">{empty ? 'The lessons for this unit will be added once their videos are recorded.' : unit.summary}</p>}
+          description={<p className="text-ink">{empty ? 'The lessons for this unit will be added once their videos are recorded.' : keepPlainMathTogether(unit.summary)}</p>}
           actions={
             startHere ? (
               <Button to={paths.lesson(course, unit, startHere)} leading={<PlayIcon size={15} />} trailing={<ArrowRightIcon size={18} />} className="w-full sm:w-auto">

@@ -240,7 +240,15 @@ describe('startStats', () => {
       parts: [{ partId: 'a', promptSnapshot: 'p', correct: true, response: null, responseLatex: '', correctLatex: '1' }],
       stemSnapshot: 'stem',
     })
-    store.recordVideoProgress(lesson.id, { positionSec: 30, durationSec: 100, playedDeltaSec: 5 })
+    // the player's reports (about every 5 s) of a video played on from the start to 30 s: each adds
+    // what it played (store.ts recordVideoProgress), so a jump to 30 s with 5 s played would reach
+    // only 5 s; the last report commits on its own a moment later
+    for (let position = 5; position <= 30; position += 5) {
+      store.recordVideoProgress(lesson.id, { positionSec: position, durationSec: 100, playedDeltaSec: 5 })
+      vi.advanceTimersByTime(5_000)
+    }
+    vi.advanceTimersByTime(store.VIDEO_COMMIT_MS)
+    expect(store.getProgress().videos[lesson.id]).toMatchObject({ maxWatchedSec: 30, watchedSec: 30 })
     hide()
     const out = names(allEvents())
     expect(out).toEqual(
@@ -256,6 +264,8 @@ describe('startStats', () => {
         'journey||3',
       ]),
     )
+    // every second played counted once
+    expect(total(`video.sec|${lesson.id}|0`)).toBe(30)
     const body = sent.map((s) => String(s.init.body)).join('\n')
     expect(body).not.toContain(store.getProgress().deviceId)
     expect(body).not.toContain(session.id)

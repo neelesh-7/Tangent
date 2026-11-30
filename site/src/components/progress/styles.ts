@@ -4,7 +4,7 @@
  * buttonClass() look the same; these differ only in letting long labels wrap on narrow screens.
  * Panels follow the kit's Card: flat, a 1 px line border, the card radius and no shadow.
  */
-import { BUTTON_FEEL, BUTTON_PAD, BUTTON_VARIANTS } from '../ui/buttonClasses'
+import { BUTTON_FEEL, BUTTON_PAD, BUTTON_VARIANTS, SMALL_TARGET } from '../ui/buttonClasses'
 import { cx } from '../ui/cx'
 
 export { cx }
@@ -26,8 +26,9 @@ const tones: Record<ButtonTone, string> = {
 
 // a pill on one line; a wrapped label gets corners of half the one-line height (see buttonClasses.ts)
 const sizes: Record<ButtonSize, string> = {
-  // 44 px on touch screens (WCAG 2.5.5), 36 px for a mouse
-  sm: 'min-h-9 min-w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-[1.375rem] py-1.5 text-sm',
+  // the admin's small buttons: drawn 36 px tall for a mouse with the kit's 44 px target (SMALL_TARGET,
+  // an invisible ::before on the relative button), 44 px themselves on touch screens (WCAG 2.5.5)
+  sm: cx('relative min-h-9 min-w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-[1.375rem] py-1.5 text-sm', SMALL_TARGET),
   md: 'min-h-11 min-w-11 rounded-[1.375rem] py-2 text-base',
 }
 

@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { quizResult, sessionScorePct, type QuizResult } from '../../lib/progress/selectors'
 import type { SessionRecord } from '../../lib/progress/types'
+import { EXAM_NAME } from '../assessment/copy'
 import { RowArrow, RowList } from '../ui/Rows'
 import { formatClock, formatDate, formatDuration, formatTime, plural } from './format'
 import { AlertIcon } from './icons'
@@ -51,17 +52,21 @@ function usedSec(s: SessionRecord): number {
 }
 
 // ---------------------------------------------------------------------------
-// Tests & exams (unit tests, the course exam, old lesson quizzes)
+// Tests & exams (unit tests, the Calculus Final Exam, old lesson quizzes)
 // ---------------------------------------------------------------------------
 
 const KIND_LABEL: Partial<Record<SessionRecord['mode'], string>> = {
   'unit-test': 'Unit test',
-  exam: 'Course exam',
+  exam: 'Final exam',
   quiz: 'Lesson quiz (old)',
 }
 
-/** The name under the kind label: the unit, course or lesson the session covered. */
+/**
+ * The name under the kind label: the unit or lesson the session covered, or the exam's own name
+ * ("Final exam" over "Calculus Final Exam", as on the exam's start screen; owner, Nov 28).
+ */
 function coveredName(s: SessionRecord): string {
+  if (s.mode === 'exam') return EXAM_NAME
   if (s.scope?.kind === 'unit') return unitTitle(s.scope.id)
   if (s.scope?.kind === 'course') return courseTitle(s.scope.id)
   return numberedLessonTitle(s.lessonId)
@@ -76,7 +81,7 @@ export function TestsHistory({ sessions }: { sessions: SessionRecord[] }) {
   const [all, setAll] = useState(false)
   const listId = useId()
   if (sessions.length === 0) {
-    return <EmptyLine>No tests yet. Each unit has a timed unit test and the course has a final exam.</EmptyLine>
+    return <EmptyLine>No tests yet.</EmptyLine>
   }
   const visible = all ? sessions : sessions.slice(0, INITIAL_ROWS)
   return (

@@ -43,7 +43,7 @@ describe('Up next facts and the sign-in tabs on a 320 px phone', () => {
     expect(upNextSource).not.toMatch(/truncate[^"]*">\{step\.meta\}/)
   })
 
-  it('the account tabs use less side padding on a phone so "Create account" fits its pill', () => {
-    expect(accountFormSource).toMatch(/min-h-11 rounded-full px-2 [^']*sm:px-3/)
+  it('the account tabs use less side padding on a phone so "Create account" fits its pill on one line', () => {
+    expect(accountFormSource).toMatch(/min-h-11 rounded-full px-1\.5 [^']*whitespace-nowrap[^']*min-\[360px\]:px-2[^']*sm:px-3/)
   })
 })

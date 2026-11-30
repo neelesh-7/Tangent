@@ -149,37 +149,45 @@ export function UpNextBar({ step, onWatch, endRef, className }: UpNextBarProps) 
             : 'rounded-card border border-line bg-surface p-3.5 sm:p-5',
         )}
       >
-        <div className={cx('flex w-full items-center', pinned ? 'gap-3' : 'gap-3 sm:gap-4')}>
+        {/* The icon, then the text and the button. The text keeps at least 8rem (and never less than
+            its widest fact, "aim for 70% on a new set"): where the button does not fit beside that,
+            it moves under the text instead of squeezing it (the in-page panel under about 415 px).
+            The pinned bar stays one row: under 23rem it drops the icon, which is only decoration. */}
+        <div className={cx('flex w-full', pinned ? 'items-center gap-3' : 'items-start gap-3 sm:gap-4')}>
           <span
             aria-hidden="true"
-            className={cx('grid shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-ink', pinned ? 'size-10' : 'size-10 sm:size-11')}
+            className={cx('grid shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-ink', pinned ? 'size-10 max-[23rem]:hidden' : 'size-10 sm:size-11')}
           >
             {ICONS[step.kind]}
           </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">Up next</p>
-            <p className={cx('truncate font-medium leading-snug text-ink', !pinned && 'sm:text-lg')}>{label}</p>
-            {/* the facts wrap between " · " parts instead of being cut off ("8 questions · ~2…" at 320 px) */}
-            {step.meta ? (
-              <p className="text-xs text-muted sm:text-sm">
-                {step.meta.split(' · ').map((part, i) => (
-                  <Fragment key={i}>
-                    {i > 0 ? ' · ' : null}
-                    <span className="whitespace-nowrap">{part}</span>
-                  </Fragment>
-                ))}
-              </p>
-            ) : null}
+          <div className={cx('flex min-w-0 flex-1 flex-wrap items-center gap-y-3', pinned ? 'gap-x-3' : 'gap-x-3 sm:gap-x-4')}>
+            <div className="min-w-min grow basis-32">
+              <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">Up next</p>
+              {/* in the page the step's name is a row title (the medium size, like the review card's title
+                  under it); the pinned bar keeps it small */}
+              <p className={cx('text-ink', pinned ? 'font-medium leading-snug' : 'mt-1 text-medium')}>{label}</p>
+              {/* the facts wrap between " · " parts instead of being cut off ("8 questions · ~2…" at 320 px) */}
+              {step.meta ? (
+                <p className={cx('text-muted', pinned ? 'text-xs' : 'mt-1 text-sm sm:text-body')}>
+                  {step.meta.split(' · ').map((part, i) => (
+                    <Fragment key={i}>
+                      {i > 0 ? ' · ' : null}
+                      <span className="whitespace-nowrap">{part}</span>
+                    </Fragment>
+                  ))}
+                </p>
+              ) : null}
+            </div>
+            {playHere ? (
+              <Button size={pinned ? 'sm' : 'md'} onClick={onWatch} leading={<PlayIcon size={14} />} className="shrink-0">
+                {action}
+              </Button>
+            ) : (
+              <Button size={pinned ? 'sm' : 'md'} to={step.href} trailing={<ArrowRightIcon size={16} />} className="shrink-0">
+                {action}
+              </Button>
+            )}
           </div>
-          {playHere ? (
-            <Button size={pinned ? 'sm' : 'md'} onClick={onWatch} leading={<PlayIcon size={14} />}>
-              {action}
-            </Button>
-          ) : (
-            <Button size={pinned ? 'sm' : 'md'} to={step.href} trailing={<ArrowRightIcon size={16} />}>
-              {action}
-            </Button>
-          )}
         </div>
       </section>
     </div>

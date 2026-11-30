@@ -6,7 +6,8 @@ import type { ProgressState } from '../../lib/progress/types'
 import { plural } from './format'
 import { useMinuteClock } from './useMinuteClock'
 
-export const STREAK_RULE = 'Improve on a practice set or a test each week (Monday to Sunday) to keep it going.'
+/** The rule, exactly as selectors.ts weeklyStreak counts a week. */
+export const STREAK_RULE = 'A week (Monday to Sunday) counts toward your streak when you finish at least one practice set, review set, unit test or the exam in it.'
 
 const endFmt = new Intl.DateTimeFormat('en-CA', { weekday: 'long', hour: 'numeric', minute: '2-digit' })
 

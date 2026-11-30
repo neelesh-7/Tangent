@@ -5,13 +5,17 @@ import { cx } from './cx'
 export interface PageHeaderProps {
   /** a short label in the left column on wide screens, above the title on phones ("Lesson 1.5") */
   eyebrow?: ReactNode
-  /** the page title, in the large size; pass a string so a new title re-runs its reveal */
+  /**
+   * the page title, in the large size at every width (owner, Nov 28: "make all these title size
+   * much smaller", down from the huge size); pass a string so a new title re-runs its reveal. A long
+   * name such as "Derivatives of Exponential & Logarithmic Functions" wraps between words into
+   * balanced lines (the base h1 style), four of them at 320 px
+   */
   title: ReactNode
   /**
-   * "page" (default): the large size at every width, for page titles (owner, Nov 28: "make all
-   * these title size much smaller", down from the huge size). "large" for long names such as a
-   * unit's title: the same large size from 640 px up but the medium size on phones, so
-   * "Derivatives of Exponential & Logarithmic Functions" takes two lines at 375 px instead of four
+   * @deprecated Every title takes the large size at every width now: "large" (medium on phones)
+   * made a unit page's h1 the same size as its section titles there (Nov 29). Ignored; kept so
+   * older callers still compile.
    */
   titleSize?: 'page' | 'large'
   /** heading level of the title; default 1 */
@@ -38,19 +42,9 @@ export interface PageHeaderProps {
  * everything stacks. The title rises into place line by line (useReveal) unless motion is reduced,
  * when it is simply there. Put it inside the page's Container: it brings no side padding.
  */
-/**
- * The "large" title size: medium on phones, large from 640 px up. Exported so a page with a large
- * title sets its own section titles in it too and none of them outgrows the h1 (the Unit page).
- */
-export const LARGE_TITLE = 'text-medium sm:text-large'
-
-/** The title's type size for each `titleSize`. */
-const TITLE_SIZE = { page: 'text-large', large: LARGE_TITLE } as const
-
 export function PageHeader({
   eyebrow,
   title,
-  titleSize = 'page',
   level = 1,
   description,
   descriptionSize = 'body',
@@ -83,7 +77,7 @@ export function PageHeader({
       )}
     >
       {hasEyebrow ? <p className="text-label text-muted md:row-start-1 md:pt-[0.12em]">{eyebrow}</p> : null}
-      <Heading ref={reveal ? titleRef : undefined} id={titleId} className={cx(TITLE_SIZE[titleSize], 'text-ink md:row-start-1', column)}>
+      <Heading ref={reveal ? titleRef : undefined} id={titleId} className={cx('text-large text-ink md:row-start-1', column)}>
         {title}
       </Heading>
       {hasDescription || hasChildren || hasActions ? (

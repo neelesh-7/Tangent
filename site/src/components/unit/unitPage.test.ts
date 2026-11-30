@@ -22,6 +22,7 @@ import unitsPageSrc from '../../pages/UnitsPage.tsx?raw'
 import unitPageSrc from '../../pages/UnitPage.tsx?raw'
 import { formatClock, lessonNumber, paths, unitHeading, unitLabel } from '../course/courseHelpers'
 import { EXTENSION_HINT } from '../course/LessonRow'
+import { MathText } from '../math/MathText'
 import { notesPrintHref, worksheetHref } from '../print/printPaths'
 import { RowList } from '../ui/Rows'
 import { UnitLessonRow } from './UnitLessonRow'
@@ -74,6 +75,8 @@ const lessonRows = (html: string) => {
   const end = html.search(/id="test-heading"/)
   return (end > 0 ? html.slice(0, end) : html).split(/(?=<li [^>]*data-lesson-row="")/).slice(1)
 }
+/** A word kept on one line (plain-text math such as "f′(x)"), as MathText and the Unit page's summaries mark it. */
+const NOWRAP = /<span class="whitespace-nowrap">([^<]*)<\/span>/g
 /** City names never appear in student-facing text (the owner's rule). */
 const CITIES =
   /\b(?:Toronto|Mississauga|Brampton|Oakville|Milton|Burlington|Hamilton|Markham|Vaughan|Richmond Hill|Scarborough|Etobicoke|North York|Ottawa|London|Waterloo|Kitchener|Montreal|Montréal|Vancouver|Calgary|Edmonton|Winnipeg)\b/
@@ -99,10 +102,11 @@ describe('the Unit page, for a new visitor', () => {
         expect(text).toContain(unit.summary)
       })
 
-      it('sets the unit title in the large size (medium on phones), so a long one stays within two lines', () => {
+      it('sets the unit title in the large size at every width, like every other page title (Nov 29)', () => {
         const h1 = /<h1 [^>]*class="([^"]*)"/.exec(html)?.[1].split(' ') ?? []
-        expect(h1).toEqual(expect.arrayContaining(['text-medium', 'sm:text-large']))
-        expect(h1).not.toContain('text-huge')
+        expect(h1).toContain('text-large')
+        // no smaller size on phones, where it was the same size as the section titles under it
+        expect(h1.filter((c) => /(^|:)text-(huge|medium)$/.test(c) || /^\w+:text-large$/.test(c))).toEqual([])
       })
 
       it('sets every section title in the medium size, one step under the h1 (owner, Nov 28: much smaller titles)', () => {
@@ -433,5 +437,40 @@ describe('a coming-soon lesson row', () => {
     expect(text).toContain('Video coming soon')
     expect(text).toContain(soon.summary)
     expect(html).toContain('aria-label="Coming soon"')
+  })
+
+  it('keeps plain-text math in its summary on one line, like an opened row', () => {
+    const withPrime = { ...soon, summary: 'Link the sign of f′ to where f′(x) changes sign.' }
+    const markup = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(RowList, null, createElement(UnitLessonRow, { course, unit, lesson: withPrime, progress: createEmptyProgress('t') }))))
+    expect([...markup.matchAll(NOWRAP)].map((m) => m[1])).toEqual(['f′', 'f′(x)'])
+  })
+})
+
+describe('plain-text math in the summaries on the Unit page', () => {
+  /** The words MathText (lesson goals, notes) keeps on one line in `source`. */
+  const mathTextWords = (source: string) => [...renderToStaticMarkup(createElement(MathText, { source })).matchAll(NOWRAP)].map((m) => m[1])
+  const checked: string[] = []
+
+  for (const unit of course.units.filter((u) => u.lessons.length > 0)) {
+    it(`${unitHeading(unit)}: every word with a prime or superscript is one no-wrap span, exactly as MathText splits it (no "f′ | (x)" at any width)`, () => {
+      const html = render(paths.unit(course, unit))
+      const rows = lessonRows(html)
+      // the unit's own summary, under its title
+      const lead = /<h1 [^>]*>.*?<\/h1><div [^>]*><div [^>]*><p class="text-ink">(.*?)<\/p>/.exec(html)?.[1] ?? ''
+      expect(textOf(lead).trim()).toBe(unit.summary)
+      expect([...lead.matchAll(NOWRAP)].map((m) => m[1])).toEqual(mathTextWords(unit.summary))
+      unit.lessons.forEach((lesson, i) => {
+        // the summary's paragraph: in the opened details of a ready lesson, under the title of a coming-soon one
+        const p = [...rows[i].matchAll(/<p class="[^"]*max-w-\[52ch\][^"]*">(.*?)<\/p>/g)].map((m) => m[1]).find((inner) => textOf(inner).trim() === lesson.summary)
+        expect(p, lesson.title).toBeDefined()
+        const words = [...(p ?? '').matchAll(NOWRAP)].map((m) => m[1])
+        expect(words, lesson.title).toEqual(mathTextWords(lesson.summary))
+        if (words.length > 0) checked.push(lesson.title)
+      })
+    })
+  }
+
+  it('found summaries with plain-text math to check (f′(x) in Unit 1, f′(g(x)) in Unit 3)', () => {
+    expect(checked).toEqual(expect.arrayContaining(['The Derivative from First Principles', 'The Number e']))
   })
 })

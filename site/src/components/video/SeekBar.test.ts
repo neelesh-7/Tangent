@@ -1,8 +1,8 @@
 /**
- * The video seek bar: on a touch screen (pointer: coarse) its hit area is 44 px tall like every
- * other player control, grown upward from the 24 px band it takes with a mouse, while its place in
- * the control bar and the track's position stay the same, so the button row below keeps its taps and
- * the poster's length pill and Resume offer stay clear of the track.
+ * The video seek bar: its hit area is 44 px tall like every other player control, with a mouse and
+ * on a touch screen alike (owner: 44 px targets with a mouse too). It grows upward from the 24 px
+ * band the bar takes in the control bar, while that place and the track's position stay the same, so
+ * the button row below keeps its clicks and taps.
  * (Rendered to static markup: the tests run without a DOM.)
  */
 import { createElement } from 'react'
@@ -38,26 +38,30 @@ const px = (classes: string[], prefix: string): number | undefined => {
 describe('SeekBar hit area', () => {
   const [wrapper] = classesOf(/<div data-seekbar=""/)
 
-  it('is 24 px tall with a mouse and 44 px on a touch screen', () => {
-    expect(px(wrapper, 'h')).toBe(24)
-    expect(px(wrapper, 'pointer-coarse:h')).toBe(44)
+  /** the band the bar takes in the control bar, and that the track, thumb and focus ring are drawn in */
+  const BAND = 24
+
+  it('is 44 px tall at any pointer, with no touch-only size', () => {
+    expect(px(wrapper, 'h')).toBe(44)
+    expect(wrapper.filter((c) => c.startsWith('pointer-coarse:') || c.startsWith('pointer-fine:'))).toEqual([])
   })
 
   it('grows upward by exactly the extra height, so its place in the control bar stays 24 px', () => {
-    const extra = (px(wrapper, 'pointer-coarse:h') ?? 0) - (px(wrapper, 'h') ?? 0)
-    const margin = wrapper.find((c) => c.startsWith('pointer-coarse:-mt-'))
-    expect(margin).toBeDefined()
-    expect(Number(margin!.slice('pointer-coarse:-mt-'.length)) * 4).toBe(extra)
-    // nothing else moves the bar with a mouse: no margin or padding outside the touch variant
-    expect(wrapper.filter((c) => /^-?(m|p)[trblxy]?-/.test(c))).toEqual([])
+    const extra = (px(wrapper, 'h') ?? 0) - BAND
+    expect(px(wrapper, 'mt')).toBe(-extra)
+    // the extra height is kept empty at the top: the content box is the 24 px band at the bottom
+    expect(px(wrapper, 'pt')).toBe(extra)
+    // nothing else moves or pads the bar
+    expect(wrapper.filter((c) => /^-?(m|p)[trblxy]?-/.test(c)).sort()).toEqual(['-mt-5', 'pt-5'])
   })
 
-  it('keeps the track where it is with a mouse (bottom 24 px band) and the range input over all of it', () => {
+  it('keeps the track in the middle of the bottom 24 px band and the range input over the whole target', () => {
+    // items-center inside the content box (the band): the track's middle 12 px above the bottom, at any height
     expect(wrapper).toEqual(expect.arrayContaining(['flex', 'items-center', 'relative', 'touch-none']))
-    // touch: the 4 px track sits 10 px above the bottom, the middle of the bottom 24 px, as with a mouse
-    expect(wrapper).toEqual(expect.arrayContaining(['pointer-coarse:items-end', 'pointer-coarse:pb-2.5']))
     const thumb = classesOf(/<span aria-hidden="true"/).find((c) => c.includes('bg-player-accent') && c.includes('rounded-full'))
-    expect(thumb).toEqual(expect.arrayContaining(['top-1/2', 'pointer-coarse:top-[calc(100%-0.75rem)]']))
+    // the thumb's centre 12 px (0.75rem) above the bottom too, on the track
+    expect(thumb).toEqual(expect.arrayContaining(['top-[calc(100%-0.75rem)]', '-translate-y-1/2']))
+    expect(thumb!.filter((c) => c.startsWith('pointer-coarse:'))).toEqual([])
     const [input] = classesOf(/<input/)
     expect(input).toEqual(expect.arrayContaining(['tg-range', 'absolute', 'inset-0', 'h-full', 'w-full']))
     expect(markup).toMatch(/<input[^>]*aria-label="Seek"/)
@@ -67,8 +71,8 @@ describe('SeekBar hit area', () => {
   it('draws the focus ring around the 24 px band of the track at either pointer', () => {
     const ring = classesOf(/<span aria-hidden="true"/).find((c) => c.includes('outline-player-focus'))
     expect(ring).toBeDefined()
-    expect(ring).toEqual(expect.arrayContaining(['inset-y-0', 'pointer-coarse:top-5']))
-    expect((px(wrapper, 'pointer-coarse:h') ?? 0) - (px(ring!, 'pointer-coarse:top') ?? 0)).toBe(px(wrapper, 'h'))
+    expect(ring).toEqual(expect.arrayContaining(['top-5', 'bottom-0']))
+    expect((px(wrapper, 'h') ?? 0) - (px(ring!, 'top') ?? 0)).toBe(BAND)
   })
 
   it('still marks the chapter starts inside the video', () => {

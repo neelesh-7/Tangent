@@ -4,7 +4,7 @@
  */
 import type { AchievementCategory, Difficulty, GenericMistake, StudentResponse } from '../../engine/types'
 import { uuid } from './ids'
-import { MASTERY_LEVELS, MAX_REVIEW_STAGE, isLevelUp, needsFirstProficient, needsSchedule, recomputeSkills, replayProgress } from './mastery'
+import { MASTERY_LEVELS, MAX_REVIEW_STAGE, needsFirstProficient, needsSchedule, recomputeSkills, replayProgress } from './mastery'
 import {
   MAX_ATTEMPTS,
   type Attempt,
@@ -19,6 +19,7 @@ import {
   type SkillProgress,
   type VideoProgress,
 } from './types'
+import { boundedPlayedSec, isVideoWatched, savedWatchedStands } from './videoRule'
 
 /** Correct attempts newer than this many keep their question snapshots; older ones are slimmed. */
 export const KEEP_CORRECT_SNAPSHOTS = 500
@@ -32,7 +33,7 @@ export const MAX_SESSION_ATTEMPTS = 500
 export const MAX_FUTURE_MS = 24 * 60 * 60 * 1000
 /** Review dates are set up to 21 days after a success, so they may lie this far ahead. */
 const MAX_REVIEW_AHEAD_MS = 60 * 24 * 60 * 60 * 1000
-/** Level-up moments kept for the weekly streak after folding. */
+/** Moments kept for the weekly streak after folding (the ends of folded sets and tests). */
 const MAX_BASELINE_UPS = 1500
 
 export function createEmptyProgress(deviceId: string = uuid(), now: number = Date.now()): ProgressState {
@@ -213,17 +214,30 @@ export function coerceSession(v: unknown, now: number = Date.now()): SessionReco
   return s
 }
 
+/**
+ * A saved video record, made to follow the video rule (videoRule.ts). `maxWatchedSec` is brought
+ * within what the time played covers at the fastest speed and within the length: records saved
+ * before Nov 2026 held the furthest point reached, which seeking moved, so one whose learner jumped
+ * to the end and let it play reads as barely started rather than nearly done. A saved "watched"
+ * stands unless it was earned that way (videoRule.ts savedWatchedStands), so one watched at 2x, or
+ * finished before its video was replaced by a longer one, is kept; and numbers that meet the rule
+ * count as watched. Nothing is added to the record, so the synced format is unchanged, and loading a
+ * record saved this way (or merged, merge.ts) gives it back unchanged.
+ */
 export function coerceVideo(lessonId: string, v: unknown, now: number = Date.now()): VideoProgress | null {
   if (!isRecord(v)) return null
   const durationSec = Math.max(0, num(v.durationSec))
-  const maxWatchedSec = Math.max(0, num(v.maxWatchedSec))
+  const watchedSec = Math.max(0, num(v.watchedSec))
+  const saved = { maxWatchedSec: Math.max(0, num(v.maxWatchedSec)), watchedSec, durationSec }
+  const maxWatchedSec = boundedPlayedSec(saved)
+  const completed = (v.completed === true && savedWatchedStands(saved)) || isVideoWatched({ maxWatchedSec, watchedSec, durationSec })
   return {
     lessonId,
     maxWatchedSec,
-    watchedSec: Math.max(0, num(v.watchedSec)),
+    watchedSec,
     lastPositionSec: Math.max(0, num(v.lastPositionSec)),
     durationSec,
-    completed: v.completed === true,
+    completed,
     updatedAt: isTime(v.updatedAt, clockAt(now)) ? v.updatedAt : 0,
   }
 }
@@ -359,7 +373,7 @@ export interface History {
   baseline?: ProgressBaseline
 }
 
-/** Sorted, de-duplicated level-up moments: the first and last of each UTC day (enough for local weeks), newest kept. */
+/** Sorted, de-duplicated streak moments: the first and last of each UTC day (enough for local weeks), newest kept. */
 export function compactUps(ups: readonly number[]): number[] {
   const byDay = new Map<number, [number, number]>()
   for (const t of ups) {
@@ -374,9 +388,9 @@ export function compactUps(ups: readonly number[]): number[] {
 
 /**
  * Keeps `attempts` under `max` without changing what replays compute
- * (levels, level changes, the weekly streak). Instead of forgetting the
+ * (levels, level changes) or the weekly streak. Instead of forgetting the
  * oldest answers, it folds them into `baseline`: the skills as they stood at
- * a cut-off time, plus when folded sessions moved a skill up. The cut-off
+ * a cut-off time, plus when the folded sets and tests were finished. The cut-off
  * never falls inside a finished session, so a session's end is always folded
  * (or replayed) together with every one of its answers. Wrong answers older
  * than the cut-off stay while there is room (the mistakes log reads them;
@@ -417,12 +431,9 @@ export function foldHistory(h: History, max: number = MAX_ATTEMPTS): History {
   if (cut > prevAt) {
     const folded = h.sessions.filter((x) => x.finishedAt !== null && x.finishedAt <= cut)
     const r = replayProgress({ attempts: attempts.filter((a) => a.ts <= cut), sessions: folded, baseline: h.baseline })
-    const ends = new Map(folded.map((x) => [x.id, x.finishedAt as number]))
+    // the ends of the newly folded sets and tests, for the weekly streak (selectors.ts streakMoments)
     const ups = [...(h.baseline?.ups ?? [])]
-    for (const [id, list] of r.changes) {
-      const at = ends.get(id)
-      if (at !== undefined && list.some((c) => isLevelUp(c.before, c.after))) ups.push(at)
-    }
+    for (const x of folded) if ((x.finishedAt as number) > prevAt && x.attemptIds.length > 0) ups.push(x.finishedAt as number)
     baseline = { at: cut, skills: r.skills, ups: compactUps(ups) }
   }
 

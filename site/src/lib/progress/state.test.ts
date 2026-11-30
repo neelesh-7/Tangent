@@ -71,8 +71,8 @@ describe('foldHistory (the attempt cap)', () => {
     expect(recomputeSkills(folded)).toEqual(skills)
   })
 
-  it('keeps level-up moments of folded sessions for the weekly streak', () => {
-    const a = sessionWith([{ skillId: 'A', correct: true }, { skillId: 'A', correct: true }], { start: 1_000 })
+  it('keeps the ends of folded sets for the weekly streak, whatever their score', () => {
+    const a = sessionWith([{ skillId: 'A', correct: false }, { skillId: 'A', correct: false }], { start: 1_000 })
     const b = sessionWith([{ skillId: 'B', correct: true }, { skillId: 'B', correct: true }, { skillId: 'B', correct: true }], { start: 9_000 })
     const folded = foldHistory(play([a, b]).history, 4)
     expect(folded.baseline?.ups).toContain(a.session.finishedAt)
@@ -125,7 +125,46 @@ describe('normalizeProgress', () => {
     expect(out?.attempts.map((a) => a.id)).toEqual(['good'])
     expect(out?.sessions.map((x) => x.id)).toEqual(['s1'])
     expect(Object.keys(out?.videos ?? {})).toEqual(['L1'])
-    expect(out?.videos.L1).toMatchObject({ lessonId: 'L1', maxWatchedSec: 5, watchedSec: 0, completed: false })
+    // nothing played backs the saved 5 s (videoRule.ts)
+    expect(out?.videos.L1).toMatchObject({ lessonId: 'L1', maxWatchedSec: 0, watchedSec: 0, completed: false })
+  })
+
+  it('keeps a saved “watched” only when the time played backs it up (videoRule.ts)', () => {
+    const v = (maxWatchedSec: number, watchedSec: number, completed = true, durationSec = 600) => ({ maxWatchedSec, watchedSec, lastPositionSec: 600, durationSec, completed, updatedAt: 1_000 })
+    const out = normalizeProgress({
+      ...createEmptyProgress('d', 0),
+      // seeked to the end and let it finish (the rule before Nov 2026); watched it; watched it at 2x; never marked
+      videos: { A: v(600, 4), B: v(560, 610), C: v(600, 300), D: v(600, 4, false) },
+    })
+    expect(out?.videos.A).toMatchObject({ completed: false, maxWatchedSec: 8, watchedSec: 4, lastPositionSec: 600 })
+    expect(out?.videos.B).toMatchObject({ completed: true, maxWatchedSec: 560 })
+    expect(out?.videos.C).toMatchObject({ completed: true, maxWatchedSec: 600 })
+    // not marked watched, its furthest point reached by seeking: what 4 s of playing covers, as for A
+    expect(out?.videos.D).toMatchObject({ completed: false, maxWatchedSec: 8 })
+    // the record keeps exactly the synced fields
+    expect(Object.keys(out?.videos.A ?? {}).sort()).toEqual(['completed', 'durationSec', 'lastPositionSec', 'lessonId', 'maxWatchedSec', 'updatedAt', 'watchedSec'])
+  })
+
+  it('keeps a lesson finished at 2x before its video was replaced by a longer one, and is a fixed point', () => {
+    const v = (maxWatchedSec: number, watchedSec: number, completed: boolean, durationSec: number) => ({ maxWatchedSec, watchedSec, lastPositionSec: 10, durationSec, completed, updatedAt: 1_000 })
+    const out = normalizeProgress({
+      ...createEmptyProgress('d', 0),
+      videos: {
+        // finished the 600 s video at 2x, then one report on the 720 s replacement (store.ts)
+        R: v(610, 305, true, 720),
+        // 500 of the 600 s video at 2x, then the rest of the 720 s replacement: finished by the parts played (store.ts)
+        S: v(620, 310, true, 720),
+        // numbers that meet the rule count as watched even when the flag was not saved
+        M: v(600, 300, false, 600),
+        // past the length: brought back to it
+        P: v(130, 200, false, 120),
+      },
+    })
+    expect(out?.videos.R).toMatchObject({ completed: true, maxWatchedSec: 610, watchedSec: 305, durationSec: 720 })
+    expect(out?.videos.S).toMatchObject({ completed: true, maxWatchedSec: 620, watchedSec: 310, durationSec: 720 })
+    expect(out?.videos.M).toMatchObject({ completed: true, maxWatchedSec: 600 })
+    expect(out?.videos.P).toMatchObject({ completed: true, maxWatchedSec: 120 })
+    expect(normalizeProgress(JSON.parse(JSON.stringify(out)))).toEqual(out)
   })
 
   it('recomputes skills when the stored copy is unusable', () => {

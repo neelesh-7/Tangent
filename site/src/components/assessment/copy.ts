@@ -2,6 +2,12 @@
 import { formatDuration } from '../course/assessmentInfo'
 import { keepTogether } from '../home/testRows'
 
+/**
+ * The course exam's own name: its page title, the browser tab and the results (owner, Nov 28). Its
+ * cards on the home page put "Practice" in front (CALCULUS_EXAM_TITLE in course/AssessmentCards.tsx).
+ */
+export const EXAM_NAME = 'Calculus Final Exam'
+
 export function timedRules(noun: 'test' | 'exam'): string[] {
   return [
     'Each question shows its marks in brackets, e.g. [3]. A question with several parts earns marks for the parts you get right.',

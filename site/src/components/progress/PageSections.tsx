@@ -31,9 +31,19 @@ export function PageSection({
 }
 
 /**
- * A group of settings, or a part of a long text: a 1 px line above, its heading in the left label
- * column from 768 px up (above the content on a phone, a size larger there so it still reads as a
- * heading), and the content in the wide column beside it.
+ * Where a SideSection's title sits. The title is a section title, so it takes the medium size at
+ * every width (owner, Nov 28), never the smaller label size. In that size a word like "Anonymous"
+ * only fits the left label column from about 1,250 px, so below 85rem (1,360 px) the title sits
+ * above its content, as on a phone, and never breaks inside a word; from 85rem it is in the left
+ * column with the content beside it. (personalPages.test.ts checks these classes on every page.)
+ */
+export const SIDE_SECTION_GRID = 'grid grid-cols-1 gap-y-5 min-[85rem]:grid-cols-[var(--left-col)_minmax(0,1fr)] min-[85rem]:gap-x-col-gap'
+export const SIDE_SECTION_TITLE = 'min-w-0 text-medium text-ink [overflow-wrap:anywhere]'
+
+/**
+ * A group of settings, or a part of a long text: a 1 px line above, its title in the medium size
+ * (above the content below 85rem, in the left label column from there: SIDE_SECTION_GRID), and the
+ * content beside it or under it. Settings and Privacy use it.
  */
 export function SideSection({
   title,
@@ -49,11 +59,8 @@ export function SideSection({
 }) {
   const id = useId()
   return (
-    <section
-      aria-labelledby={id}
-      className="grid grid-cols-1 gap-y-5 border-t border-line py-row-pad md:grid-cols-[var(--left-col)_minmax(0,1fr)] md:gap-x-col-gap"
-    >
-      <h2 id={id} className="min-w-0 text-medium text-ink [overflow-wrap:anywhere] md:pt-[0.1em] md:text-label">
+    <section aria-labelledby={id} className={cx(SIDE_SECTION_GRID, 'border-t border-line py-row-pad')}>
+      <h2 id={id} className={SIDE_SECTION_TITLE}>
         {title}
       </h2>
       <div className="min-w-0">

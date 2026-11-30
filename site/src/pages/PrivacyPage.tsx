@@ -9,10 +9,11 @@
 // deleting an account (the button on /account; server/auth.ts /auth/delete-account, which leaves the
 // backups alone until they rotate out). The review preview's hosting: scripts/publish-preview.sh.
 //
-// The new look (docs/REDESIGN.md section 6): a page title over the 3D ring (the quiet preset, dimmed
-// so white text keeps 4.5:1 over every cover, stageContrast.test.ts), then each part as a row with
-// its heading in the left column and the text beside it in a reading measure. All text here is white
-// (text-ink): the dark theme's muted grey is not checked against the covers.
+// The new look (docs/REDESIGN.md section 6): a page title in the large size over the 3D ring (the
+// quiet preset, dimmed so white text keeps 4.5:1 over every cover, stageContrast.test.ts), then each
+// part as a SideSection row, its heading a section title in the medium size (owner, Nov 28): in the
+// left column with the text beside it in a reading measure from 85rem, above the text below that.
+// All text here is white (text-ink): the dark theme's muted grey is not checked against the covers.
 import { useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import '../components/home/home.css'

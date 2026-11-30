@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { cx } from './cx'
 import { CheckIcon } from './Icon'
+import { clippingAncestor, menuRoom, visibleBand, type MenuPlacement } from './menuRoom'
 
 export interface SelectMenuOption<T extends string | number> {
   value: T
@@ -19,7 +20,7 @@ export interface SelectMenuProps<T extends string | number> {
   options: SelectMenuOption<T>[]
   value: T
   onChange: (value: T) => void
-  placement?: 'bottom-end' | 'bottom-start' | 'top-end' | 'top-start'
+  placement?: MenuPlacement
   /** visual style of the popover; "dark" for on-video menus */
   surface?: 'default' | 'dark'
   className?: string
@@ -46,12 +47,41 @@ export function SelectMenu<T extends string | number>({
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
 
   const selectedIndex = Math.max(
     0,
     options.findIndex((o) => o.value === value),
   )
+
+  // The menu keeps inside the box that clips it and the window, and scrolls inside when its rows need
+  // more room (the speed menu's 44 px rows rise past the top of a small player). Set on the element
+  // before paint and before the effect below moves focus in, so focusing a row scrolls the menu, never
+  // the overflow-hidden player behind it.
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    const menu = menuRef.current
+    if (!open || !root || !menu) return
+    const clip = clippingAncestor(root)
+    const fit = () => {
+      const bounds = visibleBand(clip ? clip.getBoundingClientRect() : null, window.innerHeight)
+      // its whole height uncapped: the scrolled content plus the borders (read without lifting the
+      // cap, which would lose the scroll position)
+      const natural = menu.scrollHeight + menu.offsetHeight - menu.clientHeight
+      const room = menuRoom(placement, root.getBoundingClientRect(), bounds, natural)
+      menu.style.maxHeight = room === null ? '' : `${room}px`
+    }
+    fit()
+    // the player going fullscreen or the window changing size while the menu is open
+    const observer = new ResizeObserver(fit)
+    observer.observe(clip ?? document.documentElement)
+    window.addEventListener('resize', fit)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', fit)
+    }
+  }, [open, placement])
 
   useEffect(() => {
     if (!open) return
@@ -121,15 +151,18 @@ export function SelectMenu<T extends string | number>({
       </button>
       {open ? (
         <div
+          ref={menuRef}
           id={`${id}-menu`}
           role="menu"
           aria-label={menuLabel ?? triggerLabel}
           onKeyDown={onMenuKey}
           className={cx(
-            'absolute z-50 min-w-44 animate-pop-in border p-1.5',
-            // the video player's menus keep their dark chrome; elsewhere a flat panel whose edge is
-            // the form-field border (3:1), so it stands off the panel it opens over without a shadow
-            dark ? 'rounded-xl border-white/10 bg-black/85 text-white shadow-pop backdrop-blur-md' : 'rounded-card border-field bg-surface text-ink',
+            // max height: set when it opens (above); past it the rows scroll, the page stays put
+            'absolute z-50 min-w-44 animate-pop-in overflow-y-auto overscroll-contain border p-1.5',
+            // the video player's menus keep their dark chrome (and a dark scroll bar when they scroll);
+            // elsewhere a flat panel whose edge is the form-field border (3:1), so it stands off the
+            // panel it opens over without a shadow
+            dark ? 'rounded-xl border-white/10 bg-black/85 text-white shadow-pop backdrop-blur-md scheme-dark' : 'rounded-card border-field bg-surface text-ink',
             placement.startsWith('bottom') ? 'top-full mt-2' : 'bottom-full mb-2',
             placement.endsWith('end') ? 'right-0' : 'left-0',
           )}
@@ -161,10 +194,13 @@ export function SelectMenu<T extends string | number>({
                   close(true)
                 }}
                 className={cx(
-                  'flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium outline-none transition-colors pointer-coarse:min-h-11',
-                  // keyboard focus: a tint plus a white inset ring (the tint alone is 1.2:1 on the panel in grey)
+                  // 44 px rows with a mouse too (the items touch, so the row itself is the target)
+                  'flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium outline-none transition-colors',
+                  // keyboard focus: a tint plus an inset ring. Light: the white ring (the tint alone is 1.2:1
+                  // on the panel in grey). Dark (the player's menus): a 2 px white ring, 9:1 or more on the
+                  // tint and on the black panel over any frame (the tint alone was 1.6:1); hover keeps its tint
                   dark
-                    ? 'hover:bg-white/10 focus-visible:bg-white/15'
+                    ? 'hover:bg-white/10 focus-visible:bg-white/15 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white'
                     : 'hover:bg-surface-2 focus-visible:bg-brand-50 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand-500',
                   checked && (dark ? 'text-white' : 'text-brand-ink'),
                 )}

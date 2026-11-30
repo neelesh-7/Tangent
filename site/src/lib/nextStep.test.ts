@@ -202,7 +202,7 @@ describe('nextStep', () => {
 
   it('recommends the course exam once every unit with ready lessons has a finished unit test', () => {
     const s = state({ sessions: [practiced('L1'), practiced('L2'), practiced('L3'), unitTest('U1'), unitTest('U2')] })
-    expect(nextStep(s, C)).toMatchObject({ kind: 'exam', href: '/exam/C', label: 'Course exam' })
+    expect(nextStep(s, C)).toMatchObject({ kind: 'exam', href: '/exam/C', label: 'Calculus Final Exam', short: 'Calculus Final Exam' })
   })
 
   it('skips units whose lessons are all coming soon (and units with no lessons)', () => {

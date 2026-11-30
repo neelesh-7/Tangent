@@ -12,18 +12,23 @@ export interface VolumeControlProps {
 
 const SLIDER_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'])
 
-/** Mute toggle plus (on devices with a fine pointer) a compact volume slider. */
+/**
+ * Mute toggle plus (on devices with a fine pointer) a compact volume slider. Both join the player's
+ * button row by the player's own width (container queries, Html5Player): the mute button from a
+ * 448 px player, the slider from 608, so the row never runs into the time.
+ */
 export function VolumeControl({ muted, volume, onToggleMute, onVolume, buttonClassName }: VolumeControlProps) {
   const level = muted ? 0 : volume
   const Icon = level === 0 ? VolumeOffIcon : VolumeIcon
   return (
-    <div className="mr-1.5 hidden items-center sm:flex">
+    <div className="mr-1.5 hidden items-center @md:flex">
       <Tooltip content={muted ? 'Unmute (m)' : 'Mute (m)'}>
         <button type="button" onClick={onToggleMute} aria-label={muted ? 'Unmute' : 'Mute'} aria-keyshortcuts="m" className={buttonClassName}>
           <Icon size={22} />
         </button>
       </Tooltip>
-      <div className="relative hidden h-8 w-20 items-center pointer-fine:flex">
+      {/* 44 px tall like the buttons beside it (the target), the track in its middle where it was */}
+      <div className="relative hidden h-11 w-20 items-center pointer-fine:@min-[38rem]:flex">
         <div className="relative h-1 w-full overflow-hidden rounded-full bg-white/25" aria-hidden="true">
           <div className="absolute inset-y-0 left-0 bg-player-accent" style={{ width: `${level * 100}%` }} />
         </div>
@@ -48,7 +53,8 @@ export function VolumeControl({ muted, volume, onToggleMute, onVolume, buttonCla
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-x-1.5 inset-y-0 rounded-md opacity-0 outline-2 outline-player-focus peer-focus-visible:opacity-100"
+          // the focus ring keeps its 32 px height inside the taller target
+          className="pointer-events-none absolute -inset-x-1.5 inset-y-1.5 rounded-md opacity-0 outline-2 outline-player-focus peer-focus-visible:opacity-100"
         />
       </div>
     </div>

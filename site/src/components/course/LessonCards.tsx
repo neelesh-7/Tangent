@@ -6,7 +6,11 @@ import { ArrowRightIcon, TargetIcon } from '../ui/Icon'
 import { Row, RowArrow, RowList } from '../ui/Rows'
 import { lessonNumber, paths } from './courseHelpers'
 
-/** Under the lesson video once a learner has mistakes here: a flat panel in the accent tint, like Up next. */
+/**
+ * Under the lesson video once a learner has mistakes here: a flat panel in the accent tint, its icon
+ * tile at the top left like Up next's. Its title is a section title, in the medium size like every
+ * other one on the lesson page (owner, Nov 28), so its line is as tall as the tile beside it.
+ */
 export function ReviewCard({ lessonId, count }: { lessonId: string; count: number }) {
   return (
     <section aria-label="Review your mistakes" className="relative overflow-hidden rounded-card border border-line bg-accent-soft p-3.5 sm:p-5">
@@ -15,11 +19,11 @@ export function ReviewCard({ lessonId, count }: { lessonId: string; count: numbe
           <TargetIcon size={22} />
         </span>
         <div className="min-w-0">
-          <h2 className="font-sans font-medium leading-snug tracking-normal text-ink sm:text-lg">Review your mistakes from this lesson</h2>
-          <p className="mt-1 text-sm leading-relaxed text-ink/80">
+          <h2 className="text-medium text-ink">Review your mistakes from this lesson</h2>
+          <p className="mt-3 max-w-[62ch] text-body text-ink">
             {count} {count === 1 ? 'question' : 'questions'} to learn from. We’ll build a fresh set aimed at exactly those mistakes.
           </p>
-          <Button to={paths.review(lessonId)} size="sm" variant="accent" className="mt-3" trailing={<ArrowRightIcon size={16} />}>
+          <Button to={paths.review(lessonId)} variant="accent" className="mt-4" trailing={<ArrowRightIcon size={16} />}>
             Start my review
           </Button>
         </div>

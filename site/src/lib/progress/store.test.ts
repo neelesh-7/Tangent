@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PLAYBACK_RATES } from '../../components/video/prefs'
 import { recomputeSkills } from './mastery'
+import { normalizeProgress } from './state'
 import { MemoryStorage, storageEvent } from './testStorage'
 import type { Attempt } from './types'
 
@@ -347,6 +349,19 @@ describe('bonus question, quiz marks and spaced review', () => {
 describe('video progress', () => {
   const tick = (store: Store, positionSec: number, playedDeltaSec = 5, durationSec = 100) =>
     store.recordVideoProgress('L1', { positionSec, durationSec, playedDeltaSec })
+  /** Plays from `from` (where the last report was) to `to` as the player reports it: every 5 s of playing at `rate`. */
+  const play = (store: Store, from: number, to: number, { rate = 1, durationSec = 100 } = {}) => {
+    for (let pos = from; pos < to; ) {
+      const next = Math.min(to, pos + 5 * rate)
+      tick(store, next, (next - pos) / rate, durationSec)
+      pos = next
+    }
+  }
+
+  it('knows the player’s fastest speed', async () => {
+    const store = await freshStore()
+    expect(store.MAX_PLAYBACK_RATE).toBe(Math.max(...PLAYBACK_RATES))
+  })
 
   it('commits the first report immediately, then at most every 15 s', async () => {
     const store = await freshStore()
@@ -364,12 +379,59 @@ describe('video progress', () => {
     expect(store.getProgress().videos.L1).toMatchObject({ maxWatchedSec: 10, watchedSec: 10 })
   })
 
-  it('commits immediately when the video becomes complete (≥ 90 %)', async () => {
+  it('counts the video as watched once 90 % has been played, and commits that at once', async () => {
     const store = await freshStore()
-    tick(store, 50)
-    vi.advanceTimersByTime(1_000)
-    tick(store, 91)
-    expect(store.getProgress().videos.L1.completed).toBe(true)
+    play(store, 0, 85)
+    expect(store.peekVideoProgress('L1')?.completed).toBe(false)
+    play(store, 85, 90)
+    expect(store.getProgress().videos.L1).toMatchObject({ maxWatchedSec: 90, watchedSec: 90, completed: true })
+  })
+
+  it('seeking to the end and letting it play out is not watching it (no “Video watched” with 0 minutes)', async () => {
+    const store = await freshStore()
+    tick(store, 97, 0) // seeked while paused
+    tick(store, 100, 3) // played the last 3 s; the video ended
+    store.flushProgress()
+    // only the 3 s that played count
+    expect(store.getProgress().videos.L1).toMatchObject({ maxWatchedSec: 3, watchedSec: 3, lastPositionSec: 100, completed: false })
+    // the same, seeking while it plays: 2 s from the start, then the last 3 s
+    store.recordVideoProgress('L2', { positionSec: 100, durationSec: 100, playedDeltaSec: 5 })
+    store.flushProgress()
+    expect(store.getProgress().videos.L2).toMatchObject({ maxWatchedSec: 5, watchedSec: 5, completed: false })
+  })
+
+  it('a jump ahead counts only what is then played, however far it goes', async () => {
+    const store = await freshStore()
+    play(store, 0, 30)
+    tick(store, 60, 0) // jumped ahead while paused
+    play(store, 60, 80)
+    store.flushProgress()
+    expect(store.getProgress().videos.L1).toMatchObject({ maxWatchedSec: 50, watchedSec: 50, lastPositionSec: 80 })
+    tick(store, 30, 0) // back to where they were
+    tick(store, 45, 5) // played 5 s and pressed "Forward 10 seconds": the 5 s count, the 10 s skipped do not
+    store.flushProgress()
+    expect(store.getProgress().videos.L1.maxWatchedSec).toBe(55)
+    // filling the gap counts it, playing 60 to 80 again does not, and the rest finishes it
+    play(store, 45, 80)
+    play(store, 80, 100)
+    store.flushProgress()
+    expect(store.getProgress().videos.L1).toMatchObject({ maxWatchedSec: 90, completed: true })
+  })
+
+  it('counts a video played at 2x, the fastest speed', async () => {
+    const store = await freshStore()
+    play(store, 0, 100, { rate: 2 })
+    store.flushProgress()
+    expect(store.getProgress().videos.L1).toMatchObject({ maxWatchedSec: 100, watchedSec: 50, completed: true })
+  })
+
+  it('needs the playing time too: skipping most of it 15 s at a time never counts as watched', async () => {
+    const store = await freshStore()
+    // at 2x, 5 s of playing (10 s of video), then each time 10 s of video and a 15 s skip, to the end
+    tick(store, 10, 5)
+    for (let pos = 10; pos < 100; pos += 25) tick(store, Math.min(100, pos + 25), 5)
+    store.flushProgress()
+    expect(store.getProgress().videos.L1).toMatchObject({ maxWatchedSec: 50, watchedSec: 25, completed: false })
   })
 
   it('clamps played time and only advances the furthest point while playing', async () => {
@@ -384,32 +446,35 @@ describe('video progress', () => {
 
   it('maxWatchedSec never decreases and never exceeds the duration', async () => {
     const store = await freshStore()
-    tick(store, 60)
-    tick(store, 30)
+    play(store, 0, 60)
+    tick(store, 30) // went back and played
     store.flushProgress()
     expect(store.getProgress().videos.L1.maxWatchedSec).toBe(60)
-    tick(store, 250, 5)
+    tick(store, 60, 0)
+    play(store, 60, 95)
+    tick(store, 104, 5) // a position just past the end
     store.flushProgress()
     expect(store.getProgress().videos.L1).toMatchObject({ maxWatchedSec: 100, completed: true })
   })
 
   it('carries the furthest point over as the same share when the video is replaced by one of another length', async () => {
     const store = await freshStore()
-    tick(store, 40) // 40 of 100 s
+    play(store, 0, 40) // 40 of 100 s
     store.flushProgress()
     // the replacement is 200 s long: 40 % of it is 80 s, not 40 s of the new timeline
     tick(store, 10, 5, 200)
     store.flushProgress()
     expect(store.getProgress().videos.L1).toMatchObject({ maxWatchedSec: 80, lastPositionSec: 10, durationSec: 200, completed: false })
-    // playing past the carried point moves it on as usual
-    tick(store, 120, 5, 200)
+    // playing on from the carried point moves it on as usual
+    tick(store, 80, 0, 200)
+    play(store, 80, 120, { durationSec: 200 })
     store.flushProgress()
     expect(store.getProgress().videos.L1.maxWatchedSec).toBe(120)
   })
 
   it('a shorter replacement scales the furthest point down, and a finished video stays finished', async () => {
     const store = await freshStore()
-    tick(store, 95) // finished the 100 s video
+    play(store, 0, 95) // finished the 100 s video
     store.flushProgress()
     expect(store.getProgress().videos.L1.completed).toBe(true)
     tick(store, 5, 5, 50)
@@ -419,7 +484,7 @@ describe('video progress', () => {
 
   it('leaves the furthest point alone when the length differs by 1.5 s or less (the same video)', async () => {
     const store = await freshStore()
-    tick(store, 60)
+    play(store, 0, 60)
     store.flushProgress()
     tick(store, 20, 5, 101.5)
     store.flushProgress()
@@ -428,6 +493,582 @@ describe('video progress', () => {
     tick(store, 30, 5, 0)
     store.flushProgress()
     expect(store.getProgress().videos.L1).toMatchObject({ maxWatchedSec: 60, durationSec: 101.5 })
+  })
+
+  it('loads old saved progress: a “watched” reached by seeking to the end is dropped, a real one kept', async () => {
+    const video = (over: Record<string, unknown>) => ({ lessonId: 'L1', lastPositionSec: 100, durationSec: 100, completed: true, updatedAt: 1_000, ...over })
+    const videos = {
+      L1: video({ maxWatchedSec: 100, watchedSec: 4 }),
+      L2: video({ lessonId: 'L2', maxWatchedSec: 95, watchedSec: 98 }),
+      L3: video({ lessonId: 'L3', maxWatchedSec: 100, watchedSec: 51 }), // watched at 2x
+    }
+    storage.setItem('tangent.progress.v1', JSON.stringify({ schemaVersion: 1, deviceId: 'old-device', updatedAt: 1_000, attempts: [], sessions: [], skills: {}, videos }))
+    const store = await freshStore()
+    const loaded = store.getProgress().videos
+    expect(loaded.L1).toMatchObject({ completed: false, maxWatchedSec: 8, watchedSec: 4, lastPositionSec: 100 })
+    expect(loaded.L2).toMatchObject({ completed: true, maxWatchedSec: 95 })
+    expect(loaded.L3).toMatchObject({ completed: true, maxWatchedSec: 100 })
+    // playing it through from the start counts as usual (on top of the 4 s it had played: at most 8 s of video)
+    tick(store, 0, 0)
+    play(store, 0, 90)
+    store.flushProgress()
+    expect(store.getProgress().videos.L1).toMatchObject({ maxWatchedSec: 98, completed: true })
+  })
+})
+
+/**
+ * The lesson player as components/video/useProgressReporter.ts drives the store: a report every 5 s
+ * of playing (with the real time played since the previous one), one on pause and at the end, one
+ * for a seek while paused, and for a skip while playing one where it was (with the time played so
+ * far) and one where it landed (nothing played), each left out when it would say nothing new, as
+ * the reporter does. With `Player.reportsSkips` false it is a player that reports no skip (the
+ * reporter before Nov 30), whose reports can hold one: the store must still never count a skip.
+ * Real time passes on the fake clock, so the store commits on its own schedule.
+ */
+class Player {
+  static reportsSkips = true
+  pos: number
+  rate: number
+  readonly durationSec: number
+  readonly lessonId: string
+  private readonly store: Store
+  private pending = 0
+  /** real time since the 5 s reports' last tick (a skip's reports leave it be) */
+  private sinceReport = 0
+  private lastReported = -1
+  constructor(store: Store, durationSec: number, rate = 1, at = 0, lessonId = 'L1') {
+    this.store = store
+    this.durationSec = durationSec
+    this.rate = rate
+    this.pos = at
+    this.lessonId = lessonId
+  }
+
+  private report(tick = true): void {
+    this.store.recordVideoProgress(this.lessonId, { positionSec: this.pos, durationSec: this.durationSec, playedDeltaSec: Math.round(this.pending * 10) / 10 })
+    this.pending = 0
+    this.lastReported = this.pos
+    if (tick) this.sinceReport = 0
+  }
+
+  /** a skip's report, left out as the reporter leaves it out: nothing played and no move */
+  private skipReport(): void {
+    if (this.pending >= 0.05 || Math.abs(this.pos - this.lastReported) >= 0.5) this.report(false)
+  }
+
+  /** plays for `wallSec` seconds of real time, or to the end (reported, as the player does on 'ended') */
+  play(wallSec = Infinity): this {
+    let left = wallSec
+    while (left > 1e-9) {
+      const step = Math.min(left, 5 - this.sinceReport, (this.durationSec - this.pos) / this.rate)
+      this.pos += step * this.rate
+      this.pending += step
+      this.sinceReport += step
+      left -= step
+      vi.advanceTimersByTime(step * 1000)
+      if (this.pos >= this.durationSec - 1e-9) {
+        this.pos = this.durationSec
+        this.report()
+        return this
+      }
+      if (this.sinceReport >= 5 - 1e-9) this.report()
+    }
+    return this
+  }
+
+  /** plays on to `t` seconds into the video */
+  playTo(t: number): this {
+    return this.play((t - this.pos) / this.rate)
+  }
+
+  /** a skip while playing (the 10 s buttons, a chapter, the seek bar): reported where it starts and lands */
+  jump(by: number): this {
+    if (Player.reportsSkips) this.skipReport()
+    this.pos = Math.min(this.durationSec, Math.max(0, this.pos + by))
+    if (Player.reportsSkips) this.skipReport()
+    return this
+  }
+
+  jumpTo(t: number): this {
+    return this.jump(t - this.pos)
+  }
+
+  pause(): this {
+    this.report()
+    return this
+  }
+
+  /** a seek while paused, reported at once */
+  seekPaused(t: number): this {
+    this.pos = t
+    this.report()
+    return this
+  }
+}
+
+/** The lesson player, and a player that reports no skip (its reports can hold one). */
+const REPORTERS = [
+  ['the lesson player', true],
+  ['skips not reported', false],
+] as const
+
+describe.each(REPORTERS)('video watched: skips, seeks, speeds, reloads, tabs and replacements (%s)', (_, reportsSkips) => {
+  beforeEach(() => {
+    Player.reportsSkips = reportsSkips
+  })
+  afterEach(() => {
+    Player.reportsSkips = true
+  })
+  const saved = (store: Store, lessonId = 'L1') => {
+    store.flushProgress()
+    return store.getProgress().videos[lessonId]
+  }
+  /** what the next page load reads back */
+  const reloaded = async () => {
+    vi.advanceTimersByTime(24 * 60 * 60 * 1000) // the next day
+    return freshStore()
+  }
+
+  it.each([1, 1.5, 2])('three 10 s skips at 19.8 s, then played to the end at %sx: watched (553 s video)', async (rate) => {
+    const store = await freshStore()
+    new Player(store, 553, rate).playTo(19.8).jump(10).jump(10).jump(10).play()
+    const v = saved(store)
+    expect(v.completed).toBe(true)
+    expect(v.maxWatchedSec).toBeCloseTo(523, 0) // the 30 s skipped are not counted
+    expect(v.watchedSec).toBeCloseTo(523 / rate, 0)
+  })
+
+  it.each([1, 1.5, 2])('two quick 10 s skips inside one report, then played to the end at %sx: watched', async (rate) => {
+    const store = await freshStore()
+    new Player(store, 553, rate).playTo(31).jump(10).play(0.5).jump(10).play()
+    const v = saved(store)
+    expect(v.completed).toBe(true)
+    expect(v.maxWatchedSec).toBeCloseTo(533, 0)
+  })
+
+  it('the seek bar clicked 25 s ahead while paused, then played to the end: watched', async () => {
+    const store = await freshStore()
+    new Player(store, 600).playTo(37).pause().seekPaused(62).play()
+    expect(saved(store)).toMatchObject({ maxWatchedSec: 575, watchedSec: 575, completed: true })
+  })
+
+  it('opened at ?t=300 and played to the end, then 0 to 301 on a later visit: watched', async () => {
+    const first = await freshStore()
+    new Player(first, 601, 1, 300).play()
+    expect(saved(first)).toMatchObject({ maxWatchedSec: 301, watchedSec: 301, lastPositionSec: 601, completed: false })
+    const later = await reloaded()
+    new Player(later, 601).playTo(301).pause()
+    expect(saved(later)).toMatchObject({ maxWatchedSec: 601, watchedSec: 602, completed: true })
+  })
+
+  it('jumping to a chapter, then going back for the part skipped another day: watched', async () => {
+    const first = await freshStore()
+    new Player(first, 600).playTo(60).jumpTo(240).play()
+    expect(saved(first)).toMatchObject({ completed: false })
+    expect(saved(first).maxWatchedSec).toBeCloseTo(420, 0)
+    const later = await reloaded()
+    new Player(later, 600).seekPaused(60).playTo(240).pause()
+    expect(saved(later).completed).toBe(true)
+  })
+
+  it.each([0.5, 1, 2])('playing nearly all of it at %sx with many skips back and forward: watched', async (rate) => {
+    const store = await freshStore()
+    const p = new Player(store, 600, rate)
+    // every 30 s of video: forward 10 s, a moment of playing, back 10 s; and back 10 s to hear a part again
+    for (let t = 20; t < 560; t += 30) p.playTo(t).jump(10).play(0.4).jump(-10).playTo(t + 12).jump(-10)
+    p.play()
+    const v = saved(store)
+    expect(v.completed).toBe(true)
+    expect(v.maxWatchedSec).toBeGreaterThanOrEqual(0.9 * 600)
+    expect(v.maxWatchedSec).toBeLessThanOrEqual(600)
+  })
+
+  it('played in two tabs, one after the other: watched', async () => {
+    const tabA = await freshStore()
+    const tabB = await freshStore()
+    new Player(tabA, 600).playTo(300).pause()
+    tabA.flushProgress()
+    win.dispatchEvent(storageEvent(tabA.STORAGE_KEY, storage.getItem(tabA.STORAGE_KEY)))
+    expect(tabB.getProgress().videos.L1).toMatchObject({ maxWatchedSec: 300, lastPositionSec: 300 })
+    new Player(tabB, 600, 1, 300).play()
+    expect(saved(tabB)).toMatchObject({ maxWatchedSec: 600, completed: true })
+  })
+
+  it('seeking to the end, or near it, and letting it play: not watched, whenever it is done', async () => {
+    const store = await freshStore()
+    new Player(store, 600, 1, 0, 'A').seekPaused(595).play()
+    new Player(store, 600, 1, 0, 'B').seekPaused(540).play() // the last 10 %
+    new Player(store, 600, 2, 0, 'C').playTo(10).jumpTo(545).play() // while playing, at 2x
+    for (const id of ['A', 'B', 'C']) expect(saved(store, id).completed).toBe(false)
+    expect(saved(store, 'A').maxWatchedSec).toBe(5)
+    expect(saved(store, 'B').maxWatchedSec).toBe(60)
+    expect(saved(store, 'C').maxWatchedSec).toBeCloseTo(65, 0)
+    // nor after a reload, nor when done again: the same last minute counts once
+    const later = await reloaded()
+    new Player(later, 600, 1, 0, 'B').seekPaused(540).play()
+    expect(saved(later, 'B')).toMatchObject({ maxWatchedSec: 60, watchedSec: 120, completed: false })
+  })
+
+  it.each([1, 2])('seeking to the middle and playing the second half at %sx: half watched, not watched', async (rate) => {
+    const store = await freshStore()
+    new Player(store, 600, rate).seekPaused(300).play()
+    expect(saved(store)).toMatchObject({ maxWatchedSec: 300, completed: false })
+  })
+
+  it('playing the first half twice in one visit counts it once', async () => {
+    const store = await freshStore()
+    new Player(store, 600).playTo(300).jumpTo(0).playTo(300).pause()
+    expect(saved(store)).toMatchObject({ maxWatchedSec: 300, watchedSec: 600, completed: false })
+  })
+
+  it('a lesson finished at 2x stays finished when its video is replaced by a longer one, through a reload', async () => {
+    const store = await freshStore()
+    new Player(store, 600, 2).play()
+    expect(saved(store)).toMatchObject({ maxWatchedSec: 600, watchedSec: 300, completed: true })
+    // one report on the 720 s replacement (admin "Replace a video")
+    new Player(store, 720, 2).play(5).pause()
+    const v = saved(store)
+    // the time played is not scaled ("time watched" stays 305 s), so the share carried over stops at what it covers
+    expect(v).toMatchObject({ maxWatchedSec: 610, watchedSec: 305, durationSec: 720, completed: true })
+    const later = await reloaded()
+    expect(later.getProgress().videos.L1).toEqual(v)
+    expect(normalizeProgress(JSON.parse(JSON.stringify(later.getProgress())))?.videos.L1).toEqual(v)
+    // and playing the new video on adds to it as usual
+    new Player(later, 720, 2, 10).playTo(60).pause()
+    expect(saved(later)).toMatchObject({ maxWatchedSec: 660, watchedSec: 330, completed: true })
+  })
+
+  it.each([1, 2])('a part played again after a reload (“Start over”) counts once, at %sx', async (rate) => {
+    const first = await freshStore()
+    new Player(first, 600, rate).playTo(300).pause()
+    expect(saved(first)).toMatchObject({ maxWatchedSec: 300, completed: false })
+    const later = await reloaded()
+    // the player resumes at 300; "Start over" goes back to 0 and the first half plays again
+    const p = new Player(later, 600, rate, 300).seekPaused(0).playTo(300).pause()
+    expect(saved(later)).toMatchObject({ maxWatchedSec: 300, watchedSec: 600 / rate, completed: false })
+    // the rest still counts
+    p.play()
+    expect(saved(later)).toMatchObject({ maxWatchedSec: 600, completed: true })
+  })
+
+  it('the first half on two days, then on a third: still half (never “Video watched”)', async () => {
+    let store = await freshStore()
+    for (let day = 0; day < 3; day++) {
+      new Player(store, 600).playTo(300).pause()
+      store = await reloaded()
+    }
+    expect(store.getProgress().videos.L1).toMatchObject({ maxWatchedSec: 300, watchedSec: 900, completed: false })
+  })
+
+  it('the same half in two tabs open side by side counts once', async () => {
+    const tabA = await freshStore()
+    new Player(tabA, 300, 1, 0, 'L2').playTo(5).pause() // the progress exists before tab B opens
+    tabA.flushProgress()
+    const tabB = await freshStore()
+    tabB.getProgress()
+    new Player(tabA, 600).playTo(300).pause()
+    tabA.flushProgress()
+    // what tab B hears: the progress, then the parts played that go with it
+    for (const key of [tabA.STORAGE_KEY, tabA.PLAYED_KEY]) win.dispatchEvent(storageEvent(key, storage.getItem(key)))
+    const p = new Player(tabB, 600).playTo(300).pause()
+    expect(saved(tabB)).toMatchObject({ maxWatchedSec: 300, watchedSec: 600, completed: false })
+    p.play()
+    expect(saved(tabB)).toMatchObject({ maxWatchedSec: 600, completed: true })
+  })
+
+  it('keeps the parts played beside the progress, for that progress only', async () => {
+    const store = await freshStore()
+    new Player(store, 600).playTo(100).jumpTo(200).playTo(300).pause()
+    store.flushProgress()
+    const played = JSON.parse(storage.getItem(store.PLAYED_KEY) ?? '{}')
+    expect(played.deviceId).toBe(store.getProgress().deviceId)
+    expect(played.videos.L1[0]).toBe(600)
+    expect(played.videos.L1.length).toBe(5) // two parts: from the start, and around 200 to 300
+    // the synced record keeps exactly its seven fields
+    expect(Object.keys(store.getProgress().videos.L1).sort()).toEqual(['completed', 'durationSec', 'lastPositionSec', 'lessonId', 'maxWatchedSec', 'updatedAt', 'watchedSec'])
+    // a reset forgets them, and parts saved for other progress are not used
+    store.resetProgress()
+    expect(storage.getItem(store.PLAYED_KEY)).toBeNull()
+    storage.setItem(store.PLAYED_KEY, JSON.stringify({ deviceId: 'someone-else', videos: { L1: [600, 0, 600] } }))
+    const later = await reloaded()
+    new Player(later, 600).playTo(300).pause()
+    expect(saved(later)).toMatchObject({ maxWatchedSec: 300, completed: false })
+  })
+
+  it('a half played on another device, then again here: counts once; the rest finishes it', async () => {
+    // only the synced record is here (no parts played saved on this browser)
+    const other = await freshStore()
+    new Player(other, 600).playTo(300).pause()
+    other.flushProgress()
+    storage.removeItem(other.PLAYED_KEY)
+    const here = await reloaded()
+    const p = new Player(here, 600, 1, 300).seekPaused(0).playTo(300).pause()
+    expect(saved(here)).toMatchObject({ maxWatchedSec: 300, completed: false })
+    p.play()
+    expect(saved(here)).toMatchObject({ maxWatchedSec: 600, completed: true })
+  })
+
+  it('opened at ?t=300 on another device, then 0 to 301 here: watched', async () => {
+    const other = await freshStore()
+    new Player(other, 601, 1, 300).play()
+    other.flushProgress()
+    storage.removeItem(other.PLAYED_KEY)
+    const here = await reloaded()
+    new Player(here, 601).playTo(301).pause()
+    expect(saved(here)).toMatchObject({ maxWatchedSec: 601, completed: true })
+  })
+
+  it.each([
+    ['in the same visit', false],
+    ['on a later visit', true],
+  ])('partly watched at 2x, then a longer replacement played to the end %s: watched', async (_, reload) => {
+    let store = await freshStore()
+    new Player(store, 600, 2).playTo(500).pause()
+    expect(saved(store)).toMatchObject({ maxWatchedSec: 500, watchedSec: 250, completed: false })
+    if (reload) store = await reloaded()
+    // the 720 s replacement, resumed at the same share (600 s) and played to the end at 2x
+    new Player(store, 720, 2, 600).play()
+    const v = saved(store)
+    // everything was played in proportion; the saved amount stays within what 310 s at 2x covers
+    expect(v).toMatchObject({ maxWatchedSec: 620, watchedSec: 310, durationSec: 720, completed: true })
+    const later = await reloaded()
+    expect(later.getProgress().videos.L1).toEqual(v)
+    expect(normalizeProgress(JSON.parse(JSON.stringify(later.getProgress())))?.videos.L1).toEqual(v)
+  })
+
+  it('partly watched at 2x on another device, then the longer replacement played to the end here: watched', async () => {
+    const other = await freshStore()
+    new Player(other, 600, 2).playTo(500).pause()
+    other.flushProgress()
+    storage.removeItem(other.PLAYED_KEY)
+    const here = await reloaded()
+    new Player(here, 720, 2, 600).play()
+    expect(saved(here)).toMatchObject({ watchedSec: 310, durationSec: 720, completed: true })
+  })
+
+  it('a longer replacement does not make seeking to its end count', async () => {
+    const store = await freshStore()
+    new Player(store, 600).playTo(100).pause()
+    new Player(store, 720, 1, 120).seekPaused(650).play()
+    expect(saved(store)).toMatchObject({ completed: false })
+    expect(saved(store).maxWatchedSec).toBeCloseTo(190, 0) // 100 s as 120 s of the new video, and the last 70 s
+  })
+})
+
+describe.each(REPORTERS)('video watched with the speed known from the page (media events; %s)', (_, reportsSkips) => {
+  let doc: EventTarget & { playbackRate: number }
+  beforeEach(() => {
+    Player.reportsSkips = reportsSkips
+    doc = Object.assign(new EventTarget(), { playbackRate: 1 })
+    vi.stubGlobal('document', doc)
+  })
+  afterEach(() => {
+    Player.reportsSkips = true
+  })
+  /** the player's speed control (or the video element itself): a 'ratechange' event on the page */
+  const speed = (p: Player, rate: number): Player => {
+    p.rate = rate
+    doc.playbackRate = rate
+    doc.dispatchEvent(new Event('ratechange'))
+    return p
+  }
+  /** the page loads and the video starts playing at `rate` (a 'playing' event) */
+  const start = async (durationSec: number, rate = 1) => {
+    storage.clear()
+    const store = await freshStore()
+    store.getProgress()
+    const p = new Player(store, durationSec, rate)
+    doc.playbackRate = rate
+    doc.dispatchEvent(new Event('playing'))
+    return { store, p }
+  }
+  const saved = (store: Store) => {
+    store.flushProgress()
+    return store.getProgress().videos.L1
+  }
+
+  it('a 5 s skip in every report at 1x is not playing at 2x: half counts', async () => {
+    const { store, p } = await start(600)
+    while (p.pos < 600) p.play(2.5).jump(5).play(2.5)
+    const v = saved(store)
+    expect(v.completed).toBe(false)
+    expect(v.maxWatchedSec).toBeGreaterThan(290)
+    expect(v.maxWatchedSec).toBeLessThan(320)
+  })
+
+  it('one short skip at 1x is not counted', async () => {
+    const { store, p } = await start(600)
+    p.playTo(102).jump(5).play()
+    expect(saved(store).maxWatchedSec).toBeCloseTo(595, 0)
+  })
+
+  it('speeds changed on the way (the speed control, or the element) all count: nothing played is lost', async () => {
+    const { store, p } = await start(189) // the shortest lesson video is about this long
+    p.playTo(21)
+    for (const rate of [2, 1.25, 2, 0.75, 1.75, 2, 1, 2]) speed(p, rate).play(7.3)
+    p.play()
+    const v = saved(store)
+    expect(v.completed).toBe(true)
+    expect(v.maxWatchedSec).toBeGreaterThanOrEqual(188)
+  })
+
+  it('three 30 s skips, then to the end at 2x: what played counts, not the 90 s skipped', async () => {
+    // watched once the 90 s are under a tenth of the video (no lesson video is that long yet)
+    for (const [length, watched] of [
+      [1000, true],
+      [287, false],
+    ] as const) {
+      const { store, p } = await start(length, 2)
+      p.playTo(40).jump(30).play(3).jump(30).play(3).jump(30).play()
+      const v = saved(store)
+      expect(v.completed).toBe(watched)
+      expect(v.maxWatchedSec).toBeCloseTo(length - 90, -1)
+    }
+  })
+
+  it.each([0.5, 1, 1.5, 2])('played through at %sx with skips back and forward: watched', async (rate) => {
+    const { store, p } = await start(600, rate)
+    for (let t = 20; t < 560; t += 30) p.playTo(t).jump(10).play(0.4).jump(-10).playTo(t + 12).jump(-10)
+    p.play()
+    expect(saved(store).completed).toBe(true)
+  })
+
+  it('seeking to the end and letting it play: not watched', async () => {
+    const { store, p } = await start(600, 2)
+    p.seekPaused(560).play()
+    expect(saved(store)).toMatchObject({ maxWatchedSec: 40, completed: false })
+  })
+})
+
+/** A seeded random number generator (mulberry32): the same runs every time. */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = Math.imul(a ^ (a >>> 15), a | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+describe('video watched: skipping ahead, then going back for every part skipped (the lesson player)', () => {
+  let doc: EventTarget & { playbackRate: number }
+  beforeEach(() => {
+    doc = Object.assign(new EventTarget(), { playbackRate: 1 })
+    vi.stubGlobal('document', doc)
+  })
+  const saved = (store: Store) => {
+    store.flushProgress()
+    return store.getProgress().videos.L1
+  }
+  /** the page loads (a new page: its own window and document) and the video starts playing at `rate` */
+  const start = async (durationSec: number, rate: number) => {
+    storage.clear()
+    win = new EventTarget()
+    vi.stubGlobal('window', win)
+    doc = Object.assign(new EventTarget(), { playbackRate: 1 })
+    vi.stubGlobal('document', doc)
+    const store = await freshStore()
+    store.getProgress()
+    doc.playbackRate = rate
+    doc.dispatchEvent(new Event('playing'))
+    return { store, p: new Player(store, durationSec, rate) }
+  }
+  /**
+   * Goes back for every part skipped, in a random order: by the seek bar while paused or by a skip
+   * while playing, landing up to 2 s before it, and plays it through to up to 2 s past it.
+   */
+  const fill = (p: Player, gaps: readonly (readonly [number, number])[], random: () => number) => {
+    const order = gaps.map((g) => [random(), g] as const).sort((x, y) => x[0] - y[0])
+    for (const [, [from, to]] of order) {
+      const at = Math.max(0, from - 2 * random())
+      if (random() < 0.5) p.pause().seekPaused(at)
+      else p.jumpTo(at)
+      p.playTo(Math.min(p.durationSec, to + 2 * random()))
+    }
+    p.pause()
+  }
+  /**
+   * Plays it through, pressing "Forward 10 seconds" `skips` times at random moments, then goes
+   * back for every part skipped. Every second of the video is played, so all of it counts.
+   */
+  const skimThenFill = (p: Player, random: () => number, skips: number) => {
+    const weights = [...Array(skips + 1)].map(() => 0.05 + random())
+    const sum = weights.reduce((a, b) => a + b, 0)
+    const playing = p.durationSec - 10 * skips - 1
+    const gaps: [number, number][] = []
+    for (let i = 0; i < skips; i++) {
+      p.playTo(p.pos + (playing * weights[i]) / sum)
+      const from = p.pos
+      p.jump(10)
+      gaps.push([from, p.pos])
+    }
+    p.play()
+    fill(p, gaps, random)
+    return gaps
+  }
+
+  it.each([1, 1.5, 2])('four Forward 10 s presses at %sx on the 188.9 s video, then every part skipped played: all of it counts', async (rate) => {
+    const { store, p } = await start(188.9, rate)
+    p.playTo(23.4).jump(10).playTo(61.7).jump(10).playTo(97.1).jump(10).playTo(142.3).jump(10).play()
+    expect(saved(store).completed).toBe(false) // 40 s of 188.9 not played yet
+    p.seekPaused(23.4).playTo(33.4).pause().seekPaused(61.7).playTo(71.7).jumpTo(97.1).playTo(107.1).jumpTo(142.3).playTo(152.3).pause()
+    const v = saved(store)
+    expect(v.completed).toBe(true)
+    expect(v.maxWatchedSec).toBeGreaterThanOrEqual(188.4)
+    expect(v.watchedSec).toBeCloseTo(188.9 / rate, 0)
+  })
+
+  it.each([
+    [1, 12, 391.3],
+    [1.5, 12, 391.3],
+    [2, 12, 391.3],
+    [1, 20, 600],
+    [1.5, 20, 600],
+    [2, 20, 600],
+  ])('at %sx, %i skips on %s s, then every part skipped played: watched in each of 20 runs', async (rate, skips, length) => {
+    for (let run = 0; run < 20; run++) {
+      const random = seeded(1000 * skips + 10 * rate + run)
+      const { store, p } = await start(length, rate)
+      skimThenFill(p, random, skips)
+      const v = saved(store)
+      expect({ run, completed: v.completed }).toEqual({ run, completed: true })
+      expect(v.maxWatchedSec).toBeGreaterThanOrEqual(length - 1)
+      expect(v.maxWatchedSec).toBeLessThanOrEqual(length)
+    }
+  })
+
+  it.each([1, 1.5, 2])('heavy skimming at %sx (1 to 3 s played, then 10 s skipped, to the end), then every gap played: watched in each of 15 runs', async (rate) => {
+    for (let run = 0; run < 15; run++) {
+      const random = seeded(77 + 10 * rate + run)
+      const { store, p } = await start(391.3, rate)
+      const gaps: [number, number][] = []
+      while (p.pos < 391.3 - 15) {
+        p.play(1 + 2 * random())
+        const from = p.pos
+        p.jump(10)
+        gaps.push([from, p.pos])
+      }
+      p.play()
+      // skimmed: only what played counts, never what was skipped
+      const skimmed = saved(store)
+      expect(skimmed.completed).toBe(false)
+      expect(skimmed.maxWatchedSec).toBeLessThanOrEqual(skimmed.watchedSec * rate + 0.5)
+      fill(p, gaps, random)
+      const v = saved(store)
+      expect({ run, completed: v.completed }).toEqual({ run, completed: true })
+      expect(v.maxWatchedSec).toBeGreaterThanOrEqual(391.3 - 1)
+    }
+  })
+
+  it.each([1, 2])('skipping ahead over and over at %sx, then letting it play: only what played counts', async (rate) => {
+    const { store, p } = await start(600, rate)
+    for (let i = 0; i < 40; i++) p.play(0.6).jump(10)
+    p.play()
+    const v = saved(store)
+    expect(v.completed).toBe(false)
+    expect(v.maxWatchedSec).toBeCloseTo(600 - 400, 0)
+    expect(v.maxWatchedSec).toBeLessThanOrEqual(v.watchedSec * rate + 0.5)
   })
 })
 

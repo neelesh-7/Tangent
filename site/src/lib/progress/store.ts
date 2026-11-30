@@ -9,7 +9,9 @@
  *   (or merged, if this tab has unwritten changes).
  * - Video progress is buffered and committed at most every VIDEO_COMMIT_MS
  *   per lesson (sooner for the first report and on completion), so a playing
- *   video doesn't re-render the app every few seconds.
+ *   video doesn't re-render the app every few seconds. A video counts as
+ *   watched only once most of it was really played (videoRule.ts); the parts
+ *   this browser has seen played are kept beside the progress (PLAYED_KEY).
  */
 import { useSyncExternalStore } from 'react'
 import { SAME_DURATION_SEC } from '../../content/videoOverride'
@@ -19,13 +21,38 @@ import { mergeProgress } from './merge'
 import { coerceMarks, createEmptyProgress, latestStamp, normalizeProgress, trimHistory } from './state'
 import { parseJson, safeStorage } from './storage'
 import type { Attempt, ProgressState, QuizMarks, SessionMode, SessionRecord, VideoProgress } from './types'
+import {
+  MAX_PLAYBACK_RATE,
+  VIDEO_COMPLETE_RATIO,
+  addSpan,
+  boundedPlayedSec,
+  compactSpans,
+  coveredSec,
+  isVideoWatched,
+  joinSpans,
+  playedReachSec,
+  reportPart,
+  reportRate,
+  scaleSpans,
+  seedSpan,
+  uncoveredSec,
+  type Speed,
+  type Spans,
+} from './videoRule'
 
 export const STORAGE_KEY = 'tangent.progress.v1'
 /** Where an unreadable saved value is parked (once) before we start fresh, so nothing is silently destroyed. */
 export const UNREADABLE_BACKUP_KEY = 'tangent.progress.v1.unreadable'
+/**
+ * The parts of each lesson video this browser has seen played (videoRule.ts), so a part played again
+ * after a reload, in another tab or on another day is not counted twice. Kept apart from the progress,
+ * which is synced and keeps its own format: `{ deviceId, videos: { [lessonId]: [durationSec, from, to,
+ * from, to, ...] } }`, for the progress with that deviceId (a reset gives a new one).
+ */
+export const PLAYED_KEY = 'tangent.progress.v1.played'
 export const WRITE_DELAY_MS = 200
 export const VIDEO_COMMIT_MS = 15_000
-export const VIDEO_COMPLETE_RATIO = 0.9
+export { MAX_PLAYBACK_RATE, VIDEO_COMPLETE_RATIO } from './videoRule'
 export const MAX_PLAYED_DELTA_SEC = 30
 /**
  * Unfinished sessions with no answers older than this are dropped when a new
@@ -47,14 +74,36 @@ const listeners = new Set<() => void>()
 const changeListeners = new Set<(source: ChangeSource) => void>()
 
 interface PendingVideo {
-  /** furthest position reported while actually playing */
-  maxPos: number
+  /** seconds of the video these reports played that this browser had not counted yet (videoRule.ts) */
+  newPlayedSec: number
   lastPos: number
   durationSec: number
   playedSec: number
+  /** how much of the video this browser has now seen played, on this length */
+  coveredSec: number
 }
 const pendingVideo = new Map<string, PendingVideo>()
 const lastVideoCommit = new Map<string, number>()
+/** The parts of a lesson's video this browser has seen played, on a video of this length (0: not known). */
+interface SeenVideo {
+  spans: Spans
+  durationSec: number
+}
+/** What this browser has seen played (PLAYED_KEY), with this page's reports since. */
+let seenVideo = new Map<string, SeenVideo>()
+/** `seenVideo` as of the last video commit, which is what gets saved: a part played since is not in the progress yet. */
+let savedSeen = new Map<string, SeenVideo>()
+let seenUnwritten = false
+/** Where the last report on this page left off, per lesson. */
+const reportPos = new Map<string, number>()
+/**
+ * The speed of the video playing on the page, from its 'playing' and 'ratechange' events (null until
+ * one is seen), and the highest it was since the last report. Without it, the speed reports that ran
+ * on were played at (the player's speed is the same for every lesson).
+ */
+let mediaRate: number | null = null
+let rateHigh = 0
+let learnedRate = 1
 let videoTimer: ReturnType<typeof setTimeout> | null = null
 
 // ---------------------------------------------------------------------------
@@ -75,20 +124,58 @@ function ensure(): ProgressState {
   if (state === null) {
     state = load()
     lastStamp = Math.max(lastStamp, latestStamp(state))
+    seenVideo = readPlayed(parseJson(safeStorage().get(PLAYED_KEY)), state.deviceId)
+    savedSeen = new Map(seenVideo)
     attachGlobalListeners()
   }
   return state
 }
 
-function persist(s: ProgressState): void {
+/** Returns false when the progress could only be kept in memory. */
+function persist(s: ProgressState): boolean {
   const storage = safeStorage()
-  if (storage.set(STORAGE_KEY, JSON.stringify(s))) return
+  if (storage.set(STORAGE_KEY, JSON.stringify(s))) return true
   // Probably over quota: retry once without question snapshots on correct answers.
   const slim: ProgressState = {
     ...s,
     attempts: s.attempts.map((a) => (a.correct ? { ...a, stemSnapshot: '', parts: a.parts.map((p) => ({ ...p, promptSnapshot: '' })) } : a)),
   }
-  storage.set(STORAGE_KEY, JSON.stringify(slim))
+  return storage.set(STORAGE_KEY, JSON.stringify(slim))
+}
+
+/** The saved parts played (PLAYED_KEY) that belong to the progress with this deviceId. */
+function readPlayed(raw: unknown, deviceId: string): Map<string, SeenVideo> {
+  const out = new Map<string, SeenVideo>()
+  if (typeof raw !== 'object' || raw === null) return out
+  const r = raw as { deviceId?: unknown; videos?: unknown }
+  if (r.deviceId !== deviceId || typeof r.videos !== 'object' || r.videos === null) return out
+  for (const [lessonId, v] of Object.entries(r.videos).slice(0, 2_000)) {
+    if (!Array.isArray(v) || v.length === 0 || !v.every((n) => typeof n === 'number' && Number.isFinite(n))) continue
+    const [durationSec, ...ends] = v as number[]
+    let spans: Spans = []
+    for (let i = 0; i + 1 < ends.length; i += 2) spans = addSpan(spans, Math.max(0, ends[i]), ends[i + 1])
+    out.set(lessonId, { spans: compactSpans(spans), durationSec: Math.max(0, durationSec) })
+  }
+  return out
+}
+
+/** Saves the parts played as of the last video commit, for the lessons the progress has. */
+function writePlayed(s: ProgressState): void {
+  const down = (n: number) => Math.floor(n * 10) / 10
+  const up = (n: number) => Math.ceil(n * 10) / 10
+  const videos: Record<string, number[]> = {}
+  for (const [lessonId, seen] of savedSeen) {
+    if (s.videos[lessonId] && seen.spans.length > 0) videos[lessonId] = [down(seen.durationSec), ...seen.spans.flatMap(([a, b]) => [down(a), up(b)])]
+  }
+  safeStorage().set(PLAYED_KEY, JSON.stringify({ deviceId: s.deviceId, videos }))
+}
+
+/** Forgets this browser's parts played (progress reset, here or in another tab). */
+function forgetPlayed(): void {
+  seenVideo = new Map()
+  savedSeen = new Map()
+  seenUnwritten = false
+  reportPos.clear()
 }
 
 function cancelWrite(): void {
@@ -106,7 +193,11 @@ function writeNow(): void {
   }
   if (!unwritten || state === null) return
   unwritten = false
-  persist(state)
+  // the parts played go with the progress that counts them, never ahead of it
+  if (persist(state) && seenUnwritten) {
+    seenUnwritten = false
+    writePlayed(state)
+  }
 }
 
 function scheduleWrite(): void {
@@ -115,6 +206,8 @@ function scheduleWrite(): void {
 }
 
 function commit(next: ProgressState, source: ChangeSource): void {
+  // another device id is progress started over (a reset): the parts played belonged to the old one
+  if (state !== null && next.deviceId !== state.deviceId) forgetPlayed()
   state = next
   if (source === 'external') {
     // another tab already wrote this exact value
@@ -139,12 +232,38 @@ function stamp(): number {
 // Cross-tab + page lifecycle
 // ---------------------------------------------------------------------------
 
+/** `seen` on a video of `length` (0: not known): after a replacement of another length, the same share of it. */
+function seenOn(seen: SeenVideo, length: number): SeenVideo {
+  if (isNewLength(seen.durationSec, length)) return { spans: scaleSpans(seen.spans, length / seen.durationSec), durationSec: length }
+  return length > 0 && seen.durationSec !== length ? { spans: seen.spans, durationSec: length } : seen
+}
+
+/** Another tab's parts played joined to this tab's, on the length the progress now has. */
+function adoptPlayed(incoming: Map<string, SeenVideo>): void {
+  for (const [lessonId, theirs] of incoming) {
+    const length = state?.videos[lessonId]?.durationSec ?? 0
+    for (const map of [seenVideo, savedSeen]) {
+      const mine = map.get(lessonId)
+      const on = length > 0 ? length : (mine?.durationSec ?? theirs.durationSec)
+      const a = seenOn(mine ?? { spans: [], durationSec: on }, on)
+      const b = seenOn(theirs, on)
+      map.set(lessonId, { spans: compactSpans(joinSpans(a.spans, b.spans)), durationSec: a.durationSec })
+    }
+  }
+}
+
 function onStorage(e: StorageEvent): void {
+  if (e.key === PLAYED_KEY) {
+    // another tab saved the parts it has seen played (a reset there also brings a new deviceId, below)
+    if (state !== null && e.newValue !== null) adoptPlayed(readPlayed(parseJson(e.newValue), state.deviceId))
+    return
+  }
   if (e.key !== null && e.key !== STORAGE_KEY) return
   if (state === null) return
   if (e.key === null || e.newValue === null) {
     // storage cleared elsewhere (e.g. site data wiped in another tab)
     pendingVideo.clear()
+    forgetPlayed()
     cancelWrite()
     commit(createEmptyProgress(), 'external')
     return
@@ -163,15 +282,26 @@ function onStorage(e: StorageEvent): void {
   }
 }
 
+/** A video on the page started playing or changed speed: its speed is the one its reports are played at. */
+function onMediaEvent(e: Event): void {
+  const rate = Number((e.target as { playbackRate?: unknown } | null)?.playbackRate)
+  if (!Number.isFinite(rate) || rate <= 0) return
+  mediaRate = rate
+  rateHigh = Math.max(rateHigh, rate)
+}
+
 function attachGlobalListeners(): void {
   if (attached || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return
   attached = true
   window.addEventListener('storage', onStorage)
   window.addEventListener('pagehide', flushProgress)
-  if (typeof document !== 'undefined') {
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') flushProgress()
     })
+    // media events don't bubble; caught on the way down, they come before the player's own (useProgressReporter.ts)
+    document.addEventListener('playing', onMediaEvent, true)
+    document.addEventListener('ratechange', onMediaEvent, true)
   }
 }
 
@@ -236,29 +366,34 @@ const finiteNonNeg = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0)
 const round1 = (n: number) => Math.round(n * 10) / 10
 
 /**
- * A lesson's video can be replaced by one of another length (src/content/videoOverride.ts). The
- * furthest point watched on the old video is then carried over as the same share of the new one,
- * so it never mixes two timelines. Lengths within SAME_DURATION_SEC are the same video.
+ * A lesson's video can be replaced by one of another length (src/content/videoOverride.ts). What was
+ * played of the old video is then carried over as the same share of the new one, so it never mixes
+ * two timelines. Lengths within SAME_DURATION_SEC are the same video.
  */
 export const VIDEO_RESCALE_SEC = SAME_DURATION_SEC
+
+const isNewLength = (from: number, to: number) => from > 0 && to > 0 && Math.abs(to - from) > VIDEO_RESCALE_SEC
 
 function applyPendingVideo(cur: VideoProgress | undefined, lessonId: string, p: PendingVideo, now: number): VideoProgress {
   const durationSec = p.durationSec > 0 ? p.durationSec : (cur?.durationSec ?? 0)
   const cap = (x: number) => round1(durationSec > 0 ? Math.min(x, durationSec) : x)
-  const oldDuration = cur?.durationSec ?? 0
-  const carried =
-    cur && oldDuration > 0 && durationSec > 0 && Math.abs(durationSec - oldDuration) > VIDEO_RESCALE_SEC
-      ? cap((cur.maxWatchedSec * durationSec) / oldDuration)
-      : (cur?.maxWatchedSec ?? 0)
-  // `completed` below is kept once set: a learner who finished the old video stays finished
-  const maxWatchedSec = Math.max(carried, cap(p.maxPos))
+  const before = cur ? playedReachSec(cur) : 0
+  const carried = cur && isNewLength(cur.durationSec, durationSec) ? (before * durationSec) / cur.durationSec : before
+  const watchedSec = round1((cur?.watchedSec ?? 0) + p.playedSec)
+  // What this browser has seen played counts too (it is more only after a merge that kept one tab's
+  // amount, or on a longer replacement). Saved within what the time played covers at the fastest
+  // speed (videoRule.ts): the time played is not scaled to a longer replacement ("time watched" stays
+  // true), so the share carried over can sit under 90 % of it; the parts seen still finish it.
+  const maxWatchedSec = boundedPlayedSec({ maxWatchedSec: cap(Math.max(carried + p.newPlayedSec, p.coveredSec)), watchedSec, durationSec })
+  const seenWatched = durationSec > 0 && p.coveredSec >= VIDEO_COMPLETE_RATIO * durationSec
   return {
     lessonId,
     maxWatchedSec,
-    watchedSec: round1((cur?.watchedSec ?? 0) + p.playedSec),
+    watchedSec,
     lastPositionSec: cap(p.lastPos),
     durationSec,
-    completed: (cur?.completed ?? false) || (durationSec > 0 && maxWatchedSec >= VIDEO_COMPLETE_RATIO * durationSec),
+    // kept once set: a lesson finished on the old video stays finished on a longer replacement
+    completed: (cur?.completed ?? false) || seenWatched || isVideoWatched({ maxWatchedSec, watchedSec, durationSec }),
     updatedAt: now,
   }
 }
@@ -274,6 +409,12 @@ function commitPendingVideo(): void {
   for (const [lessonId, p] of pendingVideo) {
     videos[lessonId] = applyPendingVideo(videos[lessonId], lessonId, p, now)
     lastVideoCommit.set(lessonId, now)
+    // the parts played these reports added are now counted in the progress: saved with it
+    const seen = seenVideo.get(lessonId)
+    if (seen) {
+      savedSeen.set(lessonId, seen)
+      seenUnwritten = true
+    }
   }
   pendingVideo.clear()
   commit({ ...state, videos, updatedAt: now }, 'local')
@@ -286,23 +427,72 @@ function scheduleVideoCommit(): void {
   videoTimer = setTimeout(commitPendingVideo, Math.max(0, due - Date.now()))
 }
 
-/** Called by the video player roughly every 5 s while playing, and on pause/end. */
+/** The speed of the report being read (videoRule.ts Speed): from the page's media events, else the fastest allowed. */
+function reportSpeed(): Speed {
+  return mediaRate === null ? { now: learnedRate, high: MAX_PLAYBACK_RATE } : { now: mediaRate, high: Math.max(rateHigh, mediaRate) }
+}
+
+/**
+ * Called by the video player (components/video/useProgressReporter.ts) roughly every 5 s while
+ * playing, on pause and end, and at both ends of every skip or seek: where playback was just before
+ * it, with the time played so far, then where it landed, with nothing played. So each report holds
+ * one stretch of playback, from the previous report's position to its own. `playedDeltaSec` is the
+ * real playing time since the previous report.
+ *
+ * Each report adds the part of the video it played that this browser had not seen played before
+ * (videoRule.ts reportPart): from the previous report's position to this one when playback ran on
+ * at the video's speed, or, for a report that holds a jump (the first one on a page opened at a
+ * `?t=` link, say), the time played at that speed, ending at its position. A jump never counts,
+ * whatever its size, and a report with nothing played adds nothing; a part already seen played on
+ * this browser, in this tab or another, before a reload or on another day, is not counted again. So
+ * seeking to the end and letting it play counts only those last seconds, and every part played
+ * counts, however often the learner skipped and later went back for what they skipped, at any speed.
+ */
 export function recordVideoProgress(lessonId: string, p: { positionSec: number; durationSec: number; playedDeltaSec: number }): void {
   if (!lessonId) return
   const s = ensure()
   const position = finiteNonNeg(p.positionSec)
   const duration = finiteNonNeg(p.durationSec)
   const played = Math.min(MAX_PLAYED_DELTA_SEC, finiteNonNeg(p.playedDeltaSec))
+  const cur = s.videos[lessonId]
 
-  const pend = pendingVideo.get(lessonId) ?? { maxPos: 0, lastPos: position, durationSec: 0, playedSec: 0 }
+  const pend = pendingVideo.get(lessonId) ?? { newPlayedSec: 0, lastPos: position, durationSec: 0, playedSec: 0, coveredSec: 0 }
   pend.lastPos = position
   if (duration > 0) pend.durationSec = duration
+  const length = pend.durationSec > 0 ? pend.durationSec : (cur?.durationSec ?? 0)
+  const onVideo = (t: number) => (length > 0 ? Math.min(t, length) : t)
+
+  let seen = seenVideo.get(lessonId) ?? { spans: [], durationSec: cur?.durationSec ?? 0 }
+  let prev = reportPos.get(lessonId)
+  if (prev === undefined) {
+    // this page's first report: it goes on from the saved resume point, and a saved amount this
+    // browser has no parts for (another device's, or saved before Nov 2026) is placed where it most
+    // likely was (videoRule.ts seedSpan), so playing that part again does not count it twice
+    prev = cur?.lastPositionSec ?? 0
+    if (cur) {
+      seen = seenOn(seen, cur.durationSec)
+      const guess = seedSpan(cur, coveredSec(seen.spans, cur.durationSec))
+      if (guess) seen = { spans: compactSpans(addSpan(seen.spans, guess[0], guess[1])), durationSec: seen.durationSec }
+    }
+  }
+  // a replacement video of another length: what was seen carries over as the same share, as the saved numbers do
+  if (isNewLength(seen.durationSec, length)) prev *= length / seen.durationSec
+  seen = seenOn(seen, length)
+  const from = onVideo(prev)
+  const at = onVideo(position)
+  if (played > 0) {
+    const part = reportPart(from, at, played, reportSpeed())
+    pend.newPlayedSec += uncoveredSec(seen.spans, part.from, part.to)
+    seen = { spans: compactSpans(addSpan(seen.spans, part.from, part.to)), durationSec: seen.durationSec }
+    if (part.ranOn) learnedRate = reportRate(from, at, played) ?? learnedRate
+  }
+  rateHigh = mediaRate ?? 0
+  reportPos.set(lessonId, position)
+  seenVideo.set(lessonId, seen)
+  pend.coveredSec = coveredSec(seen.spans, length)
   pend.playedSec += played
-  // Seeking ahead without playing doesn't count as "watched".
-  if (played > 0) pend.maxPos = Math.max(pend.maxPos, position)
   pendingVideo.set(lessonId, pend)
 
-  const cur = s.videos[lessonId]
   const preview = applyPendingVideo(cur, lessonId, pend, 0)
   const justCompleted = preview.completed && !(cur?.completed ?? false)
   const lastCommit = lastVideoCommit.get(lessonId) ?? 0
@@ -476,10 +666,12 @@ export function resetProgress(): void {
   ensure()
   pendingVideo.clear()
   lastVideoCommit.clear()
+  forgetPlayed()
   if (videoTimer !== null) {
     clearTimeout(videoTimer)
     videoTimer = null
   }
   safeStorage().remove(UNREADABLE_BACKUP_KEY)
+  safeStorage().remove(PLAYED_KEY)
   commit(createEmptyProgress(), 'reset')
 }

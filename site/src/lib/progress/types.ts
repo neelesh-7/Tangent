@@ -30,19 +30,25 @@ export interface ProgressBaseline {
   at: number
   /** every skill as it stood at `at` */
   skills: Record<string, SkillProgress>
-  /** when folded sessions moved a skill up a level (weekly streak); a few per day at most */
+  /** when folded sets and tests were finished (weekly streak; saved before Nov 2026: only those that moved a level up); two per day at most */
   ups: number[]
 }
 
 export interface VideoProgress {
   lessonId: string
-  /** furthest second watched (monotonic) */
+  /**
+   * how much of the video has been played, in seconds of the video (the name is from when it was the
+   * furthest point): a jump ahead adds nothing; never more than watchedSec × MAX_PLAYBACK_RATE or the
+   * length (videoRule.ts)
+   */
   maxWatchedSec: number
   /** total seconds of real playback (for "time spent") */
   watchedSec: number
+  /** where the player was at the last report (the resume point) */
   lastPositionSec: number
   durationSec: number
-  completed: boolean // watched >= 90%
+  /** at least 90 % of it played (videoRule.ts); kept once set, also through a replacement video */
+  completed: boolean
   updatedAt: number
 }
 

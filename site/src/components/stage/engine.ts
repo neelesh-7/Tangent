@@ -55,11 +55,13 @@ import {
 } from 'three'
 import { buildAtlas } from './atlas'
 import { CARD_OVERLAY, drawCardOverlay, overlayShown, type OverlayFonts } from './cardOverlay'
+import { HOVER_INTENT, newPointerTrail, pushPointer, travels } from './hoverIntent'
 import { stageGroups } from './lessons'
 import { createTextObstacles } from './obstacles'
 import { createPickTest } from './pick'
 import { FRAGMENT_SHADER, SHADE, VERTEX_SHADER } from './shaders'
 import {
+  ARRAY_HOVER,
   arrayFrame,
   arrayKeepZone,
   blendConfigs,
@@ -80,6 +82,7 @@ import {
   fitShape,
   focusMargins,
   holdBack,
+  HOVER,
   hoverAllowed,
   keepsOpen,
   IDLE,
@@ -134,6 +137,12 @@ export interface StageEngine {
   focusLesson(lessonId: string | null, open?: boolean): void
   /** the pointer is over the caption, or its link has keyboard focus: keep the card open */
   holdCaption(kind: 'pointer' | 'focus', on: boolean): void
+  /**
+   * the units array's open card on screen (px, viewport: its box as drawn and where it is growing
+   * to), written to `out`; false when the array has none (hover intent: a mouse heading for it
+   * keeps it and its row active, hoverIntent.ts)
+   */
+  openCardBox(out: Rect): boolean
   dispose(): void
 }
 
@@ -215,7 +224,7 @@ function saveDataOn(): boolean {
 }
 
 function noopEngine(): StageEngine {
-  return { setFrame() {}, setReducedMotion() {}, focusLesson() {}, holdCaption() {}, dispose() {} }
+  return { setFrame() {}, setReducedMotion() {}, focusLesson() {}, holdCaption() {}, openCardBox: () => false, dispose() {} }
 }
 
 function colourViaCanvas(value: string): [number, number, number] | null {
@@ -412,7 +421,12 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   let browseEl: HTMLElement | null = null
   /** the units section (its setting the array), where a mouse over a card opens it */
   let arrayEl: HTMLElement | null = null
-  /** whether the mouse may open a card in the array now: the units section holds the ring, its cards in place, a wide screen */
+  /**
+   * whether the units array holds the ring (ARRAY_HOVER.layout, by the scroll and as sprung) on a
+   * wide screen: a click on its open card opens the lesson
+   */
+  let arrayFormed = false
+  /** whether the mouse may open a card in the array now: arrayFormed, with a mouse (each card once it is near its place, mayOpen) */
   let arrayNow = false
   /**
    * the browse section's share of the blend where the page is scrolled now (not sprung): cards open
@@ -462,6 +476,19 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   const hold = { pointer: false, focus: false }
   const hover = newHoverState()
   const pointer = { x: 0, y: 0, inside: false, type: '', eligible: false, stale: false, movedAt: -Infinity }
+  /** the section where the pointer may open a card, as last seen (hoverSection) */
+  let pointerSection: HTMLElement | null = null
+  /**
+   * the card whose resting place the mouse last moved onto (-1 none): it counts as rested on while
+   * it stays under the resting mouse, so it opens once it may (the units array formed as the page
+   * scrolled on), while a card the ring or the array carries under a resting mouse does not
+   */
+  let aimed = -1
+  /** the mouse's last moves, for hover intent in the units array (hoverIntent.ts) */
+  const trail = newPointerTrail()
+  /** the array's open card's box this frame, what a travelling mouse heads for (openCardBox) */
+  const intentBox: Rect = { left: 0, top: 0, width: 0, height: 0 }
+  const intentFull: Rect = { left: 0, top: 0, width: 0, height: 0 }
   /** a touch on its way to being a tap: where it went down, the card drawn under it then (-1 none) and whether that card could open there */
   let tap: { id: number; x: number; y: number; t: number; card: number; ok: boolean } | null = null
   /** the kind of pointer that last went down (a click after a touch is the tap's, handled on pointerup) */
@@ -728,26 +755,49 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
    * overlay showing) and the ring showing through the page there; -1 for none.
    */
   function arrayCardAt(el: EventTarget | null, x: number, y: number): number {
-    if (frameA.narrow || !arrayEl?.isConnected || settled < SETTLED_MIN || shape.layout < 0.98 || target[LAYOUT_K] < 1 - 1e-6) return -1
+    if (!arrayFormed || !arrayEl?.isConnected) return -1
     if (!(el instanceof Node) || !arrayEl.contains(el) || !pick.allows(el)) return -1
     return openCardAt(x, y)
   }
 
   /**
-   * May this card open here: in the browse section, or (a mouse, not a tap) in the units array,
-   * showing in that part of the screen where it rests (it is kept inside it as it grows).
+   * May this card open here: in the browse section, or (a mouse, not a tap) in the units array once
+   * it is near its place there (ARRAY_HOVER), showing in that part of the screen where it rests (it
+   * is kept inside it as it grows).
    */
   function mayOpen(card: number, touch = false): boolean {
     if (card < 0 || !restOk[card]) return false
     const rest = quadBounds(restQuads, scratchBox, card * 8)
     if (hoverAllowed(browseNow, zone, rest)) return true
-    return !touch && arrayNow && hoverAllowed(1, arrayZone, rest)
+    return !touch && arrayNow && poser.offSlot[card] <= ARRAY_HOVER.slot && hoverAllowed(1, arrayZone, rest)
   }
 
   /** The section where the pointer may open a card now: the browse section, the units section (its array), or none. */
   function hoverSection(): HTMLElement | null {
     if (browseNow >= BROWSE_MIN && zone !== null) return browseEl
     return arrayNow ? arrayEl : null
+  }
+
+  /**
+   * The units array's open card on screen: the one the mouse opened there, else a lesson row's; its
+   * box as drawn and where it is growing to (px, viewport), written to `out`. False when the array
+   * does not hold the ring or none is open.
+   */
+  function openCardBox(out: Rect): boolean {
+    if (!arrayNow) return false
+    const card = presented >= 0 ? (presentedInArray ? presented : -1) : settled >= SETTLED_MIN && externalOpen ? external : -1
+    if (card < 0 || !(open[card] > 0.02) || !quadOk[card]) return false
+    quadBounds(quads, out, card * 8)
+    if (fullOk[card]) {
+      const f = quadBounds(fullQuads, intentFull, card * 8)
+      const right = Math.max(out.left + out.width, f.left + f.width)
+      const bottom = Math.max(out.top + out.height, f.top + f.height)
+      out.left = Math.min(out.left, f.left)
+      out.top = Math.min(out.top, f.top)
+      out.width = right - out.left
+      out.height = bottom - out.top
+    }
+    return true
   }
 
   function insideOpen(card: number, x: number, y: number): boolean {
@@ -771,9 +821,19 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
 
   /** Hover in the browse section (stageMath stepHover). True while it waits for something. */
   function updatePointer(now: number): boolean {
-    if (!visible || !atlasReady) return false
+    if (!visible || !atlasReady) {
+      // (another page: what the mouse last moved onto no longer counts)
+      aimed = -1
+      return false
+    }
     const section = hoverSection()
     const allowed = section !== null
+    // where the mouse may open a card has changed (the units array formed, or the browse section came
+    // in): what the resting mouse is over is worked out again, without waiting for it to move
+    if (section !== pointerSection) {
+      pointerSection = section
+      pointer.stale = true
+    }
     if (pointer.stale && pointer.inside && pointer.type === 'mouse') {
       pointer.stale = false
       pointer.eligible = eligibleTarget(document.elementFromPoint(pointer.x, pointer.y))
@@ -789,19 +849,29 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     hoverIn.now = now
     hoverIn.active = allowed && mouse && pointer.eligible
     hoverIn.inside = pointer.inside
-    hoverIn.intent = now - pointer.movedAt <= INTENT_MS
+    const resting = mouse ? restingAt(pointer.x, pointer.y) : -1
+    const moved = now - pointer.movedAt <= INTENT_MS
+    if (moved) aimed = resting
+    else if (resting !== aimed) aimed = -1
+    hoverIn.intent = moved || (aimed >= 0 && resting === aimed)
     hoverIn.x = pointer.x
     hoverIn.y = pointer.y
     // a resting mouse opens the card whose place it rests on, also where the open card has grown over
     // it; but in the units array the open card as drawn comes first (its play button may lie over a
     // neighbour's place), so the mouse on it makes it the one hovered
-    hoverIn.under = hoverIn.active ? restingAt(pointer.x, pointer.y) : -1
-    if (hoverIn.active && section === arrayEl && section !== browseEl) {
+    const inArray = section === arrayEl && section !== browseEl
+    hoverIn.under = hoverIn.active ? resting : -1
+    if (hoverIn.active && inArray) {
       const drawn = openCardAt(pointer.x, pointer.y)
       if (drawn >= 0) hoverIn.under = drawn
     }
     hoverIn.overOpen = mouse && keepsOpen(before, hoverIn.under, before >= 0 && insideOpen(before, pointer.x, pointer.y))
     hoverIn.holding = hold.pointer || hold.focus
+    // hover intent in the units array: the open card stays while the mouse travels (heading for it,
+    // as from its row to its play button, or moving fast across the array), and another card opens
+    // only once the mouse has rested on it, or moved slowly within it, for HOVER_INTENT.switchMs
+    hoverIn.dwellMs = inArray ? HOVER_INTENT.switchMs : HOVER.dwellMs
+    hoverIn.travelling = inArray && hoverIn.active && travels(trail, now, openCardBox(intentBox) ? intentBox : null, true)
     const waiting = stepHover(hover, hoverIn)
     if (hover.open !== before) {
       if (hover.open >= 0) present(hover.open, 'hover')
@@ -1429,10 +1499,12 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     browseNow = Math.min(1, Math.max(0, target[BROWSE_K]))
     zone = browseNow > 0.01 && browseEl?.isConnected ? browseZone(rectOf(browseEl, browseBox), vp, margins, zoneBox) : null
     if (presented >= 0 && presentedMode === 'touch' && (browseNow < BROWSE_MIN || !zone)) release(false)
-    // the units array: a mouse opens a card there while the units section holds the ring by itself
-    // (by the scroll position) and its cards are in place, on a wide screen; the open card stays
-    // right of the text column and below the header
-    arrayNow = !coarse && !frameA.narrow && !!arrayEl?.isConnected && target[LAYOUT_K] >= 1 - 1e-6 && settled >= SETTLED_MIN && shape.layout >= 0.98
+    // the units array: a mouse opens a card there once the array has formed (by the scroll position
+    // and as sprung, ARRAY_HOVER; a card once it is near its place, mayOpen), on a wide screen,
+    // also while the last of the blend has still to scroll by; the open card stays right of the text
+    // column and below the header
+    arrayFormed = !frameA.narrow && !!arrayEl?.isConnected && target[LAYOUT_K] >= ARRAY_HOVER.layout && shape.layout >= ARRAY_HOVER.layout
+    arrayNow = !coarse && arrayFormed
     arrayKeepZone(vp, margins, KEEP_IN_PAD, arrayZone)
     keepArray.vp = vp
 
@@ -1561,7 +1633,10 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     pointer.type = e.pointerType
     pointer.inside = true
     if (e.pointerType !== 'mouse') return
-    if (!still) pointer.movedAt = performance.now()
+    if (!still) {
+      pointer.movedAt = performance.now()
+      pushPointer(trail, e.clientX, e.clientY, pointer.movedAt)
+    }
     if (!visible || !atlasReady) {
       // no ring to pick from (a lesson, practice or test page): updatePointer works it out once it shows
       pointer.stale = true
@@ -1733,7 +1808,12 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
       lit,
       fullQuads,
       fullOk,
-      state: () => ({ presented, external, externalOpen, rowCard: settled >= SETTLED_MIN && externalOpen ? external : -1, settled, capCard, capShown, videoCard, videoReady, videoMix, zone, reduced, held: hover.held, bright: uniforms.uBright.value, tap: tap?.card ?? null, inArray: presentedInArray, arrayNow, holdShift, over: [...overCard], overShow: [...overShow], overPx: [...overPx] }),
+      offSlot: poser.offSlot,
+      openBox: () => {
+        const r: Rect = { left: 0, top: 0, width: 0, height: 0 }
+        return openCardBox(r) ? r : null
+      },
+      state: () => ({ presented, external, externalOpen, rowCard: settled >= SETTLED_MIN && externalOpen ? external : -1, settled, capCard, capShown, videoCard, videoReady, videoMix, zone, reduced, held: hover.held, bright: uniforms.uBright.value, tap: tap?.card ?? null, inArray: presentedInArray, arrayNow, arrayFormed, aimed, holdShift, over: [...overCard], overShow: [...overShow], overPx: [...overPx] }),
     }
   }
 
@@ -1792,6 +1872,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
       hold[kind] = on
       wake()
     },
+    openCardBox,
     dispose() {
       if (disposed) return
       disposed = true

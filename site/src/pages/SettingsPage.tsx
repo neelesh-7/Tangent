@@ -1,5 +1,6 @@
 // /settings: on-device settings; every control works without an account (docs/REDESIGN.md section 6:
-// a page title, then each group as a row with its name in the left column).
+// a page title in the large size, then each group as a SideSection row, its name in the medium size:
+// in the left column from 85rem, above the group below that).
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FEATURES, STATIC_SITE } from '../config'

@@ -5,8 +5,10 @@
  *   question snapshots wins over a slimmed one), sorted by time.
  * - sessions: union by id; a finished copy beats an unfinished one; attempt
  *   ids are unioned.
- * - videos: max of maxWatchedSec / watchedSec, resume position from the most
- *   recently updated copy, completed if either is.
+ * - videos: max of maxWatchedSec / watchedSec (an older copy of a replaced
+ *   video put on the latest one's timeline first), resume position from the
+ *   most recently updated copy, completed if either is or the merged numbers
+ *   meet the rule (videoRule.ts); loading the result changes nothing.
  * - baseline (history folded away by the attempt cap): the later fold wins,
  *   since it has seen more; sessions it never saw that ended before its
  *   cut-off (e.g. old work done signed out on this device) are applied on top
@@ -16,9 +18,10 @@
  * Deterministic, commutative (apart from deviceId, which always stays the
  * local one) and idempotent.
  */
-import { isLevelUp, recomputeSkills, replayProgress } from './mastery'
+import { recomputeSkills, replayProgress } from './mastery'
 import { compactUps, trimHistory } from './state'
 import type { Attempt, ProgressBaseline, ProgressState, SessionRecord, VideoProgress } from './types'
+import { MAX_PLAYBACK_RATE, isVideoWatched } from './videoRule'
 
 const cmpStr = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
@@ -66,19 +69,25 @@ const SAME_VIDEO_SEC = 1.5
 function mergeVideo(a: VideoProgress, b: VideoProgress): VideoProgress {
   const latest = a.updatedAt !== b.updatedAt ? (a.updatedAt > b.updatedAt ? a : b) : a.lastPositionSec >= b.lastPositionSec ? a : b
   const older = latest === a ? b : a
-  // A replaced lesson video has another length: put the older copy's furthest point on the latest
-  // video's timeline before comparing (the share watched carries over, not the seconds).
+  const watchedSec = Math.max(a.watchedSec, b.watchedSec)
+  const durationSec = latest.durationSec > 0 ? latest.durationSec : Math.max(a.durationSec, b.durationSec)
+  // A replaced lesson video has another length: put the older copy's share played on the latest
+  // video's timeline before comparing (the share carries over, not the seconds). A longer video raises
+  // it only as far as the time played covers at the fastest speed, as the store does (videoRule.ts).
   const scale =
     older.durationSec > 0 && latest.durationSec > 0 && Math.abs(older.durationSec - latest.durationSec) > SAME_VIDEO_SEC
       ? latest.durationSec / older.durationSec
       : 1
+  const olderPlayed = Math.min(older.maxWatchedSec * scale, Math.max(older.maxWatchedSec, watchedSec * MAX_PLAYBACK_RATE))
+  const maxWatchedSec = Math.min(durationSec > 0 ? durationSec : Infinity, Math.max(latest.maxWatchedSec, olderPlayed))
   return {
     lessonId: a.lessonId,
-    maxWatchedSec: Math.max(latest.maxWatchedSec, Math.min(latest.durationSec > 0 ? latest.durationSec : Infinity, older.maxWatchedSec * scale)),
-    watchedSec: Math.max(a.watchedSec, b.watchedSec),
+    maxWatchedSec,
+    watchedSec,
     lastPositionSec: latest.lastPositionSec,
-    durationSec: latest.durationSec > 0 ? latest.durationSec : Math.max(a.durationSec, b.durationSec),
-    completed: a.completed || b.completed,
+    durationSec,
+    // kept once set, also when the latest copy is of a longer replacement video
+    completed: a.completed || b.completed || isVideoWatched({ maxWatchedSec, watchedSec, durationSec }),
     updatedAt: Math.max(a.updatedAt, b.updatedAt),
   }
 }
@@ -109,7 +118,8 @@ function mergeBaselines(local: ProgressState, remote: ProgressState, attempts: r
     // start from the baseline and apply these sessions in their own time order, ignoring its cut-off
     const r = replayProgress({ attempts: attempts.filter((x) => ids.has(x.sessionId)), sessions: missing, baseline: { at: Number.NEGATIVE_INFINITY, skills: base.skills, ups: [] } })
     skills = r.skills
-    for (const x of missing) if ((r.changes.get(x.id) ?? []).some((c) => isLevelUp(c.before, c.after))) ups.push(x.finishedAt as number)
+    // their ends count for the weekly streak (selectors.ts streakMoments), as foldHistory keeps them
+    for (const x of missing) if (x.attemptIds.length > 0) ups.push(x.finishedAt as number)
   }
   return { at: base.at, skills, ups: compactUps(ups) }
 }

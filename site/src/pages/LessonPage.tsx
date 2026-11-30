@@ -85,10 +85,12 @@ function LessonEyebrow({ unit, lesson }: { unit: Unit; lesson: Lesson }) {
 
 /**
  * A ready lesson (docs/REDESIGN.md section 6), on the site's grid with no 3D ring: the breadcrumb, the
- * page header ("Lesson N.M" in the left column, the title, what you'll learn and the learner's
- * own progress: the video watched and the best practice score), the video across the content width (its dark chrome is the player's own), Up next (it
- * pins to the bottom on phones) and the review card, the Notes and Transcript tabs in the text
- * column, then the previous and next lessons as rows, and Report a mistake.
+ * page header ("Lesson N.M" in the left column and the title), What you'll learn and the learner's
+ * own progress (the video watched and the best practice score) as sections in the text column, the
+ * video across the content width (its dark chrome is the player's own), Up next (it pins to the
+ * bottom on phones) and the review card, the Notes and Transcript tabs in the text column, then the
+ * previous and next lessons as rows, and Report a mistake. Every section title on the page is in
+ * the medium size (owner, Nov 28).
  */
 function ReadyLesson({ loc }: { loc: LessonLocation }) {
   const { course, unit, lesson } = loc
@@ -165,14 +167,17 @@ function ReadyLesson({ loc }: { loc: LessonLocation }) {
       <LessonBreadcrumb course={course} unit={unit} />
 
       {/* the breadcrumb already sits above it: less room over the title than a page that starts with one */}
-      <PageHeader eyebrow={<LessonEyebrow unit={unit} lesson={lesson} />} title={lesson.title} className="-mt-[calc(var(--row-pad)*0.9)]">
-        {hasGoals || facts.length > 0 ? (
-          <div className="grid gap-x-col-gap gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(13rem,auto)]">
-            {hasGoals ? <LessonGoals goals={lesson.goals ?? []} /> : null}
-            <LessonProgress facts={facts} />
-          </div>
-        ) : null}
-      </PageHeader>
+      <PageHeader eyebrow={<LessonEyebrow unit={unit} lesson={lesson} />} title={lesson.title} className="-mt-[calc(var(--row-pad)*0.9)]" />
+
+      {/* What you'll learn and Your progress: section titles in the medium size under the large title,
+          in the text column. Side by side from 1280 px, where Your progress gets a column as wide as
+          its title on one line and the goals still have a full reading line; stacked below that */}
+      {hasGoals || facts.length > 0 ? (
+        <div className={`grid gap-y-10 pb-[max(2.5rem,calc(var(--row-pad)*1.25))] pt-[calc(var(--row-pad)*0.5)] xl:grid-cols-[minmax(0,1fr)_auto] xl:gap-x-[calc(var(--col-gap)*2)] ${TEXT_COLUMN}`}>
+          {hasGoals ? <LessonGoals goals={lesson.goals ?? []} /> : null}
+          <LessonProgress facts={facts} />
+        </div>
+      ) : null}
 
       {/* the video across the content width; from 768 px never taller than the screen under the header,
           so a phone on its side or a short laptop still shows the whole picture and its controls */}

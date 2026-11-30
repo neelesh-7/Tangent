@@ -3,11 +3,24 @@
  * fill-in words show in both themes (the mark at 3:1, their text at 4.5:1), no focus outline in the
  * lesson, the video player, Report a mistake or the print pages is switched off without a visible
  * replacement, and the player's chrome takes its fixed player-* colours for focus and callouts.
+ * Every section title on the page is in the medium size, and Up next fits a 320 px phone.
  */
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 // vitest returns the stylesheet's real text only because vite.config.ts lists it under test.css.include
 import css from '../../index.css?raw'
+import type { NextStep } from '../../lib/nextStep'
+import lessonPageSource from '../../pages/LessonPage.tsx?raw'
+import { ReviewCard } from '../course/LessonCards'
 import overlay from '../video/CalloutOverlay.tsx?raw'
+import { KeyIdeas } from './KeyIdeas'
+import { LessonGoals } from './LessonGoals'
+import lessonNotesSource from './LessonNotes.tsx?raw'
+import { LessonProgress } from './LessonProgress'
+import { UpNextBar } from './UpNextBar'
+import upNextSource from './UpNextBar.tsx?raw'
 
 /**
  * A file as it is on disk, for a stylesheet vitest would hand over empty (vite.config.ts lists only
@@ -277,5 +290,57 @@ describe('the print pages on paper (print/print.css)', () => {
     expect(Object.keys(sheet).length, 'worksheet.css’s print colours').toBeGreaterThan(5)
     const differ = Object.entries(sheet).filter(([name, value]) => frame[name] !== value).map(([name, value]) => `${name}: frame ${frame[name]}, sheet ${value}`)
     expect(differ).toEqual([])
+  })
+})
+
+describe('section titles on the lesson page (owner, Nov 28: every section title in the medium size)', () => {
+  const render = (el: ReturnType<typeof createElement>) => renderToStaticMarkup(createElement(MemoryRouter, null, el))
+  /** Each h2 in `html`: its text and its class list. */
+  const h2s = (html: string) => [...html.matchAll(/<h2\b[^>]*class="([^"]*)"[^>]*>(.*?)<\/h2>/g)].map((m) => ({ title: m[2].replace(/<[^>]+>/g, ''), cls: m[1].split(/\s+/) }))
+
+  it('sets What you’ll learn, Your progress and the review card’s title in text-medium, like Lesson notes and Key ideas', () => {
+    const titles = [
+      ...h2s(render(createElement(LessonGoals, { goals: ['I can find f′(x).'] }))),
+      ...h2s(render(createElement(LessonProgress, { facts: ['Video 40% watched', 'Practice best 75%'] }))),
+      ...h2s(render(createElement(ReviewCard, { lessonId: 'mcv4u.u1.first-principles', count: 2 }))),
+      ...h2s(render(createElement(KeyIdeas, { notes: 'The derivative is a limit.' }))),
+    ]
+    expect(titles.map((t) => t.title)).toEqual(['What you’ll learn', 'Your progress', 'Review your mistakes from this lesson', 'Key ideas'])
+    for (const { title, cls } of titles) {
+      expect(cls, title).toContain('text-medium')
+      // no eyebrow or small card title left over
+      expect(cls.filter((c) => /^(sm:|md:|lg:)?(text-(xs|sm|base|lg|xl|large|huge)|uppercase|tracking-.*)$/.test(c)), title).toEqual([])
+    }
+    // "Lesson notes" in the Notes tab
+    expect(lessonNotesSource).toContain('>Lesson notes</h2>')
+    expect(/<h2 className="([^"]*)">Lesson notes<\/h2>/.exec(lessonNotesSource)?.[1].split(' ')).toContain('text-medium')
+  })
+
+  it('puts What you’ll learn and Your progress in the text column, side by side only from 1280 px', () => {
+    expect(lessonPageSource).toMatch(/className=\{`grid gap-y-10 [^`]*xl:grid-cols-\[minmax\(0,1fr\)_auto\][^`]*\$\{TEXT_COLUMN\}`\}>\s*\{hasGoals \? <LessonGoals/)
+    // no longer squeezed into the header's children beside the goals
+    expect(lessonPageSource).not.toMatch(/minmax\(13rem,auto\)/)
+  })
+})
+
+describe('Up next under the lesson video on a narrow phone (owner item E5)', () => {
+  const step: NextStep = { kind: 'practice', label: 'Practice · The Chain Rule', short: 'Practice', meta: 'Best 75% · aim for 70% on a new set', href: '/practice/x', action: 'Try again' }
+  const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(UpNextBar, { step })))
+  const classesOf = (pattern: RegExp) => (pattern.exec(html)?.[1] ?? '').split(/\s+/)
+
+  it('never cuts the step’s name off, and keeps every fact whole', () => {
+    expect(html).not.toContain('truncate')
+    expect(html).toContain('>Practice</p>')
+    expect([...html.matchAll(/<span class="whitespace-nowrap">([^<]*)<\/span>/g)].map((m) => m[1])).toEqual(['Best 75%', 'aim for 70% on a new set'])
+  })
+
+  it('moves the button under the text where both do not fit, instead of squeezing the text', () => {
+    // the text and the button share a wrapping row; the text keeps 8rem and at least its widest fact
+    expect(classesOf(/<div class="([^"]*flex-wrap[^"]*)"/)).toEqual(expect.arrayContaining(['flex', 'flex-wrap', 'min-w-0', 'flex-1']))
+    expect(classesOf(/<div class="([^"]*basis-32[^"]*)"/)).toEqual(expect.arrayContaining(['min-w-min', 'grow', 'basis-32']))
+    const link = /<a [^>]*href="\/practice\/x"[^>]*>/.exec(html)?.[0] ?? ''
+    expect(/class="([^"]*)"/.exec(link)?.[1].split(/\s+/)).toContain('shrink-0')
+    // the pinned bar drops its icon (decoration only) under 23rem, so it stays one row at 320 px
+    expect(upNextSource).toContain("pinned ? 'size-10 max-[23rem]:hidden' : 'size-10 sm:size-11'")
   })
 })

@@ -6,7 +6,7 @@
 import type { RefObject } from 'react'
 import type { StageEngine } from './engine'
 import { blendConfigs, configKey, sectionHolds, type StageBlend, type StageTrigger } from './stageMath'
-import type { StageConfig } from './types'
+import type { Rect, StageConfig } from './types'
 
 /** What pages talk to (through the hooks). */
 export interface StageRegistry {
@@ -27,6 +27,11 @@ export interface StageRegistry {
   pointed(): string | null
   /** hear every change of it; returns the cleanup */
   watchPointed(listener: () => void): () => void
+  /**
+   * the units array's open card on screen (px, viewport: as drawn and where it is growing to),
+   * written to `out`; false when there is none (hover intent: a mouse heading for it keeps its row)
+   */
+  openCardBox(out: Rect): boolean
 }
 
 /** How a section's setting blends in (useStageSection). */
@@ -104,6 +109,7 @@ export class StageStore {
       this.pointListeners.add(listener)
       return () => this.pointListeners.delete(listener)
     },
+    openCardBox: (out) => this.engine?.openCardBox(out) ?? false,
   }
 
   /** The engine: the mouse is over this lesson's card in the units array now (null: none). */

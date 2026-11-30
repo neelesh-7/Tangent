@@ -1,0 +1,220 @@
+/**
+ * The player's layers keep clear of each other at every player width, with a mouse and on a touch
+ * screen (owner): the end screen's cards, a correction or key-step card and the poster's Resume pills
+ * stay off the seek bar's 44 px target and the button row, and the button row's controls never run
+ * into each other (the "1×" speed button once covered the time between 640 and 820 px).
+ * Read from the sources (the tests run without a DOM); the widths below were measured in Chrome.
+ */
+import { describe, expect, it } from 'vitest'
+import endCardSrc from './EndCard.tsx?raw'
+import playerSrc from './Html5Player.tsx?raw'
+import overlaySrc from './CalloutOverlay.tsx?raw'
+import seekSrc from './SeekBar.tsx?raw'
+import volumeSrc from './VolumeControl.tsx?raw'
+
+const REM = 16
+/** Tailwind's spacing step */
+const STEP = 4
+/** Tailwind's container sizes, in rem */
+const CONTAINER: Record<string, number> = { '3xs': 16, '2xs': 18, xs: 20, sm: 24, md: 28, lg: 32, xl: 36, '2xl': 42, '3xl': 48, '4xl': 56, '5xl': 64 }
+
+const words = (s: string) => s.split(/\s+/).filter(Boolean)
+/** the class list of the first JSX element whose attributes match `marker` */
+const classesAt = (src: string, marker: RegExp): string[] => {
+  const at = src.search(marker)
+  expect(at, String(marker)).toBeGreaterThanOrEqual(0)
+  const m = /className="([^"]*)"/.exec(src.slice(at))
+  expect(m, `className after ${marker}`).not.toBeNull()
+  return words(m![1])
+}
+/** px of a spacing class like `pb-1`, `-mt-5`, `h-11`, `bottom-[5.75rem]` */
+const px = (cls: string | undefined): number => {
+  expect(cls).toBeDefined()
+  // without its variants (sm:, after:), a leading minus is the sign
+  const bare = cls!.slice(cls!.lastIndexOf(':') + 1)
+  const arb = /\[([\d.]+)rem\]$/.exec(bare)
+  const n = arb ? Number(arb[1]) * REM : Number(/([\d.]+)$/.exec(bare)?.[1]) * STEP
+  return bare.startsWith('-') ? -n : n
+}
+const find = (classes: string[], re: RegExp) => classes.find((c) => re.test(c))
+/** the smallest player width (px) at which a `@size:` / `@min-[Nrem]:` container variant applies */
+const containerMin = (variant: string): number => {
+  const arb = /^@min-\[([\d.]+)rem\]$/.exec(variant)
+  if (arb) return Number(arb[1]) * REM
+  const size = /^@([\w]+)$/.exec(variant)?.[1]
+  expect(size && CONTAINER[size], variant).toBeTruthy()
+  return CONTAINER[size!] * REM
+}
+
+// ---- where the seek bar's target begins ----------------------------------------------------------
+
+const bar = words(/'(absolute inset-x-0 bottom-0 z-10 [^']*)'/.exec(playerSrc)?.[1] ?? '')
+const seek = classesAt(seekSrc, /data-seekbar=""/)
+const ROW = 44 // ctrlBtn: size-11
+const seekHeight = px(find(seek, /^h-/))
+const seekPull = px(find(seek, /^-mt-/))
+/**
+ * px from the player's bottom to the top of the seek target, below sm and from sm: the control bar's
+ * bottom padding, the button row, then the seek bar (its 24 px band in the flow, its target reaching
+ * the rest of its 44 px above that band)
+ */
+const SEEK_TOP = {
+  base: px(find(bar, /^pb-/)) + ROW + seekHeight,
+  sm: px(find(bar, /^sm:pb-/)) + ROW + seekHeight,
+}
+
+describe('the seek target', () => {
+  it('is 44 px tall and starts 92 px above the bottom below sm, 96 from sm', () => {
+    expect(playerSrc).toMatch(/const ctrlBtn =\s*'grid size-11 /)
+    expect(seekHeight).toBe(44)
+    expect(seekPull).toBe(-20)
+    expect(SEEK_TOP).toEqual({ base: 92, sm: 96 })
+  })
+})
+
+describe('the end screen', () => {
+  const end = playerSrc.slice(playerSrc.indexOf('{ended ? ('), playerSrc.indexOf('{/* error */}'))
+  const scrim = classesAt(end, /<div className="absolute inset-0/)
+  const box = words(/<div className="(absolute inset-x-0 top-0 [^"]*)"/.exec(end)?.[1] ?? '')
+
+  it('covers the whole picture with its scrim', () => {
+    expect(scrim).toEqual(expect.arrayContaining(['absolute', 'inset-0', 'bg-black/75']))
+  })
+
+  it('keeps its cards in a box that ends where the seek target begins, scrolling inside it if it must', () => {
+    expect(box).toEqual(expect.arrayContaining(['absolute', 'inset-x-0', 'top-0', 'overflow-y-auto']))
+    expect(px(find(box, /^bottom-/))).toBeGreaterThanOrEqual(SEEK_TOP.base)
+    expect(px(find(box, /^sm:bottom-/))).toBeGreaterThanOrEqual(SEEK_TOP.sm)
+    // no bottom padding outside the box's own few px: the cards' 4 px focus rings stay inside it
+    expect(px(find(box, /^pb-/))).toBeGreaterThanOrEqual(4)
+    expect(px(find(box, /^pt-/))).toBeGreaterThanOrEqual(4)
+  })
+
+  it('fits the end card in that box without scrolling at the phone widths (a 16:9 player)', () => {
+    const pad = px(find(box, /^pb-/)) + px(find(box, /^pt-/))
+    const room = (w: number) => w * (9 / 16) - SEEK_TOP.base - pad
+    // the card's heights (measured): heading 20, gap 8, a tile with its detail on one line 44, on two 57.5
+    const title = classesAt(endCardSrc, /<p className="font-display/)
+    const row = classesAt(endCardSrc, /<div className="mt-/)
+    const gap = px(find(row, /^mt-/))
+    expect(gap).toBe(8)
+    expect(title).toContain('@max-xs:sr-only')
+    expect(endCardSrc).toContain('@max-[21rem]:truncate @min-[21rem]:@max-md:line-clamp-2')
+    // below 320: tiles alone (the heading is for screen readers), at the 288 px player of a 320 px phone
+    expect(room(288)).toBeGreaterThanOrEqual(gap + 44)
+    // 320 to 335: heading and one-line tiles
+    expect(room(320)).toBeGreaterThanOrEqual(20 + gap + 44)
+    // from 336: heading and two-line tiles
+    expect(room(21 * REM)).toBeGreaterThanOrEqual(20 + gap + 57.5)
+  })
+})
+
+describe('a correction or key-step card', () => {
+  const stack = /'absolute top-0 flex flex-col justify-end [^']*'/.exec(overlaySrc)?.[0] ?? ''
+  const shown = words(/controlsShown \? '([^']*)'/.exec(overlaySrc)?.[1] ?? '')
+
+  it('sits clear of the seek target while the controls are up', () => {
+    expect(stack, 'the lower-third stack').not.toBe('')
+    expect(px(find(shown, /^bottom-/))).toBeGreaterThan(SEEK_TOP.base)
+    expect(px(find(shown, /^sm:bottom-/))).toBeGreaterThan(SEEK_TOP.sm)
+  })
+
+  it('never runs off the top of a small player: the stack ends there and the text scrolls', () => {
+    expect(overlaySrc).toMatch(/'pointer-events-auto flex min-h-0 w-fit /)
+    expect(overlaySrc).toMatch(/tabIndex=\{scrolls \? 0 : undefined\}/)
+    expect(overlaySrc).toContain("scrolls ? 'overflow-x-hidden overflow-y-auto overscroll-contain' : 'overflow-hidden'")
+    expect(overlaySrc).toContain('el.scrollHeight > el.clientHeight + 6')
+  })
+
+  it('gives its dismiss button a 44 px target that reaches only 2 px above it', () => {
+    const btn = /'pointer-events-auto relative grid size-8 [^']*'/.exec(overlaySrc)?.[0] ?? ''
+    const c = words(btn.slice(1, -1))
+    expect(32 - px(find(c, /^after:-inset-x-/)) * 2).toBe(44)
+    expect(32 - px(find(c, /^after:-top-/)) - px(find(c, /^after:-bottom-/))).toBe(44)
+    expect(-px(find(c, /^after:-top-/))).toBe(2)
+  })
+})
+
+describe('the poster’s Resume and Start over pills', () => {
+  const pill = words(/const posterPill =\s*"([^"]*)"/.exec(playerSrc)?.[1] ?? '')
+
+  it('are 44 px targets with a mouse (drawn 36) and on a touch screen (drawn 44), no wider than drawn', () => {
+    expect(pill).toEqual(expect.arrayContaining(['relative', 'h-9', 'pointer-coarse:h-11', 'before:absolute', 'before:inset-x-0']))
+    // the ::before reaches min(0, 50% - 22 px) above and below: 4 px on a 36 px pill, none on a 44 px one
+    expect(pill).toContain('before:inset-y-[min(0px,calc(50%_-_1.375rem))]')
+    expect(1.375 * REM * 2).toBe(44)
+    expect(playerSrc.match(/className=\{cx\(posterPill,/g)).toHaveLength(2)
+  })
+
+  it('sit in a pill with 4 px of padding, so the 4 px reach stays inside it and the two never share a point', () => {
+    expect(playerSrc).toMatch(/<div className="pointer-events-auto flex animate-pop-in items-center gap-1 rounded-full bg-black\/80 p-1 /)
+  })
+
+  it('sit high enough below sm, at any pointer, that the length pill clears the track', () => {
+    const column = classesAt(playerSrc, /\{showPoster \? \(/)
+    expect(column).toEqual(expect.arrayContaining(['pb-16', 'gap-1.5', 'sm:pb-14']))
+    expect(column.filter((c) => c.includes('pointer-coarse:'))).toEqual([])
+  })
+})
+
+describe('the button row', () => {
+  // Widths measured in Chrome (worst cases): every button 44; the volume slider 80 and 6 after it;
+  // 6 before the time; the time "14:20 / 14:23" 109.2 px at 14 px (from sm), 99.8 at 12.8 px (below
+  // sm), "14:20" alone 42; the "1.25×" speed button 54.4; 2 px between items.
+  const BTN = 44
+  const GAP = 2
+  const at = (marker: RegExp) => classesAt(playerSrc, marker)
+  const tierOf = (classes: string[], display: RegExp): number => {
+    const c = find(classes, display)
+    expect(c, String(display)).toBeDefined()
+    const variant = c!.split(':').filter((v) => v.startsWith('@')).at(-1)!
+    return containerMin(variant)
+  }
+  const skips = tierOf(at(/data-player-skips=""/), /:flex$/)
+  const pip = tierOf(at(/data-player-pip=""/), /:contents$/)
+  const keys = tierOf(at(/data-player-shortcuts=""/), /:contents$/)
+  const mute = tierOf(classesAt(volumeSrc, /<div className="mr-1.5/), /:flex$/)
+  const slider = tierOf(classesAt(volumeSrc, /<div className="relative hidden h-11/), /:flex$/)
+  const time = at(/data-player-time=""/)
+  const total = words(/<span className="([^"]*)"> \/ \{formatClock\(duration\)\}/.exec(playerSrc)?.[1] ?? '')
+
+  it('shows the optional controls by the player’s width, mouse-only ones for a mouse alone', () => {
+    expect({ mute, skips, slider, pip, keys }).toEqual({ mute: 448, skips: 528, slider: 608, pip: 672, keys: 768 })
+    expect(find(classesAt(volumeSrc, /<div className="relative hidden h-11/), /:flex$/)).toMatch(/^pointer-fine:/)
+    expect(find(at(/data-player-shortcuts=""/), /:contents$/)).toMatch(/^pointer-fine:/)
+    expect(time).toEqual(expect.arrayContaining(['shrink-0', 'whitespace-nowrap']))
+    expect(total).toContain('@max-xs:hidden')
+    expect(playerSrc).toContain('<div className="ml-auto flex shrink-0 items-center gap-0.5">')
+    // one speed control: the "1×" button from sm, the settings menu's speed below it (SettingsMenu.test.ts)
+    expect(playerSrc).toMatch(/<SelectMenu\s+className="max-sm:hidden"/)
+  })
+
+  /** the row's width at player width `w` (worst case) and the room it has */
+  const rowAt = (w: number, desktop: boolean, mouse: boolean) => {
+    const items: number[] = [BTN] // play
+    if (w >= skips) items.push(BTN * 2 + GAP)
+    if (w >= mute) items.push(BTN + 6 + (mouse && w >= slider ? 80 : 0))
+    const clock = w < CONTAINER.xs * REM ? 42 : desktop ? 109.2 : 99.8
+    items.push(6 + clock)
+    // speed, captions, settings (two qualities: always there), picture-in-picture, shortcuts, fullscreen
+    const right = [desktop ? 54.4 : 0, BTN, BTN, w >= pip ? BTN : 0, mouse && w >= keys ? BTN : 0, BTN].filter(Boolean)
+    items.push(right.reduce((a, b) => a + b, 0) + GAP * (right.length - 1))
+    const need = items.reduce((a, b) => a + b, 0) + GAP * (items.length - 1)
+    return { need, room: w - (desktop ? 24 : 16) }
+  }
+
+  it('fits at every player width, below sm (a 288 px player and up) and from sm (448 px and up)', () => {
+    const tight: string[] = []
+    for (const mouse of [true, false]) {
+      for (let w = 288; w < 640; w++) {
+        const { need, room } = rowAt(w, false, mouse)
+        if (need > room) tight.push(`phone ${mouse ? 'mouse' : 'touch'} ${w}: ${need.toFixed(1)} > ${room}`)
+      }
+      for (let w = 448; w <= 1920; w++) {
+        const { need, room } = rowAt(w, true, mouse)
+        if (need > room) tight.push(`desktop ${mouse ? 'mouse' : 'touch'} ${w}: ${need.toFixed(1)} > ${room}`)
+      }
+    }
+    expect(tight).toEqual([])
+  })
+})

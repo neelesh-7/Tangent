@@ -1,6 +1,7 @@
 /**
  * "Review due: N questions" (the My progress row and the home page chip) counts the questions the
- * due review will really hold: the engine's own set for /review?focus=due, built the same way.
+ * due review will really hold, and the row names the lessons it will draw on: the engine's own set
+ * for /review?focus=due, built the same way, with its lessons in course order as the page lists them.
  */
 import { describe, expect, it } from 'vitest'
 import { courses } from '../../content'
@@ -9,17 +10,22 @@ import { emptySkill } from '../../lib/progress/mastery'
 import { dueSkills } from '../../lib/progress/selectors'
 import { createEmptyProgress } from '../../lib/progress/state'
 import type { ProgressState } from '../../lib/progress/types'
-import { dueQuestionCount, QUESTIONS_PER_DUE, REVIEW_SET_MAX } from './reviewCount'
+import { dueQuestionCount, dueReviewLessons, inCourseOrder, QUESTIONS_PER_DUE, REVIEW_SET_MAX, reviewSetLessons } from './reviewCount'
 
 const NOW = new Date(2026, 10, 28, 12).getTime()
 const skillIds = [...new Set(courses.flatMap((c) => c.units.flatMap((u) => u.lessons.flatMap((l) => l.skills))))]
 
-/** A learner with these items due for spaced review an hour ago. */
-function withDue(ids: readonly string[]): ProgressState {
+/** A learner with these items due for spaced review an hour ago (or, with `staggered`, the first one longest overdue). */
+function withDue(ids: readonly string[], staggered = false): ProgressState {
   const s = createEmptyProgress('device', NOW)
-  for (const id of ids) s.skills[id] = { ...emptySkill(id), level: 'proficient', total: 2, correct: 2, reviewStage: 1, nextReviewAt: NOW - 3_600_000 }
+  ids.forEach((id, i) => {
+    const nextReviewAt = NOW - 3_600_000 - (staggered ? (ids.length - i) * 60_000 : 0)
+    s.skills[id] = { ...emptySkill(id), level: 'proficient', total: 2, correct: 2, reviewStage: 1, nextReviewAt }
+  })
   return s
 }
+const lessonIds = courses.flatMap((c) => c.units.flatMap((u) => u.lessons.map((l) => l.id)))
+const lessonOfSkill = new Map(courses.flatMap((c) => c.units.flatMap((u) => u.lessons.flatMap((l) => l.skills.map((id) => [id, l.id] as const)))))
 
 describe('the due review count', () => {
   it('uses the engine’s numbers', () => {
@@ -42,5 +48,30 @@ describe('the due review count', () => {
   it('is 0 when nothing is due', () => {
     expect(dueQuestionCount([])).toBe(0)
     expect(dueQuestionCount([{ skillId: 'retired.skill' }])).toBe(0)
+  })
+})
+
+describe('the lessons a due review draws on', () => {
+  it('puts lessons in course order, each once, and leaves out unknown ones', () => {
+    const [a, b, c] = lessonIds
+    expect(inCourseOrder([c, a, 'retired.lesson', b, a, null])).toEqual([a, b, c])
+  })
+
+  it('names the same lessons in the same order on My progress as /review?focus=due lists, even when a later lesson is most overdue', () => {
+    // one item from each of the first lessons, the last lesson's longest overdue
+    const perLesson = lessonIds.map((id) => [...lessonOfSkill].find(([, l]) => l === id)?.[0]).filter((x): x is string => x !== undefined)
+    expect(perLesson.length).toBeGreaterThan(4)
+    const cases = [perLesson.slice(0, 5).reverse(), perLesson.slice(0, 12).reverse(), [...perLesson.slice(0, 3).reverse(), 'retired.skill'], skillIds.slice(0, 14).reverse()]
+    for (const ids of cases) {
+      const s = withDue(ids, true)
+      const due = dueSkills(s, NOW)
+      // most overdue first: not course order
+      expect(due[0].skillId).toBe(ids[0])
+      const row = dueReviewLessons(due)
+      expect(row, ids.join(', ')).toEqual(reviewSetLessons(buildReviewSet(s, { focus: 'due', now: NOW })))
+      expect(row).toEqual([...row].sort((x, y) => lessonIds.indexOf(x) - lessonIds.indexOf(y)))
+    }
+    // twelve items from twelve lessons: the set holds ten questions, one for each of the ten most overdue
+    expect(dueReviewLessons(dueSkills(withDue(perLesson.slice(0, 12).reverse(), true), NOW))).toHaveLength(Math.min(10, perLesson.slice(0, 12).length))
   })
 })

@@ -9,7 +9,7 @@ import { paths, unitOf } from '../components/course/courseHelpers'
 import { Container } from '../components/layout/Container'
 import { AssessmentIntro, type IntroSectionRow } from '../components/assessment/AssessmentIntro'
 import { StateScreen } from '../components/assessment/introParts'
-import { coverageHeading, examConventions, timedRules, timeNote } from '../components/assessment/copy'
+import { coverageHeading, EXAM_NAME, examConventions, timedRules, timeNote } from '../components/assessment/copy'
 import { assessmentKeys } from '../components/assessment/storage'
 import { TimedAssessment, type IntroRenderProps } from '../components/assessment/TimedAssessment'
 import { CategoryName } from '../components/problem/Marks'
@@ -17,16 +17,16 @@ import { Button } from '../components/ui/Button'
 import { BookIcon, ClockIcon } from '../components/ui/Icon'
 
 /**
- * /exam/:courseId — the course exam: one ~90-minute sitting with no pause,
- * at least one question on every recorded lesson, one part
- * per unit. While the course is only partly recorded it says which lessons it
- * covers (and is shorter when there isn't enough to fill 90 minutes).
+ * /exam/:courseId — the course exam, "Calculus Final Exam" (EXAM_NAME): one ~90-minute sitting with
+ * no pause, at least one question on every recorded lesson, one part per unit. While the course is
+ * only partly recorded it says which lessons it covers (and is shorter when there isn't enough to
+ * fill 90 minutes).
  */
 export default function ExamPage() {
   const { courseId: courseParam = '' } = useParams()
   const courseId = courseIdFromKey(courseParam)
   const course = getCourse(courseId)
-  useDocumentTitle(course ? `${course.code || course.title} exam` : 'Course exam')
+  useDocumentTitle(course ? EXAM_NAME : 'Final exam')
 
   // focus mode, on the site's grid; the running exam brings its own page column (its status bar spans the screen)
   return (
@@ -36,7 +36,7 @@ export default function ExamPage() {
           <StateScreen
             level={1}
             icon={<BookIcon size={22} />}
-            title="We couldn’t find that course exam"
+            title="We couldn’t find that final exam"
             actions={
               <Button to={paths.units()} variant="primary">
                 All units
@@ -93,8 +93,8 @@ function CourseExam({ course }: { course: Course }) {
     return (
       <AssessmentIntro
         back={{ to: paths.course(course), label: course.title }}
-        eyebrow={`${course.code ? `${course.code} · ` : ''}Course exam`}
-        title={`${course.title} exam`}
+        eyebrow={`${course.code ? `${course.code} · ` : ''}Final exam`}
+        title={EXAM_NAME}
         lead="Every recorded lesson, in one timed sitting like the final exam. One part per unit, with Ontario sections and marks."
         notice={notice}
         questions={draft.length}
@@ -129,7 +129,8 @@ function CourseExam({ course }: { course: Course }) {
       minutes={blueprint.minutes}
       noun="exam"
       label={label.charAt(0).toUpperCase() + label.slice(1)}
-      title={course.title}
+      // the results' h1 reads "Exam results: Calculus Final Exam", the running exam's bar "Exam · Calculus Final Exam"
+      title={EXAM_NAME}
       partTitles={partTitles}
       course={course}
       back={{ to: paths.course(course), label: `Back to ${course.code || course.title}` }}

@@ -165,4 +165,21 @@ describe('site footer', () => {
   it('has no em dashes', () => {
     expect(pageText).not.toContain('—')
   })
+
+  it('puts every column’s first line on one text line, with 44 px rows whose wrapped labels only add lines below', () => {
+    // the first line's top: half of (44 px less a line) under the row's top, in a one-line row and a
+    // wrapped one alike (it was centred, so a wrapped "Save progress across devices" started 4 px higher)
+    const firstLine = 'py-[calc((2.75rem_-_1lh)_/_2)]'
+    const rows = [...html.matchAll(/<li class="flex items-baseline">[\s\S]*?<(a|button)\b[^>]*class="([^"]*)"/g)].map((m) => ({ tag: m[1], cls: m[2].split(' ') }))
+    expect(rows.length).toBeGreaterThanOrEqual(6)
+    for (const { tag, cls } of rows) {
+      expect(cls).toEqual(expect.arrayContaining(['inline-flex', 'min-h-11', 'items-start', firstLine]))
+      // (the report button brings its own link look first; the footer's classes follow it)
+      if (tag === 'a') expect(cls.filter((c) => c === 'items-center' || /^py-\d/.test(c))).toEqual([])
+    }
+    // Tangent's text (beside Learn and You from 1280 px) starts with the same space above its first
+    // line, measured in its own line height
+    const tangent = /<section [^>]*>[\s\S]*?<\/h2><div class="([^"]*)"/.exec(html)?.[1].split(' ') ?? []
+    expect(tangent).toEqual(expect.arrayContaining(['pt-[calc((2.75rem_-_1lh)_/_2)]', 'leading-snug']))
+  })
 })

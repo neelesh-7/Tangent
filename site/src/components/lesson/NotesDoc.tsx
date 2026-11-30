@@ -153,6 +153,12 @@ function Block({ block, section, lessonId, onSeek }: { block: NotesBlock; sectio
 
 const eyebrow = 'text-sm font-medium uppercase tracking-[0.1em]'
 
+/**
+ * The notes' buttons keep the small size's look but are 44 px tall for a mouse too, not only on a
+ * touch screen (the size's own h-9 gives way to the larger minimum height).
+ */
+const TARGET = 'min-h-11'
+
 function RuleBox({ title, md }: { title: string; md: string }) {
   return (
     // a flat panel with a form-field border (3:1 on the page), so a rule stands apart from the other boxes
@@ -303,21 +309,21 @@ function Example({ block, section, onSeek }: { block: ExampleBlock; section: Sec
       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line bg-surface-2/60 px-4 py-3 sm:px-5">
         {shown < total ? (
           <>
-            <Button ref={startRef} size="sm" onClick={() => reveal(shown + 1)}>
+            <Button ref={startRef} size="sm" className={TARGET} onClick={() => reveal(shown + 1)}>
               {shown === 0 ? 'Show first step' : 'Show next step'}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => reveal(total)}>
+            <Button size="sm" variant="ghost" className={TARGET} onClick={() => reveal(total)}>
               Show all
             </Button>
             {shown === 0 && !answerShown ? (
-              <Button size="sm" variant="ghost" onClick={justAnswer}>
+              <Button size="sm" variant="ghost" className={TARGET} onClick={justAnswer}>
                 Just the answer
               </Button>
             ) : null}
           </>
         ) : null}
         {shown > 0 || answerShown ? (
-          <Button size="sm" variant="ghost" onClick={hide}>
+          <Button size="sm" variant="ghost" className={TARGET} onClick={hide}>
             Hide the solution
           </Button>
         ) : null}
@@ -374,10 +380,14 @@ function Check({ block, lessonId }: { block: CheckBlock; lessonId: string }) {
           const isPicked = picked === c.id
           const result = checked === c.id ? (c.correct ? 'right' : 'wrong') : null
           return (
+            // the whole row is the radio's target: the native radio (arrow keys, name, checked state) lies
+            // over it, see-through, and the dot drawn under it shows the state in the checked-radio colours
+            // (brand-600, brand-400 in dark mode: formControls.test.ts), as a ring and an SVG dot that
+            // still show with forced colours
             <label
               key={c.id}
               className={cx(
-                'flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-500',
+                'relative flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-500',
                 // answer choices take the form-field border (3:1 on the panel, index.css); a checked choice
                 // also gets an icon, so right and not quite never rest on the tint alone
                 result === 'right'
@@ -396,8 +406,21 @@ function Check({ block, lessonId }: { block: CheckBlock; lessonId: string }) {
                 onChange={() => onPick(c.id)}
                 // KaTeX inside a label doesn't give every browser a readable name, so spell it out
                 aria-label={`${String.fromCharCode(65 + i)}: ${mathTextToSpeech(c.label)}${result === 'right' ? ' (right)' : result === 'wrong' ? ' (not quite)' : ''}`}
-                className="mt-[0.3rem] size-4 shrink-0"
+                className="absolute inset-0 size-full cursor-pointer rounded-xl opacity-0"
               />
+              <span
+                aria-hidden="true"
+                className={cx(
+                  'mt-[0.3rem] grid size-4 shrink-0 place-items-center rounded-full border-2',
+                  isPicked ? 'border-brand-600 text-brand-600 dark:border-brand-400 dark:text-brand-400' : 'border-field',
+                )}
+              >
+                {isPicked ? (
+                  <svg viewBox="0 0 8 8" className="size-2">
+                    <circle cx="4" cy="4" r="4" fill="currentColor" />
+                  </svg>
+                ) : null}
+              </span>
               <NotesMarkdown block={false} source={c.label} className="min-w-0 flex-1 leading-relaxed text-ink" />
               {result === 'right' ? <CheckIcon size={18} className="mt-0.5 text-success" title="Right" /> : null}
               {result === 'wrong' ? <AlertIcon size={18} className="mt-0.5 text-warning" title="Not quite" /> : null}
@@ -415,11 +438,11 @@ function Check({ block, lessonId }: { block: CheckBlock; lessonId: string }) {
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {checked ? (
-          <Button size="sm" variant="secondary" onClick={tryAnother}>
+          <Button size="sm" variant="secondary" className={TARGET} onClick={tryAnother}>
             Try another option
           </Button>
         ) : (
-          <Button size="sm" onClick={onCheck} disabled={!picked}>
+          <Button size="sm" className={TARGET} onClick={onCheck} disabled={!picked}>
             Check
           </Button>
         )}
@@ -468,7 +491,7 @@ function Ponder({ lessonId, id, prompt, reveal }: { lessonId: string; id: string
         placeholder="Think it through first. Notes here stay on this device."
         className="mt-3 block w-full resize-y rounded-xl border border-field bg-surface px-3.5 py-2.5 text-base leading-relaxed text-ink placeholder:text-faint focus:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500"
       />
-      <Button size="sm" variant="secondary" className="mt-3" aria-expanded={open} aria-controls={revealId} onClick={() => setOpen((o) => !o)}>
+      <Button size="sm" variant="secondary" className={cx(TARGET, 'mt-3')} aria-expanded={open} aria-controls={revealId} onClick={() => setOpen((o) => !o)}>
         {open ? 'Hide' : 'Reveal'}
       </Button>
       <div id={revealId} hidden={!open} className="mt-3 rounded-xl border border-line bg-surface px-3.5 py-3">

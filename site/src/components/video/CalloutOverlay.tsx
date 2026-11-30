@@ -105,12 +105,17 @@ export function CalloutOverlay({ video, callouts, enabled, controlsShown, captio
         </div>
       ) : null}
 
-      {/* lower third: cards above captions, both above the control bar when it's up */}
+      {/* lower third: cards above captions, both above the control bar when it's up, 4 px clear of the
+          seek bar's 44 px target (its top is 92 px above the player's bottom below sm, 96 from sm:
+          the control bar's bottom padding, the button row and the seek bar; playerLayout.test.ts).
+          The stack ends at the player's top: a card taller than the room left on a small
+          player (a correction with a fraction, paused on a phone) shrinks and scrolls its text, so it
+          never runs off the top with its dismiss button. */}
       <div
         className={cx(
-          'absolute flex flex-col gap-2 px-3 transition-[bottom,opacity] duration-200 @lg:px-4 @5xl:gap-3 @5xl:px-6',
+          'absolute top-0 flex flex-col justify-end gap-2 px-3 transition-[bottom,opacity] duration-200 @lg:px-4 @5xl:gap-3 @5xl:px-6',
           frame ? null : 'inset-x-0',
-          controlsShown ? 'bottom-[5.25rem] sm:bottom-[5.5rem]' : 'bottom-4 sm:bottom-5 @5xl:bottom-8',
+          controlsShown ? 'bottom-[6rem] sm:bottom-[6.25rem]' : 'bottom-4 sm:bottom-5 @5xl:bottom-8',
           // get out of the way of open player menus and of the seek-bar time preview
           'group-has-[[role=menu]]/player:invisible group-has-[[data-seekbar]:hover]/player:opacity-0',
         )}
@@ -145,8 +150,10 @@ function DismissButton({ label, onClick, tone }: { label: string; onClick: () =>
       onClick={onClick}
       aria-label={label}
       className={cx(
-        // 32 px visual, 44 px hit area; the player's focus colour reads on the dark card and the white strip
-        'pointer-events-auto relative grid size-8 shrink-0 place-items-center rounded-lg transition-colors after:absolute after:-inset-1.5 after:content-[""] focus-visible:outline-2 focus-visible:outline-player-focus',
+        // 32 px visual, 44 px hit area, reaching 2 px up (to the card's or the strip's top edge, which can
+        // be the player's own top, where more would be cut off) and 10 px down; the player's focus
+        // colour reads on the dark card and the white strip
+        'pointer-events-auto relative grid size-8 shrink-0 place-items-center rounded-lg transition-colors after:absolute after:-inset-x-1.5 after:-top-0.5 after:-bottom-2.5 after:content-[""] focus-visible:outline-2 focus-visible:outline-player-focus',
         tone === 'dark' ? 'text-white/65 hover:bg-white/10 hover:text-white' : 'text-player-on-accent/60 hover:bg-black/5 hover:text-player-on-accent',
       )}
     >
@@ -159,6 +166,11 @@ function LowerThird({ callout, onDismiss }: { callout: PreparedCallout; onDismis
   const kind = callout.kind === 'correction' ? 'correction' : 'key-step'
   const style = KIND_STYLE[kind]
   const label = CALLOUT_LABEL[kind]
+  const textRef = useRef<HTMLDivElement>(null)
+  // squeezed on a small player (the stack's top), the text scrolls and takes keyboard focus; otherwise
+  // nothing in the card scrolls, not even a fraction of a pixel of the maths (Chrome would make such a
+  // scroller a tab stop)
+  const scrolls = useScrolls(textRef)
   return (
     <div
       role="note"
@@ -166,12 +178,19 @@ function LowerThird({ callout, onDismiss }: { callout: PreparedCallout; onDismis
       // the big play button steps aside while a card is up (Html5Player)
       data-lower-third=""
       className={cx(
-        'pointer-events-auto flex w-fit max-w-[min(100%,24rem)] animate-pop-in self-start overflow-hidden rounded-xl bg-[#0c0f1d]/88 text-white shadow-pop ring-1 ring-white/10 backdrop-blur-md',
+        'pointer-events-auto flex min-h-0 w-fit max-w-[min(100%,24rem)] animate-pop-in self-start overflow-hidden rounded-xl bg-[#0c0f1d]/88 text-white shadow-pop ring-1 ring-white/10 backdrop-blur-md',
         '@2xl:max-w-[30rem] @5xl:max-w-[38rem] @7xl:max-w-[46rem]',
       )}
     >
       <span aria-hidden="true" className={cx('w-1 shrink-0 @5xl:w-1.5', style.bar)} />
-      <div className="min-w-0 flex-1 py-1.5 pl-2.5 @md:py-2 @md:pl-3 @lg:py-2.5 @lg:pl-3.5 @5xl:py-3.5 @5xl:pl-5">
+      <div
+        ref={textRef}
+        tabIndex={scrolls ? 0 : undefined}
+        className={cx(
+          'min-w-0 flex-1 rounded-lg py-1.5 pl-2.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-player-focus @md:py-2 @md:pl-3 @lg:py-2.5 @lg:pl-3.5 @5xl:py-3.5 @5xl:pl-5',
+          scrolls ? 'overflow-x-hidden overflow-y-auto overscroll-contain' : 'overflow-hidden',
+        )}
+      >
         <p
           className={cx(
             'flex items-center gap-1.5 text-[0.6rem] font-bold uppercase leading-none tracking-[0.12em] @md:text-[0.66rem] @3xl:text-[0.72rem] @5xl:text-sm',
@@ -219,6 +238,26 @@ function KeyIcon({ size = 16 }: { size?: number }) {
       <path d="m10.85 12.15 8.65-8.65M16 7l2.5 2.5M18.5 4.5l2 2" />
     </svg>
   )
+}
+
+/**
+ * True while the element's content is taller than the element by more than 6 px (its smallest bottom
+ * padding), so some of the text would be cut off (it scrolls then).
+ */
+function useScrolls(ref: RefObject<HTMLElement | null>): boolean {
+  const [scrolls, setScrolls] = useState(false)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const check = () => setScrolls(el.scrollHeight > el.clientHeight + 6)
+    const ro = new ResizeObserver(check)
+    // the box (squeezed or not) and what is in it (the maths may lay out after the first paint)
+    ro.observe(el)
+    Array.from(el.children).forEach((child) => ro.observe(child))
+    check()
+    return () => ro.disconnect()
+  }, [ref])
+  return scrolls
 }
 
 /**

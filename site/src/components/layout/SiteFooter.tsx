@@ -12,8 +12,14 @@ const YEAR = new Date().getFullYear()
 /** The gap between columns from 768 px: the grid's own, plus the width of the arrows hanging into it. */
 const wideGap = 'md:gap-x-[calc(var(--col-gap)+1.5em)]'
 
-const linkClass =
-  'tg-footer-link inline-flex min-h-11 items-center py-1 text-left text-muted underline-offset-4 transition-colors hover:text-ink hover:underline'
+/**
+ * A row's first line sits where a one-line row centres its line in the 44 px target: half of
+ * (44 px less a line) above it, the same in every row and every column, so the columns' first lines
+ * share one text line and a label that wraps (such as "Save progress across devices" at 1440) only
+ * adds lines below its first. The rows keep 44 px targets.
+ */
+const firstLine = 'py-[calc((2.75rem_-_1lh)_/_2)]'
+const linkClass = `tg-footer-link inline-flex min-h-11 items-start ${firstLine} text-left text-muted underline-offset-4 transition-colors hover:text-ink hover:underline`
 const headingClass = 'pb-[0.55em] text-medium text-ink'
 const lineClass = 'leading-snug'
 
@@ -113,7 +119,8 @@ export function SiteFooter() {
             <h2 id={tangentId} className={headingClass}>
               {SITE_NAME}
             </h2>
-            <div className={`grid grid-cols-1 gap-y-4 md:grid-cols-2 xl:grid-cols-1 ${wideGap}`}>
+            {/* its first line on the links' first line (the same space above it as above theirs) */}
+            <div className={`grid grid-cols-1 gap-y-4 pt-[calc((2.75rem_-_1lh)_/_2)] ${lineClass} md:grid-cols-2 xl:grid-cols-1 ${wideGap}`}>
               <p className={`max-w-[40rem] md:max-w-none ${lineClass}`}>{ABOUT_LINE}</p>
               <div className="space-y-4">
                 <p className={`${lineClass} text-ink`}>{REGION_LINE}</p>
