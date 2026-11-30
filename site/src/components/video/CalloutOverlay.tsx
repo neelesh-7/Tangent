@@ -96,6 +96,9 @@ export function CalloutOverlay({ video, callouts, enabled, controlsShown, captio
   const cards = visible.filter((c) => c.kind !== 'title')
   const corrections = visible.filter((c) => c.kind === 'correction')
   const dismiss = (key: string) => setDismissed((prev) => new Set(prev).add(key))
+  const [stackEl, setStackEl] = useState<HTMLDivElement | null>(null)
+  const [captionEl, setCaptionEl] = useState<HTMLDivElement | null>(null)
+  const captionYields = useCaptionYields(stackEl, captionEl, cards.length)
 
   return (
     <div ref={rootRef} className="pointer-events-none absolute inset-0 z-20">
@@ -110,8 +113,11 @@ export function CalloutOverlay({ video, callouts, enabled, controlsShown, captio
           the control bar's bottom padding, the button row and the seek bar; playerLayout.test.ts).
           The stack ends at the player's top: a card taller than the room left on a small
           player (a correction with a fraction, paused on a phone) shrinks and scrolls its text, so it
-          never runs off the top with its dismiss button. */}
+          never runs off the top with its dismiss button. A card never shrinks below its dismiss
+          button's 44 px target: where a caption would leave it less (a two-line caption on a phone
+          with the controls up), the caption gives way until there is room again (useCaptionYields). */}
       <div
+        ref={setStackEl}
         className={cx(
           'absolute top-0 flex flex-col justify-end gap-2 px-3 transition-[bottom,opacity] duration-200 @lg:px-4 @5xl:gap-3 @5xl:px-6',
           frame ? null : 'inset-x-0',
@@ -126,7 +132,13 @@ export function CalloutOverlay({ video, callouts, enabled, controlsShown, captio
           <LowerThird key={c.key} callout={c} onDismiss={() => dismiss(c.key)} />
         ))}
         {caption ? (
-          <div aria-hidden="true" className="flex justify-center">
+          <div
+            ref={setCaptionEl}
+            aria-hidden="true"
+            // giving way, it leaves the flow but keeps its width (the stack's own padding), so it is still
+            // measured as it would stand
+            className={cx('flex justify-center', captionYields && 'invisible absolute inset-x-0 bottom-0 px-[inherit]')}
+          >
             <p className="max-w-[90%] whitespace-pre-line rounded-md bg-black/80 px-3 py-1.5 text-center text-sm leading-snug font-medium text-white sm:text-lg @5xl:text-2xl">
               {caption}
             </p>
@@ -150,10 +162,12 @@ function DismissButton({ label, onClick, tone }: { label: string; onClick: () =>
       onClick={onClick}
       aria-label={label}
       className={cx(
-        // 32 px visual, 44 px hit area, reaching 2 px up (to the card's or the strip's top edge, which can
-        // be the player's own top, where more would be cut off) and 10 px down; the player's focus
-        // colour reads on the dark card and the white strip
-        'pointer-events-auto relative grid size-8 shrink-0 place-items-center rounded-lg transition-colors after:absolute after:-inset-x-1.5 after:-top-0.5 after:-bottom-2.5 after:content-[""] focus-visible:outline-2 focus-visible:outline-player-focus',
+        // 32 px visual, 44 px hit area. It reaches 2 px up (to the card's or the strip's top edge, which
+        // can be the player's own top, where more would be cut off) and 10 px down, and 2 px right (the
+        // card's own padding there, inside its clipped edge; the strip's is 3.5 px or more at the edge of
+        // the player) and 10 px left, over the end of the text, which takes no clicks. The player's
+        // focus colour reads on the dark card and the white strip
+        'pointer-events-auto relative grid size-8 shrink-0 place-items-center rounded-lg transition-colors after:absolute after:-left-2.5 after:-right-0.5 after:-top-0.5 after:-bottom-2.5 after:content-[""] focus-visible:outline-2 focus-visible:outline-player-focus',
         tone === 'dark' ? 'text-white/65 hover:bg-white/10 hover:text-white' : 'text-player-on-accent/60 hover:bg-black/5 hover:text-player-on-accent',
       )}
     >
@@ -205,7 +219,8 @@ function LowerThird({ callout, onDismiss }: { callout: PreparedCallout; onDismis
           className="mt-1 block text-xs font-medium leading-snug text-white @md:text-[0.8125rem] @lg:text-sm @3xl:text-base @5xl:mt-1.5 @5xl:text-xl @7xl:text-2xl"
         />
       </div>
-      <div className="p-0.5 @md:p-1 @5xl:p-2">
+      {/* at least 44 px tall, so a one-line card (no maths to lift it) still holds the whole target */}
+      <div className="min-h-11 p-0.5 @md:p-1 @5xl:p-2">
         <DismissButton label={`Dismiss ${label.toLowerCase()}`} onClick={onDismiss} tone="dark" />
       </div>
     </div>
@@ -258,6 +273,35 @@ function useScrolls(ref: RefObject<HTMLElement | null>): boolean {
     return () => ro.disconnect()
   }, [ref])
   return scrolls
+}
+
+/** A lower-third card's least height: its dismiss button's 44 px target (2 px above the button, 10 below). */
+const CARD_MIN_PX = 44
+
+/**
+ * True while the caption and the lower-third cards can't share the stack with every card at least
+ * CARD_MIN_PX tall. With the controls up on a phone-sized player a two-line caption left a correction
+ * 7.5 px at a 288 px player and 38 px at 343, its text unreadable and its dismiss target cut down. The
+ * caption then gives way (the card stays, so a viewer who paused to read it can), and it is back as
+ * soon as the controls hide, the card is dismissed or a shorter line fits. Neither measure depends on
+ * the answer (the stack's height is set by its position, and the caption keeps its width out of the
+ * flow), so it never flips back and forth.
+ */
+function useCaptionYields(stack: HTMLElement | null, caption: HTMLElement | null, cards: number): boolean {
+  const [size, setSize] = useState({ room: 0, caption: 0, gap: 0 })
+  useLayoutEffect(() => {
+    if (!stack || !caption || typeof ResizeObserver === 'undefined') return
+    const measure = () => {
+      const next = { room: stack.clientHeight, caption: caption.getBoundingClientRect().height, gap: parseFloat(getComputedStyle(stack).rowGap) || 0 }
+      setSize((prev) => (prev.room === next.room && prev.caption === next.caption && prev.gap === next.gap ? prev : next))
+    }
+    const ro = new ResizeObserver(measure)
+    ro.observe(stack)
+    ro.observe(caption)
+    measure()
+    return () => ro.disconnect()
+  }, [stack, caption])
+  return caption !== null && cards > 0 && size.caption > 0 && size.room < size.caption + cards * (CARD_MIN_PX + size.gap)
 }
 
 /**

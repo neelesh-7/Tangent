@@ -91,21 +91,43 @@ describe('the end screen', () => {
   })
 
   it('fits the end card in that box without scrolling at the phone widths (a 16:9 player)', () => {
-    const pad = px(find(box, /^pb-/)) + px(find(box, /^pt-/))
+    const top = px(find(box, /^pt-/))
+    const pad = px(find(box, /^pb-/)) + top
     const room = (w: number) => w * (9 / 16) - SEEK_TOP.base - pad
-    // the card's heights (measured): heading 20, gap 8, a tile with its detail on one line 44, on two 57.5
+    // The card's heights (measured in Chrome): the heading 20 (17.5 below 336 px, text-sm); a tile 44
+    // with its facts on one line, 57.5 on two (53.5 from 320 to 335 px, py-1). Two lines is the worst
+    // case below 448 px: the facts wrap rather than being cut off.
     const title = classesAt(endCardSrc, /<p className="font-display/)
     const row = classesAt(endCardSrc, /<div className="mt-/)
-    const gap = px(find(row, /^mt-/))
-    expect(gap).toBe(8)
-    expect(title).toContain('@max-xs:sr-only')
-    expect(endCardSrc).toContain('@max-[21rem]:truncate @min-[21rem]:@max-md:line-clamp-2')
-    // below 320: tiles alone (the heading is for screen readers), at the 288 px player of a 320 px phone
-    expect(room(288)).toBeGreaterThanOrEqual(gap + 44)
-    // 320 to 335: heading and one-line tiles
-    expect(room(320)).toBeGreaterThanOrEqual(20 + gap + 44)
+    const tile = words(/'(group flex min-h-11 [^']*)'/.exec(endCardSrc)?.[1] ?? '')
+    const tileTitle = classesAt(endCardSrc, /<span className="block text-sm font-bold/)
+    const facts = words(/const base = '([^']*)'/.exec(endCardSrc)?.[1] ?? '')
+    const gap = { base: px(find(row, /^mt-/)), narrow: px(find(row, /^@xs:@max-\[21rem\]:mt-/)), tiny: px(find(row, /^@max-xs:mt-/)) }
+    // below 320 the gap is 6: a focused tile's 4 px ring then clears the heading's descenders
+    expect(gap).toEqual({ base: 8, narrow: 4, tiny: 6 })
+    // the heading shows at every width: never left to screen readers alone (the owner's 320 px phone)
+    expect(title.filter((c) => c.includes('sr-only'))).toEqual([])
+    expect(title).toEqual(expect.arrayContaining(['text-base', '@max-[21rem]:text-sm', '@max-xs:leading-none', '@max-xs:-mt-1']))
+    expect(tile).toEqual(expect.arrayContaining(['min-h-11', 'py-1.5', '@max-xs:py-px', '@xs:@max-[21rem]:py-1']))
+    expect(tileTitle).toEqual(expect.arrayContaining(['text-sm', 'leading-tight', '@max-xs:leading-none']))
+    expect(facts).toEqual(expect.arrayContaining(['text-[0.7rem]', 'leading-tight', '@max-xs:leading-[1.2]']))
+    // no detail is truncated: facts wrap whole, a next lesson's title takes two lines
+    expect(endCardSrc).not.toMatch(/\btruncate\b/)
+    expect(endCardSrc).toContain('<span aria-hidden="true" className="-ml-[0.8em] flex flex-wrap">')
+    expect(endCardSrc).toContain('className="relative whitespace-nowrap pl-[0.8em]"')
+    // below 320 (the 288 px player of a 320 px phone): a tile holds its title (14 px, set solid), two
+    // lines of facts (0.7 rem at 1.2) and 1 px above and below within its 44 px
+    const compactTile = 14 * 1 + 2 * (0.7 * REM * 1.2) + 2 * 1
+    expect(compactTile).toBeLessThanOrEqual(44)
+    // the heading (14 px, set solid) rides up into the box's top padding, never past it, so it stays on
+    // the picture; the tiles stay inside the box's content, so their focus rings keep inside its padding
+    const pull = -px(find(title, /^@max-xs:-mt-/))
+    expect(pull).toBeLessThanOrEqual(top - 2)
+    expect(room(288)).toBeGreaterThanOrEqual(14 - pull + gap.tiny + 44)
+    // 320 to 335: the smaller heading and tighter two-line tiles
+    expect(room(20 * REM)).toBeGreaterThanOrEqual(17.5 + gap.narrow + 53.5)
     // from 336: heading and two-line tiles
-    expect(room(21 * REM)).toBeGreaterThanOrEqual(20 + gap + 57.5)
+    expect(room(21 * REM)).toBeGreaterThanOrEqual(20 + gap.base + 57.5)
   })
 })
 
@@ -129,9 +151,55 @@ describe('a correction or key-step card', () => {
   it('gives its dismiss button a 44 px target that reaches only 2 px above it', () => {
     const btn = /'pointer-events-auto relative grid size-8 [^']*'/.exec(overlaySrc)?.[0] ?? ''
     const c = words(btn.slice(1, -1))
-    expect(32 - px(find(c, /^after:-inset-x-/)) * 2).toBe(44)
     expect(32 - px(find(c, /^after:-top-/)) - px(find(c, /^after:-bottom-/))).toBe(44)
     expect(-px(find(c, /^after:-top-/))).toBe(2)
+  })
+
+  it('keeps that 44 px target 44 px wide inside the card’s clipped edge and the player’s', () => {
+    const btn = /'pointer-events-auto relative grid size-8 [^']*'/.exec(overlaySrc)?.[0] ?? ''
+    const c = words(btn.slice(1, -1))
+    const left = -px(find(c, /^after:-left-/))
+    const right = -px(find(c, /^after:-right-/))
+    expect(32 + left + right).toBe(44)
+    // the card (overflow-hidden) clips anything past its edge: the reach to the right fits in the
+    // padding beside the button, at every card width, and in the title strip's 1.2cqw at a 288 px player
+    expect(overlaySrc).toMatch(/'pointer-events-auto flex min-h-0 w-fit [^']*overflow-hidden/)
+    const column = classesAt(overlaySrc, /<div className="min-h-11 p-0\.5/)
+    const pad = column.filter((c) => /^(@\w+:)?p-/.test(c))
+    expect(pad.length).toBeGreaterThanOrEqual(3)
+    for (const p of pad) expect(right, p).toBeLessThanOrEqual(px(p))
+    expect(overlaySrc).toContain('pr-[1.2cqw]')
+    expect(right).toBeLessThanOrEqual(288 * 0.012)
+  })
+
+  it('stands at least 44 px tall on its own, a one-line card included, so the target’s 10 px below fit', () => {
+    const column = classesAt(overlaySrc, /<div className="min-h-11 p-0\.5/)
+    expect(px(find(column, /^min-h-/))).toBe(44)
+  })
+
+  it('keeps its 44 px with a caption: where both can’t fit the caption gives way, not the card', () => {
+    // the rule, as written
+    expect(overlaySrc).toContain('const CARD_MIN_PX = 44')
+    expect(overlaySrc).toContain('size.room < size.caption + cards * (CARD_MIN_PX + size.gap)')
+    expect(overlaySrc).toContain("captionYields && 'invisible absolute inset-x-0 bottom-0 px-[inherit]'")
+    // the stack's room on a 16:9 player: up to the player's top, down to its bottom inset
+    const hidden = words(/: '(bottom-4 [^']*)'/.exec(overlaySrc)?.[1] ?? '')
+    const gap = px(find(words(stack.slice(1, -1)), /^gap-/))
+    const room = (w: number, up: boolean, sm = false) =>
+      w * (9 / 16) - px(find(up ? shown : hidden, sm ? /^sm:bottom-/ : /^bottom-/))
+    // a caption is text-sm (text-lg from sm) at leading-snug with py-1.5: 31.25 px for one line, 50.5 for two
+    const caption = (lines: number, font = 14) => lines * font * 1.375 + 2 * 6
+    const yields = (w: number, up: boolean, lines: number, sm = false) => room(w, up, sm) < caption(lines, sm ? 18 : 14) + 1 * (44 + gap)
+    // the verifier's case: paused on a 320 px phone (288 px player) and at 375 (343), a two-line caption
+    // used to leave the card 7.5 and 38.4 px; now the caption gives way and the card keeps its height
+    expect(room(288, true) - caption(2) - gap).toBeLessThan(44)
+    expect(yields(288, true, 2)).toBe(true)
+    expect(yields(343, true, 2)).toBe(true)
+    // ... and comes back when the controls hide, or with a one-line caption at 343
+    expect(yields(288, false, 2)).toBe(false)
+    expect(yields(343, true, 1)).toBe(false)
+    // a 768 px window's 648 px player has room for both with the controls up, three lines and all
+    expect(yields(648, true, 3, true)).toBe(false)
   })
 })
 
