@@ -19,9 +19,9 @@ export const DISCLAIMER = 'Not affiliated with the Ontario Ministry of Education
 
 /** Contact details for the footer ("Contact us" opens an email to this address; null hides the link). */
 export const CONTACT: { email: string | null; label: string } = {
-  // none since Nov 28 2026: the old address was the former partner's, and the owner asked to remove
-  // the link until he gives a new one (null hides "Contact us" in the footer and the Privacy page)
-  email: null,
+  // the owner's address since Nov 30 2026 (none Nov 28-30: the old one was the former partner's;
+  // null hides "Contact us" in the footer and the Privacy page)
+  email: 'admin@limends.com',
   label: 'Contact us',
 }
 
