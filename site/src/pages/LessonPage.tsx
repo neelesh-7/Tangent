@@ -15,7 +15,7 @@ import { LessonNotes } from '../components/lesson/LessonNotes'
 import { LessonProgress } from '../components/lesson/LessonProgress'
 import { LessonTabs, type LessonTab } from '../components/lesson/LessonTabs'
 import { createPlaybackTime } from '../components/lesson/playbackTime'
-import { lessonProgressFacts, showsLessonProgress } from '../components/lesson/progressFacts'
+import { lessonFactsShown, lessonProgressFacts } from '../components/lesson/progressFacts'
 import { Transcript, TranscriptSkeleton } from '../components/lesson/Transcript'
 import { unitTestInfo } from '../components/lesson/unitTest'
 import { UpNextBar } from '../components/lesson/UpNextBar'
@@ -102,11 +102,11 @@ function ReadyLesson({ loc }: { loc: LessonLocation }) {
   useEffect(() => {
     if (startAt !== undefined) statsVideoJump(lesson.id)
   }, [lesson.id, startAt])
-  const facts = lessonProgressFacts(progress, lesson)
-  // "Your progress" never appears mid-visit above the playing video (showsLessonProgress): only
-  // when the page opened with something to say (ReadyLesson is keyed by lesson.id)
-  const [factsAtOpen] = useState(() => facts.length > 0)
-  const showProgress = showsLessonProgress({ facts: facts.length, factsAtOpen })
+  const allFacts = lessonProgressFacts(progress, lesson)
+  // "Your progress" never appears, or gains a line, mid-visit above the playing video
+  // (lessonFactsShown): only the kinds of fact the page opened with (ReadyLesson is keyed by lesson.id)
+  const [kindsAtOpen] = useState(() => new Set(allFacts.map((f) => f.kind)))
+  const facts = lessonFactsShown(allFacts, kindsAtOpen)
   const mistakeCount = mistakes(progress, { lessonId: lesson.id }).length
   const { prev, next, nextAny } = adjacentReadyLessons(course, lesson.id)
   const unitTest = unitTestInfo(unit)
@@ -176,10 +176,10 @@ function ReadyLesson({ loc }: { loc: LessonLocation }) {
       {/* What you'll learn and Your progress: section titles in the medium size under the large title,
           in the text column. Side by side from 1280 px, where Your progress gets a column as wide as
           its title on one line and the goals still have a full reading line; stacked below that */}
-      {hasGoals || showProgress ? (
+      {hasGoals || facts.length > 0 ? (
         <div className={`grid gap-y-10 pb-[max(2.5rem,calc(var(--row-pad)*1.25))] pt-[calc(var(--row-pad)*0.5)] xl:grid-cols-[minmax(0,1fr)_auto] xl:gap-x-[calc(var(--col-gap)*2)] ${TEXT_COLUMN}`}>
           {hasGoals ? <LessonGoals goals={lesson.goals ?? []} /> : null}
-          {showProgress ? <LessonProgress facts={facts} /> : null}
+          <LessonProgress facts={facts} />
         </div>
       ) : null}
 
