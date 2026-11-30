@@ -14,7 +14,7 @@ export interface Quote {
 
 /** Draft words, exactly as proposed to the owner (not approved yet; Nov 30 he asked for the goal, not "I made Tangent"). */
 export const QUOTE: Quote = {
-  text: 'Every student should understand the idea before applying it, and see exactly why an answer went wrong. For free, in the same order school teaches it.',
+  text: 'Every student should understand the idea first and see why an answer went wrong. Free, in the order school teaches it.',
   name: 'Neelesh',
   role: 'who makes Tangent',
 }
