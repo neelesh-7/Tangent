@@ -8,7 +8,7 @@ import { CalloutList } from './CalloutList'
 import { prepareCallouts, type PreparedCallout } from './callouts'
 import { ChapterList } from './ChapterList'
 import { Html5Player, type PlayerHandle } from './Html5Player'
-import { revealScroll, scrollRoom } from './revealOnPlay'
+import { remPx, revealScroll, scrollRoom } from './revealOnPlay'
 import { YouTubeEmbed } from './YouTubeEmbed'
 import { prefersReducedMotion } from '../ui/useMediaQuery'
 
@@ -81,7 +81,7 @@ export function VideoPlayer({
     // its top under the header would put its control bar under the tab bar. Line its bottom up instead.
     const room = scrollRoom()
     if (r.bottom - r.top > room.bottom - room.top) {
-      const d = revealScroll(r, room)
+      const d = revealScroll(r, room, remPx())
       if (d !== 0) window.scrollBy({ top: d, behavior: reduced ? 'auto' : 'smooth' })
       return
     }

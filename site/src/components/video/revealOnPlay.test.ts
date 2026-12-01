@@ -31,6 +31,18 @@ describe('revealScroll', () => {
     expect(revealScroll({ top: 400, bottom: 732.6 }, PHONE)).toBe(0)
   })
 
+  it('leaves a control bar in the 1rem margin above the tab bar alone: it is not covered (local check of 2d65945)', () => {
+    // natural-logarithm at 375 x 812, the player scrolled to 547-740: Pause at 692-736 is above the tab bar (748)
+    expect(revealScroll({ top: 547, bottom: 740 }, PHONE)).toBe(0)
+    expect(revealScroll({ top: 555, bottom: 748 }, PHONE)).toBe(0)
+    // a pixel under the tab bar's top: then the whole player comes up into the room
+    expect(revealScroll({ top: 556, bottom: 749 }, PHONE)).toBe(17)
+    // and the same at the header (56 px): a bar 4 px into the margin under it stays
+    expect(revealScroll({ top: -133, bottom: 60 }, PHONE)).toBe(0)
+    // the margin is 1rem: a larger root font size widens it
+    expect(revealScroll({ top: 560, bottom: 753 }, PHONE, 24)).toBe(0)
+  })
+
   it('leaves a player whose top the learner scrolled under the header alone while its control bar shows', () => {
     // paused, scrolled down to read the notes: a tap on Play in the control bar does not move the page
     expect(revealScroll({ top: 40, bottom: 233 }, PHONE)).toBe(0)
@@ -110,7 +122,7 @@ describe('a jump from the notes or the transcript (VideoPlayer.reveal)', () => {
     // scrolled far down to the notes: the player is above the screen
     expect(revealScroll({ top: -1049, bottom: -728 }, LANDSCAPE)).toBe(-1023)
     const reveal = videoPlayerSrc.slice(videoPlayerSrc.indexOf('const reveal = () => {'), videoPlayerSrc.indexOf('const jumpTo'))
-    expect(reveal).toMatch(/if \(r\.bottom - r\.top > room\.bottom - room\.top\) \{\s*const d = revealScroll\(r, room\)/)
+    expect(reveal).toMatch(/if \(r\.bottom - r\.top > room\.bottom - room\.top\) \{\s*const d = revealScroll\(r, room, remPx\(\)\)/)
     // a player that fits (a phone upright, every screen from 768) still has its top lined up under the header
     expect(reveal).toContain("el.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' })")
   })

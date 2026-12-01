@@ -285,6 +285,29 @@ describe('the poster’s length pill', () => {
   })
 })
 
+describe('the big Play shown while paused', () => {
+  const at = playerSrc.search(/\{showBigPlay \? \(/)
+  const column = classesAt(playerSrc, /\{showBigPlay \? \(/)
+  const button = classesAt(playerSrc.slice(at), /aria-label="Play"/)
+  const zOf = (c: string | undefined) => Number(/z-(\d+)$/.exec(c ?? '')?.[1])
+
+  it('takes a tap on any part of it above the control bar, which reaches over it on a phone (checks of Dec 1)', () => {
+    // centred in the whole player: on a 288 px player (320 phone) the 56 px button spans 53-109 px from the
+    // top and the seek target starts 70 px from the top; at 360 even its middle was on the seek input
+    expect(px(find(button, /^size-/))).toBe(56)
+    expect(column).toEqual(expect.arrayContaining(['absolute', 'inset-0', 'grid', 'place-items-center']))
+    expect(column.filter((c) => /^z-/.test(c))).toEqual([])
+    // an invisible box the button's size and shape, above the bar
+    expect(button).toEqual(expect.arrayContaining(['relative', 'after:absolute', 'after:inset-0', 'after:z-20', 'after:rounded-full', "after:content-['']"]))
+    expect(zOf(find(button, /^after:z-/))).toBeGreaterThan(zOf(find(bar, /^z-/)))
+  })
+
+  it('is drawn where it was, under the bar, and gives way while a menu is open', () => {
+    expect(button.filter((c) => /^z-/.test(c))).toEqual([])
+    expect(button).toContain('group-has-[[role=menu]]/player:pointer-events-none')
+  })
+})
+
 describe('the button row', () => {
   // Widths measured in Chrome (worst cases): every button 44; the volume slider 80 and 6 after it;
   // 6 before the time; the time "14:20 / 14:23" 109.2 px at 14 px (from sm), 99.8 at 12.8 px (below

@@ -16,18 +16,24 @@ export interface Band {
 
 /**
  * How far to scroll the page, in px (down is positive), when the player's bottom edge (its control bar) is
- * outside `room`: under the tab bar or the bottom of the screen, or up under the header. A player that fits
- * then shows whole; one taller than the room (a phone on its side) gets its bottom lined up with the room's,
- * so the controls show and the top of the picture is what is cut. 0 while the bottom edge is in the room,
- * even with the top of the picture under the header (the learner may have scrolled there to read), and
- * under a pixel too.
+ * under the tab bar or the bottom of the screen, or up under the header: past `room` (the page's scroll
+ * padding) by more than `margin` (the 1rem that padding keeps clear of them). A player that fits then shows
+ * whole, inside the room; one taller than the room (a phone on its side) gets its bottom lined up with the
+ * room's, so the controls show and the top of the picture is what is cut. 0 while the bottom edge is clear
+ * of the tab bar and the header, even with the top of the picture under the header (the learner may have
+ * scrolled there to read), and under a pixel too.
  */
-export function revealScroll(player: Band, room: Band): number {
+export function revealScroll(player: Band, room: Band, margin = 16): number {
   const fits = player.bottom - player.top <= room.bottom - room.top
   let d = 0
-  if (player.bottom > room.bottom) d = player.bottom - room.bottom
-  else if (player.bottom < room.top) d = fits ? player.top - room.top : player.bottom - room.bottom
+  if (player.bottom > room.bottom + margin) d = player.bottom - room.bottom
+  else if (player.bottom < room.top - margin) d = fits ? player.top - room.top : player.bottom - room.bottom
   return Math.abs(d) < 1 ? 0 : d
+}
+
+/** 1rem in px: the margin the page's scroll padding keeps from the header and the tab bar (index.css). */
+export function remPx(): number {
+  return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
 }
 
 /** The part of the screen the page keeps clear (index.css scroll padding): under the header, above the tab bar. */
@@ -45,6 +51,6 @@ export function scrollRoom(): Band {
 export function revealForPlay(player: HTMLElement | null): void {
   if (!player || typeof window === 'undefined' || fullscreenElement()) return
   if (!window.matchMedia?.('(pointer: coarse)').matches) return
-  const d = revealScroll(player.getBoundingClientRect(), scrollRoom())
+  const d = revealScroll(player.getBoundingClientRect(), scrollRoom(), remPx())
   if (d !== 0) window.scrollBy({ top: d, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
 }

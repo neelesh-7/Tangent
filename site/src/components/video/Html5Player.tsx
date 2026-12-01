@@ -772,6 +772,10 @@ export function Html5Player({
           on a phone the card covers the middle of the picture, and the control bar (always up while
           paused) has its own play button. It stays while it has keyboard focus, so focus never vanishes,
           and is drawn above the card (z-30 over the overlay's z-20) so the focused button can be seen. */}
+      {/* paused mid-video: the big Play. On a phone the control bar (drawn above it) reaches over its lower
+          part, and from about 360 px wide down over its middle too, so a tap on it used to seek instead of
+          play. Its invisible ::after, the button's size, takes the tap above the bar (z-20 over its z-10),
+          while the button is drawn where it was, under the bar's menus; while a menu is open the menu takes it. */}
       {showBigPlay ? (
         <div className="pointer-events-none absolute inset-0 grid place-items-center bg-linear-to-t from-black/45 via-transparent to-transparent focus-within:z-30 group-has-[[data-lower-third]]/player:not-focus-within:hidden">
           <button
@@ -782,7 +786,7 @@ export function Html5Player({
               focusControls()
             }}
             aria-label="Play"
-            className="pointer-events-auto grid size-14 place-items-center rounded-full bg-player-accent text-player-on-accent shadow-pop ring-4 ring-white/15 transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white focus-visible:shadow-[0_0_0_8px_#000] sm:size-20 @5xl:size-24"
+            className="pointer-events-auto relative after:absolute after:inset-0 after:z-20 after:rounded-full after:content-[''] group-has-[[role=menu]]/player:pointer-events-none grid size-14 place-items-center rounded-full bg-player-accent text-player-on-accent shadow-pop ring-4 ring-white/15 transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white focus-visible:shadow-[0_0_0_8px_#000] sm:size-20 @5xl:size-24"
           >
             <PlayIcon size={30} className="ml-1" />
           </button>
