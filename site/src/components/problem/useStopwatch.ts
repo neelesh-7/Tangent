@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 
 /** Upper bound for one problem, so a tab left open overnight doesn't skew "time spent". */
-const MAX_SECONDS = 30 * 60
+export const MAX_SECONDS = 30 * 60
 
 /**
  * Measures time on the current problem, counting only while the page is

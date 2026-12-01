@@ -42,6 +42,7 @@ import {
 import { CalloutOverlay } from './CalloutOverlay'
 import { prepareCallouts, type PreparedCallout } from './callouts'
 import {
+  applyVolume,
   loadCaptions,
   loadQuality,
   loadRate,
@@ -54,6 +55,7 @@ import {
   type PlaybackRate,
 } from './prefs'
 import { effectiveQuality, QUALITY_LABEL, sourceFor, useAutoQuality, type Quality, type QualityPref } from './quality'
+import { revealForPlay } from './revealOnPlay'
 import { SeekBar } from './SeekBar'
 import { SettingsMenu } from './SettingsMenu'
 import { ShortcutsDialog } from './ShortcutsDialog'
@@ -153,6 +155,8 @@ export function Html5Player({
   const [resumeOffer, setResumeOffer] = useState<number | null>(null)
   const [idle, setIdle] = useState(false)
   const [keepControls, setKeepControls] = useState(false)
+  /** how many of the control bar's menus (speed, settings) are open: the bar stays up while one is */
+  const [menusOpen, setMenusOpen] = useState(0)
   const [bezel, setBezel] = useState<{ id: number; text: string } | null>(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
 
@@ -176,6 +180,8 @@ export function Html5Player({
   const bezelTimer = useRef<number | undefined>(undefined)
   const tapTimer = useRef<number | undefined>(undefined)
   const lastTap = useRef<{ at: number; side: 'left' | 'center' | 'right' }>({ at: 0, side: 'center' })
+  /** a finger came down on the picture while a menu of the control bar was open: that tap only closes it */
+  const tapClosesMenu = useRef(false)
   const lastPointerType = useRef<string>('mouse')
   const startApplied = useRef<number | undefined>(undefined)
   const prefsRef = useRef({ rate, volume, captionsOn, startAt, resumeAt })
@@ -194,7 +200,7 @@ export function Html5Player({
     statsVideoError(lessonId)
   }, [error, lessonId])
 
-  const controlsShown = !playing || !idle || keepControls || ended || error
+  const controlsShown = !playing || !idle || keepControls || menusOpen > 0 || ended || error
   const controlsShownRef = useRef(controlsShown)
   useEffect(() => {
     controlsShownRef.current = controlsShown
@@ -207,6 +213,8 @@ export function Html5Player({
     window.clearTimeout(hideTimer.current)
     hideTimer.current = window.setTimeout(() => setIdle(true), HIDE_AFTER_MS)
   }, [])
+
+  const onMenuOpenChange = useCallback((open: boolean) => setMenusOpen((n) => Math.max(0, n + (open ? 1 : -1))), [])
 
   const flash = useCallback((text: string) => {
     window.clearTimeout(bezelTimer.current)
@@ -223,6 +231,17 @@ export function Html5Player({
     })
   }, [])
 
+  /**
+   * A play the learner starts in the player (a tap, a click or a key). On a touch screen, when the control
+   * bar is under the tab bar or the header, the page first scrolls just enough to bring it back with the
+   * whole player (revealOnPlay.ts). Plays the page starts (a jump from the notes, a quality switch) do not
+   * come here: a jump has VideoPlayer's reveal.
+   */
+  const startPlay = useCallback(() => {
+    revealForPlay(containerRef.current)
+    play()
+  }, [play])
+
   /** The overlay button just pressed is about to disappear: keep keyboard focus in the player. */
   const focusControls = useCallback(() => {
     window.requestAnimationFrame(() => playPauseRef.current?.focus({ preventScroll: true }))
@@ -231,9 +250,9 @@ export function Html5Player({
   const togglePlay = useCallback(() => {
     const v = videoRef.current
     if (!v) return
-    if (v.paused || v.ended) play()
+    if (v.paused || v.ended) startPlay()
     else v.pause()
-  }, [play])
+  }, [startPlay])
 
   const seek = useCallback(
     (t: number, andPlay = false) => {
@@ -296,7 +315,12 @@ export function Html5Player({
     const v = videoRef.current
     if (!v) return
     v.muted = !v.muted
-    if (!v.muted && v.volume === 0) v.volume = 0.5
+    // a saved 0 is how the slider saves a mute: unmuting from it saves the level the sound comes back
+    // at, or the next lesson starts muted again
+    if (!v.muted && v.volume === 0) {
+      v.volume = 0.5
+      saveVolume(0.5)
+    }
     flash(v.muted ? 'Muted' : 'Sound on')
   }
 
@@ -435,6 +459,9 @@ export function Html5Player({
       ['webkitendfullscreen', onIosFsEnd],
     ]
     map.forEach(([name, fn]) => media.addEventListener(name, fn))
+    // a new element starts at full volume: give it the saved level before onVolume reads it back,
+    // or that 1.0 lands in state and onMeta plays it once the metadata arrives
+    applyVolume(media, prefsRef.current.volume)
     if (media.readyState >= 1) onMeta()
     onVolume()
     return () => map.forEach(([name, fn]) => media.removeEventListener(name, fn))
@@ -482,12 +509,24 @@ export function Html5Player({
 
   // ---- input ------------------------------------------------------------------
 
+  // touch / pen: a tap on the picture while a menu of the bar is open only closes the menu (its own
+  // pointerdown listener does that, after this one). The bar stays up, without a fade, and the video
+  // plays on, however long the menu was open. A mouse click there still plays or pauses, as before.
+  const onSurfacePointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    tapClosesMenu.current = e.pointerType !== 'mouse' && menusOpen > 0
+    if (tapClosesMenu.current) poke()
+  }
+
   const onSurfacePointerUp = (e: PointerEvent<HTMLDivElement>) => {
     lastPointerType.current = e.pointerType
     if (e.pointerType === 'mouse') {
       if (e.button !== 0) return
       togglePlay()
       poke()
+      return
+    }
+    if (tapClosesMenu.current) {
+      tapClosesMenu.current = false
       return
     }
     // touch / pen: tap shows controls (or toggles play if they're up); double-tap the sides to skip 10 s
@@ -588,7 +627,10 @@ export function Html5Player({
   // before the first play the poster block (play or resume, plus length) owns the centre
   const showPoster = !started && !error && !waiting && !switching
   const showBigPlay = started && !playing && !waiting && !switching && !ended && !error
-  const replay = useCallback(() => seek(0, true), [seek])
+  const replay = useCallback(() => {
+    revealForPlay(containerRef.current)
+    seek(0, true)
+  }, [seek])
   const chapterCount = video.chapters.length
   const chapterText = chapterCount > 0 ? `${chapterCount} ${chapterCount === 1 ? 'chapter' : 'chapters'}` : ''
 
@@ -602,8 +644,10 @@ export function Html5Player({
       onPointerMove={(e) => {
         if (e.pointerType === 'mouse') poke()
       }}
-      onPointerLeave={() => {
-        if (playing) setIdle(true)
+      onPointerLeave={(e) => {
+        // a mouse leaving the player hides the controls; a finger fires pointerleave too, as it lifts
+        // after every tap, so a tap on a control would hide the bar it was using
+        if (playing && e.pointerType === 'mouse') setIdle(true)
       }}
       className={cx(
         'group/player @container relative isolate aspect-video w-full overflow-hidden bg-black text-white select-none',
@@ -627,6 +671,7 @@ export function Html5Player({
       <div
         aria-hidden="true"
         className="absolute inset-0"
+        onPointerDown={onSurfacePointerDown}
         onPointerUp={onSurfacePointerUp}
         onDoubleClick={() => {
           if (lastPointerType.current === 'mouse') toggleFs()
@@ -656,7 +701,13 @@ export function Html5Player({
       {/* poster: play (or resume) plus the video's length and chapter count. The seek bar's 44 px target
           reaches 20 px above its track (with a mouse too), so below sm the column sits higher, at any
           pointer: the length pill clears the track and the Resume pills' 44 px targets (44 px drawn on a
-          touch screen) clear the seek target. */}
+          touch screen) clear the seek target. The length pill itself still sits on the seek target, or
+          within a finger's reach of it, on phones up to about 400 px wide, and the control bar is drawn
+          above the poster, so a tap on the pill used to seek to the middle. On a touch screen a tap on the
+          pill plays, as the Play button does: its wrapper's invisible ::after, the pill's size, takes the
+          tap above the control bar (z-20 over its z-10), while the pill is drawn where it was, under the
+          bar's menus and tooltips. With a mouse it takes no clicks, as before. While a menu is open (it
+          covers the picture on a phone) the menu takes the tap. */}
       {showPoster ? (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-linear-to-t from-black/60 via-black/10 to-black/5 px-3 pb-16 sm:gap-3.5 sm:pb-14">
           {resumeOffer !== null ? (
@@ -664,7 +715,7 @@ export function Html5Player({
               <button
                 type="button"
                 onClick={() => {
-                  play()
+                  startPlay()
                   focusControls()
                 }}
                 className={cx(posterPill, 'bg-player-accent px-3.5 text-player-on-accent hover:bg-player-accent/85')}
@@ -674,6 +725,7 @@ export function Html5Player({
               <button
                 type="button"
                 onClick={() => {
+                  revealForPlay(containerRef.current)
                   seek(0, true)
                   focusControls()
                 }}
@@ -687,7 +739,7 @@ export function Html5Player({
             <button
               type="button"
               onClick={() => {
-                play()
+                startPlay()
                 poke()
                 focusControls()
               }}
@@ -697,18 +749,22 @@ export function Html5Player({
               <PlayIcon size={30} className="ml-1" />
             </button>
           )}
-          <p
+          <div
+            data-poster-length=""
             aria-hidden="true"
-            className="flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white/90 shadow-pop backdrop-blur-sm sm:text-[0.8rem] @5xl:text-sm"
+            onClick={startPlay}
+            className="relative pointer-coarse:pointer-events-auto after:absolute after:inset-0 after:z-20 after:content-[''] group-has-[[role=menu]]/player:pointer-events-none"
           >
-            <span className="font-mono tabular-nums">{formatClock(duration)}</span>
-            {chapterText ? (
-              <>
-                <span className="text-white/45">·</span>
-                <span>{chapterText}</span>
-              </>
-            ) : null}
-          </p>
+            <p className="flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white/90 shadow-pop backdrop-blur-sm sm:text-[0.8rem] @5xl:text-sm">
+              <span className="font-mono tabular-nums">{formatClock(duration)}</span>
+              {chapterText ? (
+                <>
+                  <span className="text-white/45">·</span>
+                  <span>{chapterText}</span>
+                </>
+              ) : null}
+            </p>
+          </div>
         </div>
       ) : null}
 
@@ -721,7 +777,7 @@ export function Html5Player({
           <button
             type="button"
             onClick={() => {
-              play()
+              startPlay()
               poke()
               focusControls()
             }}
@@ -799,6 +855,8 @@ export function Html5Player({
         onBlur={onControlsBlur}
         onPointerEnter={() => setKeepControls(true)}
         onPointerLeave={() => setKeepControls(false)}
+        // a tap on a control starts the countdown again (a mouse does that by moving)
+        onPointerUp={poke}
         className={cx(
           'absolute inset-x-0 bottom-0 z-10 bg-linear-to-t from-black/85 via-black/50 to-transparent px-2 pb-1 pt-6 transition-opacity duration-300 sm:px-3 sm:pb-2 sm:pt-10',
           // mouse: hidden controls still take clicks (the pointer reveals them on the way in), so a click
@@ -851,6 +909,7 @@ export function Html5Player({
               options={PLAYBACK_RATES.map((r) => ({ value: r, label: rateLabel(r) }))}
               value={rate}
               onChange={changeRate}
+              onOpenChange={onMenuOpenChange}
               placement="top-end"
               surface="dark"
             />
@@ -877,6 +936,7 @@ export function Html5Player({
               rate={rate}
               onRate={changeRate}
               buttonClassName={ctrlBtn}
+              onOpenChange={onMenuOpenChange}
             />
             {/* hidden with their tooltip wrappers (display: contents once shown), so a hidden one leaves no gap */}
             {supportsPip ? (

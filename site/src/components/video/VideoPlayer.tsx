@@ -8,6 +8,7 @@ import { CalloutList } from './CalloutList'
 import { prepareCallouts, type PreparedCallout } from './callouts'
 import { ChapterList } from './ChapterList'
 import { Html5Player, type PlayerHandle } from './Html5Player'
+import { revealScroll, scrollRoom } from './revealOnPlay'
 import { YouTubeEmbed } from './YouTubeEmbed'
 import { prefersReducedMotion } from '../ui/useMediaQuery'
 
@@ -75,9 +76,17 @@ export function VideoPlayer({
     const el = boxRef.current
     if (!el || typeof window === 'undefined') return
     const r = el.getBoundingClientRect()
+    const reduced = prefersReducedMotion()
+    // A phone on its side: the player is taller than the room between the header and the tab bar, and
+    // its top under the header would put its control bar under the tab bar. Line its bottom up instead.
+    const room = scrollRoom()
+    if (r.bottom - r.top > room.bottom - room.top) {
+      const d = revealScroll(r, room)
+      if (d !== 0) window.scrollBy({ top: d, behavior: reduced ? 'auto' : 'smooth' })
+      return
+    }
     const headerPx = parseFloat(getComputedStyle(document.documentElement).fontSize) * 3.5
     if (r.top >= headerPx && r.bottom <= window.innerHeight) return
-    const reduced = prefersReducedMotion()
     el.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' })
   }
 

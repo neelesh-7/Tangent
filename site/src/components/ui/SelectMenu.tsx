@@ -20,6 +20,8 @@ export interface SelectMenuProps<T extends string | number> {
   options: SelectMenuOption<T>[]
   value: T
   onChange: (value: T) => void
+  /** told when the menu opens and when it closes (the video player keeps its controls up meanwhile) */
+  onOpenChange?: (open: boolean) => void
   placement?: MenuPlacement
   /** visual style of the popover; "dark" for on-video menus */
   surface?: 'default' | 'dark'
@@ -39,6 +41,7 @@ export function SelectMenu<T extends string | number>({
   options,
   value,
   onChange,
+  onOpenChange,
   placement = 'bottom-end',
   surface = 'default',
   className,
@@ -49,6 +52,10 @@ export function SelectMenu<T extends string | number>({
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const onOpenChangeRef = useRef(onOpenChange)
+  useEffect(() => {
+    onOpenChangeRef.current = onOpenChange
+  })
 
   const selectedIndex = Math.max(
     0,
@@ -82,6 +89,14 @@ export function SelectMenu<T extends string | number>({
       window.removeEventListener('resize', fit)
     }
   }, [open, placement])
+
+  // once when it opens, once when it closes (or goes away open)
+  useEffect(() => {
+    if (!open) return
+    const report = onOpenChangeRef.current
+    report?.(true)
+    return () => report?.(false)
+  }, [open])
 
   useEffect(() => {
     if (!open) return

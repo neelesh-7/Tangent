@@ -14,6 +14,7 @@ import { generateEntries, type ProblemEntry } from '../problem/problemSet'
 import { QuizNavigator, type NavigatorSection } from '../problem/QuizNavigator'
 import { QuizTimer } from '../problem/QuizTimer'
 import { useCountdown } from '../problem/useCountdown'
+import { MAX_SECONDS } from '../problem/useStopwatch'
 import { buildAttempt, isProblemAnswered, isProblemStarted, normaliseResponses, type Responses } from '../problem/responses'
 import { warmUp } from '../problem/warmUp'
 import { Container } from '../layout/Container'
@@ -23,7 +24,7 @@ import { Dialog } from '../ui/Dialog'
 import { ChevronLeftIcon, ChevronRightIcon, FlagIcon } from '../ui/Icon'
 import { AssessmentResults } from './AssessmentResults'
 import { assessmentLayout, assessmentMarks, limitMinutesFor, type AssessmentLayout } from './layout'
-import { clearAssessment, loadAssessment, saveAssessment, type AssessmentActiveState, type AssessmentRef, type AssessmentState } from './storage'
+import { bankTime, clearAssessment, loadAssessment, saveAssessment, type AssessmentActiveState, type AssessmentRef, type AssessmentState } from './storage'
 
 export type TimedMode = Extract<SessionRecord['mode'], 'unit-test' | 'exam'>
 
@@ -102,7 +103,8 @@ export function TimedAssessment(props: TimedAssessmentProps) {
     if (!saved || !regenerate(saved.refs)) return null // its questions can no longer be rebuilt
     // an unfinished test that was already submitted elsewhere (another tab) is stale
     if (saved.phase === 'active' && sessionFinished(saved.sessionId)) return null
-    return saved
+    // resumed (a reload, or back on the page): the time it was away doesn't count toward its question
+    return saved.phase === 'active' ? { ...saved, currentSince: Date.now() } : saved
   })
   const [draft, setDraft] = useState<ProblemEntry[]>(() => (state ? [] : generateEntries(build()).entries))
   const [startError, setStartError] = useState<string | null>(null)
@@ -132,6 +134,26 @@ export function TimedAssessment(props: TimedAssessmentProps) {
     },
     [storageKey],
   )
+
+  // Time on a question counts only while the test is on screen, as in practice (useStopwatch): when
+  // the page is hidden or left, the time so far goes to the question (saved at once, as the tab may
+  // be closing), and its clock starts again when the page is shown.
+  useEffect(() => {
+    const pause = () => {
+      const now = Date.now()
+      if (latest.current?.phase === 'active') saveAssessment(bankTime(latest.current, now))
+      setState((prev) => (prev?.phase === 'active' ? bankTime(prev, now) : prev))
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') pause()
+      else setState((prev) => (prev?.phase === 'active' ? { ...prev, currentSince: Date.now() } : prev))
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      if (document.visibilityState !== 'hidden') pause()
+    }
+  }, [])
 
   const toIntro = useCallback(
     (message: string | null = null) => {
@@ -331,7 +353,8 @@ function ActiveRun({
       const now = Date.now()
       // a test that ran out while the tab was closed only counts time up to the limit
       const end = Math.min(now, state.startedAt + state.timeLimitSec * 1000)
-      const timeSpent = state.timeSpent.map((t, i) => (i === state.current ? t + Math.max(0, (end - state.currentSince) / 1000) : t))
+      // the current question's time counts only while the test is on screen (not in a hidden tab)
+      const { timeSpent } = bankTime(state, end, document.visibilityState !== 'hidden')
       const checked = entries.map((e, i) => {
         const responses = normaliseResponses(e.problem, state.responses[i])
         return { e, responses, result: checkProblem(e.problem, responses) }
@@ -349,7 +372,8 @@ function ActiveRun({
               mode,
               // cross-lesson session: each attempt belongs to the lesson that owns its skill
               lessonId: getSkill(e.problem.skillId)?.lessonId ?? e.problem.video?.lessonId ?? '',
-              timeSec: timeSpent[i] ?? 0,
+              // at most practice's cap for one question (a test left open on screen)
+              timeSec: Math.min(MAX_SECONDS, timeSpent[i] ?? 0),
             }),
           ),
         )
@@ -396,9 +420,7 @@ function ActiveRun({
       const target = Math.max(0, Math.min(n - 1, index))
       setState((prev) => {
         if (!prev || prev.phase !== 'active' || prev.current === target) return prev
-        const now = Date.now()
-        const timeSpent = prev.timeSpent.map((t, i) => (i === prev.current ? t + Math.max(0, (now - prev.currentSince) / 1000) : t))
-        return { ...prev, current: target, timeSpent, currentSince: now }
+        return { ...bankTime(prev, Date.now()), current: target }
       })
       // only scroll when the top of the question is under the status bar or above it (the bar is
       // taller on a phone, and a long title can wrap, so measure it)

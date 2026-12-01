@@ -18,6 +18,8 @@ export interface SettingsMenuProps {
   rate: PlaybackRate
   onRate: (rate: PlaybackRate) => void
   buttonClassName: string
+  /** told when the menu opens and when it closes (the player keeps its controls up meanwhile) */
+  onOpenChange?: (open: boolean) => void
 }
 
 interface Item {
@@ -39,12 +41,16 @@ interface Item {
  * speedometer ("Playback speed") when the lesson has one quality and the menu
  * is speed alone (every lesson on the static site, which publishes only 720p).
  */
-export function SettingsMenu({ quality, rate, onRate, buttonClassName }: SettingsMenuProps) {
+export function SettingsMenu({ quality, rate, onRate, buttonClassName, onOpenChange }: SettingsMenuProps) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const onOpenChangeRef = useRef(onOpenChange)
+  useEffect(() => {
+    onOpenChangeRef.current = onOpenChange
+  })
 
   const items: Item[] = []
   if (quality) {
@@ -78,6 +84,14 @@ export function SettingsMenu({ quality, rate, onRate, buttonClassName }: Setting
       select: () => onRate(r),
     })
   }
+
+  // once when it opens, once when it closes (or goes away open)
+  useEffect(() => {
+    if (!open) return
+    const report = onOpenChangeRef.current
+    report?.(true)
+    return () => report?.(false)
+  }, [open])
 
   useEffect(() => {
     if (!open) return

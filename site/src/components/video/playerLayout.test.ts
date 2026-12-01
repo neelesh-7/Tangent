@@ -10,6 +10,7 @@ import endCardSrc from './EndCard.tsx?raw'
 import playerSrc from './Html5Player.tsx?raw'
 import overlaySrc from './CalloutOverlay.tsx?raw'
 import seekSrc from './SeekBar.tsx?raw'
+import settingsSrc from './SettingsMenu.tsx?raw'
 import volumeSrc from './VolumeControl.tsx?raw'
 
 const REM = 16
@@ -222,6 +223,65 @@ describe('the poster’s Resume and Start over pills', () => {
     const column = classesAt(playerSrc, /\{showPoster \? \(/)
     expect(column).toEqual(expect.arrayContaining(['pb-16', 'gap-1.5', 'sm:pb-14']))
     expect(column.filter((c) => c.includes('pointer-coarse:'))).toEqual([])
+  })
+})
+
+describe('the poster’s length pill', () => {
+  const at = playerSrc.search(/data-poster-length=""/)
+  const tag = at < 0 ? '' : playerSrc.slice(at, playerSrc.indexOf('>', at))
+  const wrapper = classesAt(playerSrc, /data-poster-length=""/)
+  const pill = classesAt(playerSrc.slice(Math.max(0, at)), /<p className=/)
+  const column = classesAt(playerSrc, /\{showPoster \? \(/)
+  const play = classesAt(playerSrc, /aria-label=\{`Play video/)
+  const zOf = (c: string | undefined) => Number(/z-(\d+)$/.exec(c ?? '')?.[1])
+
+  it('sits on the seek target, or within a finger of it, on phones up to about 400 px wide', () => {
+    // the column below sm: the Play button, a gap, then the pill (12 px text on a 16 px line, 4 px
+    // above and below), centred in the player above the column's bottom padding
+    const PILL = 16 + 2 * px(find(pill, /^py-/))
+    const height = px(find(play, /^size-/)) + px(find(column, /^gap-/)) + PILL
+    /** the middle of the pill, px above the player's bottom, on a 16:9 player `w` px wide */
+    const middle = (w: number) => (w * (9 / 16) + px(find(column, /^pb-/)) - height) / 2 + PILL / 2
+    // a 320 px phone (288 px player): the middle of the pill is on the seek target (measured: 10 px in)
+    expect(middle(288)).toBeLessThan(SEEK_TOP.base)
+    // 375 and 393 (343 and 361 px players): a 32 px touch (16 px around its point) on the middle of the
+    // pill reaches the seek target (measured 5.5 and 10.5 px away), and Chrome moves the tap onto it
+    expect(middle(343) - SEEK_TOP.base).toBeLessThan(16)
+    expect(middle(361) - SEEK_TOP.base).toBeLessThan(16)
+    // the control bar is drawn above the poster: the column has no z-index of its own
+    expect(zOf(find(bar, /^z-/))).toBe(10)
+    expect(column.filter((c) => /^z-/.test(c))).toEqual([])
+  })
+
+  it('so on a touch screen a tap on it plays, as the Play button does, taken above the control bar', () => {
+    expect(tag).toContain('onClick={startPlay}')
+    expect(tag).toContain('aria-hidden="true"')
+    // an invisible box the pill's size, above the control bar
+    expect(wrapper).toEqual(
+      expect.arrayContaining(['relative', 'pointer-coarse:pointer-events-auto', 'after:absolute', 'after:inset-0', 'after:z-20', "after:content-['']"]),
+    )
+    expect(zOf(find(wrapper, /^after:z-/))).toBeGreaterThan(zOf(find(bar, /^z-/)))
+  })
+
+  it('takes no clicks with a mouse, as before (they reach the picture or the seek bar under it)', () => {
+    expect(column).toContain('pointer-events-none')
+    expect(wrapper.filter((c) => c === 'pointer-events-auto' || c.startsWith('pointer-fine:'))).toEqual([])
+  })
+
+  it('is drawn where it was, under the control bar, so its menus, tooltips and the seek time draw over it', () => {
+    expect(wrapper.filter((c) => /^z-/.test(c))).toEqual([])
+    expect(pill.filter((c) => /^(z-|relative$|absolute$)/.test(c))).toEqual([])
+    expect(pill).toEqual(expect.arrayContaining(['rounded-full', 'bg-black/60', 'backdrop-blur-sm']))
+  })
+
+  it('takes no taps while a menu is open (on a phone the menu covers the picture): the menu does', () => {
+    expect(wrapper).toContain('group-has-[[role=menu]]/player:pointer-events-none')
+    // the settings menu is a role="menu" only while it is open
+    expect(settingsSrc).toMatch(/\{open \? \(\s*<div\s+id=\{`\$\{id\}-menu`\}\s+role="menu"/)
+  })
+
+  it('stays hidden from screen readers: the Play button’s name already gives the length', () => {
+    expect(playerSrc).toContain('aria-label={`Play video (${spokenDuration(duration)}')
   })
 })
 

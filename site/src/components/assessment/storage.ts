@@ -51,6 +51,17 @@ export interface AssessmentResultsState {
 
 export type AssessmentState = AssessmentActiveState | AssessmentResultsState
 
+/**
+ * The running test with the time on the current question so far added to it, and that question's
+ * clock restarted at `now`. Only time with the test on screen counts, as in practice (useStopwatch):
+ * with `onScreen` false nothing is added (the page is hidden, and the time up to then was added
+ * when it was hidden).
+ */
+export function bankTime(state: AssessmentActiveState, now: number, onScreen = true): AssessmentActiveState {
+  const sec = onScreen ? Math.max(0, (now - state.currentSince) / 1000) : 0
+  return { ...state, timeSpent: state.timeSpent.map((t, i) => (i === state.current ? t + sec : t)), currentSince: now }
+}
+
 const PREFIX = 'tangent.assessment.v1.'
 const keyFor = (key: string) => `${PREFIX}${key}`
 
