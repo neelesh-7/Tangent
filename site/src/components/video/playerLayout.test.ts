@@ -297,14 +297,30 @@ describe('the big Play shown while paused', () => {
     expect(px(find(button, /^size-/))).toBe(56)
     expect(column).toEqual(expect.arrayContaining(['absolute', 'inset-0', 'grid', 'place-items-center']))
     expect(column.filter((c) => /^z-/.test(c))).toEqual([])
-    // an invisible box the button's size and shape, above the bar
-    expect(button).toEqual(expect.arrayContaining(['relative', 'after:absolute', 'after:inset-0', 'after:z-20', 'after:rounded-full', "after:content-['']"]))
-    expect(zOf(find(button, /^after:z-/))).toBeGreaterThan(zOf(find(bar, /^z-/)))
+    // on a touch screen, an invisible box the button's size and shape, above the bar
+    expect(button).toEqual(
+      expect.arrayContaining([
+        'relative',
+        'pointer-coarse:after:absolute',
+        'pointer-coarse:after:inset-0',
+        'pointer-coarse:after:z-20',
+        'pointer-coarse:after:rounded-full',
+        "pointer-coarse:after:content-['']",
+      ]),
+    )
+    expect(zOf(find(button, /^pointer-coarse:after:z-/))).toBeGreaterThan(zOf(find(bar, /^z-/)))
   })
 
-  it('is drawn where it was, under the bar, and gives way while a menu is open', () => {
+  it('is drawn where it was, under the bar; while a menu is open only its box steps aside', () => {
     expect(button.filter((c) => /^z-/.test(c))).toEqual([])
-    expect(button).toContain('group-has-[[role=menu]]/player:pointer-events-none')
+    expect(button).toContain('group-has-[[role=menu]]/player:after:pointer-events-none')
+    // the button itself still takes a click on its uncovered part, closing the menu and playing (verifier, Dec 1)
+    expect(button).not.toContain('group-has-[[role=menu]]/player:pointer-events-none')
+  })
+
+  it('has no box with a mouse: the hover scale would sink it under the bar and flicker (verifier, Dec 1)', () => {
+    expect(button).toContain('hover:scale-105')
+    expect(button.filter((c) => /^after:/.test(c) && c !== 'after:pointer-events-none')).toEqual([])
   })
 })
 

@@ -37,10 +37,18 @@ describe('revealScroll', () => {
     expect(revealScroll({ top: 555, bottom: 748 }, PHONE)).toBe(0)
     // a pixel under the tab bar's top: then the whole player comes up into the room
     expect(revealScroll({ top: 556, bottom: 749 }, PHONE)).toBe(17)
-    // and the same at the header (56 px): a bar 4 px into the margin under it stays
-    expect(revealScroll({ top: -133, bottom: 60 }, PHONE)).toBe(0)
+    // under a pixel past it is not covered either (whole-pixel scrolling leaves 748.08 at best)
+    expect(revealScroll({ top: 555.14, bottom: 748.08 }, PHONE)).toBe(0)
     // the margin is 1rem: a larger root font size widens it
     expect(revealScroll({ top: 560, bottom: 753 }, PHONE, 24)).toBe(0)
+  })
+
+  it('brings the bar back from under the header as soon as the player’s bottom is above the room', () => {
+    // the bar sits above the player's bottom edge: with that edge at 60 (header 56), Pause is at 16-60,
+    // almost all under the header
+    expect(revealScroll({ top: -133, bottom: 60 }, PHONE)).toBe(-205)
+    expect(revealScroll({ top: -122, bottom: 71 }, PHONE)).toBe(-194)
+    expect(revealScroll({ top: -121.5, bottom: 71.5 }, PHONE)).toBe(0)
   })
 
   it('leaves a player whose top the learner scrolled under the header alone while its control bar shows', () => {
