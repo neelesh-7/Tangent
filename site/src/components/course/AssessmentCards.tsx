@@ -6,6 +6,8 @@ import { Button } from '../ui/Button'
 import { cx } from '../ui/cx'
 import { examBest, examInfo, formatDuration, levelLabel, shortDate } from './assessmentInfo'
 import { assessmentKeys, resumeLabel, runningAssessment } from '../assessment/storage'
+// the home rows import this file's exam title; the lock reason is only read inside ExamCard, so the loop is safe
+import { examLockReason } from '../home/testRows'
 import { paths } from './courseHelpers'
 
 /** The course exam's name on its card and in Tests and exam (owner, Nov 28). */
@@ -57,7 +59,7 @@ function ExamPanel({
   )
 }
 
-/** "69 questions · 2 h 15 min · timed": each part kept on one line, a no-break space before each " · " so a wrapped line never starts with the dot. */
+/** "66 questions · 2 h 10 min · timed": each part kept on one line, a no-break space before each " · " so a wrapped line never starts with the dot. */
 function FactsLine({ parts }: { parts: string[] }) {
   return (
     <p>
@@ -83,13 +85,17 @@ export interface ExamCardProps {
   headingLevel?: 2 | 3
 }
 
-/** The course exam: one timed sitting over every recorded lesson (the exam page lists them). */
+/**
+ * The course exam: one timed sitting over every recorded lesson (the exam page lists them). With no
+ * questions yet it says why, in the words of the locked exam page: no recorded lesson has practice
+ * questions (a lesson published from the admin dashboard has none), or nothing is recorded.
+ */
 export function ExamCard({ course, progress, className, headingLevel = 3 }: ExamCardProps) {
   const info = examInfo(course)
   if (info.questions === 0) {
     return (
       <ExamPanel title={CALCULUS_EXAM_TITLE} headingLevel={headingLevel} className={className}>
-        <p>Unlocks when lessons are recorded.</p>
+        <p>{examLockReason(course)}</p>
       </ExamPanel>
     )
   }

@@ -44,11 +44,13 @@ import { prepareCallouts, type PreparedCallout } from './callouts'
 import {
   applyVolume,
   loadCaptions,
+  loadMuted,
   loadQuality,
   loadRate,
   loadVolume,
   PLAYBACK_RATES,
   saveCaptions,
+  saveMuted,
   saveQuality,
   saveRate,
   saveVolume,
@@ -113,6 +115,11 @@ const rateLabel = (r: number) => (r === 1 ? 'Normal' : `${r}×`)
 
 function setTrackMode(track: TextTrack | undefined, mode: TextTrackMode) {
   if (track) track.mode = mode
+}
+
+/** True when the player shows its Mute button (VolumeControl, by the player's width): it has a box. */
+function muteButtonShown(player: HTMLElement | null): boolean {
+  return (player?.querySelector('[data-player-mute]')?.getClientRects().length ?? 0) > 0
 }
 
 export function Html5Player({
@@ -315,6 +322,8 @@ export function Html5Player({
     const v = videoRef.current
     if (!v) return
     v.muted = !v.muted
+    // the Mute button and the m key save the mute: a reload and the next lesson keep it
+    saveMuted(v.muted)
     // a saved 0 is how the slider saves a mute: unmuting from it saves the level the sound comes back
     // at, or the next lesson starts muted again
     if (!v.muted && v.volume === 0) {
@@ -330,6 +339,8 @@ export function Html5Player({
     media.volume = v
     media.muted = v === 0
     saveVolume(v)
+    // a level above 0 is sound on: a saved mute from the Mute button ends (a 0 saves its own mute)
+    if (v > 0) saveMuted(false)
   }
 
   const toggleCaptions = () => {
@@ -459,9 +470,11 @@ export function Html5Player({
       ['webkitendfullscreen', onIosFsEnd],
     ]
     map.forEach(([name, fn]) => media.addEventListener(name, fn))
-    // a new element starts at full volume: give it the saved level before onVolume reads it back,
-    // or that 1.0 lands in state and onMeta plays it once the metadata arrives
-    applyVolume(media, prefsRef.current.volume)
+    // a new element starts at full volume with sound: give it the saved level before onVolume reads it
+    // back, or that 1.0 lands in state and onMeta plays it once the metadata arrives. The saved mute
+    // too, where the player shows its Mute button to undo it (from a 448 px player): a phone has no
+    // mute control, so a mute made on a wider screen would leave its lessons silent for good
+    applyVolume(media, prefsRef.current.volume, loadMuted() && muteButtonShown(containerRef.current))
     if (media.readyState >= 1) onMeta()
     onVolume()
     return () => map.forEach(([name, fn]) => media.removeEventListener(name, fn))
@@ -627,6 +640,8 @@ export function Html5Player({
   // before the first play the poster block (play or resume, plus length) owns the centre
   const showPoster = !started && !error && !waiting && !switching
   const showBigPlay = started && !playing && !waiting && !switching && !ended && !error
+  // the paused Play's button, so a caption that would cover it gives way (CalloutOverlay)
+  const [bigPlayEl, setBigPlayEl] = useState<HTMLButtonElement | null>(null)
   const replay = useCallback(() => {
     revealForPlay(containerRef.current)
     seek(0, true)
@@ -685,6 +700,7 @@ export function Html5Player({
         enabled={started && !ended && !error}
         controlsShown={controlsShown}
         caption={captionsOn ? cue : ''}
+        pausedPlay={showBigPlay ? bigPlayEl : null}
         onActiveChange={onActiveCalloutsChange}
       />
 
@@ -699,17 +715,21 @@ export function Html5Player({
       ) : null}
 
       {/* poster: play (or resume) plus the video's length and chapter count. The seek bar's 44 px target
-          reaches 20 px above its track (with a mouse too), so below sm the column sits higher, at any
-          pointer: the length pill clears the track and the Resume pills' 44 px targets (44 px drawn on a
-          touch screen) clear the seek target. The length pill itself still sits on the seek target, or
-          within a finger's reach of it, on phones up to about 400 px wide, and the control bar is drawn
-          above the poster, so a tap on the pill used to seek to the middle. On a touch screen a tap on the
-          pill plays, as the Play button does: its wrapper's invisible ::after, the pill's size, takes the
-          tap above the control bar (z-20 over its z-10), while the pill is drawn where it was, under the
-          bar's menus and tooltips. With a mouse it takes no clicks, as before. While a menu is open (it
-          covers the picture on a phone) the menu takes the tap. */}
+          reaches 20 px above its track (with a mouse too), and the control bar is up before the first
+          play, so the poster block is centred in the picture above that target: its bottom padding is
+          the target's top (92 px below sm, 96 from sm, as the end screen's box), so nothing of it takes
+          the seek bar's taps (owner: 44 px targets). A small player has too little picture there for
+          the column: a 320 px phone has 70 px, and the column takes 86 (a 56 px Play, a 6 px gap, a
+          24 px pill). So below a 360 px player (432 from sm, where the Play is 80 px) the length sits
+          beside the Play, and gives way to the Resume pills, which leave no room beside them.
+          playerLayout.test.ts holds the sums. On a touch screen a tap on the length plays, as the Play
+          button does (a tap there once fell through to the seek bar and jumped to the middle): its
+          wrapper's invisible ::after, the pill's size, takes the tap above the control bar (z-20 over
+          its z-10), while the pill is drawn under the bar's menus and tooltips. With a mouse it takes
+          no clicks, as before. While a menu is open (it covers the picture on a phone) the menu takes
+          the tap. */}
       {showPoster ? (
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-linear-to-t from-black/60 via-black/10 to-black/5 px-3 pb-16 sm:gap-3.5 sm:pb-14">
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-linear-to-t from-black/60 via-black/10 to-black/5 px-3 pb-[5.75rem] sm:gap-3.5 sm:pb-[6rem] max-sm:@max-[22.5rem]:flex-row max-sm:@max-[22.5rem]:gap-3 sm:@max-[27rem]:flex-row">
           {resumeOffer !== null ? (
             <div className="pointer-events-auto flex animate-pop-in items-center gap-1 rounded-full bg-black/80 p-1 text-sm shadow-pop backdrop-blur">
               <button
@@ -753,7 +773,10 @@ export function Html5Player({
             data-poster-length=""
             aria-hidden="true"
             onClick={startPlay}
-            className="relative pointer-coarse:pointer-events-auto after:absolute after:inset-0 after:z-20 after:content-[''] group-has-[[role=menu]]/player:pointer-events-none"
+            className={cx(
+              "relative pointer-coarse:pointer-events-auto after:absolute after:inset-0 after:z-20 after:content-[''] group-has-[[role=menu]]/player:pointer-events-none",
+              resumeOffer !== null && 'max-sm:@max-[22.5rem]:hidden sm:@max-[27rem]:hidden',
+            )}
           >
             <p className="flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white/90 shadow-pop backdrop-blur-sm sm:text-[0.8rem] @5xl:text-sm">
               <span className="font-mono tabular-nums">{formatClock(duration)}</span>
@@ -768,19 +791,25 @@ export function Html5Player({
         </div>
       ) : null}
 
-      {/* big play button (paused mid-video). It steps aside while a correction or key-step card is up:
-          on a phone the card covers the middle of the picture, and the control bar (always up while
-          paused) has its own play button. It stays while it has keyboard focus, so focus never vanishes,
-          and is drawn above the card (z-30 over the overlay's z-20) so the focused button can be seen. */}
-      {/* paused mid-video: the big Play. On a phone the control bar (drawn above it) reaches over its lower
-          part, and from about 360 px wide down over its middle too, so a tap on it used to seek instead of
-          play. On a touch screen its invisible ::after, the button's size, takes the tap above the bar (z-20
-          over its z-10), while the button is drawn where it was, under the bar's menus; while a menu is open
-          the ::after steps aside, so the menu takes what it covers and the button the rest, as before. Not
-          with a mouse: its hover scale makes the button a stacking context, which would sink the ::after
-          under the bar and make the hover flicker on a small player. */}
+      {/* paused mid-video: the big Play. Centred in the whole picture it reached the seek bar's 44 px
+          target on a phone (at a 320 px phone's 288 px player it spanned 53 to 109 px from the top, the
+          target 70 to 114), so a tap on the track there played instead of seeking. Now it is centred in
+          the picture above that target, as the poster block is: its bottom padding is the target's top
+          (92 px below sm, 96 from sm), so neither the button nor its tap box reaches the target at any
+          player width (a 288 px player has 70 px there for the 56 px button; playerLayout.test.ts holds
+          the sums). From sm, on a player under 384 px, the control bar's top padding (drawn above the
+          button) still reaches over its lower part: on a touch screen the button's invisible ::after, its
+          own size, takes the tap above the bar (z-20 over its z-10), while the button is drawn where it
+          is, under the bar's menus; while a menu is open the ::after steps aside, so the menu takes what
+          it covers and the button the rest. Not with a mouse: its hover scale makes the button a stacking
+          context, which would sink the ::after under the bar and make the hover flicker on a small player.
+          It steps aside while a correction or key-step card is up (on a phone the card covers the middle
+          of the picture) and while the title strip is up (on a small player the strip, about 38 px tall
+          at 288 px, reaches down over it); the control bar, always up while paused, has its own play
+          button. It stays while it has keyboard focus, so focus never vanishes, and is drawn above the
+          callouts (z-30 over the overlay's z-20) so the focused button can be seen. */}
       {showBigPlay ? (
-        <div className="pointer-events-none absolute inset-0 grid place-items-center bg-linear-to-t from-black/45 via-transparent to-transparent focus-within:z-30 group-has-[[data-lower-third]]/player:not-focus-within:hidden">
+        <div className="pointer-events-none absolute inset-0 grid place-items-center bg-linear-to-t from-black/45 via-transparent to-transparent pb-[5.75rem] sm:pb-[6rem] focus-within:z-30 group-has-[[data-lower-third]]/player:not-focus-within:hidden group-has-[[data-title-strip]]/player:not-focus-within:hidden">
           <button
             type="button"
             onClick={() => {
@@ -789,6 +818,7 @@ export function Html5Player({
               focusControls()
             }}
             aria-label="Play"
+            ref={setBigPlayEl}
             className="pointer-events-auto relative pointer-coarse:after:absolute pointer-coarse:after:inset-0 pointer-coarse:after:z-20 pointer-coarse:after:rounded-full pointer-coarse:after:content-[''] group-has-[[role=menu]]/player:after:pointer-events-none grid size-14 place-items-center rounded-full bg-player-accent text-player-on-accent shadow-pop ring-4 ring-white/15 transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white focus-visible:shadow-[0_0_0_8px_#000] sm:size-20 @5xl:size-24"
           >
             <PlayIcon size={30} className="ml-1" />
@@ -882,7 +912,8 @@ export function Html5Player({
             356 px, and the row is the player less 24 px of padding (16 below sm). So: mute from 448
             (needs 432), the 10 s skips from 528 (524), the volume slider from 608 (604, a mouse only),
             picture-in-picture from 672 (650) and keyboard shortcuts from 768 (696, a mouse only); below
-            320 the time drops its "/ length" (the poster showed the length). The chapter title takes
+            320 the time drops its "/ length" (the poster showed the length, but not beside the Resume
+            pills, which leave it no room there). The chapter title takes
             what is left from 768 and truncates. playerLayout.test.ts holds these sums. */}
         <div className="flex items-center gap-0.5">
           <Tooltip content={playing ? 'Pause (k)' : 'Play (k)'} align="start">
@@ -983,7 +1014,7 @@ function EndScreenSlot({ render, replay }: { render: (api: { replay: () => void 
   return render({ replay })
 }
 
-/** "1:23 / 4:56 · Chapter title" — re-renders on timeupdate only. Also reports chapter changes upward. */
+/** "1:23 / 4:56 · Chapter title": re-renders on timeupdate only. Also reports chapter changes upward. */
 function TimeReadout({
   video,
   duration,
@@ -1014,7 +1045,7 @@ function TimeReadout({
       {chapter ? (
         <span className="ml-1.5 hidden min-w-0 truncate text-sm text-white/75 @3xl:inline">
           <span aria-hidden="true" className="mr-2 text-white/40">
-            •
+            ·
           </span>
           {chapter.title}
         </span>

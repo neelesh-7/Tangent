@@ -230,9 +230,9 @@ const HOME: HomeSection[] = [
   { name: 'units', top: 900, height: 4801, config: STAGE_PRESETS.array, ...UNITS_SECTION },
   { name: 'browse', top: 5701, height: 1125, config: STAGE_PRESETS.browse, ...BROWSE_SECTION },
   { name: 'tests', top: 6826, height: 1175, config: STAGE_PRESETS.mono, ...AFTER_BROWSE },
-  { name: 'how', top: 8001, height: 850, config: { ...STAGE_PRESETS.quiet, set: 'mono' } },
-  { name: 'quotes', top: 8850, height: 1429, config: STAGE_PRESETS.quiet },
-  { name: 'account', top: 10279, height: 437, config: STAGE_PRESETS.quiet },
+  { name: 'how', top: 8001, height: 850, config: STAGE_PRESETS.helix },
+  { name: 'quotes', top: 8850, height: 1429, config: STAGE_PRESETS.column },
+  { name: 'account', top: 10279, height: 437, config: STAGE_PRESETS.plates },
 ]
 const PAGE_END = 10279
 
@@ -1024,7 +1024,7 @@ describe('orientation through every transition', () => {
   const SEQUENCES: { name: string; configs: StageConfig[] }[] = [
     {
       name: 'home',
-      configs: [STAGE_PRESETS.hero, STAGE_PRESETS.array, STAGE_PRESETS.browse, STAGE_PRESETS.mono, { ...STAGE_PRESETS.quiet, set: 'mono' }, STAGE_PRESETS.quiet],
+      configs: [STAGE_PRESETS.hero, STAGE_PRESETS.array, STAGE_PRESETS.browse, STAGE_PRESETS.mono, STAGE_PRESETS.helix, STAGE_PRESETS.column, STAGE_PRESETS.plates],
     },
     { name: 'home, returning', configs: [STAGE_PRESETS.browse, STAGE_PRESETS.quiet, STAGE_PRESETS.mono] },
     { name: 'units page', configs: [STAGE_PRESETS.units, STAGE_PRESETS.array] },

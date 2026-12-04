@@ -107,6 +107,9 @@ export function Harness() {
           <Section name="Units (a livelier ring)" config={STAGE_PRESETS.units} />
           <Section name={`Unit: ${unit2?.title ?? 'all'}`} config={{ ...STAGE_PRESETS.unit, set: unit2 ? { unit: unit2.id } : 'all' }} />
           <Section name="Tests and exam (mono)" config={STAGE_PRESETS.mono} />
+          <Section name="How Tangent works (helix)" config={STAGE_PRESETS.helix} />
+          <Section name="Quote (column)" config={STAGE_PRESETS.column} />
+          <Section name="Account strip (plates)" config={STAGE_PRESETS.plates} />
           <Section name="Quiet" config={STAGE_PRESETS.quiet} />
         </>
       ) : null}

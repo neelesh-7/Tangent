@@ -45,3 +45,8 @@ export function calloutSetKey(callouts: readonly { key: string }[]): string {
     .sort()
     .join('|')
 }
+
+/** True when two boxes share any height (top and bottom in the same coordinates); an empty box shares none (the overlay's caption and the paused Play). */
+export function overlapsVertically(a: { top: number; bottom: number }, b: { top: number; bottom: number }): boolean {
+  return a.bottom > a.top && b.bottom > b.top && a.top < b.bottom && b.top < a.bottom
+}

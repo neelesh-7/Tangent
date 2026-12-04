@@ -96,7 +96,6 @@ const ones = new Float64Array(n).fill(1)
 const unitSet = { unit: cards[0]?.unitId ?? 'u1' }
 const UNIT = { ...STAGE_PRESETS.unit, set: unitSet }
 const UNIT_LOWER = { ...STAGE_PRESETS.units, set: unitSet }
-const MONO_QUIET: StageConfig = { ...STAGE_PRESETS.quiet, set: 'mono' }
 
 const SCREENS: Viewport[] = [
   { width: 1440, height: 900 },
@@ -115,7 +114,9 @@ const LAYOUTS: [string, StageConfig][] = [
   ['unit page ring', UNIT],
   ['unit page, lower', UNIT_LOWER],
   ['tests and exam', STAGE_PRESETS.mono],
-  ['how it works', MONO_QUIET],
+  ['how it works', STAGE_PRESETS.helix],
+  ['the quote', STAGE_PRESETS.column],
+  ['the account strip', STAGE_PRESETS.plates],
   ['quiet', STAGE_PRESETS.quiet],
 ]
 
@@ -126,8 +127,9 @@ const NEIGHBOURS: [string, StageConfig, StageConfig][] = [
   ['browse ring to tests and exam', STAGE_PRESETS.browse, STAGE_PRESETS.mono],
   ['browse ring to keep going', STAGE_PRESETS.browse, STAGE_PRESETS.quiet],
   ['keep going to tests and exam', STAGE_PRESETS.quiet, STAGE_PRESETS.mono],
-  ['tests and exam to how it works', STAGE_PRESETS.mono, MONO_QUIET],
-  ['how it works to the quotes', MONO_QUIET, STAGE_PRESETS.quiet],
+  ['tests and exam to how it works', STAGE_PRESETS.mono, STAGE_PRESETS.helix],
+  ['how it works to the quote', STAGE_PRESETS.helix, STAGE_PRESETS.column],
+  ['the quote to the account strip', STAGE_PRESETS.column, STAGE_PRESETS.plates],
   ['units page ring to its array', STAGE_PRESETS.units, STAGE_PRESETS.array],
   ['unit page to its lower half', UNIT, UNIT_LOWER],
 ]
@@ -280,8 +282,9 @@ describe('the covers never pass through each other', () => {
       { top: 5701, config: STAGE_PRESETS.browse, ...BROWSE_SECTION },
       { top: 6826, config: STAGE_PRESETS.quiet, ...AFTER_BROWSE },
       { top: 7606, config: STAGE_PRESETS.mono, ...AFTER_BROWSE },
-      { top: 8781, config: MONO_QUIET },
-      { top: 9630, config: STAGE_PRESETS.quiet },
+      { top: 8781, config: STAGE_PRESETS.helix },
+      { top: 9630, config: STAGE_PRESETS.column },
+      { top: 11059, config: STAGE_PRESETS.plates },
     ]
     const END = 11059
     const dt = 1 / 60

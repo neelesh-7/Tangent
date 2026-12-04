@@ -230,6 +230,44 @@ describe('activityLog', () => {
   })
 })
 
+describe('activityLog: a video played on several days', () => {
+  const day = (d: number, h: number) => local(2026, 11, d, h)
+  const s = makeState({
+    videos: {
+      L1: makeVideo({
+        lessonId: 'L1',
+        watchedSec: 900,
+        maxWatchedSec: 600,
+        durationSec: 600,
+        completed: true,
+        updatedAt: day(5, 18),
+        days: { '2026-11-02': { at: day(2, 20), sec: 600 }, '2026-11-04': { at: day(4, 7), sec: 20 }, '2026-11-05': { at: day(5, 18), sec: 280 } },
+      }),
+    },
+  })
+  const names = { lesson: (id: string) => `Lesson ${id}` }
+
+  it('gives one row per day it was played, each with that day’s time; only the latest says how far it got', () => {
+    const rows = activityLog(s, {}, names)
+    expect(rows.map((r) => ({ id: r.id, ts: r.ts, title: r.title, detail: r.detail, seconds: r.seconds, finished: r.finished }))).toEqual([
+      { id: 'video:L1:2026-11-05', ts: day(5, 18), title: 'Watched 5 min of Lesson L1', detail: 'Video finished', seconds: 280, finished: true },
+      { id: 'video:L1:2026-11-04', ts: day(4, 7), title: 'Watched < 1 min of Lesson L1', detail: '', seconds: 20, finished: false },
+      { id: 'video:L1:2026-11-02', ts: day(2, 20), title: 'Watched 10 min of Lesson L1', detail: '', seconds: 600, finished: false },
+    ])
+    // the minutes add up to the time watched, never counted twice
+    expect(activityTotals(rows)).toEqual({ practiceSec: 0, totalSec: 900 })
+  })
+
+  it('filters each day by its own time', () => {
+    expect(activityLog(s, { from: day(3, 0), to: day(4, 23) }).map((r) => r.id)).toEqual(['video:L1:2026-11-04'])
+  })
+
+  it('a video under a minute in all is still left out, whatever its days', () => {
+    const short = makeState({ videos: { L2: makeVideo({ lessonId: 'L2', watchedSec: 50, updatedAt: day(5, 9), days: { '2026-11-04': { at: day(4, 9), sec: 25 }, '2026-11-05': { at: day(5, 9), sec: 25 } } }) } })
+    expect(activityLog(short)).toEqual([])
+  })
+})
+
 describe('session titles and history lists', () => {
   const t = (over: Partial<SessionRecord>) => sessionTitle(makeSession(over), { lesson: () => 'The Power Rule', course: () => 'Calculus & Vectors' })
   it('names each kind of session, without skills or challenges', () => {

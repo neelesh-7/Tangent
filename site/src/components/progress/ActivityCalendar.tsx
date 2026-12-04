@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ACTIVITY_LEVELS, activityLevel } from './activityLevels'
-import { calendarGrid, calendarYears, isActiveDay, type CalendarCell, type CalendarView, type DayActivity } from './calendarGrid'
+import { calendarGrid, calendarYears, isActiveDay, monthSpans, type CalendarCell, type CalendarView, type DayActivity } from './calendarGrid'
 import { CheckIcon } from './icons'
 import { formatFullDate, plural } from './format'
 import { cx } from './styles'
@@ -40,8 +40,9 @@ function describe(a: DayActivity | undefined): string {
 
 /**
  * Days active, the way GitHub draws contributions (owner, Nov 28): one rounded square per day in
- * Sunday-first week columns across the whole content width, month names on top, Mon, Wed and Fri on
- * the left, the Less to More key under it and a heading that counts the questions answered. It
+ * Sunday-first week columns across the whole content width, month names on top (each only where it
+ * fits), Mon, Wed and Fri on the left, the Less to More key under it and a heading that counts the
+ * questions answered. It
  * opens on the last 12 months; the years beside it (above it on a phone), from the learner's first
  * visit to this one, show a calendar year instead. Days before the first visit are faint and say
  * nothing; days after today aren't drawn.
@@ -63,7 +64,8 @@ export function ActivityCalendar({ activity, firstDay, now, initialView = { kind
   const heading = `${plural(grid.questions, 'question')} answered ${where}`
   const summary = `Days active ${where}: active on ${plural(grid.activeDays, 'day')}, ${plural(grid.questions, 'question')} answered.`
 
-  // whether the grid is wider than its box (a phone): then the box scrolls and takes keyboard focus
+  // whether the grid is wider than its box (a phone): then the box scrolls and takes keyboard focus.
+  // Checked again when the view changes: the grid's width can change then (53 or 54 weeks), the box's does not.
   useLayoutEffect(() => {
     const box = scrollRef.current
     if (!box || typeof ResizeObserver === 'undefined') return
@@ -71,8 +73,9 @@ export function ActivityCalendar({ activity, firstDay, now, initialView = { kind
     check()
     const ro = new ResizeObserver(check)
     ro.observe(box)
+    if (box.firstElementChild) ro.observe(box.firstElementChild)
     return () => ro.disconnect()
-  }, [])
+  }, [grid])
 
   // open each view at its latest day: today's week at the right edge (the year's end for a past year)
   useLayoutEffect(() => {
@@ -141,11 +144,8 @@ export function ActivityCalendar({ activity, firstDay, now, initialView = { kind
           style={{ gridTemplateColumns: `2rem repeat(${grid.weeks.length}, minmax(var(--cal-cell), 1fr))` }}
         >
           <span data-corner="" aria-hidden="true" className="sticky left-0 z-10 bg-canvas" />
-          {grid.months.map((m, i) => (
-            // no width of its own: a name runs on over the next weeks instead of widening its column
-            <span key={i} data-month="" aria-hidden="true" className="w-0 overflow-visible text-xs leading-5 whitespace-nowrap text-muted data-covered:invisible">
-              {m}
-            </span>
+          {monthSpans(grid.months).map((m, i) => (
+            <MonthName key={i} label={m.label} weeks={m.weeks} />
           ))}
           {WEEKDAY_LABELS.map((label, row) => (
             <WeekdayRow key={row} label={label} cells={grid.weeks.map((week) => week[row])} />
@@ -187,6 +187,34 @@ function YearButton({ pressed, onClick, children }: { pressed: boolean; onClick:
       {pressed ? <CheckIcon size={16} /> : null}
       {children}
     </button>
+  )
+}
+
+/**
+ * A month's name over its run of weeks (calendarGrid.ts monthSpans), drawn only where it fits: the
+ * name follows a zero-width spacer in a one-line box that wraps, so a name wider than its run moves
+ * to the second line, which the box cuts off. Nothing runs past the grid's right edge, so the box
+ * around the grid never scrolls sideways for a name, and a name is never shown cut ("De").
+ *
+ * The maths, with N weeks (53 for the last 12 months): a run of k weeks is k·c + (k−1)·g wide, where
+ * c = max(--cal-cell, (W − 2rem − N·g) / N) for a grid W wide, g the gap (3 px on a phone, 2 px from
+ * sm, 4 px from xl) and --cal-cell 14 px on a phone, 9 px from sm. A name is 12 px text, about 20 to
+ * 23 px wide. So the name over the last week alone (1 week: 9.6 px at 768, 13.3 at 1024, 11.3 at
+ * 1280, 13.6 at 1440, 14 on a phone) is left out, as GitHub does, until a very wide screen has room.
+ * Over the last two weeks it shows from 1024 (26.7 px at 1280, more at 1024 and 1440) and on a phone
+ * (31 px); at 768 (21.2 px) "Dec" fits and "May" does not.
+ */
+function MonthName({ label, weeks }: { label: string; weeks: number }) {
+  return (
+    // no width of its own (its text is out of the flow), so a name never widens a column
+    <span data-month="" aria-hidden="true" className="relative h-5 data-covered:invisible" style={{ gridColumn: `span ${weeks}` }}>
+      {label ? (
+        <span className="absolute inset-0 flex flex-wrap overflow-hidden">
+          <span className="h-5 w-0" />
+          <span className="text-xs leading-5 whitespace-nowrap text-muted">{label}</span>
+        </span>
+      ) : null}
+    </span>
   )
 }
 

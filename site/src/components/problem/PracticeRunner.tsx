@@ -16,8 +16,7 @@ import { SessionProgress, type DotStatus } from './SessionProgress'
 import { SessionSummary, type BonusOutcome } from './SessionSummary'
 import { useStopwatch } from './useStopwatch'
 import { prefersReducedMotion } from '../ui/useMediaQuery'
-import { mathTextToSpeech } from '../math/speech'
-import { RETRY_CORRECT_LINE } from './messages'
+import { resultAnnouncement } from './messages'
 
 function scrollBehavior(): ScrollBehavior {
   return prefersReducedMotion() ? 'auto' : 'smooth'
@@ -54,27 +53,14 @@ function reasonOf(ref: ProblemRef): ReviewReason | undefined {
   return r === 'mistake' || r === 'due' || r === 'weak' ? r : undefined
 }
 
-const allBlank = (r: ProblemResult) => r.parts.length > 0 && r.parts.every((p) => p.generic === 'blank')
-
 /**
- * What a screen reader hears right after Check (the feedback panel itself is not a live
- * region, and focus moves to "Try again" or "Next"). Plain words, no LaTeX.
+ * Where the learner is on the current question: answering it, or done (checked, or "Show me
+ * how"), with the feedback showing. There is no second try: a miss shows the correct answer and
+ * the worked solution at once (owner, message 1), so another go at the same question would only
+ * copy them. The fresh questions of the same kind come from the bonus question and from
+ * "Practice my mistakes" (review).
  */
-function resultAnnouncement(problem: Problem, r: ProblemResult, opts: { hint: boolean; retry: boolean }): string {
-  if (allBlank(r)) return 'Here’s how to do it. The worked solution is below.'
-  if (r.correct) return opts.retry ? `That’s it. ${RETRY_CORRECT_LINE}` : 'Correct.'
-  const right = r.parts.filter((p) => p.correct).length
-  const head = problem.parts.length > 1 && right > 0 ? `Not quite: ${right} of ${problem.parts.length} parts right.` : 'Not quite.'
-  const label = r.parts.find((p) => !p.correct && p.misconception)?.misconception?.label
-  const why = label ? ` ${mathTextToSpeech(label).replace(/\.?$/, '.')}` : ''
-  return opts.hint ? `${head}${why} Try again, or choose Show me how.` : `${head}${why} The correct answer and the worked solution are below.`
-}
-
-/**
- * Where the learner is on the current question:
- * answer → (wrong) hint → retry → done, or answer → done (right, or "Show me how").
- */
-type Stage = 'answer' | 'hint' | 'retry' | 'done'
+type Stage = 'answer' | 'done'
 
 export type RunnerMode = Extract<SessionRecord['mode'], 'practice' | 'review' | 'unit-test'>
 
@@ -111,25 +97,24 @@ export interface PracticeRunnerProps {
 /**
  * One problem at a time with instant feedback. Starts a progress session on
  * mount (opening on question 1: at the first Check or "Show me how") and
- * records an attempt on the FIRST Check of each problem (that is what counts
- * for the score and for review). A wrong first answer gets a hint
- * (the likely mistake, a self-check and the video moment) and one "Try again";
- * a second miss — or "Show me how" — shows the full worked solution. The
- * session finishes after the last question, then the summary shows. A
- * practice set that ends with exactly one miss offers a bonus question first
- * (recorded in the same session); getting it right finishes with `bonusRedeemed`.
+ * records an attempt on the one Check of each problem (that is what counts
+ * for the score and for review). Every Check shows the feedback at once: a
+ * wrong answer shows what was wrong (your answer beside the correct one), why
+ * (the recognised mistake) and the full worked solution, step by step, then
+ * "Next question". The session finishes after the last question, then the
+ * summary shows. A practice set that ends with exactly one miss offers a
+ * bonus question first (recorded in the same session); getting it right
+ * finishes with `bonusRedeemed`.
  */
 export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart, focusOnStart = false, opensOnQuestion = false }: PracticeRunnerProps) {
   const { entries, failed } = useMemo(() => generateEntries(refs), [refs])
   const [index, setIndex] = useState(0)
   const [responses, setResponses] = useState<Responses>({})
   const responsesRef = useRef<Responses>({})
-  /** first-check result of each question (the one that counts) */
+  /** the checked result of each question (the one that counts) */
   const [results, setResults] = useState<(ProblemResult | null)[]>(() => entries.map(() => null))
   const [times, setTimes] = useState<number[]>(() => entries.map(() => 0))
   const [stage, setStage] = useState<Stage>('answer')
-  /** the second try's result on the current question (not recorded) */
-  const [retryResult, setRetryResult] = useState<ProblemResult | null>(null)
   const [usedHint, setUsedHint] = useState(false)
   const [nudge, setNudge] = useState(false)
   /** the latest checked result in words, for the polite live region */
@@ -145,11 +130,10 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
   const stopwatch = useStopwatch()
   const feedbackRef = useRef<HTMLDivElement>(null)
   const nextRef = useRef<HTMLButtonElement>(null)
-  const tryAgainRef = useRef<HTMLButtonElement>(null)
   const topRef = useRef<HTMLDivElement>(null)
   const questionRef = useRef<HTMLDivElement>(null)
   const offerRef = useRef<HTMLDivElement>(null)
-  /** indices already recorded / session already closed — guards fast double Enter */
+  /** indices already recorded / session already closed: guards fast double Enter */
   const recorded = useRef(new Set<number>())
   const closed = useRef(false)
   /** when the current answer was checked: the Enter that checks it must not also press the next button */
@@ -209,32 +193,21 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
     }
   }, [])
 
-  // After checking: show the feedback and move focus to the next action (Try again or Next).
+  // After checking: show the feedback and move focus to "Next question" (or "See results").
   useEffect(() => {
-    const focusNext = (button: HTMLButtonElement | null) => {
-      button?.focus({ preventScroll: true })
-      if (!viaKeyboard.current) {
-        feedbackRef.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
-        return
-      }
-      // keyboard: the feedback (at once, so where that leaves the button can be measured), then the
-      // button if it is still off screen, which puts it just above the bottom edge with as much of
-      // the feedback above it as fits
-      feedbackRef.current?.scrollIntoView({ block: 'nearest' })
-      const r = button?.getBoundingClientRect()
-      if (button && r && (r.bottom > window.innerHeight || r.top < 0)) button.scrollIntoView({ block: 'nearest' })
+    if (stage !== 'done') return
+    const button = nextRef.current
+    button?.focus({ preventScroll: true })
+    if (!viaKeyboard.current) {
+      feedbackRef.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
+      return
     }
-    if (stage === 'hint') focusNext(tryAgainRef.current)
-    else if (stage === 'done') focusNext(nextRef.current)
-    else if (stage === 'retry') {
-      const input = questionRef.current?.querySelector<HTMLElement>('math-field, input:not([type="radio"]), input[type="radio"]:checked, input[type="radio"], textarea')
-      input?.focus({ preventScroll: true })
-      // the first answer box may be above the fold by now (Try again sits under the feedback): show it
-      // to a keyboard user (a hidden radio is drawn by its label)
-      const box = input?.closest('label') ?? input
-      const r = box?.getBoundingClientRect()
-      if (box && r && viaKeyboard.current && (r.bottom > window.innerHeight || r.top < 0)) box.scrollIntoView({ block: 'nearest' })
-    }
+    // keyboard: the feedback (at once, so where that leaves the button can be measured), then the
+    // button if it is still off screen, which puts it just above the bottom edge with as much of
+    // the feedback above it as fits
+    feedbackRef.current?.scrollIntoView({ block: 'nearest' })
+    const r = button?.getBoundingClientRect()
+    if (button && r && (r.bottom > window.innerHeight || r.top < 0)) button.scrollIntoView({ block: 'nearest' })
   }, [stage])
 
   useEffect(() => {
@@ -250,7 +223,7 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
     setNudge(false)
   }, [])
 
-  /** First check of a question: recorded (the score, and what review brings back). */
+  /** Check (or "Show me how"): recorded once per question (the score, and what review brings back). */
   const submitFirst = useCallback(
     (reveal = false) => {
       if (!entry || recorded.current.has(index)) return
@@ -289,40 +262,13 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
       setResults((prev) => prev.map((r, i) => (i === index ? checked : r)))
       setTimes((prev) => prev.map((t, i) => (i === index ? timeSec : t)))
       setNudge(false)
-      const toHint = !(checked.correct || reveal || allBlank(checked))
-      setAnnouncement(resultAnnouncement(entry.problem, checked, { hint: toHint, retry: false }))
-      setStage(toHint ? 'hint' : 'done')
+      // right, wrong or "Show me how": the full feedback at once (a miss: your answer and the correct
+      // one, why, and the worked solution), then Next
+      setAnnouncement(resultAnnouncement(entry.problem, checked))
+      setStage('done')
     },
     [entry, index, stopwatch, mode, lessonId, usedHint, ensureSession],
   )
-
-  /** Second try: checked for feedback only (the first answer already counted). */
-  const submitRetry = useCallback(
-    (reveal = false) => {
-      if (!entry || stage !== 'retry') return
-      if (reveal) {
-        setStage('done')
-        return
-      }
-      const current = responsesRef.current
-      if (!isProblemAnswered(entry.problem, current)) {
-        setNudge(true)
-        return
-      }
-      checkedAt.current = performance.now()
-      const again = checkProblem(entry.problem, normaliseResponses(entry.problem, current))
-      setRetryResult(again)
-      setNudge(false)
-      setAnnouncement(resultAnnouncement(entry.problem, again, { hint: false, retry: true }))
-      setStage('done')
-    },
-    [entry, stage],
-  )
-
-  const tryAgain = () => {
-    if (performance.now() - checkedAt.current < 400) return
-    setStage('retry')
-  }
 
   const finish = useCallback((bonusRedeemed: boolean) => {
     if (closed.current) return
@@ -341,7 +287,6 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
     setResponses({})
     setUsedHint(false)
     setStage('answer')
-    setRetryResult(null)
   }
 
   // plain function (not useCallback): it reads this render's results/offer, and nothing depends on its identity
@@ -469,21 +414,18 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
       </Badge>
     )
 
-  // what the card shows: the first result (hint), nothing while retrying, then the final result
-  const shown = stage === 'answer' || stage === 'retry' ? null : stage === 'hint' ? result : (retryResult ?? result)
+  // what the card shows: nothing while answering, then the checked result with its full feedback
+  const shown = stage === 'done' ? result : null
   const onCardSubmit = () => {
     if (stage === 'answer') submitFirst()
-    else if (stage === 'retry') submitRetry()
-    else if (stage === 'hint') tryAgain()
     else next()
   }
-  const finalCorrect = Boolean((retryResult ?? result)?.correct)
 
   return (
     <div className="max-w-[48rem] space-y-6 pt-6 sm:pt-8">
       {/* always rendered, so each new result is announced (empty between questions) */}
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-        {stage === 'answer' || stage === 'retry' ? '' : announcement}
+        {stage === 'done' ? announcement : ''}
       </p>
       <div ref={topRef} className="scroll-mt-[calc(var(--app-header-h,3.5rem)+1rem)] border-b border-line pb-5">
         {isBonus ? (
@@ -507,8 +449,6 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
             onResponseChange={setResponse}
             onSubmit={onCardSubmit}
             result={shown}
-            feedbackTier={stage === 'hint' ? 'hint' : 'full'}
-            feedbackRetry={stage === 'done' && retryResult !== null}
             label={isBonus ? 'Bonus question' : `Question ${index + 1}`}
             labelHidden
             headerAside={aside}
@@ -518,12 +458,6 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
             autoFocus={!(opensOnQuestion && index === 0)}
             feedbackRef={feedbackRef}
           />
-          {stage === 'retry' ? (
-            <p role="status" className="mt-5 flex items-center gap-2 text-body font-medium text-muted">
-              <RotateIcon size={18} className="shrink-0" />
-              Second try. Fix your answer and check it again.
-            </p>
-          ) : null}
           {/* the nudge carries a warning sign and words, not only the warning colour */}
           <p role="status" aria-live="polite" className={nudge ? 'mt-5 flex items-start gap-2 text-body font-medium text-warning' : 'sr-only'}>
             {nudge ? <AlertIcon size={18} className="mt-0.5 shrink-0" /> : null}
@@ -536,7 +470,7 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
         {stage === 'done' ? (
           <>
             <span className="hidden flex-1 items-center gap-2 text-body text-muted sm:flex">
-              {finalCorrect ? <CheckIcon size={18} className="shrink-0 text-success" /> : null}
+              {result?.correct ? <CheckIcon size={18} className="shrink-0 text-success" /> : null}
               {isBonus
                 ? result?.correct
                   ? 'Bonus earned. This counts as a perfect set.'
@@ -551,33 +485,13 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
               {leadsToBonus ? 'Continue' : isLast ? 'See results' : 'Next question'}
             </Button>
           </>
-        ) : stage === 'hint' ? (
-          <>
-            <Button variant="ghost" size="lg" onClick={() => setStage('done')} className="-ml-3 shrink-0">
-              Show me how
-            </Button>
-            <span className="hidden flex-1 sm:block" />
-            <Button ref={tryAgainRef} size="lg" onClick={tryAgain} leading={<RotateIcon size={18} />} className="flex-1 sm:flex-none sm:min-w-36">
-              Try again
-            </Button>
-          </>
         ) : (
           <>
-            <Button
-              variant="ghost"
-              size="lg"
-              onClick={() => (stage === 'retry' ? submitRetry(true) : submitFirst(true))}
-              className="-ml-3 shrink-0"
-            >
+            <Button variant="ghost" size="lg" onClick={() => submitFirst(true)} className="-ml-3 shrink-0">
               Show me how
             </Button>
             <span className="hidden flex-1 sm:block" />
-            <Button
-              size="lg"
-              onClick={() => (stage === 'retry' ? submitRetry() : submitFirst())}
-              aria-disabled={!answered || undefined}
-              className="flex-1 sm:flex-none sm:min-w-36"
-            >
+            <Button size="lg" onClick={() => submitFirst()} aria-disabled={!answered || undefined} className="flex-1 sm:flex-none sm:min-w-36">
               Check
             </Button>
           </>

@@ -92,6 +92,20 @@ class Captions(unittest.TestCase):
         # only a cue's first word has its own time (render.py starts a cue at its first word)
         self.assertEqual([w.exact for w in words], [True, False, False, False, False, False])
 
+    def test_a_transcripts_us_spelling_matches_the_captions_canadian_spelling(self) -> None:
+        # render.py writes the captions in Canadian spelling, but the transcripts keep Whisper's US words
+        self.assertEqual(retime.token('Kilometers,'), 'kilometres')
+        self.assertEqual(retime.token('30-kilometer'), retime.token('30-kilometre'))
+        self.assertEqual(retime.token("meter's"), retime.token("metre's"))
+        self.assertEqual([retime.token(w) for w in ('parameters', 'diameter', 'recognize', 'practice')],
+                         ['parameters', 'diameter', 'recognize', 'practice'])
+        captions = retime.words_of(vtt([(1.0, 3.0, 'it travelled 30 kilometres, as labelled, in the grey'),
+                                        (3.0, 5.0, 'centre of my favourite colour')]))
+        heard = retime.words_of_transcript(transcript([(1.0 + 0.25 * k, w) for k, w in enumerate(
+            'it traveled 30 kilometers, as labeled, in the gray center of my favorite color'.split())]))
+        self.assertEqual([w.tok for w in heard], [w.tok for w in captions])
+        self.assertEqual(heard[1].raw, 'traveled')  # the words themselves are kept as written
+
     def test_times_with_and_without_hours(self) -> None:
         self.assertEqual(retime.parse_time('01:02.5'), 62.5)
         self.assertEqual(retime.parse_time('01:00:02,250'), 3602.25)

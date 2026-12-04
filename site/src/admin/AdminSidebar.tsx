@@ -2,23 +2,24 @@
  * The admin dashboard's sidebar (AdminShell.tsx): the white Tangent mark with "Tangent admin" and the
  * signed-in admin (its top block lines up with the header beside it, so the two read as one top bar,
  * like the site header with the mark top left); the sections (Jobs with the count waiting for
- * review); View site (on the site's own host); and Hide/Show at the bottom.
+ * review in a white pill); View site (on the site's own host); and Hide/Show at the bottom, a
+ * double chevron that turns with the sidebar.
  *
  * In the redesign's grammar the items are rows divided by 1 px lines. The current one is marked by
  * shape, not only by colour: a white bar down its left edge, a tint, and (expanded) an arrow at its
- * right end, besides aria-current. Expanded it shows icons and labels; collapsed it is an icon rail,
- * each icon named by its label and showing it as a tooltip. Router-free (plain links; the host may
- * take over View site's click), so both hosts use it. Its render test is in shell.test.ts.
+ * right end, besides aria-current. Expanded it shows icons, labels and the count; collapsed it is
+ * an icon rail with no labels and no count (as the owner's template draws it), each icon named by
+ * its label, with the count in words, and showing that as a tooltip. Router-free (plain links; the
+ * host may take over View site's click), so both hosts use it. Its render test is in shell.test.ts.
  */
 import type { MouseEventHandler, Ref } from 'react'
-import { Badge } from '../components/ui/Badge'
 import { cx } from '../components/ui/cx'
-import { ChartIcon, ExternalLinkIcon, GridIcon, ListIcon, PanelLeftIcon, PlusIcon, UploadIcon, type IconComponent } from '../components/ui/Icon'
+import { ChartIcon, ChevronsRightIcon, ExternalLinkIcon, GridIcon, ListIcon, PlusIcon, UploadIcon, type IconComponent } from '../components/ui/Icon'
 import { LogoMark } from '../components/ui/Logo'
 import { Tooltip } from '../components/ui/Tooltip'
 import { SITE_NAME } from '../config'
 import type { Route } from './jobs'
-import { Arrow } from './parts'
+import { Arrow, CountPill } from './parts'
 import { NAV_ITEMS, countText, navLabel, routeSection, siteLinkClick, type Section } from './shell'
 
 const SECTION_ICONS: Record<Section, IconComponent> = {
@@ -141,7 +142,8 @@ export function AdminSidebar({ id, route, username, siteHref, navigate, waiting,
             onClick={onToggle}
             className={cx(itemClass(false), collapsed ? 'justify-center pr-1' : 'gap-3 px-4')}
           >
-            <PanelLeftIcon />
+            {/* points right to show the sidebar; turned half round (pointing left) while it is open */}
+            <ChevronsRightIcon className={cx('transition-transform duration-200 ease-out motion-reduce:transition-none', !collapsed && 'rotate-180')} />
             {collapsed ? null : <span>Hide</span>}
           </button>
         </Tooltip>
@@ -162,8 +164,9 @@ interface SidebarLinkProps {
 }
 
 /**
- * One item. Collapsed it is an icon with the label as its name and tooltip, and the count as a small
- * badge on the icon. The same elements either way, so a focused item keeps its focus.
+ * One item. Expanded: the icon, the label and the count in a white pill. Collapsed: the icon only,
+ * named by the label with the count in words ("Jobs, 2 waiting for review"), which is also its
+ * tooltip. The same link either way, so a focused item keeps its focus.
  */
 function SidebarLink({ href, label, icon: Icon, current, collapsed, count, onClick }: SidebarLinkProps) {
   const name = navLabel(label, count)
@@ -178,11 +181,7 @@ function SidebarLink({ href, label, icon: Icon, current, collapsed, count, onCli
       >
         <Icon />
         {collapsed ? null : <span className="min-w-0 flex-1 truncate">{label}</span>}
-        {count > 0 ? (
-          <Badge tone="accent" size="sm" aria-hidden="true" className={cx('tabular-nums', collapsed && 'absolute top-1 right-1.5 ring-2 ring-canvas')}>
-            {countText(count)}
-          </Badge>
-        ) : null}
+        {count > 0 && !collapsed ? <CountPill>{countText(count)}</CountPill> : null}
         {current && !collapsed ? <Arrow className="text-[1.1em]" /> : null}
       </a>
     </Tooltip>

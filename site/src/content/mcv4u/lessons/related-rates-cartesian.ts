@@ -191,11 +191,6 @@ const notesDoc: NotesBlock[] = [
     md: 'We pulled the knowns and unknowns out of a long question; turned each speed into a distance (rate × time); related the distances with $a^{2} + b^{2} = c^{2}$; differentiated to relate the speeds; found $c$; and plugged in. In his experience, these questions always end up as a triangle and the Pythagorean theorem.',
   },
   {
-    id: 'rrc-recap-remember',
-    kind: 'remember',
-    md: 'From us (not in the video): the practice also has a ladder sliding down a wall, $x^{2} + y^{2} = L^{2}$. The ladder’s length is a constant, so its derivative is $0$, and $\\frac{dy}{dt}$ comes out negative because the top slides down.',
-  },
-  {
     id: 'rrc-recap-check',
     kind: 'check',
     prompt: 'In which order did he work?',
@@ -259,27 +254,32 @@ export const relatedRatesCartesian: Lesson = {
       '**3. Differentiate with respect to time:** $2a\\frac{da}{dt} + 2b\\frac{db}{dt} = 2c\\frac{dc}{dt}$ (2).',
       '**4. Find $c$ from (1), then plug everything into (2):** $\\frac{dc}{dt} = 34$ km/h (km²/h divided by km).',
     ].join('\n'),
-    '*From us (not in the video):* tests ask for a labelled diagram and "let" statements on these questions. The practice also has a ladder sliding down a wall, where the length is a constant, so $2x\\frac{dx}{dt} + 2y\\frac{dy}{dt} = 0$.',
+    '*From us (not in the video):* tests ask for a labelled diagram and "let" statements on these questions.',
   ].join('\n\n'),
-  skills: [SKILL.twoCars, SKILL.ladder, SKILL.mistake],
-  // ≈ 20 min (easy → hard; the session builder orders by difficulty — scripts/measure-assessments.ts)
+  skills: [SKILL.twoCars, SKILL.mistake],
+  // Owner rule: practice only covers what the video teaches. The sliding ladder (a constant
+  // length, a negative rate) is not in this video, so it is held back until a video teaches it.
+  heldBackSkills: [SKILL.ladder],
+  // ≈ 20 min (easy → hard; the session builder orders by difficulty: scripts/measure-assessments.ts)
   practice: {
     targetMinutes: 20,
     items: [
+      // both leave together: the case he mentions before his example
       { skillId: SKILL.twoCars, count: 1, difficulty: 1 },
-      { skillId: SKILL.ladder, count: 1, difficulty: 1 },
-      // his example's shape: the second car leaves later
+      { skillId: SKILL.mistake, count: 1, difficulty: 1 },
+      // his example's shape: the second one leaves later (whole hours)
       { skillId: SKILL.twoCars, count: 1, difficulty: 2 },
       { skillId: SKILL.mistake, count: 1, difficulty: 2 },
-      { skillId: SKILL.ladder, count: 1, difficulty: 2 },
+      { skillId: SKILL.twoCars, count: 1, difficulty: 2 },
+      // a later start with a half hour in the time or the delay
       { skillId: SKILL.twoCars, count: 1, difficulty: 3 },
-      { skillId: SKILL.ladder, count: 1, difficulty: 3 },
+      { skillId: SKILL.mistake, count: 1, difficulty: 3 },
     ],
   },
   goals: [
+    'I can underline the givens and the unknown, including a later start that relates the two objects.',
     'I can draw two objects moving at right angles and turn each rate into a distance with rate × time.',
     'I can differentiate a² + b² = c² with respect to time, find c first, and solve for dc/dt with units.',
-    'I can use the same steps for a ladder sliding down a wall, where the ladder’s length is a constant.',
   ],
   notesDoc,
 }

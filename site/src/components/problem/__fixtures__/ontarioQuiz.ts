@@ -96,7 +96,7 @@ const kuMc: Skill = {
   },
 }
 
-/** Application [3]: tangent to y = x² + b at x = a — slope (a) and y-intercept (b). */
+/** Application [3]: tangent to y = x² + b at x = a: slope (a) and y-intercept (b). */
 const appTangent: Skill = {
   id: APP_TANGENT,
   title: 'Equation of a tangent (fixture)',

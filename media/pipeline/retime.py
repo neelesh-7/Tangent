@@ -28,7 +28,8 @@ transcript is missing or unusable, or whose render map is more than 1 s off that
   {"liveDurationSec": 188.9, "newDurationSec": 201.4, "moments": [{"key": "notes:qr-ex", "live": 7.8}, ...]}
 (a bare list of moments works too; the two lengths are then 0).
 
-How: both videos become words with times (compared lower-case without punctuation; from captions,
+How: both videos become words with times (compared lower-case without punctuation and in the captions'
+Canadian spelling, so a transcript's "kilometers" matches the captions' "kilometres"; from captions,
 tags and [bracketed] editorial text are dropped, the first word of each cue keeps the cue's start and
 the others are spread evenly over the cue), and the two word lists are aligned with
 difflib.SequenceMatcher (autojunk off). For each moment the matched words in [live, live + 4 s] give
@@ -62,6 +63,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
+
+from render import fix_word
 
 NARROW = (0.0, 4.0)  # s around a moment: [live, live + 4)
 WIDE = (-4.0, 8.0)  # s: [live - 4, live + 8)
@@ -98,13 +101,15 @@ class NoWordTimes(Exception):
 @dataclass(frozen=True)
 class Word:
     t: float
-    tok: str  # lower-case letters and digits only
+    tok: str  # lower-case letters and digits only, spelled as the captions are (token())
     raw: str  # as written (for oldText / newText)
     exact: bool = True  # its own time: a transcript word, or the first word of a caption cue
 
 
 def token(raw: str) -> str:
-    return TOKEN_RE.sub('', raw.lower())
+    """A word as the two sides compare it: lower-case letters and digits only, in the captions' Canadian
+    spelling (render.py's fix_word), so a transcript's "kilometers" matches the captions' "kilometres"."""
+    return TOKEN_RE.sub('', fix_word(raw).lower())
 
 
 # ---------------------------------------------------------------------------- captions

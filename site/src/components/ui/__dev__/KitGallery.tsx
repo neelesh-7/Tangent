@@ -19,7 +19,7 @@ import { Skeleton } from '../Skeleton'
 import { Tabs } from '../Tabs'
 import { Tooltip } from '../Tooltip'
 
-const VARIANTS: ButtonVariant[] = ['primary', 'secondary', 'ghost', 'danger', 'danger-outline', 'accent']
+const VARIANTS: ButtonVariant[] = ['primary', 'secondary', 'ghost', 'danger', 'danger-outline']
 const SIZES: ButtonSize[] = ['sm', 'md', 'lg']
 const TONES: ButtonTone[] = ['primary', 'secondary', 'ghost', 'danger', 'danger-outline']
 const BADGES: BadgeTone[] = ['neutral', 'brand', 'accent', 'success', 'danger', 'warning', 'outline']

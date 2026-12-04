@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import express from 'express'
 import type { AddressInfo } from 'node:net'
 import { request, type Server } from 'node:http'
 import { createHash, randomBytes } from 'node:crypto'
@@ -9,7 +10,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { openDb } from './db.ts'
 import { createApp, type CreateAppOptions, type TangentApp } from './index.ts'
 import { HEARTBEAT_TIMEOUT_MS, sweepStaleJobs } from './uploads.ts'
-import { RESULT_MAX_BYTES, WORKER_TOKEN_MIN_LENGTH } from './worker.ts'
+import { RESULT_MAX_BYTES, WORKER_TOKEN_MIN_LENGTH, createWorker } from './worker.ts'
 
 const tmpRoot = mkdtempSync(join(tmpdir(), 'tangent-worker-test-'))
 const TOKEN = 'test-worker-token-0123456789-abcdefghij'
@@ -342,6 +343,72 @@ describe('worker token', () => {
       expect(Number(right.headers.get('retry-after'))).toBeGreaterThan(500)
     } finally {
       await stop(t)
+    }
+  })
+
+  it('keeps counting bad tokens across 00:00 UTC, when the IP key changes', async () => {
+    // the worker router on its own, with a clock the test moves (createApp uses the real one)
+    let clock = Date.parse('2026-12-01T23:59:00Z')
+    const db = openDb(join(tmpRoot, `midnight-${++counter}.db`))
+    const worker = createWorker({
+      db,
+      token: TOKEN,
+      uploadDir: join(tmpRoot, 'midnight-uploads'),
+      mediaDir: join(tmpRoot, 'midnight-media'),
+      mediaPublicOrigin: 'https://media.example.com',
+      now: () => clock,
+    })
+    const app = express()
+    app.set('trust proxy', true)
+    app.use('/api/worker', worker.router)
+    const server = await new Promise<Server>((resolve) => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s))
+    })
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+    const claim = (ip: string, token = TOKEN) =>
+      call({ base }, '/api/worker/claim', { body: {}, token, headers: { 'X-Forwarded-For': ip } })
+    const guess = (ip: string, i: number) => claim(ip, `guess-${i}-${'z'.repeat(40)}`)
+    try {
+      // 10 bad tokens at 23:59:00 lock the IP out until 00:09:00, past the key change at 00:00
+      for (let i = 1; i <= 10; i++) expect((await guess('192.0.2.44', i)).status, `guess ${i}`).toBe(403)
+      // another IP: 9 at 23:59:00, the 10th after midnight
+      for (let i = 1; i <= 9; i++) expect((await guess('198.51.100.9', i)).status, `other guess ${i}`).toBe(403)
+
+      clock = Date.parse('2026-12-02T00:00:30Z')
+      const locked = await claim('192.0.2.44')
+      expect(locked.status).toBe(429)
+      expect(await locked.json()).toEqual({ error: 'rate_limited' })
+      expect(locked.headers.get('retry-after')).toBe('510')
+      expect((await guess('192.0.2.44', 11)).status).toBe(429)
+
+      expect((await claim('198.51.100.9')).status).toBe(204)
+      expect((await guess('198.51.100.9', 10)).status).toBe(403)
+      const mixed = await claim('198.51.100.9')
+      expect(mixed.status).toBe(429)
+      // under the limit again once the 9 from before midnight expire at 00:09:00
+      expect(mixed.headers.get('retry-after')).toBe('510')
+      // an IP with no failures is not affected
+      expect((await claim('203.0.113.7')).status).toBe(204)
+
+      clock = Date.parse('2026-12-02T00:08:59Z')
+      const last = await claim('192.0.2.44')
+      expect(last.status).toBe(429)
+      expect(last.headers.get('retry-after')).toBe('1')
+      expect((await claim('198.51.100.9')).status).toBe(429)
+
+      clock = Date.parse('2026-12-02T00:09:00Z')
+      expect((await claim('192.0.2.44')).status).toBe(204)
+      expect((await claim('198.51.100.9')).status).toBe(204)
+      // the failure made after midnight still counts until 00:10:30: 9 more lock that IP again
+      for (let i = 11; i <= 19; i++) expect((await guess('198.51.100.9', i)).status, `other guess ${i}`).toBe(403)
+      const again = await claim('198.51.100.9')
+      expect(again.status).toBe(429)
+      expect(again.headers.get('retry-after')).toBe('90')
+    } finally {
+      server.closeAllConnections()
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+      worker.dispose()
+      db.close()
     }
   })
 

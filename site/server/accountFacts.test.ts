@@ -13,6 +13,8 @@ import {
   FACTS_MAX_SKILLS,
   FACTS_MAX_UNITS,
   FACTS_THROTTLE_MS,
+  FACTS_VIDEO_DAYS_READ,
+  FACTS_VIDEO_DAYS_TOTAL,
   createAccountFacts,
   factsOf,
   readFacts,
@@ -300,6 +302,101 @@ describe('factsOf', () => {
     expect(f.mistakes[`${SKILL_A}:m-249`]).toBe(250)
     expect(f.mistakes[`${SKILL_A}:m-0`]).toBeUndefined()
     expect(f.review).toEqual([150, 0])
+  })
+})
+
+const DAY = 86_400_000
+
+/** The facts' days, failing the test when the state gave no facts. */
+function daysOf(state: unknown): string[] {
+  const f = factsOf(state, NOW)
+  if (!('v' in f)) throw new Error('expected facts')
+  return f.days
+}
+
+/** A state with only these videos. */
+const withVideos = (videos: Record<string, unknown>) => ({ schemaVersion: 1, attempts: [], sessions: [], skills: {}, videos })
+
+/** `n` played days on consecutive day keys, oldest first as the app saves them; the first `early` played at D2, the rest at D1. */
+function manyDays(n: number, early = 0): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (let i = 0; i < n; i++) out[new Date(Date.UTC(2020, 0, 1) + i * DAY).toISOString().slice(0, 10)] = { at: i < early ? D2 : D1, sec: 10 }
+  return out
+}
+
+describe('the days a video was played on (VideoProgress.days)', () => {
+  const power = (days?: unknown) => ({
+    [POWER]: { lessonId: POWER, maxWatchedSec: 150, watchedSec: 200, lastPositionSec: 150, durationSec: 300, completed: false, updatedAt: D4, ...(days === undefined ? {} : { days }) },
+  })
+
+  it('counts every day a video was played on, not only its last update', () => {
+    const days = {
+      // the running total of a record saved before Dec 2026, merged in
+      '2026-10-31': { at: D2, sec: 120, total: true },
+      '2026-11-10': { at: D1, sec: 50 },
+      // late on Nov 11 Eastern, on a device in another time zone: the time gives the Eastern day
+      '2026-11-12': { at: D3, sec: 10 },
+      '2026-11-16': { at: D4, sec: 20 },
+    }
+    const f = factsOf(withVideos(power(days)), NOW)
+    expect(f).toMatchObject({ days: ['2026-10-31', '2026-11-10', '2026-11-11', '2026-11-16'], videos: { [POWER]: [5, 0, 200] } })
+  })
+
+  it('counts a record without played days on its last update, as before', () => {
+    expect(factsOf(withVideos(power()), NOW)).toMatchObject({ days: ['2026-11-16'], videos: { [POWER]: [5, 0, 200] } })
+    // and the fixture learner, saved before Dec 2026, is summarised exactly as before (above)
+    expect(daysOf(fixtureState())).toEqual(['2026-10-31', '2026-11-10', '2026-11-11', '2026-11-16'])
+  })
+
+  it('skips malformed played days and keeps the rest, without throwing', () => {
+    const days = {
+      '2026-11-10': { at: D1, sec: 30 }, // the one real day
+      'Nov 9': { at: D1 - DAY, sec: 30 },
+      '2026-11-8': { at: D1 - 2 * DAY, sec: 30 },
+      '2026-11-07': { at: 'yesterday', sec: 30 },
+      '2026-11-06': { at: Number.NaN, sec: 30 },
+      '2026-11-05': { at: Number.POSITIVE_INFINITY, sec: 30 },
+      '2023-12-31': { at: Date.UTC(2023, 11, 31, 17), sec: 30 }, // before Tangent
+      '2026-11-27': { at: NOW + 10 * DAY, sec: 30 }, // in the future
+      '2026-11-04': { at: D1 - 6 * DAY, sec: 0 }, // nothing played
+      '2026-11-03': { at: D1 - 7 * DAY, sec: -5 },
+      '2026-11-02': { at: D1 - 8 * DAY, sec: '30' },
+      '2026-11-01': { at: D1 - 9 * DAY, sec: Number.NaN },
+      '2026-10-30': { at: D1 - 11 * DAY },
+      '2026-10-29': null,
+      '2026-10-28': [D1 - 13 * DAY, 30],
+      '2026-10-27': 'played',
+    }
+    const played = { maxWatchedSec: 10, watchedSec: 10, durationSec: 300 }
+    const state = withVideos({
+      [POWER]: { ...played, days },
+      [CHAIN]: { ...played, days: 'every day' },
+      [PRODUCT]: { ...played, days: [{ at: D3, sec: 10 }] },
+      'Not An Id': { ...played, days: { '2026-11-16': { at: D4, sec: 10 } } },
+    })
+    expect(() => factsOf(state, NOW)).not.toThrow()
+    expect(daysOf(state)).toEqual(['2026-11-10'])
+  })
+
+  it('reads at most FACTS_VIDEO_DAYS_READ played days per video, the last ones saved (the newest)', () => {
+    // the times say which days were read: the first one saved was played at D2, all the others at D1
+    expect(daysOf(withVideos({ [POWER]: { days: manyDays(FACTS_VIDEO_DAYS_READ, 1) } }))).toEqual(['2026-10-31', '2026-11-10'])
+    expect(daysOf(withVideos({ [POWER]: { days: manyDays(FACTS_VIDEO_DAYS_READ + 50, 50) } }))).toEqual(['2026-11-10'])
+  })
+
+  it('reads at most FACTS_VIDEO_DAYS_TOTAL played days per account; a video past that still counts its last update', () => {
+    const late = { updatedAt: D4, days: { '2026-10-31': { at: D2, sec: 10 } } }
+    const videos: Record<string, unknown> = {}
+    const full = Math.ceil(FACTS_VIDEO_DAYS_TOTAL / FACTS_VIDEO_DAYS_READ)
+    for (let i = 0; i < full; i++) videos[`junk.u1.v-${i}`] = { days: manyDays(FACTS_VIDEO_DAYS_READ) }
+    expect(daysOf(withVideos({ ...videos, 'junk.u1.late': late }))).toEqual(['2026-11-10', '2026-11-16'])
+    // with room left, its day counts
+    expect(daysOf(withVideos({ 'junk.u1.v-0': videos['junk.u1.v-0'], 'junk.u1.late': late }))).toEqual(['2026-10-31', '2026-11-10', '2026-11-16'])
+  })
+
+  it('reads the facts with played days back the same', () => {
+    const f = factsOf(withVideos(power({ '2026-11-10': { at: D1, sec: 50 } })), NOW)
+    expect(readFacts(JSON.stringify(f))).toEqual(f)
   })
 })
 

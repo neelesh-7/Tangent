@@ -18,9 +18,10 @@ itself shows no course codes and no city names (see the site map below).
    (target 90 min, one sitting, no pause); coverage comes first, so a limit can run past its
    target (see "Sessions & assessments"). Unrecorded lessons stay "Video coming soon" with no
    content and never appear in a test.
-   - Practice: instant feedback per question — right/wrong, *why* it was wrong
-     (misconception-specific when we can detect it), one "Try again", and the full worked
-     solution using the *same method as the video*.
+   - Practice: instant feedback on every Check, all at once (owner, message 1): right or
+     wrong, your answer beside the correct one, *why* it was wrong (misconception-specific
+     when we can detect it), and the full worked solution, step by step, in the *same method
+     as the video*. One Check per question, no second try; that Check is what counts.
    - Unit test / exam: timed, no feedback until handed in; then marks, Ontario level per
      category (and per part on the exam), each skill's level before → after, and a
      per-question review with explanations. **Coverage beats the clock:** every skill of every
@@ -65,7 +66,7 @@ the summary.
 | Units | `/units` | `UnitsOverview` with an h1: the Ontario curriculum note with strands A/B/C, each unit with its lesson count, "Coming soon: Vectors". |
 | Unit | `/course/<course-slug>/<unit-slug>` | Breadcrumb "Units › Unit N"; h1 "Unit N: Title"; summary; skills card; Up next card. One row per lesson that opens into its details (the Up next lesson starts open): number, title, Extension badge, summary, a Learn cell (video length, % watched), a Practice cell (question count, about 20 min, best %, Practice button) and a Resources row (Notes (blank), Notes (filled in), Worksheet, Solutions; each opens in a new tab). Then the unit test section, "Unit resources" (4 print packages), previous and next unit. |
 | Lesson | `/course/<course-slug>/<unit-slug>/<lesson-slug>` (`?t=<sec>` starts the video there) | Breadcrumb; "Lesson N.M" eyebrow and Extension badge; h1; "What you'll learn" goals; mastery squares after activity. Video player (720p on the static site; callouts, captions, speed, PiP, keyboard shortcuts; an end card with Practice, the unit test or next lesson, Replay). Below it: the "Up next: Practice" bar, a review-your-mistakes card when the lesson has mistakes, tabs **Notes** and **Transcript**, previous / next lesson. |
-| Practice | `/practice/<lesson-slug>` (`?skill=<key>`: 4 questions on one skill) | Intro: about N questions, about 20 min, instant feedback, skill rows (each a 4-question skill practice link), Start practice, Unit N test, Printable worksheet. Runner: Show a hint, Show me how, Check. Two-tier feedback: a first miss shows the misconception, a self-check and a Rewatch link but not the answer; a second miss (or Show me how) shows the full worked solution. The first answer is what counts. Then a bonus question and an end card. |
+| Practice | `/practice/<lesson-slug>` (an old link's query, such as `?skill=<key>`, is ignored) | No start screen: the page opens on question 1. Runner: Show a hint (before checking), Show me how, Check. Every Check shows the full feedback at once: a wrong answer shows your answer beside the correct one, why it is wrong, the worked solution step by step and a Rewatch link, then Next question; there is no second try. The one Check is what counts. Then a bonus question and an end card. |
 | Unit test | `/test/<unit-slug>` (`?mode=untimed` for an untimed version that changes no levels) | Intro: sections, marks, calculator rule, best attempt. Timed; an attempt resumes after a reload and is handed in when time runs out. Results: marks, Ontario level per category, a per-question review. |
 | Practice exam | `/exam/<course-slug>` | One part per unit, sectioned by category, one sitting. |
 | Mastery challenge | `/challenge/<course-slug>` | 6 questions on 3 skills; unlocks at 3 skills Familiar or higher plus 1 Proficient or higher; once per 12 h. Linked from the home page cards. |
@@ -183,12 +184,15 @@ Answer kinds: `numeric`, `expression` (numeric-equivalence check), `choice`, `tu
    sample points), `rounding` (within 1% but outside tolerance), `partial-set`,
    `wrong-order` (tuple values right, slots wrong).
 
-Feedback copy (`FeedbackPanel.tsx`, `tier`): correct → short celebration + "See the solution"
-collapsed. First miss → "Not quite", the misconception (or a generic hint), a self-check and
-"Rewatch this in the video (m:ss)" when `problem.video` is set, but no answer and no worked
-solution; the first answer is the one that counts. Second miss, or "Show me how" → the full
-panel: your answer, the correct answer, the misconception and the step-by-step solution.
-When `readAs` is set, every view adds `powerReadNote` (`messages.ts`): how the answer was read,
+Feedback copy (`FeedbackPanel.tsx`; one tier since Dec 2026, owner message 1): correct → a
+short celebration and "See the solution" collapsed. Wrong, at once on the one Check → "Not
+quite" (with "N of M parts correct" on a multi-part question), your answer beside the correct
+answer, why it is wrong (the misconception, else the generic pattern, else a pointer to the
+steps), "How to solve it" step by step, and "Rewatch how it's done (m:ss)" (or the moment's
+own label) when `problem.video` is set; then "Next question" (`PracticeRunner.tsx`). There is
+no "Try again": the answer and the steps are already on screen. "Show me how" → the same
+panel under "Here's how to do it", counted as left blank. That one Check is what counts, for
+the score and for review. When `readAs` is set, every view adds `powerReadNote` (`messages.ts`): how the answer was read,
 and to put a longer power in brackets and press → to leave it. The mistakes log stores that
 reading as the answer. Stems carry no typing tip for powers.
 

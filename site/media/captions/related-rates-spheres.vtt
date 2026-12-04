@@ -13,16 +13,16 @@ examples. For our first example, we have here that a
 balloon's radius, spherical, grows
 
 00:00:13.240 --> 00:00:18.710
-at 0 .5 centimeters per second. Find the rate of
+at 0 .5 centimetres per second. Find the rate of
 change of the surface area when the
 
 00:00:18.560 --> 00:00:21.790
 surface area equals 100 pi
-centimeters squared.
+centimetres squared.
 
 00:00:23.680 --> 00:00:28.190
 Now, when I was first doing calculus, related
-rates was not my favorite unit at the
+rates was not my favourite unit at the
 
 00:00:28.040 --> 00:00:32.810
 beginning because I was always worried when I
@@ -68,7 +68,7 @@ So first, for what are our givens, a
 balloon's radius, spherical,
 
 00:01:17.440 --> 00:01:22.870
-grows at 0 .5 centimeters per second. In this
+grows at 0 .5 centimetres per second. In this
 first sentence, we already get two
 
 00:01:22.720 --> 00:01:28.030
@@ -108,7 +108,7 @@ rate of change of the surface area
 
 00:01:59.830 --> 00:02:04.940
 when the surface area equals 100 pi
-centimeters squared. And this is
+centimetres squared. And this is
 
 00:02:04.790 --> 00:02:06.560
 obviously a given here.
@@ -165,10 +165,10 @@ going to be squared, even if I didn't
 
 00:03:04.060 --> 00:03:07.610
 know this equation, because we know that our
-surface area is going to be centimeters
+surface area is going to be centimetres
 
 00:03:07.460 --> 00:03:11.510
-squared, right? So because the centimeter is
+squared, right? So because the centimetre is
 squared, and we know r is just going to
 
 00:03:11.360 --> 00:03:16.810
@@ -447,29 +447,29 @@ but no, not fully as our final answer, sorry. It
 is a rate, right? So it's going to
 
 00:09:20.540 --> 00:09:25.690
-be 62 .831 centimeters squared
+be 62 .831 centimetres squared
 
 00:09:25.540 --> 00:09:30.960
-per second. And we get the centimeter squared
+per second. And we get the centimetre squared
 per second because we know that
 
 00:09:30.810 --> 00:09:36.180
-dr over dt is centimeters over s, and we
+dr over dt is centimetres over s, and we
 
 00:09:36.030 --> 00:09:41.560
-know that r is centimeters. So if you
-multiply the centimeters by the,
+know that r is centimetres. So if you
+multiply the centimetres by the,
 
 00:09:41.430 --> 00:09:46.760
-if you do centimeters, times
-centimeters over s, that
+if you do centimetres, times
+centimetres over s, that
 
 00:09:47.120 --> 00:09:52.730
-equals centimeters squared over s. So this is
+equals centimetres squared over s. So this is
 our final answer right here. So this
 
 00:09:52.580 --> 00:09:53.830
-should have also been centimeters.
+should have also been centimetres.
 
 00:09:55.210 --> 00:09:57.020
 Thank you, and see you in

@@ -185,8 +185,10 @@ const GO_AGAIN: Record<ActivityType, string> = {
 function Row({ row }: { row: ActivityRow }) {
   const Icon = TYPE_ICON[row.type]
   const meta: string[] = [`${formatDay(row.ts)}, ${formatTime(row.ts)}`]
-  if (row.type === 'video') meta.push(row.detail)
-  else {
+  if (row.type === 'video') {
+    // only a video's latest day says how far it got
+    if (row.detail) meta.push(row.detail)
+  } else {
     if (!row.finished) meta.push('Not finished')
     meta.push(minutesLabel(row.seconds))
   }

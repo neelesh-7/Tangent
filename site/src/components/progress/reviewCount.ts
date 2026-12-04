@@ -2,15 +2,18 @@
 // offer it (ReviewDue.tsx), and the lesson list the review page itself shows (ReviewPage.tsx): one
 // source, so My progress and /review?focus=due name the same lessons in the same order.
 import { courses, getLesson, getSkill } from '../../content'
+import { isAskableSkill } from '../../engine/heldBack'
+import { type ScheduledReview, upcomingReviews } from '../../lib/progress/selectors'
+import type { ProgressState } from '../../lib/progress/types'
 
 /** The review set's size (engine/session.ts buildReviewSet: `opts.max ?? 10`; ReviewPage passes none). */
 export const REVIEW_SET_MAX = 10
 /** Questions per due item in a spaced review (engine/session.ts DUE_PER_SKILL). */
 export const QUESTIONS_PER_DUE = 2
 
-/** The due items /review?focus=due builds questions for: the first ten the course still teaches (one question each first, then a second). */
+/** The due items /review?focus=due builds questions for: the first ten the course still asks (no dropped or held-back skill; one question each first, then a second). */
 function dueItems(due: readonly { skillId: string }[]): string[] {
-  return [...new Set(due.map((d) => d.skillId).filter((id) => getSkill(id) !== undefined))]
+  return [...new Set(due.map((d) => d.skillId).filter(isAskableSkill))]
 }
 
 /**
@@ -51,4 +54,9 @@ export function reviewSetLessons(refs: readonly { skillId: string }[]): string[]
  */
 export function dueReviewLessons(due: readonly { skillId: string }[]): string[] {
   return reviewSetLessons(dueItems(due).slice(0, REVIEW_SET_MAX).map((skillId) => ({ skillId })))
+}
+
+/** Reviews scheduled after `now` that review will really ask (a held-back skill names no date), soonest first. */
+export function upcomingAskableReviews(state: ProgressState, now: number): ScheduledReview[] {
+  return upcomingReviews(state, now).filter((r) => isAskableSkill(r.skillId))
 }

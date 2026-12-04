@@ -492,6 +492,16 @@ export const NOT_IN_BUILD = 'Not in this dashboard build'
  */
 export const PRACTICE_START_NOTE = 'A practice set counts as started at its first answer. Before the new design, it counted as soon as Start practice was pressed.'
 
+/**
+ * What the watching figures meant before the new design. A lesson's tenths of the video (`video.reach`,
+ * and each account's tenth from its saved progress) come from `maxWatchedSec / durationSec`. Since
+ * Nov 30 `maxWatchedSec` is how much of the video was played, so a skip or a seek adds nothing
+ * (docs/ANALYTICS.md, "How far into the video"); before that it was the furthest point reached, and
+ * the counts and saved progress from then keep that meaning. Shown after each line that says how
+ * watching is counted, so the line is true of both.
+ */
+export const WATCH_BEFORE_NOTE = 'Before the new design, it counted how far into the video they got.'
+
 /** Browsers per unit that played any video in it (`unit.reach` 1), and the other unit steps. */
 export const UNIT_STEPS = ['Opened a lesson', 'Played a video', 'Started practice', 'Finished a set', 'Started its test', 'Handed one in'] as const
 

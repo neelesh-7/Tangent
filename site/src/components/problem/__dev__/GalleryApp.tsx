@@ -66,9 +66,9 @@ function Harness({ problem, index }: { problem: Problem; index: number }) {
 }
 
 /** One fixed outcome of the feedback panel (right, partly right, wrong, nothing entered), checked for real. */
-function Outcome({ problem, responses, tier }: { problem: Problem; responses: Responses; tier?: 'hint' | 'full' }) {
+function Outcome({ problem, responses }: { problem: Problem; responses: Responses }) {
   const result = checkProblem(problem, normaliseResponses(problem, responses))
-  return <FeedbackPanel problem={problem} result={result} responses={responses} tier={tier} />
+  return <FeedbackPanel problem={problem} result={result} responses={responses} />
 }
 
 const [powerRule, , , vectors] = sampleProblems
@@ -137,7 +137,6 @@ export function GalleryApp() {
                 responses={{ a: { kind: 'tuple', latex: ['3', '3', '1'] }, b: { kind: 'tuple', latex: ['2', '1'] } }}
               />
             ) : null}
-            {powerRule ? <Outcome problem={powerRule} responses={{ a: { kind: 'expression', latex: '4x^2-5x+7' } }} tier="hint" /> : null}
             {powerRule ? <Outcome problem={powerRule} responses={{ a: { kind: 'expression', latex: '4x^2-5x+7' } }} /> : null}
             {powerRule ? <Outcome problem={powerRule} responses={{}} /> : null}
           </Section>

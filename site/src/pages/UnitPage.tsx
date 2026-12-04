@@ -57,8 +57,9 @@ function UnitSectionTitle({ id, children }: { id: string; children: string }) {
  * A unit's page over the 3D ring, which shows this unit's covers (docs/REDESIGN.md section 6): the
  * breadcrumb, the page header ("Unit 1" in the left column, the unit title in the large size at
  * every width like every page title, its summary and facts, and the page's one filled button: the Up next
- * card, or "Start with Lesson 1.1" for a new visitor), then the lessons as rows that open into their
- * details (how much of the video is watched, the best practice score), the unit test as a row, the
+ * card, or "Start with Lesson 1.1" for a new visitor), then the lessons as rows with their printables
+ * in view, each opening into its details (how much of the video is watched, the best practice
+ * score), the unit test as a row (locked until a lesson in the unit has practice questions), the
  * unit's printables and the previous and next units as rows. The section titles are one size under
  * the unit title (UnitSectionTitle), so the h1 stays the largest heading. Titles rise into place and
  * rows stagger in (no parallax: students read here). Every text block sits on the ring in ink with

@@ -5,7 +5,8 @@ import { STAGE_PRESETS, useStageSection } from '../stage'
 import { DRAFT_LABEL, QUOTE, SHOW_DRAFTS, quotesMode } from './quoteRule'
 
 /**
- * One large quote with its signature (imdday's large About copy). Renders nothing on the live site
+ * One large quote with its signature (imdday's large About copy), the ring a greyscale column of
+ * plates down the right beside it (STAGE_PRESETS.column). Renders nothing on the live site
  * until the owner approves the words (quotesMode); in development and in a review preview build
  * (VITE_PREVIEW=1, scripts/publish-preview.sh) it shows with a label.
  *
@@ -23,7 +24,7 @@ export function Quotes({ approved = QUOTES_APPROVED, dev = SHOW_DRAFTS }: { appr
 function QuotesSection({ draft }: { draft: boolean }) {
   const sectionRef = useRef<HTMLElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
-  useStageSection(sectionRef, STAGE_PRESETS.quiet)
+  useStageSection(sectionRef, STAGE_PRESETS.column)
   useStaggerIn(listRef)
   return (
     <section ref={sectionRef} aria-label="Quote" className="tg-home-pad pt-[calc(3.5rem+5vw)] pb-[calc(2rem+4vw)]">

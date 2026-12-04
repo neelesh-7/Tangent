@@ -1,5 +1,5 @@
 /**
- * One lesson: how far into the video people got (a curve by tenths), who studied it each day,
+ * One lesson: how much of the video people played (a curve by tenths), who studied it each day,
  * Rewatch and shared-link jumps, load errors, its practice set question by question with the score
  * spread, and how its questions go: first tries right, by difficulty, time, hints, blanks (every
  * mode added up) and the most common mistakes.
@@ -22,6 +22,7 @@ import {
   PRACTICE_START_NOTE,
   secPerAnswer,
   unitTitle,
+  WATCH_BEFORE_NOTE,
   type Spread,
   type TabContext,
 } from './model'
@@ -85,11 +86,11 @@ function LessonView({ ctx: c, lessonId }: { ctx: TabContext; lessonId: string })
           {everyone ? <StatTile label="Video load errors" value={fmtCount(l.errors)} /> : null}
         </StatGrid>
         <div className="mt-5 grid gap-6 lg:grid-cols-2">
-          <ChartBlock title="How far into the video" note={`Share of ${who} who started the video and got at least this far.`}>
+          <ChartBlock title="How far into the video" note={`Share of ${who} who started the video and played at least this much of it. ${WATCH_BEFORE_NOTE}`}>
             <ReachCurve
               labels={l.reach.map((_, k) => `${k * 10}%`)}
               values={l.reach}
-              ariaLabel={`How far into the video: ${fmtPct(l.finishRate)} reached 90%`}
+              ariaLabel={`How far into the video: ${fmtPct(l.finishRate)} played 90%`}
               unitWord={who}
               empty={nobody}
             />

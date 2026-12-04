@@ -9,8 +9,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 // vitest returns the stylesheet's real text only because vite.config.ts lists it under test.css.include
 import indexCss from '../../index.css?raw'
-import { DEFAULT_COURSE_SLUG } from '../../config'
+import { DEFAULT_COURSE_SLUG, FEATURES } from '../../config'
 import { getCourse } from '../../content'
+import { AccountMenu } from '../account/AccountMenu'
 import { paths } from '../course/courseHelpers'
 import { Logo, LogoMark } from '../ui/Logo'
 import { Container } from './Container'
@@ -132,6 +133,37 @@ describe('site header', () => {
     // and no folding rule outside such a query
     const outside = folding.reduce((rest, m) => rest.replace(m[0], ''), chromeCss)
     expect(outside).not.toContain('[data-folded]')
+  })
+
+  it('folds the account control with the nav: "Save progress" to its cloud, its name kept whole', () => {
+    // the header's own markup when accounts are on; the menu itself otherwise, so this never passes empty
+    const markup = FEATURES.accounts ? html : render(AccountMenu, '/units')
+    const button = /<button ([^>]*class="tg-account [^"]*"[^>]*)>([\s\S]*?)<\/button>/.exec(markup)
+    expect(button, 'the "Save progress" button').toBeTruthy()
+    const [, attrs, inner] = button!
+    // the name comes from the label, which stays in the button while it is folded
+    expect(attrs).not.toContain('aria-label')
+    expect(strip(inner)).toBe('Save progress')
+    // the cloud stays; the whole label is one folding box (no split letters to misread)
+    expect(inner).toMatch(/^<svg [^>]*aria-hidden="true"/)
+    const fold = /<span class="tg-fold"><span>([\s\S]*?)<\/span><\/span>$/.exec(inner)?.[1] ?? ''
+    expect(strip(fold)).toBe('Save progress')
+    // 20 px cloud, so the folded button's padding below makes a 44 px circle
+    expect(inner).toMatch(/^<svg [^>]*width="20"/)
+  })
+
+  it('folds every item, the account control included, in the same mouse-only query', () => {
+    const folding = [...chromeCss.matchAll(/@media ([^{]*)\{((?:[^{}]*\{[^{}]*\})*)[^{}]*\}/g)].find((m) => m[2].includes('[data-folded]'))?.[2] ?? ''
+    const rule = (selector: string) => new RegExp(`\\.tg-header\\[data-folded\\] \\.tg-header-group:not\\(:hover, :focus-within\\) ${selector.replace(/\./g, '\\.')} \\{([^}]*)\\}`).exec(folding)?.[1] ?? ''
+    expect(rule('.tg-fold')).toContain('grid-template-columns: 0fr;')
+    // signed out: the 20 px cloud in a 44 px circle
+    expect(rule('.tg-account')).toContain('padding-inline: calc((2.75rem - 20px) / 2);')
+    expect(rule('.tg-account')).toContain('gap: 0;')
+    // signed in: the 32 px initial (size-8) in a 44 px ring with a 1 px border
+    expect(rule('.tg-account-chip')).toContain('padding-inline: calc((2.75rem - 2px - 2rem) / 2);')
+    expect(rule('.tg-account-chip')).toContain('gap: 0;')
+    // and it eases like the nav and the pill
+    expect(/\.tg-nav-link,\s*\.tg-cta,\s*\.tg-account \{\s*transition:[^}]*padding 0\.3s[^}]*gap 0\.3s/.test(chromeCss)).toBe(true)
   })
 
   it('stays off the printout and out of the ring, holds its place with a spacer, and starts unfolded', () => {

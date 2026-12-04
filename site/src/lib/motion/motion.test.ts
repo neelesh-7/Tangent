@@ -9,7 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { REDUCE_MOTION_ATTR } from '../progress/preferences'
 import { motionAllowed, useMotionAllowed } from './gate'
 import type { GsapKit } from './gsap'
-import { fadeRule, reveal, staggerIn, useExpand, useFadeIn, useParallax, useReveal, useStaggerIn } from './presets'
+import appLayoutSrc from '../../components/layout/AppLayout.tsx?raw'
+import { fadeRule, reveal, routeFadePath, staggerIn, useExpand, useFadeIn, useParallax, useReveal, useStaggerIn } from './presets'
 import { debounce, useScrolledPast, useScrollRefresh, watchLayout } from './scroll'
 import { EASE_OUT_CSS, EASE_OUT_POINTS, MOTION, cubicBezier, parallaxRange, parseSpeed, triggerUnreachable } from './timing'
 import { PENDING_TIMEOUT_IN_VIEW_MS, PENDING_TIMEOUT_MS, startGsap, useGsap } from './useGsap'
@@ -442,6 +443,27 @@ describe('entrances finish as soon as keyboard focus reaches them', () => {
 // Fading in on a route change only
 // ---------------------------------------------------------------------------
 
+// src is type-checked with vite/client's types only, so fs loads untyped (as in homePage.test.ts)
+const fsModule = 'node:fs'
+const fs = (await import(/* @vite-ignore */ fsModule)) as {
+  readdirSync(path: URL, options: { recursive: true }): string[]
+  readFileSync(path: URL, encoding: 'utf8'): string
+}
+
+/** The pages and components (src-relative paths) whose source calls `name`. */
+function callersOf(name: string): string[] {
+  const src = new URL('../../', import.meta.url)
+  const out: string[] = []
+  for (const dir of ['components', 'pages']) {
+    for (const file of fs.readdirSync(new URL(`${dir}/`, src), { recursive: true })) {
+      const path = `${dir}/${file.replaceAll('\\', '/')}`
+      if (!/\.tsx?$/.test(path) || /\.test\.tsx?$/.test(path)) continue
+      if (new RegExp(`\\b${name}\\(`).test(fs.readFileSync(new URL(path, src), 'utf8'))) out.push(path)
+    }
+  }
+  return out
+}
+
 describe('useFadeIn fades on a route change, not on the page the visit lands on', () => {
   it('skips the landing deps, then fades every run once they change', () => {
     const fades = fadeRule(['/'])
@@ -471,6 +493,23 @@ describe('useFadeIn fades on a route change, not on the page the visit lands on'
     expect(onLandingPage()).toBe(false)
     at('/units?u=2')
     expect(onLandingPage()).toBe(false) // and that stays
+  })
+
+  it('follows the path through links and the back button, but not through a redirect', () => {
+    expect(routeFadePath('/', '/units', 'PUSH')).toBe('/units')
+    expect(routeFadePath('/units', '/', 'POP')).toBe('/')
+    // an old address sent on to its new one: the page is not faded in again
+    expect(routeFadePath('/courses', '/units', 'REPLACE')).toBe('/courses')
+    expect(routeFadePath('/units', '/units', 'PUSH')).toBe('/units')
+  })
+
+  it('is used once, in the app shell, on <main> with the path: every new page fades in over 0.4 s, the header, footer and ring stay', () => {
+    expect(MOTION.page.duration).toBe(0.4)
+    expect(appLayoutSrc).toMatch(/<main ref=\{mainRef\} id="main"/)
+    expect(appLayoutSrc).toContain('useFadeIn(mainRef, [fadePath])')
+    expect(appLayoutSrc).toContain('routeFadePath(fadePath, pathname, navigationType)')
+    // nowhere else, so no page fades twice
+    expect(callersOf('useFadeIn')).toEqual(['components/layout/AppLayout.tsx'])
   })
 })
 

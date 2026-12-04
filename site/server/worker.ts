@@ -4,8 +4,10 @@
  *
  * - WORKER_TOKEN unset or shorter than 32 characters: every route is a 404.
  * - Missing or wrong token: 403 `forbidden` (sha256 of both compared with timingSafeEqual).
- * - 10 bad tokens from one IP in 10 minutes: 429 `rate_limited`, even with the right token,
- *   until the window ends. The limiter keys on an HMAC of the IP (reports.ts createIpHasher).
+ * - 10 bad tokens from one IP in 10 minutes: 429 `rate_limited`, even with the right token, until
+ *   the window ends (Retry-After says when). The limiter keys on an HMAC of the IP (reports.ts
+ *   createIpHasher) and counts today's and yesterday's key together (ipLockout), so a lockout
+ *   holds across 00:00 UTC, when that key changes.
  * - Never under CORS (cors.ts excludes /api/worker).
  *
  * Routes: POST /claim, GET /jobs/:id/raw, POST /jobs/:id/status, PUT /jobs/:id/outputs/:name,
@@ -20,7 +22,7 @@ import { join } from 'node:path'
 import type { Db, JobStatus, LessonJobRecord } from './db.ts'
 import { clientIp, sendError } from './http.ts'
 import { RateLimiter } from './rateLimit.ts'
-import { createIpHasher } from './reports.ts'
+import { createIpHasher, ipLockout } from './reports.ts'
 import {
   OUTPUT_MAX_BYTES,
   SLUG_RE,
@@ -118,14 +120,15 @@ export function createWorker(opts: WorkerOptions): Worker {
 
   router.use((req, res, next) => {
     if (!tokenDigest) return sendError(res, 404, 'not_found')
-    const { current } = hasher.keys(clientIp(req))
-    if (failures.isLimited(current)) {
-      res.setHeader('Retry-After', String(Math.max(1, Math.ceil(failures.resetIn(current) / 1000))))
+    const keys = hasher.keys(clientIp(req))
+    const lockedFor = ipLockout(failures, keys)
+    if (lockedFor !== undefined) {
+      res.setHeader('Retry-After', String(Math.max(1, Math.ceil(lockedFor / 1000))))
       return sendError(res, 429, 'rate_limited')
     }
     const m = /^Bearer[ ]+(\S+)[ ]*$/i.exec(req.get('authorization') ?? '')
     if (!m?.[1] || !timingSafeEqual(digest(m[1]), tokenDigest)) {
-      failures.hit(current)
+      failures.hit(keys.current)
       return sendError(res, 403, 'forbidden')
     }
     next()

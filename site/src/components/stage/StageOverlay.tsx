@@ -4,9 +4,11 @@ import type { CaptionState, StageGroup } from './types'
 
 /**
  * The caption of the card open on the ring (the browse section): "Lesson N.M · M min", the title
- * and "Watch lesson", small, on its own dark backing, beside the card and never over it. The engine
- * places it each frame (a transform on this element) and says when it shows; it fades in once the
- * card has grown, and the whole caption is the link to the lesson. Only one card is open at a time.
+ * and "Watch lesson", small, on its own dark backing, beside the card and never over it, the whole
+ * caption the link to the lesson. The card itself carries the same on its face (the play overlay,
+ * cardOverlay.ts), so the caption is the keyboard's way to the lesson: focusable while the card is
+ * open, and shown only while it has keyboard focus (stage.css). The engine places it each frame (a
+ * transform on this element) and says when its card is open. Only one card is open at a time.
  */
 export function StageCaption({
   state,

@@ -95,6 +95,30 @@ export function calendarGrid(view: CalendarView, opts: { today: number; firstDay
   return { weeks, months, from, to, questions, activeDays, hasBefore }
 }
 
+/** One name in the month row and the run of weeks it sits over. */
+export interface MonthSpan {
+  /** the month's short name ('' for the weeks before the first name) */
+  label: string
+  weeks: number
+}
+
+/**
+ * The month row the way GitHub draws it: each name over its own run of weeks, from the week its 1st
+ * is in up to the next name (the weeks before the first name are one blank run). The runs fill the
+ * row exactly, so a name always ends inside the grid: a name wider than its run (the current month's
+ * while it has only the last week, on all but the widest screens) is not drawn at all
+ * (ActivityCalendar.tsx).
+ */
+export function monthSpans(months: readonly string[]): MonthSpan[] {
+  const out: MonthSpan[] = []
+  for (const label of months) {
+    const last = out.at(-1)
+    if (!last || label) out.push({ label, weeks: 1 })
+    else last.weeks += 1
+  }
+  return out
+}
+
 /** The years to choose from: the first visit's year to this year, newest first. */
 export function calendarYears(firstDay: number, today: number): number[] {
   const last = new Date(today).getFullYear()

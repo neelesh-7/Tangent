@@ -5,7 +5,7 @@
  * between them changing 2 h after A leaves? (a = 40 km, b = 30 km, c = 50 km, dc/dt = 34 km/h.)
  *
  * "The same systematic process" as the balloon, in his order:
- *   1. underline the givens and the unknown (the head start "one hour later" is a given too);
+ *   1. underline the givens and the unknown (the later start "one hour later" is a given too);
  *   2. the relationship is hidden, so draw it: the two paths make a right triangle; distances
  *      come from rate × time (a = 20 km/h × 2 h = 40 km, b = 30 km/h × 1 h = 30 km);
  *      a² + b² = c²  (1);
@@ -21,8 +21,15 @@
  * times of the same size and Pythagorean-triple distances; and the sliding ladder (constant
  * length, so d(L²)/dt = 0; the top's rate comes out negative because the height shrinks). Their
  * own numbers are never asked (`isWorksheetCars`, `isWorksheetLadder`), nor is his example.
- * Not practiced (the video doesn't teach them): objects moving toward each other or crossing the
- * other's path (negative or signed rates), shadows and other similar-triangle movers.
+ *
+ * Owner rule: practice only covers what the video teaches. Practiced: both leave together
+ * (difficulty 1, the case he mentions), a later start in whole hours (difficulty 2, his example's
+ * shape) and a later start with a half hour in the time or the delay (difficulty 3: the same
+ * rate × time, harder numbers). Not practiced (the video doesn't teach them): the sliding ladder
+ * (a constant length and a negative rate; its generator is kept, and the lesson lists it in
+ * heldBackSkills), a head start given as a distance (case 'head', kept for a later lesson),
+ * objects moving toward each other or crossing the other's path (negative or signed rates),
+ * shadows and other similar-triangle movers.
  */
 import { Fraction } from '../../../engine/fmt'
 import { difficultyOf, makeProblem, misconception, type MisconceptionInfo } from '../../../engine/author'
@@ -160,6 +167,14 @@ const DIRS: readonly [string, string][] = [
 /** 'same': both leave together; 'later': B leaves later (his example); 'head': A starts away from the point. */
 type CarsKind = 'same' | 'later' | 'head'
 
+/**
+ * Where a difficulty draws its cases from: 'later-whole' is a later start in whole hours (his
+ * example's shape); 'later-half' has a half hour in the time or the delay. 'head' is never
+ * practiced (the video doesn't teach a head start given as a distance).
+ */
+type CarsPool = 'same' | 'later-whole' | 'later-half' | 'head'
+const kindOf = (p: CarsPool): CarsKind => (p === 'later-whole' || p === 'later-half' ? 'later' : p)
+
 interface Cars {
   kind: CarsKind
   vA: number
@@ -223,9 +238,9 @@ function isWorksheetCars(k: Cars): boolean {
   return false
 }
 
-/** Every integer-distance case on the grid, by kind (computed once). */
-const CARS_POOL: Record<CarsKind, Cars[]> = (() => {
-  const pool: Record<CarsKind, Cars[]> = { same: [], later: [], head: [] }
+/** Every integer-distance case on the grid, by pool (computed once). */
+const CARS_POOL: Record<CarsPool, Cars[]> = (() => {
+  const pool: Record<CarsPool, Cars[]> = { same: [], 'later-whole': [], 'later-half': [], head: [] }
   for (const vA of SPEEDS) {
     for (const vB of SPEEDS) {
       for (const T of TIMES) {
@@ -237,7 +252,8 @@ const CARS_POOL: Record<CarsKind, Cars[]> = (() => {
           if (!isSquare(cSq)) return
           const k: Cars = { kind, vA, vB, T, delay, head, a, b, c: Math.sqrt(cSq), story: 0, dirs: 0 }
           if (k.c > 260 || isWorksheetCars(k)) return
-          pool[kind].push(k)
+          const id: CarsPool = kind !== 'later' ? kind : Number.isInteger(T) && Number.isInteger(delay) ? 'later-whole' : 'later-half'
+          pool[id].push(k)
         }
         add('same', 0, 0)
         for (const delay of DELAYS) if (delay < T) add('later', delay, 0)
@@ -265,17 +281,18 @@ function fitsCars(target: CarsMistake, kind: CarsKind): boolean {
 
 /** Hand-checked: a = 15 × 2 = 30, b = 40 × 1 = 40, c = 50, dc/dt = (450 + 1600)/50 = 41 km/h. */
 const CARS_FALLBACK: Cars = { kind: 'later', vA: 15, vB: 40, T: 2, delay: 1, head: 0, a: 30, b: 40, c: 50, story: 0, dirs: 0 }
+/** Hand-checked: a = 10 × 1.5 = 15, b = 40 × 0.5 = 20, c = 25, dc/dt = (150 + 800)/25 = 38 km/h. */
+const HALF_FALLBACK: Cars = { kind: 'later', vA: 10, vB: 40, T: 1.5, delay: 1, head: 0, a: 15, b: 20, c: 25, story: 0, dirs: 0 }
 
-function carsCase(rng: Rng, kinds: readonly CarsKind[], target: CarsMistake | undefined, every: readonly CarsKind[]): Cars {
-  const fit = (list: readonly CarsKind[]) => (target ? list.filter((kd) => fitsCars(target, kd)) : list)
-  const pool = fit(kinds).length > 0 ? fit(kinds) : fit(every).length > 0 ? fit(every) : kinds
+function carsCase(rng: Rng, pools: readonly CarsPool[], target: CarsMistake | undefined, every: readonly CarsPool[]): Cars {
+  const fit = (list: readonly CarsPool[]) => (target ? list.filter((p) => fitsCars(target, kindOf(p))) : list)
+  const pool = fit(pools).length > 0 ? fit(pools) : fit(every).length > 0 ? fit(every) : pools
   for (let i = 0; i < 80; i++) {
-    const kind = rng.pick(pool)
-    const base = rng.pick(CARS_POOL[kind])
+    const base = rng.pick(CARS_POOL[rng.pick(pool)])
     const k: Cars = { ...base, story: rng.int(0, STORIES.length - 1), dirs: rng.int(0, DIRS.length - 1) }
     if (goodCars(k) && (!target || carsWrong(k)[target] !== null || carsWrongC(k)[target] !== undefined)) return k
   }
-  return { ...CARS_FALLBACK }
+  return { ...(pool.every((p) => p === 'later-half') ? HALF_FALLBACK : CARS_FALLBACK) }
 }
 
 function carsStem(k: Cars): string {
@@ -435,13 +452,14 @@ const carsMeta = (k: Cars): Record<string, string | number> => ({
 })
 
 const CARS_ID = 'mcv4u.related-rates.two-cars'
-const CARS_KINDS: Record<Difficulty, readonly CarsKind[]> = { 1: ['same'], 2: ['later'], 3: ['head', 'later'] }
-const ALL_CARS_KINDS: readonly CarsKind[] = ['same', 'later', 'head']
+/** Only what the video teaches: together (he mentions it), then a later start (his example). */
+const CARS_POOLS: Record<Difficulty, readonly CarsPool[]> = { 1: ['same'], 2: ['later-whole'], 3: ['later-half'] }
+const PRACTICED_POOLS: readonly CarsPool[] = ['same', 'later-whole', 'later-half']
 
 function generateCars(rng: Rng, opts: GenerateOptions): Problem {
   const d = difficultyOf(opts)
   const target = opts.targetMisconception && (CARS_MISTAKES as readonly string[]).includes(opts.targetMisconception) ? (opts.targetMisconception as CarsMistake) : undefined
-  const k = carsCase(rng, CARS_KINDS[d], target, ALL_CARS_KINDS)
+  const k = carsCase(rng, CARS_POOLS[d], target, PRACTICED_POOLS)
   const v = target ? CARS_VIDEO[target] : { t: T.givens, label: 'Givens, draw it, Pythagoras, differentiate, plug in' }
   return makeProblem(CARS_ID, opts, {
     stem: carsStem(k),
@@ -465,7 +483,9 @@ const twoCars: Skill = {
 }
 
 // ===========================================================================
-// The sliding ladder (Pythagoras with a constant hypotenuse)
+// The sliding ladder (Pythagoras with a constant hypotenuse). Held back: the two-cars video
+// doesn't teach a constant length or a negative rate, so the lesson lists it in heldBackSkills
+// (never practiced or tested until a video teaches it).
 // ===========================================================================
 
 interface Ladder {
@@ -780,8 +800,10 @@ function generateCarsMistake(rng: Rng, opts: GenerateOptions): Problem {
   const d = difficultyOf(opts)
   const target = opts.targetMisconception && (SHOWN_CARS as readonly string[]).includes(opts.targetMisconception) ? (opts.targetMisconception as ShownCars) : undefined
   const shown: ShownCars = target ?? rng.pick(SHOWN_CARS_BY_D[d])
-  const kinds: readonly CarsKind[] = shown === 'same-time' ? ['later'] : shown === 'pythagoras-on-rates' ? (d === 3 ? ['head', 'later'] : ['later']) : d === 1 ? ['same'] : d === 2 ? ['later'] : ['head', 'later']
-  const k = carsCase(rng, kinds, shown, ALL_CARS_KINDS)
+  // these two errors need a later start
+  const needsLater = shown === 'same-time' || shown === 'pythagoras-on-rates'
+  const pools: readonly CarsPool[] = needsLater ? (d === 3 ? ['later-half'] : ['later-whole']) : CARS_POOLS[d]
+  const k = carsCase(rng, pools, shown, PRACTICED_POOLS)
   const ans = carsAnswer(k)
   const others = SHOWN_CARS.filter((id) => id !== shown && carsWrong(k)[id] !== null)
   const claims = rng.shuffle(others).slice(0, 2)

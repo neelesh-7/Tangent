@@ -26,6 +26,8 @@ import { MathText } from '../math/MathText'
 import { notesPrintHref, worksheetHref } from '../print/printPaths'
 import { RowList } from '../ui/Rows'
 import { UnitLessonRow } from './UnitLessonRow'
+import { UnitTestRow } from './UnitTestRow'
+import unitTestRowSrc from './UnitTestRow.tsx?raw'
 
 // unit.css is handed over empty by vitest (vite.config.ts), so it is read from disk; src is
 // type-checked with vite/client's types only, so fs loads untyped (as in homePage.test.ts)
@@ -178,7 +180,8 @@ describe('the Unit page, for a new visitor', () => {
             expect(textOf(details)).toContain('Instant feedback on every question')
             expect(textOf(details)).toContain(`Practice : ${lesson.title}`)
           }
-          // the printables: under a "Resources" label, each a link with its own name that says it opens a new tab
+          // the printables (owner, Nov 6: on every lesson card): on the row itself, in view without
+          // opening it, each a link with its own name that says it opens a new tab, and not again in the details
           const printables: [string, string][] = []
           if ((lesson.notesDoc?.length ?? 0) > 0) {
             printables.push(['Notes (blank)', notesPrintHref(lesson.id, 'blank')], ['Notes (filled in)', notesPrintHref(lesson.id, 'filled')])
@@ -186,12 +189,16 @@ describe('the Unit page, for a new visitor', () => {
           if ((lesson.practice?.items.length ?? 0) > 0) {
             printables.push(['Worksheet', worksheetHref(lesson.id)], ['Solutions', worksheetHref(lesson.id, { solutions: true })])
           }
-          if (printables.length > 0) expect(details).toMatch(/>Resources<\/p>/)
+          const onRow = row.split(`<div id="${id}"`)[0]
+          if (printables.length > 0) expect(onRow).toContain(`<ul aria-label="Resources for Lesson ${num}"`)
           for (const [label, href] of printables) {
-            const link = linksTo(details, href)
+            expect(linksTo(row, href), label).toHaveLength(1)
+            const link = linksTo(onRow, href)
             expect(link.map((l) => l.text), label).toEqual([expect.stringMatching(new RegExp(`^${reEsc(label)} : .+ \\(opens in a new tab\\)$`))])
             expect(link[0].attrs).toContain('target="_blank"')
           }
+          expect(details).not.toContain('target="_blank"')
+          expect(details).not.toMatch(/>Resources</)
           // the opened details never let the pointer pick a cover through them, and keep the text shadow
           expect(details).toMatch(/data-stage-ignore="" class="tg-unit-details /)
         })
@@ -271,6 +278,24 @@ describe('the Unit page, for a new visitor', () => {
 
   it('has extension lessons among the published ones, so the Extension badge check above runs', () => {
     expect(course.units.flatMap((u) => u.lessons).filter((l) => l.status === 'ready' && l.extension).length).toBeGreaterThan(0)
+  })
+
+  it('has published lessons with all four printables, so the row checks above see Notes, Worksheet and Solutions', () => {
+    const all = course.units.flatMap((u) => u.lessons).filter((l) => l.status === 'ready')
+    expect(all.filter((l) => (l.notesDoc?.length ?? 0) > 0 && (l.practice?.items.length ?? 0) > 0).length).toBeGreaterThan(0)
+  })
+
+  it('keeps each row’s printables compact: small plain links, two short columns on a phone, one line from 640 px', () => {
+    const html = render(paths.unit(course, course.units[0]))
+    const list = /<ul aria-label="Resources for Lesson [^"]*" class="([^"]*)">(.*?)<\/ul>/.exec(html)
+    const cls = list?.[1].split(' ') ?? []
+    expect(cls).toEqual(expect.arrayContaining(['text-sm', 'flex', 'flex-wrap', 'min-[360px]:grid', 'min-[360px]:grid-flow-col', 'min-[360px]:grid-rows-2', 'sm:flex']))
+    // no icons: underlined words in ink, each a 44 px target
+    const links = list?.[2] ?? ''
+    expect(links).not.toContain('<svg')
+    const linkClasses = [...links.matchAll(/<a [^>]*class="([^"]*)"/g)].map((m) => m[1].split(' '))
+    expect(linkClasses).toHaveLength(4)
+    for (const c of linkClasses) expect(c).toEqual(expect.arrayContaining(['min-h-11', 'text-ink', 'underline']))
   })
 
   it('opens the Up next row when progress arrives after load: the open row remounts, as Row takes defaultOpen once', () => {
@@ -373,8 +398,11 @@ describe('the Unit page, for a returning learner', () => {
     const open = rows.filter((r) => r.includes('aria-expanded="true"'))
     expect(open).toHaveLength(1)
     expect(open[0]).toContain(`aria-label="Details of Lesson ${num}: ${esc(lesson!.title)}"`)
-    // that row carries the badge itself (the Up next card above says "Up next for you" twice on its own)
-    expect(open[0]).toMatch(/<span class="[^"]*bg-brand-50[^"]*">Up next for you<\/span>/)
+    // that row carries the badge itself (the Up next card above says "Up next for you" twice on its own),
+    // an outline pill like the row's other tags, never a grey-filled one (owner: tags are white pills)
+    const badge = /<span class="([^"]*)">Up next for you<\/span>/.exec(open[0])?.[1].split(' ') ?? []
+    expect(badge).toEqual(expect.arrayContaining(['rounded-full', 'border', 'border-field', 'bg-transparent', 'text-ink']))
+    expect(badge.filter((c) => /^bg-(?!transparent$)/.test(c))).toEqual([])
     expect(rows.filter((r) => r.includes('Up next for you'))).toEqual(open)
     expect(text).toContain(`Video · ${formatClock(second.video?.durationSec ?? 0)}`)
     expect(text).toContain('100% watched')
@@ -443,6 +471,37 @@ describe('a coming-soon lesson row', () => {
     const withPrime = { ...soon, summary: 'Link the sign of f′ to where f′(x) changes sign.' }
     const markup = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(RowList, null, createElement(UnitLessonRow, { course, unit, lesson: withPrime, progress: createEmptyProgress('t') }))))
     expect([...markup.matchAll(NOWRAP)].map((m) => m[1])).toEqual(['f′', 'f′(x)'])
+  })
+})
+
+describe('a unit test row with no questions yet', () => {
+  // shaped like a lesson published from the admin dashboard (media/pipeline/make_lesson.py): a video, no skills, no practice.
+  // Its own unit id, so the cached test facts of the real units are not used.
+  const base = course.units[0]
+  const published = { ...base.lessons[0], id: 'test.no-practice.lesson', slug: 'no-practice-lesson', skills: [], practice: undefined, notesDoc: undefined }
+  const row = (unit: Unit) =>
+    renderToStaticMarkup(createElement(MemoryRouter, null, createElement(RowList, { as: 'ul' }, createElement(UnitTestRow, { unit, progress: createEmptyProgress('t') }))))
+
+  it('says the test opens once a lesson in the unit has practice questions when its recorded lessons have none', () => {
+    const html = row({ ...base, id: 'test.no-practice', lessons: [published] })
+    const text = textOf(html)
+    expect(text).toContain(`${unitLabel(base)} test`)
+    expect(text).toContain('The unit test opens once a lesson in this unit has practice questions.')
+    expect(text).not.toMatch(/recorded/i)
+    // locked: not a link, no Start button
+    expect(html).not.toContain('<a ')
+    expect(text).not.toContain('Start unit test')
+  })
+
+  it('says it unlocks when lessons are recorded when nothing in the unit is recorded', () => {
+    const html = row({ ...base, id: 'test.nothing-recorded', lessons: [{ ...published, id: 'test.nothing-recorded.lesson', status: 'coming-soon' as const, video: undefined }] })
+    expect(textOf(html)).toContain('Unlocks when lessons are recorded.')
+    expect(html).not.toContain('<a ')
+  })
+
+  it('reads its words from the lesson page’s unit test facts, so both say the same', () => {
+    expect(unitTestRowSrc).toContain('meta={unitTestLockReason(unit)}')
+    expect(unitTestRowSrc).not.toContain('Unlocks when lessons are recorded.')
   })
 })
 

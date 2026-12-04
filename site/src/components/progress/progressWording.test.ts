@@ -15,12 +15,15 @@ import { dayKey } from '../../lib/progress/dates'
 import { assessmentHistory, dailyActivity, practiceHistory } from '../../lib/progress/selectors'
 import { createEmptyProgress } from '../../lib/progress/state'
 import type { Attempt, ProgressState, SessionRecord } from '../../lib/progress/types'
+import { ReviewDuePill } from '../home/ReviewDuePill'
 import { ActivityCalendar, type DayActivity } from './ActivityCalendar'
 import { ActivityLog } from './ActivityLog'
 import { ACTIVITY_LEVELS } from './activityLevels'
 import { CourseLessons } from './CourseLessons'
+import { MistakeCard } from './MistakeCard'
+import { GENERIC_MISTAKE_COPY } from './mistakeDetails'
 import { MistakesLog } from './MistakesLog'
-import { ReviewDueCard, ReviewDueChip } from './ReviewDue'
+import { ReviewDueCard } from './ReviewDue'
 import { PracticeHistory, TestsHistory } from './SessionHistory'
 
 const textOf = (html: string) =>
@@ -226,7 +229,8 @@ describe('My progress without skills', () => {
     render(createElement(ActivityLog, { state })),
     render(createElement(MistakesLog, { state })),
     render(createElement(ReviewDueCard, { state })),
-    render(createElement(ReviewDueChip, { state })),
+    // the home page's reminder says the same
+    render(createElement(ReviewDuePill, { state })),
   ]
   /** what a learner sees or hears: the text, and every aria-label and title */
   const said = pages.map((html) => [textOf(html), ...[...html.matchAll(/(?:aria-label|title)="([^"]*)"/g)].map((m) => m[1])].join(' | ')).join(' || ')
@@ -334,5 +338,33 @@ describe('the exam’s name and no lines of description on My progress (owner, N
     // the title is the row's only paragraph: the chips are a list, the button a link
     expect(html.match(/<p\b/g)).toHaveLength(1)
     expect(said(html)).not.toMatch(/spaced|so they stick|got right before/i)
+  })
+})
+
+describe('a past answer we couldn’t read, in the mistakes log', () => {
+  const lesson = courses[0].units.flatMap((u) => u.lessons).find((l) => l.practice && l.skills.length > 0)!
+  const attempt: Attempt = {
+    id: 'u1',
+    ts: Date.now() - 60_000,
+    sessionId: 's1',
+    mode: 'practice',
+    lessonId: lesson.id,
+    skillId: lesson.skills[0],
+    seed: 1,
+    difficulty: 1,
+    correct: false,
+    timeSec: 20,
+    parts: [{ partId: 'a', promptSnapshot: '', correct: false, response: { kind: 'expression', latex: 'x+' }, responseLatex: 'x+', correctLatex: '2x', generic: 'unparseable' }],
+    stemSnapshot: '',
+  }
+
+  it('says what was likely wrong with it, and asks for no second try: practice shows the full solution at once', () => {
+    const text = textOf(render(createElement(MistakeCard, { attempt, defaultOpen: true })))
+    expect(text).toContain('We couldn’t read that answer')
+    expect(text).toContain('It may have had a missing bracket or a stray symbol.')
+    // the same rule as practice's own lines (problem/practiceFeedback.test.ts)
+    for (const [mistake, copy] of Object.entries(GENERIC_MISTAKE_COPY)) {
+      expect(`${copy.title} ${copy.body}`, mistake).not.toMatch(/\b(try|typ\w*|check) (it )?again\b/i)
+    }
   })
 })

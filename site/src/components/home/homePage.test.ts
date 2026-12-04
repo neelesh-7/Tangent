@@ -1,7 +1,8 @@
 /**
  * The whole home page for a new visitor, rendered to static markup (no DOM, no motion): every
- * section is there with its text in its final state, the headline is unchanged, and nothing a
- * student sees breaks the wording rules.
+ * section is there with its text in its final state, the headline is unchanged, nothing a student
+ * sees breaks the wording rules, and the ring and the motion follow imdday's (each later section's
+ * own greyscale arrangement, section titles drifting with the scroll).
  */
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -18,10 +19,14 @@ import { paths } from '../course/courseHelpers'
 import containerSrc from '../layout/Container.tsx?raw'
 import { STAGE_PRESETS } from '../stage/presets'
 import accountStripSrc from './AccountStrip.tsx?raw'
+import homeHeroSrc from './HomeHero.tsx?raw'
 import howItWorksSrc from './HowItWorks.tsx?raw'
 import { KeepGoing } from './KeepGoing'
 import keepGoingSrc from './KeepGoing.tsx?raw'
 import quotesSrc from './Quotes.tsx?raw'
+import { ReviewDuePill } from './ReviewDuePill'
+import { TITLE_SPEED } from './SectionTitle'
+import sectionTitleSrc from './SectionTitle.tsx?raw'
 import testsAndExamSrc from './TestsAndExam.tsx?raw'
 
 // home.css is handed over empty by vitest (vite.config.ts), so it is read from disk; src is
@@ -60,14 +65,52 @@ describe('the home page', () => {
     expect(browse?.[1]).toMatch(/^<h2 [^>]*class="sr-only"[^>]*>Browse every lesson<\/h2><p class="sr-only">Every lesson is also listed in the units section above\.<\/p>$/)
   })
 
-  it('shows How Tangent works as its two columns, Learn and Practice, with no graph (owner, Nov 26)', () => {
+  it('shows How Tangent works as its two columns, Learn and Practice, with no graph (owner, Nov 26), the columns still', () => {
     const at = html.indexOf('>How Tangent works</h2>')
     const section = html.slice(html.lastIndexOf('<section', at), html.indexOf('</section>', at))
     expect([...section.matchAll(/<h3 [^>]*>([^<]*)<\/h3>/g)].map((m) => m[1])).toEqual(['Learn', 'Practice'])
     expect(section).not.toContain('<svg')
-    expect(section).not.toContain('data-speed')
+    // the only thing that drifts is the title: the columns a student reads stay still
+    expect(section.match(/data-speed/g)).toHaveLength(1)
+    expect(section).toMatch(new RegExp(`<div data-speed="${TITLE_SPEED}"><h2 [^>]*>How Tangent works</h2></div>`))
     expect(text).not.toContain('slope of the tangent line')
     expect(text).not.toMatch(/over the graph|across the graph/)
+  })
+
+  it('lets the section titles drift with the scroll (parallax, msg 63), never the headline or any text a student reads', () => {
+    // each section title's wrapper, a little slower than the page (from 768 px, not with motion reduced: lib/motion parallax)
+    for (const t of ['Units', 'Tests and exam', 'How Tangent works']) {
+      expect(html, t).toMatch(new RegExp(`<div data-speed="${TITLE_SPEED}"><h2 [^>]*>${t}</h2></div>`))
+    }
+    expect(html.match(/data-speed=/g)).toHaveLength(3)
+    expect(Number(TITLE_SPEED)).toBeGreaterThanOrEqual(0.9)
+    expect(Number(TITLE_SPEED)).toBeLessThan(1)
+    // the headline stays put, and so does a page's own title (the Units page's h1)
+    expect(html).not.toMatch(/data-speed="[^"]*"><h1/)
+    expect(sectionTitleSrc).toMatch(/if \(Tag === 'h1'\) return heading/)
+    expect(sectionTitleSrc).toContain('useParallax(driftRef)')
+  })
+
+  it('shows a due review as a white pill like the site’s other pills (owner checklist A1), not a grey chip', () => {
+    const lesson = course.units.flatMap((u) => u.lessons).find((l) => l.practice && l.skills.length > 0)
+    expect(lesson).toBeDefined()
+    const skillId = lesson?.skills[0] ?? ''
+    const state = createEmptyProgress('t', 0)
+    const now = Date.now()
+    state.skills = {
+      [skillId]: { skillId, level: 'proficient', correct: 1, total: 2, streak: 0, lastSeen: now - 3_600_000, misconceptions: {}, openMisconceptions: [], reviewStage: 1, nextReviewAt: now - 60_000 },
+    }
+    const pill = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(ReviewDuePill, { state })))
+    expect(pill).toMatch(/^<a [^>]*href="\/review\?focus=due"/)
+    expect(pill.replace(/<[^>]+>/g, '')).toMatch(/^Review due: \d+ questions?$/)
+    const cls = (/class="([^"]*)"/.exec(pill)?.[1] ?? '').split(' ')
+    for (const c of ['bg-brand-600', 'text-on-brand', 'rounded-full', 'min-h-11']) expect(cls, c).toContain(c)
+    expect(cls.filter((c) => /^bg-(accent|surface|brand-50)/.test(c) || /^shadow/.test(c))).toEqual([])
+    // nothing due: no pill
+    expect(renderToStaticMarkup(createElement(MemoryRouter, null, createElement(ReviewDuePill, { state: createEmptyProgress('t', 0) })))).toBe('')
+    // and the hero shows this pill
+    expect(homeHeroSrc).toContain('<ReviewDuePill state={progress} />')
+    expect(homeHeroSrc).not.toContain('ReviewDueChip')
   })
 
   it('lines every section up with the header’s grid, also on screens wider than its 110rem column', () => {
@@ -97,6 +140,24 @@ describe('the home page', () => {
     }
     // Keep going always shows (both cards, whatever Up next offers): no early return before or after its hooks
     expect(keepGoingSrc).not.toContain('return null')
+  })
+
+  it('re-forms the ring into an arrangement of its own for each later section, greyscale like imdday’s (msg 63)', () => {
+    const presetOf = (src: string) => /useStageSection\(sectionRef, STAGE_PRESETS\.(\w+)/.exec(src)?.[1]
+    // in page order: Tests and exam, How Tangent works, the quote, the account strip
+    const later = [testsAndExamSrc, howItWorksSrc, quotesSrc, accountStripSrc].map(presetOf)
+    expect(later).toEqual(['mono', 'helix', 'column', 'plates'])
+    // the pose: where the ring is, how big, how it is turned and leaned, rolodex or carousel
+    const pose = (name: keyof typeof STAGE_PRESETS) => {
+      const p = STAGE_PRESETS[name]
+      return JSON.stringify([p.scale, p.position, p.rotation, p.tilt, p.face ?? 0])
+    }
+    const names = later as (keyof typeof STAGE_PRESETS)[]
+    // each its own, and none the large quiet ring (404, Privacy, Keep going)
+    expect(new Set(names.map(pose)).size).toBe(names.length)
+    for (const name of names) expect(pose(name), name).not.toBe(pose('quiet'))
+    // and greyscale
+    for (const name of names) expect(STAGE_PRESETS[name].set, name).toBe('mono')
   })
 
   it('sets the section titles at the medium size, with the headline as it was (owner, Nov 28)', () => {

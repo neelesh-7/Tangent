@@ -5,10 +5,10 @@ import type { NextStep } from '../../lib/nextStep'
 import type { ProgressState } from '../../lib/progress/types'
 import { paths } from '../course/courseHelpers'
 import { UpNextCard } from '../course/UpNextCard'
-import { ReviewDueChip } from '../progress/ReviewDue'
 import { WeeklyStreakChip } from '../progress/WeeklyStreak'
 import { Button } from '../ui/Button'
 import { ArrowRightIcon } from '../ui/Icon'
+import { ReviewDuePill } from './ReviewDuePill'
 
 /**
  * The first screen, about one viewport tall, over the 3D ring of lesson covers (the page sets the
@@ -36,10 +36,10 @@ export function HomeHero({ course, progress, returning, step }: { course: Course
             teaches them.
           </p>
 
-          {/* progress widgets: spaced-review reminder (only when something is due) and the quiet weekly
-              streak (only once a week has been earned; can be hidden in Settings). Empty → no gap. */}
+          {/* progress widgets: spaced-review reminder (a white pill, only when something is due) and the
+              quiet weekly streak (only once a week has been earned; can be hidden in Settings). Empty → no gap. */}
           <div data-stage-ignore="" className="mt-6 flex w-fit max-w-full flex-wrap items-center gap-3 empty:hidden">
-            <ReviewDueChip state={progress} />
+            <ReviewDuePill state={progress} />
             <WeeklyStreakChip state={progress} />
           </div>
 

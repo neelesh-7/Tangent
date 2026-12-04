@@ -157,8 +157,10 @@ describe('button looks', () => {
     expect(borderProblems('bad', 'border border-line')).not.toEqual([])
   })
 
-  it('include the five the kit always had, plus the danger outline', () => {
-    expect(VARIANTS.sort()).toEqual(['accent', 'danger', 'danger-outline', 'ghost', 'primary', 'secondary'])
+  it('are the white pill, the outline pill, the underlined ghost and the two danger looks; the unused accent pill is gone', () => {
+    expect(VARIANTS.sort()).toEqual(['danger', 'danger-outline', 'ghost', 'primary', 'secondary'])
+    // the same five as progress/styles.ts, so a <Button> and a buttonClass() offer the same looks
+    expect([...VARIANTS].sort()).toEqual([...TONES].sort())
   })
 
   it('keep their text at 4.5:1 on their fill, at rest and on hover, on the page and both panels, in every theme', () => {

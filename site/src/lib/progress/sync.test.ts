@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { dayKey } from './dates'
 import { MemoryStorage, storageEvent } from './testStorage'
 import type { Attempt, ProgressState } from './types'
 
@@ -22,6 +23,8 @@ class FakeServer {
   deleteRoute = true
   /** lower-cased usernames on ADMIN_USERNAMES */
   admins = new Set<string>()
+  /** true = a server that drops the first visit from what it stores (the live one until server/progress.ts keeps it) */
+  dropsFirstVisit = false
   calls: string[] = []
 
   handle(method: string, path: string, headers: Record<string, string>, body: unknown): { status: number; body: unknown } {
@@ -83,7 +86,9 @@ class FakeServer {
         const cur = this.stored(this.session)
         if (b.baseVersion !== cur.version) return { status: 409, body: { error: 'conflict', ...cur } }
         const version = cur.version + 1
-        this.progress.set(this.session, { state: structuredClone(b.state as ProgressState), version })
+        const state = structuredClone(b.state as ProgressState)
+        if (this.dropsFirstVisit) delete state.firstVisit
+        this.progress.set(this.session, { state, version })
         return { status: 200, body: { version } }
       }
       default:
@@ -201,6 +206,123 @@ describe('signUp', () => {
     server.online = false
     await expect(sync.signUp('newbie', 'secret1')).rejects.toMatchObject({ code: 'network' })
     expect(sync.getAccountSnapshot().account).toBeNull()
+  })
+})
+
+describe('the first visit goes with the progress (Days active starts there on every device)', () => {
+  it('a second device signed into the account takes the account’s earlier first visit, with no upload for it alone', async () => {
+    // the first device: opened in February, an answer, then an account
+    const february = new Date(2026, 1, 10, 9).getTime()
+    vi.setSystemTime(february)
+    const phone = await load()
+    answer(phone.store, true)
+    await phone.sync.signUp('sam', 'secret1')
+    expect(server.stored('sam').state?.firstVisit).toBe(february)
+    expect(phone.store.getProgress().firstVisit).toBe(february)
+
+    // a new browser, first opened in November, signs in
+    storage.clear()
+    vi.setSystemTime(new Date(2026, 10, 4, 12))
+    const laptop = await load()
+    server.calls = []
+    await laptop.sync.signIn('sam', 'secret1')
+    expect(laptop.store.getProgress().firstVisit).toBe(february)
+    // it has nothing new: the first visit is not sent on its own
+    expect(server.count('PUT /api/progress')).toBe(0)
+  })
+
+  it('an earlier first visit on this device is kept here and goes up with the next upload', async () => {
+    server.accounts.set('sam', { username: 'sam', password: 'secret1', createdAt: 1 })
+    const november = new Date(2026, 10, 1, 12).getTime()
+    server.pushFromElsewhere('sam', { schemaVersion: 1, deviceId: 'phone', updatedAt: november, videos: {}, attempts: [], sessions: [], skills: {}, firstVisit: november })
+    const march = new Date(2026, 2, 3, 8).getTime()
+    vi.setSystemTime(march)
+    const { store, sync } = await load()
+    vi.setSystemTime(new Date(2026, 10, 4, 12))
+    await sync.signIn('sam', 'secret1')
+    expect(store.getProgress().firstVisit).toBe(march)
+    const a = answer(store, true)
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(attemptIds(server.stored('sam').state)).toEqual([a.id])
+    expect(server.stored('sam').state?.firstVisit).toBe(march)
+  })
+
+  it('a server that drops it (the live one today): this device keeps its own, and nothing is sent or replaced again for it', async () => {
+    server.dropsFirstVisit = true
+    const february = new Date(2026, 1, 10, 9).getTime()
+    vi.setSystemTime(february)
+    const { store, sync } = await load()
+    let replaced = 0
+    store.subscribeChanges((source) => {
+      if (source === 'replace') replaced += 1
+    })
+    answer(store, true)
+    await sync.signUp('sam', 'secret1')
+    expect(server.stored('sam').state).not.toHaveProperty('firstVisit')
+    expect(store.getProgress().firstVisit).toBe(february)
+    server.calls = []
+    replaced = 0
+
+    const pullOnFocus = async () => {
+      await vi.advanceTimersByTimeAsync(61_000)
+      win.dispatchEvent(new Event('focus'))
+      await vi.advanceTimersByTimeAsync(0)
+    }
+    // pulls with nothing new: no upload and no replace, however often
+    for (let i = 0; i < 3; i++) await pullOnFocus()
+    expect(server.count('GET /api/progress')).toBe(3)
+    expect(server.count('PUT /api/progress')).toBe(0)
+    expect(replaced).toBe(0)
+
+    // another device saves (without a first visit, as the server keeps it): merged in once, nothing sent back
+    const theirs = { ...(server.stored('sam').state as ProgressState), deviceId: 'phone' }
+    theirs.attempts = [...theirs.attempts, { ...answerShape(), id: 'from-phone', ts: Date.now() - 1_000 }]
+    server.pushFromElsewhere('sam', theirs)
+    await pullOnFocus()
+    expect(attemptIds(store.getProgress())).toContain('from-phone')
+    expect(store.getProgress().firstVisit).toBe(february)
+    expect(server.count('PUT /api/progress')).toBe(0)
+    expect(replaced).toBe(1)
+
+    // a new answer here: one upload, then quiet again
+    answer(store, true)
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(server.count('PUT /api/progress')).toBe(1)
+    for (let i = 0; i < 2; i++) await pullOnFocus()
+    expect(server.count('PUT /api/progress')).toBe(1)
+    expect(replaced).toBe(1)
+    expect(store.getProgress().firstVisit).toBe(february)
+  })
+})
+
+describe('progress saved before the days a video was played on were kept (here and on the server)', () => {
+  it('loads with each video’s last day, uploads that once, and then stays quiet', async () => {
+    const apr1 = new Date(2026, 3, 1, 16).getTime()
+    const saved = { lessonId: 'L1', maxWatchedSec: 300, watchedSec: 300, lastPositionSec: 300, durationSec: 600, completed: false, updatedAt: apr1 }
+    const old = { schemaVersion: 1, deviceId: 'laptop', updatedAt: apr1, attempts: [], sessions: [], skills: {}, videos: { L1: saved } }
+    server.accounts.set('sam', { username: 'sam', password: 'secret1', createdAt: 1 })
+    server.session = 'sam'
+    server.progress.set('sam', { state: structuredClone(old) as unknown as ProgressState, version: 4 })
+    // this device synced that very copy before the release (its fingerprint had no days)
+    storage.setItem('tangent.progress.v1', JSON.stringify(old))
+    storage.setItem('tangent.account', JSON.stringify({ account: { username: 'sam', createdAt: 1 }, version: 4, syncedFp: 'fingerprint from before days were kept', deviceId: 'laptop' }))
+
+    const { store, sync } = await load()
+    sync.startAccountSync()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(server.calls).toEqual(['GET /api/me', 'GET /api/progress', 'PUT /api/progress'])
+    const lastDay = { [dayKey(apr1)]: { at: apr1, sec: 300, total: true } }
+    expect(store.getProgress().videos.L1).toEqual({ ...saved, days: lastDay })
+    expect(server.stored('sam')).toMatchObject({ version: 5, state: { videos: { L1: { ...saved, days: lastDay } } } })
+
+    server.calls = []
+    for (let i = 0; i < 3; i++) {
+      await vi.advanceTimersByTimeAsync(61_000)
+      win.dispatchEvent(new Event('focus'))
+      await vi.advanceTimersByTimeAsync(0)
+    }
+    expect(server.calls).toEqual(['GET /api/progress', 'GET /api/progress', 'GET /api/progress'])
+    expect(store.getProgress().videos.L1.days).toEqual(lastDay)
   })
 })
 

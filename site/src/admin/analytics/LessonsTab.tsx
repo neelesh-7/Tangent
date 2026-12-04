@@ -24,6 +24,7 @@ import {
   mistakeRows,
   PRACTICE_START_NOTE,
   reviewStats,
+  WATCH_BEFORE_NOTE,
   type LessonStats,
   type TabContext,
 } from './model'
@@ -67,7 +68,7 @@ export function LessonsTab({ ctx }: { ctx: TabContext }) {
         <Panel title="Account holders">
           <p className="text-sm text-muted">
             Exact figures from {fmtCount(report.learners.accounts)} accounts with saved progress (admins left out), over everything they have done, not only the
-            dates above. Watching counts from where an account got furthest in each video. {PRACTICE_START_NOTE}
+            dates above. Watching counts how much of each video accounts have played. {WATCH_BEFORE_NOTE} {PRACTICE_START_NOTE}
           </p>
         </Panel>
       )}

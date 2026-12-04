@@ -22,7 +22,6 @@
  */
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { setThemePreference, useResolvedTheme } from '../components/layout/theme'
-import { Badge } from '../components/ui/Badge'
 import { cx } from '../components/ui/cx'
 import { BellIcon, ChevronDownIcon, ExternalLinkIcon, LogOutIcon, MoonIcon, SunIcon } from '../components/ui/Icon'
 import { Logo } from '../components/ui/Logo'
@@ -35,6 +34,7 @@ import { AdminSidebar } from './AdminSidebar'
 import { readyToSignOut } from './currentUpload'
 import { AdminView } from './Dashboard'
 import type { Route } from './jobs'
+import { CountPill } from './parts'
 import { WIDE_QUERY, attentionLabel, countText, pageKey, sectionHeading, sidebarCollapsed, siteLinkClick, themeSwitch, type SidebarPref } from './shell'
 import { UploadStrip } from './UploadViews'
 import { useJobsSummary } from './useJobsSummary'
@@ -274,9 +274,7 @@ function AttentionBell({ count }: { count: number }) {
     <Tooltip content={label} side="bottom" align="end">
       <a href="#/jobs" aria-label={label} className={cx(iconButtonClass, 'relative')}>
         <BellIcon />
-        <Badge tone="accent" size="sm" aria-hidden="true" className="absolute top-0.5 right-0.5 tabular-nums ring-2 ring-canvas">
-          {countText(count)}
-        </Badge>
+        <CountPill className="absolute top-0.5 right-0.5 ring-2 ring-canvas">{countText(count)}</CountPill>
       </a>
     </Tooltip>
   )

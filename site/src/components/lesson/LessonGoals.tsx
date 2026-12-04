@@ -17,8 +17,10 @@ export function LessonGoals({ goals, className }: { goals: readonly string[]; cl
       <ul className="mt-4 max-w-[62ch] space-y-2">
         {goals.map((g) => (
           <li key={g} className="flex gap-3 text-body text-ink">
-            {/* the tick sits on the first line of the goal (text-body is 1.35 lines high) */}
-            <span aria-hidden="true" className="mt-[calc((1.35em-1.25rem)/2)] grid size-5 shrink-0 place-items-center rounded-full bg-success-soft text-success">
+            {/* the tick sits on the first line of the goal (text-body is 1.35 lines high). Grey like the
+                Up next icon tile: a goal is not marked right or wrong, so it takes no hue (REDESIGN.md
+                section 3) */}
+            <span aria-hidden="true" className="mt-[calc((1.35em-1.25rem)/2)] grid size-5 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-ink">
               <CheckIcon size={13} strokeWidth={2.4} />
             </span>
             <MathText source={g} />

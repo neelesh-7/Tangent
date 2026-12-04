@@ -4,6 +4,7 @@ import { assessmentKeys, resumeLabel, runningAssessment } from '../assessment/st
 import { assessmentMeta, formatDuration, levelLabel, shortDate, unitTestBest, unitTestInfo } from '../course/assessmentInfo'
 import { paths, unitLabel } from '../course/courseHelpers'
 import { keepTogether } from '../home/testRows'
+import { unitTestLockReason } from '../lesson/unitTest'
 import { Button } from '../ui/Button'
 import { LockIcon, RotateIcon } from '../ui/Icon'
 import { Row } from '../ui/Rows'
@@ -21,7 +22,8 @@ function listTitles(lessons: readonly Lesson[]): string {
  * whole row links to it), and beside it on wide screens everything the unit page's test card said:
  * the invitation, what it covers, its questions and marks, the best result, and the buttons to
  * start (or resume, or retake) it and to take the untimed practice version. Locked (not a link)
- * until the unit has a recorded lesson.
+ * while it has no questions: until a lesson in the unit has practice questions (a lesson published
+ * from the admin dashboard has a video and no practice), or before anything is recorded.
  */
 export function UnitTestRow({ unit, progress }: { unit: Unit; progress: ProgressState }) {
   const info = unitTestInfo(unit)
@@ -38,7 +40,7 @@ export function UnitTestRow({ unit, progress }: { unit: Unit; progress: Progress
           </span>
         }
         metaClassName="text-ink"
-        meta="Unlocks when lessons are recorded."
+        meta={unitTestLockReason(unit)}
       />
     )
   }

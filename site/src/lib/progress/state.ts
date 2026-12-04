@@ -19,6 +19,7 @@ import {
   type SkillProgress,
   type VideoProgress,
 } from './types'
+import { coerceVideoDays, videoDays } from './videoDays'
 import { boundedPlayedSec, isVideoWatched, savedWatchedStands } from './videoRule'
 
 /** Correct attempts newer than this many keep their question snapshots; older ones are slimmed. */
@@ -221,25 +222,31 @@ export function coerceSession(v: unknown, now: number = Date.now()): SessionReco
  * to the end and let it play reads as barely started rather than nearly done. A saved "watched"
  * stands unless it was earned that way (videoRule.ts savedWatchedStands), so one watched at 2x, or
  * finished before its video was replaced by a longer one, is kept; and numbers that meet the rule
- * count as watched. Nothing is added to the record, so the synced format is unchanged, and loading a
+ * count as watched. The days it was played on are checked (videoDays.ts); a record saved before
+ * Dec 2026 has none and gets its last update's day, the one day it was counted on until then, with its
+ * running total of time played (marked as one: VideoDay.total). Loading a
  * record saved this way (or merged, merge.ts) gives it back unchanged.
  */
 export function coerceVideo(lessonId: string, v: unknown, now: number = Date.now()): VideoProgress | null {
   if (!isRecord(v)) return null
+  const clock = clockAt(now)
   const durationSec = Math.max(0, num(v.durationSec))
   const watchedSec = Math.max(0, num(v.watchedSec))
   const saved = { maxWatchedSec: Math.max(0, num(v.maxWatchedSec)), watchedSec, durationSec }
   const maxWatchedSec = boundedPlayedSec(saved)
   const completed = (v.completed === true && savedWatchedStands(saved)) || isVideoWatched({ maxWatchedSec, watchedSec, durationSec })
-  return {
+  const out: VideoProgress = {
     lessonId,
     maxWatchedSec,
     watchedSec,
     lastPositionSec: Math.max(0, num(v.lastPositionSec)),
     durationSec,
     completed,
-    updatedAt: isTime(v.updatedAt, clockAt(now)) ? v.updatedAt : 0,
+    updatedAt: isTime(v.updatedAt, clock) ? v.updatedAt : 0,
   }
+  const days = coerceVideoDays(v.days, (t): t is number => isTime(t, clock)) ?? videoDays(out)
+  if (v.days !== undefined || Object.keys(days).length > 0) out.days = days
+  return out
 }
 
 function coerceSkill(skillId: string, v: unknown, clock: Clock): SkillProgress | null {
@@ -359,7 +366,17 @@ export function normalizeProgress(raw: unknown, now: number = Date.now()): Progr
     skills: skills ?? recomputeSkills(history),
   }
   if (history.baseline) out.baseline = history.baseline
+  if (isTime(raw.firstVisit, clock) && raw.firstVisit > 0) out.firstVisit = raw.firstVisit
   return out
+}
+
+/**
+ * `s` carrying the earlier of its first visit and `visit` (this browser's, preferences.ts; null when
+ * none is known). The same object when nothing changes.
+ */
+export function withFirstVisit(s: ProgressState, visit: number | null): ProgressState {
+  if (visit === null || !(visit > 0) || (s.firstVisit !== undefined && s.firstVisit <= visit)) return s
+  return { ...s, firstVisit: visit }
 }
 
 // ---------------------------------------------------------------------------

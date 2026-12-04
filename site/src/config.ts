@@ -77,6 +77,7 @@ export const STORAGE_KEYS = {
   videoRate: 'tangent.video.rate',
   videoCaptions: 'tangent.video.captions',
   videoVolume: 'tangent.video.volume',
+  videoMuted: 'tangent.video.muted',
   videoQuality: 'tangent.video.quality',
   /** the admin dashboard's sidebar at md and up: 'collapsed' or 'expanded' (src/admin/shell.ts) */
   adminSidebar: 'tangent.admin.sidebar',

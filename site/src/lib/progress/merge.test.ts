@@ -3,6 +3,7 @@ import { makeAttempt, makeSession, makeState, makeVideo, sessionWith } from './f
 import { recomputeSkills } from './mastery'
 import { mergeProgress } from './merge'
 import { progressFingerprint } from './fingerprint'
+import { activityLog } from './selectors'
 import { compactSnapshots, createEmptyProgress, normalizeProgress } from './state'
 import type { ProgressState, VideoProgress } from './types'
 
@@ -11,6 +12,9 @@ function build(deviceId: string, history: ReturnType<typeof sessionWith>[], over
   const sessions = history.map((h) => h.session).sort((a, b) => a.startedAt - b.startedAt || (a.id < b.id ? -1 : 1))
   return makeState({ deviceId, attempts, sessions, skills: recomputeSkills({ attempts, sessions }), updatedAt: 1, ...over })
 }
+
+/** A copy as the app holds it: loaded (normalizeProgress), as every merge input is (sync, import, other tabs). */
+const loaded = (s: ProgressState) => normalizeProgress(s) as ProgressState
 
 const phone = sessionWith([{ correct: true }, { correct: true }], { start: 10_000 })
 const laptop = sessionWith([{ correct: true }, { correct: false, misconceptionId: 'm1' }], { mode: 'quiz', start: 20_000 })
@@ -74,8 +78,8 @@ describe('mergeProgress', () => {
 
   it('keeps a lesson finished at 2x finished when merged with a copy of its longer replacement video', () => {
     // finished the 600 s video at 2x on one device; the other copy has 5 s of the 720 s replacement
-    const finished = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', durationSec: 600, maxWatchedSec: 600, watchedSec: 300, lastPositionSec: 600, completed: true, updatedAt: 100 }) } })
-    const replaced = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', durationSec: 720, maxWatchedSec: 10, watchedSec: 5, lastPositionSec: 10, updatedAt: 200 }) } })
+    const finished = loaded(makeState({ videos: { L1: makeVideo({ lessonId: 'L1', durationSec: 600, maxWatchedSec: 600, watchedSec: 300, lastPositionSec: 600, completed: true, updatedAt: 100 }) } }))
+    const replaced = loaded(makeState({ videos: { L1: makeVideo({ lessonId: 'L1', durationSec: 720, maxWatchedSec: 10, watchedSec: 5, lastPositionSec: 10, updatedAt: 200 }) } }))
     for (const [x, y] of [[finished, replaced], [replaced, finished]] as const) {
       const m = mergeProgress(x, y)
       // the share carried over stops at what the time played covers (not scaled: "time watched" stays 300 s)
@@ -87,8 +91,8 @@ describe('mergeProgress', () => {
 
   it('keeps a replacement finished by the parts played finished when merged with the copy from before it', () => {
     // 500 of the 600 s video at 2x on one device; on the other, the rest of the 720 s replacement too
-    const before = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', durationSec: 600, maxWatchedSec: 500, watchedSec: 250, lastPositionSec: 500, updatedAt: 100 }) } })
-    const after = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', durationSec: 720, maxWatchedSec: 620, watchedSec: 310, lastPositionSec: 720, completed: true, updatedAt: 200 }) } })
+    const before = loaded(makeState({ videos: { L1: makeVideo({ lessonId: 'L1', durationSec: 600, maxWatchedSec: 500, watchedSec: 250, lastPositionSec: 500, updatedAt: 100 }) } }))
+    const after = loaded(makeState({ videos: { L1: makeVideo({ lessonId: 'L1', durationSec: 720, maxWatchedSec: 620, watchedSec: 310, lastPositionSec: 720, completed: true, updatedAt: 200 }) } }))
     for (const [x, y] of [[before, after], [after, before]] as const) {
       const m = mergeProgress(x, y)
       expect(m.videos.L1).toMatchObject({ durationSec: 720, maxWatchedSec: 620, watchedSec: 310, lastPositionSec: 720, completed: true })
@@ -187,6 +191,68 @@ describe('mergeProgress', () => {
   it('merging with an empty state changes nothing but the deviceId', () => {
     const empty = makeState({ deviceId: 'fresh' })
     expect(mergeProgress(empty, local)).toEqual({ ...local, deviceId: 'fresh' })
+  })
+})
+
+describe('merging the days a video was played on, and the first visit', () => {
+  const apr1 = new Date(2026, 3, 1, 16).getTime()
+  const apr10 = new Date(2026, 3, 10, 9).getTime()
+  // this device watched on 1 April signed out; the account's copy of the same video is from 10 April
+  const here = loaded(makeState({ videos: { L1: makeVideo({ lessonId: 'L1', maxWatchedSec: 120, watchedSec: 120, lastPositionSec: 120, durationSec: 600, updatedAt: apr1 }) } }))
+  const account = loaded(
+    makeState({
+      deviceId: 'account',
+      videos: { L1: makeVideo({ lessonId: 'L1', maxWatchedSec: 200, watchedSec: 200, lastPositionSec: 200, durationSec: 600, updatedAt: apr10 }) },
+    }),
+  )
+
+  it('signing in keeps the day watched signed out as well as the account’s day', () => {
+    const m = mergeProgress(here, account)
+    expect(m.videos.L1.days).toEqual({ '2026-04-01': { at: apr1, sec: 120, total: true }, '2026-04-10': { at: apr10, sec: 200, total: true } })
+    expect(mergeProgress(account, here).videos.L1.days).toEqual(m.videos.L1.days)
+    expect(mergeProgress(m, here).videos).toEqual(m.videos)
+    expect(normalizeProgress(JSON.parse(JSON.stringify(m)))?.videos).toEqual(m.videos)
+    // both were running totals: the account's 200 s already hold the 120 s, so no minute counts twice
+    expect(activityLog(m, { types: ['video'] }).map((r) => r.seconds)).toEqual([80, 120])
+  })
+
+  it('a copy from an older version of the app (it drops the days) adds no minutes the days already count', () => {
+    const apr5 = new Date(2026, 3, 5, 18).getTime()
+    const stripped = makeVideo({ lessonId: 'L1', maxWatchedSec: 300, watchedSec: 300, lastPositionSec: 300, durationSec: 600, updatedAt: apr5 })
+    // this device: 100 s on 1 April and 200 s on 5 April
+    const mine = loaded(makeState({ videos: { L1: { ...stripped, days: { '2026-04-01': { at: apr1, sec: 100 }, '2026-04-05': { at: apr5, sec: 200 } } } } }))
+    // the same record as an older app version uploaded it (an answer there, the video untouched)
+    const older = loaded(makeState({ deviceId: 'old-tab', videos: { L1: stripped } }))
+    const seconds = (s: ProgressState) => activityLog(s, { types: ['video'] }).map((r) => r.seconds)
+    for (const m of [mergeProgress(mine, older), mergeProgress(older, mine)]) {
+      expect(Object.keys(m.videos.L1.days ?? {})).toEqual(['2026-04-01', '2026-04-05'])
+      expect(seconds(m)).toEqual([200, 100])
+      expect(mergeProgress(m, older).videos).toEqual(m.videos)
+    }
+    // that older copy played 50 s more on 9 April: only those 50 s are new
+    const apr9 = new Date(2026, 3, 9, 8).getTime()
+    const playedThere = loaded(makeState({ deviceId: 'old-tab', videos: { L1: { ...stripped, watchedSec: 350, maxWatchedSec: 350, updatedAt: apr9 } } }))
+    expect(seconds(mergeProgress(mine, playedThere))).toEqual([50, 200, 100])
+  })
+
+  it('the same day from two copies is one day, with its latest time and the larger time played', () => {
+    const a = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', watchedSec: 90, updatedAt: apr1, days: { '2026-04-01': { at: apr1, sec: 90 } } }) } })
+    const b = makeState({ videos: { L1: makeVideo({ lessonId: 'L1', watchedSec: 60, updatedAt: apr1 + 5, days: { '2026-04-01': { at: apr1 + 5, sec: 60 } } }) } })
+    expect(mergeProgress(a, b).videos.L1.days).toEqual({ '2026-04-01': { at: apr1 + 5, sec: 90 } })
+  })
+
+  it('keeps the earliest first visit, from either copy', () => {
+    expect(mergeProgress({ ...here, firstVisit: 5_000 }, { ...account, firstVisit: 3_000 }).firstVisit).toBe(3_000)
+    expect(mergeProgress({ ...here, firstVisit: 5_000 }, account).firstVisit).toBe(5_000)
+    expect(mergeProgress(here, { ...account, firstVisit: 3_000 }).firstVisit).toBe(3_000)
+    expect(mergeProgress(here, account)).not.toHaveProperty('firstVisit')
+  })
+
+  it('a day added by a merge changes the fingerprint (so sync uploads it); the first visit alone does not', () => {
+    const m = mergeProgress(here, account)
+    const sameTotals = { ...m, videos: { L1: { ...m.videos.L1, days: { '2026-04-10': { at: apr10, sec: 200 } } } } }
+    expect(progressFingerprint(sameTotals)).not.toBe(progressFingerprint(m))
+    expect(progressFingerprint({ ...m, firstVisit: 1_000 })).toBe(progressFingerprint(m))
   })
 })
 

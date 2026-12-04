@@ -5,7 +5,7 @@
  *   reveal      headings rise into place line by line (SplitText, masked)
  *   staggerIn   rows and list items fade and rise in turn
  *   parallax    elements with data-speed drift with the scroll (never body text a student reads)
- *   fadeIn      a new route fading in
+ *   fadeIn      a new route fading in (the app shell's <main>, keyed on the path: AppLayout)
  *   expandSize  a panel opening to its auto height (unit rows) or a label to its auto width (nav)
  *
  * Every preset runs only when motion is allowed (useGsap's gate); otherwise the markup React
@@ -335,6 +335,16 @@ export function fadeRule(landingDeps: DependencyList | null): (deps: DependencyL
     if (!movedOn && landingDeps && !sameDeps(landingDeps, deps)) movedOn = true
     return movedOn
   }
+}
+
+/**
+ * The path a route fade follows (useFadeIn's deps in the app shell), given the last one: the new
+ * path after a link, a navigate() or the back and forward buttons, but the last one after a
+ * redirect (React Router's 'REPLACE', such as an old address sent on to its new one), so a page is
+ * not faded in twice, and a visit landing on an old address shows its page at once.
+ */
+export function routeFadePath(last: string, pathname: string, navigationType: string): string {
+  return navigationType === 'REPLACE' ? last : pathname
 }
 
 /**

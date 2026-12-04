@@ -21,6 +21,7 @@ import { mergeProgress } from './merge'
 import { coerceMarks, createEmptyProgress, latestStamp, normalizeProgress, trimHistory } from './state'
 import { parseJson, safeStorage } from './storage'
 import type { Attempt, ProgressState, QuizMarks, SessionMode, SessionRecord, VideoProgress } from './types'
+import { addVideoDay, videoDays } from './videoDays'
 import {
   MAX_PLAYBACK_RATE,
   VIDEO_COMPLETE_RATIO,
@@ -374,7 +375,12 @@ export const VIDEO_RESCALE_SEC = SAME_DURATION_SEC
 
 const isNewLength = (from: number, to: number) => from > 0 && to > 0 && Math.abs(to - from) > VIDEO_RESCALE_SEC
 
-function applyPendingVideo(cur: VideoProgress | undefined, lessonId: string, p: PendingVideo, now: number): VideoProgress {
+/**
+ * The record with the pending reports applied. `playedOn` is the commit's time: what they played is
+ * added to that day (videoDays.ts), so every day the video was played keeps its square in Days
+ * active. A preview (null) leaves the days as they were.
+ */
+function applyPendingVideo(cur: VideoProgress | undefined, lessonId: string, p: PendingVideo, now: number, playedOn: number | null = null): VideoProgress {
   const durationSec = p.durationSec > 0 ? p.durationSec : (cur?.durationSec ?? 0)
   const cap = (x: number) => round1(durationSec > 0 ? Math.min(x, durationSec) : x)
   const before = cur ? playedReachSec(cur) : 0
@@ -386,7 +392,7 @@ function applyPendingVideo(cur: VideoProgress | undefined, lessonId: string, p: 
   // true), so the share carried over can sit under 90 % of it; the parts seen still finish it.
   const maxWatchedSec = boundedPlayedSec({ maxWatchedSec: cap(Math.max(carried + p.newPlayedSec, p.coveredSec)), watchedSec, durationSec })
   const seenWatched = durationSec > 0 && p.coveredSec >= VIDEO_COMPLETE_RATIO * durationSec
-  return {
+  const out: VideoProgress = {
     lessonId,
     maxWatchedSec,
     watchedSec,
@@ -396,6 +402,15 @@ function applyPendingVideo(cur: VideoProgress | undefined, lessonId: string, p: 
     completed: (cur?.completed ?? false) || seenWatched || isVideoWatched({ maxWatchedSec, watchedSec, durationSec }),
     updatedAt: now,
   }
+  if (playedOn === null) {
+    if (cur?.days) out.days = cur.days
+    return out
+  }
+  // a record saved before Dec 2026 keeps its last day as the first one it has
+  const playedDays = cur ? videoDays(cur) : {}
+  const days = p.playedSec > 0 ? addVideoDay(playedDays, playedOn, p.playedSec) : playedDays
+  if (cur?.days || Object.keys(days).length > 0) out.days = days
+  return out
 }
 
 function commitPendingVideo(): void {
@@ -407,7 +422,7 @@ function commitPendingVideo(): void {
   const now = stamp()
   const videos = { ...state.videos }
   for (const [lessonId, p] of pendingVideo) {
-    videos[lessonId] = applyPendingVideo(videos[lessonId], lessonId, p, now)
+    videos[lessonId] = applyPendingVideo(videos[lessonId], lessonId, p, now, now)
     lastVideoCommit.set(lessonId, now)
     // the parts played these reports added are now counted in the progress: saved with it
     const seen = seenVideo.get(lessonId)

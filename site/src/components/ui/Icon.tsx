@@ -518,12 +518,39 @@ export function ActivityIcon(props: IconProps) {
   )
 }
 
-/** A window with a side panel: show or hide a sidebar. */
-export function PanelLeftIcon(props: IconProps) {
+/** Two chevrons pointing right: show a sidebar (turned half round, hide it). */
+export function ChevronsRightIcon(props: IconProps) {
   return (
     <IconBase {...props}>
-      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
-      <path d="M9.5 4.5v15" />
+      <path d="m5.5 6 6 6-6 6M12.5 6l6 6-6 6" />
+    </IconBase>
+  )
+}
+
+/** A line rising to the right, ending in an arrowhead: a count went up. */
+export function TrendUpIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="m3 16.5 6-6 4 4 8-8M15 6.5h6v6" />
+    </IconBase>
+  )
+}
+
+/** A line falling to the right, ending in an arrowhead: a count went down. */
+export function TrendDownIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="m3 7.5 6 6 4-4 8 8M15 17.5h6v-6" />
+    </IconBase>
+  )
+}
+
+/** A tick in a circle: done for good (a published lesson). */
+export function CheckCircleIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m8.5 12.3 2.4 2.4 4.8-5" />
     </IconBase>
   )
 }

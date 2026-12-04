@@ -53,10 +53,11 @@ function Fold({ children }: { children: string }) {
 /**
  * The top bar, transparent over the page (and the ring) until content scrolls under it, then the
  * page colour fades in behind it. Logo on the left; from 768 px the nav (Units, My progress,
- * Review), the account menu and the white pill on the right, folding to initials once the page
- * has scrolled 80 px and opening again under the pointer or keyboard focus (with a mouse or
- * trackpad only: touch tablets keep the full labels, chrome.css). Phones get the logo
- * and the account menu only: the tab bar carries the nav. No search and no theme switch here.
+ * Review), the account menu and the white pill on the right, folding once the page has scrolled
+ * 80 px (the nav to initials, the account menu to its cloud or initial, the pill to its arrow) and
+ * opening again under the pointer or keyboard focus (with a mouse or trackpad only: touch tablets
+ * keep the full labels, chrome.css). Phones get the logo and the account menu only: the tab bar
+ * carries the nav. No search and no theme switch here.
  */
 export function SiteHeader() {
   const { pathname } = useLocation()

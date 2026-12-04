@@ -13,9 +13,13 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { StateScreen } from '../components/assessment/introParts'
+import { ExamLocked, UnitTestLocked } from '../components/assessment/LockedScreens'
 import { LessonBreadcrumb } from '../components/course/LessonBreadcrumb'
+import { testRows } from '../components/home/testRows'
 import { LessonUnavailable } from '../components/problem/LessonUnavailable'
 import { courses } from '../content'
+import type { Course, Lesson, Unit } from '../content/types'
+import { createEmptyProgress } from '../lib/progress/state'
 import breadcrumbSource from '../components/course/LessonBreadcrumb.tsx?raw'
 import upNextSource from '../components/lesson/UpNextBar.tsx?raw'
 import toasterSource from '../components/account/Toaster.tsx?raw'
@@ -42,22 +46,53 @@ describe('page-level states on practice, tests, the exam and review', () => {
         StateScreen,
         {
           icon: createElement('svg', { 'data-icon': 'lock' }),
-          title: 'This test isn’t ready yet',
+          title: 'This unit test isn’t open yet',
           actions: createElement('a', { href: '/units' }, 'Keep practicing'),
         },
-        'Unlocks when lessons are recorded.',
+        'The unit test opens once a lesson in this unit has practice questions.',
       ),
     )
     const [h1] = classesOf(markup, 'h1')
     expect(h1).toContain('text-large')
     expect(h1).not.toContain('text-huge')
-    expect(markup).toContain('This test isn’t ready yet')
-    expect(markup).toContain('Unlocks when lessons are recorded.')
+    expect(markup).toContain('This unit test isn’t open yet')
+    expect(markup).toContain('The unit test opens once a lesson in this unit has practice questions.')
     expect(markup).toContain('Keep practicing')
     expect(markup).toContain('data-icon="lock"')
     // the eyebrow (the icon) sits in the left column on wide screens
     expect(markup).toMatch(/<p class="[^"]*text-label[^"]*"><span class="[^"]*size-12/)
     expect(markup).not.toContain('text-center')
+  })
+
+  it('make a unit test or exam with no questions a page too, saying why: a recorded lesson with no practice yet is not “nothing recorded”', () => {
+    // a unit whose only recorded lesson was published from the admin dashboard: a video, no practice
+    const course = courses[0]
+    const published: Lesson = { id: 'test.cross.published', slug: 'published', title: 'A Published Lesson', summary: '', status: 'ready', skills: [], video: { src: '/v.mp4', durationSec: 600, chapters: [] } }
+    const unit: Unit = { ...course.units[0], id: 'test.cross.unit', lessons: [published] }
+    const recorded: Course = { ...course, id: 'test.cross.course', units: [unit] }
+    const text = (markup: string) => markup.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ')
+    const unitTest = html(createElement(UnitTestLocked, { course: recorded, unit }))
+    const exam = html(createElement(ExamLocked, { course: recorded }))
+    for (const markup of [unitTest, exam]) {
+      expect(classesOf(markup, 'h1')[0]).toContain('text-large')
+      expect(markup).not.toContain('text-center')
+      expect(text(markup)).not.toMatch(/when lessons are recorded|has a video yet/i)
+    }
+    expect(text(unitTest)).toContain(`The unit test opens once a lesson in Unit ${unit.number}: ${unit.title} has practice questions.`)
+    expect(text(exam)).toContain(`The exam opens once a lesson in ${course.title} has practice questions.`)
+    // the home page's row for the same unit and exam says the same (home/testRows.ts)
+    const [row, examRow] = testRows(recorded, createEmptyProgress('t', 0), 0)
+    expect(row.status).toBe('The unit test opens once a lesson in this unit has practice questions.')
+    expect(examRow.status).toBe(`The exam opens once a lesson in ${course.title} has practice questions.`)
+  })
+
+  it('promise the untimed unit test what practice gives now: no second try, the full solution at once', () => {
+    // the untimed unit test runs in PracticeRunner, where a miss shows what went wrong, why and the worked solution at once
+    expect(pages['./UnitTestPage.tsx']).toContain('Miss one and you’ll see what went wrong and why, with the full solution step by step.')
+    for (const [file, text] of Object.entries(pages)) {
+      const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
+      expect(code, file).not.toMatch(/one more try|another try|second try|probably went wrong|before the full solution/i)
+    }
   })
 
   it('call a missing exam the final exam, in the title and the tab, never the course exam', () => {

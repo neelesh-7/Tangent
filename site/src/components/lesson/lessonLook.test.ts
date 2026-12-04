@@ -3,7 +3,9 @@
  * fill-in words show in both themes (the mark at 3:1, their text at 4.5:1), no focus outline in the
  * lesson, the video player, Report a mistake or the print pages is switched off without a visible
  * replacement, and the player's chrome takes its fixed player-* colours for focus and callouts.
- * Every section title on the page is in the medium size, and Up next fits a 320 px phone.
+ * Every section title on the page is in the medium size, and Up next fits a 320 px phone. The page
+ * stays monochrome: the goals' ticks are grey, and the review card's button and the Extension tag
+ * are white pills.
  */
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -14,6 +16,8 @@ import css from '../../index.css?raw'
 import type { NextStep } from '../../lib/nextStep'
 import lessonPageSource from '../../pages/LessonPage.tsx?raw'
 import { ReviewCard } from '../course/LessonCards'
+import { EXTENSION_HINT, ExtensionBadge } from '../course/LessonRow'
+import { BUTTON_VARIANTS } from '../ui/buttonClasses'
 import overlay from '../video/CalloutOverlay.tsx?raw'
 import { KeyIdeas } from './KeyIdeas'
 import { LessonGoals } from './LessonGoals'
@@ -101,7 +105,6 @@ describe('focus outlines in the lesson, the player, Report a mistake and the pri
   const sources = import.meta.glob<string>(
     [
       './*.tsx',
-      '!./LessonResources.tsx',
       '../video/*.tsx',
       '../feedback/*.tsx',
       '../print/*.tsx',
@@ -127,6 +130,8 @@ describe('focus outlines in the lesson, the player, Report a mistake and the pri
     expect(Object.keys(sources)).toEqual(
       expect.arrayContaining(['./NotesDoc.tsx', './Transcript.tsx', '../video/Html5Player.tsx', '../feedback/ReportButton.tsx', '../print/PrintToolbar.tsx']),
     )
+    // the printables live on the unit page's lesson rows (unit/UnitLessonRow.tsx); the lesson's old resources box is gone
+    expect(Object.keys(sources)).not.toContain('./LessonResources.tsx')
   })
 
   it('never turn the outline off without a focus indicator that still draws', () => {
@@ -210,7 +215,7 @@ describe('the print pages’ sticky toolbar (print/PrintToolbar.tsx)', () => {
 })
 
 describe('answer and reason choices in the lesson and Report a mistake', () => {
-  const sources = import.meta.glob<string>(['./*.tsx', '!./LessonResources.tsx', '../feedback/*.tsx'], { query: '?raw', import: 'default', eager: true })
+  const sources = import.meta.glob<string>(['./*.tsx', '../feedback/*.tsx'], { query: '?raw', import: 'default', eager: true })
   /** Each <label> that wraps a radio or checkbox, as the class names written between its tag and the input. */
   const chips = Object.entries(sources).flatMap(([file, text]) =>
     [...text.matchAll(/<label\b/g)].flatMap((m) => {
@@ -320,6 +325,49 @@ describe('section titles on the lesson page (owner, Nov 28: every section title 
     expect(lessonPageSource).toMatch(/className=\{`grid gap-y-10 [^`]*xl:grid-cols-\[minmax\(0,1fr\)_auto\][^`]*\$\{TEXT_COLUMN\}`\}>\s*\{hasGoals \? <LessonGoals/)
     // no longer squeezed into the header's children beside the goals
     expect(lessonPageSource).not.toMatch(/minmax\(13rem,auto\)/)
+  })
+})
+
+describe('monochrome lesson page with white pills (owner: colour only from the covers; buttons and tags are white pills)', () => {
+  const render = (el: ReturnType<typeof createElement>) => renderToStaticMarkup(createElement(MemoryRouter, null, el))
+  /** A class list with no hue in it: hue is kept for right, wrong and warning (docs/REDESIGN.md section 3). */
+  const hues = (cls: string[]) => cls.filter((c) => /^(bg|text|border)-(success|danger|warning)\b/.test(c))
+
+  it('ticks What you’ll learn in grey like the Up next icon tile, never green: a goal is not right or wrong', () => {
+    const html = render(createElement(LessonGoals, { goals: ['I can find f′(x).', 'I can use the limit definition.'] }))
+    const ticks = [...html.matchAll(/<li [^>]*><span aria-hidden="true" class="([^"]*)">/g)].map((m) => m[1].split(' '))
+    expect(ticks.length).toBe(2)
+    for (const cls of ticks) {
+      expect(cls).toEqual(expect.arrayContaining(['rounded-full', 'bg-brand-50', 'text-brand-ink']))
+      expect(hues(cls)).toEqual([])
+    }
+    // the same pair as Up next's icon tile
+    expect(upNextSource).toContain('bg-brand-50 text-brand-ink')
+    // the tick (a graphic) shows on its tile at 3:1 or more in every theme
+    for (const theme of THEMES) expect(contrast(theme.colours['brand-ink'], theme.colours['brand-50']), theme.name).toBeGreaterThanOrEqual(3)
+  })
+
+  it('makes the review card’s "Start my review" the white primary pill, not a dark one', () => {
+    const html = render(createElement(ReviewCard, { lessonId: 'mcv4u.u1.first-principles', count: 2 }))
+    const link = /<a ([^>]*)>([\s\S]*?)<\/a>/.exec(html)
+    expect(link?.[2]).toContain('Start my review')
+    const cls = /class="([^"]*)"/.exec(link?.[1] ?? '')?.[1].split(' ') ?? []
+    expect(cls).toEqual(expect.arrayContaining([...BUTTON_VARIANTS.primary.split(' '), 'rounded-full']))
+    expect(cls.filter((c) => /(^|:)bg-accent-/.test(c))).toEqual([])
+    for (const theme of THEMES) {
+      expect(theme.colours['brand-600'], theme.name).toBe('#ffffff')
+      // the pill's text, and the pill against the card's accent-soft panel
+      expect(contrast(theme.colours['on-brand'], theme.colours['brand-600']), `${theme.name}: on-brand on the pill`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(theme.colours['brand-600'], theme.colours['accent-soft']), `${theme.name}: the pill on the card`).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it('draws the Extension tag as an outline pill like the other tags, never grey-filled', () => {
+    const html = renderToStaticMarkup(createElement(ExtensionBadge))
+    const cls = /^<span class="([^"]*)"/.exec(html)?.[1].split(' ') ?? []
+    expect(cls).toEqual(expect.arrayContaining(['rounded-full', 'border', 'border-field', 'bg-transparent', 'text-ink']))
+    expect(cls.filter((c) => /^bg-(?!transparent)/.test(c))).toEqual([])
+    expect(html).toContain(`title="${EXTENSION_HINT}">Extension</span>`)
   })
 })
 

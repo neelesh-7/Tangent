@@ -8,7 +8,9 @@
  * - videos: max of maxWatchedSec / watchedSec (an older copy of a replaced
  *   video put on the latest one's timeline first), resume position from the
  *   most recently updated copy, completed if either is or the merged numbers
- *   meet the rule (videoRule.ts); loading the result changes nothing.
+ *   meet the rule (videoRule.ts); loading the result changes nothing. The days
+ *   it was played on are unioned (videoDays.ts), so no copy's day is lost.
+ * - firstVisit: the earlier of the two (the Days active calendar starts there).
  * - baseline (history folded away by the attempt cap): the later fold wins,
  *   since it has seen more; sessions it never saw that ended before its
  *   cut-off (e.g. old work done signed out on this device) are applied on top
@@ -21,6 +23,7 @@
 import { recomputeSkills, replayProgress } from './mastery'
 import { compactUps, trimHistory } from './state'
 import type { Attempt, ProgressBaseline, ProgressState, SessionRecord, VideoProgress } from './types'
+import { mergeVideoDays, videoDays } from './videoDays'
 import { MAX_PLAYBACK_RATE, isVideoWatched } from './videoRule'
 
 const cmpStr = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
@@ -80,7 +83,7 @@ function mergeVideo(a: VideoProgress, b: VideoProgress): VideoProgress {
       : 1
   const olderPlayed = Math.min(older.maxWatchedSec * scale, Math.max(older.maxWatchedSec, watchedSec * MAX_PLAYBACK_RATE))
   const maxWatchedSec = Math.min(durationSec > 0 ? durationSec : Infinity, Math.max(latest.maxWatchedSec, olderPlayed))
-  return {
+  const merged: VideoProgress = {
     lessonId: a.lessonId,
     maxWatchedSec,
     watchedSec,
@@ -90,6 +93,10 @@ function mergeVideo(a: VideoProgress, b: VideoProgress): VideoProgress {
     completed: a.completed || b.completed || isVideoWatched({ maxWatchedSec, watchedSec, durationSec }),
     updatedAt: Math.max(a.updatedAt, b.updatedAt),
   }
+  // every day either copy was played on (one saved before Dec 2026, or by an older version of the
+  // app, brings its last day as a running total, so the minutes of the days before it count once)
+  if (a.days || b.days) merged.days = mergeVideoDays(videoDays(a), videoDays(b))
+  return merged
 }
 
 function unionById<T extends { id: string }>(a: readonly T[], b: readonly T[], merge: (x: T, y: T) => T): T[] {
@@ -149,5 +156,8 @@ export function mergeProgress(local: ProgressState, remote: ProgressState): Prog
     skills: recomputeSkills(history),
   }
   if (history.baseline) merged.baseline = history.baseline
+  // the calendar starts at the earliest first visit on any device
+  const visits = [local.firstVisit, remote.firstVisit].filter((t): t is number => t !== undefined)
+  if (visits.length > 0) merged.firstVisit = Math.min(...visits)
   return merged
 }

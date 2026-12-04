@@ -162,6 +162,23 @@ describe('site footer', () => {
     expect(ratio(token('muted'), white)).toBeGreaterThan(6.5)
   })
 
+  it('is one grey throughout, as on imdday: the headings stand out by size, and ink is only a link on hover', () => {
+    const headings = [...html.matchAll(/<h2\b[^>]*class="([^"]*)"[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => ({ title: text(m[2]), cls: m[1].split(' ') }))
+    expect(headings.map((h) => h.title)).toEqual(['Learn', 'You', SITE_NAME])
+    for (const { title, cls } of headings) {
+      expect(cls, title).toEqual(expect.arrayContaining(['text-medium', 'text-muted']))
+      expect(cls, title).not.toContain('text-ink')
+    }
+    // no element sets the near-black ink outright (the Tangent block's region and Coming soon lines did)
+    const inked = [...html.matchAll(/class="([^"]*)"/g)].filter((m) => m[1].split(' ').includes('text-ink'))
+    expect(inked.map((m) => m[1])).toEqual([])
+    expect(html).toContain('hover:text-ink')
+    for (const line of [REGION_LINE, ...(getCourse(DEFAULT_COURSE_SLUG)?.comingSoon?.length ? ['Coming soon: '] : [])]) {
+      const cls = [...html.matchAll(/<p class="([^"]*)">([^<]*)/g)].find((m) => text(m[2]).startsWith(line))?.[1]
+      expect(cls, line).toBe('leading-snug')
+    }
+  })
+
   it('has no em dashes', () => {
     expect(pageText).not.toContain('—')
   })

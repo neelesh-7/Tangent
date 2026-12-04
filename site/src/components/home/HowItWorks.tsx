@@ -40,13 +40,14 @@ function columns(accounts: boolean): { title: string; points: Point[] }[] {
 
 /**
  * "How Tangent works" (imdday's two columns): Learn and Practice, side by side on wide screens and
- * stacked on phones. The columns are text a student reads, so they stay still (no parallax,
- * docs/REDESIGN.md). The ring stays greyscale, larger and quieter behind the reading.
+ * stacked on phones. The columns are text a student reads, so they stay still (only the section's
+ * title drifts, SectionTitle; docs/REDESIGN.md). The ring stays greyscale and dim behind the
+ * reading, its plates fanned out in a helix of their own (STAGE_PRESETS.helix).
  */
 export function HowItWorks() {
   const titleId = useId()
   const sectionRef = useRef<HTMLElement>(null)
-  useStageSection(sectionRef, { ...STAGE_PRESETS.quiet, set: 'mono' })
+  useStageSection(sectionRef, STAGE_PRESETS.helix)
 
   return (
     <section ref={sectionRef} aria-labelledby={titleId} className="tg-home-pad pt-[calc(3.5rem+4vw)] pb-[calc(2rem+3vw)]">

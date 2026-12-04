@@ -14,9 +14,12 @@ import {
   TOP_LESSONS,
   accountsFigure,
   liveFigure,
+  liveStartedAt,
+  priorWeekRange,
   quickStats,
   recentActivity,
   reviewFigure,
+  serverStartedAt,
   topLessons,
   visitorsFigure,
   weekFilters,
@@ -49,6 +52,12 @@ describe('the days and the links', () => {
     if (route.view !== 'analytics') throw new Error('not an analytics route')
     expect(parseFilters(route.query, TODAY)).toEqual(weekFilters(TODAY))
   })
+
+  it('takes the 7 days before those for the Accounts card’s trend', () => {
+    expect(priorWeekRange(TODAY)).toEqual({ from: '2026-11-04', to: '2026-11-10' })
+    // across a month's end
+    expect(priorWeekRange('2026-12-03')).toEqual({ from: '2026-11-20', to: '2026-11-26' })
+  })
 })
 
 describe('the stat cards', () => {
@@ -59,6 +68,8 @@ describe('the stat cards', () => {
     expect(visitorsFigure(uniques(0, 4))).toEqual({ value: 0, comparison: '4 yesterday' })
     expect(visitorsFigure(uniques(1300, 1284)).comparison).toBe('1,284 yesterday')
     expect(visitorsFigure(uniques(4, 60)).comparison).not.toContain('%')
+    // and no arrow either way: a part of today against the whole of yesterday is no fair comparison
+    for (const [today, yesterday] of [[4, 60], [60, 4], [5, 5]]) expect(visitorsFigure(uniques(today, yesterday)).trend).toBeUndefined()
   })
 
   it('reads visitors and accounts from the report, as the Overview and Accounts tabs do', () => {
@@ -76,6 +87,91 @@ describe('the stat cards', () => {
     expect(liveFigure(makeLive(0))).toEqual({ value: 0, comparison: 'Tabs open in the last 2 minutes' })
     expect(liveFigure(makeLive(1))).toEqual({ value: 1, comparison: 'Tab open in the last 2 minutes' })
     expect(liveFigure(makeLive(7)).comparison).toBe('Tabs open in the last 2 minutes')
+    // a strip of one value has nothing earlier to compare with
+    expect(liveFigure(makeLive(7, [7]))).toEqual({ value: 7, comparison: 'Tabs open in the last 2 minutes' })
+  })
+
+  it('compares the tabs open now with the same count at the start of the live strip', () => {
+    // the live report is taken at 0 (makeLive); the server has run for a day
+    const DAY_AGO = -24 * 3_600_000
+    // 15 one-minute values, oldest first: the first was taken 14 minutes ago, the last is now
+    const strip = (first: number, now: number) => [first, ...Array<number>(13).fill(4), now]
+    expect(liveFigure(makeLive(3, strip(2, 3)), DAY_AGO)).toEqual({ value: 3, comparison: '2 tabs 14 minutes ago', trend: 'up' })
+    expect(liveFigure(makeLive(1, strip(5, 1)), DAY_AGO)).toEqual({ value: 1, comparison: '5 tabs 14 minutes ago', trend: 'down' })
+    // the same count: no arrow
+    expect(liveFigure(makeLive(1, strip(1, 1)), DAY_AGO)).toEqual({ value: 1, comparison: '1 tab 14 minutes ago' })
+    // a shorter strip names its own first minute
+    expect(liveFigure(makeLive(0, [2, 1, 0]), DAY_AGO)).toEqual({ value: 0, comparison: '2 tabs 2 minutes ago', trend: 'down' })
+    expect(liveFigure(makeLive(1300, [1200, 1300]), DAY_AGO).comparison).toBe('1,200 tabs 1 minute ago')
+  })
+
+  it('makes no comparison with minutes before the server started counting, or while that is unknown', () => {
+    const strip = [0, ...Array<number>(13).fill(0), 3]
+    const plain = { value: 3, comparison: 'Tabs open in the last 2 minutes' }
+    // started 5 minutes ago: the zeros 14 minutes ago only mean it wasn't counting yet
+    expect(liveFigure(makeLive(3, strip), -5 * 60_000)).toEqual(plain)
+    // the first value's 2 minutes (16 to 14 minutes ago) must all fall after the start
+    expect(liveFigure(makeLive(3, strip), -15 * 60_000)).toEqual(plain)
+    expect(liveFigure(makeLive(3, strip), -16 * 60_000)).toMatchObject({ comparison: '0 tabs 14 minutes ago', trend: 'up' })
+    // no report yet, so no start known
+    expect(liveFigure(makeLive(3, strip))).toEqual(plain)
+    expect(liveFigure(makeLive(3, strip), null)).toEqual(plain)
+  })
+
+  it('reads when the server started from a report: its time less its uptime', () => {
+    const r = report([])
+    expect(serverStartedAt({ ...r, generatedAt: 10 * 60_000, system: { ...r.system, uptimeSec: 120 } })).toBe(8 * 60_000)
+  })
+
+  it('trusts the live report’s own start over the report’s, so a restart with the page open shows at once', () => {
+    const DAY_AGO = -24 * 3_600_000
+    const strip = [5, ...Array<number>(13).fill(4), 3]
+    const plain = { value: 3, comparison: 'Tabs open in the last 2 minutes' }
+    // the server began counting a day ago, and says so: a trend with no report at all
+    expect(liveFigure(makeLive(3, strip, DAY_AGO))).toEqual({ value: 3, comparison: '5 tabs 14 minutes ago', trend: 'down' })
+    // restarted 5 minutes ago: the 7-day report, fetched before the restart, still says it has run
+    // for a day, but the live report's own start wins and the zeros before it make no trend
+    expect(liveFigure(makeLive(3, strip, -5 * 60_000), DAY_AGO)).toEqual(plain)
+    // and the other way: a report from just after a restart, the live report a day later
+    expect(liveFigure(makeLive(3, strip, DAY_AGO), -5 * 60_000)).toMatchObject({ comparison: '5 tabs 14 minutes ago', trend: 'down' })
+    // the same rule at the edge: the first value's 2 minutes (16 to 14 minutes ago) must all be counted
+    expect(liveFigure(makeLive(3, strip, -15 * 60_000), DAY_AGO)).toEqual(plain)
+    expect(liveFigure(makeLive(3, strip, -16 * 60_000))).toMatchObject({ trend: 'down' })
+  })
+
+  it('falls back to the report’s start for an API that sends none, and knows none without either', () => {
+    const DAY_AGO = -24 * 3_600_000
+    const strip = [5, ...Array<number>(13).fill(4), 3]
+    // makeLive leaves startedAt out by default, as the older API does
+    expect('startedAt' in makeLive(3, strip)).toBe(false)
+    expect(liveStartedAt(makeLive(3, strip), DAY_AGO)).toBe(DAY_AGO)
+    expect(liveFigure(makeLive(3, strip), DAY_AGO)).toMatchObject({ comparison: '5 tabs 14 minutes ago', trend: 'down' })
+    expect(liveFigure(makeLive(3, strip), -5 * 60_000)).toEqual({ value: 3, comparison: 'Tabs open in the last 2 minutes' })
+    // the live report's own start, when it sends one, whatever the report says
+    expect(liveStartedAt(makeLive(3, strip, -60_000), DAY_AGO)).toBe(-60_000)
+    expect(liveStartedAt(makeLive(3, strip, DAY_AGO), null)).toBe(DAY_AGO)
+    // a start that isn't a number is no start: the report's, else none
+    expect(liveStartedAt({ ...makeLive(3, strip), startedAt: Number.NaN }, DAY_AGO)).toBe(DAY_AGO)
+    expect(liveStartedAt({ ...makeLive(3, strip), startedAt: Number.NaN }, null)).toBeNull()
+    expect(liveStartedAt(makeLive(3, strip), null)).toBeNull()
+    expect(liveStartedAt(makeLive(3, strip))).toBeNull()
+    // a live report with no time of its own can't place its strip: no trend, whatever the start
+    expect(liveFigure({ ...makeLive(3, strip, DAY_AGO), at: Number.NaN })).toEqual({ value: 3, comparison: 'Tabs open in the last 2 minutes' })
+  })
+
+  it('compares the accounts made this week with the week before, once that is known', () => {
+    const accounts = (made: number) => ({ total: 42, createdInRange: made, perDay: [made], synced: 0, active7: 0, active30: 0, signedInNow: 0, excludedAdmins: 0 })
+    expect(accountsFigure(accounts(3), 1)).toEqual({ value: 42, comparison: '3 new this week, 1 the week before', trend: 'up' })
+    expect(accountsFigure(accounts(0), 2)).toEqual({ value: 42, comparison: '0 new this week, 2 the week before', trend: 'down' })
+    // the same count: no arrow
+    expect(accountsFigure(accounts(2), 2)).toEqual({ value: 42, comparison: '2 new this week, 2 the week before' })
+    // not known yet (or its call failed): this week alone, no arrow
+    expect(accountsFigure(accounts(3), null)).toEqual({ value: 42, comparison: '3 new this week' })
+    expect(accountsFigure(accounts(1200), 1100).comparison).toBe('1,200 new this week, 1,100 the week before')
+  })
+
+  it('gives no trend for the jobs waiting for review: there is no earlier count', () => {
+    expect(reviewFigure([job('a', { status: 'ready_for_review' })]).trend).toBeUndefined()
   })
 
   // the counting itself (jobAttention, shared with the Jobs badge and the bell) is tested in shell.test.ts
@@ -278,9 +374,9 @@ describe('recent activity', () => {
       ],
       o,
     )
-    expect(a).toEqual({ id: 'a1', title: 'The Chain Rule', statusLabel: 'Ready for review', tone: 'accent', at: 3, href: '#/jobs/a1' })
-    expect(b).toMatchObject({ title: 'Untitled lesson', statusLabel: 'Failed', tone: 'danger' })
-    expect(c).toMatchObject({ title: 'Untitled lesson', statusLabel: 'something newer', tone: 'outline' })
+    expect(a).toEqual({ id: 'a1', title: 'The Chain Rule', status: 'ready_for_review', statusLabel: 'Ready for review', tone: 'accent', at: 3, href: '#/jobs/a1' })
+    expect(b).toMatchObject({ title: 'Untitled lesson', status: 'failed', statusLabel: 'Failed', tone: 'danger' })
+    expect(c).toMatchObject({ title: 'Untitled lesson', status: 'something_newer', statusLabel: 'something newer', tone: 'outline' })
   })
 
   it('names the lesson a replacement job replaces by its title, never its id', () => {

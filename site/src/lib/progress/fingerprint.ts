@@ -1,8 +1,10 @@
 /**
  * Cheap content fingerprint of the parts of ProgressState that sync cares
- * about (attempt ids, session outcomes, video progress). Two states with the
- * same fingerprint need no upload. Skills are derived, deviceId/updatedAt are
- * per-copy metadata, so neither is included.
+ * about (attempt ids, session outcomes, video progress and the days videos
+ * were played on). Two states with the same fingerprint need no upload. Skills
+ * are derived, deviceId/updatedAt are per-copy metadata, so neither is
+ * included. Nor is firstVisit: it goes up with the next upload of real
+ * progress, never on its own (sync.ts).
  */
 import type { ProgressState } from './types'
 
@@ -41,7 +43,13 @@ export function progressFingerprint(s: ProgressState): string {
   h.add(`v${lessons.length}`)
   for (const id of lessons) {
     const v = s.videos[id]
-    h.add(`${id}|${v.maxWatchedSec}|${v.watchedSec}|${v.lastPositionSec}|${v.durationSec}|${v.completed ? 1 : 0}`)
+    // the days it was played on: a merge can add a day without changing the totals
+    const played = v.days ?? {}
+    const days = Object.keys(played)
+      .sort()
+      .map((k) => `${k}:${played[k].at}:${played[k].sec}${played[k].total ? 't' : ''}`)
+      .join(',')
+    h.add(`${id}|${v.maxWatchedSec}|${v.watchedSec}|${v.lastPositionSec}|${v.durationSec}|${v.completed ? 1 : 0}|${days}`)
   }
   return h.digest()
 }

@@ -14,6 +14,7 @@ export {
   fadeIn,
   parallax,
   reveal,
+  routeFadePath,
   staggerIn,
   useExpand,
   useFadeIn,

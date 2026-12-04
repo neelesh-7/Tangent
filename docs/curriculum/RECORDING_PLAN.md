@@ -4,18 +4,21 @@ This is every video needed for Units 1–5.5, in teaching order: the Drive's uni
 
 **Board examples.** Every board example below is **our own**. They follow the type and numbers pattern of the class examples but are not copied from the notes or the tests. Every answer was checked with SymPy.
 
-**Status:**
-- **[RECORDED]**: 3 videos, already on the site.
-- **[TO RECORD]**: 45 videos (37 lesson videos plus 8 add-ons).
+**Status** (refreshed for the 14 lessons on the site; `docs/HANDOFF.md` 4.1 has their details):
+- **[RECORDED]**: 15 of the videos below, covered by the 14 recorded videos on the site. One video, The Chain Rule, covers both V13 and V15. A recorded video uses the teacher's own examples, not the planned board examples, so each [RECORDED] entry says what it covers and what it leaves out.
+- **[TO RECORD]**: 33 videos (25 lesson videos plus 8 add-ons).
 
-**Estimated finished length to record:** about **8.6 hours**. Estimates assume the pace of the existing videos, about 3–4 minutes per fully worked example plus the intro and recap.
+**Estimated finished length to record:** about **6.2 hours** (370 minutes). Estimates assume the pace of the existing videos, about 3–4 minutes per fully worked example plus the intro and recap.
 
 ### Record these first
-Units 2–5.5 all lean on the product rule and the chain rule, and neither has a video yet. Record them before anything else, in this order:
-1. **V08** product rule
-2. **V12–V15** composite functions and the chain rule (Parts I, II and the power shortcut)
-3. **V07** tangent lines
-4. **V16** combining the rules
+The product rule and the chain rule's power case are on the site now. Next, in the order of `docs/HANDOFF.md` 6.5:
+1. **V07** Equations of Tangents: it unlocks the three tangent-slope practice skills held back today.
+2. **V14** the chain rule in Leibniz notation: the class expects this layout on tests.
+3. **V18** velocity and acceleration.
+4. **V22** and **V25**: related rates Part II and the recap.
+5. **V12** and **V16**: composite functions and combining the rules.
+
+Then the rest in that order: V03 and V04, V30 and V31, Units 4, 5 and 5.5, and the add-ons.
 
 ### Board conventions in every video
 - Write the rule or definition **first**.
@@ -110,21 +113,11 @@ Units 2–5.5 all lean on the product rule and the chain rule, and neither has a
   5. Horizontal tangents of y = x³ − 12x: **(−2, 16) and (2, −16)**.
 - **Est. length:** 12 min
 
-### V08 [TO RECORD] The Product Rule (U1 L6)
-- **Cover:**
-  - Motivation: expand vs two functions; p′ ≠ f′g′.
-  - The rule written in full as f′(x)g(x) + f(x)g′(x). Show the mnemonic but say "don't write it on a test".
-  - An optional side-work box.
-  - Products with roots.
-  - "Do NOT rewrite before differentiating" items.
-  - A tangent line, substituting before expanding.
-- **Board examples:**
-  1. p(x) = (x² − 1)(x + 3), both ways: **3x² + 6x − 1**
-  2. (2x³ + x)(x⁴ − 5) → **14x⁶ + 5x⁴ − 30x² − 5**
-  3. (√x − 2)(4x² + x) → **10x^{3/2} − 16x + (3/2)x^{1/2} − 2**
-  4. (x⁻² + 3x)(2x⁻¹ − 4), as written → **−6/x⁴ + 8/x³ − 12**
-  5. Tangent to y = (x² + 1)(2x − 3) at x = 2: the point is (2, 5) and m = 14, giving **14x − y − 23 = 0**.
-- **Est. length:** 12 min
+### V08 [RECORDED] The Product Rule (U1 L6)
+- **Status:** on the site (6:31).
+- **Content:** f and g and their primes first, then f′g + fg′, expanded and collected: P(x) = (x² + 1)(3x³ − x), and y = (√x + 2)(x³ − x) with f written as a power.
+- **Re-record:** Example 1's expansion drops terms on the board (15x⁴ − 3x² instead of **15x⁴ + 6x² − 1**). Correction callouts cover it; about 25 s to re-record (`docs/RESHOOT_LIST.md`).
+- **Not in the video:** three factors, products with an unknown function, tangents and the proof. V09 adds the proof and the extended rule; V07 the tangents.
 
 ### V09 [TO RECORD] Proof of the Product Rule, and the Extended Product Rule (U1 L6)
 - **Cover:**
@@ -181,17 +174,10 @@ Units 2–5.5 all lean on the product rule and the chain rule, and neither has a
   2. For f(x) = x² + 1 and g(x) = 3x − 2: f(g(x)) = **9x² − 12x + 5**, but g(f(x)) = **3x² + 1**.
 - **Est. length:** 6 min
 
-### V13 [TO RECORD] The Chain Rule, Part I: Function-Notation Layout (U1 L9)
-- **Cover:**
-  - h′(x) = f′[g(x)]·g′(x).
-  - **The required layout:** let f, f′(x), let g, g′(x), **f′[g(x)] on its own line**, then h′. Students lost marks for skipping lines.
-  - Helper letters that don't clash with the question's name.
-  - A factored final answer.
-- **Board examples:**
-  1. h(x) = (3x² − 1)⁵ → **30x(3x² − 1)⁴**
-  2. k(x) = √(x³ + 4x) → **(3x² + 4)/(2√(x³ + 4x))**
-  3. f(x) = 2/(5x − 1)³, using helpers g and h because the question already uses f → **−30/(5x − 1)⁴**
-- **Est. length:** 10 min
+### V13 [RECORDED] The Chain Rule, Part I: Function-Notation Layout (U1 L9)
+- **Status:** on the site as The Chain Rule (9:14), one video with V15.
+- **Content:** [f(g(x))]′ = f′(g(x))·g′(x), naming f and g: f′(x), then f′(g(x)) with g(x) put in for x, then g′(x), then multiply. Examples y = (2x² − 3x)⁵ and h(x) = 1/(5x − 2)⁴ with f and g (each then shown as the power case), and f(x) = √(x³ + 4x) by the power case.
+- He says the power case (V15) is the only chain-rule case used in this unit, so one lesson covers both.
 
 ### V14 [TO RECORD] The Chain Rule, Part II: Leibniz Notation (U1 L10)
 - **Cover:**
@@ -205,19 +191,10 @@ Units 2–5.5 all lean on the product rule and the chain rule, and neither has a
   3. (x⁴ + 2x²)¹⁰ → 10(…)⁹(4x³ + 4x) = **40x(x² + 1)(x⁴ + 2x²)⁹**
 - **Est. length:** 9 min
 
-### V15 [TO RECORD] Chain Rule with the Power Rule (U1 L11)
-- **Cover:**
-  - The shortcut n[f(x)]ⁿ⁻¹·f′(x).
-  - The three instruction modes: "no Leibniz", "show the Leibniz step" and "do not simplify".
-  - Products of powers: factor out each base at its **lowest** power, then simplify the bracket.
-- **Board examples:**
-  1. (6x − 1)⁵ → **30(6x − 1)⁴**
-  2. ∜(3 − 2x) → **−1/(2(3 − 2x)^{3/4})**
-  3. (x² − 4)³(2x + 1):
-     - "do not simplify": [3(x² − 4)²·2x](2x + 1) + (x² − 4)³(2)
-     - simplified: **2(x² − 4)²(7x − 4)(x + 1)**
-  4. (x − 2)⁴(x + 1)³ → **(x − 2)³(x + 1)²(7x − 2)**
-- **Est. length:** 11 min
+### V15 [RECORDED] Chain Rule with the Power Rule (U1 L11)
+- **Status:** on the site as The Chain Rule (9:14), one video with V13.
+- **Content:** the power case n[g(x)]ⁿ⁻¹·g′(x), on all three examples of V13.
+- **Not in the video:** the three instruction modes ("no Leibniz", "show the Leibniz step", "do not simplify") and products of powers (factor out each base at its lowest power). They fit V14 and V16.
 
 ### V16 [TO RECORD] The Chain Rule, Part III: Combining the Rules (U1 L12)
 - **Cover:**
@@ -236,22 +213,10 @@ Units 2–5.5 all lean on the product rule and the chain rule, and neither has a
 
 ## Unit 2: Derivative Applications
 
-### V17 [TO RECORD] Second and Higher-Order Derivatives (U2 L1)
-- **Cover:**
-  - Notation: y″, d²y/dx², f″, and y⁽³⁾ with brackets.
-  - The meanings: rate of change of a rate of change, and acceleration.
-  - Simplify and **combine like terms** before differentiating again.
-  - Rewriting is quicker than a second quotient rule.
-- **Board examples:**
-  1. y = x⁶ − 2x³ → **y″ = 30x⁴ − 12x**
-  2. f(x) = 4x³ + 6√x → **f″(x) = 24x − 3/(2x^{3/2})**
-  3. y = (2x + 3)/(3x):
-     - quotient-rule route: y′ = −1/x²
-     - rewrite route: 2/3 + x⁻¹
-     - either way, **y″ = 2/x³**
-  4. f(x) = x⁵ + 2x⁴ − x → **f″(−1) = 4**
-  5. y = 2x⁵ − x³ + 7x → **y⁽³⁾ = 120x² − 6**
-- **Est. length:** 8 min
+### V17 [RECORDED] Second and Higher-Order Derivatives (U2 L1)
+- **Status:** on the site (7:26).
+- **Content:** the notation, then y = 6x⁷ (d²y/dx² = **252x⁵**), f(x) = 3√x (f⁽³⁾(x) = **9/(8√x⁵)**) and y = (x² + 1)/x by the quotient rule twice (**y″ = 2/x³**, then y″(1)).
+- **Not in the video:** velocity and acceleration, which have their own lesson (V18).
 
 ### V18 [TO RECORD] Velocity and Acceleration (U2 L2)
 - **Cover:**
@@ -267,22 +232,10 @@ Units 2–5.5 all lean on the product rule and the chain rule, and neither has a
   3. s(t) = t³ − 6t² + 9t on 0 ≤ t ≤ 5: v = 3(t − 1)(t − 3), so **v > 0 for 0 ≤ t < 1 and 3 < t ≤ 5**.
 - **Est. length:** 12 min
 
-### V19 [TO RECORD] Implicit Differentiation (U2 L3)
-- **Cover:**
-  - Explicit vs implicit.
-  - **The required Leibniz layout:**
-    - d/dx of every term;
-    - the chain step d(y-term)/dy·dy/dx written out;
-    - the product rule in Leibniz pieces;
-    - collect the dy/dx terms, factor and divide.
-  - Substitute the point *after* solving.
-  - The tangent in standard form.
-- **Board examples:**
-  1. x² + 9y² = 45 at (3, 2): dy/dx = −x/(9y), so m = −1/6, giving **x + 6y − 15 = 0**.
-  2. 3x²y − y² = 4x → **dy/dx = (4 − 6xy)/(3x² − 2y)**
-  3. √x + √y = 6 at (16, 4): m = −1/2, giving **x + 2y − 24 = 0**.
-  4. x³ + y³ = 6xy → **dy/dx = (2y − x²)/(y² − 2x)**
-- **Est. length:** 14 min
+### V19 [RECORDED] Implicit Differentiation (U2 L3)
+- **Status:** on the site (8:22).
+- **Content:** the Leibniz layout with the y-term's chain step written out: x³ + y³ = 9; 3√x + 2/y = 4 with the slope and the tangent at (1, 2) in standard form (**3x − y − 1 = 0**); x²y + xy² = 5 with the product rule, factoring out dy/dx. He blocks most lines, so key lines are typeset as callouts.
+- **Not in the video:** second derivatives (V20).
 
 ### V20 [TO RECORD] Implicit Second Derivatives (U2 L3 add-on)
 - **Why it's needed:** it is on the test but not in the notes.
@@ -295,18 +248,10 @@ Units 2–5.5 all lean on the product rule and the chain rule, and neither has a
 - **Board example:** 4x² + y² = 16 → dy/dx = −4x/y → **d²y/dx² = −4(y² + 4x²)/y³ = −64/y³**
 - **Est. length:** 7 min
 
-### V21 [TO RECORD] Related Rates, Part I: Circles, Spheres, Squares (U2 L4)
-- **Cover:**
-  - **The template:** Determine … at the instant … / Given (signed, with units) / equation / differentiate with respect to t in Leibniz / side calculations in a right-hand column / substitute *after* differentiating / ∴ with units and increasing/decreasing.
-  - "Types of questions": given r, given A, or given time.
-- **Board examples:**
-  1. A circle's radius grows at 2 cm/s:
-     - dA/dt at r = 5 → **20π cm²/s**
-     - at A = 49π (r = 7) → **28π cm²/s**
-     - at t = 6 s from r = 0 (r = 12) → **48π cm²/s**
-  2. A sphere deflates at 10 cm³/s. At r = 5, **dr/dt = −1/(10π) cm/s**: "the radius is decreasing at 1/(10π) cm/s".
-  3. A square with ds/dt = 3 cm/s, at A = 64 → **dA/dt = 48 cm²/s**.
-- **Est. length:** 12 min
+### V21 [RECORDED] Related Rates, Part I: Circles, Spheres, Squares (U2 L4)
+- **Status:** on the site as Related Rates: A Growing Balloon (9:57).
+- **Content:** one example, a balloon's surface area (SA = 4πr²): underline the givens and the unknown, write the relationship, differentiate with respect to time, solve for r, then substitute (**20π ≈ 62.83 cm²/s**). He recorded related rates as one long lesson; this is its first example.
+- **Not in the video:** circles and squares. Their practice, with spheres' and cubes' volume and finding dr/dt from a given rate (`circle-square-area`, `sphere-cube-volume`), is held back until a video teaches it: the lesson practices only the sphere's surface area.
 
 ### V22 [TO RECORD] Related Rates, Part II: Spheres, Cylinders, Prisms (U2 L5)
 - **Cover:**
@@ -321,28 +266,14 @@ Units 2–5.5 all lean on the product rule and the chain rule, and neither has a
   4. A rectangle with l = 8, w = 3, dl/dt = 2, dw/dt = −1 → **dA/dt = −2 cm²/s**.
 - **Est. length:** 12 min
 
-### V23 [TO RECORD] Related Rates, Part III: Ladders and Moving Objects (U2 L6)
-- **Cover:**
-  - **Signs are critical:** right and up are +; left, down, west and south are −.
-  - Let statements and a labelled diagram.
-  - Signed positions x = x₀ + (dx/dt)t.
-  - Reject the negative root.
-  - Mention staggered starts and an object crossing the origin (practice covers these).
-- **Board examples:**
-  1. A 13 m ladder whose base slides out at 1 m/s, base 5 m from the wall: y = 12, so **dy/dt = −5/12 m/s (≈ 0.417 m/s down)**.
-  2. Two cars leave the same point. One goes west at 40 km/h, the other north at 30 km/h. After 2 h, x = −80, y = 60 and c = 100, giving **dc/dt = 50 km/h**, increasing.
-- **Est. length:** 13 min
+### V23 [RECORDED] Related Rates, Part III: Ladders and Moving Objects (U2 L6)
+- **Status:** on the site as Related Rates: Two Cars Moving Apart (12:20).
+- **Content:** one example, two cars leaving an intersection, by "the same systematic process" as the balloon: the givens and the unknown, a drawing, distances as rate × time, Pythagoras, then differentiate, find c first and solve for dc/dt (**34 km/h**).
+- **Not in the video:** ladders. The ladder practice (`mcv4u.related-rates.ladder`) is held back until a video teaches it (the lesson's `heldBackSkills`): the lesson practices only the two cars.
 
-### V24 [TO RECORD] Related Rates, Part IV: Similar Triangles and Cones (U2 L7)
-- **Cover:**
-  - Show the wrong approach first: the product rule on (1/3)πr²h leaves an unknown dr/dt, so r must be eliminated.
-  - A formal **AA~ proof** on nested triangles.
-  - r = (R/H)h, and "don't substitute r: it isn't constant".
-  - V = c·h³.
-- **Board examples:**
-  1. A cup with h = 3r, filled at 12 cm³/s, depth 9 cm: V = πh³/27, so **dh/dt = 4/(3π) cm/s**.
-  2. A conical tank 8 m deep with a 4 m top radius (r = h/2), filling at 2 m³/min, at h = 4: **dh/dt = 1/(2π) m/min**.
-- **Est. length:** 14 min
+### V24 [RECORDED] Related Rates, Part IV: Similar Triangles and Cones (U2 L7)
+- **Status:** on the site as Related Rates: Filling a Conical Tank (11:27).
+- **Content:** one example, water filling a conical tank (V = ⅓πr²h), solved two ways: the product rule with dr/dt = (1/3) dh/dt from the drawing (r = h/3), and substituting r = h/3 first (**dh/dt = 1/π m/min**). He says "metres squared per minute"; correction callouts give m³/min.
 
 ### V25 [TO RECORD] Related Rates Recap: the 6-Step Strategy (U2 L8)
 - **Cover:**
@@ -360,68 +291,23 @@ Units 2–5.5 all lean on the product rule and the chain rule, and neither has a
 
 ## Unit 3: Derivatives of Exponential & Logarithmic Functions
 
-### V26 [TO RECORD] The Number e and the Derivative of eˣ (U3 L1)
-- **Cover:**
-  - A table of eˣ with its tangent slopes: "eˣ is its own derivative", not proved.
-  - e^{g(x)} in **both** layouts:
-    - composition (let g, let f, f′(g(x)), h′ = f′(g(x))·g′(x));
-    - Leibniz (d(e^{inner})/d(inner)·d(inner)/dx).
-  - The product rule with factoring.
-  - A 2-minute compound-interest aside, (1 + 1/n)ⁿ → e.
-- **Board examples:**
-  1. e^{5x} → **5e^{5x}**, in both layouts
-  2. e^{x³ − 2x} → **(3x² − 2)e^{x³ − 2x}**
-  3. 4e^{x²} → **8xe^{x²}**
-  4. 2x⁴e^{3x} → **2x³e^{3x}(4 + 3x)**
-- **Est. length:** 12 min
+### V26 [RECORDED] The Number e and the Derivative of eˣ (U3 L1)
+- **Status:** on the site as The Number e (6:09).
+- **Content:** he states (eˣ)′ = eˣ without showing why, then e^{g(x)} in both chain-rule layouts (Leibniz, and f′(g(x))·g′(x)): e^{8x}, e^{x²}, e^{3x² + 7x}; x²e^{−x} by the product rule; y″ of xe^{2x}. Correction callouts cover his "y =" lines, missing brackets, "times" for "plus" and "power rule" for "product rule".
+- **Not in the video:** the table of tangent slopes and the compound-interest aside.
 
-### V27 [TO RECORD] The Natural Logarithm and Its Derivative (U3 L2)
-- **Cover:**
-  - ln x as the inverse of eˣ, from the graphs.
-  - **The proof of d/dx ln x from e^y = x** ("may be on the test").
-  - stuff′/stuff in both layouts.
-  - ln(kx) → 1/x, and ln e, ln 5 are constants.
-  - **Log laws before differentiating**, shown against the direct route.
-  - A quotient containing ln.
-- **Board examples:**
-  1. ln(2x² + 3x), in both layouts → **(4x + 3)/(2x² + 3x)**
-  2. ln(7x) → **1/x**, worked both ways
-  3. ln(x³ + eˣ) → **(3x² + eˣ)/(x³ + eˣ)**
-  4. (ln x³)/(2x) → **(3 − ln x³)/(2x²)**
-  5. ln(x²/(x − 4)), with and without log laws → **(x − 8)/(x(x − 4))**
-- **Est. length:** 14 min
+### V27 [RECORDED] The Natural Logarithm and Its Derivative (U3 L2)
+- **Status:** on the site as The Natural Logarithm (5:41).
+- **Content:** he states (ln x)′ = 1/x, then ln of a function as 1/(inside) · (inside′): ln 8x in Leibniz notation (**1/x**), ln(5x³ + 3x + 1), ln(2x³)/x² by the quotient rule, and ln(xe^{2x}) with the product rule inside.
+- **Not in the video:** ln x as the inverse of eˣ, **the proof from e^y = x** (the class notes say it "may be on the test"; a gap to record) and log laws before differentiating.
 
-### V28 [TO RECORD] Derivative of the Exponential Function bˣ (U3 L3)
-- **Cover:**
-  - **The derivation**: ln of both sides, then differentiate implicitly ("fair for the test").
-  - b^{g(x)} in the composition layout (the test requires it on one item) and in Leibniz.
-  - Write the constant first in the final answer.
-  - A product as a single fraction.
-- **Board examples:**
-  1. 5^{x²+1} → **2x(ln 5)5^{x²+1}**
-  2. 3ˣ → **(ln 3)3ˣ**
-  3. 4^{3x−1} → **3(ln 4)4^{3x−1}**
-  4. 2^{ln x} → **(ln 2)2^{ln x}/x**
-  5. 5ˣ ln x → **(5ˣ/x)(x ln 5 ln x + 1)**
-- **Est. length:** 10 min
+### V28 [RECORDED] Derivative of the Exponential Function bˣ (U3 L3)
+- **Status:** on the site as Derivative of the Exponential Function aˣ (4:47). He writes the base as a.
+- **Content:** (aˣ)′ = aˣ ln a, building on e and ln: 5ˣ, 3^{2x² − 7}, x²·2ˣ by the product rule, and 8^{ln 2x³}.
 
-### V29 [TO RECORD] Derivative of the Logarithmic Function log_b x (U3 L4)
-- **Cover:**
-  - Change of base.
-  - **Three derivations of 1/(x ln b)**.
-  - log_b(g(x)) in both layouts, factoring the numerator.
-  - Base-10 "log".
-  - A triple chain vs the power law.
-  - f′(a) exactly, simplifying with log laws first.
-  - A tangent line with ln b in its coefficients.
-- **Board examples:**
-  1. log₃(x² + 4x) → **2(x + 2)/((x² + 4x) ln 3)**
-  2. log₂(5x − 1) → **5/((5x − 1) ln 2)**
-  3. log(x³ + 2) → **3x²/((x³ + 2) ln 10)**
-  4. log₅(2x + 3)⁴, by the triple chain and by the power law → **8/((2x + 3) ln 5)**
-  5. g(x) = x² log₃√(x + 8): rewrite as ½x² log₃(x + 8), giving **g′(1) = (36 ln 3 + 1)/(18 ln 3)**.
-  6. Tangent to y = 3ˣ log₃(x²) at x = 1: the point is (1, 0) and m = 6/ln 3, giving **6x − y ln 3 − 6 = 0**.
-- **Est. length:** 14 min
+### V29 [RECORDED] Derivative of the Logarithmic Function log_b x (U3 L4)
+- **Status:** on the site as Derivative of the Logarithmic Function logₐ x (6:36). He writes the base as a.
+- **Content:** y = logₐ b → y′ = b′/(b ln a): log₄ 5x, log₃(5x² − 2x), x³ log₅ x by the product rule with change of base to natural logs only, and log₇ e^{x⁵}.
 
 ### V30 [TO RECORD] Exponential & Log Recap: Methods and Implicit Differentiation (U3 L5)
 - **Cover:**
@@ -695,18 +581,16 @@ Units 2–5.5 all lean on the product rule and the chain rule, and neither has a
 
 | Unit | Videos | Recorded | To record | Est. minutes to record |
 |---|---|---|---|---|
-| 1 Derivatives | 16 | 3 (V01, V05, V10) | 13 | 133 |
-| 2 Derivative Applications | 9 | 0 | 9 | 102 |
-| 3 Exponential & Log | 6 | 0 | 6 | 74 |
+| 1 Derivatives | 16 | 6 (V01, V05, V08, V10, V13, V15) | 10 | 100 |
+| 2 Derivative Applications | 9 | 5 (V17, V19, V21, V23, V24) | 4 | 41 |
+| 3 Exponential & Log | 6 | 4 (V26 to V29) | 2 | 24 |
 | 4 Optimization | 6 | 0 | 6 | 69 |
 | 5 Curve Sketching | 7 | 0 | 7 | 89 |
 | 5.5 Trig Derivatives | 4 | 0 | 4 | 47 |
-| **Total** | **48** | **3** | **45** | **≈ 514 (≈ 8.6 h)** |
+| **Total** | **48** | **15** (14 videos) | **33** | **≈ 370 (≈ 6.2 h)** |
 
-All 37 lessons without a video get at least one video. The 8 add-ons are:
-- V02, V06 and V11 (for the recorded lessons);
-- V09 (the product-rule proof and extended rule);
-- V20 (implicit second derivatives);
+The 25 lessons without a video (the `soon(...)` entries in `site/src/content/mcv4u/course.ts`) each get at least one video. The 8 add-ons are:
+- V02, V06, V09, V11 and V20 (for recorded lessons: the first-principles fraction and domains, the basic rules' extras, the product-rule proof and extended rule, the quotient-rule extras, implicit second derivatives);
 - V31 (exponential and log test types);
 - V37 (optimization set-ups);
 - V48 (trig at special angles and tangent lines).

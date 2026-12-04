@@ -21,7 +21,8 @@ export function VolumeControl({ muted, volume, onToggleMute, onVolume, buttonCla
   const level = muted ? 0 : volume
   const Icon = level === 0 ? VolumeOffIcon : VolumeIcon
   return (
-    <div className="mr-1.5 hidden items-center @md:flex">
+    // data-player-mute: the player applies a saved mute only while this shows (Html5Player)
+    <div className="mr-1.5 hidden items-center @md:flex" data-player-mute="">
       <Tooltip content={muted ? 'Unmute (m)' : 'Mute (m)'}>
         <button type="button" onClick={onToggleMute} aria-label={muted ? 'Unmute' : 'Mute'} aria-keyshortcuts="m" className={buttonClassName}>
           <Icon size={22} />

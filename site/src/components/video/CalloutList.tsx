@@ -13,10 +13,15 @@ export interface CalloutListProps {
   className?: string
 }
 
-const TONE: Record<PreparedCallout['kind'], BadgeTone> = {
+/**
+ * The tag before each note: an outline pill, the redesign's tag (R568, owner: buttons and tags are
+ * white pills, imdday style), for a key step and a title. A correction keeps the warning tint: its
+ * hue means something.
+ */
+const CALLOUT_TONE: Record<PreparedCallout['kind'], BadgeTone> = {
   correction: 'warning',
-  'key-step': 'brand',
-  title: 'neutral',
+  'key-step': 'outline',
+  title: 'outline',
 }
 
 /**
@@ -53,17 +58,18 @@ export function CalloutList({ callouts, activeKeys = [], onSelect, className }: 
                 aria-describedby={textId}
                 aria-current={current ? 'true' : undefined}
                 className={cx(
-                  'mt-px w-12 shrink-0 rounded-md py-0.5 text-center font-mono text-xs font-semibold tabular-nums',
+                  'mt-px w-12 shrink-0 rounded-md border py-px text-center font-mono text-xs font-semibold tabular-nums',
                   // focus: the outline moves from the button to the row-sized ::after
                   "outline-none after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand-500",
-                  current ? 'bg-brand-600 text-on-brand' : 'bg-surface-2 text-muted',
+                  // a white pill for the current row, an outline one at rest (owner: buttons and tags are white pills)
+                  current ? 'border-transparent bg-brand-600 text-on-brand' : 'border-field bg-transparent text-ink',
                 )}
               >
                 <span className="sr-only">Play from </span>
                 {formatClock(c.t)}
               </button>
               <div id={textId} className="min-w-0 flex-1 text-sm leading-relaxed text-ink">
-                <Badge tone={TONE[c.kind]} size="sm" className="mr-2 align-[0.1em]">
+                <Badge tone={CALLOUT_TONE[c.kind]} size="sm" className="mr-2 align-[0.1em]">
                   {CALLOUT_LABEL[c.kind]}
                 </Badge>
                 <MathText source={c.text} />

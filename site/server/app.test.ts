@@ -408,6 +408,46 @@ describe('progress sync', () => {
     }
   })
 
+  it('keeps the synced first visit, and leaves out one that is not a time', async () => {
+    const { cookie } = await signup(h.base, 'first-visit')
+    const firstVisit = 1_761_955_200_123
+    const put = await json(h.base, '/api/progress', { method: 'PUT', cookie, body: { state: { ...progressState('f'), firstVisit }, baseVersion: 0 } })
+    expect(put.status).toBe(200)
+    const got = (await (await fetch(`${h.base}/api/progress`, { headers: { Cookie: cookie } })).json()) as { state: Record<string, unknown> }
+    expect(got.state).toEqual({ ...progressState('f'), firstVisit })
+
+    // 1e400 parses as Infinity
+    const body = JSON.stringify({ state: { ...progressState('g'), firstVisit: 0 }, baseVersion: 1 }).replace('"firstVisit":0', '"firstVisit":1e400')
+    const bad = await fetch(`${h.base}/api/progress`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body })
+    expect(bad.status).toBe(200)
+    const after = (await (await fetch(`${h.base}/api/progress`, { headers: { Cookie: cookie } })).json()) as { state: Record<string, unknown> }
+    expect(after.state).toEqual(progressState('g'))
+  })
+
+  it('keeps the days each video was played on, and their running-total flag, through a save and a load', async () => {
+    const { cookie } = await signup(h.base, 'video-days')
+    const videos = {
+      'calc.u1.power-rule': {
+        lessonId: 'calc.u1.power-rule',
+        maxWatchedSec: 150,
+        watchedSec: 420.5,
+        lastPositionSec: 150,
+        durationSec: 300,
+        completed: true,
+        updatedAt: 1_764_000_000_000,
+        days: {
+          '2026-10-31': { at: 1_761_967_800_000, sec: 300.5, total: true },
+          '2026-11-24': { at: 1_764_000_000_000, sec: 120 },
+        },
+      },
+    }
+    const state = { ...progressState('d'), videos }
+    const put = await json(h.base, '/api/progress', { method: 'PUT', cookie, body: { state, baseVersion: 0 } })
+    expect(put.status).toBe(200)
+    const got = (await (await fetch(`${h.base}/api/progress`, { headers: { Cookie: cookie } })).json()) as { state: Record<string, unknown> }
+    expect(got.state).toStrictEqual(state)
+  })
+
   it('accepts large states but rejects bodies over 4 MB with a JSON 413', async () => {
     expect(PROGRESS_BODY_LIMIT).toBe('4mb')
     const { cookie } = await signup(h.base, 'bigdata')

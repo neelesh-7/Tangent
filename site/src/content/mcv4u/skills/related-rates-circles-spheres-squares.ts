@@ -17,9 +17,17 @@
  * slicks, sphere volume for balloons, a square's area, given the radius or given the area or
  * volume so the radius comes first), numbers of the same size and units (cm/s, m/min), and the
  * wording "Determine the rate at which… at the instant when…". Their own numbers are rejected
- * (`isWorksheetCase`), and so is his example. Not practiced (the video doesn't teach them):
- * shrinking quantities (negative rates), instants given by elapsed time (r = rate × time),
- * cylinders and prisms (the product rule with two changing dimensions).
+ * (`isWorksheetCase`), and so is his example.
+ *
+ * Owner rule: practice only covers what the video teaches. The video does one example: a
+ * sphere's surface area, finding d(SA)/dt from dr/dt. So the lesson practices the sphere's
+ * surface area with the radius given (difficulty 1) or the surface area given, so r comes first
+ * (difficulties 2 and 3, his example's shape), and "find the mistake" on that same example.
+ * Held back (generators kept, listed in the lesson's heldBackSkills until a video teaches them):
+ * circles and squares, spheres' and cubes' volume, and the other direction (given dQ/dt, find
+ * dr/dt or ds/dt). Not practiced at all: shrinking quantities (negative rates), instants given by
+ * elapsed time (r = rate × time), cylinders and prisms (the product rule with two changing
+ * dimensions).
  */
 import { Fraction } from '../../../engine/fmt'
 import { difficultyOf, makeProblem, misconception, type MisconceptionInfo } from '../../../engine/author'
@@ -901,6 +909,8 @@ const SPHERE_SA_ID = 'mcv4u.related-rates.sphere-surface-area'
 const AREAS_ID = 'mcv4u.related-rates.circle-square-area'
 const VOLUMES_ID = 'mcv4u.related-rates.sphere-cube-volume'
 
+// Only what the video teaches: find d(SA)/dt from dr/dt. Finding dr/dt from d(SA)/dt (the other
+// direction, and its "divided the wrong way" slip) is not in the video, so it is not asked here.
 const sphereSurfaceArea = makeSkill({
   id: SPHERE_SA_ID,
   title: 'A growing sphere’s surface area',
@@ -909,11 +919,13 @@ const sphereSurfaceArea = makeSkill({
     1: [{ shape: 'sphere-sa', kind: 'Q-at-x' }],
     // his example: SA given, find r, then d(SA)/dt
     2: [{ shape: 'sphere-sa', kind: 'Q-at-Q' }],
-    3: [{ shape: 'sphere-sa', kind: 'x-at-Q' }],
+    3: [{ shape: 'sphere-sa', kind: 'Q-at-Q' }],
   },
-  misconceptionIds: ['forgot-chain-factor', 'substituted-first', 'forgot-to-bring-down', 'dropped-constant-factor', 'used-wrong-formula', 'divided-wrong-way', 'no-root', 'forgot-the-4'],
+  misconceptionIds: ['forgot-chain-factor', 'substituted-first', 'forgot-to-bring-down', 'dropped-constant-factor', 'used-wrong-formula', 'no-root', 'forgot-the-4'],
 })
 
+// Held back (the lesson's heldBackSkills): the balloon video doesn't teach these shapes or the
+// other direction. Kept for the later related-rates lessons.
 const circleSquareArea = makeSkill({
   id: AREAS_ID,
   title: 'Growing circles and squares',
@@ -966,10 +978,11 @@ const SHOWN_BY_DIFFICULTY: Record<Difficulty, readonly ShownMistake[]> = {
   2: ['substituted-first', 'forgot-chain-factor', 'no-root', 'dropped-constant-factor'],
   3: ['no-root', 'used-wrong-formula', 'dropped-constant-factor', 'substituted-first'],
 }
+/** Only the shape the video teaches: the sphere's surface area (circles and volumes are held back). */
 const MISTAKE_SHAPES: Record<Difficulty, readonly ShapeId[]> = {
-  1: ['sphere-sa', 'circle-a'],
-  2: ['sphere-sa', 'circle-a', 'sphere-v'],
-  3: ['sphere-sa', 'sphere-v', 'circle-a'],
+  1: ['sphere-sa'],
+  2: ['sphere-sa'],
+  3: ['sphere-sa'],
 }
 
 /** The student's lines, with the error built in. */

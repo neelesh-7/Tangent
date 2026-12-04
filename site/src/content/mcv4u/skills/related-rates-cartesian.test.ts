@@ -3,7 +3,9 @@
  * ./related-rates-common.test.ts):
  *  - two objects: the distances, c and dc/dt agree with an independent numerical derivative of
  *    c(t) = √(a(t)² + b(t)²) built from the speeds, the later start and any head start;
- *  - the ladder: y and dy/dt agree with y(t) = √(L² − x(t)²), and dy/dt is negative;
+ *  - the ladder (held back: not in the video): y and dy/dt agree with y(t) = √(L² − x(t)²), and
+ *    dy/dt is negative;
+ *  - owner rule: the lesson practices only what the video teaches (no ladder, no head start);
  *  - his example and the handouts' own numbers are never asked;
  *  - "find the mistake" shows genuinely wrong work, recognised in part (b).
  */
@@ -11,6 +13,7 @@ import { describe, expect, it } from 'vitest'
 import { checkPart } from '../../../engine/api'
 import { generateWith } from '../../../engine/generate'
 import type { Difficulty, Problem, ProblemPart } from '../../../engine/types'
+import { relatedRatesCartesian } from '../lessons/related-rates-cartesian'
 import { relatedRatesCartesianSkills } from './related-rates-cartesian'
 
 const SEEDS = 150
@@ -56,12 +59,45 @@ describe('two-cars lesson skills', () => {
     }, 120_000)
   }
 
-  it('two-cars: the later start shows up at difficulty 2, a head start or later start at 3', () => {
+  it('two-cars: together at difficulty 1, a later start in whole hours at 2, with a half hour at 3', () => {
     const kinds: Record<number, Set<string>> = { 1: new Set(), 2: new Set(), 3: new Set() }
-    forEachProblem('two-cars', (p) => kinds[p.difficulty]?.add(String(p.meta?.kind)))
+    let half = 0
+    forEachProblem('two-cars', (p, where) => {
+      const m = p.meta ?? {}
+      kinds[p.difficulty]?.add(String(m.kind))
+      const whole = Number.isInteger(Number(m.T)) && Number.isInteger(Number(m.delay))
+      if (p.difficulty === 2) expect(whole, `${where}: whole hours, like his example`).toBe(true)
+      if (p.difficulty === 3) {
+        expect(whole, `${where}: a half hour in the time or the delay`).toBe(false)
+        half++
+      }
+    })
     expect([...(kinds[1] ?? [])]).toEqual(['same'])
     expect([...(kinds[2] ?? [])]).toEqual(['later'])
-    expect([...(kinds[3] ?? [])].sort()).toEqual(['head', 'later'])
+    expect([...(kinds[3] ?? [])]).toEqual(['later'])
+    expect(half).toBe(SEEDS)
+  }, 120_000)
+
+  it('owner rule: the lesson practices only what the video teaches (no ladder, no head start)', () => {
+    // the video: two objects leave one point at right angles, the second one later (or, as he
+    // mentions, both together). The ladder and a head start given as a distance are not in it.
+    expect(relatedRatesCartesian.skills).not.toContain('mcv4u.related-rates.ladder')
+    expect(relatedRatesCartesian.heldBackSkills).toEqual(['mcv4u.related-rates.ladder'])
+    for (const id of relatedRatesCartesian.skills) {
+      const skill = relatedRatesCartesianSkills.find((s) => s.id === id)
+      if (!skill) throw new Error(`missing skill ${id}`)
+      for (const target of [undefined, ...skill.misconceptionIds]) {
+        for (const d of DIFFICULTIES) {
+          for (let seed = 1; seed <= 25; seed++) {
+            const p = generateWith(id, seed, target ? { difficulty: d, targetMisconception: target } : { difficulty: d })
+            const where = `${id} seed=${seed} d=${d} target=${target ?? '-'}`
+            expect(['same', 'later'], where).toContain(String(p.meta?.kind))
+            expect(Number(p.meta?.head), `${where}: no head start`).toBe(0)
+            expect(p.stem, where).not.toMatch(/ladder|head start/i)
+          }
+        }
+      }
+    }
   }, 120_000)
 
   it('ladder: y (or x) and dy/dt follow from y(t) = √(L² − x(t)²); dy/dt is negative', () => {

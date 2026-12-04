@@ -49,12 +49,21 @@ export function saveVolume(v: number): void {
   writeStorage(STORAGE_KEYS.videoVolume, v >= 0.999 ? null : v.toFixed(2))
 }
 
+/** True while a mute made with the Mute button or the m key holds (the slider saves its mute as level 0). */
+export function loadMuted(): boolean {
+  return readStorage(STORAGE_KEYS.videoMuted) === 'on'
+}
+
+export function saveMuted(muted: boolean): void {
+  writeStorage(STORAGE_KEYS.videoMuted, muted ? 'on' : null)
+}
+
 /**
- * Gives a media element the saved level. A new element starts at full volume, so the player calls
- * this before anything reads the level back. A level of 0 is how the slider saves a mute (it mutes
- * at 0), so 0 mutes too; it never unmutes.
+ * Gives a media element the saved level and the saved mute. A new element starts at full volume
+ * with sound, so the player calls this before anything reads them back. A level of 0 is how the
+ * slider saves a mute (it mutes at 0), so 0 mutes too; it never unmutes.
  */
-export function applyVolume(media: Pick<HTMLMediaElement, 'volume' | 'muted'>, volume: number): void {
+export function applyVolume(media: Pick<HTMLMediaElement, 'volume' | 'muted'>, volume: number, muted = false): void {
   media.volume = volume
-  if (volume === 0) media.muted = true
+  if (muted || volume === 0) media.muted = true
 }

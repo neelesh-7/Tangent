@@ -11,10 +11,10 @@ Companion docs:
 
 - **Lesson titles** are the notes' handout headings, cleaned up. The "Day" column gives the class day the notes label it with.
 - **Video**:
-  - **REC** means one of the three existing videos covers the lesson. Its method is authoritative for that lesson.
+  - **REC** means one of the 14 recorded videos covers the lesson (all 14 are on the site). Its method is authoritative for that lesson.
   - **REC + add-on** means the existing video covers the core, but the class teaches or tests something extra. That extra needs a short add-on video.
   - **NEEDS RECORDING** means there is no video yet.
-- **Skills** are problem types for the practice and quiz generators. The ids follow the site's existing pattern, `mcv4u.<lesson-slug>.<skill>`. Ids marked *(existing)* are already built in `site/src/content/mcv4u/skills/`. All other ids are proposals.
+- **Skills** are problem types for the practice and quiz generators. The ids follow the site's existing pattern, `mcv4u.<lesson-slug>.<skill>`. Ids marked *(existing)* were already built on Nov 4; the other ids are the Nov 4 proposals. The skills built since then follow each lesson's video and are in `site/src/content/mcv4u/skills/`.
 - **Difficulty** uses the site generators' **1–3 scale**:
   - **d1**: routine, one idea, clean numbers.
   - **d2**: a typical unit-test item.
@@ -26,9 +26,9 @@ Companion docs:
 
 ## What changes from the current `course.ts`
 
-The current outline, `site/src/content/mcv4u/course.ts`, follows Nelson's order. The Drive's units are grouped differently:
+Done on Nov 4: `site/src/content/mcv4u/course.ts` now follows the Drive's units in this map. This section is kept as the record of the move. The outline before it, `course.ts` on Nov 4, followed Nelson's order. The Drive's units are grouped differently:
 
-| Current site unit | Where it goes in the Drive structure |
+| Site unit before the move | Where it goes in the Drive structure |
 |---|---|
 | U1 Limits & First Principles (conjugate, slope of tangent, limits, 0/0 limits, continuity, first principles) | **Drive Unit 1 "Derivatives"**, which also contains *all* the derivative rules. Only first principles, differentiability and limit laws have Drive sources. "Rationalizing with the Conjugate", "Limits in Indeterminate Form" and "Continuity" have no Drive lesson; move them to the optional refreshers at the end of this file. |
 | U2 Derivative Rules (power, product, quotient, chain, combining) | Merged into **Drive Unit 1**, with the chain rule split into the notes' four lessons. |
@@ -39,11 +39,11 @@ The current outline, `site/src/content/mcv4u/course.ts`, follows Nelson's order.
 
 The recorded lessons can keep their ids (`mcv4u.u1.first-principles`, `mcv4u.u2.power-rule`, `mcv4u.u2.quotient-rule`) even though power and quotient now sit in Unit 1. Ids are progress keys, so changing them would lose students' progress. If ids must match unit numbers, add a migration map instead.
 
-**Totals:**
-- 6 units and **40 lessons**.
-- **3 lessons are covered** by existing videos, and **37 need recording**.
-- The 3 covered lessons need **3 short add-ons**.
-- See `RECORDING_PLAN.md` for the full list of **48 videos**: 45 still to record.
+**Totals** (refreshed for the 14 lessons on the site):
+- 6 units and **40 lessons** in this map. `course.ts` has **39**: its one Chain Rule lesson covers lessons 9 and 11 of Unit 1 (the teacher teaches the f and g layout and the power case together, and says the power case is the only one used in this unit).
+- **14 lessons are published**, covering 15 lessons of this map: Unit 1 lessons 1, 4, 6, 7, 9 and 11; Unit 2 lessons 1, 3, 4, 6 and 7; Unit 3 lessons 1 to 4. **25 need recording**: the `soon(...)` entries in `course.ts`.
+- The recorded lessons have **5 add-ons** still to record: V02, V06, V09, V11 and V20.
+- See `RECORDING_PLAN.md` for the full list of **48 videos**: 15 covered by the 14 recorded videos, 33 still to record.
 
 ---
 
@@ -60,12 +60,12 @@ The notes start at Day 2. Day 1 (first principles) was taught but not scanned. I
 | 3 | Limit Laws [EXT: formal laws] | 2 | Evaluate a limit one numbered law per line, and recognise when a law can't be used. | NEEDS RECORDING |
 | 4 | Basic Differentiation Rules | 3 | Constant, power, constant-multiple and sum/difference rules, with radicals rewritten as powers and positive-exponent answers. | **REC: power-rule**, plus add-on (rule proofs, constants, simplify/expand first) |
 | 5 | Equations of Tangents | 4 | Find a tangent line in standard form Ax + By + C = 0 from the slope formula, and find points with a given slope. | NEEDS RECORDING |
-| 6 | The Product Rule | 5 | Differentiate products (including three factors and abstract g(x)), prove the rule, and use it for tangents. | NEEDS RECORDING |
+| 6 | The Product Rule | 5 | Differentiate products (including three factors and abstract g(x)), prove the rule, and use it for tangents. | **REC: product-rule** (two-factor products only), plus add-on (proof, extended rule: V09) |
 | 7 | The Quotient Rule | 6 | Differentiate quotients with (f′g − fg′)/g², prove the rule via the product rule, and find tangents and horizontal tangents. | **REC: quotient-rule**, plus add-on (proof, tangents) |
 | 8 | Composite Functions | 7 | Write y as f(g(x)) by choosing an easy outer and inner function. | NEEDS RECORDING |
-| 9 | The Chain Rule (Part I: function notation) | 7 | Apply h′(x) = f′[g(x)]·g′(x) in the required "let f, let g" layout. | NEEDS RECORDING |
+| 9 | The Chain Rule (Part I: function notation) | 7 | Apply h′(x) = f′[g(x)]·g′(x) in the required "let f, let g" layout. | **REC: chain-rule** (one video with lesson 11) |
 | 10 | The Chain Rule Part II: Leibniz Notation | 8 | Write the chain rule as d(outer)/d(inner)·d(inner)/dx, with the inner written out (the required test layout). | NEEDS RECORDING |
-| 11 | Chain Rule with Power Rule | 8 | Use the n[f(x)]ⁿ⁻¹·f′(x) shortcut under the three instruction modes, including products of powers. | NEEDS RECORDING |
+| 11 | Chain Rule with Power Rule | 8 | Use the n[f(x)]ⁿ⁻¹·f′(x) shortcut under the three instruction modes, including products of powers. | **REC: chain-rule** (one video with lesson 9; the shortcut only, no instruction modes or products of powers) |
 | 12 | The Chain Rule Part III: Combining the Rules | 9 | Combine the product, quotient and chain rules, then factor out lowest powers for a fully factored answer. | NEEDS RECORDING |
 
 **Skills**
@@ -173,13 +173,13 @@ Drive folder "2. Related Rates". Test: "Unit 2 Test – Derivative Applications"
 
 | # | Lesson | Day | Goal | Video |
 |---|---|---|---|---|
-| 1 | Second Derivatives & Higher-Order Derivatives | 1 | Use the notation for f″, y⁽³⁾ and so on, and differentiate repeatedly with positive-exponent answers. | NEEDS RECORDING |
+| 1 | Second Derivatives & Higher-Order Derivatives | 1 | Use the notation for f″, y⁽³⁾ and so on, and differentiate repeatedly with positive-exponent answers. | **REC: higher-order-derivatives** |
 | 2 | Velocity and Acceleration | 1 | Use v = s′ and a = v′ = s″, maximum height, velocity at a given height, and when v > 0 on a domain. | NEEDS RECORDING |
-| 3 | Implicit Differentiation [EXT] | 2 | Differentiate implicitly in the required Leibniz layout, then find slopes, tangents and second derivatives. | NEEDS RECORDING |
-| 4 | Related Rates – Part I: Circles, Spheres, Squares [EXT] | 3 | Relate rates through time with the chain rule, in the Find/Given template. | NEEDS RECORDING |
+| 3 | Implicit Differentiation [EXT] | 2 | Differentiate implicitly in the required Leibniz layout, then find slopes, tangents and second derivatives. | **REC: implicit-differentiation**, plus add-on (second derivatives: V20) |
+| 4 | Related Rates – Part I: Circles, Spheres, Squares [EXT] | 3 | Relate rates through time with the chain rule, in the Find/Given template. | **REC: related-rates-spheres** (the balloon; no circles or squares) |
 | 5 | Related Rates – Part II: Spheres, Cylinders, Prisms [EXT] | 4 | Find instant values from V or from elapsed time. Use the product rule when two dimensions change, and spot what is constant. | NEEDS RECORDING |
-| 6 | Related Rates – Part III: Cartesian Problems [EXT] | 5 | Ladders and moving objects with signed positions and rates (south and west are negative). | NEEDS RECORDING |
-| 7 | Related Rates – Part IV: Similar Triangles and Cones [EXT] | 6 | Eliminate r with similar triangles before differentiating. | NEEDS RECORDING |
+| 6 | Related Rates – Part III: Cartesian Problems [EXT] | 5 | Ladders and moving objects with signed positions and rates (south and west are negative). | **REC: related-rates-cartesian** (two cars; no ladder) |
+| 7 | Related Rates – Part IV: Similar Triangles and Cones [EXT] | 6 | Eliminate r with similar triangles before differentiating. | **REC: related-rates-cones** (the conical tank, two ways) |
 | 8 | Related Rates – Recap: the 6-Step Strategy [EXT] | 7 | Choose the formula and the constants yourself, and never substitute a changing value before differentiating. | NEEDS RECORDING |
 
 **Skills**
@@ -205,6 +205,7 @@ Drive folder "2. Related Rates". Test: "Unit 2 Test – Derivative Applications"
 - `mcv4u.implicit.second-derivative`: d²y/dx² for a circle or ellipse in x and y only, substituting the original equation at the end. d3. **On the test, not in the notes.**
 
 **U2 L4 Related Rates – Part I**
+*(On the site: the balloon video teaches the sphere's surface area only, so its lesson practices that (`mcv4u.related-rates.sphere-surface-area`) and holds back circles, squares and volumes (`circle-square-area`, `sphere-cube-volume`) until a video teaches them.)*
 - `mcv4u.related-rates.circle`: dA/dt given dr/dt at a given r, a given A, or a given time (r = r₀ + rate·t). d1–2
 - `mcv4u.related-rates.sphere-volume`: inflating or deflating (deflating means dV/dt < 0). d2
 - `mcv4u.related-rates.square-or-sphere-sa`: A = s² and SA = 4πr². d1–2
@@ -216,7 +217,7 @@ Drive folder "2. Related Rates". Test: "Unit 2 Test – Derivative Applications"
 - `mcv4u.related-rates.rectangle-prism`: A = lw or V = lwh with several changing dimensions (product or extended product rule). d2–3
 
 **U2 L6 Related Rates – Part III**
-- `mcv4u.related-rates.ladder`: x² + y² = c² with constant c. Reject the negative root, and the answer may be a surd. d2–3
+- `mcv4u.related-rates.ladder`: x² + y² = c² with constant c. Reject the negative root, and the answer may be a surd. d2–3. *(Built, but held back until a video teaches it: the recorded video is two cars only, so its lesson lists the ladder in `heldBackSkills`.)*
 - `mcv4u.related-rates.two-objects`: perpendicular motion, a staggered start, or one object crossing the other's start line. Use signed positions x = x₀ + (dx/dt)t, Pythagorean triples, and x·x′ + y·y′ = c·c′. d3
 
 **U2 L7 Related Rates – Part IV**
@@ -237,10 +238,10 @@ Drive folder "3. Derivatives of Logarithmic Functions". The notes and the test c
 
 | # | Lesson | Day | Goal | Video |
 |---|---|---|---|---|
-| 1 | The Number e (with Background) | 1 | See that eˣ is its own derivative (numerically, no proof), and differentiate e^{g(x)} in both chain-rule layouts. | NEEDS RECORDING |
-| 2 | The Natural Logarithm and Its Derivative [EXT: ln derivative] | 2 | Define ln x as the inverse of eˣ, prove d/dx ln x = 1/x implicitly, use stuff′/stuff, and simplify with log laws first. | NEEDS RECORDING |
-| 3 | Derivative of the Exponential Function (bˣ) | 3 | Derive d/dx bˣ = bˣ ln b by taking ln of both sides, then apply it to b^{g(x)} and to products. | NEEDS RECORDING |
-| 4 | Derivative of the Logarithmic Function (log_b x) [EXT] | 4 | Derive 1/(x ln b) three ways, differentiate log_b(g(x)), evaluate f′(a) exactly, and find tangents in standard form. | NEEDS RECORDING |
+| 1 | The Number e (with Background) | 1 | See that eˣ is its own derivative (numerically, no proof), and differentiate e^{g(x)} in both chain-rule layouts. | **REC: the-number-e** (the rule is stated, not shown) |
+| 2 | The Natural Logarithm and Its Derivative [EXT: ln derivative] | 2 | Define ln x as the inverse of eˣ, prove d/dx ln x = 1/x implicitly, use stuff′/stuff, and simplify with log laws first. | **REC: natural-logarithm** (the rule is stated, not proved; no inverse or log laws) |
+| 3 | Derivative of the Exponential Function (bˣ) | 3 | Derive d/dx bˣ = bˣ ln b by taking ln of both sides, then apply it to b^{g(x)} and to products. | **REC: derivative-of-a-to-the-x** |
+| 4 | Derivative of the Logarithmic Function (log_b x) [EXT] | 4 | Derive 1/(x ln b) three ways, differentiate log_b(g(x)), evaluate f′(a) exactly, and find tangents in standard form. | **REC: derivative-of-log-a** |
 | 5 | Exponential & Logarithmic Derivatives: Recap [EXT: implicit] | 5 | Compare routes with and without log laws, apply implicit differentiation with exponentials and logs, and practice the test's application types. | NEEDS RECORDING (two videos) |
 
 **Skills**

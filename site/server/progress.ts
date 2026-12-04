@@ -31,7 +31,7 @@ const isSmallMap = (v: unknown): v is Record<string, unknown> => isPlainObject(v
  */
 export function sanitizeProgressState(value: unknown): Record<string, unknown> | null {
   if (!isPlainObject(value) || value.schemaVersion !== 1) return null
-  const { deviceId, updatedAt, videos, attempts, sessions, skills, baseline } = value
+  const { deviceId, updatedAt, videos, attempts, sessions, skills, baseline, firstVisit } = value
   if (!isListOfObjects(attempts, MAX_STORED_ATTEMPTS) || !isListOfObjects(sessions, MAX_STORED_SESSIONS)) return null
   if (typeof deviceId !== 'string' || deviceId === '' || deviceId.length > 128) return null
   const out: Record<string, unknown> = {
@@ -46,6 +46,8 @@ export function sanitizeProgressState(value: unknown): Record<string, unknown> |
   if (isPlainObject(baseline) && typeof baseline.at === 'number' && isSmallMap(baseline.skills) && Array.isArray(baseline.ups)) {
     out.baseline = { at: baseline.at, skills: baseline.skills, ups: baseline.ups.filter((t) => typeof t === 'number').slice(-2_000) }
   }
+  // the first visit (ms), where the Days active calendar starts; any other value is left out
+  if (typeof firstVisit === 'number' && Number.isFinite(firstVisit) && firstVisit > 0) out.firstVisit = firstVisit
   return out
 }
 

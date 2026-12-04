@@ -161,7 +161,7 @@ export const METRICS: Record<string, MetricSpec> = {
   'lesson.view': { kind: 'count', key: 'lesson', buckets: ZERO, nMax: COUNT_MAX },
   'lesson.open': { kind: 'once', key: 'lesson', buckets: ZERO, nMax: 1 },
   'lesson.day': { kind: 'daily', key: 'lesson', buckets: ZERO, nMax: 1 },
-  /** furthest point actually played, in tens of percent (90 = finished, the site's 90% rule) */
+  /** how much of the video was played, in tens of percent (90 = finished, the site's 90% rule; counts from before Nov 30 hold the furthest point reached) */
   'video.reach': { kind: 'once', key: 'lesson', buckets: DECILES, nMax: 1 },
   /** seconds of playback */
   'video.sec': { kind: 'sum', key: 'lesson', buckets: ZERO, nMax: 1800 },
@@ -490,6 +490,12 @@ export interface LiveReport {
   byPage: Record<string, number>
   /** 15 one-minute counts, oldest first */
   perMinute: number[]
+  /**
+   * When this server started counting beats (ms, the same clock as `at`). Beats live in memory
+   * only, so a count from before then is 0 because nothing was counted yet, not because nobody
+   * was on the site. Missing from an API older than this field.
+   */
+  startedAt?: number
 }
 
 /** GET /api/admin/analytics/series */

@@ -14,7 +14,7 @@ import { AccountsTab } from './AccountsTab'
 import { AnalyticsPage } from './AnalyticsPage'
 import { LessonDetail } from './LessonDetail'
 import { LessonsTab } from './LessonsTab'
-import { Counts, PRACTICE_START_NOTE, outline, parseFilters, type Source, type TabContext } from './model'
+import { Counts, PRACTICE_START_NOTE, WATCH_BEFORE_NOTE, outline, parseFilters, type Source, type TabContext } from './model'
 import { Overview } from './Overview'
 import { SiteTab } from './SiteTab'
 import { TestsTab } from './TestsTab'
@@ -162,6 +162,34 @@ describe('the analytics tabs never name a question generator, a mastery level or
       ['site', false],
     ])
     expect(html).not.toMatch(RETIRED_WORDS)
+  })
+})
+
+describe('watching', () => {
+  it('says it counts how much of each video was played, and what it counted before the new design', () => {
+    // since Nov 30 maxWatchedSec is the seconds of the video played, not the furthest point reached
+    expect(WATCH_BEFORE_NOTE).toBe('Before the new design, it counted how far into the video they got.')
+    const lessonSlug = o.lessons.get(lessonIds[1])!.slug
+    const accounts = read(createElement(LessonsTab, { ctx: ctx('accounts') })).text
+    expect(accounts).toContain(`Watching counts how much of each video accounts have played. ${WATCH_BEFORE_NOTE}`)
+    for (const source of ['everyone', 'accounts'] as const) {
+      const who = source === 'everyone' ? 'browsers' : 'accounts'
+      const lesson = read(createElement(LessonDetail, { ctx: ctx(source), lessonKey: lessonSlug }))
+      expect(lesson.text, source).toContain(`Share of ${who} who started the video and played at least this much of it. ${WATCH_BEFORE_NOTE}`)
+    }
+    // no tab says it counts the furthest point any more
+    for (const source of ['everyone', 'accounts'] as const) {
+      const c = ctx(source)
+      const tabs = [
+        createElement(Overview, { ctx: c }),
+        createElement(LessonsTab, { ctx: c }),
+        createElement(LessonDetail, { ctx: c, lessonKey: lessonSlug }),
+        createElement(TestsTab, { ctx: c }),
+        createElement(AccountsTab, { ctx: c }),
+        createElement(SiteTab, { ctx: c }),
+      ]
+      for (const el of tabs) expect(read(el).text, source).not.toMatch(/furthest/i)
+    }
   })
 })
 

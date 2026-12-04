@@ -1,14 +1,16 @@
 /**
  * The player's layers keep clear of each other at every player width, with a mouse and on a touch
- * screen (owner): the end screen's cards, a correction or key-step card and the poster's Resume pills
- * stay off the seek bar's 44 px target and the button row, and the button row's controls never run
- * into each other (the "1×" speed button once covered the time between 640 and 820 px).
+ * screen (owner): the end screen's cards, a correction or key-step card, the poster block and the big
+ * Play shown while paused stay off the seek bar's 44 px target and the button row, and the button
+ * row's controls never run into each other (the "1×" speed button once covered the time between 640
+ * and 820 px).
  * Read from the sources (the tests run without a DOM); the widths below were measured in Chrome.
  */
 import { describe, expect, it } from 'vitest'
 import endCardSrc from './EndCard.tsx?raw'
 import playerSrc from './Html5Player.tsx?raw'
 import overlaySrc from './CalloutOverlay.tsx?raw'
+import { overlapsVertically } from './callouts'
 import seekSrc from './SeekBar.tsx?raw'
 import settingsSrc from './SettingsMenu.tsx?raw'
 import volumeSrc from './VolumeControl.tsx?raw'
@@ -219,9 +221,10 @@ describe('the poster’s Resume and Start over pills', () => {
     expect(playerSrc).toMatch(/<div className="pointer-events-auto flex animate-pop-in items-center gap-1 rounded-full bg-black\/80 p-1 /)
   })
 
-  it('sit high enough below sm, at any pointer, that the length pill clears the track', () => {
+  it('sit, at any pointer, in the picture above the seek target: the poster block’s bottom padding is its top', () => {
     const column = classesAt(playerSrc, /\{showPoster \? \(/)
-    expect(column).toEqual(expect.arrayContaining(['pb-16', 'gap-1.5', 'sm:pb-14']))
+    expect(px(find(column, /^pb-/))).toBe(SEEK_TOP.base)
+    expect(px(find(column, /^sm:pb-/))).toBe(SEEK_TOP.sm)
     expect(column.filter((c) => c.includes('pointer-coarse:'))).toEqual([])
   })
 })
@@ -229,31 +232,78 @@ describe('the poster’s Resume and Start over pills', () => {
 describe('the poster’s length pill', () => {
   const at = playerSrc.search(/data-poster-length=""/)
   const tag = at < 0 ? '' : playerSrc.slice(at, playerSrc.indexOf('>', at))
-  const wrapper = classesAt(playerSrc, /data-poster-length=""/)
+  /** the wrapper's classes, and the ones it adds while the Resume pills show */
+  const wrapperCx = /className=\{cx\(\s*"([^"]*)",\s*resumeOffer !== null && '([^']*)',?\s*\)\}/.exec(tag)
+  const wrapper = words(wrapperCx?.[1] ?? '')
+  const besideResume = words(wrapperCx?.[2] ?? '')
   const pill = classesAt(playerSrc.slice(Math.max(0, at)), /<p className=/)
   const column = classesAt(playerSrc, /\{showPoster \? \(/)
   const play = classesAt(playerSrc, /aria-label=\{`Play video/)
   const zOf = (c: string | undefined) => Number(/z-(\d+)$/.exec(c ?? '')?.[1])
+  /** the player width (px) under which a `max-sm:@max-[Nrem]:` or `sm:@max-[Nrem]:` class applies */
+  const under = (classes: string[], viewport: 'max-sm' | 'sm', utility: string): number => {
+    const c = classes.find((k) => k.startsWith(`${viewport}:@max-[`) && k.endsWith(`]:${utility}`))
+    expect(c, `${viewport}:@max-[…]:${utility}`).toBeDefined()
+    return Number(/@max-\[([\d.]+)rem\]/.exec(c!)?.[1]) * REM
+  }
 
-  it('sits on the seek target, or within a finger of it, on phones up to about 400 px wide', () => {
-    // the column below sm: the Play button, a gap, then the pill (12 px text on a 16 px line, 4 px
-    // above and below), centred in the player above the column's bottom padding
-    const PILL = 16 + 2 * px(find(pill, /^py-/))
-    const height = px(find(play, /^size-/)) + px(find(column, /^gap-/)) + PILL
-    /** the middle of the pill, px above the player's bottom, on a 16:9 player `w` px wide */
-    const middle = (w: number) => (w * (9 / 16) + px(find(column, /^pb-/)) - height) / 2 + PILL / 2
-    // a 320 px phone (288 px player): the middle of the pill is on the seek target (measured: 10 px in)
-    expect(middle(288)).toBeLessThan(SEEK_TOP.base)
-    // 375 and 393 (343 and 361 px players): a 32 px touch (16 px around its point) on the middle of the
-    // pill reaches the seek target (measured 5.5 and 10.5 px away), and Chrome moves the tap onto it
-    expect(middle(343) - SEEK_TOP.base).toBeLessThan(16)
-    expect(middle(361) - SEEK_TOP.base).toBeLessThan(16)
-    // the control bar is drawn above the poster: the column has no z-index of its own
-    expect(zOf(find(bar, /^z-/))).toBe(10)
-    expect(column.filter((c) => /^z-/.test(c))).toEqual([])
+  it('found the wrapper’s classes', () => {
+    expect(wrapperCx, 'the wrapper’s cx(...)').not.toBeNull()
+  })
+
+  it('sits above the seek target at every player width, beside the Play on a small player (R582, owner: 44 px targets)', () => {
+    // Below sm: the Play 56 px, a 6 px gap, the pill 24 (12 px text on a 16 px line, 4 px above and below).
+    // From sm: the Play 80 (96 on a player from 1024 px), a 14 px gap, the pill 0.8 rem on text-xs's 4/3
+    // line, which sm:text-[0.8rem] leaves as it is (25.1 px; 14 px text on a 20 px line, 28, from 1024).
+    // The Resume pills: 44 px drawn on a touch screen in a pill with 4 px of padding, 52 (44 with a mouse).
+    const PY = 2 * px(find(pill, /^py-/))
+    const RESUME = 44 + 2 * 4
+    const sizes = (w: number, sm: boolean) => {
+      const big = sm && w >= CONTAINER['5xl'] * REM
+      return sm
+        ? { play: px(find(play, big ? /^@5xl:size-/ : /^sm:size-/)), gap: px(find(column, /^sm:gap-/)), pill: (big ? 20 : 0.8 * REM * (4 / 3)) + PY }
+        : { play: px(find(play, /^size-/)), gap: px(find(column, /^gap-/)), pill: 16 + PY }
+    }
+    const compactUnder = { base: under(column, 'max-sm', 'flex-row'), sm: under(column, 'sm', 'flex-row') }
+    expect(compactUnder).toEqual({ base: 360, sm: 432 })
+    // beside the Resume pills there is no room (they take most of a phone's width): the pill gives way
+    // on the same players
+    expect({ base: under(besideResume, 'max-sm', 'hidden'), sm: under(besideResume, 'sm', 'hidden') }).toEqual(compactUnder)
+    const rowGap = px(find(column, /^max-sm:@max-\[[\d.]+rem\]:gap-/))
+    expect(rowGap).toBe(12)
+
+    const low: string[] = []
+    const check = (w: number, sm: boolean) => {
+      const s = sizes(w, sm)
+      const compact = w < (sm ? compactUnder.sm : compactUnder.base)
+      /** the picture above the seek target, where the poster block is centred */
+      const room = w * (9 / 16) - (sm ? SEEK_TOP.sm : SEEK_TOP.base)
+      const blocks = compact ? { play: s.play, resume: RESUME } : { play: s.play + s.gap + s.pill, resume: RESUME + s.gap + s.pill }
+      for (const [name, height] of Object.entries(blocks)) {
+        // what is left above and below the block: at least the Play's 4 px ring, so the whole block
+        // (and the pill's tap box, the pill's size) sits on the picture above the seek target
+        const margin = (room - height) / 2
+        if (margin < 4) low.push(`${sm ? 'from sm' : 'below sm'} ${w} px, ${name}: ${margin.toFixed(1)} px`)
+      }
+      // side by side the Play, the gap and the widest pill ("14:23 · 12 chapters", about 140 px at 12 px
+      // and 155 at 0.8 rem) fit inside the poster's 12 px side padding
+      if (compact && s.play + (sm ? s.gap : rowGap) + (sm ? 160 : 145) > w - 24) low.push(`${w} px: no room beside the Play`)
+    }
+    // below sm: a 320 px phone's 288 px player and up
+    for (let w = 288; w < 640; w++) check(w, false)
+    // from sm: a phone on its side gets a player only as tall as the window under the header (LessonPage,
+    // from 768 px): 328 px wide in a 297 px tall window
+    for (let w = 328; w <= 1920; w++) check(w, true)
+    expect(low).toEqual([])
+    // a 320 px phone (288 px player), measured with the pill under the Play: its top 22 px were on the
+    // seek target. Now 70 px of picture holds the 56 px Play with the pill beside it, 7 px to spare
+    expect(288 * (9 / 16) - SEEK_TOP.base).toBe(70)
   })
 
   it('so on a touch screen a tap on it plays, as the Play button does, taken above the control bar', () => {
+    // the control bar is drawn above the poster: the column has no z-index of its own
+    expect(zOf(find(bar, /^z-/))).toBe(10)
+    expect(column.filter((c) => /^z-/.test(c))).toEqual([])
     expect(tag).toContain('onClick={startPlay}')
     expect(tag).toContain('aria-hidden="true"')
     // an invisible box the pill's size, above the control bar
@@ -290,12 +340,113 @@ describe('the big Play shown while paused', () => {
   const column = classesAt(playerSrc, /\{showBigPlay \? \(/)
   const button = classesAt(playerSrc.slice(at), /aria-label="Play"/)
   const zOf = (c: string | undefined) => Number(/z-(\d+)$/.exec(c ?? '')?.[1])
+  /** the button's size at player width `w`, below sm or from sm (96 px on a player from 1024 px) */
+  const playSize = (w: number, sm: boolean) =>
+    px(find(button, !sm ? /^size-/ : w >= CONTAINER['5xl'] * REM ? /^@5xl:size-/ : /^sm:size-/))
+  /** px from the player's top to the button's top: centred in the picture above the seek target */
+  const playTop = (w: number, sm: boolean) => (w * (9 / 16) - (sm ? SEEK_TOP.sm : SEEK_TOP.base) - playSize(w, sm)) / 2
+  /**
+   * px from the player's bottom to the top of the control bar's box: the seek bar's band in the flow
+   * starts 20 px (its pull) under the target's top, and the bar's top padding sits on that band
+   */
+  const BAR_TOP = {
+    base: SEEK_TOP.base + seekPull + px(find(bar, /^pt-/)),
+    sm: SEEK_TOP.sm + seekPull + px(find(bar, /^sm:pt-/)),
+  }
 
-  it('takes a tap on any part of it above the control bar, which reaches over it on a phone (checks of Dec 1)', () => {
-    // centred in the whole player: on a 288 px player (320 phone) the 56 px button spans 53-109 px from the
-    // top and the seek target starts 70 px from the top; at 360 even its middle was on the seek input
-    expect(px(find(button, /^size-/))).toBe(56)
+  it('sits, its tap box too, in the picture above the seek target at every player width (owner: 44 px targets)', () => {
+    // Centred in the whole player it reached the target on a phone: on a 288 px player (320 phone) the
+    // 56 px button spanned 53 to 109 px from the top and the target 70 to 114, so a tap on the track
+    // there played. Now its column's bottom padding is the target's top, as the poster block's is.
     expect(column).toEqual(expect.arrayContaining(['absolute', 'inset-0', 'grid', 'place-items-center']))
+    expect(px(find(column, /^pb-/))).toBe(SEEK_TOP.base)
+    expect(px(find(column, /^sm:pb-/))).toBe(SEEK_TOP.sm)
+    // at any pointer, as the poster block
+    expect(column.filter((c) => c.includes('pointer-coarse:') || c.includes('pointer-fine:'))).toEqual([])
+    expect({ base: playSize(288, false), sm: playSize(640, true), big: playSize(1024, true) }).toEqual({ base: 56, sm: 80, big: 96 })
+    // the tap box is the button's own box (inset-0), reaching no further
+    expect(button.filter((c) => /after:-?(inset|top|bottom|left|right)-/.test(c))).toEqual(['pointer-coarse:after:inset-0'])
+    const ring = Number(/^ring-(\d+)$/.exec(find(button, /^ring-\d+$/) ?? '')?.[1])
+    const hover = Number(/^hover:scale-(\d+)$/.exec(find(button, /^hover:scale-\d+$/) ?? '')?.[1]) / 100
+    expect({ ring, hover }).toEqual({ ring: 4, hover: 1.05 })
+
+    const low: string[] = []
+    const check = (w: number, sm: boolean) => {
+      const size = playSize(w, sm)
+      /** what is left above and below the button in the picture above the seek target */
+      const margin = playTop(w, sm)
+      // at least its 4 px ring, so the button and its tap box (the button's size) never reach the
+      // target, and a mouse's hover scale never brings it there either
+      if (margin < ring) low.push(`${sm ? 'from sm' : 'below sm'} ${w} px: ${margin.toFixed(1)} px`)
+      if (margin - (size * (hover - 1)) / 2 <= 0) low.push(`${sm ? 'from sm' : 'below sm'} ${w} px, hovered: on the target`)
+    }
+    // below sm: a 320 px phone's 288 px player and up
+    for (let w = 288; w < 640; w++) check(w, false)
+    // from sm: a phone on its side gets a 328 px player (LessonPage), up to a wide screen
+    for (let w = 328; w <= 1920; w++) check(w, true)
+    expect(low).toEqual([])
+    // a 320 px phone: 70 px of picture above the target holds the 56 px Play with 7 px above and below
+    expect(playTop(288, false)).toBe(7)
+  })
+
+  it('needs its touch tap box from sm on a player under 384 px, where the control bar’s top padding reaches over it', () => {
+    // the bar's box starts 4 px above the seek target below sm, 20 px from sm
+    expect(BAR_TOP).toEqual({ base: 96, sm: 116 })
+    const under = (w: number, sm: boolean) => playTop(w, sm) < (sm ? BAR_TOP.sm - SEEK_TOP.sm : BAR_TOP.base - SEEK_TOP.base)
+    // below sm the button clears the bar's box at every width; from sm up to 383 px its lower part is
+    // under the bar's top padding, where the ::after above the bar (z-20 over its z-10) takes the tap
+    const covered: number[] = []
+    for (let w = 288; w < 640; w++) if (under(w, false)) covered.push(w)
+    expect(covered).toEqual([])
+    for (let w = 328; w <= 1920; w++) if (under(w, true)) covered.push(w)
+    expect(covered.length ? [covered[0], covered.at(-1)] : []).toEqual([328, 383])
+  })
+
+  it('steps aside while a callout covers it: a correction or key-step card, or the title strip', () => {
+    // the overlay marks them; the button stays while it has keyboard focus (z-30 over the overlay's z-20)
+    expect(overlaySrc).toMatch(/data-lower-third=""/)
+    expect(overlaySrc).toMatch(/function TitleStrip[\s\S]*?data-title-strip=""/)
+    expect(column).toEqual(
+      expect.arrayContaining([
+        'focus-within:z-30',
+        'group-has-[[data-lower-third]]/player:not-focus-within:hidden',
+        'group-has-[[data-title-strip]]/player:not-focus-within:hidden',
+      ]),
+    )
+    expect(overlaySrc).toMatch(/<div ref=\{rootRef\} className="pointer-events-none absolute inset-0 z-20">/)
+    // why the strip: at a 288 px player it is at least 38 px tall (its tallest item is the 32 px dismiss
+    // button, over a one-line title's 17 px line, with 1.1cqw above and below; a two-line title is taller)
+    // and the button's top is 7 px from the player's top, so the two would overlap
+    const strip = overlaySrc.slice(overlaySrc.indexOf('function TitleStrip'))
+    const stripClasses = classesAt(strip, /data-title-strip=""/)
+    const py = Number(/^py-\[([\d.]+)cqw\]$/.exec(find(stripClasses, /^py-\[/) ?? '')?.[1])
+    expect(py).toBe(1.1)
+    expect(overlaySrc).toMatch(/'pointer-events-auto relative grid size-8 /)
+    expect(strip).toContain('text-[length:clamp(0.85rem,2.9cqw,2.6rem)] font-bold leading-tight')
+    const line = Math.max(0.85 * REM, 0.029 * 288) * 1.25
+    const stripHeight = 2 * (py / 100) * 288 + Math.max(line, 32)
+    expect(stripHeight).toBeGreaterThan(38)
+    expect(stripHeight).toBeGreaterThan(playTop(288, false))
+  })
+
+  it('is not covered by a caption: one that would cover it gives way while it shows', () => {
+    // a one-line caption (31.25 px) stands on the stack's bottom, 96 px above the player's bottom with the
+    // controls up (always, while paused): at a 288 px player it would cover the button's lower 28 px
+    const h = (288 * 9) / 16
+    const caption = { top: h - 96 - 31.25, bottom: h - 96 }
+    const play = { top: playTop(288, false), bottom: playTop(288, false) + 56 }
+    expect(overlapsVertically(caption, play)).toBe(true)
+    expect(play.bottom - caption.top).toBeCloseTo(28.25, 1)
+    // a hidden button (a card or the title strip is up) has an empty box: the caption stays
+    expect(overlapsVertically(caption, { top: 0, bottom: 0 })).toBe(false)
+    expect(overlapsVertically({ top: 0, bottom: 10 }, { top: 10, bottom: 20 })).toBe(false)
+    // wired up: the player hands the overlay its paused Play, and the caption hides in place
+    expect(playerSrc).toContain('pausedPlay={showBigPlay ? bigPlayEl : null}')
+    expect(playerSrc).toMatch(/aria-label="Play"\s+ref=\{setBigPlayEl\}/)
+    expect(overlaySrc).toContain("captionUnderPlay && 'invisible'")
+  })
+
+  it('takes a tap on any part of it above the control bar on a touch screen (checks of Dec 1)', () => {
     expect(column.filter((c) => /^z-/.test(c))).toEqual([])
     // on a touch screen, an invisible box the button's size and shape, above the bar
     expect(button).toEqual(

@@ -1,9 +1,10 @@
 /**
  * The dashboard shell's rules (shell.ts), its sidebar (AdminSidebar.tsx), its header and the gates'
  * frame (AdminShell.tsx), rendered to static markup (the tests run without a DOM): the sidebar's
- * items in order, the current one, the Jobs count, the names and tooltips of the collapsed rail;
- * the header's one h1, the bell, the theme switch and the account button; where the shell draws the
- * host's session-ended card; the frame's <main>.
+ * items in order, the current one, the Jobs count (a white pill, only while the sidebar is open),
+ * the names and tooltips of the collapsed rail, the Hide control's turning chevrons; the header's
+ * one h1, the bell, the theme switch and the account button; where the shell draws the host's
+ * session-ended card; the frame's <main>.
  */
 import { createElement, type ComponentProps, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -242,9 +243,14 @@ describe('the sidebar', () => {
     expect(current({ view: 'analytics', tab: 'lesson', id: 'x', query: '' })).toEqual(['Analytics'])
   })
 
-  it('shows the jobs waiting for review on Jobs', () => {
-    const jobs = links(render({ waiting: 3 })).find((l) => l.href === '#/jobs')
+  it('shows the jobs waiting for review on Jobs, in a white pill', () => {
+    const html = render({ waiting: 3 })
+    const jobs = links(html).find((l) => l.href === '#/jobs')
     expect(jobs).toEqual({ href: '#/jobs', current: undefined, name: 'Jobs, 3 waiting for review', text: 'Jobs3' })
+    const pill = /<span aria-hidden="true" class="([^"]*)">3<\/span>/.exec(html)?.[1].split(' ') ?? []
+    // the redesign's pill: white with the page colour on it, never a grey or near-black fill
+    expect(pill).toEqual(expect.arrayContaining(['rounded-full', 'bg-brand-600', 'text-on-brand']))
+    expect(pill.some((c) => /^bg-(?:accent|surface|brand-50)/.test(c))).toBe(false)
     expect(links(render({ waiting: 0 })).find((l) => l.href === '#/jobs')?.name).toBeUndefined()
   })
 
@@ -252,8 +258,9 @@ describe('the sidebar', () => {
     const html = render({ collapsed: true, waiting: 2, route: { view: 'job', id: 'abc' } })
     const all = links(html)
     expect(all.map((l) => l.name)).toEqual(['Dashboard', 'Jobs, 2 waiting for review', 'New lesson', 'Replace a video', 'Analytics', 'View site'])
-    // icons only: the one visible text left is the count on Jobs
-    expect(all.map((l) => l.text)).toEqual(['', '2', '', '', '', ''])
+    // icons only: no labels and no count (the count is in Jobs' name and tooltip)
+    expect(all.map((l) => l.text)).toEqual(['', '', '', '', '', ''])
+    expect(html).not.toMatch(/<span aria-hidden="true" class="[^"]*\brounded-full\b[^"]*">2<\/span>/)
     expect(all.find((l) => l.current === 'page')?.href).toBe('#/jobs')
     const tooltips = [...html.matchAll(/role="tooltip"[^>]*>(.*?)<\/span>/g)].map((m) => m[1])
     expect(tooltips).toEqual(['Dashboard', 'Jobs, 2 waiting for review', 'New lesson', 'Replace a video', 'Analytics', 'View site', 'Show the sidebar'])
@@ -272,6 +279,23 @@ describe('the sidebar', () => {
     expect(attr(shut, 'aria-controls')).toBe('admin-sidebar')
     expect(attr(shut, 'aria-label')).toBe('Show the sidebar')
     expect(render({})).toContain('id="admin-sidebar"')
+  })
+
+  it('draws Hide as a double chevron that turns: pointing left while open, right while collapsed', () => {
+    /** The toggle's icon: its classes and its drawing. */
+    const chevrons = (html: string) => {
+      const svg = /<button [^>]*>(<svg [^>]*>.*?<\/svg>)/.exec(html)?.[1] ?? ''
+      return { classes: (attr(svg, 'class') ?? '').split(' '), path: /<path d="([^"]*)"/.exec(svg)?.[1] }
+    }
+    const open = chevrons(render({}))
+    const shut = chevrons(render({ collapsed: true }))
+    // two chevrons, the same drawing in both states, only turned
+    expect(open.path).toBe('m5.5 6 6 6-6 6M12.5 6l6 6-6 6')
+    expect(shut.path).toBe(open.path)
+    expect(open.classes).toContain('rotate-180')
+    expect(shut.classes).not.toContain('rotate-180')
+    // the turn is animated, except when the reader asks for less motion
+    for (const { classes } of [open, shut]) expect(classes).toEqual(expect.arrayContaining(['transition-transform', 'motion-reduce:transition-none']))
   })
 
   it('has no View site on a host that is not the site', () => {
@@ -357,6 +381,9 @@ describe('the header', () => {
     const bell = tag(render({ attention: 2 }), /<a [^>]*href="#\/jobs"[^>]*>/)
     expect(attr(bell, 'aria-label')).toBe('2 jobs need attention')
     expect(attr(tag(render({ attention: 1 }), /<a [^>]*href="#\/jobs"[^>]*>/), 'aria-label')).toBe('1 job needs attention')
+    // the count on the bell: a white pill, as the redesign draws its pills
+    const pill = (/<span aria-hidden="true" class="([^"]*)">2<\/span>/.exec(render({ attention: 2 }))?.[1] ?? '').split(' ')
+    expect(pill).toEqual(expect.arrayContaining(['rounded-full', 'bg-brand-600', 'text-on-brand']))
   })
 
   it('switches the theme and opens the account menu', () => {

@@ -10,7 +10,7 @@ import { buttonClasses, SMALL_TARGET, type ButtonSize, type ButtonVariant } from
 import selectMenuSrc from './SelectMenu.tsx?raw'
 
 const classesOf = (s: string) => s.split(/\s+/).filter(Boolean)
-const VARIANTS: ButtonVariant[] = ['primary', 'secondary', 'ghost', 'danger', 'danger-outline', 'accent']
+const VARIANTS: ButtonVariant[] = ['primary', 'secondary', 'ghost', 'danger', 'danger-outline']
 const SMALL: ButtonSize[] = ['sm', 'icon-sm']
 
 describe('the small kit buttons', () => {

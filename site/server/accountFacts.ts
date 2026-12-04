@@ -18,6 +18,12 @@
  * FACTS_MAX_LESSONS, FACTS_MAX_SKILLS, FACTS_MAX_UNITS, FACTS_MAX_COURSES and FACTS_MAX_MISTAKES of
  * each kind per account, so an account saving made-up ids keeps its facts small. It imports nothing
  * from src/ but the stats contract.
+ *
+ * The days with activity come from the times in the state: answers, sets and tests, skills, each
+ * video's last update and every day it was played on (VideoProgress.days, from Dec 2026), so a day
+ * spent only watching still counts after the video plays again later. A state saved before then has
+ * no played days and counts as before. At most FACTS_VIDEO_DAYS_READ played days are read per video
+ * and FACTS_VIDEO_DAYS_TOTAL per account.
  */
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite'
 import { ID_RE, MAX_KEY_LENGTH, scoreBand, torontoDay } from '../src/lib/stats/contract.ts'
@@ -51,12 +57,21 @@ export const FACTS_MAX_SKILLS = 600
 export const FACTS_MAX_UNITS = 60
 /** Courses (exams). */
 export const FACTS_MAX_COURSES = 10
+/**
+ * Played days read per video at most, the last ones in the record. The app keeps as many
+ * (src/lib/progress/videoDays.ts MAX_VIDEO_DAYS) and saves them oldest first, so these are the newest.
+ */
+export const FACTS_VIDEO_DAYS_READ = 1_000
+/** Played days read per account at most, over all its videos: years of watching every lesson. */
+export const FACTS_VIDEO_DAYS_TOTAL = 20_000
 /** Throttle marks kept in memory before old ones are dropped. */
 const THROTTLE_KEEP = 10_000
 /** Times before this are not real activity (Tangent started in 2026). */
 const EARLIEST_MS = Date.UTC(2024, 0, 1)
 const DAY_MS = 86_400_000
 const HOUR_MS = 3_600_000
+/** A day key, 'YYYY-MM-DD' (stored facts days, and the days a video was played on). */
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
 
 /** Level ranks: 0 not started, 1 attempted, 2 familiar, 3 proficient, 4 mastered. */
 export type LevelRank = 0 | 1 | 2 | 3 | 4
@@ -204,6 +219,20 @@ function build(state: unknown, now: number): AccountFacts | NoFacts {
     }
     days.add(day)
   }
+  // The days a video was played on: a day key with the last time played that day and the seconds
+  // played (videoDays.ts coerceVideoDays keeps the same). Its Eastern day comes from the time, like
+  // every other day here; the key is the day on the device that played it.
+  let videoDaysLeft = FACTS_VIDEO_DAYS_TOTAL
+  const noteVideoDays = (v: unknown) => {
+    if (!isObj(v) || videoDaysLeft <= 0) return
+    const keys = Object.keys(v)
+    const from = Math.max(0, keys.length - Math.min(FACTS_VIDEO_DAYS_READ, videoDaysLeft))
+    videoDaysLeft -= keys.length - from
+    for (let i = from; i < keys.length; i++) {
+      const d = v[keys[i]]
+      if (DAY_RE.test(keys[i]) && isObj(d) && (finite(d.sec) ?? 0) > 0) noteDay(d.at)
+    }
+  }
 
   // Answers: their days, and which ones were left blank (for the answered share of a timed test)
   const blank = new Set<string>()
@@ -216,6 +245,7 @@ function build(state: unknown, now: number): AccountFacts | NoFacts {
   for (const [lessonId, raw] of Object.entries(videos)) {
     if (!isObj(raw) || !okKey(ID_RE.lesson, lessonId)) continue
     noteDay(raw.updatedAt)
+    noteVideoDays(raw.days)
     const max = Math.max(0, finite(raw.maxWatchedSec) ?? 0)
     const watched = Math.max(0, finite(raw.watchedSec) ?? 0)
     const completed = raw.completed === true
@@ -332,8 +362,6 @@ function build(state: unknown, now: number): AccountFacts | NoFacts {
 // ---------------------------------------------------------------------------
 // Reading stored facts back (adminAnalytics.ts)
 // ---------------------------------------------------------------------------
-
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
 
 function numbers(v: unknown, len: number): number[] | null {
   if (!Array.isArray(v) || v.length !== len) return null

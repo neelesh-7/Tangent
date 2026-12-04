@@ -20,6 +20,7 @@ import {
   type BestResult,
 } from '../course/assessmentInfo'
 import { paths, unitLabel } from '../course/courseHelpers'
+import { unitTestLockReason } from '../lesson/unitTest'
 
 export interface TestRow {
   key: string
@@ -51,7 +52,18 @@ function bestLine(best: BestResult | null): string | null {
   return `Best: ${levelLabel(best)} · ${shortDate(best.at)}${best.attempts > 1 ? ` · ${best.attempts} attempts` : ''}`
 }
 
-const LOCKED_TEST = 'Unlocks when lessons are recorded.'
+/**
+ * Why the course exam has no questions yet, in the words of its locked page (ExamLocked in
+ * assessment/LockedScreens.tsx), for its row here and its card (course/AssessmentCards.tsx). Its
+ * questions come from the practice of recorded lessons, and a lesson published from the admin
+ * dashboard has a video and no practice: then it opens once a lesson has practice questions. Before
+ * anything is recorded, the words a unit test with nothing recorded uses (unitTestLockReason).
+ */
+export function examLockReason(course: Course): string {
+  return course.units.some((u) => u.lessons.some((l) => l.status === 'ready'))
+    ? `The exam opens once a lesson in ${course.title} has practice questions.`
+    : 'Unlocks when lessons are recorded.'
+}
 
 export function testRows(course: Course, progress: ProgressState, now: number = Date.now()): TestRow[] {
   const rows: TestRow[] = []
@@ -60,7 +72,8 @@ export function testRows(course: Course, progress: ProgressState, now: number = 
     const info = unitTestInfo(unit)
     const title = `${unitLabel(unit)} test`
     if (info.questions === 0) {
-      rows.push({ key: unit.id, label: '', title, facts: [unit.title], status: LOCKED_TEST, href: null })
+      // a unit whose recorded lessons have no practice yet says so, not that nothing is recorded
+      rows.push({ key: unit.id, label: '', title, facts: [unit.title], status: unitTestLockReason(unit), href: null })
       continue
     }
     const running = runningAssessment(assessmentKeys.unitTest(unit.id), progress, now)
@@ -76,7 +89,7 @@ export function testRows(course: Course, progress: ProgressState, now: number = 
 
   const exam = examInfo(course)
   if (exam.questions === 0) {
-    rows.push({ key: 'exam', label: '', title: CALCULUS_EXAM_TITLE, facts: [], status: LOCKED_TEST, href: null })
+    rows.push({ key: 'exam', label: '', title: CALCULUS_EXAM_TITLE, facts: [], status: examLockReason(course), href: null })
   } else {
     const running = runningAssessment(assessmentKeys.exam(course.id), progress, now)
     const covers = exam.lessons.length === 1 ? 'Covers the 1 recorded lesson' : `Covers the ${exam.lessons.length} recorded lessons`

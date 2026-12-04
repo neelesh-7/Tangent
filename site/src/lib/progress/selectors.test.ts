@@ -297,6 +297,22 @@ describe('activity helpers', () => {
     expect(firstActivityAt({ ...s, baseline: { at: 5_000, skills: {}, ups: [] } })).toBe(5_000)
   })
 
+  it('a video counts on every day it was played, not only its latest (a day spent only watching stays active)', () => {
+    const apr1 = new Date(2026, 3, 1, 16).getTime()
+    const apr4 = new Date(2026, 3, 4, 9).getTime()
+    const s = makeState({
+      attempts: [makeAttempt({ ts: apr4 })],
+      videos: {
+        L1: makeVideo({ lessonId: 'L1', watchedSec: 150, updatedAt: apr4, days: { '2026-04-01': { at: apr1, sec: 120 }, '2026-04-04': { at: apr4, sec: 30 } } }),
+        L2: makeVideo({ lessonId: 'L2', watchedSec: 40, updatedAt: apr4, days: { '2026-04-04': { at: apr4, sec: 40 } } }),
+      },
+    })
+    const days = dailyActivity(s)
+    expect(days.get('2026-04-01')).toEqual({ questions: 0, blank: 0, videos: 1 })
+    expect(days.get('2026-04-04')).toEqual({ questions: 1, blank: 0, videos: 2 })
+    expect(firstActivityAt(s)).toBe(apr1)
+  })
+
   it('courseStarted works with ids shaped like the real course', () => {
     const lesson = makeLesson('mcv4u.u2.power-rule', ['mcv4u.power-rule.basic'])
     const course = makeCourse([makeUnit('U2', [lesson])])
@@ -313,6 +329,7 @@ describe('activity helpers', () => {
     const s = stateFrom([h])
     expect(hasActivity(s)).toBe(true)
     expect(openMisconceptionCount(s)).toBe(1)
+    expect(openMisconceptionCount(s, () => false)).toBe(0) // e.g. a held-back skill review no longer asks
     expect(courseStarted(s, course)).toBe(true)
   })
 })

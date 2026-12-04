@@ -1,8 +1,11 @@
 /**
  * Checks shared by the three related-rates lessons (balloon, two cars, conical tank):
  *  - the exact-value helpers (20π, 1/π, −1/√21) give the right numbers and LaTeX;
- *  - each lesson lists its own skills, its practice is about 20 minutes, uses every skill and
- *    reaches difficulty 3, every skill has a fixed category and marks, there is no lesson quiz;
+ *  - each lesson lists its own skills and holds back only the ones its video doesn't teach
+ *    (owner rule: practice only covers what the video teaches); its practice is about 20
+ *    minutes, uses every skill it teaches and reaches difficulty 3, every skill has a fixed
+ *    category and marks, there is no lesson quiz;
+ *  - the unit test and the practice exam never draw a held-back skill;
  *  - chapters and callouts are ordered, short and inside the video; every rewatch link is too;
  *  - the written notes follow the house rules (one section per chapter, examples ending on ∴,
  *    1–2 checks per section, 2–6 blanks, 300–1200 words, Canadian spelling, no emojis);
@@ -10,11 +13,14 @@
  */
 import katex from 'katex'
 import { describe, expect, it } from 'vitest'
+import { buildExam, buildUnitTest } from '../../../engine/assessments'
 import { specToLatex } from '../../../engine/check'
 import { generateWith } from '../../../engine/generate'
+import { createRng } from '../../../engine/rng'
 import { parseNumber } from '../../../engine/parse'
 import type { Difficulty, Problem, Skill } from '../../../engine/types'
 import type { Lesson, NotesBlock } from '../../types'
+import { mcv4u } from '../course'
 import { relatedRatesCartesian } from '../lessons/related-rates-cartesian'
 import { relatedRatesSpheres } from '../lessons/related-rates-circles-spheres-squares'
 import { relatedRatesCones } from '../lessons/related-rates-similar-triangles'
@@ -55,6 +61,19 @@ const LESSONS: [Lesson, Skill[], number][] = [
   [relatedRatesCartesian, relatedRatesCartesianSkills, 1],
   [relatedRatesCones, relatedRatesConesSkills, 2],
 ]
+
+/**
+ * Owner rule: practice only covers what the video teaches. These generators exist but the
+ * lesson's video doesn't teach them, so they are held back (never shown, practiced or tested):
+ *  - the balloon video does one sphere's surface area, so circles, squares, spheres' and cubes'
+ *    volume (and finding dr/dt from a given dQ/dt) wait for a video that teaches them;
+ *  - the two-cars video has no ladder (a constant length and a negative rate).
+ */
+const HELD_BACK: Record<string, string[]> = {
+  [relatedRatesSpheres.id]: ['mcv4u.related-rates.circle-square-area', 'mcv4u.related-rates.sphere-cube-volume'],
+  [relatedRatesCartesian.id]: ['mcv4u.related-rates.ladder'],
+  [relatedRatesCones.id]: [],
+}
 
 const est = (skillId: string, d: Difficulty): number => {
   // the session builder averages; use a few seeds (some skills vary their case within a difficulty)
@@ -109,22 +128,27 @@ describe.each(LESSONS.map(([l, s, n]) => [l.title, l, s, n] as const))('%s', (_t
   const v = lesson.video
   const duration = v?.durationSec ?? 0
 
-  it('is ready, marked as an extension, and lists exactly its own skills (none held back)', () => {
+  it('is ready, marked as an extension, and lists its own skills; only what the video does not teach is held back', () => {
     expect(lesson.status).toBe('ready')
     expect(lesson.extension).toBe(true)
-    expect(new Set(lesson.skills)).toEqual(skillIds)
-    expect(lesson.heldBackSkills ?? []).toEqual([])
+    const held = lesson.heldBackSkills ?? []
+    expect(held).toEqual(HELD_BACK[lesson.id])
+    expect(new Set([...lesson.skills, ...held])).toEqual(skillIds)
+    for (const id of held) expect(lesson.skills, `${id} is held back`).not.toContain(id)
     for (const s of skills) expect(s.lessonId).toBe(lesson.id)
-    for (const it of lesson.practice?.items ?? []) expect(skillIds.has(it.skillId), it.skillId).toBe(true)
+    for (const it of lesson.practice?.items ?? []) {
+      expect(lesson.skills, it.skillId).toContain(it.skillId)
+      expect(held, `practice never uses held-back ${it.skillId}`).not.toContain(it.skillId)
+    }
   })
 
-  it('practice is about 20 minutes, uses every skill and reaches difficulty 3', () => {
+  it('practice is about 20 minutes, uses every skill it teaches and reaches difficulty 3', () => {
     const items = lesson.practice?.items ?? []
     expect(lesson.practice?.targetMinutes).toBe(20)
     const minutes = items.reduce((s, it) => s + it.count * est(it.skillId, it.difficulty ?? 2), 0) / 60
     expect(minutes).toBeGreaterThanOrEqual(18)
     expect(minutes).toBeLessThanOrEqual(22)
-    expect(new Set(items.map((i) => i.skillId))).toEqual(skillIds)
+    expect(new Set(items.map((i) => i.skillId))).toEqual(new Set(lesson.skills))
     expect(items.some((i) => i.difficulty === 3)).toBe(true)
   })
 
@@ -273,5 +297,21 @@ describe.each(LESSONS.map(([l, s, n]) => [l.title, l, s, n] as const))('%s', (_t
       expect(all).not.toMatch(/\p{Extended_Pictographic}/u)
       expect(all).not.toMatch(/\b(color|center|meter|meters|centimeter|centimeters|kilometer|kilometers)\b/i)
     })
+  })
+})
+
+describe('owner rule: the timed tests ask only what the videos teach', () => {
+  it('the unit test and the practice exam never draw a held-back related-rates skill', () => {
+    const held = new Set(Object.values(HELD_BACK).flat())
+    expect(held.size).toBeGreaterThan(0)
+    const unit = mcv4u.units.find((u) => u.lessons.some((l) => l.id === relatedRatesCartesian.id))
+    if (!unit) throw new Error('no unit holds the related-rates lessons')
+    for (let seed = 1; seed <= 5; seed++) {
+      const test = buildUnitTest(unit, { rng: createRng(seed) })
+      const exam = buildExam(mcv4u, { rng: createRng(seed) })
+      // each lesson's taught skills are still covered
+      for (const [lesson] of LESSONS) for (const id of lesson.skills) expect(test.map((r) => r.skillId), `${id} in the unit test`).toContain(id)
+      for (const r of [...test, ...exam]) expect(held.has(r.skillId), `seed=${seed}: ${r.skillId} is held back`).toBe(false)
+    }
   })
 })

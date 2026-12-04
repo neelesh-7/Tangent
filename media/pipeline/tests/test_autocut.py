@@ -59,6 +59,17 @@ def assert_every_second_accounted(tc: unittest.TestCase, edl: dict, report: dict
             tc.assertAlmostEqual(d['seconds'], d['to'] - d['from'], places=1)
 
 
+def assert_no_long_silence_dropped(tc: unittest.TestCase, edl: dict, silences: list[dict], first: float, last: float) -> None:
+    """Silent board writing is never dropped: every silence of FAST_MIN_SILENCE s or more between the first
+    word (at `first`) and the last (ending at `last`) is kept, as recorded or sped up, all but the pads."""
+    for s in silences:
+        if s['end'] - s['start'] < autocut.FAST_MIN_SILENCE or s['start'] < first or s['end'] > last:
+            continue
+        kept = sum(max(0.0, min(s['end'], g['out']) - max(s['start'], g['in'])) for g in edl['segments'])
+        tc.assertLessEqual(s['end'] - s['start'] - kept, verify_cuts.PAD_IN + verify_cuts.PAD_OUT,
+                           f"silence {s['start']:.2f}-{s['end']:.2f} s: only {kept:.2f} s of it is kept")
+
+
 R = 'today we will be taking derivatives using the power rule on every single term'  # 14 words
 TAKE_1 = R + ' oops sorry'
 NEXT = 'and here is the first example on the board'
@@ -72,9 +83,9 @@ class Synthetic(unittest.TestCase):
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
-    def cut(self, words: list[dict], duration: float, silences: list[dict] | None = None) -> tuple[dict, dict]:
-        make_clip(self.work, 'clip', words, duration, silences)
-        return autocut.autocut('clip', 'test-lesson', 'Test lesson', self.work)
+    def cut(self, words: list[dict], duration: float, silences: list[dict] | None = None, clip: str = 'clip') -> tuple[dict, dict]:
+        make_clip(self.work, clip, words, duration, silences)
+        return autocut.autocut(clip, 'test-lesson', 'Test lesson', self.work)
 
     def assert_no_word_clipped(self, edl: dict, words: list[dict]) -> None:
         for seg in edl['segments']:
@@ -161,6 +172,52 @@ class Synthetic(unittest.TestCase):
                 self.assertFalse(s['in'] < w['end'] and w['start'] < s['out'], (w, s))
         self.assert_no_word_clipped(edl, words)
         self.assert_accounted(edl, report, duration)
+        assert_no_long_silence_dropped(self, edl, silences, words[0]['start'], end_of(words))
+
+    def test_a_long_silence_between_two_takes_keeps_both_for_review(self) -> None:
+        # he says the intro, writes on the board in silence, then says it again: the drop would cut the
+        # writing out whole, so nothing is dropped, the silence plays at 2x and the pair is listed for review.
+        # lag: when the later take's first word starts after the silence ends. Whisper often puts it early,
+        # inside the silence (0.2 to 1 s on the owner's footage): the silence still counts at its full length.
+        for length, lag in ((9.6, 0.2), (3.1, 0.2), (3.4, -0.5)):
+            with self.subTest(silence=length, lag=lag):
+                intro = say('welcome back everyone this is the second lesson', 1.0)
+                take1 = say(TAKE_1, end_of(intro) + 1.0)
+                silence = {'start': round(end_of(take1) + 0.2, 2), 'end': round(end_of(take1) + 0.2 + length, 2)}
+                take2 = say(R + ' ' + NEXT, round(silence['end'] + lag, 2))
+                words = intro + take1 + take2
+                duration = end_of(take2) + 0.5
+                edl, report = self.cut(words, duration, [silence], clip=f'clip-{length}')
+                self.assertNotIn('drop-retake', self.kinds(report))
+                keep = next(d for d in report['decisions'] if d['kind'] == 'keep-retake')
+                self.assertIn(f'there is a {length:.1f} s silent stretch before the later take (maybe board writing)', keep['reason'])
+                self.assertIn('both takes are kept', keep['reason'])
+                self.assertTrue(keep['review'])
+                for w in words:  # every word of both takes is kept
+                    self.assertTrue(any(s['in'] <= w['start'] and w['end'] <= s['out'] for s in edl['segments']), w)
+                [fast] = [s for s in edl['segments'] if s.get('speed')]
+                self.assertEqual(fast['speed'], autocut.FAST_SPEED)
+                self.assertAlmostEqual(fast['in'], max(silence['start'], end_of(take1) + verify_cuts.PAD_OUT), places=2)
+                self.assertAlmostEqual(fast['out'], min(silence['end'], take2[0]['start'] - verify_cuts.PAD_IN), places=2)
+                segs = edl['segments']
+                for x, y in zip(segs, segs[1:]):
+                    self.assertEqual(x['out'], y['in'])  # nothing between the takes is dropped
+                assert_no_long_silence_dropped(self, edl, [silence], words[0]['start'], end_of(words))
+                self.assert_no_word_clipped(edl, words)
+                self.assert_accounted(edl, report, duration)
+
+    def test_a_short_silence_between_two_takes_is_cut_with_the_earlier_take(self) -> None:
+        # under FAST_MIN_SILENCE it is a pause, not board writing: the earlier take is still dropped
+        take1 = say(TAKE_1, 2.0)
+        take2 = say(R + ' ' + NEXT, end_of(take1) + 3.0)
+        silence = {'start': round(end_of(take1) + 0.2, 2), 'end': round(end_of(take1) + 2.8, 2)}  # 2.6 s
+        words = take1 + take2
+        edl, report = self.cut(words, end_of(take2) + 0.5, [silence])
+        drop = next(d for d in report['decisions'] if d['kind'] == 'drop-retake')
+        self.assertEqual((drop['from'], drop['to']), (take1[0]['start'], take2[0]['start']))
+        self.assertNotIn('keep-retake', self.kinds(report))
+        self.assertFalse(any(s.get('speed') for s in edl['segments']))
+        self.assert_accounted(edl, report, end_of(take2) + 0.5)
 
     def test_the_pause_before_a_dropped_take_is_in_its_reason(self) -> None:
         # 3 s with no words but no long silence either (he moves, erases): cut with the take, and said so
@@ -200,8 +257,10 @@ class Synthetic(unittest.TestCase):
         edl, report = self.cut(part1 + part2 + take2, end_of(take2) + 0.5, silences)
         self.assertNotIn('drop-retake', self.kinds(report))
         keep = next(d for d in report['decisions'] if d['kind'] == 'keep-retake')
+        self.assertIn('the earlier take has a', keep['reason'])
         self.assertIn('board writing', keep['reason'])
         self.assertEqual(edl['segments'][0]['in'], round(1.0 - verify_cuts.PAD_IN, 2))
+        assert_no_long_silence_dropped(self, edl, silences, part1[0]['start'], end_of(take2))
 
     def test_a_repeat_more_than_90_seconds_later_is_not_a_retake(self) -> None:
         take1 = say(TAKE_1, 1.0)
@@ -233,6 +292,7 @@ class Synthetic(unittest.TestCase):
         self.assertAlmostEqual(edl['est_duration'], round(final, 1))
         self.assert_no_word_clipped(edl, words)
         self.assert_accounted(edl, report, end_of(c) + 0.5)
+        assert_no_long_silence_dropped(self, edl, silences, words[0]['start'], end_of(words))
 
     def test_no_speech_keeps_everything(self) -> None:
         edl, report = self.cut([], 12.5)
@@ -282,11 +342,16 @@ class RealClip(unittest.TestCase):
 
     def test_keeps_only_the_last_take_of_the_power_rule_intro(self) -> None:
         edl, report = autocut.autocut(REAL_CLIP, 'power-intro', 'Power rule intro')
-        words, _, _ = autocut.load_clip(autocut.WORK, REAL_CLIP)
+        words, silences, _ = autocut.load_clip(autocut.WORK, REAL_CLIP)
         last = edl['segments'][-1]
         # the hand edit used take 12 from 118.85 s (its first word is at 119.29 s)
         self.assertTrue(118.8 <= last['in'] <= 119.29, last)
         self.assertGreaterEqual([d['kind'] for d in report['decisions']].count('drop-retake'), 6)
+        # the 3.9 s silence after take 1 (20.38-24.27 s) may be board writing: take 1 stays for review and
+        # the silence plays at 2x, where dropping take 1 would have cut it out whole
+        self.assertTrue(any(d['kind'] == 'keep-retake' and 'before the later take' in d['reason'] for d in report['decisions']))
+        self.assertTrue(any(s.get('speed') == autocut.FAST_SPEED and s['in'] <= 20.5 and s['out'] >= 23.9 for s in edl['segments']))
+        assert_no_long_silence_dropped(self, edl, silences, words[0].start, words[-1].end)
         raw = [{'start': w.start, 'end': w.end, 'word': w.tok} for w in words]
         for seg in edl['segments']:
             self.assertEqual(verify_cuts.snap_in(seg['in'], raw)[1], '')

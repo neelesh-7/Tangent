@@ -53,9 +53,10 @@ publishing (WORKER_PUBLISH=dry-run, the default):
 publishing (WORKER_PUBLISH=live; the main tree must be on master, and master the same commit as GitHub
 main after a `git fetch`, so nothing else goes live with the lesson):
   the same checks -> master must still be checked out at the same commit -> POST publish-video (the
-  server copies the 720p preview to the media host) and check the media URL serves it -> the commit:
-  built from exactly the files make_lesson wrote (unchanged since) on top of that master commit, in a
-  temporary index, and master moved to it only if it has not moved (`git update-ref` compare-and-swap);
+  server copies the 720p preview to the media host) and check the media URL serves it -> the commit
+  "Publish lesson: <title> (admin job <id>)": built from exactly the files make_lesson wrote
+  (unchanged since) on top of that master commit, in a temporary index, and master moved to it only if
+  it has not moved (`git update-ref` compare-and-swap);
   the main tree's index then catches up for the job's paths -> push that commit (its sha, never a
   branch name) to GitHub main (gh as the credential helper) -> bash site/scripts/publish-committed.sh
   <sha> -> status published with the lesson's URL.
@@ -413,7 +414,7 @@ def check_job(job: Any, need_upload: bool) -> dict[str, Any]:
         raise WorkerError('the job unit is not valid')
     if not isinstance(title, str) or not title.strip():
         raise WorkerError('the job has no title')
-    out = {'id': job_id, 'slug': slug, 'unitId': unit_id, 'title': ' '.join(title.split())[:200]}
+    out = {'id': job_id, 'slug': slug, 'unitId': unit_id, 'title': ' '.join(title.split())[:200].rstrip()}
     replaces = job.get('replaces')
     out['replaces'] = None if replaces is None else check_replaces(replaces, job_id, slug)
     # what the job's files are named by: the slug, or a replacement's media id
@@ -1336,8 +1337,9 @@ class Worker:
                 if changed:
                     raise WorkerError(f'{", ".join(changed)} changed while the checks ran: nothing was committed or published')
                 self.still_on(base)
+                # j['title'] is check_job's: one line, at most 200 characters
                 message = (f"Replace the video of {summary['lessonId']} (admin job {j['id']})" if replace
-                           else f"Publish lesson {summary['lessonId']} (admin job {j['id']})")
+                           else f"Publish lesson: {j['title']} (admin job {j['id']})")
                 new = self.commit_tree(base, paths, message)
                 info = {'base': base, 'new': new, 'paths': paths, 'lessonId': summary['lessonId'], 'url': summary['url'],
                         'mediaUrl': summary['mediaUrl'], 'checks': checks_brief}

@@ -128,7 +128,7 @@ export function JobDetail({ id, onAuthLost, onChanged }: { id: string; onAuthLos
             {job.title || job.slug || 'Untitled'}
           </h2>
           <StatusBadge status={job.status} />
-          {replaces ? <Badge tone="accent">Replacement</Badge> : null}
+          {replaces ? <Badge tone="outline">Replacement</Badge> : null}
         </div>
         <p className="mt-3 font-mono text-xs text-muted [overflow-wrap:anywhere]">
           {job.lessonId ?? `${job.unitId}.${job.slug}`} · job {job.id}

@@ -114,9 +114,26 @@ export function ErrorList({ errors }: { errors: readonly string[] }) {
   )
 }
 
+/** A job's status as a tinted pill: the tone carries the status (right, wrong, waiting on you). */
 export function StatusBadge({ status }: { status: string }) {
   const { label, tone } = statusInfo(status)
   return <Badge tone={tone}>{label}</Badge>
+}
+
+/**
+ * The white pill a count sits in (on Jobs in the open sidebar, on the header's bell): the
+ * redesign's pill, white with the page colour on it (5:1 or more in both themes, contrast.test.ts).
+ * Hidden from screen readers: the link it sits in names the count in words.
+ */
+export const countPillClass =
+  'inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-brand-600 px-1.5 text-[0.72rem] leading-none font-medium whitespace-nowrap text-on-brand tabular-nums'
+
+export function CountPill({ children, className }: { children: string; className?: string }) {
+  return (
+    <span aria-hidden="true" className={cx(countPillClass, className)}>
+      {children}
+    </span>
+  )
 }
 
 export function ProgressBar({ value, label, thin = false }: { value: number; label: string; thin?: boolean }) {

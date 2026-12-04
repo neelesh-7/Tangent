@@ -5,6 +5,8 @@
  *  - the checker accepts the exact answer and the two-decimal rounding, with units shown;
  *  - when the area or volume is given, part (a) is the radius (or side) and part (b) uses it;
  *  - his order: the differentiated equation (2) comes before anything is plugged in;
+ *  - owner rule: the lesson practices only his example's kind (circles, squares, volumes and the
+ *    other direction are held back, though their generators are still checked here);
  *  - his example and the handouts' own numbers are never asked;
  *  - "find the mistake" shows genuinely wrong work, recognised in part (b).
  */
@@ -12,6 +14,7 @@ import { describe, expect, it } from 'vitest'
 import { checkPart } from '../../../engine/api'
 import { generateWith } from '../../../engine/generate'
 import type { Difficulty, Problem, ProblemPart } from '../../../engine/types'
+import { relatedRatesSpheres } from '../lessons/related-rates-circles-spheres-squares'
 import { relatedRatesSpheresSkills } from './related-rates-circles-spheres-squares'
 
 const SEEDS = 150
@@ -109,6 +112,34 @@ describe('balloon-lesson skills: answers', () => {
         expect(is('square-a', 10, 16), `${where}: the square`).toBe(false)
       })
     }
+  }, 120_000)
+})
+
+describe('balloon-lesson skills: only what the video teaches', () => {
+  it("owner rule: every practiced question is his example's kind, a sphere's surface area finding d(SA)/dt", () => {
+    // The video does one example: dr/dt and SA given, so r comes first, then d(SA)/dt. Other
+    // shapes, volumes and the other direction (find dr/dt) are held back.
+    expect(new Set(relatedRatesSpheres.heldBackSkills)).toEqual(new Set(['mcv4u.related-rates.circle-square-area', 'mcv4u.related-rates.sphere-cube-volume']))
+    for (const id of relatedRatesSpheres.skills) {
+      const skill = relatedRatesSpheresSkills.find((s) => s.id === id)
+      if (!skill) throw new Error(`missing skill ${id}`)
+      for (const target of [undefined, ...skill.misconceptionIds]) {
+        for (const d of DIFFICULTIES) {
+          for (let seed = 1; seed <= 25; seed++) {
+            const p = generateWith(id, seed, target ? { difficulty: d, targetMisconception: target } : { difficulty: d })
+            const where = `${id} seed=${seed} d=${d} target=${target ?? '-'}`
+            expect(p.meta?.shape, where).toBe('sphere-sa')
+            expect(['Q-at-x', 'Q-at-Q'], `${where}: finds d(SA)/dt`).toContain(String(p.meta?.kind))
+          }
+        }
+      }
+    }
+  }, 120_000)
+
+  it('sphere-surface-area: the radius is given at difficulty 1; the surface area (his example) at 2 and 3', () => {
+    forEachProblem('sphere-surface-area', (p, where) => {
+      expect(p.meta?.kind, where).toBe(p.difficulty === 1 ? 'Q-at-x' : 'Q-at-Q')
+    })
   }, 120_000)
 })
 

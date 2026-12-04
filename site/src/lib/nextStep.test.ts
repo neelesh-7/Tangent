@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { clearAssessmentCache } from '../components/course/assessmentInfo'
+import { clearAssessmentCache, examInfo, unitTestInfo } from '../components/course/assessmentInfo'
+import { paths } from '../components/course/courseHelpers'
+import { publishedCourse } from '../content'
 import { mcv4u } from '../content/mcv4u/course'
+import { applyGenerated } from '../content/mcv4u/generated'
+import { generatedLessons } from '../content/mcv4u/lessons/generated'
+import { mcv4uSkills } from '../content/mcv4u/skills'
 import type { Course, Lesson, Unit } from '../content/types'
 import { hasCourseActivity, isLessonDone, nextStep, practiceStepFor } from './nextStep'
 import type { MasteryLevel, ProgressState, SessionRecord, SkillProgress, VideoProgress } from './progress/types'
@@ -56,15 +61,39 @@ function skill(skillId: string, level: MasteryLevel, over: Partial<SkillProgress
   return { skillId, level, correct: 1, total: 1, streak: 1, lastSeen: 1_000, misconceptions: {}, openMisconceptions: [], ...over }
 }
 
+// Real skills, so the unit tests and the exam have questions: a test with none is never offered.
+const [A, B, Cs, D, E] = mcv4uSkills.map((x) => x.id)
+
+/** Shaped like a lesson published from the admin dashboard (media/pipeline/make_lesson.py): a video, no skills, no practice. */
+const published = (lessonId: string): Lesson => lesson(lessonId, [], { practice: undefined })
+
 // L1, L2 in U1 (plus one coming-soon); L3 in U2; U3 has only coming-soon lessons; U4 has none.
-const L1 = lesson('L1', ['a', 'b'])
-const L2 = lesson('L2', ['c'])
-const L3 = lesson('L3', ['d', 'e'])
+const L1 = lesson('L1', [A, B])
+const L2 = lesson('L2', [Cs])
+const L3 = lesson('L3', [D, E])
 const U1 = unit('U1', 1, [L1, soon('S1'), L2])
 const U2 = unit('U2', 2, [L3])
 const U3 = unit('U3', 3, [soon('S2')])
 const U4 = unit('U4', 4, [])
 const C = course([U1, U2, U3, U4])
+
+/**
+ * The real course as it is built by hand: any lesson published from the admin dashboard goes back to
+ * its planned coming-soon slot, so these checks hold whatever has been published (a published lesson
+ * before The Product Rule would otherwise come next and renumber it).
+ */
+const generatedIds = new Set(generatedLessons.map((l) => l.id))
+const handBuilt: Course = {
+  ...mcv4u,
+  units: mcv4u.units.map((u) => ({
+    ...u,
+    lessons: u.lessons.map((l): Lesson =>
+      generatedIds.has(l.id)
+        ? { id: l.id, slug: l.slug, title: l.title, summary: l.summary, status: 'coming-soon', skills: [], ...(l.extension ? { extension: true } : {}) }
+        : l,
+    ),
+  })),
+}
 
 beforeEach(() => clearAssessmentCache())
 
@@ -127,7 +156,7 @@ describe('nextStep', () => {
     const s = state({ sessions: [practiced('L1'), practiced('L2', 10, 3_000)] })
     const step = nextStep(s, C)
     expect(step).toMatchObject({ kind: 'unit-test', unitId: 'U1', href: '/test/U1', label: 'Unit 1 test', action: 'Start' })
-    expect(step?.meta).toMatch(/questions/)
+    expect(step?.meta).toMatch(/^[1-9]\d* questions? · /)
   })
 
   it('does not count the untimed practice version of the unit test', () => {
@@ -170,7 +199,7 @@ describe('nextStep', () => {
       sessionId: t.id,
       mode: 'unit-test' as const,
       lessonId,
-      skillId: lessonId === 'L1' ? 'a' : 'c',
+      skillId: lessonId === 'L1' ? A : Cs,
       seed: 1,
       difficulty: 1 as const,
       correct: false,
@@ -211,7 +240,7 @@ describe('nextStep', () => {
   })
 
   it('returns null when everything is done, whatever the engine’s own records say', () => {
-    const skills = { a: skill('a', 'familiar'), b: skill('b', 'familiar'), c: skill('c', 'proficient') }
+    const skills = { [A]: skill(A, 'familiar'), [B]: skill(B, 'familiar'), [Cs]: skill(Cs, 'proficient') }
     const s = state({ skills, sessions: [practiced('L1'), practiced('L2'), practiced('L3'), unitTest('U1'), unitTest('U2'), session({ mode: 'exam', scope: { kind: 'course', id: 'C' } })] })
     expect(nextStep(s, C)).toBeNull()
   })
@@ -219,9 +248,9 @@ describe('nextStep', () => {
   it('never offers a challenge, even with questions due for review', () => {
     const now = 100 * 86_400_000
     const skills = {
-      a: skill('a', 'proficient', { reviewStage: 1, nextReviewAt: now - 1 }),
-      b: skill('b', 'familiar'),
-      c: skill('c', 'familiar'),
+      [A]: skill(A, 'proficient', { reviewStage: 1, nextReviewAt: now - 1 }),
+      [B]: skill(B, 'familiar'),
+      [Cs]: skill(Cs, 'familiar'),
     }
     const s = state({ skills, videos: video('L3', { maxWatchedSec: 60, updatedAt: now - 5 }) })
     expect(nextStep(s, C)?.kind).toBe('video')
@@ -266,18 +295,87 @@ describe('nextStep', () => {
   })
 
   it('counts a lesson as done when all its skills are Proficient or higher', () => {
-    const s = state({ videos: video('L2', { maxWatchedSec: 1 }), skills: { a: skill('a', 'proficient'), b: skill('b', 'mastered') } })
+    const s = state({ videos: video('L2', { maxWatchedSec: 1 }), skills: { [A]: skill(A, 'proficient'), [B]: skill(B, 'mastered') } })
     expect(isLessonDone(s, L1)).toBe(true)
     expect(nextStep(s, C, { unitId: 'U1' })?.lessonId).toBe('L2')
   })
 
-  it('works on the real MCV4U course', () => {
-    const power = mcv4u.units[0].lessons.find((l) => l.slug === 'power-rule')!
+  it('works on the real course', () => {
+    const power = handBuilt.units[0].lessons.find((l) => l.slug === 'power-rule')!
     const s = state({ videos: video(power.id, { maxWatchedSec: 30, durationSec: power.video!.durationSec }) })
-    const step = nextStep(s, mcv4u)
+    const step = nextStep(s, handBuilt)
     expect(step).toMatchObject({ kind: 'video', lessonId: power.id, unitId: 'mcv4u.u1', href: '/course/calculus-and-vectors/derivatives/power-rule' })
-    const after = nextStep(state({ sessions: [practiced(power.id)] }), mcv4u)
+    const after = nextStep(state({ sessions: [practiced(power.id)] }), handBuilt)
     // first principles (1.1) was skipped: the walk goes forward to the next recorded lesson first, then wraps back
     expect(after).toMatchObject({ kind: 'lesson', label: 'Lesson 1.6 · The Product Rule' })
+  })
+})
+
+describe('nextStep with a unit test or exam that has no questions yet', () => {
+  // a lesson published from the admin dashboard has a video and no practice, so its unit's test has no questions
+  const G = published('G')
+  const UG = unit('UG', 5, [G])
+  const watchedG = (at = 5_000) => video('G', { maxWatchedSec: 600, completed: true, updatedAt: at })
+
+  it('counts a lesson with no practice as done once its video is watched', () => {
+    expect(isLessonDone(state({ videos: video('G', { maxWatchedSec: 300 }) }), G)).toBe(false)
+    expect(isLessonDone(state({ videos: watchedG() }), G)).toBe(true)
+    expect(practiceStepFor(state(), UG, G)).toBeNull()
+  })
+
+  it('skips the unit test of a unit whose recorded lessons have no practice, and goes on to the next lesson', () => {
+    const CG = course([U1, U2, UG])
+    expect(unitTestInfo(UG).questions).toBe(0)
+    const s = state({ videos: watchedG() })
+    expect(nextStep(s, CG)).toMatchObject({ kind: 'lesson', lessonId: 'L1', unitId: 'U1' })
+    // from that unit's own page too
+    expect(nextStep(s, CG, { unitId: 'UG' })).toMatchObject({ kind: 'lesson', lessonId: 'L1' })
+    // a learner who practiced Lesson 1.1 first, then watched it: the unwatched lesson after 1.1, not the empty test
+    const after = state({ sessions: [practiced('L1')], videos: watchedG() })
+    expect(nextStep(after, CG)).toMatchObject({ kind: 'lesson', lessonId: 'L2' })
+    for (const x of [s, after]) for (const from of [undefined, { unitId: 'UG' }, { lessonId: 'G' }]) expect(nextStep(x, CG, from)?.href).not.toBe('/test/UG')
+  })
+
+  it('still reaches the exam: the unit with no test never blocks the course', () => {
+    const CG = course([U1, U2, UG])
+    const s = state({ videos: watchedG(), sessions: [practiced('L1'), practiced('L2'), practiced('L3'), unitTest('U1'), unitTest('U2')] })
+    expect(nextStep(s, CG)).toMatchObject({ kind: 'exam', href: '/exam/C' })
+    expect(nextStep({ ...s, sessions: [...s.sessions, session({ mode: 'exam', scope: { kind: 'course', id: 'C' } })] }, CG)).toBeNull()
+  })
+
+  it('skips the exam too when no recorded lesson in the course has practice', () => {
+    const only = course([UG])
+    expect(examInfo(only).questions).toBe(0)
+    expect(nextStep(state({ videos: watchedG() }), only)).toBeNull()
+    // the video comes first, as for any lesson
+    expect(nextStep(state({ videos: video('G', { maxWatchedSec: 120 }) }), only)).toMatchObject({ kind: 'video', lessonId: 'G' })
+  })
+
+  it('on the real course: a lesson published into a unit with nothing recorded yet never sends the learner to that unit’s test', () => {
+    // the dashboard's main use: the first recorded lesson of a unit that only has planned slots (Unit 4 today)
+    const target = handBuilt.units.find((u) => u.lessons.length > 0 && u.lessons.every((l) => l.status !== 'ready'))
+    expect(target, 'a unit with planned lessons only').toBeDefined()
+    const slot = target!.lessons[0]
+    const fresh: Lesson = { id: slot.id, slug: slot.slug, title: slot.title, summary: slot.summary, status: 'ready', skills: [], video: { src: '/v.mp4', durationSec: 600, chapters: [] } }
+    const site = publishedCourse({ ...handBuilt, units: applyGenerated(handBuilt.units, [fresh]) })
+    const unitOnSite = site.units.find((u) => u.id === target!.id)!
+    expect(unitOnSite.lessons.map((l) => l.id)).toEqual([fresh.id])
+    expect(unitTestInfo(unitOnSite).questions).toBe(0)
+
+    const testHref = paths.unitTest(target!.id)
+    const first = site.units[0].lessons[0]
+    const watched = state({ videos: video(fresh.id, { maxWatchedSec: 600, completed: true, updatedAt: 5_000 }) })
+    const practicedFirst = state({ sessions: [practiced(first.id)], videos: video(fresh.id, { maxWatchedSec: 600, completed: true, updatedAt: 5_000 }) })
+    for (const s of [watched, practicedFirst]) {
+      for (const from of [undefined, { unitId: target!.id }, { lessonId: fresh.id }]) {
+        const step = nextStep(s, site, from)
+        expect(step, JSON.stringify(from)).not.toBeNull()
+        expect(step?.href).not.toBe(testHref)
+        expect(step?.kind).not.toBe('unit-test')
+      }
+    }
+    // the walk goes on to the recorded lessons that still need work: Unit 1's first lesson, or the one after it once practiced
+    expect(nextStep(watched, site)).toMatchObject({ kind: 'lesson', lessonId: first.id })
+    expect(nextStep(practicedFirst, site)).toMatchObject({ kind: 'lesson', lessonId: site.units[0].lessons[1].id })
   })
 })

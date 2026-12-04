@@ -16,9 +16,10 @@
  * section), and on hover in the units array beside the text (a mouse, from 768 px), never where text
  * is on screen; and there only where the ring shows through the page:
  * not over text, links, controls or panels with a background. Add `data-stage-ignore` to an element
- * to keep the pointer from picking cards through it. The units array's open card carries a play
- * overlay on the card itself (cardOverlay.ts; a click on the card opens its lesson), the browse
- * section's a caption beside it.
+ * to keep the pointer from picking cards through it. An open card, in the units array and in the
+ * browse section, carries a play overlay on the card itself, the lesson's title on it
+ * (cardOverlay.ts; a click on the card opens its lesson); the browse section's caption beside it is
+ * the keyboard's link.
  */
 export { StageProvider } from './StageProvider'
 export { useFocusLesson, useOpenCardBox, usePointedLesson, useStagePage, useStageSection, useStageSectionHolds } from './hooks'

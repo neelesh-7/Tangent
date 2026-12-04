@@ -265,6 +265,22 @@ describe('rate limits', () => {
     expect(h.stats.ingest().sinceStart.limited).toBe(1)
   })
 
+  it('counts an IP’s batches from before 00:00 UTC, when its key changes, until their hour ends', async () => {
+    const h = await start({ perIpPerHour: 2 }, Date.parse('2026-11-17T23:30:00Z'))
+    const ip = { 'X-Forwarded-For': '203.0.113.9' }
+    expect((await post(h.base, [page()], { headers: ip })).status).toBe(204)
+    h.setNow(Date.parse('2026-11-18T00:10:00Z'))
+    expect((await post(h.base, [page()], { headers: ip })).status).toBe(204)
+    h.setNow(Date.parse('2026-11-18T00:20:00Z'))
+    const limited = await post(h.base, [page()], { headers: ip })
+    expect(limited.status).toBe(429)
+    // the batch from 23:30 counts until 00:30, and then the IP is under the limit again
+    expect(limited.headers.get('retry-after')).toBe('600')
+    h.setNow(Date.parse('2026-11-18T00:30:00Z'))
+    expect((await post(h.base, [page()], { headers: ip })).status).toBe(204)
+    expect(h.stats.ingest().sinceStart.limited).toBe(1)
+  })
+
   it('limits everyone together per hour', async () => {
     const h = await start({ globalPerHour: 3 })
     for (let i = 1; i <= 3; i++) expect((await post(h.base, [page()], { headers: { 'X-Forwarded-For': `198.51.100.${i}` } })).status).toBe(204)
@@ -497,6 +513,19 @@ describe('beats ("on the site now")', () => {
     h.stats.flush()
     expect(dailyRows(h.db).map(([, metric]) => metric)).toEqual(['page'])
     expect(h.store.totals().some(([metric]) => metric === 'beat')).toBe(false)
+  })
+
+  it('says when it started counting beats, on the same clock as `at`, and nothing else changes', async () => {
+    const t0 = Date.parse('2026-11-17T15:00:00Z')
+    const h = await start({}, t0)
+    expect(h.stats.live()).toMatchObject({ at: t0, startedAt: t0 })
+    h.setNow(t0 + 5 * 60_000)
+    await post(h.base, [['beat', 'lesson', 0]])
+    const live = h.stats.live()
+    expect(live).toMatchObject({ at: t0 + 5 * 60_000, startedAt: t0, onlineNow: 1 })
+    expect(Object.keys(live).sort()).toEqual(['at', 'byPage', 'onlineNow', 'perMinute', 'startedAt', 'windowSec'])
+    // the strip's first value (14 minutes ago, counting the 2 minutes before) is from before the start
+    expect(t0).toBeGreaterThan(live.at - 14 * 60_000 - live.windowSec * 1000)
   })
 
   it('keeps a tab beating every 120 s in the count between its beats, with no gap', async () => {

@@ -1,6 +1,7 @@
-import { useEffect } from 'react'
-import { Outlet, ScrollRestoration, useLocation } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Outlet, ScrollRestoration, useLocation, useNavigationType } from 'react-router-dom'
 import { FEATURES } from '../../config'
+import { routeFadePath, useFadeIn } from '../../lib/motion'
 import { StageProvider } from '../stage'
 import { MobileTabBar } from './MobileTabBar'
 import { RouteAnnouncer } from './RouteAnnouncer'
@@ -13,10 +14,22 @@ import './chrome.css'
  * sticky header, <main id="main">, footer and (on phones) a bottom tab bar.
  * The tab bar hides on focus-mode routes (practice, tests, exam); its height is
  * exposed as the CSS variable --app-tabbar-h for sticky bottom bars.
+ *
+ * Moving to another page fades the new page in over 0.4 s (useFadeIn on <main>, keyed on the
+ * path; docs/REDESIGN.md section 4), while the header, the footer and the ring behind stay. The
+ * page a visit lands on shows at once (useFadeIn skips it), a redirect (an old link replaced by
+ * its new address) does not fade again, and with motion reduced nothing fades.
  */
 export function AppLayout() {
   const { pathname } = useLocation()
+  const navigationType = useNavigationType()
   const focusMode = FEATURES.focusModeRoutes.some((prefix) => pathname.startsWith(prefix))
+  const mainRef = useRef<HTMLElement>(null)
+  // the path the fade follows: a link or the back button moves it, a redirect does not
+  const [fadePath, setFadePath] = useState(pathname)
+  const nextFadePath = routeFadePath(fadePath, pathname, navigationType)
+  if (nextFadePath !== fadePath) setFadePath(nextFadePath)
+  useFadeIn(mainRef, [fadePath])
 
   useEffect(() => {
     const root = document.documentElement
@@ -40,7 +53,7 @@ export function AppLayout() {
           Skip to content
         </a>
         <SiteHeader />
-        <main id="main" tabIndex={-1} className="flex-1 outline-none">
+        <main ref={mainRef} id="main" tabIndex={-1} className="flex-1 outline-none">
           <Outlet />
         </main>
         <SiteFooter />

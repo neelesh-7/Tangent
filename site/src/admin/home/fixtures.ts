@@ -55,9 +55,13 @@ export function makeReport(rows: StatRow[], patch: Partial<Pick<AnalyticsReport,
   }
 }
 
-/** The live report with `onlineNow` tabs open. */
-export function makeLive(onlineNow: number): LiveReport {
-  return { at: 0, windowSec: 120, onlineNow, byPage: {}, perMinute: [] }
+/**
+ * The live report, taken at 0, with `onlineNow` tabs open, the live strip (oldest first; none by
+ * default) and, when given, when the server began counting (`startedAt`, ms; left out by default, as
+ * an API older than that field sends it).
+ */
+export function makeLive(onlineNow: number, perMinute: number[] = [], startedAt?: number): LiveReport {
+  return { at: 0, windowSec: 120, onlineNow, byPage: {}, perMinute, ...(startedAt === undefined ? {} : { startedAt }) }
 }
 
 /** A queued job for a new lesson, changed by `patch`. */

@@ -14,6 +14,17 @@ import {
 } from './index'
 
 // Owner: no course codes anywhere, and the internal ids carry one ("mcv4u.…").
+
+/**
+ * The first course id of the registry found in an address, or null. A course's id is its course code,
+ * and every unit, lesson and skill id starts with it, so a link built from any internal id shows it.
+ * Checking every course in the registry (not one fixed code) covers a second course the day it is added.
+ */
+function courseIdIn(href: string): string | null {
+  const address = href.toLowerCase()
+  return courses.map((c) => c.id.toLowerCase()).find((id) => address.includes(id)) ?? null
+}
+
 describe('web addresses use slugs, never internal ids', () => {
   it('every published lesson, unit and course round-trips through its address key', () => {
     for (const { lesson, unit, course } of allLessons()) {
@@ -38,7 +49,8 @@ describe('web addresses use slugs, never internal ids', () => {
     }
   })
 
-  it('no link the site builds contains an internal id', () => {
+  it('no link the site builds contains the id of any course in the registry', () => {
+    expect(courses.length).toBeGreaterThan(0)
     for (const { lesson, unit, course } of allLessons()) {
       const hrefs = [
         paths.practice(lesson.id),
@@ -49,12 +61,24 @@ describe('web addresses use slugs, never internal ids', () => {
         paths.unitPrint(unit.id, 'workbook'),
         paths.exam(course.id),
       ]
-      for (const href of hrefs) expect(href.toLowerCase(), href).not.toMatch(/mcv4u/)
+      for (const href of hrefs) expect(courseIdIn(href), href).toBeNull()
     }
-    expect(courses.length).toBeGreaterThan(0)
   })
 
-  // The check above only covers `paths`. A link hand-built in a page (`/worksheet/${lesson.id}`) skips it and put
+  it('the course id check catches a link built from an internal id, for every course in the registry', () => {
+    for (const course of courses) {
+      const first = allLessons().find((l) => l.course.id === course.id)
+      expect(first, course.id).toBeDefined()
+      if (!first) continue
+      const code = course.id.toLowerCase()
+      expect(courseIdIn(`/practice/${first.lesson.id}`)).toBe(code)
+      expect(courseIdIn(`/test/${first.unit.id}`)).toBe(code)
+      expect(courseIdIn(`/exam/${course.id.toUpperCase()}`)).toBe(code)
+      expect(courseIdIn(paths.practice(first.lesson.id))).toBeNull()
+    }
+  })
+
+  // The checks above only cover `paths`. A link hand-built in a page (`/worksheet/${lesson.id}`) skips it and put
   // "mcv4u" in the address bar twice, so pages and components must build every route address through `paths`
   // (or the print helpers on top of it). Vite's ?raw glob keeps this free of node:fs.
   it('pages and components build route addresses only through paths', () => {

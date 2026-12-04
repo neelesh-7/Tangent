@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { dayKey } from '../../lib/progress/dates'
-import { calendarGrid, calendarYears, viewRange, type DayActivity } from './calendarGrid'
+import { calendarGrid, calendarYears, monthSpans, viewRange, type DayActivity } from './calendarGrid'
 
 const day = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).getTime()
 const midnight = (y: number, m: number, d: number) => new Date(y, m - 1, d).getTime()
@@ -90,6 +90,36 @@ describe('a calendar year', () => {
     expect(shown.at(-1)?.key).toBe('2026-11-28')
     expect(cells(g).find((c) => c.key === '2026-12-25')?.kind).toBe('hidden')
     expect(g.questions).toBe(5)
+  })
+})
+
+describe('the month row (each name over its own run of weeks)', () => {
+  it('fills the row exactly, every day of the year, in both views: no name can start or end past the last week', () => {
+    for (let d = new Date(2026, 0, 1); d.getFullYear() < 2029; d.setDate(d.getDate() + 1)) {
+      const today = d.getTime()
+      for (const view of [{ kind: 'recent' }, { kind: 'year', year: d.getFullYear() }] as const) {
+        const g = calendarGrid(view, { today, firstDay: day(2025, 1, 1), activity: new Map() })
+        const runs = monthSpans(g.months)
+        expect(runs.reduce((n, r) => n + r.weeks, 0)).toBe(g.weeks.length)
+        // each name starts over the week its own label is on, in order
+        let week = 0
+        for (const r of runs) {
+          expect(g.months[week]).toBe(r.label)
+          expect(g.months.slice(week + 1, week + r.weeks).every((m) => m === '')).toBe(true)
+          week += r.weeks
+        }
+      }
+    }
+  })
+
+  it('gives the current month the last week alone on the 1st (Dec 1, 2026), and a blank run before the first name', () => {
+    const dec1 = calendarGrid({ kind: 'recent' }, { today: day(2026, 12, 1), firstDay: day(2025, 1, 1), activity: new Map() })
+    expect(monthSpans(dec1.months).at(-1)).toEqual({ label: 'Dec', weeks: 1 })
+    expect(monthSpans(['', '', 'Jan', '', '', '', 'Feb', ''])).toEqual([
+      { label: '', weeks: 2 },
+      { label: 'Jan', weeks: 4 },
+      { label: 'Feb', weeks: 2 },
+    ])
   })
 })
 

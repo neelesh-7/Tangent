@@ -39,7 +39,7 @@ import {
 } from '../src/lib/stats/contract.ts'
 import { clientIp, requestOrigin, sendError } from './http.ts'
 import { RateLimiter } from './rateLimit.ts'
-import { createIpHasher } from './reports.ts'
+import { createIpHasher, ipLockout } from './reports.ts'
 import type { SqliteStatsStore } from './statsStore.ts'
 import type { DayRow, Stats } from './statsTypes.ts'
 
@@ -161,7 +161,8 @@ export function createStats(opts: StatsOptions): Stats {
     slot.c[field] += by
   }
 
-  // ---- "on the site now": beats in memory only, per second ----
+  // ---- "on the site now": beats in memory only, per second, counted from startedAt ----
+  const startedAt = now()
   const secSlots = Array.from({ length: SEC_SLOTS }, () => ({ t: -1, n: 0, byPage: null as Map<string, number> | null }))
   const slotOf = (s: number) => secSlots[((s % SEC_SLOTS) + SEC_SLOTS) % SEC_SLOTS]
   function beat(page: string): void {
@@ -341,17 +342,17 @@ export function createStats(opts: StatsOptions): Stats {
       res.status(204).end()
       return
     }
-    const { current, previous } = hasher.keys(clientIp(req))
-    const used = perIp.count(current) + (previous ? perIp.count(previous) : 0)
-    if (used >= perIp.limit) {
+    const keys = hasher.keys(clientIp(req))
+    const perIpWait = ipLockout(perIp, keys)
+    if (perIpWait !== undefined) {
       bump('limited')
-      return tooMany(res, Math.max(perIp.resetIn(current), previous ? perIp.resetIn(previous) : 0))
+      return tooMany(res, perIpWait)
     }
     if (everyone.isLimited('all')) {
       bump('limited')
       return tooMany(res, everyone.resetIn('all'))
     }
-    perIp.hit(current)
+    perIp.hit(keys.current)
     everyone.hit('all')
 
     const mediaType = (req.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase()
@@ -387,6 +388,8 @@ export function createStats(opts: StatsOptions): Stats {
      * onlineNow and byPage: beats in the last 120 s, about the tabs open now. perMinute: the same
      * measure taken 14, 13 ... 1 minutes ago and now (its last value is onlineNow), oldest first,
      * so each bar is the tabs open at that minute, not the beats that happened to land in it.
+     * startedAt: when this instance began counting beats, so the admin can tell a strip that
+     * starts before it (zeros that only mean nothing was counted yet) from a quiet one.
      */
     live(): LiveReport {
       const at = now()
@@ -396,7 +399,7 @@ export function createStats(opts: StatsOptions): Stats {
       const perMinute: number[] = []
       for (let k = LIVE_STRIP - 1; k >= 1; k--) perMinute.push(beatsUpTo(s - k * 60))
       perMinute.push(onlineNow)
-      return { at, windowSec: 120, onlineNow, byPage, perMinute }
+      return { at, windowSec: 120, onlineNow, byPage, perMinute, startedAt }
     },
     ingest() {
       const m = Math.floor(now() / MINUTE_MS)

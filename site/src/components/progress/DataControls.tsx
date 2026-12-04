@@ -2,24 +2,20 @@ import { useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react
 import { useAccount } from '../../lib/progress/account'
 import { restartFirstVisit } from '../../lib/progress/preferences'
 import { getProgress, resetProgress } from '../../lib/progress/store'
-import { IMPORT_PROBLEM_COPY, MAX_IMPORT_BYTES, importProgress, parseProgressFile, previewImport, type ImportSummary } from '../../lib/progress/transfer'
+import { IMPORT_PROBLEM_COPY, MAX_IMPORT_BYTES, importAddsNothing, importProgress, parseProgressFile, previewImport, type ImportSummary } from '../../lib/progress/transfer'
 import type { ProgressState } from '../../lib/progress/types'
 import { canSignOut } from '../../lib/signOutGuard'
 import { showToast } from '../account/toast'
 import { ConfirmDialog } from './ConfirmDialog'
 import { downloadProgressJson } from './exportProgress'
-import { plural } from './format'
 import { AlertIcon, DownloadIcon, RefreshIcon, UploadIcon } from './icons'
+import { NOTHING_NEW, importAdds, importHolds, importedMessage } from './importWording'
 import { buttonClass } from './styles'
 
 interface PendingImport {
   state: ProgressState
   summary: ImportSummary
   fileName: string
-}
-
-function importedMessage(s: Pick<ImportSummary, 'newAnswers' | 'newSessions'>): string {
-  return `Imported ${plural(s.newAnswers, 'answer')} and ${plural(s.newSessions, 'session')}.`
 }
 
 /**
@@ -75,9 +71,10 @@ export function DataControls({ afterReset }: { afterReset?: () => HTMLElement | 
         setImportError(IMPORT_PROBLEM_COPY[parsed.problem])
         return
       }
+      // counted on the merge itself, so a file that only adds watching to a video here still imports
       const summary = previewImport(getProgress(), parsed.state)
-      if (summary.newAnswers === 0 && summary.newSessions === 0 && summary.newVideos === 0) {
-        showToast('Nothing new in that file. This device already has all of it.', 'info')
+      if (importAddsNothing(summary)) {
+        showToast(NOTHING_NEW, 'info')
         return
       }
       setPending({ state: parsed.state, summary, fileName: file.name })
@@ -97,7 +94,7 @@ export function DataControls({ afterReset }: { afterReset?: () => HTMLElement | 
       return
     }
     setPending(null)
-    showToast(importedMessage(done))
+    showToast(importedMessage(done), importAddsNothing(done) ? 'info' : 'success')
     if (account) void syncNow()
   }
 
@@ -163,8 +160,7 @@ export function DataControls({ afterReset }: { afterReset?: () => HTMLElement | 
         {pending ? (
           <>
             <p>
-              <strong className="text-ink">{pending.fileName}</strong> has {plural(pending.summary.answers, 'answer')} and {plural(pending.summary.sessions, 'session')}.{' '}
-              {plural(pending.summary.newAnswers, 'answer')} and {plural(pending.summary.newSessions, 'session')} are new to this device.
+              <strong className="text-ink">{pending.fileName}</strong> has {importHolds(pending.summary)}. New to this device: {importAdds(pending.summary)}.
             </p>
             <p>They’ll be added to your progress here. Nothing is deleted.</p>
           </>

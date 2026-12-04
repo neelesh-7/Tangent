@@ -253,6 +253,11 @@ class Helpers(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(worker.WorkerError):
                 worker.check_job(job(**bad), need_upload=True)
         worker.check_job(job(upload=None), need_upload=False)  # publishing needs no upload
+        # the title goes into the publish commit's subject: one line, at most 200 characters
+        self.assertEqual(worker.check_job(job(title=' Absolute\nMaximum   and\tMinimum '), need_upload=False)['title'],
+                         'Absolute Maximum and Minimum')
+        long = worker.check_job(job(title='x ' * 300), need_upload=False)['title']
+        self.assertEqual((len(long), long[-1]), (199, 'x'))  # cut at 200, never ending on a space
 
     def test_check_job_validates_a_replacement(self) -> None:
         j = worker.check_job(rjob(), need_upload=True)
@@ -1005,9 +1010,11 @@ class Publishing(PublishingBase):
         sha = self.master()
         self.assertEqual(last['result']['commit'], sha)
         self.assertEqual(git(self.repo, 'rev-parse', f'{sha}^').strip(), self.start)
-        committed = git(self.repo, 'show', '--name-only', '--format=%s', sha).split()
-        self.assertIn(f'mcv4u.u4.{SLUG}', ' '.join(committed))
-        files = [f for f in committed if '/' in f]
+        # the owner's wording, with the job's title (not the lesson id), and nothing else in the message
+        self.assertEqual(git(self.repo, 'log', '-1', '--format=%s', sha).strip(),
+                         f'Publish lesson: Absolute Maximum and Minimum (admin job {JOB_ID})')
+        self.assertEqual(git(self.repo, 'log', '-1', '--format=%b', sha).strip(), '')
+        files = git(self.repo, 'show', '--name-only', '--format=', sha).split()
         self.assertEqual(sorted(files), sorted(ml.rel(self.repo, p) for p in ml.job_paths(self.repo, SLUG).values()))
         # the main tree is in step with the commit: only the unrelated edit shows, nothing is staged
         self.assertEqual(git(self.repo, 'status', '--porcelain', '--untracked-files=all').strip(), 'M site/src/content/mcv4u/course.ts')

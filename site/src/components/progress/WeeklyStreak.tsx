@@ -34,9 +34,20 @@ export function StreakStat({ state, className }: { state: ProgressState; classNa
 }
 
 /**
- * Small chip for the home page ("3-week streak", marigold flame) with a
- * tap-to-open explanation. Renders nothing until the first counted week, or
- * when hidden in Settings. Never in the header.
+ * The streak's look: an outline tag like the outline Badge (docs/REDESIGN.md section 3: no
+ * grey-filled pills), as tall as the white review pill beside it on the home page. White text and a
+ * form-field border (3:1 on the page and both panels in both themes; over the ring's covers the
+ * white text carries it, as on the outline "Coming soon" label). No hover look: it is a tag that
+ * opens an explanation, not a link, so only the keyboard focus ring shows.
+ */
+const STREAK_TAG_CLASS = cx(
+  'inline-flex min-h-11 items-center gap-2 rounded-full border border-field bg-transparent px-4 py-1.5 text-sm font-medium whitespace-nowrap text-ink',
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 focus-visible:ring-2 focus-visible:ring-canvas',
+)
+
+/**
+ * The home page's streak ("3-week streak" with a flame), with a tap-to-open explanation. Renders
+ * nothing until the first counted week, or when hidden in Settings. Never in the header.
  */
 export function WeeklyStreakChip({ state, className }: { state: ProgressState; className?: string }) {
   const st = useVisibleStreak(state)
@@ -69,12 +80,9 @@ export function WeeklyStreakChip({ state, className }: { state: ProgressState; c
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
-        className={cx(
-          'inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm font-semibold transition-colors',
-          st.weeks > 0 ? 'border-accent-400/60 bg-accent-soft text-ink hover:border-accent-500' : 'border-line bg-surface text-muted hover:text-ink',
-        )}
+        className={STREAK_TAG_CLASS}
       >
-        <FlameIcon size={18} className={st.weeks > 0 ? 'text-accent-ink' : 'text-faint'} />
+        <FlameIcon size={16} className="shrink-0" />
         {label}
       </button>
       {open ? (

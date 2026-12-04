@@ -9,7 +9,8 @@ import { lessonNumber, paths } from './courseHelpers'
 /**
  * Under the lesson video once a learner has mistakes here: a flat panel in the accent tint, its icon
  * tile at the top left like Up next's. Its title is a section title, in the medium size like every
- * other one on the lesson page (owner, Nov 28), so its line is as tall as the tile beside it.
+ * other one on the lesson page (owner, Nov 28), so its line is as tall as the tile beside it. Its
+ * button is the site's white pill, like every other main button (owner: buttons are white pills).
  */
 export function ReviewCard({ lessonId, count }: { lessonId: string; count: number }) {
   return (
@@ -23,7 +24,7 @@ export function ReviewCard({ lessonId, count }: { lessonId: string; count: numbe
           <p className="mt-3 max-w-[62ch] text-body text-ink">
             {count} {count === 1 ? 'question' : 'questions'} to learn from. We’ll build a fresh set aimed at exactly those mistakes.
           </p>
-          <Button to={paths.review(lessonId)} variant="accent" className="mt-4" trailing={<ArrowRightIcon size={16} />}>
+          <Button to={paths.review(lessonId)} className="mt-4" trailing={<ArrowRightIcon size={16} />}>
             Start my review
           </Button>
         </div>

@@ -1,5 +1,14 @@
-import { describe, expect, it } from 'vitest'
-import { REPORT_MESSAGE_MAX, cleanContext, cleanMessage, createIpHasher } from './reports.ts'
+import { afterAll, describe, expect, it } from 'vitest'
+import express from 'express'
+import type { AddressInfo } from 'node:net'
+import type { Server } from 'node:http'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createAuth } from './auth.ts'
+import { openDb } from './db.ts'
+import { RateLimiter } from './rateLimit.ts'
+import { REPORT_MESSAGE_MAX, cleanContext, cleanMessage, createIpHasher, createReports, ipLockout } from './reports.ts'
 
 describe('cleanMessage', () => {
   it('trims, normalises line endings and strips control characters', () => {
@@ -82,5 +91,142 @@ describe('createIpHasher', () => {
   it('uses a different salt per process, so keys are not reproducible elsewhere', () => {
     const now = () => 5 * DAY
     expect(createIpHasher(now).keys('192.0.2.1').current).not.toBe(createIpHasher(now).keys('192.0.2.1').current)
+  })
+})
+
+describe('ipLockout', () => {
+  const MIN = 60_000
+  const keys = { current: 'today', previous: 'yesterday' }
+
+  it('counts yesterday’s key with today’s, and waits only until enough hits expire', () => {
+    let t = 0
+    const limiter = new RateLimiter({ limit: 3, windowMs: 10 * MIN, now: () => t })
+    try {
+      limiter.hit('yesterday')
+      limiter.hit('yesterday')
+      expect(ipLockout(limiter, keys)).toBeUndefined()
+      t = MIN
+      limiter.hit('today')
+      // 2 + 1 reach the limit; when yesterday's 2 expire (at 10 min) only 1 is left
+      expect(ipLockout(limiter, keys)).toBe(9 * MIN)
+      // today's key alone is under the limit
+      expect(ipLockout(limiter, { current: 'today' })).toBeUndefined()
+      t = 10 * MIN
+      expect(ipLockout(limiter, keys)).toBeUndefined()
+    } finally {
+      limiter.dispose()
+    }
+  })
+
+  it('waits for today’s window when today’s hits alone reach the limit', () => {
+    let t = 0
+    const limiter = new RateLimiter({ limit: 3, windowMs: 10 * MIN, now: () => t })
+    try {
+      limiter.hit('yesterday')
+      t = 2 * MIN
+      for (let i = 0; i < 3; i++) limiter.hit('today')
+      expect(ipLockout(limiter, keys)).toBe(10 * MIN)
+      t = 10 * MIN
+      expect(ipLockout(limiter, keys)).toBe(2 * MIN)
+      t = 12 * MIN
+      expect(ipLockout(limiter, keys)).toBeUndefined()
+    } finally {
+      limiter.dispose()
+    }
+  })
+})
+
+describe('per-IP limits across 00:00 UTC, when the IP key changes', () => {
+  const tmpRoot = mkdtempSync(join(tmpdir(), 'tangent-reports-test-'))
+  const ADMIN_TOKEN = 'reports-admin-token-0123456789'
+  let n = 0
+
+  afterAll(() => {
+    rmSync(tmpRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+  })
+
+  /** The reports router on its own, with a clock the test moves (createApp uses the real one). */
+  async function start(at: string, limitPerHour = 20) {
+    let clock = Date.parse(at)
+    const now = () => clock
+    const db = openDb(join(tmpRoot, `reports-${++n}.db`))
+    const auth = createAuth({ db, secureCookies: false, signupLimitPerHour: 10, now })
+    const reports = createReports({ db, auth, limitPerHour, globalLimitPerHour: 1000, adminToken: ADMIN_TOKEN, now })
+    const app = express()
+    app.set('trust proxy', true)
+    app.use('/api/reports', reports.router)
+    const server = await new Promise<Server>((resolve) => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s))
+    })
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/reports`
+    return {
+      setNow(iso: string) {
+        clock = Date.parse(iso)
+      },
+      list: (ip: string, token = ADMIN_TOKEN) => fetch(base, { headers: { 'x-admin-token': token, 'X-Forwarded-For': ip } }),
+      report: (ip: string) =>
+        fetch(base, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
+          body: JSON.stringify({ kind: 'site', category: 'other' }),
+        }),
+      async close() {
+        server.closeAllConnections()
+        await new Promise<void>((resolve) => server.close(() => resolve()))
+        reports.dispose()
+        auth.dispose()
+        db.close()
+      },
+    }
+  }
+
+  it('keeps counting wrong admin tokens across midnight', async () => {
+    const h = await start('2026-12-01T23:58:00Z')
+    try {
+      // 10 wrong tokens at 23:58:00 lock the IP out until 00:08:00
+      for (let i = 1; i <= 10; i++) expect((await h.list('192.0.2.50', `guess-${i}`)).status, `guess ${i}`).toBe(403)
+      // another IP: 6 at 23:58:00, 4 after midnight
+      for (let i = 1; i <= 6; i++) expect((await h.list('198.51.100.20', `guess-${i}`)).status, `other guess ${i}`).toBe(403)
+
+      h.setNow('2026-12-02T00:01:00Z')
+      const locked = await h.list('192.0.2.50')
+      expect(locked.status).toBe(429)
+      expect(await locked.json()).toEqual({ error: 'rate_limited' })
+      expect(locked.headers.get('retry-after')).toBe('420')
+
+      for (let i = 7; i <= 10; i++) expect((await h.list('198.51.100.20', `guess-${i}`)).status, `other guess ${i}`).toBe(403)
+      const mixed = await h.list('198.51.100.20')
+      expect(mixed.status).toBe(429)
+      // under the limit again once the 6 from before midnight expire at 00:08:00
+      expect(mixed.headers.get('retry-after')).toBe('420')
+      // an IP with no wrong tokens is not affected
+      expect((await h.list('203.0.113.30')).status).toBe(200)
+
+      h.setNow('2026-12-02T00:08:00Z')
+      const back = await h.list('192.0.2.50')
+      expect(back.status).toBe(200)
+      expect(await back.json()).toEqual({ reports: [], nextBefore: null })
+      expect((await h.list('198.51.100.20')).status).toBe(200)
+    } finally {
+      await h.close()
+    }
+  })
+
+  it('keeps counting reports across midnight', async () => {
+    const h = await start('2026-12-01T23:30:00Z', 2)
+    try {
+      expect((await h.report('192.0.2.60')).status).toBe(201)
+      h.setNow('2026-12-02T00:10:00Z')
+      expect((await h.report('192.0.2.60')).status).toBe(201)
+      h.setNow('2026-12-02T00:20:00Z')
+      const over = await h.report('192.0.2.60')
+      expect(over.status).toBe(429)
+      // the report from 23:30 counts until 00:30
+      expect(over.headers.get('retry-after')).toBe('600')
+      h.setNow('2026-12-02T00:30:00Z')
+      expect((await h.report('192.0.2.60')).status).toBe(201)
+    } finally {
+      await h.close()
+    }
   })
 })

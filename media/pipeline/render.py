@@ -22,9 +22,12 @@ ffmpeg that can't open NVENC falls back to libx264 and says so; an explicit --en
 site/media (worker.py renders an admin job into its own folder this way).
 It refuses to overwrite an existing video, poster or captions file (captions are often fixed by
 hand) unless --force is given; after a forced re-render, restore hand-fixed captions from git.
+The captions are in Canadian spelling: WORD_FIXES turns the US spellings Whisper writes (kilometers,
+traveled, color) into Canadian ones, whole words only (parameters and diameter stay as they are).
 """
 import argparse
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -101,14 +104,67 @@ def fmt_vtt(t: float) -> str:
     return f"{int(h):02d}:{int(m):02d}:{s:06.3f}"
 
 
-# Whisper's spellings that the captions must not keep, as {wrong: right} (none at present).
-WORD_FIXES: dict[str, str] = {}
+def canadian_spellings() -> dict[str, str]:
+    """{US word: Canadian word}, lower case: every word that US_FORMS in site/src/spelling.test.ts (the
+    check the caption files must pass) bans, with its Canadian spelling. Whisper writes US spellings,
+    and the captions (and the transcript under the video, built from them) are Canadian. -ize words
+    are Canadian too and "practice" stays as it is, so neither is here."""
+    fixes: dict[str, str] = {}
+    # metre, kilometre, centimetre, millimetre, litre, millilitre (the units: parameter, diameter,
+    # perimeter and speedometer are other words, and only whole words are fixed)
+    for prefix in ('', 'kilo', 'centi', 'milli'):
+        for s in ('', 's'):
+            fixes[f'{prefix}meter{s}'] = f'{prefix}metre{s}'
+    for prefix in ('', 'milli'):
+        for s in ('', 's'):
+            fixes[f'{prefix}liter{s}'] = f'{prefix}litre{s}'
+    # -or to -our: colour, favourite, behavioural, neighbourhood, rigour (rigorous, humorous, honorary
+    # and vaporize are Canadian as they are)
+    for stem in ('behavior', 'candor', 'color', 'endeavor', 'favor', 'flavor', 'harbor', 'honor', 'humor', 'labor',
+                 'neighbor', 'odor', 'rigor', 'rumor', 'savior', 'tumor', 'vapor', 'vigor'):
+        for end in ('', 's', 'ed', 'ing', 'ful', 'less', 'able', 'ably', 'al', 'hood', 'hoods', 'ite', 'ites'):
+            fixes[stem + end] = stem[:-2] + 'our' + end
+    # -er to -re: centre, centres, centred, centring, fibre, manoeuvre
+    for us, ca in (('center', 'centre'), ('fiber', 'fibre'), ('theater', 'theatre'), ('caliber', 'calibre'),
+                   ('luster', 'lustre'), ('meager', 'meagre'), ('somber', 'sombre'), ('maneuver', 'manoeuvre')):
+        for end in ('', 's'):
+            fixes[us + end] = ca + end
+        for end in ('ed', 'ing'):
+            fixes[us + end] = ca[:-1] + end
+    for end in ('', 's', 'ed', 'ing', 'er', 'est', 'ish'):
+        fixes['gray' + end] = 'grey' + end
+    for us in ('defense', 'offense', 'pretense'):
+        for s in ('', 's'):
+            fixes[us + s] = us[:-2] + 'ce' + s
+    # a doubled l: travelled, travelling, traveller, labelled, modelling, cancelled, totalled, equalled
+    for end in ('ed', 'ing', 'er', 'ers'):
+        fixes['travel' + end] = 'travell' + end
+    for stem in ('label', 'model', 'cancel', 'total', 'signal', 'level', 'fuel', 'equal', 'dial', 'funnel', 'tunnel',
+                 'channel', 'marvel', 'shovel', 'quarrel', 'counsel'):
+        for end in ('ed', 'ing'):
+            fixes[stem + end] = stem + 'l' + end
+    return fixes
+
+
+# Whisper's spellings that the captions must not keep, as {wrong: right} (lower case, whole words).
+WORD_FIXES: dict[str, str] = canadian_spellings()
+LETTERS_RE = re.compile(r"[^\W\d_]+")  # a whole word: a run of letters
+
+
+def _fixed(m: re.Match[str]) -> str:
+    found = m.group()
+    right = WORD_FIXES.get(found.lower())
+    if right is None:
+        return found
+    if len(found) > 1 and found.isupper():
+        return right.upper()
+    return right[0].upper() + right[1:] if found[0].isupper() else right
 
 
 def fix_word(word: str) -> str:
-    for wrong, right in WORD_FIXES.items():
-        word = word.replace(wrong, right)
-    return word
+    """A Whisper word with WORD_FIXES applied to each whole word in it, its capitals and punctuation kept:
+    "Kilometers," becomes "Kilometres," and "30-meter" "30-metre", but "parameters" and "diameter" stay."""
+    return LETTERS_RE.sub(_fixed, word)
 
 
 def captions(edl: dict) -> str:

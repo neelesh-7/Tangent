@@ -109,6 +109,12 @@ export function cleanContext(raw: unknown): ReportContextRecord | undefined {
   return out
 }
 
+/** One IP's keys from createIpHasher: `current` for recording hits, `previous` only for counting. */
+export interface IpKeys {
+  current: string
+  previous?: string
+}
+
 /**
  * Turns an IP into an opaque rate-limit key. The HMAC salt is random, kept in memory only and
  * replaced at each UTC midnight; the previous day's salt is kept for one more day so a limit
@@ -131,11 +137,35 @@ export function createIpHasher(now: () => number = Date.now) {
 
   return {
     /** `current` for recording hits; `previous` (yesterday's key, if any) only for counting. */
-    keys(ip: string): { current: string; previous?: string } {
+    keys(ip: string): IpKeys {
       rotate()
       return { current: mac(salt, ip), previous: previous ? mac(previous, ip) : undefined }
     },
   }
+}
+
+/**
+ * Every per-IP limit goes through this: an IP's hits under today's and yesterday's key count
+ * together, so a lockout holds across 00:00 UTC, when createIpHasher changes the key. Undefined
+ * while the IP is under `limiter.limit`. Over it: the milliseconds until enough of those hits
+ * expire to bring it back under (for Retry-After). That is the later window's end when today's
+ * hits alone reach the limit, and the earlier one's when yesterday's are needed to reach it.
+ * Callers record no hit while an IP is locked out, so the counts hold still until then.
+ */
+export function ipLockout(limiter: RateLimiter, keys: IpKeys): number | undefined {
+  const windows = [keys.current, keys.previous]
+    .filter((key): key is string => key !== undefined)
+    .map((key) => ({ hits: limiter.count(key), endsIn: limiter.resetIn(key) }))
+    .filter((w) => w.hits > 0)
+    .sort((a, b) => a.endsIn - b.endsIn)
+  let used = windows.reduce((sum, w) => sum + w.hits, 0)
+  if (used < limiter.limit) return undefined
+  for (const w of windows) {
+    used -= w.hits
+    if (used < limiter.limit) return w.endsIn
+  }
+  // only a limit of 0 gets here: always over it
+  return 0
 }
 
 export interface ReportsOptions {
@@ -205,9 +235,9 @@ export function createReports(opts: ReportsOptions): Reports {
   router.use(express.json({ limit: REPORT_BODY_LIMIT }))
 
   router.post('/', (req, res) => {
-    const { current, previous } = hasher.keys(clientIp(req))
-    const used = perIp.count(current) + (previous ? perIp.count(previous) : 0)
-    if (used >= perIp.limit) return tooMany(res, Math.max(perIp.resetIn(current), previous ? perIp.resetIn(previous) : 0))
+    const keys = hasher.keys(clientIp(req))
+    const perIpWait = ipLockout(perIp, keys)
+    if (perIpWait !== undefined) return tooMany(res, perIpWait)
     if (everyone.isLimited('all')) return tooMany(res, everyone.resetIn('all'))
 
     const body: unknown = req.body
@@ -219,7 +249,7 @@ export function createReports(opts: ReportsOptions): Reports {
     const context = cleanContext(body.context)
     if (context === undefined) return sendError(res, 400, 'invalid_context')
 
-    perIp.hit(current)
+    perIp.hit(keys.current)
     everyone.hit('all')
     db.insertReport({
       createdAt: now(),
@@ -234,11 +264,12 @@ export function createReports(opts: ReportsOptions): Reports {
 
   router.get('/', (req: Request, res: Response) => {
     if (!adminDigest) return sendError(res, 404, 'not_found')
-    const { current } = hasher.keys(clientIp(req))
-    if (adminFailures.isLimited(current)) return tooMany(res, adminFailures.resetIn(current))
+    const keys = hasher.keys(clientIp(req))
+    const lockedFor = ipLockout(adminFailures, keys)
+    if (lockedFor !== undefined) return tooMany(res, lockedFor)
     const sent = req.get('x-admin-token')
     if (sent === undefined || !timingSafeEqual(digest(sent), adminDigest)) {
-      adminFailures.hit(current)
+      adminFailures.hit(keys.current)
       return sendError(res, 403, 'forbidden')
     }
     const limit = Math.min(ADMIN_LIST_MAX, Math.max(1, queryInt(req.query.limit) ?? ADMIN_LIST_DEFAULT))

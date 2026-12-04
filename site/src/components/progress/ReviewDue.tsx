@@ -1,20 +1,20 @@
-// Spaced review: "Review due: N questions" on the progress page, and a small chip for the home page.
+// Spaced review: "Review due: N questions" on the progress page.
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { dueSkills, upcomingReviews } from '../../lib/progress/selectors'
+import { dueSkills } from '../../lib/progress/selectors'
 import type { ProgressState } from '../../lib/progress/types'
 import { formatDay, plural } from './format'
 import { ArrowRightIcon, RefreshIcon } from './icons'
 import { dueReviewHref, numberedLessonTitle } from './names'
 import { ActionRow } from './PageSections'
-import { dueQuestionCount, dueReviewLessons } from './reviewCount'
-import { buttonClass, cx } from './styles'
+import { dueQuestionCount, dueReviewLessons, upcomingAskableReviews } from './reviewCount'
+import { buttonClass } from './styles'
 import { useMinuteClock } from './useMinuteClock'
 
 function useReviews(state: ProgressState) {
   const now = useMinuteClock()
   const due = useMemo(() => dueSkills(state, now), [state, now])
-  const upcoming = useMemo(() => upcomingReviews(state, now), [state, now])
+  const upcoming = useMemo(() => upcomingAskableReviews(state, now), [state, now])
   return { due, questions: dueQuestionCount(due), upcoming }
 }
 
@@ -28,7 +28,7 @@ function reviewDueLabel(questions: number): string {
  * of description, owner, Nov 28): the
  * same count and the same lessons, in course order, as /review?focus=due shows (reviewCount.ts);
  * otherwise a quiet line says when the next review falls due. Renders nothing before anything has
- * been scheduled. The home page's chip is ReviewDueChip below.
+ * been scheduled. The home page's reminder is a white pill of its own (home/ReviewDuePill.tsx).
  */
 export function ReviewDueCard({ state, className }: { state: ProgressState; className?: string }) {
   const { due, questions, upcoming } = useReviews(state)
@@ -72,28 +72,5 @@ export function ReviewDueCard({ state, className }: { state: ProgressState; clas
         </ul>
       ) : null}
     </ActionRow>
-  )
-}
-
-/** Small home-page chip linking to /review; renders nothing when no review is due. */
-export function ReviewDueChip({ state, className }: { state: ProgressState; className?: string }) {
-  const { questions } = useReviews(state)
-  if (questions === 0) return null
-  return (
-    <Link
-      to={dueReviewHref()}
-      className={cx(
-        'inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border border-accent-400/60 bg-accent-soft py-1.5 pr-3 pl-1.5 text-sm font-semibold text-ink',
-        'shadow-card transition-[border-color,box-shadow] hover:border-accent-500 hover:shadow-pop',
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500',
-        className,
-      )}
-    >
-      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent-400 text-ink dark:text-canvas">
-        <RefreshIcon size={16} />
-      </span>
-      <span className="min-w-0 truncate">{reviewDueLabel(questions)}</span>
-      <ArrowRightIcon size={16} className="shrink-0 text-accent-ink" />
-    </Link>
   )
 }

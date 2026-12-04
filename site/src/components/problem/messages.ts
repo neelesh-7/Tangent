@@ -1,4 +1,5 @@
-import type { GenericMistake } from '../../engine/types'
+import type { GenericMistake, Problem, ProblemResult } from '../../engine/types'
+import { mathTextToSpeech } from '../math/speech'
 
 /** Plain, encouraging copy for the feedback panel (Canadian spelling). */
 
@@ -14,7 +15,8 @@ export const GENERIC_MISTAKE_COPY: Record<GenericMistake, string> = {
   factor: 'You’re off by a constant factor. Check your coefficients and anything you multiplied or divided by.',
   rounding: 'So close! Your answer is slightly off. Keep more decimal places until the end, or give the exact value.',
   unsimplified: 'Your answer is equivalent, but the question asks for a specific form. Simplify it fully.',
-  unparseable: 'We couldn’t read that answer. Look for a missing bracket or a stray symbol, then try typing it again.',
+  // no "try again": the correct answer and the steps already show, and the next question comes after them
+  unparseable: 'We couldn’t read that answer. Next time, look for a missing bracket or a stray symbol.',
   blank: 'No answer this time. Here’s how to solve it.',
   'partial-set': 'You found some of the values, but not all of them (or included an extra one). Check every case.',
   'wrong-order': 'Right numbers, wrong order. Check which value goes in each position.',
@@ -22,21 +24,20 @@ export const GENERIC_MISTAKE_COPY: Record<GenericMistake, string> = {
 
 export const FALLBACK_MISTAKE_COPY = 'Compare your work with the steps below to find where it went off track.'
 
-/** Self-check line shown with the first "Not quite" when the problem has no hint of its own (by answer kind). */
-export const SELF_CHECK_COPY: Record<'numeric' | 'expression' | 'choice' | 'tuple' | 'set', string> = {
-  expression: 'Check yourself: put a simple value such as $x = 1$ into your answer and into your last line before simplifying. If the two numbers differ, the slip is in the simplifying.',
-  numeric: 'Check yourself: estimate the answer first. Is your value the right sign and roughly the right size?',
-  choice: 'Check yourself: go through the options one at a time and say why each wrong one is wrong.',
-  tuple: 'Check yourself: put your values back into the question. Do they fit every condition?',
-  set: 'Check yourself: substitute each value back in. Every one should work, and none should be missing.',
+/**
+ * What a screen reader hears right after Check or "Show me how" (the feedback panel itself is not a
+ * live region, and focus moves to "Next question"). Plain words, no LaTeX. A miss says what went
+ * wrong and that the correct answer and the worked solution are already below: they show at once.
+ */
+export function resultAnnouncement(problem: Problem, r: ProblemResult): string {
+  if (r.parts.length > 0 && r.parts.every((p) => p.generic === 'blank')) return 'Here’s how to do it. The worked solution is below.'
+  if (r.correct) return 'Correct.'
+  const right = r.parts.filter((p) => p.correct).length
+  const head = problem.parts.length > 1 && right > 0 ? `Not quite: ${right} of ${problem.parts.length} parts right.` : 'Not quite.'
+  const label = r.parts.find((p) => !p.correct && p.misconception)?.misconception?.label
+  const why = label ? ` ${mathTextToSpeech(label).replace(/\.?$/, '.')}` : ''
+  return `${head}${why} The correct answer and the worked solution are below.`
 }
-
-/** First miss with no recognised mistake (no solution is shown yet). */
-export const HINT_FALLBACK_COPY = 'Something went off track. Go back through your work one line at a time and look for the first step that changed the answer.'
-
-export const TRY_AGAIN_NOTE = 'Fix it and check again. Your first answer is the one that counts for your score.'
-
-export const RETRY_CORRECT_LINE = 'This one still counts as missed, and a question like it will come back in your review.'
 
 /**
  * The checker reread a power the answer box ended too early (3^2x shows as 3²x) or too late (after a

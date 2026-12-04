@@ -31,10 +31,6 @@ export interface ProblemCardProps {
   /** render the feedback panel under the parts when a result is present (default true) */
   showFeedback?: boolean
   feedbackVariant?: 'practice' | 'results'
-  /** practice: 'hint' = first miss before a retry (no answer or solution yet) */
-  feedbackTier?: 'hint' | 'full'
-  /** practice: the result shown is from the second try */
-  feedbackRetry?: boolean
   feedbackRef?: Ref<HTMLDivElement>
   /** inputs read-only without showing right/wrong */
   locked?: boolean
@@ -77,8 +73,6 @@ export function ProblemCard({
   autoFocus,
   showFeedback = true,
   feedbackVariant = 'practice',
-  feedbackTier,
-  feedbackRetry,
   feedbackRef,
   locked: lockedProp,
   hideInputs,
@@ -231,8 +225,6 @@ export function ProblemCard({
           result={result}
           responses={responses}
           variant={feedbackVariant}
-          tier={feedbackTier}
-          retry={feedbackRetry}
         />
       ) : null}
     </article>

@@ -2913,7 +2913,7 @@ export function pickPastHeld(held: HeldBack, pointer: { x: number; y: number }, 
   return { card, held: null }
 }
 
-/** A resting mouse opens the card under it after this long (sweeping across the ring does nothing); the open card closes this long after the pointer leaves it (time to reach its caption). */
+/** A resting mouse opens the card under it after this long (sweeping across the ring does nothing); the open card closes this long after the pointer leaves it (so a pointer that slips off for a moment can come back). */
 export const HOVER = { dwellMs: 90, leaveGraceMs: 240 } as const
 
 /** What hover is doing: the card it opened (-1 none), the card the mouse is resting on, a card held back. */

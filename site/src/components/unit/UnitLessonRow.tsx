@@ -5,7 +5,7 @@ import { formatClock, formatMinutes, lessonNumber, lessonState, paths, questionC
 import { ExtensionBadge } from '../course/LessonRow'
 import { LessonStatusIcon } from '../course/LessonStatusIcon'
 import { lessonIdOf } from '../home/ringLesson'
-import { LessonResourceLinks } from '../lesson/LessonResources'
+import { notesPrintHref, worksheetHref } from '../print/printPaths'
 import { useFocusLesson } from '../stage'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
@@ -31,11 +31,12 @@ export interface UnitLessonRowProps {
 
 /**
  * One lesson on the Unit page as an imdday lineup row (docs/REDESIGN.md section 6): its number in
- * the left column, its title (the link to the lesson) with its status, minutes and badges, and an
- * arrow button that opens its details under it, like imdday's opened lineup row: the summary, Learn
- * (the video and how much of it is watched), Practice (questions, minutes, best score and the
- * Practice button) and the printables. A coming-soon lesson is not a link and has no details: its
- * summary shows under its title.
+ * the left column, its title (the link to the lesson) with its status, minutes and badges, its
+ * printables (Notes blank and filled in, Worksheet, Solutions) always in view under them (owner,
+ * Nov 6: the lesson resources on every lesson card), and an arrow button that opens its details
+ * under it, like imdday's opened lineup row: the summary, Learn (the video and how much of it is
+ * watched) and Practice (questions, minutes, best score and the Practice button). A coming-soon
+ * lesson is not a link and has no details: its summary shows under its title.
  *
  * Focusing the title link, or resting a mouse on it, opens the lesson's card in place on the ring
  * behind the page (useFocusLesson): it grows where it is, still dimmed like the rest of the ring
@@ -84,9 +85,10 @@ export function UnitLessonRow({ course, unit, lesson, progress, upNext = false, 
             Video coming soon
           </Badge>
         )}
-        {upNext ? <Badge tone="brand">Up next for you</Badge> : null}
+        {/* an outline pill like the row's other tags (owner: buttons and tags are white pills, never grey-filled) */}
+        {upNext ? <Badge tone="outline">Up next for you</Badge> : null}
       </span>
-      {ready ? null : <p className="mt-3 max-w-[52ch]">{keepPlainMathTogether(lesson.summary)}</p>}
+      {ready ? <LessonPrintLinks lesson={lesson} num={num} /> : <p className="mt-3 max-w-[52ch]">{keepPlainMathTogether(lesson.summary)}</p>}
     </>
   )
 
@@ -106,7 +108,52 @@ export function UnitLessonRow({ course, unit, lesson, progress, upNext = false, 
   )
 }
 
-/** The opened row: everything the lesson's card on the unit page showed, in a text column. */
+/**
+ * A lesson's printables, on its row without opening it: Notes (blank), Notes (filled in), Worksheet
+ * and Solutions, each opening in a new tab (the print dialog also saves a PDF). Anything the lesson
+ * doesn't have yet is left out (a lesson published from the admin dashboard has neither notes nor
+ * practice, so none). Small underlined links in ink, no icons, each a 44 px target at every width:
+ * one line from 640 px; on a phone two short columns, the notes over each other beside the worksheet
+ * over its solutions (below 360 px they simply wrap). The negative bottom margin keeps the row's
+ * bottom space as it was: the last line's target reaches into the row's padding, nothing else is
+ * there.
+ */
+function LessonPrintLinks({ lesson, num }: { lesson: Lesson; num: string }) {
+  const links: { label: string; href: string }[] = []
+  if ((lesson.notesDoc?.length ?? 0) > 0) {
+    links.push({ label: 'Notes (blank)', href: notesPrintHref(lesson.id, 'blank') })
+    links.push({ label: 'Notes (filled in)', href: notesPrintHref(lesson.id, 'filled') })
+  }
+  if ((lesson.practice?.items.length ?? 0) > 0) {
+    links.push({ label: 'Worksheet', href: worksheetHref(lesson.id) })
+    links.push({ label: 'Solutions', href: worksheetHref(lesson.id, { solutions: true }) })
+  }
+  if (links.length === 0) return null
+  return (
+    <ul
+      aria-label={`Resources for Lesson ${num}`}
+      className="mt-1 -mb-3 flex flex-wrap gap-x-4 text-sm min-[360px]:grid min-[360px]:grid-flow-col min-[360px]:grid-rows-2 min-[360px]:justify-start sm:flex sm:gap-x-6"
+    >
+      {links.map((l) => (
+        <li key={l.label} className="min-w-0">
+          <a
+            href={l.href}
+            target="_blank"
+            rel="noopener"
+            className="inline-flex min-h-11 items-center rounded-sm text-ink underline decoration-1 underline-offset-[0.22em] transition-[text-decoration-color] hover:decoration-2"
+          >
+            {l.label}
+            <span className="sr-only">
+              : {lesson.title} (opens in a new tab)
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** The opened row: the summary, Learn and Practice, in a text column (the printables are on the row itself). */
 function LessonDetails({ course, unit, lesson, progress }: { course: Course; unit: Unit; lesson: Lesson; progress: ProgressState }) {
   const status = safeLessonStatus(progress, lesson)
   const href = paths.lesson(course, unit, lesson)
@@ -156,7 +203,6 @@ function LessonDetails({ course, unit, lesson, progress }: { course: Course; uni
             )}
           </div>
         </div>
-        <LessonResourceLinks lesson={lesson} className="mt-6" />
       </div>
     </div>
   )

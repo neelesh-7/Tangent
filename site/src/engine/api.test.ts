@@ -25,6 +25,8 @@ describe('engine api', () => {
       'examBlueprint',
       'buildUnitTest',
       'buildExam',
+      'isAskableSkill',
+      'reviewDueSkills',
     ] as const) {
       expect(typeof engine[name], name).toBe('function')
     }

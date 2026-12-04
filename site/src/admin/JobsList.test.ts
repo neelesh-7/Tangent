@@ -118,6 +118,14 @@ describe('the Jobs page', () => {
     expect(rows[2]).toContain(`title="${absoluteTime(NOW - 2 * 60 * MIN)}"`)
   })
 
+  it('marks a replacement with a white outline tag, not a grey-filled one, in both layouts', () => {
+    const { items, rows } = layouts(render({ jobs }))
+    for (const part of [items[2], rows[2]]) {
+      const tag = (/<span class="([^"]*)">Replacement<\/span>/.exec(part)?.[1] ?? '').split(' ')
+      expect(tag).toEqual(expect.arrayContaining(['rounded-full', 'border-field', 'bg-transparent', 'text-ink']))
+    }
+  })
+
   it('gives every job link, in the list and in the table, a 44 by 44 px target', () => {
     const { items, rows } = layouts(render({ jobs }))
     for (const part of [...items, ...rows]) {

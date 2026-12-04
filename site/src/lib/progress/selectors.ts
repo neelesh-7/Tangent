@@ -6,6 +6,7 @@ import type { AchievementCategory } from '../../engine/types'
 import { addDays, dayKey, startOfDay } from './dates'
 import { isLevelUp, isScheduled, levelRank, lowestLevel } from './mastery'
 import type { Attempt, MasteryLevel, ProgressState, SessionRecord, VideoProgress } from './types'
+import { videoDayShares, videoDays } from './videoDays'
 import { VIDEO_COMPLETE_RATIO, playedReachSec } from './videoRule'
 
 export interface LessonStatus {
@@ -241,13 +242,14 @@ export interface DayActivity {
   questions: number
   /** questions left blank: "Show me how" before answering, or a timed test ran out */
   blank: number
-  /** lessons whose video was watched */
+  /** lessons whose video was played that day */
   videos: number
 }
 
 /**
  * Activity per local day. A day with any of the three is an active day (the calendar and the
- * streak); only `questions` counts as answered.
+ * streak); only `questions` counts as answered. A video counts on every day it was played
+ * (videoDays.ts), not only its latest.
  */
 export function dailyActivity(s: ProgressState): Map<string, DayActivity> {
   const out = new Map<string, DayActivity>()
@@ -264,7 +266,9 @@ export function dailyActivity(s: ProgressState): Map<string, DayActivity> {
     if (isBlankAttempt(a)) e.blank += 1
     else e.questions += 1
   }
-  for (const v of Object.values(s.videos)) if (v.watchedSec > 0 && v.updatedAt > 0) entry(dayKey(v.updatedAt)).videos += 1
+  for (const v of Object.values(s.videos)) {
+    for (const [key, d] of Object.entries(videoDays(v))) if (d.sec > 0) entry(key).videos += 1
+  }
   return out
 }
 
@@ -306,9 +310,9 @@ export function totals(s: ProgressState): { questions: number; correct: number; 
   }
 }
 
-/** Number of distinct open misconceptions across all skills. */
-export function openMisconceptionCount(s: ProgressState): number {
-  return Object.values(s.skills).reduce((n, sk) => n + sk.openMisconceptions.length, 0)
+/** Number of distinct open misconceptions across all skills (only the skills `keep` accepts, e.g. those review still asks). */
+export function openMisconceptionCount(s: ProgressState, keep: (skillId: string) => boolean = () => true): number {
+  return Object.values(s.skills).reduce((n, sk) => n + (keep(sk.skillId) ? sk.openMisconceptions.length : 0), 0)
 }
 
 /** True once the learner has done anything at all. */
@@ -317,17 +321,18 @@ export function hasActivity(s: ProgressState): boolean {
 }
 
 /**
- * The earliest moment the progress records anything (an answer, a set started, a video watched),
- * or null for a new learner. Old answers folded into the baseline are gone, but the fold's time is
- * after them, so it still bounds the start. With the first visit kept on the device
- * (preferences.ts), where the Days active calendar begins: the progress syncs, so this carries the
- * start to a new device.
+ * The earliest moment the progress records anything (an answer, a set started, a day a video was
+ * played), or null for a new learner. Old answers folded into the baseline are gone, but the fold's
+ * time is after them, so it still bounds the start. With the first visits (this browser's,
+ * preferences.ts, and the synced `firstVisit`), where the Days active calendar begins.
  */
 export function firstActivityAt(s: ProgressState): number | null {
   let first = Number.POSITIVE_INFINITY
   for (const a of s.attempts) if (a.ts > 0 && a.ts < first) first = a.ts
   for (const x of s.sessions) if (x.startedAt > 0 && x.startedAt < first) first = x.startedAt
-  for (const v of Object.values(s.videos)) if (v.watchedSec > 0 && v.updatedAt > 0 && v.updatedAt < first) first = v.updatedAt
+  for (const v of Object.values(s.videos)) {
+    for (const d of Object.values(videoDays(v))) if (d.sec > 0 && d.at > 0 && d.at < first) first = d.at
+  }
   if (s.baseline && s.baseline.at > 0 && s.baseline.at < first) first = s.baseline.at
   return Number.isFinite(first) ? first : null
 }
@@ -468,13 +473,13 @@ export type ActivityType = 'video' | 'practice' | 'review' | 'unit-test' | 'exam
 export const ACTIVITY_TYPES: readonly ActivityType[] = ['practice', 'review', 'unit-test', 'exam', 'video', 'quiz']
 
 export interface ActivityRow {
-  /** stable key: the session id, or "video:<lessonId>" */
+  /** stable key: the session id, or "video:<lessonId>:<YYYY-MM-DD>" (one row per day a video was played) */
   id: string
   ts: number
   type: ActivityType
   title: string
   href?: string
-  /** one line, e.g. "9/11 · 14 min" */
+  /** one line, e.g. "9/11 · 14 min" ('' for an earlier day of a video) */
   detail: string
   sessionId?: string
   lessonId?: string | null
@@ -563,9 +568,10 @@ export function minutesLabel(seconds: number): string {
 
 /**
  * What the learner actually did, newest first: every session with at least
- * one checked answer (opening a page logs nothing), and every lesson video
- * with at least a minute of real playback (dated by its last update; videos
- * keep one running total, not a per-day history).
+ * one checked answer (opening a page logs nothing), and, for every lesson
+ * video with at least a minute of real playback, one row for each day it was
+ * played on (videoDays.ts), with that day's time. The latest day's row says how
+ * far the video got; an earlier day's row has no detail.
  */
 export function activityLog(s: ProgressState, f: ActivityFilter = {}, names: ActivityNames = {}): ActivityRow[] {
   const types = f.types && f.types.length > 0 ? new Set(f.types) : null
@@ -620,22 +626,30 @@ export function activityLog(s: ProgressState, f: ActivityFilter = {}, names: Act
 
   if (!types || types.has('video')) {
     for (const v of Object.values(s.videos)) {
-      if (v.watchedSec < 60 || v.updatedAt <= 0 || !inRange(v.updatedAt)) continue
+      if (v.watchedSec < 60) continue
+      // each day's own seconds: a running total kept from before Dec 2026 counts no earlier day again
+      const days = videoDayShares(videoDays(v)).filter(([, d]) => d.sec > 0 && d.at > 0)
+      const lastDay = days.at(-1)?.[0]
       const lesson = names.lesson?.(v.lessonId) ?? lastSegment(v.lessonId)
       const pct = v.completed ? 100 : v.durationSec > 0 ? watchedPct(v, v.durationSec) : null
-      const row: ActivityRow = {
-        id: `video:${v.lessonId}`,
-        ts: v.updatedAt,
-        type: 'video',
-        title: `Watched ${minutesLabel(v.watchedSec)} of ${lesson}`,
-        detail: v.completed ? 'Video finished' : pct !== null ? `${pct}% of the video` : 'Video',
-        lessonId: v.lessonId,
-        seconds: v.watchedSec,
-        finished: v.completed,
+      for (const [key, d, sec] of days) {
+        if (!inRange(d.at)) continue
+        const latest = key === lastDay
+        const row: ActivityRow = {
+          id: `video:${v.lessonId}:${key}`,
+          ts: d.at,
+          type: 'video',
+          title: `Watched ${minutesLabel(sec)} of ${lesson}`,
+          // how far the video got is known for now only: the latest day says it
+          detail: !latest ? '' : v.completed ? 'Video finished' : pct !== null ? `${pct}% of the video` : 'Video',
+          lessonId: v.lessonId,
+          seconds: sec,
+          finished: latest && v.completed,
+        }
+        const href = names.href?.(row)
+        if (href) row.href = href
+        rows.push(row)
       }
-      const href = names.href?.(row)
-      if (href) row.href = href
-      rows.push(row)
     }
   }
 

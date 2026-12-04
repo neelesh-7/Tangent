@@ -26,7 +26,8 @@ import { ApiError, api, parseAccount } from '../api'
 import { AccountError, checkPassword, checkUsername, toAccountError } from './accountErrors'
 import { progressFingerprint } from './fingerprint'
 import { mergeProgress } from './merge'
-import { normalizeProgress } from './state'
+import { readFirstVisit } from './preferences'
+import { normalizeProgress, withFirstVisit } from './state'
 import { parseJson, safeStorage } from './storage'
 import { flushProgress, getProgress, replaceProgress, subscribeChanges } from './store'
 import type { Account, ProgressState, SyncStatus } from './types'
@@ -256,10 +257,11 @@ async function syncOnce(kind: SyncKind, myEpoch: number): Promise<void> {
       // local already contains everything the server has.
       const superset = serverUnchanged && hint.deviceId === local.deviceId
       let upload = local
-      if (!superset && remote) {
-        upload = mergeProgress(local, remote)
-        if (progressFingerprint(upload) !== progressFingerprint(local)) replaceProgress(upload)
-      }
+      if (!superset && remote) upload = mergeProgress(local, remote)
+      // this browser's first visit goes with the progress (the earliest is kept), so the Days active
+      // calendar starts on the same day on every device signed into the account
+      upload = withFirstVisit(upload, readFirstVisit())
+      if (progressFingerprint(upload) !== progressFingerprint(local) || upload.firstVisit !== local.firstVisit) replaceProgress(upload)
       const fp = progressFingerprint(upload)
       const serverFp = superset ? hint.syncedFp : remote ? progressFingerprint(remote) : null
       if (fp === serverFp) {

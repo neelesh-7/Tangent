@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { dayKey } from './dates'
 import { makeState, makeVideo, sessionWith } from './fixtures'
 import { recomputeSkills } from './mastery'
 import { MemoryStorage } from './testStorage'
-import { parseProgressFile, previewImport } from './transfer'
-import type { ProgressState } from './types'
+import { importAddsNothing, parseProgressFile, previewImport } from './transfer'
+import type { ProgressState, VideoProgress } from './types'
 
 function build(deviceId: string, history: ReturnType<typeof sessionWith>[], over: Partial<ProgressState> = {}): ProgressState {
   const attempts = history.flatMap((h) => h.attempts).sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1))
@@ -51,8 +52,97 @@ describe('previewImport', () => {
     expect(p.merged.sessions).toHaveLength(3)
     expect(p.merged.skills).toEqual(build('x', [practice, test, other]).skills)
     const again = previewImport(p.merged, exported)
-    expect(again).toMatchObject({ newAnswers: 0, newSessions: 0, newVideos: 0 })
+    expect(again).toMatchObject({ newAnswers: 0, newSessions: 0, newVideos: 0, moreVideos: 0 })
+    expect(importAddsNothing(again)).toBe(true)
     expect(again.merged.attempts).toHaveLength(5)
+  })
+})
+
+describe('previewImport, videos this device already has', () => {
+  const mon = new Date(2026, 10, 2, 16).getTime()
+  const tue = new Date(2026, 10, 3, 16).getTime()
+  const wed = new Date(2026, 10, 4, 16).getTime()
+  const local = (video: VideoProgress) => makeState({ deviceId: 'laptop', videos: { L1: video } })
+  const file = (video: VideoProgress) => makeState({ deviceId: 'phone', videos: { L1: video } })
+
+  it('counts a video the file has more watching of (time and days), as the merge keeps it', () => {
+    const mine = makeVideo({ lessonId: 'L1', watchedSec: 60, maxWatchedSec: 60, lastPositionSec: 60, updatedAt: mon, days: { [dayKey(mon)]: { at: mon, sec: 60 } } })
+    const theirs = makeVideo({
+      lessonId: 'L1',
+      watchedSec: 120,
+      maxWatchedSec: 95,
+      lastPositionSec: 95,
+      updatedAt: tue,
+      days: { [dayKey(mon)]: { at: mon, sec: 60 }, [dayKey(tue)]: { at: tue, sec: 60 } },
+    })
+    const p = previewImport(local(mine), file(theirs))
+    expect(p).toMatchObject({ videos: 1, newVideos: 0, moreVideos: 1, newAnswers: 0, newSessions: 0 })
+    expect(importAddsNothing(p)).toBe(false)
+    // what the import keeps: the larger numbers, both days, now watched
+    expect(p.merged.videos.L1).toMatchObject({ watchedSec: 120, maxWatchedSec: 95, completed: true })
+    expect(Object.keys(p.merged.videos.L1.days ?? {})).toEqual([dayKey(mon), dayKey(tue)])
+    // and the same file again adds nothing
+    expect(previewImport(p.merged, file(theirs))).toMatchObject({ moreVideos: 0 })
+  })
+
+  it('counts a file that only adds a day the video was played on, with no more time in all', () => {
+    // this device's copy is from before Dec 2026: no days, its time reads as played on its last day
+    const mine = makeVideo({ lessonId: 'L1', watchedSec: 120, maxWatchedSec: 80, lastPositionSec: 80, updatedAt: tue })
+    const theirs = makeVideo({
+      lessonId: 'L1',
+      watchedSec: 120,
+      maxWatchedSec: 80,
+      lastPositionSec: 80,
+      updatedAt: tue,
+      days: { [dayKey(mon)]: { at: mon, sec: 60 }, [dayKey(tue)]: { at: tue, sec: 60 } },
+    })
+    const p = previewImport(local(mine), file(theirs))
+    expect(p).toMatchObject({ newVideos: 0, moreVideos: 1 })
+    expect(p.merged.videos.L1.watchedSec).toBe(120)
+    expect(Object.keys(p.merged.videos.L1.days ?? {})).toContain(dayKey(mon))
+    expect(previewImport(p.merged, file(theirs))).toMatchObject({ moreVideos: 0 })
+  })
+
+  it('counts a video the file has more of played, even with less time spent (a faster speed)', () => {
+    const mine = makeVideo({ lessonId: 'L1', watchedSec: 60, maxWatchedSec: 60, updatedAt: mon, days: { [dayKey(mon)]: { at: mon, sec: 60 } } })
+    const theirs = makeVideo({ lessonId: 'L1', watchedSec: 40, maxWatchedSec: 80, updatedAt: mon, days: { [dayKey(mon)]: { at: mon, sec: 40 } } })
+    expect(previewImport(local(mine), file(theirs))).toMatchObject({ moreVideos: 1 })
+    // also when this device never learned the video's length
+    const noLength = { ...mine, durationSec: 0 }
+    expect(previewImport(local(noLength), file(theirs))).toMatchObject({ moreVideos: 1 })
+  })
+
+  it('adds nothing for a copy with less watching or only a newer resume point', () => {
+    const days = { [dayKey(mon)]: { at: mon, sec: 60 }, [dayKey(tue)]: { at: tue, sec: 60 } }
+    const mine = makeVideo({ lessonId: 'L1', watchedSec: 120, maxWatchedSec: 95, lastPositionSec: 30, completed: true, updatedAt: tue, days })
+    const older = makeVideo({ lessonId: 'L1', watchedSec: 60, maxWatchedSec: 60, lastPositionSec: 60, updatedAt: mon, days: { [dayKey(mon)]: { at: mon, sec: 60 } } })
+    const resumed = { ...mine, lastPositionSec: 70, updatedAt: wed }
+    for (const theirs of [older, resumed]) {
+      const p = previewImport(local(mine), file(theirs))
+      expect(p).toMatchObject({ videos: 1, newVideos: 0, moreVideos: 0 })
+      expect(importAddsNothing(p)).toBe(true)
+    }
+  })
+
+  it('does not count a replaced video’s older copy moved onto the new length: the share played is the same', () => {
+    // this device has the first half of the old 100 s video; the file has a little of its 200 s replacement
+    const mine = makeVideo({ lessonId: 'L1', watchedSec: 50, maxWatchedSec: 50, durationSec: 100, updatedAt: mon })
+    const theirs = makeVideo({ lessonId: 'L1', watchedSec: 10, maxWatchedSec: 10, durationSec: 200, updatedAt: tue })
+    const p = previewImport(local(mine), file(theirs))
+    expect(p.merged.videos.L1.maxWatchedSec / p.merged.videos.L1.durationSec).toBeCloseTo(0.5)
+    expect(p).toMatchObject({ moreVideos: 0 })
+  })
+
+  it('does not count the same video whose length another browser reports a little apart', () => {
+    // the phone's browser says 100 s, this one 100.04 s: the same video, the same 40 s played
+    const mine = makeVideo({ lessonId: 'L1', watchedSec: 50, maxWatchedSec: 40, lastPositionSec: 40, durationSec: 100.04, updatedAt: mon })
+    const theirs = makeVideo({ lessonId: 'L1', watchedSec: 50, maxWatchedSec: 40, lastPositionSec: 45, durationSec: 100, updatedAt: tue })
+    const p = previewImport(local(mine), file(theirs))
+    expect(p.merged.videos.L1).toMatchObject({ maxWatchedSec: 40, durationSec: 100 })
+    expect(p).toMatchObject({ moreVideos: 0 })
+    expect(importAddsNothing(p)).toBe(true)
+    // more of it played on the phone still counts
+    expect(previewImport(local(mine), file({ ...theirs, maxWatchedSec: 60 }))).toMatchObject({ moreVideos: 1 })
   })
 })
 

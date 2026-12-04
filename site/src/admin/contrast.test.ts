@@ -1,8 +1,9 @@
 /**
  * Non-text contrast (WCAG 1.4.11, 3:1) for the admin's small colour marks in both themes: the home
- * page's status dots, the fill of every checked checkbox and radio, what shows the current page in
- * the sidebar, the current analytics tab, the transcript's current cue and the chosen filter, the
- * analytics charts' series marks on the redesign's surfaces, and the text on a chosen filter's pill.
+ * page's status tiles and stat card tiles, the fill of every checked checkbox and radio, what shows
+ * the current page in the sidebar, the current analytics tab, the transcript's current cue and the
+ * chosen filter, the analytics charts' series marks on the redesign's surfaces, and the text on a
+ * chosen filter's pill and on the count pills.
  */
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -29,8 +30,11 @@ const LIGHT: Theme = {
     surface: '#676767',
     'surface-2': '#5f5f5f',
     'brand-50': '#585858',
+    ink: '#ffffff',
     faint: '#f2f2f2',
     muted: '#f4f4f4',
+    'line-strong': '#474747',
+    field: '#d6d6d6',
     'brand-200': '#8a8a8a',
     'brand-400': '#c8c8c8',
     'brand-600': '#ffffff',
@@ -40,6 +44,9 @@ const LIGHT: Theme = {
     success: '#c6ffde',
     danger: '#ffeef0',
     warning: '#fff2c9',
+    'success-soft': '#346046',
+    'danger-soft': '#82464b',
+    'warning-soft': '#645636',
     'success-mark': '#6be6a4',
     'danger-mark': '#ffb5bc',
     'warning-mark': '#ffc23d',
@@ -56,6 +63,8 @@ const DARK: Theme = {
     'brand-50': '#2a2a2a',
     faint: '#a3a3a3',
     muted: '#b8b8b8',
+    'line-strong': '#404040',
+    field: '#767676',
     'brand-200': '#4f4f4f',
     'brand-400': '#8f8f8f',
     'on-brand': '#141414',
@@ -63,6 +72,9 @@ const DARK: Theme = {
     success: '#3fcf8e',
     danger: '#ff6b72',
     warning: '#ffb84d',
+    'success-soft': '#0f2a20',
+    'danger-soft': '#331517',
+    'warning-soft': '#33240f',
     'success-mark': '#3fcf8e',
     'danger-mark': '#ff6b72',
     'warning-mark': '#ffb84d',
@@ -80,20 +92,6 @@ function luminance(hex: string): number {
 function contrast(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
   return (hi + 0.05) / (lo + 0.05)
-}
-/** CIE76 distance between two sRGB hexes in CIELAB (D65): how far apart two hues look. */
-function deltaE(a: string, b: string): number {
-  const lab = (hex: string) => {
-    const [r, g, b] = [1, 3, 5].map((i) => {
-      const c = parseInt(hex.slice(i, i + 2), 16) / 255
-      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-    })
-    const f = (t: number) => (t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116)
-    const [x, y, z] = [(0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, 0.2126 * r + 0.7152 * g + 0.0722 * b, (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883].map(f)
-    return [116 * y - 16, 500 * (x - y), 200 * (y - z)]
-  }
-  const [p, q] = [lab(a), lab(b)]
-  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
 }
 function colour(theme: Theme, name: string): string {
   if (name === 'white') return '#ffffff'
@@ -122,8 +120,8 @@ describe('the copy of the tokens', () => {
   })
 })
 
-describe('status dots on the dashboard home', () => {
-  // one job per status the dashboard shows, each a different tone (rejected is the outline one)
+describe('status tiles on the dashboard home', () => {
+  // one job per status the dashboard shows, each tone among them (rejected is the hollow one)
   const statuses = ['queued', 'processing', 'ready_for_review', 'published', 'failed', 'rejected']
   const NOW = Date.UTC(2026, 10, 17, 15, 0)
   const html = renderToStaticMarkup(
@@ -138,53 +136,80 @@ describe('status dots on the dashboard home', () => {
       now: NOW,
     }),
   )
-  const dots = [...html.matchAll(/<span aria-hidden="true" class="size-2\.5 shrink-0 rounded-full ([^"]*)"/g)].map((m) => m[1])
+  const tiles = [...html.matchAll(/<span aria-hidden="true" class="grid size-9 shrink-0 place-items-center rounded-lg ([^"]*)">(<svg.*?<\/svg>)<\/span>/g)].map((m) => ({
+    classes: m[1],
+    icon: m[2],
+  }))
 
-  /** The colour a dot's classes paint (fill or ring) in a theme: the dark: class wins in dark mode. */
-  function dotColour(classes: string, theme: Theme): string {
+  /** The colour a tile's classes give `prefix` (bg, text or border) in a theme: a dark: class wins in dark mode; null for none. */
+  function tone(classes: string, prefix: 'bg' | 'text' | 'border', theme: Theme): string | null {
     const named = classes
       .split(' ')
-      .map((c) => /^(dark:)?(?:bg|border)-([a-z][\w-]*)$/.exec(c))
+      .map((c) => new RegExp(`^(dark:)?${prefix}-([a-z][\\w-]*)$`).exec(c))
       .filter((m): m is RegExpExecArray => m !== null)
     const pick = (theme.dark ? named.find((m) => m[1]) : undefined) ?? named.find((m) => !m[1])
-    if (!pick) throw new Error(`no colour class in "${classes}"`)
-    return colour(theme, pick[2])
+    return pick ? colour(theme, pick[2]) : null
   }
 
-  it('draws one dot per job, a different one for each tone', () => {
-    expect(dots).toHaveLength(statuses.length)
-    expect(new Set(dots).size).toBe(statuses.length)
+  it('draws one tile per job, each tone its own tint and each status its own icon', () => {
+    expect(tiles).toHaveLength(statuses.length)
+    expect(new Set(tiles.map((t) => t.classes)).size).toBe(statuses.length)
+    expect(new Set(tiles.map((t) => t.icon)).size).toBe(statuses.length)
+    // the job waiting on you is the white tile, as the redesign's pills are white
+    expect(tiles[statuses.indexOf('ready_for_review')].classes.split(' ')).toEqual(expect.arrayContaining(['bg-brand-600', 'text-on-brand']))
   })
 
-  it('tells the filled dots apart by colour, not just by class name, in both themes', () => {
-    // two dots differ when one is 1.5:1 lighter than the other, or their hues are 20 or more apart
-    // (CIE76); the hollow ring (rejected) differs by its shape
-    const filled = dots.filter((classes) => classes.split(' ').some((c) => /^bg-/.test(c)))
-    expect(filled).toHaveLength(statuses.length - 1)
-    const alike: string[] = []
+  it('keeps every icon at 3:1 against its tile, in both themes', () => {
+    const low: string[] = []
     for (const theme of THEMES) {
-      const hexes = filled.map((classes) => ({ classes, hex: dotColour(classes, theme) }))
-      for (const [i, a] of hexes.entries()) {
-        for (const b of hexes.slice(i + 1)) {
-          if (contrast(a.hex, b.hex) < 1.5 && deltaE(a.hex, b.hex) < 20) {
-            alike.push(`${theme.name}: "${a.classes}" (${a.hex}) and "${b.classes}" (${b.hex}) look alike`)
-          }
+      for (const { classes } of tiles) {
+        const icon = tone(classes, 'text', theme)
+        if (!icon) throw new Error(`no icon colour in "${classes}"`)
+        const fill = tone(classes, 'bg', theme)
+        // a hollow tile shows the panel, or the row's hover fill, through it
+        for (const bg of fill ? [fill] : [colour(theme, 'surface'), colour(theme, 'surface-2')]) {
+          const ratio = contrast(icon, bg)
+          if (ratio < 3) low.push(`${theme.name}: "${classes}" icon on ${bg} is ${ratio.toFixed(2)}:1`)
         }
       }
     }
-    expect(alike).toEqual([])
+    expect(low).toEqual([])
   })
 
-  it('keeps every dot at 3:1 against the panel and the row hover, in both themes', () => {
-    const low = THEMES.flatMap((theme) =>
-      dots.flatMap((classes) =>
-        ['surface', 'surface-2']
-          .map((bg) => ({ bg, ratio: contrast(dotColour(classes, theme), colour(theme, bg)) }))
-          .filter(({ ratio }) => ratio < 3)
-          .map(({ bg, ratio }) => `${theme.name}: "${classes}" on ${bg} is ${ratio.toFixed(2)}:1`),
-      ),
-    )
-    expect(low).toEqual([])
+  it('outlines a hollow tile at 3:1 against the panel and the row hover, in both themes', () => {
+    const hollow = tiles.filter(({ classes }) => !classes.split(' ').some((c) => c.startsWith('bg-')))
+    expect(hollow).toHaveLength(1)
+    for (const theme of THEMES) {
+      for (const { classes } of hollow) {
+        const border = tone(classes, 'border', theme)
+        if (!border) throw new Error(`no border colour in "${classes}"`)
+        for (const bg of ['surface', 'surface-2']) expect(contrast(border, colour(theme, bg)), `${theme.name}: "${classes}" on ${bg}`).toBeGreaterThanOrEqual(3)
+      }
+    }
+  })
+})
+
+describe('the stat cards’ icon tiles and the count pills', () => {
+  const sources = import.meta.glob<string>(['./home/HomePage.tsx', './parts.tsx'], { query: '?raw', import: 'default', eager: true })
+  const literal = (file: string, re: RegExp) => re.exec(sources[file] ?? '')?.[1] ?? ''
+
+  it('draws each stat card’s icon at 3:1 on its tile, in both themes', () => {
+    const tile = literal('./home/HomePage.tsx', /const STAT_TILE_CLASS = '([^']*)'/).split(' ')
+    const fill = tile.find((c) => c.startsWith('bg-'))?.slice(3)
+    const icon = tile.find((c) => c.startsWith('text-'))?.slice(5)
+    expect([fill, icon]).toEqual(['brand-50', 'ink'])
+    for (const theme of THEMES) {
+      expect(contrast(colour(theme, icon ?? ''), colour(theme, fill ?? '')), theme.name).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it('sets a count in a white pill, its digits at 4.5:1 in both themes', () => {
+    const pill = literal('./parts.tsx', /export const countPillClass =\s*'([^']*)'/).split(' ')
+    expect(pill).toEqual(expect.arrayContaining(['rounded-full', 'bg-brand-600', 'text-on-brand']))
+    for (const theme of THEMES) {
+      expect(colour(theme, 'brand-600'), theme.name).toBe('#ffffff')
+      expect(contrast(colour(theme, 'on-brand'), colour(theme, 'brand-600')), theme.name).toBeGreaterThanOrEqual(4.5)
+    }
   })
 })
 

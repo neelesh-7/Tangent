@@ -2,11 +2,11 @@ WEBVTT
 
 00:00:00.100 --> 00:00:04.970
 Here we have car A leaves the intersection
-heading south at 20 kilometers per hour.
+heading south at 20 kilometres per hour.
 
 00:00:05.100 --> 00:00:10.650
 One hour later, car B leaves the same
-intersection heading east at 30 kilometers per
+intersection heading east at 30 kilometres per
 
 00:00:10.500 --> 00:00:16.110
 hour. How fast is the distance between
@@ -44,12 +44,12 @@ So let's go through it. in our first sentence,
 we have car A leaves an intersection
 
 00:00:49.060 --> 00:00:54.290
-heading south at 20 kilometers per hour. I
+heading south at 20 kilometres per hour. I
 don't think we have any unknowns here,
 
 00:00:54.180 --> 00:00:58.850
 but we are given that A is going south at 20
-kilometers per hour. So that's a good
+kilometres per hour. So that's a good
 
 00:00:58.700 --> 00:01:02.090
 piece of information that we can use to
@@ -60,7 +60,7 @@ Now, the next sentence, we have one hour later,
 car B leaves the same intersection
 
 00:01:08.170 --> 00:01:13.760
-heading east at 30 kilometers per hour. Again,
+heading east at 30 kilometres per hour. Again,
 here we have information about car
 
 00:01:13.610 --> 00:01:18.980
@@ -191,7 +191,7 @@ can draw A as an arrow
 
 00:03:44.090 --> 00:03:49.630
 here, and have this be its 20
-kilometers per hour, and have it
+kilometres per hour, and have it
 
 00:03:49.480 --> 00:03:54.350
 going south or down. And then we also have
@@ -199,7 +199,7 @@ B, and we can label this A.
 
 00:03:55.390 --> 00:03:59.360
 And then we also have B going east at 30
-kilometers per hour, so we can also draw
+kilometres per hour, so we can also draw
 
 00:03:59.210 --> 00:04:03.120
 what B is doing. And because it's at the same
@@ -207,7 +207,7 @@ intersection as it's mentioned, we
 
 00:04:02.970 --> 00:04:07.750
 know that they start at the same point. And then
-I can draw here 30 kilometers per
+I can draw here 30 kilometres per
 
 00:04:07.600 --> 00:04:08.030
 hour
@@ -268,31 +268,31 @@ our distance of A is, we'll keep that as
 lowercase a, we'll say a lowercase
 
 00:05:19.440 --> 00:05:23.990
-a equals the 20 kilometers per hour
+a equals the 20 kilometres per hour
 
 00:05:24.100 --> 00:05:29.590
 multiplied by the two hours it took A.
 So here the hours can cancel
 
 00:05:29.440 --> 00:05:34.810
-out, and then we have 40 kilometers per, just
-kilometers, sorry, not kilometers per
+out, and then we have 40 kilometres per, just
+kilometres, sorry, not kilometres per
 
 00:05:34.660 --> 00:05:38.830
 hour, for A. That's how far A
-traveled. And for B,
+travelled. And for B,
 
 00:05:39.330 --> 00:05:43.280
-we know that it traveled 30
-kilometers per hour,
+we know that it travelled 30
+kilometres per hour,
 
 00:05:44.210 --> 00:05:49.500
 and because it was one hour later than A, it
-only traveled for one hour. So we're
+only travelled for one hour. So we're
 
 00:05:49.350 --> 00:05:53.160
 going to multiply this by one hour, and
-then we get 30 kilometers for B.
+then we get 30 kilometres for B.
 
 00:05:54.090 --> 00:05:57.560
 Now, if we draw A and B, we
@@ -390,7 +390,7 @@ the rates of A and B, because we
 
 00:07:57.920 --> 00:08:02.610
 have them from up here. And these are the rates
-for A and B, right? As I labeled
+for A and B, right? As I labelled
 
 00:08:02.460 --> 00:08:07.530
 them capital and capital. So the only two
@@ -436,27 +436,27 @@ for our dc over dt,
 
 00:08:54.350 --> 00:08:58.500
 because this would be our C. And of course,
-this is in kilometers, right?
+this is in kilometres, right?
 
 00:08:59.920 --> 00:09:05.370
 So plugging everything into our principal
 equation, we have 2 times 40
 
 00:09:05.220 --> 00:09:06.710
-for A, 40 kilometers,
+for A, 40 kilometres,
 
 00:09:09.150 --> 00:09:13.850
 times 20 for our rate of A, 20
-kilometers per hour,
+kilometres per hour,
 
 00:09:14.110 --> 00:09:19.380
-plus 2 times B, which is 30 kilometers,
+plus 2 times B, which is 30 kilometres,
 
 00:09:19.990 --> 00:09:23.120
-times 30 kilometers per hour
+times 30 kilometres per hour
 
 00:09:24.600 --> 00:09:30.170
-equals 2 times 50 kilometers, which is
+equals 2 times 50 kilometres, which is
 
 00:09:30.020 --> 00:09:30.570
 our C,
@@ -479,11 +479,11 @@ squared, which would be 1
 ,600.
 
 00:09:53.650 --> 00:09:59.160
-And this kilometers is going to be kilometers
+And this kilometres is going to be kilometres
 squared over h because we have 2
 
 00:09:59.010 --> 00:10:04.260
-kilometers, so it's kilometers per hour squared.
+kilometres, so it's kilometres per hour squared.
 And then here we have 30 times 30,
 
 00:10:04.310 --> 00:10:09.420
@@ -491,15 +491,15 @@ which is 900, times 2, which is 1 ,800.
 So we're going to do plus
 
 00:10:09.850 --> 00:10:14.290
-1 ,800 kilometers
+1 ,800 kilometres
 
 00:10:14.140 --> 00:10:19.760
 squared per hour. And we're going
 to divide that all by 2
 
 00:10:19.610 --> 00:10:23.600
-times 50 kilometers, which is
-100 kilometers.
+times 50 kilometres, which is
+100 kilometres.
 
 00:10:25.280 --> 00:10:28.850
 And this will then go to
@@ -513,14 +513,14 @@ if we add these two together, it becomes
 
 00:10:40.370 --> 00:10:45.980
 100 is 34. And here we have
-kilometers squared per hour,
+kilometres squared per hour,
 
 00:10:45.890 --> 00:10:50.880
-and here we have one kilometer. So we can divide
+and here we have one kilometre. So we can divide
 one, divide one, divide one. So it
 
 00:10:50.730 --> 00:10:53.860
-becomes 34 kilometers per hour.
+becomes 34 kilometres per hour.
 
 00:10:54.550 --> 00:10:59.950
 That is the answer to our question. Quick recap,

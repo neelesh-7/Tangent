@@ -13,7 +13,8 @@ export const GENERIC_MISTAKE_COPY: Record<GenericMistake, { title: string; body:
   factor: { title: 'Off by a constant factor', body: 'Your answer is a multiple of the correct one, so a coefficient was lost or doubled somewhere.' },
   rounding: { title: 'Rounding', body: 'Very close, but outside the allowed error. Keep exact values until the last step, then round as asked.' },
   unsimplified: { title: 'Not in the form asked for', body: 'Your answer is equivalent, but the question wanted a specific form.' },
-  unparseable: { title: 'We couldn’t read that answer', body: 'Check brackets, fractions and exponents, then try typing it again.' },
+  // a past answer: practice shows the full solution at once and offers no second try (problem/messages.ts)
+  unparseable: { title: 'We couldn’t read that answer', body: 'It may have had a missing bracket or a stray symbol. Next time, check brackets, fractions and exponents.' },
   blank: { title: 'No answer entered', body: 'This part was left blank.' },
   'partial-set': { title: 'Some values missing or extra', body: 'Some of your values are right, but the set of answers is not complete or has extras.' },
   'wrong-order': { title: 'Right values, wrong order', body: 'The numbers are right but in the wrong slots. Check which coordinate or component goes where.' },

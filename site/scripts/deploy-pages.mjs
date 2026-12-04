@@ -13,10 +13,15 @@
  * the API host's /api/health must answer { ok: true } first. Only the built site and the lesson
  * media are published, never the source code.
  *
- * Needs: ../deploy/web-videos/<id>-720p.mp4 for every lesson video (each under GitHub's
- * 100 MB file limit) and the GitHub CLI (`gh`) signed in. A lesson whose video was replaced from
- * the admin dashboard (lessons/video-overrides/) plays from the media host, so its old 720p file is
- * skipped ("skipped N replaced video(s)"; docs/REUPLOAD.md).
+ * Needs: ../deploy/web-videos/<id>-720p.mp4 for every lesson video the site serves (each under
+ * GitHub's 100 MiB file limit) and the GitHub CLI (`gh`) signed in. A lesson whose video was replaced
+ * from the admin dashboard (lessons/video-overrides/) plays from the media host, so its old 720p file
+ * is skipped ("skipped N replaced video(s)"; docs/REUPLOAD.md). Every new lesson video streams from
+ * the media host too: the site is near the Pages size cap (src/content/mcv4u/generated.test.ts).
+ *
+ * Every page of the app (App.tsx's routes, filled in from the published lessons) gets a copy of
+ * index.html at its address, so a direct load or a refresh answers 200 instead of 404.html's 404
+ * (scripts/pages-site.ts says how GitHub Pages finds them).
  */
 import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -28,7 +33,7 @@ const DEPLOY = resolve(SITE, '..', 'deploy')
 const BUILD = join(DEPLOY, 'build') // fresh static build
 const OUT = join(DEPLOY, 'site') // the published repo (keeps its .git)
 const WEB_VIDEOS = join(DEPLOY, 'web-videos')
-const MAX_FILE_BYTES = 95 * 1024 * 1024 // GitHub rejects files over 100 MB
+const MAX_FILE_BYTES = 95 * 1024 * 1024 // GitHub rejects files over 100 MiB
 // GitHub Pages: a published site may be at most 1 GB. Compared in bytes, with room to spare.
 const MAX_SITE_BYTES = 990_000_000
 const push = process.argv.includes('--push')
@@ -155,7 +160,7 @@ for (const file of overrideFiles) {
 console.log(`skipped ${skipped} replaced video(s)`)
 if (videos.size === 0 && overrideFiles.length === 0) throw new Error('no lesson points at a 720p video')
 for (const [name, file] of videos) {
-  if (!existsSync(join(WEB_VIDEOS, name))) throw new Error(`missing ${name} (needed by ${file}) — put it in ${WEB_VIDEOS}`)
+  if (!existsSync(join(WEB_VIDEOS, name))) throw new Error(`missing ${name} (needed by ${file}): put it in ${WEB_VIDEOS}`)
   cpSync(join(WEB_VIDEOS, name), join(media('videos'), name))
 }
 for (const [sub, ext] of [['posters', '.jpg'], ['captions', '.vtt']]) {
@@ -166,8 +171,9 @@ for (const [sub, ext] of [['posters', '.jpg'], ['captions', '.vtt']]) {
 // The ring: the lessons as this build shows them (video overrides applied), read the way
 // make-teasers.mjs reads them. A teaser or cover is published only for a stem in ringStems.
 const { tsImport } = await import('tsx/esm/api')
-const { allLessons } = await tsImport('../src/content/index.ts', import.meta.url)
+const { allLessons, courses } = await tsImport('../src/content/index.ts', import.meta.url)
 const { lessonMedia } = await tsImport('../src/content/lessonMedia.ts', import.meta.url)
+const { appPagePaths, pageFiles, relativeUrls, routePatterns, sizeText } = await tsImport('./pages-site.ts', import.meta.url)
 const ringStems = new Set()
 for (const { lesson } of allLessons()) {
   const m = lessonMedia(lesson)
@@ -191,14 +197,30 @@ if (ringStems.size > 0 && existsSync(atlasJson)) {
 const ringText = ringStale.length > 0 ? `; ring out of date, run node scripts/make-teasers.mjs and commit (${ringStale.join(', ')})` : ''
 console.log(`ring: ${ringStems.size} teaser(s) and cover(s)${ringText}`)
 
-// 4. GitHub Pages: serve files as-is, send unknown paths to the app, keep the preview out of search.
+// 4. GitHub Pages: serve files as-is, keep the site out of search, and answer every page of the app
+// with the app. Pages has no rewrite for a single-page app: a path with no file gets 404.html with
+// status 404, which the browser logs as an error. So index.html is written again at each page's
+// address (`<path>.html` for /path and `<path>/index.html` for /path/; pages-site.ts has how Pages
+// finds them). Any other path still gets 404.html, where the app shows "page not found".
 writeFileSync(join(OUT, '.nojekyll'), '')
 if (CUSTOM_DOMAIN) writeFileSync(join(OUT, 'CNAME'), `${CUSTOM_DOMAIN}\n`)
 const noindex = '<meta name="robots" content="noindex, nofollow" />'
 const index = readFileSync(join(OUT, 'index.html'), 'utf8').replace('<head>', `<head>\n    ${noindex}`)
+if (!index.includes(noindex)) throw new Error('index.html has no <head> tag for the noindex line')
+const relative = relativeUrls(index)
+if (relative.length > 0) throw new Error(`index.html has links that do not start with / (${relative.join(', ')}): they break on pages in folders`)
 writeFileSync(join(OUT, 'index.html'), index)
-writeFileSync(join(OUT, '404.html'), index) // client-side routes (/course/…) load the app
+writeFileSync(join(OUT, '404.html'), index) // any other path: the app's "page not found"
 writeFileSync(join(OUT, 'robots.txt'), 'User-agent: *\nDisallow: /\n')
+const pagePaths = appPagePaths(routePatterns(readFileSync(join(SITE, 'src', 'App.tsx'), 'utf8')), courses)
+for (const path of pagePaths) {
+  for (const file of pageFiles(path)) {
+    const to = join(OUT, ...file.split('/'))
+    if (existsSync(to)) throw new Error(`the page ${path} would overwrite ${file}, which is already in the site`)
+    mkdirSync(dirname(to), { recursive: true })
+    writeFileSync(to, index)
+  }
+}
 
 // 5. Nothing over GitHub's file limit, and the whole site under the Pages size cap.
 let total = 0
@@ -210,18 +232,17 @@ const walk = (dir) => {
     if (st.isDirectory()) walk(p)
     else {
       total += st.size
-      if (st.size > MAX_FILE_BYTES) throw new Error(`${p} is ${(st.size / 1048576).toFixed(1)} MB — over GitHub's limit`)
+      if (st.size > MAX_FILE_BYTES) throw new Error(`${p} is ${sizeText(st.size)}, over the ${sizeText(MAX_FILE_BYTES)} file cap (GitHub rejects files over 100 MiB)`)
     }
   }
 }
 walk(OUT)
 // (publish-committed.sh shows only lines matching Staged|->|Site:|rror|up-to-date; worker.py reads
-// the byte count from the Staged line)
+// the byte count from the Staged line, so sizeText keeps it first: "N bytes, x MB, y MiB")
 const accounts = API_ORIGIN ? `accounts on, API ${API_ORIGIN}` : 'accounts off'
-const sizeText = (bytes) => `${bytes.toLocaleString('en-US')} bytes, ${(bytes / 1048576).toFixed(1)} MiB`
 // the skip count and a stale ring again here, since publish-committed.sh shows only this line of the log
 const replacedText = skipped > 0 ? `; skipped ${skipped} replaced video(s)` : ''
-console.log(`\nStaged ${OUT} (${sizeText(total)}; ${accounts}${replacedText}${ringText})`)
+console.log(`\nStaged ${OUT} (${sizeText(total)}; ${pagePaths.length} app pages; ${accounts}${replacedText}${ringText})`)
 if (total > MAX_SITE_BYTES) {
   throw new Error(`the site is ${sizeText(total)}, over the ${sizeText(MAX_SITE_BYTES)} cap (GitHub Pages allows 1 GB): move videos to the media host`)
 }

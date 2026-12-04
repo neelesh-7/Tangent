@@ -6,12 +6,13 @@ import { ArrowRightIcon, UserIcon } from '../ui/Icon'
 /**
  * The optional account, offered once at the end of the page (only when accounts are on): one row
  * between two lines, the icon in the label column, the button in the arrow column. It sets its own
- * calm ring setting (STAGE_PRESETS.quiet), so the ring is calm behind it whatever comes before.
+ * ring setting, like imdday's last section above its footer: greyscale plates hanging along the
+ * top of the screen (STAGE_PRESETS.plates), dim, with no labels and no card opening.
  */
 export function AccountStrip() {
   const titleId = useId()
   const sectionRef = useRef<HTMLElement>(null)
-  useStageSection(sectionRef, STAGE_PRESETS.quiet)
+  useStageSection(sectionRef, STAGE_PRESETS.plates)
   return (
     <section ref={sectionRef} aria-labelledby={titleId} className="tg-home-pad pt-[calc(2.5rem+3vw)] pb-[calc(3rem+4vw)]">
       <div className="grid-row-cols items-start border-y border-line py-row-pad max-md:grid-cols-[var(--left-col)_minmax(0,1fr)]">

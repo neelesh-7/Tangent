@@ -9,11 +9,16 @@ import {
   registerOntarioFixtures,
   TH_FIND_AB,
 } from '../components/problem/__fixtures__/ontarioQuiz'
+import { courses, getSkill } from '../content/index'
 import { demoLesson } from '../content/mcv4u/skills/demoLesson'
-import type { Lesson, SetItem } from '../content/types'
+import { RELATED_RATES_CARTESIAN_SKILL_IDS as CARTESIAN } from '../content/mcv4u/skills/related-rates-cartesian'
+import { RELATED_RATES_SPHERES_SKILL_IDS as SPHERES } from '../content/mcv4u/skills/related-rates-circles-spheres-squares'
+import type { Course, Lesson, SetItem, Unit } from '../content/types'
+import { dueSkills } from '../lib/progress/selectors'
 import type { Attempt, MasteryLevel, ProgressState, SkillProgress } from '../lib/progress/types'
 import type { ProblemRef } from './api'
 import { generateProblem } from './generate'
+import { heldBackSkillIds, heldBackSkillsOf, isAskableSkill, isHeldBackSkill, reviewDueSkills } from './heldBack'
 import { createRng } from './rng'
 import {
   buildPracticeSet,
@@ -536,5 +541,136 @@ describe('buildReviewSet', () => {
     const a = buildReviewSet(s, { now: NOW })
     const b = buildReviewSet(s, { now: NOW })
     expect(a.map((r) => r.seed)).not.toEqual(b.map((r) => r.seed))
+  })
+})
+
+// ---------------------------------------------------------------------------
+// held-back skills (a lesson's heldBackSkills: generators kept, the video doesn't teach them yet)
+// ---------------------------------------------------------------------------
+
+describe('held-back skills', () => {
+  const LADDER = CARTESIAN.ladder
+  const TWO_CARS = CARTESIAN.twoCars
+  const AREAS = SPHERES.circleSquareArea
+  const VOLUMES = SPHERES.sphereCubeVolume
+  const CARS_LESSON = 'mcv4u.u2.related-rates-cartesian'
+  const BALLOON_LESSON = 'mcv4u.u2.related-rates-circles-spheres-squares'
+  const firstMisconception = (skillId: string): string => getSkill(skillId)?.misconceptionIds[0] as string
+
+  it('are the published lessons’ heldBackSkills: the ladder, the areas and the volumes among them', () => {
+    const held = heldBackSkillIds()
+    for (const id of [LADDER, AREAS, VOLUMES]) {
+      expect(held.has(id), id).toBe(true)
+      expect(isHeldBackSkill(id), id).toBe(true)
+      expect(isAskableSkill(id), id).toBe(false)
+      // the generators are kept for when a video teaches them
+      expect(getSkill(id), id).toBeDefined()
+    }
+    expect(isHeldBackSkill(TWO_CARS)).toBe(false)
+    expect(isAskableSkill(TWO_CARS)).toBe(true)
+    expect(isAskableSkill('old.skill')).toBe(false)
+    // never a skill a published lesson teaches
+    const taught = new Set(courses.flatMap((c) => c.units.flatMap((u) => u.lessons.flatMap((l) => l.skills))))
+    for (const id of held) expect(taught.has(id), id).toBe(false)
+  })
+
+  it('stay askable when another lesson’s video teaches them', () => {
+    const base = courses[0] as Course
+    const at = (id: string, skills: string[], heldBackSkills: string[]): Lesson => ({ id, slug: id, title: id, summary: '', status: 'ready', skills, heldBackSkills })
+    const unit: Unit = { ...(base.units[0] as Unit), lessons: [at('a', ['x'], ['y', 'z']), at('b', ['z'], [])] }
+    expect([...heldBackSkillsOf([{ ...base, units: [unit] }])]).toEqual(['y'])
+  })
+
+  it('a past ladder mistake gives no ladder item in review; the answers stay in the history', () => {
+    const misc = firstMisconception(LADDER)
+    const s = state(
+      [
+        attempt({ skillId: LADDER, correct: false, difficulty: 2, misconceptionId: misc, lessonId: CARS_LESSON, daysAgo: 1 }),
+        attempt({ skillId: LADDER, correct: false, difficulty: 2, misconceptionId: misc, lessonId: CARS_LESSON }),
+        attempt({ skillId: TWO_CARS, correct: false, difficulty: 2, lessonId: CARS_LESSON }),
+      ],
+      [skill(LADDER, 'attempted', [misc], { [misc]: 2 }), skill(TWO_CARS, 'attempted')],
+    )
+    for (const opts of [{}, { lessonId: CARS_LESSON }, { max: 20 }]) {
+      const refs = review(s, opts)
+      expect(refs.length, JSON.stringify(opts)).toBeGreaterThan(0)
+      expect(refs.map((r) => r.skillId)).not.toContain(LADDER)
+      expect(refs.every((r) => r.skillId === TWO_CARS && r.reason === 'mistake')).toBe(true)
+    }
+    // only held-back mistakes: nothing to practice, not even the weakest-skills fallback
+    const onlyLadder = state([attempt({ skillId: LADDER, correct: false, lessonId: CARS_LESSON })], [skill(LADDER, 'attempted', [misc], { [misc]: 1 })])
+    expect(review(onlyLadder)).toEqual([])
+    expect(review(onlyLadder, { lessonId: CARS_LESSON })).toEqual([])
+    // the answer is still in the saved progress, and the mistakes log can still show its question
+    expect(onlyLadder.attempts.map((a) => a.skillId)).toEqual([LADDER])
+    const old = onlyLadder.attempts[0] as Attempt
+    expect(generateProblem({ skillId: old.skillId, seed: old.seed, difficulty: old.difficulty }).skillId).toBe(LADDER)
+  })
+
+  it('leaves the balloon lesson’s circles, squares and volumes out of review too', () => {
+    const s = state(
+      [
+        attempt({ skillId: AREAS, correct: false, lessonId: BALLOON_LESSON, daysAgo: 1 }),
+        attempt({ skillId: VOLUMES, correct: false, lessonId: BALLOON_LESSON }),
+        attempt({ skillId: AREAS, correct: true, lessonId: BALLOON_LESSON }),
+      ],
+      [skill(AREAS, 'attempted'), skill(VOLUMES, 'familiar')],
+    )
+    expect(review(s)).toEqual([])
+    expect(review(s, { lessonId: BALLOON_LESSON })).toEqual([])
+  })
+
+  it('the due count leaves a held-back skill out, and the due review asks what it counts', () => {
+    const s = state(
+      [
+        attempt({ skillId: LADDER, correct: true, difficulty: 2, lessonId: CARS_LESSON, daysAgo: 8 }),
+        attempt({ skillId: TWO_CARS, correct: true, difficulty: 2, lessonId: CARS_LESSON, daysAgo: 8 }),
+      ],
+      [dueSkill(LADDER, 3), dueSkill(VOLUMES, 2), dueSkill(TWO_CARS, 1)],
+    )
+    // still scheduled in the saved progress…
+    expect(dueSkills(s, NOW).map((d) => d.skillId)).toEqual([LADDER, VOLUMES, TWO_CARS])
+    // …but not counted and not asked
+    const counted = reviewDueSkills(s, NOW)
+    expect(counted.map((d) => d.skillId)).toEqual([TWO_CARS])
+    const due = review(s, { focus: 'due' })
+    expect(due).toHaveLength(counted.length * DUE_PER_SKILL)
+    expect(due.every((r) => r.skillId === TWO_CARS && r.reason === 'due')).toBe(true)
+    expect(review(s).map((r) => r.skillId)).not.toContain(LADDER)
+    // only held-back skills due: nothing to count, nothing to ask
+    const heldOnly = state([], [dueSkill(LADDER, 3), dueSkill(AREAS, 1)])
+    expect(reviewDueSkills(heldOnly, NOW)).toEqual([])
+    expect(review(heldOnly, { focus: 'due' })).toEqual([])
+    expect(review(heldOnly)).toEqual([])
+  })
+
+  it('practice sets and sectioned tests skip a held-back skill', () => {
+    const custom: Lesson = {
+      ...lesson(),
+      practice: {
+        targetMinutes: 5,
+        items: [
+          { skillId: TWO_CARS, count: 2, difficulty: 1 },
+          { skillId: LADDER, count: 3 },
+        ],
+      },
+    }
+    const refs = buildPracticeSet(custom, { rng: createRng(1) })
+    expect(refs.length).toBeGreaterThan(0)
+    expect(refs.every((r) => r.skillId === TWO_CARS)).toBe(true)
+    expect(
+      slotsFromItems([
+        { skillId: LADDER, count: 2 },
+        { skillId: VOLUMES, count: 1 },
+      ]),
+    ).toEqual([])
+    const test = buildSectionedTest(
+      [
+        { skillId: LADDER, difficulty: 2 },
+        { skillId: TWO_CARS, difficulty: 1 },
+      ],
+      { rng: createRng(2) },
+    )
+    expect(test.map((r) => r.skillId)).toEqual([TWO_CARS])
   })
 })

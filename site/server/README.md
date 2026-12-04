@@ -47,7 +47,7 @@ shorthand (which turns `changeOrigin` on, so every sign-up, sign-in, progress sa
 | `REPORTS_GLOBAL_LIMIT_PER_HOUR` | `2000` | Reports accepted per hour from everyone together, a ceiling on table growth during a flood. |
 | `ADMIN_TOKEN` | none (admin view off) | Turns on the read-only `GET /api/reports` view (see "Reports" below). Use a long random value (at least 16 characters, e.g. `openssl rand -base64 32`); shorter values are ignored with a warning. |
 | `CSP_MEDIA_ORIGINS` | none | Space- or comma-separated origins added to the CSP's `media-src` and `img-src`, e.g. `https://media.example.com` when videos and posters come from a CDN. The API host lists the site and the media host. It serves no pages of its own now, so this only matters for a rollback to an older build: the dashboard it serves itself (`dist-admin/`, only without `ADMIN_SITE_URL`) adds both origins on its own (see "Security headers"). |
-| `CORS_ORIGINS` | none (CORS off) | Space- or comma-separated origins (exact `https://host[:port]`, no paths) that may call `/api` cross-origin with the session cookie, e.g. `https://stayonthetangent.ca` on the API host. Also the only foreign origins the CSRF guard accepts writes from. Never `*`; applied to `/api/admin/*` too (the dashboard is a page of the site), never to `/api/worker/*`. See "Cross-origin requests". |
+| `CORS_ORIGINS` | none (CORS off) | Space- or comma-separated origins (exact `https://host[:port]`, no paths) that may call `/api` cross-origin with the session cookie, e.g. `https://stayonthetangent.ca,https://preview.stayonthetangent.ca` on the API host. Also the only foreign origins the CSRF guard accepts writes from. Never `*`; applied to `/api/admin/*` too (the dashboard is a page of the site), never to `/api/worker/*`. See "Cross-origin requests". |
 | `SERVE_SPA` | on | `0` (or `false`) makes this an API-only host: no `dist/` site (and no warning when it is missing), `X-Robots-Tag: noindex` on every response and a `robots.txt` that disallows everything. `/api` and `/media` work as usual. |
 | `ADMIN_USERNAMES` | none (admin off) | Comma-separated usernames allowed into the admin dashboard and `/api/admin/*` (spaces trimmed, compared lower-cased). **Order matters:** each person first signs up with that username and a long password (16 or more characters) and signs in to check the account is theirs; only then is the name added here and the service restarted. An account made after its name was listed never gets admin rights (sign-up is open to everyone on the API host). Unset: every admin route is a 404. On the VM it lives in `/etc/tangent/tangent.env`. See "Who gets in". |
 | `WORKER_TOKEN` | none (worker off) | Shared secret the pipeline worker sends as `Authorization: Bearer <token>`. At least 32 characters (e.g. `openssl rand -base64 48`); unset or shorter (with a warning) makes every `/api/worker/*` route a 404. Only in `/etc/tangent/tangent.env` and the laptop's `TANGENT_WORKER_TOKEN`. |
@@ -82,9 +82,11 @@ response keeps the policy above.
 ## Cross-origin requests
 
 Off by default. The live learner site (GitHub Pages, `https://stayonthetangent.ca`) calls the API host
-(`https://api.stayonthetangent.ca`), so the API host sets `CORS_ORIGINS=https://stayonthetangent.ca` and
-the site is built with `VITE_API_ORIGIN=https://api.stayonthetangent.ca` (`src/config.ts` `API_ORIGIN`;
-`src/lib/api.ts` then prefixes every path and sends `credentials: 'include'`).
+(`https://api.stayonthetangent.ca`), and so does the review copy at `https://preview.stayonthetangent.ca`
+(`scripts/publish-preview.sh`), so the API host sets
+`CORS_ORIGINS=https://stayonthetangent.ca,https://preview.stayonthetangent.ca` and each site is built with
+`VITE_API_ORIGIN=https://api.stayonthetangent.ca` (`src/config.ts` `API_ORIGIN`; `src/lib/api.ts` then
+prefixes every path and sends `credentials: 'include'`).
 
 - For a request whose `Origin` is in `CORS_ORIGINS` (compared exactly), `/api` answers with
   `Access-Control-Allow-Origin: <that origin>`, `Access-Control-Allow-Credentials: true` and `Vary: Origin`,
@@ -149,8 +151,10 @@ the site is built with `VITE_API_ORIGIN=https://api.stayonthetangent.ca` (`src/c
   the account and shows "Admin dashboard" in the account menu; the admin routes still check every request.
 - `GET /api/progress` for a user with nothing saved returns `{ state: null, version: 0 }`. The first
   `PUT` uses `baseVersion: 0`. Only the fields the client reads are stored (`schemaVersion`, `deviceId`,
-  `updatedAt`, `videos`, `attempts`, `sessions`, `skills`, `baseline`); anything else in the state is
-  dropped, and a state with more than 4,000 attempts or 3,000 sessions, or with non-object records, is
+  `updatedAt`, `videos`, `attempts`, `sessions`, `skills`, `baseline`, and `firstVisit`: the earliest first
+  visit on any of the learner's devices, where My progress's Days active calendar starts, kept only as a
+  positive finite number); anything else in the state is dropped (a new client field must be added to
+  `sanitizeProgressState` in `progress.ts`, or the first sync loses it), and a state with more than 4,000 attempts or 3,000 sessions, or with non-object records, is
   `400 invalid_state`. The client validates the contents itself.
 - All `/api` responses send `Cache-Control: no-store`.
 
@@ -186,6 +190,12 @@ in the database or in the limiter's memory: the rate limiter keys on an HMAC-SHA
 lives only in memory and is replaced at every UTC midnight (yesterday's salt is kept one more day so a
 limit window can span midnight, then discarded). Restarting the server also discards it.
 
+**Every per-IP limit holds across 00:00 UTC.** An IP gets a new key when the salt changes, so each per-IP
+limit (sign-ups, failed sign-ins, reports, usage counts, wrong `ADMIN_TOKEN` tries here and wrong worker
+tokens) counts the hits under today's key and yesterday's together (`ipLockout` in `reports.ts`); new hits are
+recorded under today's key only. A lockout that started before midnight therefore holds until its window
+ends, and `Retry-After` says when enough of those hits expire to bring the IP back under its limit.
+
 **Reading reports.** There is no public listing and no admin web UI. Set `ADMIN_TOKEN` and send it in
 the `x-admin-token` header (never in the URL):
 
@@ -196,7 +206,8 @@ curl -s -H "x-admin-token: $ADMIN_TOKEN" "https://example.com/api/reports?limit=
 
 The response is `{ reports: [{ id, createdAt, date, kind, category, message, context, userId }], nextBefore }`,
 newest first (`limit` 1-200, default 50). Without `ADMIN_TOKEN` the route is a 404; a missing or wrong
-header is a 403, and 10 wrong tokens from one IP in 10 minutes lock that IP out (429). On the server
+header is a 403, and 10 wrong tokens from one IP in 10 minutes lock that IP out (429 with `Retry-After`, also
+across 00:00 UTC: see above). On the server
 itself you can also read the table directly: `sqlite3 data/tangent.db "SELECT * FROM reports ORDER BY id DESC LIMIT 50"`.
 
 ## Usage counts
@@ -285,7 +296,7 @@ accounts, 401 signed out. Details in `docs/ANALYTICS.md` section 4.
 | Route | Answer |
 |---|---|
 | `GET /api/admin/analytics?from=YYYY-MM-DD&to=YYYY-MM-DD` | The `AnalyticsReport` (contract) for Eastern days `from` to `to`, inclusive. Default the last 30 days, at most 400; anything else is `400 invalid_range`. Cached 60 s per range, at most 8 ranges and 8 MB in all (`X-Report-Cache: hit` or `miss`); `&fresh=1` builds it again, at most once every 10 s. |
-| `GET /api/admin/analytics/live` | `LiveReport`: beats in the last 2 minutes, by page kind, and a 15-minute strip. Never cached. |
+| `GET /api/admin/analytics/live` | `LiveReport`: beats in the last 2 minutes, by page kind, a 15-minute strip, and `startedAt` (ms), when this server began counting beats: they live in memory, so the strip's minutes before it are zeros that only mean nothing was counted yet (the dashboard home shows a trend only from minutes after it). Never cached. |
 | `GET /api/admin/analytics/series?metric=&key=&from=&to=` | One metric and key per day, `{ days, buckets }`. `400 invalid_metric` (also for every score and mastery metric, since a spread day by day would undo the hiding), `invalid_key` or `invalid_range`. |
 
 - Building a report first writes the counts still in memory, so it is up to the minute. A failed build is
@@ -320,7 +331,7 @@ since start and in the last hour) shows the request.
 
 ## Admin dashboard and worker
 
-The teacher uploads a recording on the dashboard, the laptop worker (`media/pipeline/worker.py`) turns it into
+An admin uploads a recording on the dashboard, the laptop worker (`media/pipeline/worker.py`) turns it into
 a lesson, an admin reviews and approves it, and the worker publishes it. The server only stores files, keeps
 the job's state and checks every step; the pipeline itself runs on the laptop.
 
@@ -364,7 +375,7 @@ changes in "Replacing a live lesson's video" below; the whole path is in
 - **Deleting an admin account:** an account whose name is on `ADMIN_USERNAMES` can't be deleted from the site
   (`409 admin_account` from `/api/auth/delete-account`), so nobody locks the dashboard by mistake or frees a listed
   name. Take the name off the list and restart first; the account can then be deleted like any other.
-- **A name listed before its account existed** (on the live VM: the teacher's): once the person has signed up and
+- **A name listed before its account existed:** once the person has signed up and
   confirms they made that account (they sign in to it themselves; nobody else needs their password), run
   `scripts/admin-relist.ts <name>` against the live database and restart. It forgets when the name was first
   listed, so the restart lists it afresh and the account, now older than the listing, gets in. It does nothing
@@ -376,7 +387,9 @@ changes in "Replacing a live lesson's video" below; the whole path is in
 - **Worker** (`/api/worker/*`, no cookies): `Authorization: Bearer <WORKER_TOKEN>`. 404 while the token is unset
   or under 32 characters; 403 `forbidden` for a missing or wrong token (sha256 of both compared with
   `timingSafeEqual`); 10 bad tokens from one IP in 10 minutes lock that IP out with 429 `rate_limited` (even
-  with the right token) until the window ends. The token is never read from the URL. It never gets CORS headers,
+  with the right token) until the window ends, `Retry-After` saying when. The count takes today's and
+  yesterday's key of the IP together, so the lockout holds across 00:00 UTC, when that key changes (see
+  "Reports", Privacy). The token is never read from the URL. It never gets CORS headers,
   whatever the `Origin` (`cors.ts`).
 
 ### Uploading (admin)
@@ -510,7 +523,8 @@ rolling back are in [`docs/REUPLOAD.md`](../../docs/REUPLOAD.md). What changes o
   `<mediaId>-720p.mp4` instead, a name no other job has, so the lesson's current video stays for a rollback. If that file exists and
   another job (or a person) put it there, it is replaced only by the very same bytes; otherwise
   `409 video_exists` (move or delete the old file on the VM first). A job may rewrite a file it published itself.
-  `409 missing_output` without a preview. Published videos are never cleaned up.
+  `409 missing_output` without a preview. Published videos are never cleaned up by the server; rolling back a
+  dashboard lesson deletes its file by hand (`docs/LESSON_BUILD.md` section 7, "Rolling back a dashboard lesson").
 
 ### Housekeeping (in `index.ts`)
 
@@ -585,7 +599,8 @@ on a free Oracle Cloud VM** behind Caddy. The kit, with the day-to-day commands,
   (`scripts/backup-db.ts`, keeps 14) and `ops/oracle-vm/pull-backup.sh` copies the newest backup to the laptop.
 - **Env (in `ops/oracle-vm/tangent.service`, nothing secret):** `NODE_ENV=production`, `HOST=127.0.0.1`,
   `API_PORT=8787`, `TRUST_PROXY=loopback` (Caddy on the same machine: real client IPs for the rate limits, and
-  `https` for the Origin check), `CORS_ORIGINS=https://stayonthetangent.ca`,
+  `https` for the Origin check), `CORS_ORIGINS=https://stayonthetangent.ca,https://preview.stayonthetangent.ca`
+  (the site, and the review copy that `scripts/publish-preview.sh` builds against this API),
   `CSP_MEDIA_ORIGINS=https://stayonthetangent.ca,https://media.stayonthetangent.ca` (comma-separated: systemd splits
   an unquoted value on spaces), `SERVE_SPA=0`, `ADMIN_SITE_URL=https://stayonthetangent.ca/admin` (the old
   dashboard address redirects to the site). The usage-count limits keep their defaults.
@@ -597,9 +612,6 @@ on a free Oracle Cloud VM** behind Caddy. The kit, with the day-to-day commands,
   before building, and refuses to publish while the API host is down. The site is built with `VITE_API_ORIGIN`
   from `PAGES_API_ORIGIN` (default `https://api.stayonthetangent.ca`); `PAGES_API_ORIGIN=` (empty) builds the old
   account-less site, with no health check.
-- **Until the API host is live,** publish from the repo root with `PAGES_API_ORIGIN= bash site/scripts/publish-committed.sh`.
-  Drop the prefix once `curl -i -H "Origin: https://stayonthetangent.ca" https://api.stayonthetangent.ca/api/health`
-  answers `{"ok":true}` with `Access-Control-Allow-Origin: https://stayonthetangent.ca`.
 
 Keep the Cloudflare records for `api` and `media` DNS-only (grey cloud) so Caddy gets and serves the
 certificates; if they are ever proxied through Cloudflare, `TRUST_PROXY` must also trust Cloudflare's addresses.

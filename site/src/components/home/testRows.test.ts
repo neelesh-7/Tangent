@@ -1,28 +1,36 @@
 /**
  * "Tests and exam" on the home page: one row per unit test, then the course exam ("Practice
- * Calculus Final Exam"), each linking through `paths`, with their facts. No mastery challenge.
+ * Calculus Final Exam"), each linking through `paths`, with their facts. No mastery challenge. A
+ * test or the exam with no questions yet says why, in the words of its locked page.
  */
-import { createElement } from 'react'
+import { createElement, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_COURSE_SLUG } from '../../config'
 import { getCourse } from '../../content'
-import type { Course } from '../../content/types'
+import type { Course, Lesson, Unit } from '../../content/types'
 import { createEmptyProgress } from '../../lib/progress/state'
 import type { ProgressState } from '../../lib/progress/types'
-import { CALCULUS_EXAM_TITLE } from '../course/AssessmentCards'
+import { CALCULUS_EXAM_TITLE, ExamCard } from '../course/AssessmentCards'
 import { paths, unitLabel } from '../course/courseHelpers'
-import { keepTogether, testRows } from './testRows'
+import { unitTestLockReason } from '../lesson/unitTest'
+import { examLockReason, keepTogether, testRows } from './testRows'
 import { TestsAndExam } from './TestsAndExam'
 
 const course = getCourse(DEFAULT_COURSE_SLUG) as Course
 const NOW = Date.UTC(2026, 10, 26, 15)
 const fresh = () => createEmptyProgress('t', NOW)
 
-function render(progress: ProgressState): string {
-  return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(TestsAndExam, { course, progress })))
+const markup = (el: ReactElement) => renderToStaticMarkup(createElement(MemoryRouter, null, el))
+function render(progress: ProgressState, of: Course = course): string {
+  return markup(createElement(TestsAndExam, { course: of, progress }))
 }
+const textOf = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
 
 describe('Tests and exam rows', () => {
   it('lists every unit test, then the course exam as “Practice Calculus Final Exam”', () => {
@@ -90,5 +98,62 @@ describe('Tests and exam rows', () => {
   it('never breaks a number from its unit in the narrow label column', () => {
     expect(keepTogether('1 h 30 min')).toBe('1 h 30 min')
     expect(keepTogether('about 14 min')).toBe('about 14 min')
+  })
+})
+
+describe('a test or the exam with no questions yet', () => {
+  /** Shaped like a lesson published from the admin dashboard (media/pipeline/make_lesson.py): a video and no practice. */
+  const published: Lesson = {
+    id: 'test.rows.published',
+    slug: 'published-lesson',
+    title: 'A Published Lesson',
+    summary: 'From the admin dashboard.',
+    status: 'ready',
+    skills: [],
+    video: { src: '/v.mp4', durationSec: 600, chapters: [] },
+  }
+  const planned: Lesson = { ...published, id: 'test.rows.planned', slug: 'planned-lesson', status: 'coming-soon', video: undefined }
+  // ids of their own: course/assessmentInfo.ts caches each unit's and course's blueprint by id
+  const onlyPublished: Unit = { ...course.units[0], id: 'test.rows.published-unit', lessons: [published] }
+  const nothingRecorded: Unit = { ...course.units[1], id: 'test.rows.planned-unit', lessons: [planned] }
+  const publishedCourse: Course = { ...course, id: 'test.rows.published-course', units: [onlyPublished, nothingRecorded] }
+  const emptyCourse: Course = { ...course, id: 'test.rows.planned-course', units: [nothingRecorded] }
+  const NEEDS_PRACTICE = 'The unit test opens once a lesson in this unit has practice questions.'
+  const EXAM_NEEDS_PRACTICE = `The exam opens once a lesson in ${course.title} has practice questions.`
+  const NOT_RECORDED = 'Unlocks when lessons are recorded.'
+
+  it('says a unit test opens once a lesson has practice questions when its only recorded lesson has none', () => {
+    const [unitRow, plannedRow, exam] = testRows(publishedCourse, fresh(), NOW)
+    expect(unitRow).toMatchObject({ key: onlyPublished.id, label: '', href: null, facts: [onlyPublished.title], status: NEEDS_PRACTICE })
+    expect(unitRow.status).toBe(unitTestLockReason(onlyPublished))
+    expect(unitRow.status).not.toMatch(/recorded/i)
+    // the unit beside it has nothing recorded: the old words
+    expect(plannedRow).toMatchObject({ href: null, status: NOT_RECORDED })
+    expect(plannedRow.status).toBe(unitTestLockReason(nothingRecorded))
+    // the exam: the words of its locked page (ExamLocked in assessment/LockedScreens.tsx)
+    expect(exam).toMatchObject({ key: 'exam', title: CALCULUS_EXAM_TITLE, href: null, facts: [], status: EXAM_NEEDS_PRACTICE })
+  })
+
+  it('shows those reasons on the locked rows, with no links', () => {
+    const html = render(fresh(), publishedCourse)
+    expect(html).not.toMatch(/<a [^>]*href=/)
+    const text = textOf(html)
+    expect(text).toContain(NEEDS_PRACTICE)
+    expect(text).toContain(NOT_RECORDED)
+    expect(text).toContain(EXAM_NEEDS_PRACTICE)
+  })
+
+  it('keeps the old words when nothing in the course is recorded', () => {
+    expect(testRows(emptyCourse, fresh(), NOW).map((r) => r.status)).toEqual([NOT_RECORDED, NOT_RECORDED])
+    expect(examLockReason(emptyCourse)).toBe(NOT_RECORDED)
+    expect(examLockReason(publishedCourse)).toBe(EXAM_NEEDS_PRACTICE)
+  })
+
+  it('gives the exam card on the home page the same reason', () => {
+    const card = (of: Course) => textOf(markup(createElement(ExamCard, { course: of, progress: fresh() })))
+    expect(card(publishedCourse)).toContain(EXAM_NEEDS_PRACTICE)
+    expect(card(publishedCourse)).not.toContain(NOT_RECORDED)
+    expect(card(emptyCourse)).toContain(NOT_RECORDED)
+    expect(card(emptyCourse)).not.toContain('practice questions')
   })
 })

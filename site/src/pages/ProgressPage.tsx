@@ -27,6 +27,7 @@ import { PageHeader } from '../components/ui/PageHeader'
 import { Row, RowList } from '../components/ui/Rows'
 import { Tabs } from '../components/ui/Tabs'
 import { courses, lessonPath } from '../content'
+import { isAskableSkill } from '../engine/heldBack'
 import { useStaggerIn } from '../lib/motion'
 import { useAccount } from '../lib/progress/account'
 import { PREF_KEYS, readPref, recordFirstVisit, writePref } from '../lib/progress/preferences'
@@ -102,7 +103,8 @@ export default function ProgressPage() {
 
 function Dashboard({ state }: { state: ProgressState }) {
   const [tab, setTab] = useState<TabId>(initialTab)
-  const openMistakes = openMisconceptionCount(state)
+  // mistakes on a held-back skill stay in the log, but review no longer asks them, so they aren't "to fix"
+  const openMistakes = openMisconceptionCount(state, isAskableSkill)
 
   return (
     <Tabs<TabId>
@@ -138,9 +140,10 @@ function Overview({ state, openMistakes }: { state: ProgressState; openMistakes:
   const t = useMemo(() => totals(state), [state])
   const started = useMemo(() => courses.filter((c) => c.status === 'ready' && courseStarted(state, c)), [state])
   const activity = useMemo(() => dailyActivity(state), [state])
-  // the calendar starts at this browser's first visit, or the first activity if that was earlier (another device)
+  // the calendar starts at the earliest first visit: this browser's, the one synced from another
+  // device, or the first activity if that was earlier still
   const [visit] = useState(() => recordFirstVisit())
-  const firstDay = useMemo(() => Math.min(visit, firstActivityAt(state) ?? visit), [visit, state])
+  const firstDay = useMemo(() => Math.min(visit, state.firstVisit ?? visit, firstActivityAt(state) ?? visit), [visit, state])
   const tests = useMemo(() => assessmentHistory(state), [state])
   const practice = useMemo(() => practiceHistory(state), [state])
   const practiceSec = useMemo(() => {

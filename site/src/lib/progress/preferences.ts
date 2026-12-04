@@ -5,8 +5,9 @@
  * Days active calendar starts there). Theme and video defaults keep their own
  * keys (config.ts STORAGE_KEYS, read by the theme module and the video player).
  *
- * Everything here works signed out and never leaves the device. Storage can
- * be unavailable (private mode): reads then fall back to the defaults.
+ * Everything here works signed out and stays on the device, except that sync
+ * copies the first visit into the synced progress for a signed-in learner.
+ * Storage can be unavailable (private mode): reads then fall back to the defaults.
  */
 import { useSyncExternalStore } from 'react'
 import { safeStorage } from './storage'
@@ -115,12 +116,12 @@ export function writePref(key: string, value: string | null): void {
 
 /**
  * When this browser first opened the site (ms epoch), or null before it is noted. My progress's Days
- * active calendar starts at the earlier of this and the first answer or video in the progress.
+ * active calendar starts at the earliest of this, the first visit synced with the progress
+ * (ProgressState.firstVisit) and the first answer or video in the progress.
  *
- * It has its own key instead of a field in ProgressState because the API keeps only the progress
- * fields it knows (server/progress.ts, sanitizeProgressState): a new field would be dropped on the
- * first sync. The progress itself (and so its earliest activity) does sync, and creating an account
- * leaves this key where it is.
+ * It has its own key so it is noted on the very first page load, before there is any progress and
+ * with no account. Creating an account leaves it where it is; sync then copies the earliest first
+ * visit into the progress (sync.ts), so another device signed into the account starts there too.
  */
 export function readFirstVisit(): number | null {
   const raw = readStorage(PREF_KEYS.firstVisit)

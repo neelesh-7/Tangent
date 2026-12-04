@@ -4,11 +4,11 @@ import { MathText } from '../math/MathText'
 import { mathTextToSpeech } from '../math/speech'
 import { cx } from '../ui/cx'
 import { AlertIcon, XIcon } from '../ui/Icon'
-import { activeCallouts, CALLOUT_LABEL, calloutSetKey, type PreparedCallout } from './callouts'
+import { activeCallouts, CALLOUT_LABEL, calloutSetKey, overlapsVertically, type PreparedCallout } from './callouts'
 
 export interface CalloutOverlayProps {
   video: HTMLVideoElement | null
-  /** from prepareCallouts() — sorted, keyed */
+  /** from prepareCallouts(): sorted, keyed */
   callouts: PreparedCallout[]
   /** false before the first play and while the end card or an error covers the video */
   enabled: boolean
@@ -16,6 +16,8 @@ export interface CalloutOverlayProps {
   controlsShown: boolean
   /** current caption text ('' when captions are off or silent) */
   caption: string
+  /** the big Play shown while paused (Html5Player), or null: a caption that would cover it gives way */
+  pausedPlay?: HTMLElement | null
   /** keys of the callouts whose time window contains the playhead (for the list under the video) */
   onActiveChange?: (keys: string[]) => void
 }
@@ -40,7 +42,7 @@ const KIND_STYLE: Record<Exclude<VideoCallout['kind'], 'title'>, { bar: string; 
  * politely to screen readers. The captions share the lower stack so the two
  * never overlap.
  */
-export function CalloutOverlay({ video, callouts, enabled, controlsShown, caption, onActiveChange }: CalloutOverlayProps) {
+export function CalloutOverlay({ video, callouts, enabled, controlsShown, caption, pausedPlay = null, onActiveChange }: CalloutOverlayProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const [activeKey, setActiveKey] = useState('')
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set())
@@ -99,6 +101,7 @@ export function CalloutOverlay({ video, callouts, enabled, controlsShown, captio
   const [stackEl, setStackEl] = useState<HTMLDivElement | null>(null)
   const [captionEl, setCaptionEl] = useState<HTMLDivElement | null>(null)
   const captionYields = useCaptionYields(stackEl, captionEl, cards.length)
+  const captionUnderPlay = useCaptionUnderPlay(stackEl, captionEl, pausedPlay)
 
   return (
     <div ref={rootRef} className="pointer-events-none absolute inset-0 z-20">
@@ -137,7 +140,7 @@ export function CalloutOverlay({ video, callouts, enabled, controlsShown, captio
             aria-hidden="true"
             // giving way, it leaves the flow but keeps its width (the stack's own padding), so it is still
             // measured as it would stand
-            className={cx('flex justify-center', captionYields && 'invisible absolute inset-x-0 bottom-0 px-[inherit]')}
+            className={cx('flex justify-center', captionYields && 'invisible absolute inset-x-0 bottom-0 px-[inherit]', captionUnderPlay && 'invisible')}
           >
             <p className="max-w-[90%] whitespace-pre-line rounded-md bg-black/80 px-3 py-1.5 text-center text-sm leading-snug font-medium text-white sm:text-lg @5xl:text-2xl">
               {caption}
@@ -232,6 +235,8 @@ function TitleStrip({ callout, onDismiss }: { callout: PreparedCallout; onDismis
     <div
       role="note"
       aria-label="Lesson title"
+      // the big play button steps aside while the strip is up (Html5Player)
+      data-title-strip=""
       // a white strip over the board's own title (player-accent, a touch see-through), in the player's
       // black ink; its bar is that ink too (the white brand bar it had was invisible on the white strip)
       className="pointer-events-auto absolute inset-x-0 top-0 flex animate-fade-in items-center gap-[1.4cqw] bg-player-accent/97 py-[1.1cqw] pl-[3.2cqw] pr-[1.2cqw] text-player-on-accent shadow-[0_1px_0_rgb(0_0_0/0.08),0_10px_24px_-14px_rgb(0_0_0/0.45)]"
@@ -302,6 +307,30 @@ function useCaptionYields(stack: HTMLElement | null, caption: HTMLElement | null
     return () => ro.disconnect()
   }, [stack, caption])
   return caption !== null && cards > 0 && size.caption > 0 && size.room < size.caption + cards * (CARD_MIN_PX + size.gap)
+}
+
+/**
+ * True while the caption would cover the big Play shown while paused. On a small player the picture
+ * above the seek bar's target (70 px at 288 px) can't hold the 56 px Play and a caption (31 px a
+ * line) apart: a one-line caption covered half the button at 288 px, a two-line one more on a 375 px
+ * phone. The caption then gives way (it stays in place, invisible, so it is measured where it stands
+ * and never flips back and forth) until the video plays again; the Play hides by itself while a card
+ * or the title strip is up (its box is then empty), so the caption is back then. Both centre across
+ * the player, so sharing height is covering.
+ */
+function useCaptionUnderPlay(stack: HTMLElement | null, caption: HTMLElement | null, play: HTMLElement | null): boolean {
+  const [under, setUnder] = useState(false)
+  useLayoutEffect(() => {
+    if (!caption || !play || typeof ResizeObserver === 'undefined') return
+    const measure = () => setUnder(overlapsVertically(caption.getBoundingClientRect(), play.getBoundingClientRect()))
+    const ro = new ResizeObserver(measure)
+    ro.observe(caption)
+    ro.observe(play)
+    if (stack) ro.observe(stack)
+    measure()
+    return () => ro.disconnect()
+  }, [stack, caption, play])
+  return caption !== null && play !== null && under
 }
 
 /**

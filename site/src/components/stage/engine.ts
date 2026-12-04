@@ -11,12 +11,13 @@
  *   while no page text is on screen (the browse section's hold) the ring sheds its dim (ringBright);
  * - the unit labels and the open card's caption are placed beside their cards (HTML, aria-hidden
  *   labels kept off the page's text, off each other and off every open card; the caption is a link,
- *   kept off the other cards).
+ *   kept off the other cards, shown only while it has keyboard focus).
  *
  * Opening a card: in the browse section (hoverAllowed), a resting mouse over a card, or a tap,
  * opens it in place: it grows, comes a little forward and turns towards the viewer, its neighbours
- * ease apart, the ring slows, its caption fades in beside it and its teaser plays on it (a video
- * texture, one at a time; not with reduced motion or Save-Data). Hover follows stageMath stepHover.
+ * ease apart, the ring slows, its play overlay (the lesson, its title and "Watch lesson") fades in on
+ * the card itself and its teaser plays on it (a video texture, one at a time; not with reduced motion
+ * or Save-Data). Hover follows stageMath stepHover.
  * In the units array beside the text (from 768 px, a mouse, while the units section holds the
  * ring) a mouse resting on a card opens it the same way, where it is: the array keeps still under
  * the mouse, the card stays right of the text column (kept inside that part of the screen), and the
@@ -25,11 +26,13 @@
  * transition under way): in the array, which slides the card to the middle, or in place on a ring,
  * which turns it into view.
  *
- * The array's open card (from a row or the mouse) carries its play overlay on its face instead of a
- * caption beside it (cardOverlay.ts, drawn by the shader, so it moves, turns and fades with the
- * card); a click on it (any button that opens links, ctrl, cmd or shift for a new tab) or a tap on it
- * on a wide touch screen opens its lesson. On a phone the array is a dimmed band behind the text:
- * no overlay and no taps there (the rows are the links).
+ * The array's open card (from a row or the mouse) carries the same play overlay on its face
+ * (cardOverlay.ts, drawn by the shader, so it moves, turns and fades with the card, as in the browse
+ * section); a click on it (any button that opens links, ctrl, cmd or shift for a new tab) or a tap on
+ * it on a wide touch screen opens its lesson. On a phone the array is a dimmed band behind the text:
+ * no overlay and no taps there (the rows are the links). In the browse section the caption beside
+ * the open card stays the link for the keyboard: it shows only while it has keyboard focus
+ * (stage.css), since the card already carries the title.
  */
 import {
   BoxGeometry,
@@ -549,7 +552,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   let videoWantSince = 0
   let videoWant = -1
 
-  // ---- the play overlay on the array's open card ----
+  // ---- the play overlay on an open card (the array's, the browse section's) ----
   /** the card each overlay texture is drawn for (-1: none), and the card's width on screen it was drawn at (px) */
   const overCard = new Int32Array(OVER_SLOTS).fill(-1)
   const overPx = new Float64Array(OVER_SLOTS)
@@ -1118,9 +1121,11 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
         if (now < LABEL_PAD || (x - LABEL_PAD < r && x + labelW[g] + LABEL_PAD > l && y - LABEL_PAD < bt && y + labelH[g] + LABEL_PAD > t)) overOpen = true
       }
       labelCardGap[g] = nearest
-      // nor under the open card's caption (it is drawn over the labels)
+      // nor under the open card's caption (it is drawn over the labels; it shows only while it has
+      // keyboard focus, the card carrying its title on its face)
       const underCaption =
         capShown &&
+        hold.focus &&
         capSize.width > 0 &&
         x - LABEL_PAD < capLeft + capSize.width &&
         x + labelW[g] + LABEL_PAD > capLeft &&
@@ -1195,7 +1200,8 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   }
 
   function updateCaption(now: number) {
-    // (the array's open card carries its play overlay instead)
+    // (the browse section's open card: its caption is the keyboard's link, its title is on the card;
+    // the array's open card has only its play overlay, the rows being the links there)
     const want = presentedInArray ? -1 : presented
     if (want !== capCard) {
       if (capShown) {
@@ -1321,7 +1327,7 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     return busy
   }
 
-  // ---- the play overlay on the array's open card ----
+  // ---- the play overlay on an open card (the array's, the browse section's) ----
   /** The page's fonts for the overlay; once they have loaded (they may still be on their way), every overlay is drawn again. */
   function overlayFonts(): OverlayFonts {
     if (overFonts) return overFonts
@@ -1387,14 +1393,14 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
   }
 
   /**
-   * The play overlays: one for each card open in the units array beside the text (`shown`: how far
-   * the array has formed there, 0 on a phone's band, on a ring and in the browse section), drawn
-   * once for its card and again only if its size on screen changes a lot; each shows as its card
-   * opens and fades as it closes, with its own card. A card that opens while three are still
-   * closing takes the least open one's.
+   * The play overlays: one for each card open where no text is over it (`shown`: how far the units
+   * array has formed beside the text, or how much the browse section holds the ring; 0 on a phone's
+   * band and on any other ring), drawn once for its card and again only if its size on screen
+   * changes a lot; each shows as its card opens and fades as it closes, with its own card. A card
+   * that opens while three are still closing takes the least open one's.
    */
   function updateOverlays(shown: number) {
-    const allowed = shown > 0.001 && !frameA.narrow && atlasReady
+    const allowed = shown > 0.001 && atlasReady
     for (let s = 0; s < OVER_SLOTS; s++) {
       const c = overCard[s]
       if (c >= 0 && !(allowed && open[c] > 0.001)) overCard[s] = -1
@@ -1585,8 +1591,9 @@ export function createStageEngine(opts: StageEngineOptions): StageEngine {
     // section, and the desktop array once it has fully formed beside the text
     const arrayLit = frameA.narrow ? 0 : smoothstep((shape.layout - 0.9) / 0.1)
     writeInstances(Math.max(shape.browse, arrayLit))
-    // and there it carries its play overlay
-    updateOverlays(arrayLit * (1 - shape.browse))
+    // and there it carries its play overlay, the lesson's title on the card: in the array beside the
+    // text, and in the browse section (on a phone too, but never on the band behind the text)
+    updateOverlays(Math.max(arrayLit * (1 - shape.browse), shape.browse * (frameA.narrow ? 1 - shape.layout : 1)))
     if (placeLabels(dt, now)) busy = true
     updateCursor()
     if (updateVideo(now, dt)) busy = true

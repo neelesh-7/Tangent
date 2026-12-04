@@ -4,6 +4,12 @@
  * lesson → unit test (when every ready lesson of the unit is practiced) →
  * exam. Returns null for brand-new visitors (no nagging).
  *
+ * A unit test or the exam is only offered once it has questions. Its questions
+ * come from the practice of the recorded lessons, and a lesson published from
+ * the admin dashboard has a video and no practice, so a unit whose recorded
+ * lessons are all like that has no test yet: the walk goes on past it (its
+ * page says the test opens once a lesson has practice questions).
+ *
  * Rules (pure, no clock):
  * - Only ready lessons count. A course with none → null. No activity in the
  *   course yet (a watched video or a checked answer; opening a page or
@@ -23,9 +29,10 @@
  *   scores 70 % (Level 3) or two attempts are finished (WP3.1; like practice,
  *   so one hard unit never blocks the course), then the following units the
  *   same way.
- * - When every unit with ready lessons has its unit test done: the course
- *   exam, until one is finished; then null (nothing left to recommend). Review
- *   that is due has its own reminder (ReviewDueChip), not this step.
+ * - When every unit with ready lessons has its unit test done (or has no test
+ *   yet: no questions): the course exam, until one is finished, if it has
+ *   questions; then null (nothing left to recommend). Review that is due has
+ *   its own reminder (home/ReviewDuePill), not this step.
  */
 import {
   assessmentMeta,
@@ -192,6 +199,16 @@ function lessonStep(s: ProgressState, course: Course, unit: Unit, lesson: Lesson
 // Unit test, exam
 // ---------------------------------------------------------------------------
 
+/**
+ * True when the unit's test has questions to offer. A unit whose recorded lessons have no practice
+ * (a lesson published from the admin dashboard has none) has no test yet: it is skipped, never
+ * offered as "0 questions" (its page would only say it isn't open).
+ */
+const hasUnitTest = (unit: Unit): boolean => unitTestInfo(unit).questions > 0
+
+/** The same for the course exam: it needs a recorded lesson with practice questions somewhere in the course. */
+const hasExam = (course: Course): boolean => examInfo(course).questions > 0
+
 /** True when the unit's test needs nothing more: a timed attempt at Level 3 (70 %) or better, or two finished attempts. */
 export function isUnitTestDone(s: ProgressState, unit: Unit): boolean {
   if (finishedUnitTests(s, unit).length >= UNIT_TEST_MAX_ATTEMPTS) return true
@@ -293,9 +310,9 @@ export function nextStep(s: ProgressState, course: Course, from?: { lessonId?: s
       const step = lessonStep(s, course, unit, lesson, explicit && k === 0 && lesson === lessons[startLesson])
       if (step) return step
     }
-    if (!isUnitTestDone(s, unit)) return unitTestStep(s, unit)
+    if (hasUnitTest(unit) && !isUnitTestDone(s, unit)) return unitTestStep(s, unit)
   }
 
-  if (finishedExams(s, course).length === 0) return examStep(course)
+  if (hasExam(course) && finishedExams(s, course).length === 0) return examStep(course)
   return null
 }

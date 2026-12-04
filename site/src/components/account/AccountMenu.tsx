@@ -33,13 +33,18 @@ export function AccountMenu() {
           ref={saveRef}
           type="button"
           onClick={() => setDialogOpen(true)}
-          className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-body font-medium text-ink transition-colors hover:bg-ink/10"
+          className="tg-account inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-body font-medium text-ink hover:bg-ink/10"
         >
           <CloudIcon size={20} />
           {/* under 400 px, and beside the nav and pill on a tablet, only "Save" shows (the full name stays
-              for screen readers), so the header fits a 320 px phone and a 768 px tablet */}
-          <span>
-            Save<span className="max-[399px]:sr-only md:max-lg:sr-only"> progress</span>
+              for screen readers), so the header fits a 320 px phone and a 768 px tablet. The label folds
+              away with the header's nav (chrome.css), leaving the cloud; it stays in the button, so the
+              button's name is still "Save progress". The button never shrinks (shrink-0), so a tight
+              header cannot clip the label in its folding box. */}
+          <span className="tg-fold">
+            <span>
+              Save<span className="max-[399px]:sr-only md:max-lg:sr-only"> progress</span>
+            </span>
           </span>
         </button>
       )}
@@ -65,7 +70,8 @@ interface UserMenuProps {
   onSignedOut: () => void
 }
 
-function UserMenu({ account, status, triggerRef, onSignedOut }: UserMenuProps) {
+/** The signed-in chip and its menu (exported for accountMenu.test.ts). */
+export function UserMenu({ account, status, triggerRef, onSignedOut }: UserMenuProps) {
   const { signOut } = useAccount()
   const [open, setOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
@@ -142,7 +148,7 @@ function UserMenu({ account, status, triggerRef, onSignedOut }: UserMenuProps) {
             setOpen(true)
           }
         }}
-        className="inline-flex min-h-11 min-w-0 max-w-[11rem] items-center gap-2 rounded-full border border-ink/35 py-1 pr-3 pl-1 text-body font-medium text-ink transition-colors hover:border-ink/70 hover:bg-ink/10 sm:max-w-[14rem]"
+        className="tg-account tg-account-chip inline-flex min-h-11 min-w-0 max-w-[11rem] items-center gap-2 rounded-full border border-ink/35 py-1 pr-3 pl-1 text-body font-medium text-ink hover:border-ink/70 hover:bg-ink/10 sm:max-w-[14rem]"
       >
         <span aria-hidden="true" className="relative grid size-8 shrink-0 place-items-center rounded-full bg-brand-600 text-sm font-semibold text-on-brand">
           {initial(account.username)}
@@ -151,10 +157,19 @@ function UserMenu({ account, status, triggerRef, onSignedOut }: UserMenuProps) {
           </span>
         </span>
         {/* beside the nav and pill on a tablet (768 to 1023 px) only the initial shows, as "Save
-            progress" shortens to "Save"; the username stays the button's name for screen readers */}
-        <span className="min-w-0 truncate md:max-lg:sr-only">{account.username}</span>
+            progress" shortens to "Save"; the username stays the button's name for screen readers.
+            The username and the chevron fold away with the header's nav (chrome.css), leaving the
+            initial in its ring; the username stays in the button, so its name is whole. */}
+        <span className="tg-fold min-w-0 md:max-lg:sr-only">
+          <span className="truncate">{account.username}</span>
+        </span>
         <span className="sr-only">, {SYNC_LABEL[status]}</span>
-        <ChevronDownIcon size={16} className={cx('text-ink transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
+        {/* shrink-0: a long username gives way, never the chevron */}
+        <span className="tg-fold shrink-0">
+          <span className="flex">
+            <ChevronDownIcon size={16} className={cx('text-ink transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
+          </span>
+        </span>
       </button>
 
       {/* whitespace-normal: the header's group is nowrap, and the sync status must wrap in the 256 px panel */}

@@ -253,7 +253,15 @@ function TestDetails({ session, result }: { session: SessionRecord; result: Quiz
 // Practice
 // ---------------------------------------------------------------------------
 
-const PRACTICE_TAG = 'ml-2 inline-block rounded-full bg-brand-50 px-2 py-0.5 align-[0.1em] text-xs font-medium whitespace-nowrap text-brand-ink'
+/**
+ * The tags on a practice row ("Review", "Bonus earned"): outline pills like the outline Badge (a
+ * form-field border, white text on the page; docs/REDESIGN.md section 3, no grey-filled pills). The
+ * border takes 1 px of the old padding, so they keep their height: "Bonus earned" stays as tall as
+ * the score pill beside it.
+ */
+const OUTLINE_TAG = 'inline-block rounded-full border border-field py-px font-medium whitespace-nowrap text-ink'
+const PRACTICE_TAG = cx(OUTLINE_TAG, 'ml-2 px-2 align-[0.1em] text-xs')
+const BONUS_TAG = cx(OUTLINE_TAG, 'px-2.5 text-sm')
 
 /**
  * Finished practice and review sets, newest first, as rows: the date in the label column, then the
@@ -281,10 +289,7 @@ export function PracticeHistory({ sessions, practiceSec }: { sessions: SessionRe
               <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-body text-muted">
                 <ScorePill session={s} />
                 {s.bonusRedeemed ? (
-                  <span
-                    title="Your one miss was erased by getting the bonus question right"
-                    className="rounded-full bg-accent-soft px-2.5 py-0.5 text-sm font-medium whitespace-nowrap text-accent-ink"
-                  >
+                  <span title="Your one miss was erased by getting the bonus question right" className={BONUS_TAG}>
                     Bonus earned
                   </span>
                 ) : null}

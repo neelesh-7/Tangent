@@ -16,6 +16,7 @@ import {
   unitTestBlueprint,
 } from './assessments'
 import { generateProblem, tryGenerateProblem } from './generate'
+import { heldBackSkillIds } from './heldBack'
 import { createRng } from './rng'
 import { quizSectionOf, QUIZ_SECTION_ORDER } from './session'
 
@@ -327,6 +328,22 @@ describe('course exam', () => {
     const c = course([unit('u1', [lesson('a', POWER.skills, 'coming-soon')])])
     expect(buildExam(c)).toEqual([])
     expect(examBlueprint(c)).toMatchObject({ questions: 0, minutes: 0, partial: true, parts: [] })
+  })
+})
+
+describe('held-back skills', () => {
+  it('are never asked in any unit test or the exam (the related-rates ladder, areas and volumes among them)', () => {
+    const held = heldBackSkillIds()
+    for (const id of ['mcv4u.related-rates.ladder', 'mcv4u.related-rates.circle-square-area', 'mcv4u.related-rates.sphere-cube-volume']) expect(held.has(id), id).toBe(true)
+    // every ready lesson's list (less a skill another lesson teaches)
+    const taught = new Set(courseSkills(mcv4u))
+    for (const l of courseReadyLessons(mcv4u)) for (const id of l.heldBackSkills ?? []) if (!taught.has(id)) expect(held.has(id), id).toBe(true)
+    for (const u of mcv4u.units.filter((x) => readyLessonsOf(x).length > 0)) {
+      const refs = buildUnitTest(u, { rng: createRng(11) })
+      expect(refs.length, u.id).toBeGreaterThan(0)
+      for (const r of refs) expect(held.has(r.skillId), `${u.id}: ${r.skillId}`).toBe(false)
+    }
+    for (const r of buildExam(mcv4u, { rng: createRng(12) })) expect(held.has(r.skillId), r.skillId).toBe(false)
   })
 })
 

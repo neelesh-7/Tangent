@@ -68,7 +68,16 @@ Then:
 
    It refuses to overwrite an existing video, poster or captions file. To re-render, add `--force`, then restore the hand-fixed captions from git.
 4. `python media/pipeline/verify_cuts.py <edl> --rendered` re-transcribes the render and diffs it against the EDL's words.
-5. `python media/pipeline/web720.py <id>` makes the 720p copy (under 90 MB) for GitHub Pages: `deploy/web-videos/<id>-720p.mp4`, copied to `site/media/videos/`.
+5. `python media/pipeline/web720.py <id>` makes the 720p copy (under 90 MB): `deploy/web-videos/<id>-720p.mp4`, copied to `site/media/videos/`. Keep the `deploy/web-videos` copy.
+6. **The 720p goes on the media host, not GitHub Pages** (main session only, when the lesson is ready to publish; agents never deploy, section 6). The published site is near Pages' 1 GB limit, and `deploy-pages.mjs` refuses a site over 990,000,000 bytes, so every new lesson's video plays from `https://media.stayonthetangent.ca/videos/<id>-720p.mp4` (Caddy on the Oracle VM, folder `/var/lib/tangent/media/videos`), like a dashboard lesson's. From the repo root:
+
+   ```
+   scp -i ~/.ssh/tangent_oracle deploy/web-videos/<id>-720p.mp4 ubuntu@40.233.105.205:/tmp/
+   ssh -i ~/.ssh/tangent_oracle ubuntu@40.233.105.205 'test ! -e /var/lib/tangent/media/videos/<id>-720p.mp4 && sudo install -o tangent -g tangent -m 644 /tmp/<id>-720p.mp4 /var/lib/tangent/media/videos/ && rm /tmp/<id>-720p.mp4'
+   curl -s -o /dev/null -w '%{http_code}\n' -r 0-1023 https://media.stayonthetangent.ca/videos/<id>-720p.mp4   # 206
+   ```
+
+   The `test ! -e` stops it from replacing a file already there (a live lesson's, or a dashboard job's): pick another media id instead. Copy it before publishing the lesson, so the site never links a video that isn't there yet. The 14 lessons published by Nov 15 keep their 720p on Pages.
 
 **Caption rules:** fix Whisper's mistakes in the `.vtt`, and **bracket** every editorial change, for example `[denominator]`. Leave the teacher's name out of the captions (owner, Nov 28); render.py doesn't remove it, so do it by hand.
 
@@ -81,8 +90,8 @@ Copy the structure of `lessons/quotient-rule.ts`:
 - `id`: `mcv4u.u<unit>.<slug>`. It is stable forever and used as the progress key.
 - `slug`, `title`, `summary` (1–2 sentences), `status: 'ready'`, `goals` (1–4 "I can …").
 - `video`:
-  - `src` `/media/videos/<id>.mp4`, `srcSd` `/media/videos/<id>-720p.mp4`
-  - `poster`, `captions`, `durationSec`
+  - `src` and `srcSd` both `https://media.stayonthetangent.ca/videos/<id>-720p.mp4`, the media host (section 2, step 6), as `make_lesson.py` writes for a dashboard lesson. Only the 14 lessons published by Nov 15 keep `src` `/media/videos/<id>.mp4` and `srcSd` `/media/videos/<id>-720p.mp4` on Pages; don't copy those two lines from them.
+  - `poster` `/media/posters/<id>.jpg` and `captions` `/media/captions/<id>.vtt` stay on Pages; `durationSec`. On the home page a lesson whose video is on the media host shows its poster as its cover and has no teaser clip (`src/content/lessonMedia.ts`).
   - `chapters` (each one starts on the first words of that step)
   - `callouts`:
     - `correction` for every verbal or board slip
@@ -182,7 +191,7 @@ An API host that can't be reached (a Wi-Fi drop, a restart) never fails a job: a
 3. `ffprobe` (no video stream: the job fails), `prep.py`, `transcribe.py`. Until each has finished once for the job, its files are made again from scratch (a stop part way can leave a short `audio.wav`, which both scripts would otherwise keep), and audio much shorter than the upload's audio track fails the job.
 4. `autocut.py <clip> --id <slug> --title <title>`: the first-draft EDL. It makes safe cuts only, each with its reason in the segment's note and in the report:
    - dead air before the first word and after the last (PAD_IN and PAD_OUT from verify_cuts.py);
-   - an earlier take, when a run of 12 or more words is spoken again within 90 s, dropped whole (from the start of its phrase) and the later take kept. Only when the later take says at least 60% of the earlier take's words again, in order, with at most 6 left out, and the earlier take has no silence of 3 s or more between its words (that could be board writing). Otherwise both takes stay and the report lists the pair for review. The drop's reason covers every second it removes, including a pause before the earlier take;
+   - an earlier take, when a run of 12 or more words is spoken again within 90 s, dropped whole (from the start of its phrase) and the later take kept. Only when the later take says at least 60% of the earlier take's words again, in order, with at most 6 left out, and there is no silence of 3 s or more (by `silence.json`) between the earlier take's words or in the pause before the later take (that could be board writing, and the drop would cut it out whole). Otherwise both takes stay and the report lists the pair for review. The drop's reason covers every second it removes, including a pause before the earlier take;
    - silences of 3 s or more between words, and just before an earlier take that is dropped, play at 2x (`speed: 2`). Silent board writing is never dropped.
 
    It never cuts verbal slips, asides or plugs: those need the hand path (reject, then edit the EDL by hand as in section 2).
@@ -197,7 +206,7 @@ An API host that can't be reached (a Wi-Fi drop, a restart) never fails a job: a
 1. Refuse if `git status` shows any change to a file the job writes, or any uncommitted or untracked file in `lessons/generated/` (index.ts imports every lesson file there): commit, move or delete it first.
 2. `make_lesson.py` writes the lesson (below), then in `site/`: `npx tsc -b`, `npx oxlint`, `npx vitest run src/content src/engine/skills.contract.test.ts`. A failure fails the job and puts the files back.
 3. **Dry run** (the default): commit the job's files on a throwaway branch `dry-run/<jobId>` of master in a temporary worktree, run `bash site/scripts/publish-committed.sh --dry-run dry-run/<jobId>` and record the staged size, then remove the worktree and the branch and put the main tree back exactly as it was. The job shows as published with `dryRun: true`; nothing was uploaded, committed to master or pushed.
-4. **Live** (`WORKER_PUBLISH=live`): the main tree must be on master, and after a `git fetch` master must be the same commit as GitHub main (push or pull first), so nothing but this lesson goes live. After the checks, master must still be checked out at that commit. The server copies the 720p preview to the media host (`https://media.stayonthetangent.ca/videos/<slug>-720p.mp4`) and the worker checks that it is served. Then it commits exactly the files make_lesson wrote (refused if anyone changed them during the checks) on top of that commit, in a temporary index, and moves master to it only if master hasn't moved (`git update-ref` compare-and-swap); the main tree's index catches up for those files, so `git status` stays clean. It pushes that commit by its sha to GitHub main (gh as the credential helper) and runs `bash site/scripts/publish-committed.sh <sha>`. The job shows the lesson's address, `https://stayonthetangent.ca/course/calculus-and-vectors/<unit-slug>/<slug>`.
+4. **Live** (`WORKER_PUBLISH=live`): the main tree must be on master, and after a `git fetch` master must be the same commit as GitHub main (push or pull first), so nothing but this lesson goes live. After the checks, master must still be checked out at that commit. The server copies the 720p preview to the media host (`https://media.stayonthetangent.ca/videos/<slug>-720p.mp4`) and the worker checks that it is served. Then it commits exactly the files make_lesson wrote (refused if anyone changed them during the checks), with the message "Publish lesson: <title> (admin job <id>)", on top of that commit, in a temporary index, and moves master to it only if master hasn't moved (`git update-ref` compare-and-swap); the main tree's index catches up for those files, so `git status` stays clean. It pushes that commit by its sha to GitHub main (gh as the credential helper) and runs `bash site/scripts/publish-committed.sh <sha>`. The job shows the lesson's address, `https://stayonthetangent.ca/course/calculus-and-vectors/<unit-slug>/<slug>`.
    - The push and the site build are each tried 3 times. If they still fail, the job stays in hand ("trying again" in its log) and the worker tries again every 5 minutes from the commit, without redoing the checks. After about an hour it gives up and the job fails: an unpushed commit is first taken off master again and the main tree put back; a pushed one is left on GitHub main, and the job's message gives the `publish-committed.sh <sha>` command to run by hand.
    - If GitHub main moved on in the meantime (a push from somewhere else), the commit is taken off master at once and the job fails; nothing is pushed or published.
 
@@ -212,11 +221,30 @@ It refuses (exit 1, nothing written) a hand-built lesson's id, a slug another le
 
 `course.ts` puts the generated lessons in place with `applyGenerated(units, generatedLessons)` (`src/content/mcv4u/generated.ts`): each one replaces the coming-soon entry with its id (same position, the plan's extension tag kept) or goes at the end of its unit. With no generated lessons the course is unchanged.
 
-GitHub Pages carries only the poster and captions of a generated lesson; its video is on the media host, so it doesn't count toward the Pages size. `deploy-pages.mjs` prints the staged size in bytes and MiB and refuses to publish a site over 990,000,000 bytes.
+GitHub Pages carries only the poster and captions of a generated lesson; its video is on the media host, so it doesn't count toward the Pages size. `deploy-pages.mjs` prints the staged size in bytes, MB and MiB (the byte count first, which the worker reads) and refuses to publish a site over 990,000,000 bytes.
 
 ### Afterwards: adding practice by hand
 
-To give a generated lesson practice, notes and goals, build it by hand from section 3: move it to `lessons/<slug>.ts` with the same id, slug and video, import it in course.ts in place of the `soon(...)` entry, delete `lessons/generated/<slug>.ts` and run `python media/pipeline/make_lesson.py --reindex`. Then sections 4 and 5 as usual.
+To give a generated lesson practice, notes and goals, build it by hand from section 3: move it to `lessons/<slug>.ts` with the same id, slug and video (it stays on the media host), import it in course.ts in place of the `soon(...)` entry, delete `lessons/generated/<slug>.ts` and run `python media/pipeline/make_lesson.py --reindex`. Then sections 4 and 5 as usual.
+
+### Rolling back a dashboard lesson
+
+For a dashboard lesson that went live and shouldn't have (a wrong recording, a bad edit). The owner decides; the main session runs it, from the repo root, in this order:
+
+1. Be on master, in step with GitHub main (`git fetch`, then `git status` says up to date). Find the lesson's commit: the worker's message is "Publish lesson: <title> (admin job <id>)" (the job's title, one line, at most 200 characters), so `git log --oneline -F --grep "(admin job <id>)"` with the job's id from the dashboard, or by the lesson file's path, `git log --oneline -- site/src/content/mcv4u/lessons/generated/<slug>.ts` (the publish is the oldest, listed last). A lesson published before Dec 2026 has the older message "Publish lesson <lessonId> (admin job <id>)", which the same `-F --grep` finds.
+2. `git revert --no-commit <lesson commit>`, then `git -c user.name="Tangent" commit` with a subject ending "(owner request)" and the body ending with the Co-Authored-By line (`docs/HANDOFF.md` 2.5). The revert takes out `lessons/generated/<slug>.ts`, its entry in `lessons/generated/index.ts`, and its poster, captions and EDL files. The slot's `soon(...)` entry in `course.ts` comes back with it: the publish never removed that entry (`applyGenerated` put the lesson in its place), so with the lesson gone the slot is a coming-soon lesson again and the site stops showing it. A lesson added at the end of its unit had no such entry, so it simply goes. If the revert stops on a conflict in `lessons/generated/index.ts` (a later dashboard lesson changed it), delete `lessons/generated/<slug>.ts` if it is still there, run `python media/pipeline/make_lesson.py --reindex`, `git add` the folder, then commit as above.
+3. Check it in `site/`: `npx tsc -b`, `npx oxlint`, `npx vitest run src/content src/engine/skills.contract.test.ts`.
+4. Push: `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin master:main`.
+5. Publish: `bash site/scripts/publish-committed.sh <revert sha>`.
+6. Check live (`docs/HANDOFF.md` 7.3): `gh api repos/neelesh-7/neelesh-7.github.io/pages/builds/latest --jq '.status + " " + .commit[0:7]'` shows `built <sha>`, the live `index.html` loads the same `assets/index-*.js` as `deploy/site/index.html`, and the lesson is gone from its unit page.
+7. Only then delete its video from the media host:
+
+   ```
+   ssh -i ~/.ssh/tangent_oracle ubuntu@40.233.105.205 'sudo rm /var/lib/tangent/media/videos/<slug>-720p.mp4'
+   curl -s -o /dev/null -w '%{http_code}\n' https://media.stayonthetangent.ca/videos/<slug>-720p.mp4   # 404
+   ```
+
+   Not before step 6: until the new build is live, the old one still plays that file. Don't skip it either: the job stays "published" on the server and still holds `<slug>-720p.mp4`, so while the file is there a new upload to the same slot fails at publishing with `409 video_exists`.
 
 ### Replacing the video of a live lesson
 

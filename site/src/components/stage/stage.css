@@ -85,7 +85,12 @@
   }
 }
 
-/* ---- the caption beside the open card ---- */
+/*
+ * ---- the caption beside the open card ----
+ * The open card carries its lesson and title on its face (the play overlay, cardOverlay.ts), so the
+ * caption is the keyboard's link only: while its card is open it can take focus, and it shows only
+ * then; otherwise it stays out of sight and out of the pointer's way.
+ */
 
 .tg-stage-overlays {
   position: fixed;
@@ -117,7 +122,7 @@
     translate 0.16s ease;
 }
 
-.tg-stage-caption[data-shown] {
+.tg-stage-caption[data-shown]:focus-visible {
   opacity: 1;
   translate: 0 0;
   pointer-events: auto;

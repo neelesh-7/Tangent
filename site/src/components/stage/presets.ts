@@ -39,15 +39,25 @@ export const BROWSE_SECTION: StageSectionOptions = { from: 0.6 }
  *   (close to its neighbours', so cards turn little on the way).
  * - units: a bigger, leaning, livelier ring (the Units page's default, a unit page's lower half).
  * - unit: a unit's page (set its `set` to the unit: its group comes forward, the others recede).
- * - mono: greyscale, for "Tests and exam" and "How Tangent works".
- * - quiet: a large dim ring around the camera, behind reading-heavy parts (404, Privacy, quotes).
+ * - mono: large grey plates tilted across the lower half, for "Tests and exam".
+ * - helix: grey plates fanned from slivers on the left to large plates on the right, for "How
+ *   Tangent works".
+ * - column: a column of grey plates facing out down the right edge, beside the quote (imdday's
+ *   About).
+ * - plates: grey plates hanging along the top of the screen, for the account strip just above the
+ *   footer.
+ * - quiet: a large dim ring around the camera, behind reading-heavy parts (404, Privacy, Keep going).
+ *
+ * Like imdday's later sections, every home section after the browse section has its own
+ * arrangement, greyscale but for Keep going, and none shows labels or opens a card
+ * (homePage.test.ts). Helix, column and plates dim like quiet (their sections are long reading).
  *
  * White page text sits over the ring and the covers are white whiteboards, so no preset dims less
  * than 0.5 (half brightness): white text then stays at 4.5:1 over every cover's brightest 1 percent,
  * bevelled edges and glass sides included (stageContrast.test.ts). Only a card that opens where no
  * text is (the browse section, the array beside the text) is drawn at full brightness.
  */
-export const STAGE_PRESETS: Record<'hero' | 'array' | 'browse' | 'units' | 'unit' | 'mono' | 'quiet', StageConfig> = {
+export const STAGE_PRESETS: Record<'hero' | 'array' | 'browse' | 'units' | 'unit' | 'mono' | 'helix' | 'column' | 'plates' | 'quiet', StageConfig> = {
   hero: {
     set: 'all',
     scale: 2,
@@ -114,6 +124,38 @@ export const STAGE_PRESETS: Record<'hero' | 'array' | 'browse' | 'units' | 'unit
     spin: 1,
     tilt: 0.5,
     dim: 0.5,
+  },
+  helix: {
+    set: 'mono',
+    scale: 2.3,
+    position: { x: 0.3, y: -0.6 },
+    rotation: { x: 0.2, y: 0.75 },
+    speed: 0.2,
+    spin: 0.8,
+    tilt: -0.5,
+    dim: 0.62,
+  },
+  column: {
+    set: 'mono',
+    scale: 2.1,
+    position: { x: 1.6, y: 0.05 },
+    rotation: { x: -1.4, y: 0.5 },
+    speed: 0.2,
+    spin: 0.4,
+    tilt: 0.2,
+    dim: 0.62,
+    face: 1,
+  },
+  plates: {
+    set: 'mono',
+    scale: 2.2,
+    position: { x: 0, y: 1.15 },
+    rotation: { x: 0.04, y: 0.25 },
+    speed: 0.2,
+    spin: 0.4,
+    tilt: 0.3,
+    dim: 0.62,
+    face: 1,
   },
   quiet: {
     set: 'all',

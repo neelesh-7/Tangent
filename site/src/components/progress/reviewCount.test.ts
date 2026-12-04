@@ -6,11 +6,12 @@
 import { describe, expect, it } from 'vitest'
 import { courses } from '../../content'
 import { buildReviewSet, DUE_PER_SKILL } from '../../engine/api'
+import { heldBackSkillIds } from '../../engine/heldBack'
 import { emptySkill } from '../../lib/progress/mastery'
 import { dueSkills } from '../../lib/progress/selectors'
 import { createEmptyProgress } from '../../lib/progress/state'
 import type { ProgressState } from '../../lib/progress/types'
-import { dueQuestionCount, dueReviewLessons, inCourseOrder, QUESTIONS_PER_DUE, REVIEW_SET_MAX, reviewSetLessons } from './reviewCount'
+import { dueQuestionCount, dueReviewLessons, inCourseOrder, QUESTIONS_PER_DUE, REVIEW_SET_MAX, reviewSetLessons, upcomingAskableReviews } from './reviewCount'
 
 const NOW = new Date(2026, 10, 28, 12).getTime()
 const skillIds = [...new Set(courses.flatMap((c) => c.units.flatMap((u) => u.lessons.flatMap((l) => l.skills))))]
@@ -43,6 +44,26 @@ describe('the due review count', () => {
     }
     expect(dueQuestionCount(dueSkills(withDue(skillIds.slice(0, 3)), NOW))).toBe(6)
     expect(dueQuestionCount(dueSkills(withDue(skillIds.slice(0, 7)), NOW))).toBe(10)
+  })
+
+  it('leaves out held-back skills, which review never asks, so the count still matches the set', () => {
+    const held = [...heldBackSkillIds()]
+    expect(held.length).toBeGreaterThan(0)
+    for (const ids of [held.slice(0, 1), held, [...held, skillIds[0]], [held[0], ...skillIds.slice(0, 2)]]) {
+      const s = withDue(ids)
+      const count = dueQuestionCount(dueSkills(s, NOW))
+      expect(count, ids.join(', ')).toBe(ids.filter((id) => !held.includes(id)).length * QUESTIONS_PER_DUE)
+      if (count > 0) expect(count, ids.join(', ')).toBe(buildReviewSet(s, { focus: 'due', now: NOW }).length)
+    }
+    expect(dueQuestionCount(dueSkills(withDue(held), NOW))).toBe(0)
+    expect(dueReviewLessons(dueSkills(withDue([held[0], skillIds[0]]), NOW))).toEqual([lessonOfSkill.get(skillIds[0])])
+  })
+
+  it('names no next review date for a held-back skill', () => {
+    const held = [...heldBackSkillIds()]
+    const later = NOW - 2 * 86_400_000 // the learner checked two days ago, so every review is still to come
+    expect(upcomingAskableReviews(withDue(held), later)).toEqual([])
+    expect(upcomingAskableReviews(withDue([held[0], skillIds[0]]), later).map((r) => r.skillId)).toEqual([skillIds[0]])
   })
 
   it('is 0 when nothing is due', () => {

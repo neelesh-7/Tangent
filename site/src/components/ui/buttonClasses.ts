@@ -7,8 +7,6 @@ import { cx } from './cx'
  *   ghost           an underlined text button (icon-only ghosts show a tint on hover instead)
  *   danger          a pill in the danger mark with near-black text (never white on white)
  *   danger-outline  a danger-mark border with danger text, for a quieter destructive action
- *   accent          a dark pill in grey (accent-500), a mid-grey one in graphite: apart from the
- *                   white primary and the outline secondary
  * Every text and fill pair here is checked against the tokens in ui/kit.test.ts.
  */
 export const BUTTON_VARIANTS = {
@@ -17,7 +15,6 @@ export const BUTTON_VARIANTS = {
   ghost: 'text-ink underline decoration-1 underline-offset-[0.22em] hover:bg-brand-50 hover:decoration-2',
   danger: 'bg-danger-mark text-on-mark hover:brightness-90',
   'danger-outline': 'border border-danger-mark bg-transparent text-danger hover:bg-danger-soft',
-  accent: 'bg-accent-500 text-ink hover:bg-accent-400 dark:bg-accent-400 dark:text-canvas dark:hover:bg-accent-500',
 } as const
 
 export type ButtonVariant = keyof typeof BUTTON_VARIANTS

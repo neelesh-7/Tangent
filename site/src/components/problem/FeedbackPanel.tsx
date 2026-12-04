@@ -6,22 +6,13 @@ import { getSkill, lessonPath, videoMoment } from '../../content/index'
 import { ReportButton } from '../feedback/ReportButton'
 import { MathText } from '../math/MathText'
 import { cx } from '../ui/cx'
-import { CheckIcon, ChevronDownIcon, InfoIcon, PlayIcon, SparkleIcon, XIcon } from '../ui/Icon'
+import { CheckIcon, ChevronDownIcon, InfoIcon, PlayIcon, XIcon } from '../ui/Icon'
 import { CorrectValue, ResponseValue } from './AnswerValue'
 import { HalfIcon, MinusIcon } from './icons'
 // the video clock (rounds down, like the player and the lesson page), not the timer's
 import { formatClock } from '../ui/format'
 import { partLetter } from './format'
-import {
-  correctLine,
-  FALLBACK_MISTAKE_COPY,
-  GENERIC_MISTAKE_COPY,
-  HINT_FALLBACK_COPY,
-  powerReadNote,
-  RETRY_CORRECT_LINE,
-  SELF_CHECK_COPY,
-  TRY_AGAIN_NOTE,
-} from './messages'
+import { correctLine, FALLBACK_MISTAKE_COPY, GENERIC_MISTAKE_COPY, powerReadNote } from './messages'
 import type { Responses } from './responses'
 import { SolutionSteps } from './SolutionSteps'
 
@@ -31,14 +22,6 @@ export interface FeedbackPanelProps {
   responses: Responses
   /** test results list: tighter headline, no celebration copy */
   variant?: 'practice' | 'results'
-  /**
-   * practice only: 'hint' is the first "Not quite" before a retry (the
-   * misconception, a self-check and the video moment, but not the answer or
-   * the worked solution); 'full' (default) shows everything.
-   */
-  tier?: 'hint' | 'full'
-  /** this result is from the learner's second try (practice) */
-  retry?: boolean
   className?: string
 }
 
@@ -80,9 +63,10 @@ function Disclosure({ summary, children, defaultOpen }: { summary: string; child
   )
 }
 
-function WhyBox({ result, fallback = FALLBACK_MISTAKE_COPY }: { result: PartResult; fallback?: string }) {
+/** Why the answer is wrong: the recognised mistake (its name and explanation), else the general pattern, else a pointer to the steps. */
+function WhyBox({ result }: { result: PartResult }) {
   const m = result.misconception
-  const copy = m ? null : result.generic ? GENERIC_MISTAKE_COPY[result.generic] : fallback
+  const copy = m ? null : result.generic ? GENERIC_MISTAKE_COPY[result.generic] : FALLBACK_MISTAKE_COPY
   return (
     <div className="flex gap-3 rounded-card bg-surface-2 px-4 py-3.5">
       <InfoIcon size={20} className="mt-0.5 shrink-0 text-ink" />
@@ -242,19 +226,17 @@ function OutcomeIcon({ outcome }: { outcome: Outcome }) {
 
 /**
  * Feedback after checking: a celebration (with the solution collapsed) when
- * right; otherwise "Not quite", your answer vs the correct one, why it's wrong
- * (misconception or generic pattern), the worked steps and a link back to the
- * moment in the video where this is taught. In practice the first miss shows
- * the `hint` tier instead (why + self-check + video, no answer) so the learner
- * can try again. Practice feedback ends with "Report a problem".
+ * right; otherwise, at once on the first miss (owner, message 1: what they got
+ * wrong, why, and the correct solution step by step), "Not quite", your answer
+ * vs the correct one, why it's wrong (misconception or generic pattern), the
+ * worked steps in the video's method and a link back to the moment in the video
+ * where this is taught. Practice feedback ends with "Report a problem".
  */
 export function FeedbackPanel({
   problem,
   result,
   responses,
   variant = 'practice',
-  tier = 'full',
-  retry = false,
   className,
   ref,
 }: FeedbackPanelProps & { ref?: Ref<HTMLDivElement> }) {
@@ -262,13 +244,10 @@ export function FeedbackPanel({
   const correctParts = result.parts.filter((p) => p.correct).length
   // nothing entered ("Show me how", or a test question left blank): no "Not quite" for an answer never given
   const allBlank = !result.correct && result.parts.length > 0 && result.parts.every((p) => p.generic === 'blank')
-  const hint = tier === 'hint' && !result.correct && !allBlank && variant === 'practice'
   const headline = result.correct
     ? variant === 'results'
       ? 'Correct'
-      : retry
-        ? 'That’s it.'
-        : correctLine(problem.seed)
+      : correctLine(problem.seed)
     : allBlank
       ? variant === 'results'
         ? 'Not answered'
@@ -293,19 +272,11 @@ export function FeedbackPanel({
         {headline}
       </p>
       <div className="space-y-5 p-4 sm:p-6">
-        {retry && result.correct && variant === 'practice' ? <p className="text-body text-ink">{RETRY_CORRECT_LINE}</p> : null}
-
-        {hint ? (
-          <HintTier problem={problem} result={result} />
-        ) : (
-          problem.parts.map((part, i) => {
-            const pr = result.parts.find((r) => r.partId === part.id)
-            if (!pr) return null
-            return (
-              <PartFeedback key={part.id} part={part} index={i} multi={multi} result={pr} responses={responses} showAnswer={variant === 'results'} />
-            )
-          })
-        )}
+        {problem.parts.map((part, i) => {
+          const pr = result.parts.find((r) => r.partId === part.id)
+          if (!pr) return null
+          return <PartFeedback key={part.id} part={part} index={i} multi={multi} result={pr} responses={responses} showAnswer={variant === 'results'} />
+        })}
 
         {problem.video ? <RewatchLink video={problem.video} /> : null}
 
@@ -328,53 +299,5 @@ export function FeedbackPanel({
         ) : null}
       </div>
     </div>
-  )
-}
-
-/** First miss in practice: what probably went wrong and how to check it, without the answer or the solution. */
-function HintTier({ problem, result }: { problem: Problem; result: ProblemResult }) {
-  const multi = problem.parts.length > 1
-  const firstWrong = problem.parts.find((p) => !result.parts.find((r) => r.partId === p.id)?.correct)
-  const selfCheck = problem.hint ?? (firstWrong ? SELF_CHECK_COPY[firstWrong.answer.kind] : null)
-  return (
-    <>
-      {problem.parts.map((part, i) => {
-        const pr = result.parts.find((r) => r.partId === part.id)
-        if (!pr) return null
-        if (pr.correct) {
-          return multi ? (
-            <div key={part.id} className="space-y-2">
-              <p className="flex items-center gap-2 text-body font-medium text-success">
-                <CheckIcon size={18} strokeWidth={2.6} />
-                Part {partLetter(i)} is right
-              </p>
-              {pr.readAs ? <PowerNote readAs={pr.readAs} /> : null}
-            </div>
-          ) : null
-        }
-        return (
-          <section key={part.id} className="space-y-2">
-            {multi ? (
-              <h4 className="flex items-center gap-2 text-body font-medium text-danger">
-                <XIcon size={18} strokeWidth={2.6} />
-                Part {partLetter(i)}
-              </h4>
-            ) : null}
-            {pr.readAs ? <PowerNote readAs={pr.readAs} /> : null}
-            <WhyBox result={pr} fallback={HINT_FALLBACK_COPY} />
-          </section>
-        )
-      })}
-      {selfCheck ? (
-        <div className="flex gap-3 rounded-card border border-field px-4 py-3.5 text-body text-ink">
-          <SparkleIcon size={20} className="mt-0.5 shrink-0" />
-          <div className="min-w-0">
-            {problem.hint ? <p className="mb-1 font-medium">Check yourself</p> : null}
-            <MathText block source={selfCheck} />
-          </div>
-        </div>
-      ) : null}
-      <p className="text-body text-muted">{TRY_AGAIN_NOTE}</p>
-    </>
   )
 }

@@ -23,6 +23,20 @@ export interface UnitTestInfo {
 
 const NBSP = '\u00a0'
 
+/** A unit test's questions come from its lessons' practice; a lesson published from the admin dashboard has a video and no practice. */
+const NEEDS_PRACTICE = 'The unit test opens once a lesson in this unit has practice questions.'
+/** The same words as the home page's test rows for a unit with nothing recorded yet. */
+const NEEDS_RECORDING = 'Unlocks when lessons are recorded.'
+
+/**
+ * Why a unit's test has no questions yet, for the places that show it locked (the unit page's test
+ * row, the lesson page): the unit has recorded lessons but none with practice questions, or nothing
+ * is recorded yet.
+ */
+export function unitTestLockReason(unit: Unit): string {
+  return unit.lessons.some((l) => l.status === 'ready') ? NEEDS_PRACTICE : NEEDS_RECORDING
+}
+
 function readyLessonsOf(unit: Unit): Lesson[] {
   return unit.lessons.filter((l) => l.status === 'ready' && l.skills.length > 0)
 }
@@ -37,7 +51,7 @@ export function unitTestInfo(unit: Unit): UnitTestInfo {
   if (readyLessons.length === 0) {
     return {
       available: false,
-      reason: 'The unit test opens once a lesson in this unit has practice questions.',
+      reason: unitTestLockReason(unit),
       meta: `Timed · about ${target}${NBSP}min`,
       length: `About ${target}${NBSP}min`,
       readyLessons,

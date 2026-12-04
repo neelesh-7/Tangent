@@ -20,7 +20,8 @@ const wideGap = 'md:gap-x-[calc(var(--col-gap)+1.5em)]'
  */
 const firstLine = 'py-[calc((2.75rem_-_1lh)_/_2)]'
 const linkClass = `tg-footer-link inline-flex min-h-11 items-start ${firstLine} text-left text-muted underline-offset-4 transition-colors hover:text-ink hover:underline`
-const headingClass = 'pb-[0.55em] text-medium text-ink'
+/** imdday's footer is one grey throughout: the headings stand out by size, not colour. */
+const headingClass = 'pb-[0.55em] text-medium text-muted'
 const lineClass = 'leading-snug'
 
 /** A footer list entry: imdday's "↖" before the link, hanging in the margin from 768 px. */
@@ -123,8 +124,8 @@ export function SiteFooter() {
             <div className={`grid grid-cols-1 gap-y-4 pt-[calc((2.75rem_-_1lh)_/_2)] ${lineClass} md:grid-cols-2 xl:grid-cols-1 ${wideGap}`}>
               <p className={`max-w-[40rem] md:max-w-none ${lineClass}`}>{ABOUT_LINE}</p>
               <div className="space-y-4">
-                <p className={`${lineClass} text-ink`}>{REGION_LINE}</p>
-                {comingSoon.length > 0 ? <p className={`${lineClass} text-ink`}>Coming soon: {comingSoon.join(', ')}</p> : null}
+                <p className={lineClass}>{REGION_LINE}</p>
+                {comingSoon.length > 0 ? <p className={lineClass}>Coming soon: {comingSoon.join(', ')}</p> : null}
               </div>
             </div>
           </section>

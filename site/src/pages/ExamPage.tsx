@@ -8,19 +8,21 @@ import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { paths, unitOf } from '../components/course/courseHelpers'
 import { Container } from '../components/layout/Container'
 import { AssessmentIntro, type IntroSectionRow } from '../components/assessment/AssessmentIntro'
+import { ExamLocked } from '../components/assessment/LockedScreens'
 import { StateScreen } from '../components/assessment/introParts'
 import { coverageHeading, EXAM_NAME, examConventions, timedRules, timeNote } from '../components/assessment/copy'
 import { assessmentKeys } from '../components/assessment/storage'
 import { TimedAssessment, type IntroRenderProps } from '../components/assessment/TimedAssessment'
 import { CategoryName } from '../components/problem/Marks'
 import { Button } from '../components/ui/Button'
-import { BookIcon, ClockIcon } from '../components/ui/Icon'
+import { BookIcon } from '../components/ui/Icon'
 
 /**
  * /exam/:courseId — the course exam, "Calculus Final Exam" (EXAM_NAME): one ~90-minute sitting with
  * no pause, at least one question on every recorded lesson, one part per unit. While the course is
  * only partly recorded it says which lessons it covers (and is shorter when there isn't enough to
- * fill 90 minutes).
+ * fill 90 minutes). Until a recorded lesson has practice questions it has none, and the page says
+ * it opens once one has (ExamLocked).
  */
 export default function ExamPage() {
   const { courseId: courseParam = '' } = useParams()
@@ -47,20 +49,8 @@ export default function ExamPage() {
           </StateScreen>
         </Container>
       ) : courseReadyLessons(course).length === 0 ? (
-        <Container>
-          <StateScreen
-            level={1}
-            icon={<ClockIcon size={22} />}
-            title="The exam unlocks when lessons are recorded"
-            actions={
-              <Button to={paths.course(course)} variant="primary">
-                {course.code || course.title} lessons
-              </Button>
-            }
-          >
-            No lesson in {course.title} has a video yet. The exam will cover each lesson once its video is recorded.
-          </StateScreen>
-        </Container>
+        // no questions yet: no lesson with practice (a lesson published from the admin dashboard has none), or nothing recorded
+        <ExamLocked course={course} />
       ) : (
         <CourseExam key={course.id} course={course} />
       )}

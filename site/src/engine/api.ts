@@ -32,6 +32,12 @@ export { checkPart, checkProblem, responseToLatex, answerToLatex, genericHint } 
 export { buildPracticeSet, buildReviewSet, estimateMinutes, QUIZ_SECTION_ORDER, quizSectionOf, DUE_PER_SKILL } from './session'
 export type { ReviewRef, ReviewReason } from './session'
 
+// Held-back skills (a lesson's heldBackSkills: generators ready, the video doesn't teach them yet) are
+// never asked: isAskableSkill(id), and reviewDueSkills(progress, now), the due items review really
+// asks, for a "Review due" count that matches the set. Light (no answer checker): UI code that only
+// counts may import ./heldBack directly.
+export { heldBackSkillIds, isHeldBackSkill, isAskableSkill, reviewDueSkills } from './heldBack'
+
 // Unit tests (~30 min) and the course exam (~90 min, one sitting) (./assessments.ts). Coverage beats
 // the clock: every skill of every ready lesson in scope appears at least once and the time limit is
 // derived from the items' estimates.

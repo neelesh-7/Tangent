@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PLAYBACK_RATES } from '../../components/video/prefs'
+import { dayKey } from './dates'
 import { recomputeSkills } from './mastery'
+import { activityLog, dailyActivity } from './selectors'
 import { normalizeProgress } from './state'
 import { MemoryStorage, storageEvent } from './testStorage'
 import type { Attempt } from './types'
@@ -784,8 +786,8 @@ describe.each(REPORTERS)('video watched: skips, seeks, speeds, reloads, tabs and
     expect(played.deviceId).toBe(store.getProgress().deviceId)
     expect(played.videos.L1[0]).toBe(600)
     expect(played.videos.L1.length).toBe(5) // two parts: from the start, and around 200 to 300
-    // the synced record keeps exactly its seven fields
-    expect(Object.keys(store.getProgress().videos.L1).sort()).toEqual(['completed', 'durationSec', 'lastPositionSec', 'lessonId', 'maxWatchedSec', 'updatedAt', 'watchedSec'])
+    // the synced record keeps exactly its eight fields (the parts played stay on this browser)
+    expect(Object.keys(store.getProgress().videos.L1).sort()).toEqual(['completed', 'days', 'durationSec', 'lastPositionSec', 'lessonId', 'maxWatchedSec', 'updatedAt', 'watchedSec'])
     // a reset forgets them, and parts saved for other progress are not used
     store.resetProgress()
     expect(storage.getItem(store.PLAYED_KEY)).toBeNull()
@@ -1121,5 +1123,69 @@ describe('cross-tab and whole-state operations', () => {
     expect(store.getProgress().deviceId).not.toBe(oldDevice)
     expect(changes).toEqual(['reset'])
     expect(JSON.parse(storage.getItem(store.STORAGE_KEY) ?? '{}').attempts).toEqual([])
+  })
+})
+
+describe('the days a video was played on (progress and the activity log from the first visit)', () => {
+  it('keeps a day spent only watching when the same video plays again on a later day', async () => {
+    vi.setSystemTime(new Date(2026, 3, 1, 16))
+    const first = await freshStore()
+    new Player(first, 600).playTo(120).pause()
+    first.flushProgress()
+    // three days later, after a reload: a few more minutes of the same video
+    vi.setSystemTime(new Date(2026, 3, 4, 9))
+    const later = await freshStore()
+    new Player(later, 600, 1, 120).playTo(270).pause()
+    later.flushProgress()
+    const s = later.getProgress()
+    expect(s.videos.L1.watchedSec).toBe(270)
+    expect(s.videos.L1.days).toEqual({
+      '2026-04-01': { at: expect.any(Number), sec: 120 },
+      '2026-04-04': { at: expect.any(Number), sec: 150 },
+    })
+    // Days active keeps both squares
+    const active = dailyActivity(s)
+    expect(active.get('2026-04-01')).toMatchObject({ videos: 1 })
+    expect(active.get('2026-04-04')).toMatchObject({ videos: 1 })
+    // the activity log: a row for each day, with that day's minutes; only the latest says how far it got
+    const rows = activityLog(s, { types: ['video'] })
+    expect(rows.map((r) => [dayKey(r.ts), r.title, r.seconds, r.detail])).toEqual([
+      ['2026-04-04', 'Watched 3 min of L1', 150, '45% of the video'],
+      ['2026-04-01', 'Watched 2 min of L1', 120, ''],
+    ])
+  })
+
+  it('adds to the day it is played on, and a seek alone adds no day', async () => {
+    vi.setSystemTime(new Date(2026, 3, 1, 16))
+    const store = await freshStore()
+    const p = new Player(store, 600).playTo(60).pause()
+    vi.advanceTimersByTime(60 * 60 * 1000)
+    p.play(30).pause()
+    store.flushProgress()
+    expect(store.getProgress().videos.L1.days).toEqual({ '2026-04-01': { at: expect.any(Number), sec: 90 } })
+    vi.setSystemTime(new Date(2026, 3, 2, 10))
+    p.seekPaused(400)
+    store.flushProgress()
+    expect(Object.keys(store.getProgress().videos.L1.days ?? {})).toEqual(['2026-04-01'])
+  })
+
+  it('a record saved before Dec 2026 (no days) keeps its last day when it plays again', async () => {
+    const apr1 = new Date(2026, 3, 1, 16).getTime()
+    const saved = { lessonId: 'L1', maxWatchedSec: 300, watchedSec: 300, lastPositionSec: 300, durationSec: 600, completed: false, updatedAt: apr1 }
+    storage.setItem('tangent.progress.v1', JSON.stringify({ schemaVersion: 1, deviceId: 'old-device', updatedAt: apr1, attempts: [], sessions: [], skills: {}, videos: { L1: saved } }))
+    vi.setSystemTime(new Date(2026, 3, 4, 9))
+    const store = await freshStore()
+    new Player(store, 600, 1, 300).playTo(360).pause()
+    store.flushProgress()
+    expect(store.getProgress().videos.L1.days).toEqual({
+      '2026-04-01': { at: apr1, sec: 300, total: true },
+      '2026-04-04': { at: expect.any(Number), sec: 60 },
+    })
+    // the activity log: 5 min on the old day, 1 min on the new one (6 min in all, as watched)
+    expect(activityLog(store.getProgress(), { types: ['video'] }).map((r) => [dayKey(r.ts), r.seconds])).toEqual([
+      ['2026-04-04', 60],
+      ['2026-04-01', 300],
+    ])
+    expect([...dailyActivity(store.getProgress()).keys()].sort()).toEqual(['2026-04-01', '2026-04-04'])
   })
 })

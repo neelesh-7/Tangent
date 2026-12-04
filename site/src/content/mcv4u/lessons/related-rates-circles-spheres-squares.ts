@@ -95,11 +95,6 @@ const notesDoc: NotesBlock[] = [
   },
   { id: 'rrs-relation-rule', kind: 'rule', title: 'The sphere’s surface area', md: '$$SA = 4\\pi r^{2} \\quad (1)$$' },
   {
-    id: 'rrs-relation-remember',
-    kind: 'remember',
-    md: 'From us (not in the video): the practice also uses a circle’s area $A = \\pi r^{2}$, a sphere’s volume $V = \\frac{4}{3}\\pi r^{3}$, a square’s area $A = s^{2}$ and a cube’s volume $V = s^{3}$. The steps are the same.',
-  },
-  {
     id: 'rrs-relation-check',
     kind: 'check',
     prompt: 'A volume is in cm³. What does that suggest about $r$ in its equation?',
@@ -236,29 +231,33 @@ export const relatedRatesSpheres: Lesson = {
       '**4. Find what is missing, then plug in.** $r$ is the only variable left, so solve for it in (1), then plug $r$ and $\\frac{dr}{dt}$ into (2). Give units: cm × cm/s = cm²/s.',
     ].join('\n'),
     '**Example:** $\\frac{dr}{dt} = 0.5$ cm/s and $SA = 100\\pi$ cm² give $r = 5$ cm and $\\frac{d(SA)}{dt} = 20\\pi \\approx 62.83$ cm²/s.',
-    '*From us (not in the video):* tests are written without a calculator, so leave answers exact ($20\\pi$); practice accepts the exact value or two decimals. The practice also uses circles ($A = \\pi r^{2}$), spheres’ volume ($V = \\frac{4}{3}\\pi r^{3}$), squares ($A = s^{2}$) and cubes ($V = s^{3}$).',
+    '*From us (not in the video):* tests are written without a calculator, so leave answers exact ($20\\pi$); practice accepts the exact value or two decimals.',
   ].join('\n\n'),
-  skills: [SKILL.sphereSurfaceArea, SKILL.circleSquareArea, SKILL.sphereCubeVolume, SKILL.mistake],
-  // ≈ 20 min (easy → hard; the session builder orders by difficulty — scripts/measure-assessments.ts)
+  skills: [SKILL.sphereSurfaceArea, SKILL.mistake],
+  // Owner rule: practice only covers what the video teaches. The video does one example, a
+  // sphere's surface area, so circles, squares, spheres' and cubes' volume (and finding dr/dt
+  // from a given rate of the area or volume) are held back until a video teaches them.
+  heldBackSkills: [SKILL.circleSquareArea, SKILL.sphereCubeVolume],
+  // ≈ 20 min (easy → hard; the session builder orders by difficulty: scripts/measure-assessments.ts)
   practice: {
     targetMinutes: 20,
     items: [
+      // the radius is given: differentiate, then plug in
       { skillId: SKILL.sphereSurfaceArea, count: 1, difficulty: 1 },
-      { skillId: SKILL.circleSquareArea, count: 1, difficulty: 1 },
+      { skillId: SKILL.mistake, count: 1, difficulty: 1 },
       // his example's shape: the surface area is given, so r comes first
       { skillId: SKILL.sphereSurfaceArea, count: 1, difficulty: 2 },
-      { skillId: SKILL.sphereCubeVolume, count: 1, difficulty: 1 },
-      { skillId: SKILL.circleSquareArea, count: 1, difficulty: 2 },
       { skillId: SKILL.mistake, count: 1, difficulty: 2 },
-      { skillId: SKILL.sphereCubeVolume, count: 1, difficulty: 2 },
+      { skillId: SKILL.sphereSurfaceArea, count: 1, difficulty: 2 },
       { skillId: SKILL.sphereSurfaceArea, count: 1, difficulty: 3 },
-      { skillId: SKILL.sphereCubeVolume, count: 1, difficulty: 3 },
+      { skillId: SKILL.mistake, count: 1, difficulty: 3 },
+      { skillId: SKILL.sphereSurfaceArea, count: 1, difficulty: 3 },
     ],
   },
   goals: [
     'I can underline the givens and the unknown, and choose the shape’s equation (SA = 4πr² for a sphere’s surface area).',
-    'I can differentiate an area or volume equation with respect to time, using the chain rule in Leibniz notation.',
-    'I can solve for the radius first when the area is given, then plug in and give the rate with units.',
+    'I can differentiate SA = 4πr² with respect to time, using the chain rule in Leibniz notation.',
+    'I can solve for the radius first when the surface area is given, then plug in and give the rate with units.',
   ],
   notesDoc,
 }

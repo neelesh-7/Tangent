@@ -116,7 +116,9 @@ export interface CoverSprite {
 
 /**
  * The caption beside the card that is open on the ring (hovered or tapped in the browse section):
- * its lesson, and whether it shows. The engine places it beside the card each frame.
+ * its lesson, and whether it is on (its card open far enough; it is the keyboard's link, and shows
+ * only while it has keyboard focus, the card carrying its title on its face). The engine places it
+ * beside the card each frame.
  */
 export interface CaptionState {
   lesson: StageLesson

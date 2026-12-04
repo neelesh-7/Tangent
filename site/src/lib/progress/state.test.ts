@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { dayKey } from './dates'
 import { makeAttempt, makeSession, makeState, sessionWith } from './fixtures'
 import { mergeProgress } from './merge'
 import { DAY_MS, applyAttemptToSkills, applySessionEnd, emptySkill, recomputeSkills, replayProgress } from './mastery'
-import { coerceMarks, compactSnapshots, createEmptyProgress, foldHistory, normalizeProgress, type History } from './state'
+import { coerceMarks, compactSnapshots, createEmptyProgress, foldHistory, normalizeProgress, withFirstVisit, type History } from './state'
 import { MAX_ATTEMPTS, type Attempt, type SessionRecord, type SkillProgress } from './types'
 
 /** Applies sessions in order the way the store does (answers, then the end), returning the history and the live skills. */
@@ -141,8 +142,9 @@ describe('normalizeProgress', () => {
     expect(out?.videos.C).toMatchObject({ completed: true, maxWatchedSec: 600 })
     // not marked watched, its furthest point reached by seeking: what 4 s of playing covers, as for A
     expect(out?.videos.D).toMatchObject({ completed: false, maxWatchedSec: 8 })
-    // the record keeps exactly the synced fields
-    expect(Object.keys(out?.videos.A ?? {}).sort()).toEqual(['completed', 'durationSec', 'lastPositionSec', 'lessonId', 'maxWatchedSec', 'updatedAt', 'watchedSec'])
+    // the record keeps exactly the synced fields; saved before Dec 2026, it gets the day of its last update
+    expect(Object.keys(out?.videos.A ?? {}).sort()).toEqual(['completed', 'days', 'durationSec', 'lastPositionSec', 'lessonId', 'maxWatchedSec', 'updatedAt', 'watchedSec'])
+    expect(out?.videos.A.days).toEqual({ [dayKey(1_000)]: { at: 1_000, sec: 4, total: true } })
   })
 
   it('keeps a lesson finished at 2x before its video was replaced by a longer one, and is a fixed point', () => {
@@ -310,5 +312,63 @@ describe('normalizeProgress', () => {
     const legacy = { ...emptySkill('S1'), level: 'proficient' as const, correct: 2, total: 2, streak: 2, lastSeen: 5_002 }
     const out = normalizeProgress({ ...createEmptyProgress('d', 0), attempts: h.attempts, sessions: [h.session], skills: { S1: legacy } })
     expect(out?.skills.S1).toMatchObject({ level: 'proficient', reviewStage: 1, nextReviewAt: (h.session.finishedAt as number) + DAY_MS })
+  })
+})
+
+describe('the days a video was played on, and the first visit (Days active from the first visit)', () => {
+  const NOW = new Date(2026, 11, 1, 12).getTime()
+  const apr1 = new Date(2026, 3, 1, 16).getTime()
+  const apr4 = new Date(2026, 3, 4, 9).getTime()
+  const video = (over: Record<string, unknown>) => ({ maxWatchedSec: 200, watchedSec: 200, lastPositionSec: 200, durationSec: 600, completed: false, updatedAt: apr4, ...over })
+
+  it('keeps every valid day, drops junk ones, and gives a record saved before Dec 2026 its last day', () => {
+    const out = normalizeProgress(
+      {
+        ...createEmptyProgress('d', 0),
+        videos: {
+          A: video({ days: { '2026-04-01': { at: apr1, sec: 120 }, '2026-04-04': { at: apr4, sec: 80 } } }),
+          B: video({
+            days: {
+              '2026-04-04': { at: apr4, sec: 200 },
+              'not-a-day': { at: apr4, sec: 5 },
+              '2026-04-05': { at: NOW + 3 * 86_400_000, sec: 5 }, // stamped in the future
+              '2026-04-06': { at: apr4, sec: 0 }, // nothing played
+              '2026-04-07': { at: 'x', sec: 5 },
+              // an own "__proto__" key, as JSON from the server or a file can carry
+              ...JSON.parse(`{"__proto__": {"at": ${apr4}, "sec": 5}}`),
+            },
+          }),
+          Old: video({}),
+          Opened: video({ maxWatchedSec: 0, watchedSec: 0 }),
+        },
+      },
+      NOW,
+    )
+    expect(out?.videos.A.days).toEqual({ '2026-04-01': { at: apr1, sec: 120 }, '2026-04-04': { at: apr4, sec: 80 } })
+    expect(out?.videos.B.days).toEqual({ '2026-04-04': { at: apr4, sec: 200 } })
+    // saved before days were kept: its last update's day, with all of its time played as a running total
+    expect(out?.videos.Old.days).toEqual({ [dayKey(apr4)]: { at: apr4, sec: 200, total: true } })
+    // opened, never played: no days at all
+    expect(out?.videos.Opened).not.toHaveProperty('days')
+    // loading it again changes nothing
+    expect(normalizeProgress(JSON.parse(JSON.stringify(out)), NOW)).toEqual(out)
+  })
+
+  it('keeps the first visit synced with the progress, and drops one that is junk or in the future', () => {
+    const at = new Date(2026, 1, 10, 9).getTime()
+    expect(normalizeProgress({ ...createEmptyProgress('d', 0), firstVisit: at }, NOW)?.firstVisit).toBe(at)
+    for (const bad of ['x', -5, 0, NOW + 3 * 86_400_000, Number.NaN]) {
+      expect(normalizeProgress({ ...createEmptyProgress('d', 0), firstVisit: bad }, NOW)).not.toHaveProperty('firstVisit')
+    }
+  })
+
+  it('withFirstVisit keeps the earlier of the two, and the same object when nothing changes', () => {
+    const s = { ...createEmptyProgress('d', 0), firstVisit: 5_000 }
+    expect(withFirstVisit(s, 9_000)).toBe(s)
+    expect(withFirstVisit(s, null)).toBe(s)
+    expect(withFirstVisit(s, 2_000).firstVisit).toBe(2_000)
+    const none = createEmptyProgress('d', 0)
+    expect(withFirstVisit(none, 7_000).firstVisit).toBe(7_000)
+    expect(withFirstVisit(none, 0)).toBe(none)
   })
 })

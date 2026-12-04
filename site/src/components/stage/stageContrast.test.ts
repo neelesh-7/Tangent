@@ -89,6 +89,24 @@ describe('the text the ring shows', () => {
     expect(overlaySource).toContain('Watch lesson')
   })
 
+  it('the browse section’s open card carries its title on its face, like the array’s (owner: the lesson title on it), and the caption beside it is the keyboard’s link, shown only with keyboard focus', () => {
+    // the overlay shows where the array has formed beside the text, or where the browse section holds
+    // the ring (on a phone too, never on its band behind the text)
+    expect(engineSource).toContain('updateOverlays(Math.max(arrayLit * (1 - shape.browse), shape.browse * (frameA.narrow ? 1 - shape.layout : 1)))')
+    expect(engineSource).toMatch(/const allowed = shown > 0\.001 && atlasReady\n/)
+    // the caption: out of sight and out of the pointer's way unless it has keyboard focus
+    const caption = rule('.tg-stage-caption')
+    expect(declaration(caption, 'opacity')).toBe('0')
+    expect(declaration(caption, 'pointer-events')).toBe('none')
+    expect(css).not.toMatch(/\n\.tg-stage-caption\[data-shown\] \{/)
+    const focused = rule('.tg-stage-caption[data-shown]:focus-visible')
+    expect(declaration(focused, 'opacity')).toBe('1')
+    expect(declaration(focused, 'pointer-events')).toBe('auto')
+    // still a real link, focusable only while its card is open; labels give way to it only while it shows
+    expect(overlaySource).toMatch(/tabIndex=\{shown \? 0 : -1\}/)
+    expect(engineSource).toMatch(/const underCaption =\n\s*capShown &&\n\s*hold\.focus &&/)
+  })
+
   it('the play overlay on the array’s open card: white on its dark backing, 4.5:1 over a pure white frame with the grain at its most', () => {
     expect(CARD_OVERLAY.text).toBe('#ffffff')
     // the text sits where the backing is at least `from` black (cardOverlay.test.ts); a white frame

@@ -12,7 +12,7 @@ import type { Db, UserRecord } from './db.ts'
 import { clientIp, sendError } from './http.ts'
 import { dummyVerify, hashPassword, verifyPassword, warmUpDummyHash } from './password.ts'
 import { RateLimiter } from './rateLimit.ts'
-import { createIpHasher } from './reports.ts'
+import { createIpHasher, ipLockout, type IpKeys } from './reports.ts'
 
 export const SESSION_COOKIE = 'tg_session'
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000
@@ -143,13 +143,14 @@ export function createAuth(opts: AuthOptions): Auth {
       // counting must never break a sign-in
     }
   }
-  /** Hits so far for `suffix` under today's and yesterday's IP key, and the key to record new hits under. */
-  const limiterKeys = (req: Request, suffix = '') => {
+  /**
+   * Today's IP key (to record new hits under) and yesterday's (counted too, by ipLockout, so a
+   * limit holds across 00:00 UTC), each with `suffix`.
+   */
+  const limiterKeys = (req: Request, suffix = ''): IpKeys => {
     const { current, previous } = ipHasher.keys(clientIp(req))
     return { current: current + suffix, previous: previous === undefined ? undefined : previous + suffix }
   }
-  const usedBy = (limiter: RateLimiter, keys: { current: string; previous?: string }) =>
-    limiter.count(keys.current) + (keys.previous === undefined ? 0 : limiter.count(keys.previous))
 
   const cookieOptions = { httpOnly: true, sameSite: 'lax', secure: secureCookies, path: '/' } as const
   warmUpDummyHash()
@@ -218,7 +219,7 @@ export function createAuth(opts: AuthOptions): Auth {
     if (password === undefined || !isValidPassword(password)) return sendError(res, 400, 'weak_password')
 
     const ipKeys = limiterKeys(req)
-    if (usedBy(signups, ipKeys) >= signups.limit || allSignups.isLimited(GLOBAL_KEY)) return sendError(res, 429, 'rate_limited')
+    if (ipLockout(signups, ipKeys) !== undefined || allSignups.isLimited(GLOBAL_KEY)) return sendError(res, 429, 'rate_limited')
     if (db.findUserByUsername(username)) return sendError(res, 409, 'username_taken')
 
     const { hash, salt } = await hashPassword(password)
@@ -240,7 +241,7 @@ export function createAuth(opts: AuthOptions): Auth {
 
     // Valid usernames are <= 24 chars; the cap keeps junk keys small in memory.
     const keys = limiterKeys(req, `|${username.toLowerCase().slice(0, 64)}`)
-    if (usedBy(loginFailures, keys) >= loginFailures.limit) return sendError(res, 429, 'rate_limited')
+    if (ipLockout(loginFailures, keys) !== undefined) return sendError(res, 429, 'rate_limited')
 
     const plausible = isValidUsername(username) && password.length <= PASSWORD_MAX * 2
     const user = plausible ? db.findUserByUsername(username) : undefined

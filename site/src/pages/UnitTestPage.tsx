@@ -12,6 +12,7 @@ import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { Container } from '../components/layout/Container'
 import { paths } from '../components/course/courseHelpers'
 import { AssessmentIntro, type IntroSectionRow } from '../components/assessment/AssessmentIntro'
+import { UnitTestLocked } from '../components/assessment/LockedScreens'
 import { StateScreen } from '../components/assessment/introParts'
 import { calculatorRule, coverageHeading, shortDate, timedRules, timeNote } from '../components/assessment/copy'
 import { assessmentKeys } from '../components/assessment/storage'
@@ -20,7 +21,7 @@ import { CategoryName } from '../components/problem/Marks'
 import { PracticeRunner } from '../components/problem/PracticeRunner'
 import { warmUp } from '../components/problem/warmUp'
 import { Button } from '../components/ui/Button'
-import { BookIcon, ClockIcon, StopwatchIcon } from '../components/ui/Icon'
+import { BookIcon, StopwatchIcon } from '../components/ui/Icon'
 
 function findUnit(unitId: string): { course: Course; unit: Unit } | undefined {
   for (const course of courses) {
@@ -31,10 +32,12 @@ function findUnit(unitId: string): { course: Course; unit: Unit } | undefined {
 }
 
 /**
- * /test/:unitId — timed unit test (~30 min): at least one question on every
+ * /test/:unitId: timed unit test (~30 min), at least one question on every
  * recorded lesson in the unit, Ontario sections and marks, Level results.
- * ?mode=untimed — the practice version: same kind of test, no clock, instant
+ * ?mode=untimed: the practice version, the same kind of test with no clock, instant
  * feedback, and it doesn't count toward the best result.
+ * Until a recorded lesson of the unit has practice questions the test has no
+ * questions, and the page says it opens once one has (UnitTestLocked).
  */
 export default function UnitTestPage() {
   const { unitId: unitParam = '' } = useParams()
@@ -63,25 +66,8 @@ export default function UnitTestPage() {
           </StateScreen>
         </Missing>
       ) : readyLessonsOf(found.unit).length === 0 ? (
-        <Missing>
-          <StateScreen
-            level={1}
-            icon={<ClockIcon size={22} />}
-            title="Unit test unlocks when lessons are recorded"
-            actions={
-              <>
-                <Button to={paths.unit(found.course, found.unit)} variant="primary">
-                  Go to Unit {found.unit.number}
-                </Button>
-                <Button to={paths.course(found.course)} variant="secondary">
-                  {found.course.code || found.course.title} lessons
-                </Button>
-              </>
-            }
-          >
-            None of the lessons in Unit {found.unit.number}: {found.unit.title} has a video yet. The test will cover each lesson once its video is recorded.
-          </StateScreen>
-        </Missing>
+        // no questions yet: no lesson with practice (a lesson published from the admin dashboard has none), or nothing recorded
+        <UnitTestLocked course={found.course} unit={found.unit} />
       ) : untimed ? (
         <Container>
           <UntimedUnitTest key={`${found.unit.id}|untimed`} course={found.course} unit={found.unit} />
@@ -93,7 +79,7 @@ export default function UnitTestPage() {
   )
 }
 
-/** A not-found or not-yet state on the page's grid (StateScreen keeps its text at a reading width). */
+/** The not-found state on the page's grid (StateScreen keeps its text at a reading width). */
 function Missing({ children }: { children: ReactNode }) {
   return <Container>{children}</Container>
 }
@@ -221,7 +207,8 @@ function UntimedUnitTest({ course, unit }: { course: Course; unit: Unit }) {
       coverage={coverage(course, unit)}
       rules={[
         'At least one question on every recorded lesson in the unit, in the order of a real test.',
-        'Miss one and you’ll see what probably went wrong, then get one more try before the full solution.',
+        // practice's feedback (PracticeRunner): a miss shows at once what went wrong, why and the worked solution, with no second try
+        'Miss one and you’ll see what went wrong and why, with the full solution step by step.',
         'Only the timed test counts toward your best result.',
       ]}
       startLabel="Start practice version"

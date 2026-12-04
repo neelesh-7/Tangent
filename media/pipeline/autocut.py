@@ -21,8 +21,9 @@ What it cuts, and nothing else:
     Both ends move back to the start of their phrase (a pause of PHRASE_GAP s or more between words),
     so a take is dropped or kept whole, from its first word. It is dropped only when the later take
     says the earlier take's words again, in order: at least MIN_COVERAGE (60%) of them and all but
-    MAX_UNMATCHED (6) (room for a stumble like "sorry, again"), and when the earlier take has no
-    silent stretch of FAST_MIN_SILENCE s or more between its words (that could be board writing).
+    MAX_UNMATCHED (6) (room for a stumble like "sorry, again"), and when there is no silent stretch
+    of FAST_MIN_SILENCE s or more between the earlier take's words or in the pause before the later
+    take (that could be board writing, and the cut would remove it whole; kept, it plays at 2x).
     A repeat that fails any test is kept and listed for review. The cut runs from where the kept
     footage before the earlier take ends to the later take, and its reason covers every second of it.
 What it speeds up: silences of FAST_MIN_SILENCE (3) s or more in silence.json between kept words, and
@@ -154,14 +155,23 @@ def judge_retake(words: list[Word], silences: list[dict[str, float]], starts: li
     matched = sum(b.size for b in SequenceMatcher(None, earlier, later, autojunk=False).get_matching_blocks())
     coverage = matched / len(earlier)
     unmatched = len(earlier) - matched
-    # silence BETWEEN the earlier take's words (the pause before the later take is not in it)
-    lo, hi = words[a].start, words[z - 1].end
-    silent = max((min(s['end'], hi) - max(s['start'], lo) for s in silences), default=0.0)
-    out.update(coverage=round(coverage, 3), unmatched=unmatched, silent=round(max(silent, 0.0), 2))
+    # silence from the earlier take's first word up to the later take's first word: the drop cuts all of it,
+    # the pause before the later take too, so a long silence anywhere in there could be board writing.
+    # A silence mostly in there counts at its silence.json length, as it does for the 2x rule: Whisper often
+    # starts the later take's first word early, inside the silence (0.2 to 1 s on the owner's footage).
+    lo, mid, hi = words[a].start, words[z - 1].end, words[z].start
+    silent, before_later = 0.0, False
+    for s in silences:
+        inside = min(s['end'], hi) - max(s['start'], lo)
+        span = s['end'] - s['start'] if inside > (s['end'] - s['start']) / 2 else inside
+        if span > silent:
+            silent, before_later = span, min(s['end'], hi) - max(s['start'], mid) > inside / 2
+    out.update(coverage=round(coverage, 3), unmatched=unmatched, silent=round(silent, 2))
     if coverage < MIN_COVERAGE or unmatched > MAX_UNMATCHED:
         return {**out, 'safe': False, 'why': f'the later take says only {coverage:.0%} of it again ({unmatched} words not repeated)'}
     if silent >= FAST_MIN_SILENCE:
-        return {**out, 'safe': False, 'why': f'the earlier take has a {silent:.1f} s silent stretch (maybe board writing)'}
+        where = 'there is a {:.1f} s silent stretch before the later take' if before_later else 'the earlier take has a {:.1f} s silent stretch'
+        return {**out, 'safe': False, 'why': where.format(silent) + ' (maybe board writing)'}
     return {**out, 'safe': True}
 
 

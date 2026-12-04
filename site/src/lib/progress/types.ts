@@ -22,6 +22,14 @@ export interface ProgressState {
    * so trimming old answers never changes a level. Absent until the first fold.
    */
   baseline?: ProgressBaseline
+  /**
+   * ms epoch of the earliest first visit known for this learner, on any of their devices: My
+   * progress's Days active calendar starts there. Each browser keeps its own (preferences.ts); sync
+   * puts it here and a merge keeps the earlier one, so a second device signed into the same account
+   * starts its calendar on the same day (the API must keep the field: server/progress.ts,
+   * sanitizeProgressState). Absent until the progress first syncs.
+   */
+  firstVisit?: number
 }
 
 /** What the folded-away history added up to. */
@@ -50,6 +58,28 @@ export interface VideoProgress {
   /** at least 90 % of it played (videoRule.ts); kept once set, also through a replacement video */
   completed: boolean
   updatedAt: number
+  /**
+   * every local day it was played on ("YYYY-MM-DD" on the device that played it), with the last
+   * time and the seconds played that day: Days active and the activity log count each one, so a day
+   * spent only watching keeps its square when the video plays again later (videoDays.ts). Absent
+   * while nothing was played; a record saved before Dec 2026 reads as played on its last day.
+   */
+  days?: Record<string, VideoDay>
+}
+
+/** One local day a lesson video was played on. */
+export interface VideoDay {
+  /** ms epoch of the last playback that day */
+  at: number
+  /** seconds of real playback that day (with `total`, up to the end of that day) */
+  sec: number
+  /**
+   * Set when `sec` is all the video's time played up to that day, earlier days included: the one
+   * day of a record saved before Dec 2026, or by an older version of the app, which kept only a
+   * running total. That day's own share is what the days before it don't already count
+   * (videoDays.ts videoDayShares), so a merge with a copy that has those days counts no minute twice.
+   */
+  total?: true
 }
 
 /** 'quiz' is legacy (lesson quizzes were removed) — still read for old saved data, never started. */

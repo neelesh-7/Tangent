@@ -99,6 +99,8 @@ function fakeStore(rows: DayRow[]): StatsStore & { calls: { range: number } } {
 }
 
 const zero = (): IngestCounters => ({ batches: 0, events: 0, dropped: 0, limited: 0, optedOut: 0, rejected: 0 })
+/** when the fake stats started counting beats (stats.ts live().startedAt) */
+const STARTED_AT = Date.parse('2026-11-30T12:00:00Z')
 
 function fakeStats(): Stats & { calls: { live: number; flush: number } } {
   const calls = { live: 0, flush: 0 }
@@ -108,7 +110,7 @@ function fakeStats(): Stats & { calls: { live: number; flush: number } } {
     count() {},
     live(): LiveReport {
       calls.live++
-      return { at: Date.now(), windowSec: 120, onlineNow: 3, byPage: { lesson: 2, home: 1 }, perMinute: Array<number>(15).fill(1) }
+      return { at: Date.now(), windowSec: 120, onlineNow: 3, byPage: { lesson: 2, home: 1 }, perMinute: Array<number>(15).fill(1), startedAt: STARTED_AT }
     },
     ingest: () => ({ sinceStart: { ...zero(), batches: 4, events: 30 }, lastHour: zero() }),
     flush() {
@@ -435,6 +437,26 @@ describe('GET /api/admin/analytics', () => {
     expect(JSON.stringify(body)).not.toMatch(/learner\d|teacher|fixture-device/)
   })
 
+  it('counts a day a learner only watched a video, before the video’s last update', async () => {
+    const h = await start()
+    const teacher = await signup(h, 'teacher')
+    const cookie = await signup(h, 'watcher')
+    const state = learnerState(70)
+    const t = state.updatedAt
+    const earlier = t - 3 * 86_400_000
+    // played 3 days ago and again today (VideoProgress.days); the video's last update is today
+    const days = { [torontoDay(earlier)]: { at: earlier, sec: 60 }, [torontoDay(t)]: { at: t, sec: 100 } }
+    const watched = { ...state, videos: { [POWER]: { ...state.videos[POWER], days } } }
+    expect((await call(h, '/api/progress', { method: 'PUT', cookie, body: { baseVersion: 0, state: watched } })).status).toBe(200)
+
+    const { body } = await report(h, teacher)
+    const active = (day: string) => body.learners.activeByDay[body.range.days.indexOf(day)]
+    expect(body.learners.accounts).toBe(1)
+    expect(active(torontoDay(earlier))).toBe(1)
+    expect(active(torontoDay(t))).toBe(1)
+    expect(body.learners.activeByDay.reduce((a, b) => a + b, 0)).toBe(2)
+  })
+
   it('leaves out an account made after its name was listed (the gate refuses it, and it stays out of the figures)', async () => {
     const h = await start([], ['teacher', 'lateadmin'])
     const teacher = await signup(h, 'teacher')
@@ -662,7 +684,7 @@ describe('GET /api/admin/analytics/live and /series', () => {
     for (let i = 0; i < 2; i++) {
       const res = await call(h, '/api/admin/analytics/live', { cookie: teacher })
       expect(res.status).toBe(200)
-      expect(await res.json()).toMatchObject({ windowSec: 120, onlineNow: 3, byPage: { lesson: 2, home: 1 } })
+      expect(await res.json()).toMatchObject({ windowSec: 120, onlineNow: 3, byPage: { lesson: 2, home: 1 }, startedAt: STARTED_AT })
     }
     expect(h.stats.calls.live).toBe(2)
   })

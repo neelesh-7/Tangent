@@ -100,7 +100,7 @@ export function JobsList({ jobs, error, checkedAt, onRefresh }: JobsListProps) {
                       {jobName(job)}
                     </a>
                     {job.replaces ? (
-                      <Badge tone="accent" size="sm">
+                      <Badge tone="outline" size="sm">
                         Replacement
                       </Badge>
                     ) : null}
@@ -154,7 +154,7 @@ export function JobsList({ jobs, error, checkedAt, onRefresh }: JobsListProps) {
                             {jobName(job)}
                           </a>
                           {job.replaces ? (
-                            <Badge tone="accent" size="sm">
+                            <Badge tone="outline" size="sm">
                               Replacement
                             </Badge>
                           ) : null}

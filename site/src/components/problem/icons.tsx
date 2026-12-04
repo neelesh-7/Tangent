@@ -1,6 +1,6 @@
 import type { IconProps } from '../ui/Icon'
 
-/** "Partly right" mark: a circle half filled — drawn to match the UI kit's 24 px, round-stroke icon set. */
+/** "Partly right" mark: a circle half filled, drawn to match the UI kit's 24 px, round-stroke icon set. */
 export function HalfIcon({ size = 20, title, className, strokeWidth = 1.9, ...rest }: IconProps) {
   return (
     <svg
@@ -26,7 +26,7 @@ export function HalfIcon({ size = 20, title, className, strokeWidth = 1.9, ...re
   )
 }
 
-/** "Not answered" mark — drawn to match the UI kit's 24 px, round-stroke icon set. */
+/** "Not answered" mark, drawn to match the UI kit's 24 px, round-stroke icon set. */
 export function MinusIcon({ size = 20, title, className, strokeWidth = 1.9, ...rest }: IconProps) {
   return (
     <svg

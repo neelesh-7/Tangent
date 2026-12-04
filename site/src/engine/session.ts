@@ -4,13 +4,14 @@
  * tests and the course exam live in ./assessments.ts and reuse the helpers
  * exported here. All refs get fresh
  * seeds; pass `{ rng }` to make a build deterministic (tests, previews).
+ * No builder asks a held-back skill (a lesson's heldBackSkills: see ./heldBack.ts).
  */
 import { getLesson, getSkill } from '../content/index'
 import type { Lesson, SetItem } from '../content/types'
-import { dueSkills } from '../lib/progress/selectors'
 import type { Attempt, MasteryLevel, ProgressState, SkillProgress } from '../lib/progress/types'
 import type { ProblemRef } from './api'
 import { tryGenerateProblem } from './generate'
+import { isAskableSkill, reviewDueSkills } from './heldBack'
 import { createRng, randomSeed } from './rng'
 import type { AchievementCategory, Difficulty, Problem, Rng } from './types'
 
@@ -87,8 +88,11 @@ export class RefFactory {
   }
 }
 
-/** Items whose skill exists (a missing skill would crash the player, so it is skipped). */
-const knownItems = (items: readonly SetItem[]): SetItem[] => items.filter((it) => it.count > 0 && getSkill(it.skillId) !== undefined)
+/**
+ * Items the set may ask: the skill exists (a missing one would crash the player) and no lesson
+ * holds it back (its video doesn't teach it yet). Others are skipped.
+ */
+const knownItems = (items: readonly SetItem[]): SetItem[] => items.filter((it) => it.count > 0 && isAskableSkill(it.skillId))
 
 interface Slot {
   item: number
@@ -240,14 +244,14 @@ export interface TestSlot {
  * sections K/U → Application → Thinking → Communication (by each generated
  * problem's `category`; uncategorised items go into K/U), random order inside
  * a section with the same skill never twice in a row when that can be avoided.
- * Slots whose skill is unknown are skipped.
+ * Slots whose skill is unknown or held back are skipped.
  */
 export function buildSectionedTest(slots: readonly TestSlot[], opts: BuildOptions = {}): ProblemRef[] {
   const rng = opts.rng ?? createRng(randomSeed())
   const factory = new RefFactory(seedSource(rng))
   const sections = new Map<AchievementCategory, ProblemRef[]>()
   for (const s of slots) {
-    if (!getSkill(s.skillId)) continue
+    if (!isAskableSkill(s.skillId)) continue
     const { ref, problem } = factory.makeWithProblem(s.skillId, s.difficulty, s.targetMisconception)
     const section = quizSectionOf(problem)
     sections.set(section, [...(sections.get(section) ?? []), ref])
@@ -330,10 +334,11 @@ function attemptMisconceptions(a: Attempt): string[] {
   return [...new Set(ids)]
 }
 
+/** Per-skill stats over the attempts in scope; skills review may not ask (unknown or held back) are left out. */
 function collectStats(progress: ProgressState, scope: (a: Attempt) => boolean, now: number): SkillStats[] {
   const bySkill = new Map<string, Attempt[]>()
   for (const a of progress.attempts) {
-    if (!scope(a) || !getSkill(a.skillId)) continue
+    if (!scope(a) || !isAskableSkill(a.skillId)) continue
     bySkill.set(a.skillId, [...(bySkill.get(a.skillId) ?? []), a])
   }
   const stats: SkillStats[] = []
@@ -450,10 +455,12 @@ function dueDifficulty(attempts: readonly Attempt[]): Difficulty {
  * spread across skills; each problem targets one of the skill's misconceptions
  * (round robin); difficulty matches the mistake (one lower after repeated misses,
  * climbing back for the last problem). When that leaves room under `max`, skills
- * due for spaced review (`dueSkills`) fill it, DUE_PER_SKILL each, most overdue
+ * due for spaced review (`reviewDueSkills`) fill it, DUE_PER_SKILL each, most overdue
  * first. Falls back to the lowest-mastery skills when nothing is wrong or due;
  * returns [] only when there is nothing in scope at all. Every ref says why it
- * was chosen (`reason`); mistake-driven refs come first.
+ * was chosen (`reason`); mistake-driven refs come first. Held-back skills (a
+ * lesson's heldBackSkills, ./heldBack.ts) are never asked: old answers on them
+ * stay in the history but count for nothing here, mistakes, due or weakest.
  */
 export function buildReviewSet(progress: ProgressState, opts: ReviewOptions = {}): ReviewRef[] {
   const max = Math.floor(opts.max ?? 10)
@@ -465,7 +472,7 @@ export function buildReviewSet(progress: ProgressState, opts: ReviewOptions = {}
     !lessonId || attemptLesson === lessonId || (lessonSkills?.has(skillId) ?? false) || getSkill(skillId)?.lessonId === lessonId
   const scope = (a: Attempt): boolean => inLesson(a.skillId, a.lessonId)
   const stats = collectStats(progress, scope, now)
-  const due = dueSkills(progress, now).filter((d) => getSkill(d.skillId) !== undefined && inLesson(d.skillId, d.lessonId))
+  const due = reviewDueSkills(progress, now).filter((d) => inLesson(d.skillId, d.lessonId))
   if (stats.length === 0 && due.length === 0) return []
 
   const factory = new RefFactory(seedSource(opts.rng))

@@ -110,7 +110,7 @@ function newAttempts(prev: ProgressState, next: ProgressState): Attempt[] {
   return next.attempts.filter((a) => a.ts > last.ts)
 }
 
-/** The furthest tenth played (0, 10 ... 100; finished is at least 90), or -1 when nothing was played. */
+/** How much of the video was played, in tenths (0, 10 ... 100; finished is at least 90), or -1 when nothing was played. */
 function decileOf(v: VideoProgress | undefined): number {
   if (!v || !(v.durationSec > 0) || !(v.watchedSec > 0 || v.maxWatchedSec > 0)) return -1
   const ratio = Math.min(1, v.maxWatchedSec / v.durationSec)
