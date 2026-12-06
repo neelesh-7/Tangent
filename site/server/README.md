@@ -276,8 +276,10 @@ tables), `accountFacts.ts`, `adminAnalytics.ts`. Tests: `stats.test.ts`, `accoun
   of range, a bad `n`) is dropped and counted as dropped; the rest still go in. So a `204` never proves that
   anything was counted.
 - `beat` (sent every 120 s while a tab is visible, at most once in any 2 minutes per tab, a reload or another
-  full page load in the same tab included; naming only the page kind) is never stored: it feeds a
-  per-second counter in memory for "On the site now", kept 15 minutes. One beat per request.
+  full page load in the same tab included; naming only the page kind) is never stored on disk: each
+  beat is kept in memory with the time it arrived, to the millisecond, for about 16 minutes (at most
+  100,000, the oldest let go first). "On the site now" counts the beats after now minus 120 s, so a
+  tab is not counted twice at its next beat. One beat per request.
 - Sign-ups, sign-ins and failed sign-ins are counted by the server itself (`auth.signup`, `auth.login`,
   `auth.login_fail`, with no username or IP); a browser that sends them has them dropped. The sign-up and sign-in
   limits key on the same daily-rotating HMAC as reports and counts, so no IP address is kept for them either, not

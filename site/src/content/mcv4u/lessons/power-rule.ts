@@ -48,7 +48,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'pr-ex1-ponder',
     kind: 'ponder',
-    prompt: 'He points at the last term of $x^{3} - x^{2} + x$: you might think it has no power. What power does it have, and what does it become?',
+    prompt: 'The teacher points at the last term of $x^{3} - x^{2} + x$: you might think it has no power. What power does it have, and what does it become?',
     reveal: 'An invisible power of 1: $x = x^{1}$. The power rule gives $1x^{1-1} = 1x^{0} = 1$.',
   },
   {

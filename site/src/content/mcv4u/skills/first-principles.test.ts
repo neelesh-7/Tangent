@@ -411,4 +411,15 @@ describe('an inline limit of a bracket can wrap in a phone’s column', () => {
     // the find-the-error explanations and the limit-brackets one do have them
     expect(plain).toBeGreaterThan(0)
   }, 300_000)
+
+  it('the root notation question’s part (b) names its bottom in a formula that wraps, in the prompt and the solution', () => {
+    // "lim 3/(√(3x + 3h + 2) + √(3x + 2))" in the prompt was one 209 px box, and "h(√(…) + √(…))" in the
+    // step one 229 px box: past a worksheet's column at 320 px
+    for (let seed = 1; seed <= 20; seed++) {
+      const b = part(generateWith(ID.notation, seed, { difficulty: 1, targetMisconception: 'wrong-conjugate' }), 'b')
+      expect(b.prompt, `seed ${seed}`).toMatch(/has \$\d+\$ on top and \$\\sqrt\{[^$]+\} \+ \\sqrt\{[^$]+\}\$ on the bottom\./)
+      expect(b.prompt, `seed ${seed}`).not.toContain('\\frac')
+      expect(b.steps[0]?.text, `seed ${seed}`).toMatch(/the bottom was \$h\(\\sqrt\{/)
+    }
+  })
 })

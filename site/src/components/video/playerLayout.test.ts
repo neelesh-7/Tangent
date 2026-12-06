@@ -590,7 +590,7 @@ describe('the error message', () => {
     // focus in the player moves to Try again as the message comes, in a layout effect: before the
     // browser lays the inert bar out and drops the focus to the page
     expect(playerSrc).toMatch(
-      /useLayoutEffect\(\(\) => \{\s*if \(!error\) return\s*const player = containerRef\.current\s*if \(player\?\.contains\(document\.activeElement\)\) retryRef\.current\?\.focus\(\{ preventScroll: true \}\)\s*\}, \[error\]\)/,
+      /useLayoutEffect\(\(\) => \{\s*if \(!error\) return\s*const wasIn = focusWasInPlayer\.current\s*focusWasInPlayer\.current = false\s*const active = document\.activeElement\s*const dropped = wasIn && \(active === null \|\| active === document\.body\)\s*if \(dropped \|\| containerRef\.current\?\.contains\(active\)\) retryRef\.current\?\.focus\(\{ preventScroll: true \}\)\s*\}, \[error\]\)/,
     )
     expect(errorSrc).toMatch(/<button\s+ref=\{retryRef\}\s+type="button"/)
     // and Try again hands it back: the bar is no longer inert when its Play takes the focus (flushSync),
@@ -599,6 +599,21 @@ describe('the error message', () => {
       /onClick=\{\(\) => \{\s*(?:\/\/[^\n]*\n\s*)*flushSync\(\(\) => setError\(false\)\)\s*playPauseRef\.current\?\.focus\(\{ preventScroll: true \}\)\s*videoRef\.current\?\.load\(\)\s*\}\}/,
     )
     expect(playerSrc).toMatch(/^import \{ flushSync \} from 'react-dom'$/m)
+  })
+
+  it('takes the focus from a button it removes too, like the poster Play (checks of Dec 6)', () => {
+    // the poster's Play, Resume and Start over, the paused Play and a card's close button all go in the
+    // commit that shows the message, and the browser leaves their focus on the page before the layout
+    // effect looks: so where focus was is noted as the video fails, before the message is set
+    expect(playerSrc).toMatch(/const showPoster = !started && !error /)
+    expect(playerSrc).toMatch(
+      /const raiseError = useCallback\(\(\) => \{\s*focusWasInPlayer\.current = Boolean\(containerRef\.current\?\.contains\(document\.activeElement\)\)\s*setError\(true\)\s*\}, \[\]\)/,
+    )
+    // every failure goes through it: the error event, the check as the listeners go on, a refused Play
+    expect(playerSrc.match(/setError\(true\)/g)).toHaveLength(1)
+    expect(playerSrc.match(/raiseError\(\)/g)).toHaveLength(2)
+    // and only focus the message took away is moved: focus the learner put elsewhere on the page stays
+    expect(playerSrc).toContain('const dropped = wasIn && (active === null || active === document.body)')
   })
 
   it('fits on the player at every width from 288 px, Try again whole on it', () => {

@@ -21,7 +21,7 @@ import { FEATURES } from '../../config'
 import { getProgress, subscribeChanges, type ChangeSource } from '../progress/store'
 import type { ProgressState } from '../progress/types'
 
-/** A visible tab sends a `beat` this often ("on the site now"; server/stats.ts LIVE_WINDOW_SEC). */
+/** A visible tab sends a `beat` this often ("on the site now"; server/stats.ts LIVE_WINDOW_MS). */
 export const BEAT_MS = 120_000
 /**
  * Back or Forward to a page kept in memory, with no beat handed over yet: how long the page waits

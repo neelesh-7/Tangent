@@ -66,7 +66,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'fp-formula-ponder',
     kind: 'ponder',
-    prompt: 'He asks: what is our goal when we use this formula? Is it just to plug in $h = 0$?',
+    prompt: 'The teacher asks: what is our goal when we use this formula? Is it just to plug in $h = 0$?',
     reveal: 'Plugging in $h = 0$ is the goal, but only once no denominator would become $0$. Until then we rearrange the algebra.',
   },
   { id: 'fp-formula-remember', kind: 'remember', md: 'Dividing by $0$ is undefined. Never plug in $h = 0$ while it would make a denominator $0$.' },
@@ -131,7 +131,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'fp-ex1-ponder',
     kind: 'ponder',
-    prompt: 'He asks why there are brackets after the limit in $\\lim_{h \\to 0}(6x + 3h - 5)$, when the line before had none. What do you think?',
+    prompt: 'The teacher asks why there are brackets after the limit in $\\lim_{h \\to 0}(6x + 3h - 5)$, when the line before had none. What do you think?',
     reveal: 'One fraction counts as one term, so the limit clearly applies to all of it. With three terms and no brackets, it would look like the limit only applies to the first one, the same way $-5x + h$ looks like the $-5$ only multiplies the $x$.',
   },
   {

@@ -213,13 +213,26 @@ export function Html5Player({
     statsVideoError(lessonId)
   }, [error, lessonId])
 
-  // While the error message is up the control bar under it is inert. Focus in the player (the bar's Play,
-  // when a Play on a failed video raised the error) moves to Try again, so it never sits on a control
-  // under the scrim. A layout effect: the browser drops focus from the inert bar once it lays it out
+  /** whether focus was in the player as the video failed (raiseError), for the layout effect below */
+  const focusWasInPlayer = useRef(false)
+  /** Every failure shows the message through here, which notes where focus was before it shows. */
+  const raiseError = useCallback(() => {
+    focusWasInPlayer.current = Boolean(containerRef.current?.contains(document.activeElement))
+    setError(true)
+  }, [])
+
+  // While the error message is up the control bar under it is inert. Focus in the player moves to Try
+  // again, so it never sits on a control under the scrim. A layout effect: the browser drops focus from
+  // the inert bar once it lays it out. A button the message takes away (the poster's Play or Resume and
+  // Start over, the paused Play, a card's close button) has already left its focus on the page by then,
+  // so raiseError noted that it was in the player (checks of Dec 6: Play on the poster lost it)
   useLayoutEffect(() => {
     if (!error) return
-    const player = containerRef.current
-    if (player?.contains(document.activeElement)) retryRef.current?.focus({ preventScroll: true })
+    const wasIn = focusWasInPlayer.current
+    focusWasInPlayer.current = false
+    const active = document.activeElement
+    const dropped = wasIn && (active === null || active === document.body)
+    if (dropped || containerRef.current?.contains(active)) retryRef.current?.focus({ preventScroll: true })
   }, [error])
 
   const controlsShown = !playing || !idle || keepControls || menusOpen > 0 || ended || error
@@ -252,9 +265,9 @@ export function Html5Player({
       // Refused by the autoplay policy or cut short by a pause: nothing to show. But an element that has
       // already failed refuses too, with no event, so the error shows here with its Try again (a Play
       // that did nothing was all a learner saw when the video failed before the player listened)
-      if (v.error) setError(true)
+      if (v.error) raiseError()
     })
-  }, [])
+  }, [raiseError])
 
   /**
    * A play the learner starts in the player (a tap, a click or a key). On a touch screen, when the control
@@ -456,7 +469,7 @@ export function Html5Player({
       if ((PLAYBACK_RATES as readonly number[]).includes(r)) setRate(r as PlaybackRate)
     }
     const onError = () => {
-      setError(true)
+      raiseError()
       setWaiting(false)
       setSwitching(false)
     }
@@ -500,7 +513,7 @@ export function Html5Player({
     if (media.error) onError()
     onVolume()
     return () => map.forEach(([name, fn]) => media.removeEventListener(name, fn))
-  }, [el, video.durationSec, poke])
+  }, [el, video.durationSec, poke, raiseError])
 
   // Later deep links (?t= changes while the page stays mounted).
   useEffect(() => {

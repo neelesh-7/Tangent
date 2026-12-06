@@ -9,7 +9,7 @@
  *   the CSRF guard (index.ts), and it answers every request itself.
  * - No IP address is stored, in SQLite or in memory: the per-IP limit keys on a daily-rotating HMAC
  *   (reports.ts createIpHasher). The user agent is read once to skip bots and never kept.
- * - Request bodies are never logged. `beat` (who is on the site now) only feeds counters in memory.
+ * - Request bodies are never logged. `beat` (who is on the site now) is only kept in memory.
  *
  * Checks, in this order: POST only; `Sec-Fetch-Site: cross-site` is refused (403); the Origin must
  * be this server's own or a listed one (403); `Sec-GPC: 1` or `DNT: 1` is answered 204 without
@@ -68,14 +68,23 @@ const HOUR_MS = 60 * 60 * 1000
 const MINUTE_MS = 60_000
 const HOUR_SLOTS = 60
 /**
- * "On the site now": a visible tab beats every 120 s (src/lib/stats/index.ts BEAT_MS), so the
- * beats in the last 120 s are about the tabs open. Beats are kept per second, in memory only.
+ * "On the site now": a visible tab beats every 120 s and at most once in any 120 s
+ * (src/lib/stats/index.ts BEAT_MS), so the beats in the last 120 s are the tabs open, each once
+ * while its beats reach the server at least 120 s apart. Beats are kept in memory only, with the
+ * time each one arrived, to the millisecond. A slow request can bring two beats of one tab less
+ * than 120 s apart: the tab then counts as 2 until the first is 120 s old, which is only as long as
+ * the gap fell short of 120 s.
  */
-const LIVE_WINDOW_SEC = 120
+const LIVE_WINDOW_MS = 120_000
 /** The strip: one sample a minute for the last 15 minutes, the newest being now. */
 const LIVE_STRIP = 15
-/** One-second slots, enough for the oldest sample's window ((15 - 1) * 60 + 120 + 1 = 961). */
-const SEC_SLOTS = 1024
+/** No sample looks further back than this: the oldest one's window starts (15 - 1) * 60 + 120 s ago. */
+const LIVE_KEEP_MS = (LIVE_STRIP - 1) * MINUTE_MS + LIVE_WINDOW_MS
+/**
+ * Beats kept in memory at most, the oldest let go first, whatever the rate limits are set to (the
+ * default global limit lets about 60,000 through in the 16 minutes the strip looks back).
+ */
+export const DEFAULT_MAX_LIVE_BEATS = 100_000
 
 /** Crawlers, link previews, monitors and scripts: answered 204 and not counted. Never stored. */
 const BOT_RE =
@@ -108,6 +117,8 @@ export interface StatsOptions {
   maxDailyRowsPerDay?: number
   maxTotalKeys?: number
   maxPendingKeys?: number
+  /** Beats kept in memory for "on the site now". Default DEFAULT_MAX_LIVE_BEATS. */
+  maxLiveBeats?: number
   /**
    * Count requests whose user agent looks like a bot or a script (headless browsers, curl).
    * Only for local end-to-end runs; createApp never sets it in production. Default false.
@@ -140,6 +151,7 @@ export function createStats(opts: StatsOptions): Stats {
   const maxDailyRows = opts.maxDailyRowsPerDay ?? DEFAULT_MAX_DAILY_ROWS_PER_DAY
   const maxTotalKeys = opts.maxTotalKeys ?? DEFAULT_MAX_TOTAL_KEYS
   const maxPending = opts.maxPendingKeys ?? DEFAULT_MAX_PENDING_KEYS
+  const maxLiveBeats = opts.maxLiveBeats ?? DEFAULT_MAX_LIVE_BEATS
   const allowBots = opts.allowBots === true
 
   const hasher = createIpHasher(now)
@@ -161,33 +173,39 @@ export function createStats(opts: StatsOptions): Stats {
     slot.c[field] += by
   }
 
-  // ---- "on the site now": beats in memory only, per second, counted from startedAt ----
+  // ---- "on the site now": beats in memory only, with their time (ms), counted from startedAt ----
   const startedAt = now()
-  const secSlots = Array.from({ length: SEC_SLOTS }, () => ({ t: -1, n: 0, byPage: null as Map<string, number> | null }))
-  const slotOf = (s: number) => secSlots[((s % SEC_SLOTS) + SEC_SLOTS) % SEC_SLOTS]
-  function beat(page: string): void {
-    const s = Math.floor(now() / 1000)
-    const slot = slotOf(s)
-    if (slot.t !== s) {
-      slot.t = s
-      slot.n = 0
-      slot.byPage = null
+  /** the beats, oldest first; those before `head` are past every sample's window */
+  const beats: { at: number; page: string }[] = []
+  let head = 0
+  /** Lets go of the beats no sample needs any more, and of the oldest past maxLiveBeats. */
+  function forget(at: number): void {
+    while (head < beats.length && (beats[head].at <= at - LIVE_KEEP_MS || beats.length - head > maxLiveBeats)) head++
+    // the array itself is cut now and then, not on every beat
+    if (head >= 1024 && head * 2 >= beats.length) {
+      beats.splice(0, head)
+      head = 0
     }
-    slot.n += 1
-    slot.byPage ??= new Map()
-    slot.byPage.set(page, (slot.byPage.get(page) ?? 0) + 1)
+  }
+  function beat(page: string): void {
+    const at = now()
+    beats.push({ at, page })
+    forget(at)
   }
   /**
-   * Beats in the 120 s up to second `end` (121 one-second slots, so 120 to 121 s: a tab beating
-   * every 120 s is in it once, never missed). With `byPage`, also adds them up by page kind.
+   * Beats in the 120 s up to `end` (ms): after end - 120 s, up to and at end. A tab whose beats
+   * reach the server at least 120 s apart is in it once, and out only for the few ms its next beat
+   * is late, so a late timer never makes it count twice. (One-second slots held 120 to 121 s, so a
+   * tab whose next beat came a few ms late counted as 2 until the end of that second.) With
+   * `byPage`, also adds them up by page kind.
    */
   function beatsUpTo(end: number, byPage?: Record<string, number>): number {
     let total = 0
-    for (let s = end - LIVE_WINDOW_SEC; s <= end; s++) {
-      const slot = slotOf(s)
-      if (slot.t !== s) continue
-      total += slot.n
-      if (byPage && slot.byPage) for (const [page, n] of slot.byPage) byPage[page] = (byPage[page] ?? 0) + n
+    for (let i = head; i < beats.length; i++) {
+      const { at, page } = beats[i]
+      if (at <= end - LIVE_WINDOW_MS || at > end) continue
+      total += 1
+      if (byPage) byPage[page] = (byPage[page] ?? 0) + 1
     }
     return total
   }
@@ -385,19 +403,20 @@ export function createStats(opts: StatsOptions): Stats {
       }
     },
     /**
-     * onlineNow and byPage: beats in the last 120 s, about the tabs open now. perMinute: the same
-     * measure taken 14, 13 ... 1 minutes ago and now (its last value is onlineNow), oldest first,
-     * so each bar is the tabs open at that minute, not the beats that happened to land in it.
+     * onlineNow and byPage: beats in the last 120 s, the tabs open now (how often each counts:
+     * beatsUpTo). perMinute: the same measure taken 14, 13 ... 1 minutes ago and now (its last value
+     * is onlineNow), oldest first, so each bar is the tabs open at that minute, not the beats that
+     * happened to land in it.
      * startedAt: when this instance began counting beats, so the admin can tell a strip that
      * starts before it (zeros that only mean nothing was counted yet) from a quiet one.
      */
     live(): LiveReport {
       const at = now()
-      const s = Math.floor(at / 1000)
+      forget(at)
       const byPage: Record<string, number> = {}
-      const onlineNow = beatsUpTo(s, byPage)
+      const onlineNow = beatsUpTo(at, byPage)
       const perMinute: number[] = []
-      for (let k = LIVE_STRIP - 1; k >= 1; k--) perMinute.push(beatsUpTo(s - k * 60))
+      for (let k = LIVE_STRIP - 1; k >= 1; k--) perMinute.push(beatsUpTo(at - k * MINUTE_MS))
       perMinute.push(onlineNow)
       return { at, windowSec: 120, onlineNow, byPage, perMinute, startedAt }
     },

@@ -679,7 +679,7 @@ function ladderInfo(id: LadderMistake, l: Ladder): MisconceptionInfo {
     case 'dropped-negative':
       return { label, explanation: `From $2x\\frac{dx}{dt} + 2y\\frac{dy}{dt} = 0$, $\\frac{dy}{dt} = -\\frac{x}{y}\\frac{dx}{dt}$, which is negative: the top slides down, so the height is decreasing.` }
     case 'swapped-x-y':
-      return { label, explanation: `$x$ is the base's distance from the wall (${l.x0} m) and $y$ is the height (${yL} m). In $2x\\frac{dx}{dt} + 2y\\frac{dy}{dt} = 0$, the base's rate goes with $x$.` }
+      return { label, explanation: `$x$ is the base's distance from the wall (${l.x0} m) and $y$ is the height ($${yL}$ m). In $2x\\frac{dx}{dt} + 2y\\frac{dy}{dt} = 0$, the base's rate goes with $x$.` }
     case 'substituted-first':
       return { label, explanation: `Putting in $x = ${l.x0}$ before differentiating makes it a constant, so its rate disappears. Differentiate $x^{2} + y^{2} = ${l.L}^{2}$ first, then plug in.` }
     case 'used-length-for-y':
@@ -826,7 +826,7 @@ function generateCarsMistake(rng: Rng, opts: GenerateOptions): Problem {
     answer: { kind: 'choice', choices: mistakeChoices(rng, carsDiagnosis(k, shown), shown, claims.map((id) => ({ id, label: carsClaim(k, id) }))) },
     misconceptions: [shown, ...claims].map((id) => misconception(id, carsInfo(id, k))),
     steps: [
-      { text: 'Check the work against his steps: distances from rate × time (watch the later start), $a^{2} + b^{2} = c^{2}$, differentiate, find $c$, then plug in.' },
+      { text: 'Check the work against the steps in the video: distances from rate × time (watch the later start), $a^{2} + b^{2} = c^{2}$, differentiate, find $c$, then plug in.' },
       { text: `$\\therefore$ ${carsDiagnosis(k, shown)}` },
     ],
   }
@@ -840,7 +840,7 @@ function generateCarsMistake(rng: Rng, opts: GenerateOptions): Problem {
   return makeProblem(CARS_MISTAKE_ID, opts, {
     stem: `${carsStem(k)}\n\nHere is a student's work:\n\n${work}`,
     parts: [partA, partB],
-    hint: 'Compare each line with his order: distances (rate × time), Pythagoras, differentiate, find $c$, plug in.',
+    hint: 'Compare each line with the order in the video: distances (rate × time), Pythagoras, differentiate, find $c$, plug in.',
     video: video(CARS_VIDEO[shown].t, CARS_VIDEO[shown].label),
     estSeconds: d === 1 ? 130 : d === 2 ? 150 : 170,
     category: 'TH',

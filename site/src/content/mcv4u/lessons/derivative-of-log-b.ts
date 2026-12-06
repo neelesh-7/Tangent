@@ -50,7 +50,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'lg-rule-remember',
     kind: 'remember',
-    md: 'He builds on The Natural Logarithm and The Number e: "the exact same as when we were taking the derivatives of ln", and "when we had e to the x, the derivative was e to the x".',
+    md: 'The teacher builds on The Natural Logarithm and The Number e: "the exact same as when we were taking the derivatives of ln", and "when we had e to the x, the derivative was e to the x".',
   },
   {
     id: 'lg-rule-check',
@@ -132,7 +132,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'lg-ex3-text',
     kind: 'text',
-    md: 'Two functions multiplied together, so use the [[product rule]] (he calls it the "power rule" once): the derivative of the first times the second, plus the first times the derivative of the second.',
+    md: 'Two functions multiplied together, so use the [[product rule]] (the teacher calls it the "power rule" once): the derivative of the first times the second, plus the first times the derivative of the second.',
   },
   {
     id: 'lg-ex3-example',
@@ -168,7 +168,7 @@ const notesDoc: NotesBlock[] = [
     id: 'lg-cob-rule',
     kind: 'rule',
     title: 'Change of base',
-    md: '$$\\log_{a} b = \\frac{\\log_{c} b}{\\log_{c} a}$$ for any base $c$ (on the board he writes $x$ for it). $\\ln$ is just log base $e$, so $\\log_{5} x = \\frac{\\ln x}{\\ln 5}$.',
+    md: '$$\\log_{a} b = \\frac{\\log_{c} b}{\\log_{c} a}$$ for any base $c$ (on the board the teacher writes $x$ for it). $\\ln$ is just log base $e$, so $\\log_{5} x = \\frac{\\ln x}{\\ln 5}$.',
   },
   {
     id: 'lg-cob-text',
@@ -295,7 +295,7 @@ export const derivativeOfLogB: Lesson = {
     "**Leibniz notation:** $\\frac{dy}{dx} = \\frac{d(\\log_{a} g)}{d(g)}\\cdot\\frac{d(g)}{dx} = \\frac{1}{g\\ln a}\\cdot g'$; if you want, put $g'$ on top.",
     "**Products:** the product rule, then cancel. For natural logs only, use change of base, $\\log_{a} b = \\frac{\\ln b}{\\ln a}$, and add over the same denominator. Factoring out is not required.",
     '**Three functions:** three Leibniz fractions. In $\\log_{a} e^{g}$ the $e^{g}$ cancels.',
-    "**What he assumes** (from The Natural Logarithm and The Number e): the log rule is \"the exact same as when we were taking the derivatives of ln\", plus the $\\ln a$ factor; and the derivative of $e^{x^{5}}$ \"is always just going to be\" $e^{x^{5}}$.",
+    "**What the teacher assumes** (from The Natural Logarithm and The Number e): the log rule is \"the exact same as when we were taking the derivatives of ln\", plus the $\\ln a$ factor; and the derivative of $e^{x^{5}}$ \"is always just going to be\" $e^{x^{5}}$.",
     '*From us (not in the video):* tests often ask for "natural logarithms only" and "factored form": $\\frac{10x - 2}{(5x^{2} - 2x)\\ln 3} = \\frac{2(5x - 1)}{(5x^{2} - 2x)\\ln 3}$. Any equivalent answer is marked correct here; type $\\ln 3$ as $\\ln(3)$.',
   ].join('\n\n'),
   skills: [S.rule, S.chain, S.productNaturalLogs, S.tripleChain, S.errorAnalysis],

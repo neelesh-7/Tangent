@@ -661,7 +661,7 @@ function factorInfo(id: FactorMistake, pc: ProductCase): MisconceptionInfo {
   const label = LABELS[id]
   switch (id) {
     case 'factor-first-term':
-      return { label, explanation: `$${P(mono(c * n, n - 1))}${E}$ doesn't go into the second term, $${eSum([[c * k, n]], E)}$. Take out only what both terms share, $${out}$ (in Example 4 he takes out $xe^{-x}$, not $2x$).` }
+      return { label, explanation: `$${P(mono(c * n, n - 1))}${E}$ doesn't go into the second term, $${eSum([[c * k, n]], E)}$. Take out only what both terms share, $${out}$ (in Example 4 the teacher takes out $xe^{-x}$, not $2x$).` }
     case 'factor-too-much':
       return { label, explanation: `The first term only has $${P(mono(1, n - 1))}$, so you can take out $${P(mono(1, n - 1))}$, not $${P(mono(1, n))}$.` }
     case 'factor-lost-n':

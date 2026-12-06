@@ -120,7 +120,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'cr-fg-ponder',
     kind: 'ponder',
-    prompt: 'He says this is the same logic as finding $f(x + h)$ in first principles. Why?',
+    prompt: 'The teacher says this is the same logic as finding $f(x + h)$ in first principles. Why?',
     reveal: 'In both, you take the $x$ out of a function and put something else in. There it was $x + h$; here it is the whole inside function, $g(x)$.',
   },
   {

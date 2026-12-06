@@ -76,7 +76,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'rrk-relation-text',
     kind: 'text',
-    md: 'We are dealing with the volume of a cone, with two variables, $r$ and $h$. There are two ways to solve it. He shows the regular way first (differentiate, as in the last two questions), then the way many classes and textbooks teach (substitute first).',
+    md: 'We are dealing with the volume of a cone, with two variables, $r$ and $h$. There are two ways to solve it. The teacher shows the regular way first (differentiate, as in the last two questions), then the way many classes and textbooks teach (substitute first).',
   },
   { id: 'rrk-relation-rule', kind: 'rule', title: 'The cone’s volume', md: '$$V = \\frac{1}{3}\\pi r^{2}h \\quad (1)$$' },
   {

@@ -363,11 +363,11 @@ const piH = (coef: string, pow: number): string => `${coef === '1' ? '' : coef}\
 function way2Steps(c: Cone): SolutionStep[] {
   return [
     {
-      text: `Substitute $r = ${kHLatex(c.k)}$ into equation (1) before differentiating. This is his second way: we put in the constant ratio, not a value of $r$, so it is allowed.`,
+      text: `Substitute $r = ${kHLatex(c.k)}$ into equation (1) before differentiating. This is the second way in the video: we put in the constant ratio, not a value of $r$, so it is allowed.`,
       math: `V = \\frac{1}{3}\\pi\\left(${kHLatex(c.k)}\\right)^{2}h = ${piH(third(c), 3)}`,
     },
     {
-      text: 'Now take the derivative with respect to time (chain rule in Leibniz notation). His first way, the product rule with $\\frac{dr}{dt}$, ends on the same line.',
+      text: 'Now take the derivative with respect to time (chain rule in Leibniz notation). The first way in the video, the product rule with $\\frac{dr}{dt}$, ends on the same line.',
       math: `\\frac{dV}{dt} = ${third(c) === '1' ? '' : third(c)}\\pi\\left(3h^{2}\\right)\\frac{dh}{dt} = ${piH(kSq(c), 2)}\\frac{dh}{dt}`,
     },
   ]
@@ -379,7 +379,7 @@ function way1Steps(c: Cone): SolutionStep[] {
   const twoK2 = kL(c.k.pow(2).mul(2))
   return [
     {
-      text: 'His first way: differentiate equation (1) with respect to time. Both $r$ and $h$ change, so use the product rule on $r^{2}h$ ($\\frac{1}{3}\\pi$ is a constant factor).',
+      text: 'The first way in the video: differentiate equation (1) with respect to time. Both $r$ and $h$ change, so use the product rule on $r^{2}h$ ($\\frac{1}{3}\\pi$ is a constant factor).',
       math: '\\frac{dV}{dt} = \\frac{1}{3}\\pi\\left(\\frac{d(r^{2})}{dt}\\cdot h + r^{2}\\frac{dh}{dt}\\right) = \\frac{1}{3}\\pi\\left(2rh\\frac{dr}{dt} + r^{2}\\frac{dh}{dt}\\right) \\quad (2)',
     },
     {
@@ -432,7 +432,7 @@ function info(id: ConeMistake, c: Cone): MisconceptionInfo {
     case 'used-top-radius':
       return { label, explanation: `${c.R} ${c.u.len} is the radius of the full tank. The water's radius changes with its depth: $r = ${kHLatex(c.k)}$, not a constant.` }
     case 'ratio-not-squared':
-      return { label, explanation: `$\\left(${kHLatex(c.k)}\\right)^{2} = ${kSq(c)}h^{2}$: square the ${k} as well as the $h$.` }
+      return { label, explanation: `$\\left(${kHLatex(c.k)}\\right)^{2} = ${kSq(c)}h^{2}$: square the $${k}$ as well as the $h$.` }
     case 'ratio-flipped':
       return { label, explanation: `The radius is the smaller fraction here: $\\frac{r}{h} = ${isTank(c) ? `\\frac{${c.R}}{${c.H}}` : k}$, so $r = ${kHLatex(c.k)}$ (radius on top, height underneath).` }
     case 'treated-r-constant':
@@ -442,7 +442,7 @@ function info(id: ConeMistake, c: Cone): MisconceptionInfo {
     case 'used-diameter':
       return { label, explanation: `The top is ${2 * c.R} ${c.u.len} across, so its radius is ${c.R} ${c.u.len}: $r = ${kHLatex(c.k)}$, not $${kHLatex(c.k.mul(2))}$.` }
     case 'forgot-ratio-on-rate':
-      return { label, explanation: `$\\frac{dr}{dt} = ${k}\\frac{dh}{dt}$: multiply the depth's rate by ${k}.` }
+      return { label, explanation: `$\\frac{dr}{dt} = ${k}\\frac{dh}{dt}$: multiply the depth's rate by $${k}$.` }
   }
 }
 
@@ -605,7 +605,7 @@ function generateMistake(rng: Rng, opts: GenerateOptions): Problem {
     answer: { kind: 'choice', choices: mistakeChoices(rng, diagnosis(c, shown), shown, claims.map((id) => ({ id, label: claim(c, id) }))) },
     misconceptions: [shown, ...claims].map((id) => misconception(id, info(id, c))),
     steps: [
-      { text: 'Check the work against his steps: the cone’s volume, $r$ in terms of $h$ from the tank, differentiate (product rule, or substitute the ratio first), and only then plug in the depth.' },
+      { text: 'Check the work against the steps in the video: the cone’s volume, $r$ in terms of $h$ from the tank, differentiate (product rule, or substitute the ratio first), and only then plug in the depth.' },
       { text: `$\\therefore$ ${diagnosis(c, shown)}` },
     ],
   }
@@ -619,7 +619,7 @@ function generateMistake(rng: Rng, opts: GenerateOptions): Problem {
   return makeProblem(MISTAKE_ID, opts, {
     stem: `${stemOf(c)}\n\nHere is a student's work:\n\n${work}`,
     parts: [partA, partB],
-    hint: 'Compare with his order: $V = \\frac{1}{3}\\pi r^{2}h$, $r$ in terms of $h$, differentiate, then plug in the depth.',
+    hint: 'Compare with the order in the video: $V = \\frac{1}{3}\\pi r^{2}h$, $r$ in terms of $h$, differentiate, then plug in the depth.',
     video: video(MISTAKE_VIDEO[shown].t, MISTAKE_VIDEO[shown].label),
     estSeconds: d === 1 ? 130 : d === 2 ? 150 : 170,
     category: 'TH',

@@ -2139,12 +2139,14 @@ function notationRootParts(rng: Rng): { fLatex: string; parts: ProblemPart[]; me
       },
       {
         id: 'b',
-        prompt: `After multiplying out and cancelling the $h$, the student has $${LIM} \\frac{${r.a}}{${conj}}$. Why can we plug in $h = 0$ now, when we couldn't before?`,
+        // the bottom in its own formula, not the whole limit: a fraction is one box, and
+        // "lim 3/(√(3x + 3h + 2) + √(3x + 2))" ran 31 px past a worksheet prompt's column at 320 px
+        prompt: `After multiplying out and cancelling the $h$, the student's limit has $${r.a}$ on top and $${conj}$ on the bottom. Why can we plug in $h = 0$ now, when we couldn't before?`,
         answer: { kind: 'choice', choices: whyChoices },
         misconceptions: (['why-numerator', 'why-roots-gone', 'h-zero-too-early'] as const).map((id) => misconception(id, info(id))),
         steps: concluded([
           {
-            text: `Before, the bottom was $h\\left(${conj}\\right)$: plugging in $h = 0$ makes it $0$, and dividing by $0$ is undefined. Now that $h$ has cancelled, and the $h$ left is inside a root that's being added, so the bottom won't go to $0$.`,
+            text: `Before, the bottom was $h(${conj})$: plugging in $h = 0$ makes it $0$, and dividing by $0$ is undefined. Now that $h$ has cancelled, and the $h$ left is inside a root that's being added, so the bottom won't go to $0$.`,
             math: `= \\frac{${r.a}}{\\sqrt{${B}} + \\sqrt{${B}}} = \\frac{${r.a}}{2\\sqrt{${B}}}`,
           },
         ], "f'(x)"),

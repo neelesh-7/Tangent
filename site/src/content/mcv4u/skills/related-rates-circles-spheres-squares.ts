@@ -1067,7 +1067,7 @@ function generateMistake(rng: Rng, opts: GenerateOptions): Problem {
     misconceptions: [shown, ...claims].map((id) => misconception(id, info(id, c))),
     steps: [
       {
-        text: 'Check the work against his steps: the right equation for the shape, differentiate with respect to $t$ (chain rule, constants stay in front), solve for the variable in equation (1), and only then plug in.',
+        text: 'Check the work against the steps in the video: the right equation for the shape, differentiate with respect to $t$ (chain rule, constants stay in front), solve for the variable in equation (1), and only then plug in.',
       },
       { text: `$\\therefore$ ${diagnosis(c, shown)}` },
     ],
@@ -1082,7 +1082,7 @@ function generateMistake(rng: Rng, opts: GenerateOptions): Problem {
   return makeProblem(MISTAKE_ID, opts, {
     stem: `${stemOf(c)}\n\nHere is a student's work:\n\n${work}`,
     parts: [partA, partB],
-    hint: 'Compare each line with his order: equation, differentiate (chain rule), solve for the variable, plug in.',
+    hint: 'Compare each line with the order in the video: equation, differentiate (chain rule), solve for the variable, plug in.',
     video: videoFor(shown, FROM_THE_START),
     estSeconds: d === 1 ? 120 : d === 2 ? 140 : 160,
     category: 'TH',

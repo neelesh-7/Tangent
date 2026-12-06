@@ -12,7 +12,7 @@ import playerSrc from './Html5Player.tsx?raw'
 /** the effect that puts the player's listeners on the <video> */
 const effect = playerSrc.slice(playerSrc.indexOf('// ---- media element events'), playerSrc.indexOf('// Later deep links'))
 /** the body of play(), which every Play goes through */
-const playBody = /const play = useCallback\(\(\) => \{([\s\S]*?)\n {2}\}, \[\]\)/.exec(playerSrc)?.[1] ?? ''
+const playBody = /const play = useCallback\(\(\) => \{([\s\S]*?)\n {2}\}, \[raiseError\]\)/.exec(playerSrc)?.[1] ?? ''
 
 describe('a video that fails before the player listens', () => {
   it('found the listeners and play()', () => {
@@ -25,16 +25,18 @@ describe('a video that fails before the player listens', () => {
     const check = effect.indexOf('if (media.error) onError()')
     expect(listening).toBeGreaterThan(0)
     expect(check).toBeGreaterThan(listening)
-    // the event's own handler: the error shows and the spinners stop
-    expect(effect).toMatch(/const onError = \(\) => \{\s*setError\(true\)\s*setWaiting\(false\)\s*setSwitching\(false\)/)
+    // the event's own handler: the error shows (through raiseError, which notes where focus was first)
+    // and the spinners stop
+    expect(effect).toMatch(/const onError = \(\) => \{\s*raiseError\(\)\s*setWaiting\(false\)\s*setSwitching\(false\)/)
     // as metadata that came in first is read
     expect(effect).toContain('if (media.readyState >= 1) onMeta()')
   })
 
   it('shows the error when Play is refused by an element that has failed, and only then', () => {
-    expect(playBody).toMatch(/v\.play\(\)\.catch\(\(\) => \{[\s\S]*?if \(v\.error\) setError\(true\)\s*\}\)/)
+    expect(playBody).toMatch(/v\.play\(\)\.catch\(\(\) => \{[\s\S]*?if \(v\.error\) raiseError\(\)\s*\}\)/)
     // a refusal by the autoplay policy, or a play cut short by a pause, leaves no error on the element
-    expect(playBody.match(/setError\(/g)).toHaveLength(1)
+    expect(playBody.match(/raiseError\(/g)).toHaveLength(1)
+    expect(playBody).not.toContain('setError(')
   })
 
   it('then offers Try again, which clears the error and loads the video again, and counts the failure once', () => {

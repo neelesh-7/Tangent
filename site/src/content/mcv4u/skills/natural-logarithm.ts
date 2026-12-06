@@ -107,7 +107,12 @@ const video = (t: number, label: string) => ({ lessonId: LESSON_ID, t, label })
 const lnMono = (k: number, n: number): string => (n === 1 ? `\\ln ${P(mono(k, 1))}` : `\\ln\\left(${P(mono(k, n))}\\right)`)
 /** Always bracketed, as in Example 3: "\ln\left(2x^{3}\right)". */
 const lnMonoBr = (k: number, n: number): string => `\\ln\\left(${P(mono(k, n))}\\right)`
-const lnPoly = (g: Poly): string => `\\ln\\left(${P(g)}\\right)`
+/**
+ * "\ln(6x^{3} + 2x^{2} + 5)" in a stem's sentence: plain brackets, not \left( \right), so KaTeX may end a
+ * line after a + or a − inside them. A \left…\right bracket is one box: "f(x) = ln(6x³ + 2x² + 5)." ran
+ * 5 px past a worksheet stem's 169 px column at 320 px. Display lines keep \left( \right).
+ */
+const lnPoly = (g: Poly): string => `\\ln(${P(g)})`
 /** "x^{2}" etc., or "" for a coefficient of 1 (so "\ln" is not preceded by "1"). */
 const coef = (latex: string): string => (latex === '1' ? '' : latex)
 /**
@@ -691,6 +696,8 @@ interface ProductLatex {
   firstBr: string
   fp: string
   inside: string
+  /** y in a stem's sentence, with plain brackets as in lnPoly: "\ln((2x + 7)e^{3x})" */
+  yInline: string
   kk: string
   /** the inside's derivative, in his layout: first′ · second + first · second′ */
   step: string
@@ -706,7 +713,8 @@ function productLatex(pc: ProductCase): ProductLatex {
   const inside = `${firstBr}${E}`
   const kk = numParen(k)
   const answer = lin ? `\\frac{${P([k * p, p + k * q])}}{${first}}` : `\\frac{${m}${plusTerm(k, 'x')}}{x}`
-  return { E, first, firstBr, fp, inside, kk, step: `${fp}\\cdot ${E} + ${firstBr}${E}\\cdot ${kk}`, answer }
+  const yInline = `\\ln(${lin ? `(${first})` : first}${E})`
+  return { E, first, firstBr, fp, inside, yInline, kk, step: `${fp}\\cdot ${E} + ${firstBr}${E}\\cdot ${kk}`, answer }
 }
 
 function productInfo(id: ProductMistake, pc: ProductCase): MisconceptionInfo {
@@ -824,7 +832,7 @@ function buildProduct(pc: ProductCase, rng: Rng, opts: GenerateOptions): Problem
   const partB = productPartB(pc, "Simplify $y'$ to a single fraction.", productSimplifySteps(pc))
   const s = symProduct(pc)
   return makeProblem(PRODUCT_ID, opts, {
-    stem: `Differentiate $y = \\ln\\left(${L.inside}\\right)$.`,
+    stem: `Differentiate $y = ${L.yInline}$.`,
     parts: [partA, partB],
     hint: "$\\ln$ on the outside: one over the inside, times the inside's derivative. The inside is a product, so its derivative uses the product rule: first′ · second + first · second′.",
     video: videoFor(opts.targetMisconception, { t: T.ex4, label: 'Example 4: ln(xe^(2x))' }),
@@ -1020,7 +1028,7 @@ function buildEa(ec: EaCase, rng: Rng, opts: GenerateOptions): Problem {
   } else {
     const pb = productPartB(ec.prod, "Find the correct $y'$ as a single fraction.", [...productFirstSteps(ec.prod), ...productSimplifySteps(ec.prod)])
     partB = { ...pb, misconceptions: pb.misconceptions.filter((m) => keep.has(m.id)) }
-    fLatex = `\\ln\\left(${productLatex(ec.prod).inside}\\right)`
+    fLatex = productLatex(ec.prod).yInline
     name = 'y'
     const s = symProduct(ec.prod)
     meta = { var: 'x', positive: true, f: s.f, answer: s.answer }

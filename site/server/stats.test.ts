@@ -15,7 +15,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { MAX_EVENTS, type StatsTuple } from '../src/lib/stats/contract.ts'
 import { openDb, type Db } from './db.ts'
 import { createApp, type TangentApp } from './index.ts'
-import { createStats, looksLikeBot, shiftDay, type StatsOptions } from './stats.ts'
+import { DEFAULT_MAX_LIVE_BEATS, createStats, looksLikeBot, shiftDay, type StatsOptions } from './stats.ts'
 import { createStatsStore, type SqliteStatsStore } from './statsStore.ts'
 import type { Stats } from './statsTypes.ts'
 
@@ -528,22 +528,75 @@ describe('beats ("on the site now")', () => {
     expect(t0).toBeGreaterThan(live.at - 14 * 60_000 - live.windowSec * 1000)
   })
 
-  it('keeps a tab beating every 120 s in the count between its beats, with no gap', async () => {
+  it('counts a tab once when its next beat comes a few ms late (not twice), and out only until it arrives', async () => {
     const t0 = Date.parse('2026-11-17T15:00:00.400Z')
     const h = await start({}, t0)
+    const onlineAt = (ms: number) => {
+      h.setNow(ms)
+      return h.stats.live().onlineNow
+    }
     await post(h.base, [['beat', 'lesson', 0]])
-    h.setNow(t0 + 119_999)
-    expect(h.stats.live().onlineNow).toBe(1)
-    h.setNow(t0 + 120_000)
-    expect(h.stats.live().onlineNow).toBe(1)
-    // its next beat, a little late (timer and network)
-    h.setNow(t0 + 120_300)
+    expect(onlineAt(t0 + 119_999)).toBe(1)
+    // 2 minutes on, its next beat comes 3 ms late (the timer), in the same second-of-minute as the
+    // first: one-second slots held both until that second ended, so the tab read as 2 (checks of Dec 6)
+    expect(onlineAt(t0 + 120_000)).toBe(0)
+    h.setNow(t0 + 120_003)
     await post(h.base, [['beat', 'lesson', 0]])
-    h.setNow(t0 + 121_000)
-    expect(h.stats.live().onlineNow).toBe(1)
-    // a tab that stopped beating is gone just after 2 minutes
-    h.setNow(t0 + 120_300 + 121_000)
-    expect(h.stats.live().onlineNow).toBe(0)
+    expect(h.stats.live()).toMatchObject({ onlineNow: 1, byPage: { lesson: 1 } })
+    for (const ms of [1, 100, 596, 597, 600, 999, 1_000, 60_000, 119_999]) expect(onlineAt(t0 + 120_003 + ms), `+${ms} ms`).toBe(1)
+    // and the strip: its third beat, 3 ms late again. Each bar holds one beat, the bar 2 minutes back
+    // (the 2 minutes up to t0 + 120.006 s) the second beat only
+    h.setNow(t0 + 240_006)
+    await post(h.base, [['beat', 'lesson', 0]])
+    const live = h.stats.live()
+    expect(live.onlineNow).toBe(1)
+    expect(live.perMinute).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1])
+    // a tab that stopped beating is gone 2 minutes after its last beat
+    expect(onlineAt(t0 + 240_006 + 119_999)).toBe(1)
+    expect(onlineAt(t0 + 240_006 + 120_000)).toBe(0)
+  })
+
+  it('times a beat when it arrives: two of one tab under 120 s apart count 2 only for the shortfall', async () => {
+    const t0 = Date.parse('2026-11-17T15:00:00Z')
+    const h = await start({}, t0)
+    const onlineAt = (ms: number) => {
+      h.setNow(ms)
+      return h.stats.live().onlineNow
+    }
+    await post(h.base, [['beat', 'lesson', 0]])
+    // the first request was 800 ms slower than the second, so they arrive 119.2 s apart
+    h.setNow(t0 + 119_200)
+    await post(h.base, [['beat', 'lesson', 0]])
+    expect(h.stats.live().onlineNow).toBe(2)
+    expect(onlineAt(t0 + 119_999)).toBe(2)
+    expect(onlineAt(t0 + 120_000)).toBe(1)
+  })
+
+  it('keeps each beat exactly as long as the oldest bar of the strip needs it', async () => {
+    const t0 = Date.parse('2026-11-17T15:00:00Z')
+    const h = await start({}, t0)
+    await post(h.base, [['beat', 'lesson', 0]])
+    // the oldest bar is the 2 minutes up to 14 minutes ago: the beat is in it until 14 min + 120 s
+    h.setNow(t0 + 14 * 60_000 + 119_999)
+    let live = h.stats.live()
+    expect(live.perMinute[0]).toBe(1)
+    expect(live.perMinute.slice(1).every((n) => n === 0)).toBe(true)
+    h.setNow(t0 + 14 * 60_000 + 120_000)
+    live = h.stats.live()
+    expect(live.perMinute[0]).toBe(0)
+    expect(live.perMinute.every((n) => n === 0)).toBe(true)
+    expect(live).toMatchObject({ onlineNow: 0, byPage: {} })
+  })
+
+  it('keeps a bounded number of beats in memory, the oldest let go first', async () => {
+    expect(DEFAULT_MAX_LIVE_BEATS).toBe(100_000)
+    const t0 = Date.parse('2026-11-17T15:00:00Z')
+    const h = await start({ maxLiveBeats: 2 }, t0)
+    for (const [i, kind] of ['lesson', 'home', 'unit'].entries()) {
+      h.setNow(t0 + i)
+      await post(h.base, [['beat', kind, 0]])
+    }
+    expect(h.stats.live()).toMatchObject({ onlineNow: 2, byPage: { home: 1, unit: 1 } })
   })
 
   it('takes at most one beat per request', async () => {

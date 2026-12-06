@@ -85,7 +85,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'rrc-givens-check',
     kind: 'check',
-    prompt: 'Why does he underline "one hour later"?',
+    prompt: 'Why does the teacher underline "one hour later"?',
     choices: [
       { id: 'right', label: 'It relates the two cars: B starts an hour after A', correct: true, why: 'Right: any number that links the objects matters.' },
       { id: 'speed', label: 'It is car B’s speed', correct: false, why: 'Not quite. Car B’s speed is $30$ km/h.' },
@@ -192,12 +192,12 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'rrc-recap-text',
     kind: 'text',
-    md: 'We pulled the knowns and unknowns out of a long question; turned each speed into a distance (rate × time); related the distances with $a^{2} + b^{2} = c^{2}$; differentiated to relate the speeds; found $c$; and plugged in. In his experience, these questions always end up as a triangle and the Pythagorean theorem.',
+    md: 'We pulled the knowns and unknowns out of a long question; turned each speed into a distance (rate × time); related the distances with $a^{2} + b^{2} = c^{2}$; differentiated to relate the speeds; found $c$; and plugged in. In the teacher\'s experience, these questions always end up as a triangle and the Pythagorean theorem.',
   },
   {
     id: 'rrc-recap-check',
     kind: 'check',
-    prompt: 'In which order did he work?',
+    prompt: 'In which order did the teacher work?',
     choices: [
       { id: 'right', label: 'Distances, Pythagoras, differentiate, find $c$, plug in', correct: true, why: 'Right: the same systematic process as the balloon.' },
       { id: 'plug', label: 'Plug in, Pythagoras, differentiate', correct: false, why: 'Not quite. Plugging in comes last, after differentiating.' },
@@ -208,7 +208,7 @@ const notesDoc: NotesBlock[] = [
     id: 'rrc-recap-ponder',
     kind: 'ponder',
     prompt: 'Suppose both cars had left at the same time. How far apart would they be after $2$ h, and how fast would the distance be changing?',
-    reveal: '$a = 40$, $b = 60$, $c = \\sqrt{5200} \\approx 72.1$ km, and $\\frac{dc}{dt} = \\frac{40(20) + 60(30)}{\\sqrt{5200}} \\approx 36.1$ km/h: the same as $\\sqrt{20^{2} + 30^{2}}$, which is why he says joining the arrows works only when they leave together.',
+    reveal: '$a = 40$, $b = 60$, $c = \\sqrt{5200} \\approx 72.1$ km, and $\\frac{dc}{dt} = \\frac{40(20) + 60(30)}{\\sqrt{5200}} \\approx 36.1$ km/h: the same as $\\sqrt{20^{2} + 30^{2}}$, which is why the teacher says joining the arrows works only when they leave together.',
   },
 ]
 

@@ -105,7 +105,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'pd-plug-ponder',
     kind: 'ponder',
-    prompt: "He says \"G prime times F\" but writes $(x^{2} + 1)(9x^{2} - 1)$, which is $f$ times $g'$. Does the order inside a product matter?",
+    prompt: "The teacher says \"G prime times F\" but writes $(x^{2} + 1)(9x^{2} - 1)$, which is $f$ times $g'$. Does the order inside a product matter?",
     reveal: 'No. Multiplication can be done in either order, so $g\'f = fg\'$. What matters is that each of the two products has exactly one prime.',
   },
   {

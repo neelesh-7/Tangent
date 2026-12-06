@@ -136,7 +136,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'rrs-have-check',
     kind: 'check',
-    prompt: 'After differentiating, what does he find next?',
+    prompt: 'After differentiating, what does the teacher find next?',
     choices: [
       { id: 'right', label: '$r$, from equation (1)', correct: true, why: 'Right: $r$ is the only variable left, and equation (1) has the given $SA$.' },
       { id: 'rate', label: '$\\frac{d(SA)}{dt}$, straight away', correct: false, why: 'Not quite. Equation (2) still has $r$ in it, so we need $r$ first.' },

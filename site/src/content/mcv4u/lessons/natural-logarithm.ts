@@ -47,7 +47,7 @@ const notesDoc: NotesBlock[] = [
     id: 'ln-rule-box',
     kind: 'rule',
     title: 'The derivative of ln x',
-    md: "$$y = \\ln x \\quad\\Rightarrow\\quad y' = \\frac{1}{x}$$ He states it before the examples: \"the derivative when y equals ln of x is 1 over x\".",
+    md: "$$y = \\ln x \\quad\\Rightarrow\\quad y' = \\frac{1}{x}$$ The teacher states it before the examples: \"the derivative when y equals ln of x is 1 over x\".",
   },
   {
     id: 'ln-rule-text',
@@ -99,7 +99,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'ln-ex1-remember',
     kind: 'remember',
-    md: 'A Leibniz line starts with $\\frac{dy}{dx} =$. On the board he writes $y =$ by mistake.',
+    md: 'A Leibniz line starts with $\\frac{dy}{dx} =$. The board has $y =$ there by mistake.',
   },
   {
     id: 'ln-ex1-check',
@@ -117,7 +117,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'ln-ex2-text',
     kind: 'text',
-    md: "Again we take the chain rule: the derivative of the outside multiplied by the derivative of what's on the inside. Here he writes it on one line, without Leibniz notation.",
+    md: "Again we take the chain rule: the derivative of the outside multiplied by the derivative of what's on the inside. Here the teacher writes it on one line, without Leibniz notation.",
   },
   {
     id: 'ln-ex2-example',
@@ -322,10 +322,10 @@ export const naturalLogarithm: Lesson = {
     ],
   },
   notes: [
-    "**The rule:** $y = \\ln x$ gives $y' = \\frac{1}{x}$. It is the only new fact in this lesson; he states it without a proof.",
+    "**The rule:** $y = \\ln x$ gives $y' = \\frac{1}{x}$. It is the only new fact in this lesson; the teacher states it without a proof.",
     "**Chain rule format:** just like $e^{x}$, $\\ln$ almost always has something inside it. Take the derivative of the outside, one over the inside, multiplied by the derivative of what's on the inside: $f'(x) = \\frac{1}{5x^{3} + 3x + 1}\\cdot(15x^{2} + 3)$. Then put the inside's derivative on top: $\\frac{15x^{2} + 3}{5x^{3} + 3x + 1}$.",
     '**Leibniz notation:** $\\frac{dy}{dx} = \\frac{d(\\ln 8x)}{d(8x)}\\cdot\\frac{d(8x)}{dx} = \\frac{1}{8x}\\cdot 8 = \\frac{1}{x}$. A number times $x$ inside cancels out.',
-    "**$\\ln$ on top of a fraction:** the quotient rule. Get $f'$ (by the chain rule, simplified first: $\\frac{1}{2x^{3}}\\cdot 6x^{2} = \\frac{3}{x}$) and $g'$, plug them into $\\frac{f'g - fg'}{g^{2}}$, multiply out and cancel. He keeps $\\ln(2x^{3})$ whole.",
+    "**$\\ln$ on top of a fraction:** the quotient rule. Get $f'$ (by the chain rule, simplified first: $\\frac{1}{2x^{3}}\\cdot 6x^{2} = \\frac{3}{x}$) and $g'$, plug them into $\\frac{f'g - fg'}{g^{2}}$, multiply out and cancel. The teacher keeps $\\ln(2x^{3})$ whole.",
     "**$\\ln$ of a product:** one over the inside, times the product rule on the inside, $f'g + fg'$. Write one fraction, then divide out what every term shares: $\\frac{e^{2x} + 2xe^{2x}}{xe^{2x}} = \\frac{1 + 2x}{x}$.",
     "**Always:** assess what's on the outside and what's on the inside, and go from there.",
     '*From us (not in the video):* tests often want a final answer factored, like $\\frac{3(5x^{2} + 1)}{5x^{3} + 3x + 1}$. Any equivalent answer is marked correct here.',

@@ -50,7 +50,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'e-rule-text',
     kind: 'text',
-    md: 'He states it as something we already know: "when you have y equals e to the x, the derivative is [[itself]]". Every example in this lesson uses this property.',
+    md: 'The teacher states it as something we already know: "when you have y equals e to the x, the derivative is [[itself]]". Every example in this lesson uses this property.',
   },
   {
     id: 'e-rule-remember',
@@ -84,7 +84,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'e-chain-remember',
     kind: 'remember',
-    md: 'He says "taking the power of $e$ and then the power of what\'s inside". He means the derivative of each: the derivative of the $e$ part, then times the derivative of the inside.',
+    md: 'The teacher says "taking the power of $e$ and then the power of what\'s inside". He means the derivative of each: the derivative of the $e$ part, then times the derivative of the inside.',
   },
   {
     id: 'e-chain-check',
@@ -154,7 +154,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'e-ex2-remember',
     kind: 'remember',
-    md: 'On the board this line starts "$y =$" and the rule note reads "$f(g(x)) = \\dots$". Both left sides are derivatives: $y\'$ and $[f(g(x))]\'$. He also says "2x e to the 2x", but the power stays $x^{2}$.',
+    md: 'On the board this line starts "$y =$" and the rule note reads "$f(g(x)) = \\dots$". Both left sides are derivatives: $y\'$ and $[f(g(x))]\'$. The teacher also says "2x e to the 2x", but the power stays $x^{2}$.',
   },
   {
     id: 'e-ex2-check',
@@ -241,7 +241,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'e-ex4-remember',
     kind: 'remember',
-    md: 'On the board these lines start with "$=$" under $y = x^{2}e^{-x}$: they are all $y\'$. He says "times" between the two products; they are added. He erases the Leibniz line later to make room, so it is written out here.',
+    md: 'On the board these lines start with "$=$" under $y = x^{2}e^{-x}$: they are all $y\'$. The teacher says "times" between the two products; they are added. He erases the Leibniz line later to make room, so it is written out here.',
   },
   {
     id: 'e-ex4-check',
@@ -269,7 +269,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'e-ex5-text',
     kind: 'text',
-    md: "To find $y''$, start with the first derivative: the product rule again, this time without Leibniz notation. He says $f'$, $g$, $f$ and $g'$ out loud as he writes $y'$, in the order of $f'g + fg'$.",
+    md: "To find $y''$, start with the first derivative: the product rule again, this time without Leibniz notation. The teacher says $f'$, $g$, $f$ and $g'$ out loud as he writes $y'$, in the order of $f'g + fg'$.",
   },
   {
     id: 'e-ex5-example',
@@ -278,9 +278,9 @@ const notesDoc: NotesBlock[] = [
     prompt: "Find $y''$ for $y = xe^{2x}$.",
     t: 244.3,
     steps: [
-      { math: "f' = 1,\\quad g = e^{2x},\\quad f = x,\\quad g' = e^{2x}\\cdot 2", why: "He says these as he writes the next line, in the order of $f'g + fg'$. $g'$ uses the chain rule: $e^{2x}$ times the derivative of $2x$." },
-      { math: "y' = 1\\cdot e^{2x} + x\\left(e^{2x}\\cdot 2\\right)", why: 'The product rule. (He calls it the "power rule" here; he means the product rule.)' },
-      { math: '= e^{2x} + 2xe^{2x}', why: "Tidy each term. He leaves $y'$ like this and goes on." },
+      { math: "f' = 1,\\quad g = e^{2x},\\quad f = x,\\quad g' = e^{2x}\\cdot 2", why: "The teacher says these as he writes the next line, in the order of $f'g + fg'$. $g'$ uses the chain rule: $e^{2x}$ times the derivative of $2x$." },
+      { math: "y' = 1\\cdot e^{2x} + x\\left(e^{2x}\\cdot 2\\right)", why: 'The product rule. (The teacher calls it the "power rule" here; he means the product rule.)' },
+      { math: '= e^{2x} + 2xe^{2x}', why: "Tidy each term. Leave $y'$ like this and go on." },
       {
         math: "y'' = e^{2x}\\cdot 2 + 2\\left(e^{2x} + 2xe^{2x}\\right)",
         why: "One term at a time. The first term gives $e^{2x}\\cdot 2$. For the second, $2xe^{2x} = 2\\left(xe^{2x}\\right)$: keep the $2$ out, and the derivative of $xe^{2x}$ is the $y'$ we already found.",
@@ -307,18 +307,18 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'e-ex5-second-text',
     kind: 'text',
-    md: "Take the derivative of $y' = e^{2x} + 2xe^{2x}$ one term at a time. For the second term he uses a [[trick]]: write $2xe^{2x}$ as $2\\left(xe^{2x}\\right)$. The derivative of $xe^{2x}$ is the first derivative we already have, so keep the $2$ out and put in $e^{2x} + 2xe^{2x}$.",
+    md: "Take the derivative of $y' = e^{2x} + 2xe^{2x}$ one term at a time. For the second term, use a [[trick]]: write $2xe^{2x}$ as $2\\left(xe^{2x}\\right)$. The derivative of $xe^{2x}$ is the first derivative we already have, so keep the $2$ out and put in $e^{2x} + 2xe^{2x}$.",
   },
   {
     id: 'e-ex5-second-remember',
     kind: 'remember',
-    md: 'He says "$xe^{2x}$ equals all of this together". He means its derivative does: $\\left(xe^{2x}\\right)\' = e^{2x} + 2xe^{2x}$.',
+    md: 'The teacher says "$xe^{2x}$ equals all of this together". He means its derivative does: $\\left(xe^{2x}\\right)\' = e^{2x} + 2xe^{2x}$.',
   },
   {
     id: 'e-ex5-second-ponder',
     kind: 'ponder',
-    prompt: "Why can he reuse $y'$ for the second term of $y''$?",
-    reveal: "Because $2xe^{2x}$ is $2$ times the function he started with, $xe^{2x}$, and its derivative is already on the board: $y' = e^{2x} + 2xe^{2x}$.",
+    prompt: "Why can we reuse $y'$ for the second term of $y''$?",
+    reveal: "Because $2xe^{2x}$ is $2$ times the function we started with, $xe^{2x}$, and its derivative is already on the board: $y' = e^{2x} + 2xe^{2x}$.",
   },
   {
     id: 'e-ex5-second-check',

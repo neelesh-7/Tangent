@@ -122,7 +122,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'qr-plug-ponder',
     kind: 'ponder',
-    prompt: "He stresses that the bottom is $g(x)$ squared, \"not $g'(x)$\". For $h(x) = \\frac{x + 4}{3x - 1}$, what is the bottom of $h'(x)$?",
+    prompt: "The teacher stresses that the bottom is $g(x)$ squared, \"not $g'(x)$\". For $h(x) = \\frac{x + 4}{3x - 1}$, what is the bottom of $h'(x)$?",
     reveal: "$(3x - 1)^{2}$, the original bottom squared. $g'(x) = 3$ only shows up on top, in $f(x)g'(x)$.",
   },
   {

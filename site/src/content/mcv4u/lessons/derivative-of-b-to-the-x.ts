@@ -48,7 +48,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'ax-rule-remember',
     kind: 'remember',
-    md: "He builds on The Number e. His board shows it: $y = e^{x}$ gives $y' = e^{x}$. For $a^{x}$, add the factor $\\ln a$.",
+    md: "The teacher builds on The Number e. His board shows it: $y = e^{x}$ gives $y' = e^{x}$. For $a^{x}$, add the factor $\\ln a$.",
   },
   {
     id: 'ax-rule-check',
@@ -70,7 +70,7 @@ const notesDoc: NotesBlock[] = [
     prompt: "Find $y'$ for $y = 5^{x}$.",
     t: 32.5,
     steps: [
-      { math: 'y = 5^{x}', why: 'Here $a = 5$. (He fixes the board first: "there should be 5 to the x".)' },
+      { math: 'y = 5^{x}', why: 'Here $a = 5$. (The teacher fixes the board first: "there should be 5 to the x".)' },
       { math: "\\therefore y' = 5^{x}\\ln 5", why: 'Keep $5^{x}$ and multiply by the factor $\\ln 5$.' },
     ],
     answer: "y' = 5^{x}\\ln 5",
@@ -110,7 +110,7 @@ const notesDoc: NotesBlock[] = [
       },
       {
         math: '\\therefore \\frac{dy}{dx} = \\ln 3\\left(3^{2x^{2}-7}\\right)(4x)',
-        why: 'You could keep it like that, or write it with brackets. He keeps the $\\ln 3$ in front.',
+        why: 'You could keep it like that, or write it with brackets. The teacher keeps the $\\ln 3$ in front.',
       },
     ],
     answer: '\\frac{dy}{dx} = \\ln 3\\left(3^{2x^{2}-7}\\right)(4x)',
@@ -205,7 +205,7 @@ const notesDoc: NotesBlock[] = [
   {
     id: 'ax-ex4-ponder',
     kind: 'ponder',
-    prompt: 'He says this is "pretty similar to our exponent e to the x case". What is the one thing $a^{x}$ adds?',
+    prompt: 'The teacher says this is "pretty similar to our exponent e to the x case". What is the one thing $a^{x}$ adds?',
     reveal: 'The factor $\\ln$ of the base: "all that we have to do now is add that factor of ln of whatever number".',
   },
   {
@@ -282,7 +282,7 @@ export const derivativeOfBToTheX: Lesson = {
     '**A power that is a function of $x$:** Leibniz notation, our chain rule: $\\frac{dy}{dx} = \\frac{d(a^{g})}{d(g)}\\cdot\\frac{d(g)}{dx} = a^{g}\\cdot\\ln a\\cdot g\'$. A constant in the power goes to $0$. Then keep $\\ln a$ in front, with brackets: $\\ln 3\\left(3^{2x^{2}-7}\\right)(4x)$.',
     "**Products:** the product rule, first′ · second + first · second′, then (if you want) factor out what both terms share: $x\\cdot 2^{x}(2 + x\\ln 2)$.",
     '**Many layers:** one Leibniz fraction per layer (a triple chain rule), multiply them together, and reduce.',
-    "**What he assumes** (from The Number e and The Natural Logarithm): for $e^{x}$ the derivative is $e^{x}$ (his board: $y = e^{x}$, $y' = e^{x}$; \"it's very close, similar to what e was\"), and in Example 4, $\\frac{d(\\ln 2x^{3})}{d(2x^{3})} = \\frac{1}{2x^{3}}$, \"because that's what happened when we take the derivative of ln\".",
+    "**What the teacher assumes** (from The Number e and The Natural Logarithm): for $e^{x}$ the derivative is $e^{x}$ (his board: $y = e^{x}$, $y' = e^{x}$; \"it's very close, similar to what e was\"), and in Example 4, $\\frac{d(\\ln 2x^{3})}{d(2x^{3})} = \\frac{1}{2x^{3}}$, \"because that's what happened when we take the derivative of ln\".",
     '*From us (not in the video):* $\\ln a$ is the natural log (log base $e$); a plain $\\log$ on a test means base 10. Tests usually want the constant factor first, e.g. $(4\\ln 9)\\left(9^{4x+3}\\right)$. Any equivalent answer is marked correct here; type $\\ln 3$ as $\\ln(3)$.',
   ].join('\n\n'),
   skills: [S.rule, S.chain, S.product, S.tripleChain, S.errorAnalysis],

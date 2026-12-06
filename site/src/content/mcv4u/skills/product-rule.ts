@@ -252,7 +252,7 @@ function mistakeInfo(id: ProductMistake, w: Work): MisconceptionInfo {
     case 'partial-expansion':
       return {
         label,
-        explanation: `Multiply **every** term of $${L(w.f)}$ by $${br(w.gp)}$: $${secondProduct(w)} = ${L(mulRaw(w.f, w.gp))}$. Leaving out a term is the slip on the board in his Example 1.`,
+        explanation: `Multiply **every** term of $${L(w.f)}$ by $${br(w.gp)}$: $${secondProduct(w)} = ${L(mulRaw(w.f, w.gp))}$. Leaving out a term is the slip the teacher makes on the board in Example 1.`,
       }
     case 'constant-not-zero': {
       const which = !constOf(w.f).isZero() ? `in $f(x) = ${L(w.f)}$ the $${constOf(w.f).toLatex()}$` : `in $g(x) = ${L(w.g)}$ the $${constOf(w.g).toLatex()}$`
@@ -869,7 +869,7 @@ function generateErrorAnalysis(rng: Rng, opts: GenerateOptions): Problem {
         answer: { kind: 'choice', choices },
         misconceptions: [shown, ...claims].map((id) => misconception(id, mistakeInfo(id, w))),
         steps: [
-          { text: "Check each line against his steps: primes first (constants go to $0$), then $f'g + fg'$ in brackets, then multiply every term and add the powers.", math: sw.wrongLine },
+          { text: "Check each line against the steps in the video: primes first (constants go to $0$), then $f'g + fg'$ in brackets, then multiply every term and add the powers.", math: sw.wrongLine },
           { text: 'The line should be:', math: sw.fixedLine },
           { text: `$\\therefore$ ${diagnosis(w, shown)}` },
         ],

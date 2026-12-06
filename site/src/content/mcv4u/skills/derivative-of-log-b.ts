@@ -110,6 +110,12 @@ const X: Poly = [1, 0]
 
 /** "\log_{4} 5x" for one term (as on the board), "\log_{3}\left(5x^{2} - 2x\right)" for a sum. */
 const logOf = (b: number, g: Poly): string => (termCount(g) > 1 ? `\\log_{${b}}\\left(${P(g)}\\right)` : `\\log_{${b}} ${P(g)}`)
+/**
+ * The same log in a sentence (a stem or a prompt): plain brackets, not \left( \right), so KaTeX may end a
+ * line after a + or a − inside them. A \left…\right bracket is one box: "y = log₂(2x² − 2x − 5)." ran 15 px
+ * past a worksheet stem's 169 px column at 320 px. Display lines and fractions keep \left( \right).
+ */
+const logInline = (b: number, g: Poly): string => (termCount(g) > 1 ? `\\log_{${b}}(${P(g)})` : `\\log_{${b}} ${P(g)}`)
 /** "\ln 5x", "\ln\left(x + 2\right)" */
 const lnOf = (g: Poly): string => (termCount(g) > 1 ? `\\ln\\left(${P(g)}\\right)` : `\\ln ${P(g)}`)
 /** "(5x^{2} - 2x)\ln 3" or "5x\ln 4" — a denominator */
@@ -296,7 +302,7 @@ function rulePartA(rc: RuleCase): ProblemPart {
   if (pequal(ga, X)) steps[0] = { ...(steps[0] as SolutionStep), math: `\\therefore y' = \\frac{1}{x\\ln ${b}}\\cdot 1 = \\frac{1}{x\\ln ${b}}` }
   else if (n === 1) steps.push({ text: `These $${k}$'s cancel out.`, math: `\\therefore y' = \\frac{1}{x\\ln ${b}}` })
   else steps.push({ text: `${k === 1 ? '' : `The $${k}$'s cancel, and `}$${P(mono(1, n - 1))}$ over $x^{${n}}$ leaves one $x$ on the bottom.`, math: `\\therefore y' = \\frac{${n}}{x\\ln ${b}}` })
-  return exprPart('a', `$y = ${logOf(b, ga)}$`, answer, wrongs, (id) => ruleInfo(id, b, ga), steps)
+  return exprPart('a', `$y = ${logInline(b, ga)}$`, answer, wrongs, (id) => ruleInfo(id, b, ga), steps)
 }
 
 function rulePartB(rc: RuleCase): ProblemPart {
@@ -309,7 +315,7 @@ function rulePartB(rc: RuleCase): ProblemPart {
     { id: 'ln-on-top', latex: `\\frac{${p}\\ln ${c}}{${P(gb)}}` },
     { id: 'wrong-inside', latex: `\\frac{1}{x\\ln ${c}}` },
   ]
-  return exprPart('b', `$f(x) = ${logOf(c, gb)}$`, answer, wrongs, (id) => ruleInfo(id, c, gb), [
+  return exprPart('b', `$f(x) = ${logInline(c, gb)}$`, answer, wrongs, (id) => ruleInfo(id, c, gb), [
     { text: `${RULE_TEXT} The inside is $${P(gb)}$; its derivative is $${p}$ (the $${constOf(gb)}$ is a constant, so it goes to $0$).`, math: `f'(x) = \\frac{1}{${denOf(gb, c)}}\\cdot ${p < 0 ? `(${p})` : p}` },
     { text: 'Put it on top.', math: `\\therefore f'(x) = \\frac{${p}}{${denOf(gb, c)}}` },
   ])
@@ -462,7 +468,7 @@ function buildChain(cc: ChainCase, rng: Rng, opts: GenerateOptions): Problem {
     },
   ])
   return makeProblem(CHAIN_ID, opts, {
-    stem: `Differentiate $y = ${outer}$ using Leibniz notation.`,
+    stem: `Differentiate $y = ${logInline(b, g)}$ using Leibniz notation.`,
     tip: typeLn(b),
     parts: [partA, partB],
     hint: 'Leibniz: $\\frac{d(\\text{whole})}{d(\\text{inside})}\\cdot\\frac{d(\\text{inside})}{dx}$. The first fraction is one over the inside times $\\ln$ of the base.',
@@ -763,6 +769,8 @@ function buildTriple(tc: TripleCase, opts: GenerateOptions): Problem {
   const gp = pderiv(g)
   const mid = middleOf(tc)
   const fLatex = tc.kind === 'exp' ? `\\log_{${b}} ${mid}` : `\\log_{${b}}${mid}`
+  // in the stem's sentence, plain brackets so it can wrap after the + or − (as logInline)
+  const stemLatex = tc.kind === 'exp' ? fLatex : `\\log_{${b}}(${P(g)})^{${n}}`
   const inner = P(g)
   let answer: ExpressionAnswer
   let wrongs: Wrong<TripleMistake>[]
@@ -813,7 +821,7 @@ function buildTriple(tc: TripleCase, opts: GenerateOptions): Problem {
     { text: finalText, math: finalMath },
   ])
   return makeProblem(TRIPLE_ID, opts, {
-    stem: `Differentiate $y = ${fLatex}$.`,
+    stem: `Differentiate $y = ${stemLatex}$.`,
     tip: typeLn(b),
     parts: [part],
     hint: 'Three fractions: the log (one over its inside times $\\ln$ of the base), then the middle function, then the power rule on the innermost one.',
@@ -966,7 +974,7 @@ function buildEa(ec: EaCase, rng: Rng, opts: GenerateOptions): Problem {
     const p = buildChain(ec.chain, rng, opts)
     const pb = p.parts[1] as ProblemPart
     partB = { ...pb, prompt: 'Find the correct $\\frac{dy}{dx}$.', misconceptions: pb.misconceptions.filter((m) => keep.has(m.id)) }
-    fLatex = logOf(ec.chain.b, ec.chain.g)
+    fLatex = logInline(ec.chain.b, ec.chain.g)
     meta = { var: 'x', positive: true, f: String(p.meta?.f), answer: String(p.meta?.answer), error: ec.error, shown_wrong: sw.wrongLatex }
   } else {
     const p = buildProduct(ec.prod, rng, opts)
