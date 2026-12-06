@@ -16,6 +16,8 @@ import { CALCULUS_EXAM_TITLE, ExamCard } from '../course/AssessmentCards'
 import { paths, unitLabel } from '../course/courseHelpers'
 import { unitTestLockReason } from '../lesson/unitTest'
 import { examLockReason, keepTogether, testRows } from './testRows'
+import { keepTogether as leafKeepTogether } from './keepTogether'
+import keepTogetherSrc from './keepTogether.ts?raw'
 import { TestsAndExam } from './TestsAndExam'
 
 const course = getCourse(DEFAULT_COURSE_SLUG) as Course
@@ -98,6 +100,11 @@ describe('Tests and exam rows', () => {
   it('never breaks a number from its unit in the narrow label column', () => {
     expect(keepTogether('1 h 30 min')).toBe('1 h 30 min')
     expect(keepTogether('about 14 min')).toBe('about 14 min')
+  })
+
+  it('formats times with one copy, in a file with no imports, so the start screens’ copy can use it without loading these rows', () => {
+    expect(keepTogether).toBe(leafKeepTogether)
+    expect(keepTogetherSrc).not.toMatch(/^\s*import\b/m)
   })
 })
 

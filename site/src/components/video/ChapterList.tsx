@@ -1,4 +1,5 @@
 import type { VideoChapter } from '../../content/types'
+import { CaretText } from '../lesson/CaretText'
 import { cx } from '../ui/cx'
 import { formatClock } from '../ui/format'
 import { ListIcon } from '../ui/Icon'
@@ -11,7 +12,10 @@ export interface ChapterListProps {
   className?: string
 }
 
-/** Clickable chapter list; the chapter currently playing is highlighted. */
+/**
+ * Clickable chapter list; the chapter currently playing is highlighted. A title's typed powers
+ * ("y = e^(8x)") show raised, as in the notes (CaretText).
+ */
 export function ChapterList({ chapters, currentIndex, onSelect, className }: ChapterListProps) {
   if (chapters.length === 0) return null
   return (
@@ -45,7 +49,7 @@ export function ChapterList({ chapters, currentIndex, onSelect, className }: Cha
                 </span>
                 <span className={cx('min-w-0 flex-1 leading-snug', current && 'font-semibold')}>
                   <span className="sr-only">Jump to </span>
-                  {chapter.title}
+                  <CaretText text={chapter.title} />
                 </span>
                 {current ? <EqualizerBars /> : null}
               </button>

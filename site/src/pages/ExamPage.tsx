@@ -16,19 +16,23 @@ import { TimedAssessment, type IntroRenderProps } from '../components/assessment
 import { CategoryName } from '../components/problem/Marks'
 import { Button } from '../components/ui/Button'
 import { BookIcon } from '../components/ui/Icon'
+import { useSlugRedirect } from './slugRedirect'
 
 /**
  * /exam/:courseId — the course exam, "Calculus Final Exam" (EXAM_NAME): one ~90-minute sitting with
  * no pause, at least one question on every recorded lesson, one part per unit. While the course is
  * only partly recorded it says which lessons it covers (and is shorter when there isn't enough to
  * fill 90 minutes). Until a recorded lesson has practice questions it has none, and the page says
- * it opens once one has (ExamLocked).
+ * it opens once one has (ExamLocked). An old link with the course's id moves to the slug address
+ * (useSlugRedirect).
  */
 export default function ExamPage() {
   const { courseId: courseParam = '' } = useParams()
   const courseId = courseIdFromKey(courseParam)
   const course = getCourse(courseId)
   useDocumentTitle(course ? EXAM_NAME : 'Final exam')
+  const redirect = useSlugRedirect(course ? paths.exam(course.id) : undefined)
+  if (redirect) return redirect
 
   // focus mode, on the site's grid; the running exam brings its own page column (its status bar spans the screen)
   return (

@@ -43,11 +43,12 @@ export function numericAnswer(value: Rational, opts: { tolerance?: number; unit?
 /** `expressionAnswer('6x^{2}', { prefixLatex: "f'(x) =" })` (vars default to ["x"]). */
 export function expressionAnswer(
   latex: string,
-  opts: { vars?: string[]; sampleRange?: [number, number]; prefixLatex?: string } = {},
+  opts: { vars?: string[]; sampleRange?: [number, number]; prefixLatex?: string; displayLatex?: string } = {},
 ): ExpressionAnswer {
   const answer: ExpressionAnswer = { kind: 'expression', latex, vars: opts.vars ?? ['x'] }
   if (opts.sampleRange) answer.sampleRange = opts.sampleRange
   if (opts.prefixLatex) answer.prefixLatex = opts.prefixLatex
+  if (opts.displayLatex) answer.displayLatex = opts.displayLatex
   return answer
 }
 

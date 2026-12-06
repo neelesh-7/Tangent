@@ -3,13 +3,20 @@ import { ApiError } from '../api'
 
 /** Same rule as the server: 3–24 of letters, numbers, dots, dashes, underscores. */
 export const USERNAME_PATTERN = /^[a-zA-Z0-9_.-]{3,24}$/
+/**
+ * Same limits as the server (server/auth.ts PASSWORD_MIN and PASSWORD_MAX), counted the same way: in
+ * code points, so an accented letter or a simple emoji is one, not two (passwordLength).
+ */
 export const MIN_PASSWORD_LENGTH = 6
+export const MAX_PASSWORD_LENGTH = 200
 
 const MESSAGES: Record<string, string> = {
   username_taken: 'That username is taken. Try another.',
   bad_credentials: 'Username or password doesn’t match.',
   rate_limited: 'Too many tries. Wait a few minutes.',
   weak_password: 'Use at least 6 characters.',
+  // checked here only: the server answers weak_password for this too
+  password_too_long: 'Use 200 characters or fewer.',
   invalid_username: '3–24 letters, numbers, dots, dashes or underscores.',
   network: "Can't reach Tangent right now. Check your connection and try again.",
   timeout: "Can't reach Tangent right now. Check your connection and try again.",
@@ -42,7 +49,7 @@ export function friendlyMessage(code: string): string {
 /** Which form field an error code belongs to, for inline placement. */
 export function errorField(code: string): 'username' | 'password' | 'current' | null {
   if (code === 'username_taken' || code === 'invalid_username' || code === 'missing_username') return 'username'
-  if (code === 'weak_password' || code === 'missing_password' || code === 'same_password' || code === 'wrong_password') return 'password'
+  if (code === 'weak_password' || code === 'password_too_long' || code === 'missing_password' || code === 'same_password' || code === 'wrong_password') return 'password'
   if (code === 'wrong_current_password' || code === 'missing_current_password') return 'current'
   return null
 }
@@ -74,9 +81,20 @@ export function checkUsername(username: string): string | null {
   return USERNAME_PATTERN.test(u) ? null : 'invalid_username'
 }
 
-/** Error code for a password, or null if it's fine. Sign-in only requires it to be non-empty. */
+/** A password's length as the server counts it: code points (server/auth.ts isValidPassword). */
+export function passwordLength(password: string): number {
+  return [...password].length
+}
+
+/**
+ * Error code for a password, or null if it's fine. A new one (sign-up, change password) takes 6 to
+ * 200 characters, as the server does; sign-in only requires it to be non-empty.
+ */
 export function checkPassword(password: string, mode: 'signup' | 'signin'): string | null {
   if (password === '') return 'missing_password'
-  if (mode === 'signup' && password.length < MIN_PASSWORD_LENGTH) return 'weak_password'
+  if (mode === 'signin') return null
+  const length = passwordLength(password)
+  if (length < MIN_PASSWORD_LENGTH) return 'weak_password'
+  if (length > MAX_PASSWORD_LENGTH) return 'password_too_long'
   return null
 }

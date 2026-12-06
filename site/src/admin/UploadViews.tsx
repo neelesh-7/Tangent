@@ -8,7 +8,7 @@ import { buttonClass, cx } from '../components/progress/styles'
 import { ApiError } from '../lib/api'
 import { errorText } from './adminApi'
 import { currentUpload, useCurrentUpload } from './currentUpload'
-import { formatBytes, routeHash, type Route } from './jobs'
+import { countOf, formatBytes, routeHash, type Route } from './jobs'
 import { Field, FileInput, Notice, Panel, ProgressBar, actionLinkClass } from './parts'
 import { DATE_MISMATCH_QUESTION, MAX_CHUNK_RETRIES, fileMatchesPending, pendingFileMatch, type PendingUpload } from './upload'
 import { isBusyPhase, type UploadSnapshot } from './uploadSession'
@@ -46,7 +46,8 @@ export function UploadProgressView({ snap }: { snap: UploadSnapshot }) {
         </div>
       ) : null}
       {phase.kind === 'finishing' ? (
-        <Notice>All chunks are up. The server is checking the whole file; this can take a minute or two for a large recording.</Notice>
+        // true for a one-chunk recording too (any up to 32 MB)
+        <Notice>The whole file is up. The server is checking it; this can take a minute or two for a large recording.</Notice>
       ) : null}
       {phase.kind === 'paused' && phase.message ? <Notice tone="error">{phase.message}</Notice> : null}
     </>
@@ -137,7 +138,7 @@ export function PendingUploadPanel({ snap, pending, onAuthLost }: { snap: Upload
             <span className="font-medium">{pending.title || (replacement ? 'the lesson' : 'New lesson')}</span>
             <span className="text-muted">
               {' '}
-              · {pending.filename} · {formatBytes(pending.size)} · {pending.chunks} chunks of {formatBytes(pending.chunkSize)}
+              · {pending.filename} · {formatBytes(pending.size)} · {countOf(pending.chunks, 'chunk')} of {formatBytes(pending.chunkSize)}
             </span>
           </p>
 

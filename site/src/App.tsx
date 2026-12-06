@@ -1,29 +1,33 @@
-import { lazy, Suspense } from 'react'
+import { Suspense } from 'react'
 import { lessonIdFromKey, lessonKey } from './content'
 import { createBrowserRouter, Navigate, RouterProvider, useParams } from 'react-router-dom'
 import { AppLayout } from './components/layout/AppLayout'
+import { lazyRoute, watchChunkLoads } from './components/layout/lazyRoute'
 import { RouteError } from './components/layout/RouteError'
 import { startStats } from './lib/stats'
 
 // Route → page file. Each page file is owned by one builder (see docs/ARCHITECTURE.md).
-const HomePage = lazy(() => import('./pages/HomePage'))
-const LessonPage = lazy(() => import('./pages/LessonPage'))
-const PracticePage = lazy(() => import('./pages/PracticePage'))
-const ReviewPage = lazy(() => import('./pages/ReviewPage'))
-const WorksheetPage = lazy(() => import('./pages/WorksheetPage'))
-const ProgressPage = lazy(() => import('./pages/ProgressPage'))
-const AccountPage = lazy(() => import('./pages/AccountPage'))
-const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
-const UnitPage = lazy(() => import('./pages/UnitPage'))
-const UnitTestPage = lazy(() => import('./pages/UnitTestPage'))
-const ExamPage = lazy(() => import('./pages/ExamPage'))
-const NotesPrintPage = lazy(() => import('./pages/NotesPrintPage'))
-const UnitPrintPage = lazy(() => import('./pages/UnitPrintPage'))
-const SettingsPage = lazy(() => import('./pages/SettingsPage'))
-const UnitsPage = lazy(() => import('./pages/UnitsPage'))
-const PrivacyPage = lazy(() => import('./pages/PrivacyPage'))
+// Each page is its own chunk. lazyRoute (not React.lazy) starts a page over after a failed load (a
+// fresh load once the server answers), so a page opened offline works once the connection is back
+// (components/layout/lazyRoute.ts).
+const HomePage = lazyRoute(() => import('./pages/HomePage'))
+const LessonPage = lazyRoute(() => import('./pages/LessonPage'))
+const PracticePage = lazyRoute(() => import('./pages/PracticePage'))
+const ReviewPage = lazyRoute(() => import('./pages/ReviewPage'))
+const WorksheetPage = lazyRoute(() => import('./pages/WorksheetPage'))
+const ProgressPage = lazyRoute(() => import('./pages/ProgressPage'))
+const AccountPage = lazyRoute(() => import('./pages/AccountPage'))
+const NotFoundPage = lazyRoute(() => import('./pages/NotFoundPage'))
+const UnitPage = lazyRoute(() => import('./pages/UnitPage'))
+const UnitTestPage = lazyRoute(() => import('./pages/UnitTestPage'))
+const ExamPage = lazyRoute(() => import('./pages/ExamPage'))
+const NotesPrintPage = lazyRoute(() => import('./pages/NotesPrintPage'))
+const UnitPrintPage = lazyRoute(() => import('./pages/UnitPrintPage'))
+const SettingsPage = lazyRoute(() => import('./pages/SettingsPage'))
+const UnitsPage = lazyRoute(() => import('./pages/UnitsPage'))
+const PrivacyPage = lazyRoute(() => import('./pages/PrivacyPage'))
 // The admin dashboard (src/admin/): its own chunk, loaded only when /admin is opened.
-const AdminPage = lazy(() => import('./pages/AdminPage'))
+const AdminPage = lazyRoute(() => import('./pages/AdminPage'))
 
 /** Lesson quizzes were removed; old links go to the lesson's practice. */
 function LegacyQuizRedirect() {
@@ -82,6 +86,10 @@ const router = createBrowserRouter([
 // loaded and the browser is idle, then hands it over, so the first page view and early progress are
 // still counted. Nothing is sent under GPC, DNT or with the Settings switch off; see the Privacy page.
 startStats(router)
+
+// A deploy that replaced the chunks while this tab was open: reload to pick up the new build (only
+// when the server answers, and at most once in a few minutes, so it never loops; see lazyRoute.ts).
+watchChunkLoads()
 
 export default function App() {
   return <RouterProvider router={router} />

@@ -4,7 +4,7 @@ import { AccountError, useAccount } from '../../lib/progress/account'
 import { AlertIcon } from '../progress/icons'
 import { buttonClass, cx, inputClass } from '../progress/styles'
 import { DELETE_ACCOUNT_WARNING } from './copy'
-import { showToast } from './toast'
+import { LONG_TOAST_MS, showToast } from './toast'
 
 export interface DeleteAccountPanelProps {
   id?: string
@@ -18,8 +18,6 @@ export interface DeleteAccountPanelProps {
 
 /** The session ended, so the page has switched to the signed-out view and this panel is gone. */
 const SIGNED_OUT_CODES = new Set(['delete_not_signed_in', 'delete_unknown_signed_out'])
-/** Long enough to read the two-sentence "couldn't tell" message. */
-const SIGNED_OUT_TOAST_MS = 10_000
 
 /**
  * Opens with focus in the password box, whose description is the warning, so a screen reader
@@ -65,7 +63,7 @@ export function DeleteAccountPanel({ id, onCancel, onDeleted, onBusyChange }: De
       return
     }
     if (SIGNED_OUT_CODES.has(failure.code)) {
-      showToast(failure.message, 'info', SIGNED_OUT_TOAST_MS)
+      showToast(failure.message, 'info', LONG_TOAST_MS)
       return
     }
     setError({ message: failure.message, onField: failure.field === 'password' })

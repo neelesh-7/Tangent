@@ -1,9 +1,9 @@
 /**
  * The progress tags are the redesign's outline tags (docs/REDESIGN.md section 3: no grey-filled
- * pills): the home page's weekly streak beside the white review pill, and a practice row's "Review"
- * and "Bonus earned". White text at 4.5:1 and a form-field border at 3:1 on the page and both panels,
- * in both themes. The streak is no link: no hover look, only the keyboard focus ring. Rendered to
- * static markup (the tests run without a DOM).
+ * pills): the home page's weekly streak beside the white review pill, a practice row's "Review"
+ * and "Bonus earned", and a mistake's "To fix". White text at 4.5:1 and a form-field border at 3:1
+ * on the page and both panels, in both themes. The streak is no link: no hover look, only the
+ * keyboard focus ring. Rendered to static markup (the tests run without a DOM).
  */
 import { createElement, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -12,7 +12,8 @@ import { describe, expect, it } from 'vitest'
 import { courses } from '../../content'
 import css from '../../index.css?raw'
 import { createEmptyProgress } from '../../lib/progress/state'
-import type { SessionRecord } from '../../lib/progress/types'
+import type { Attempt, SessionRecord } from '../../lib/progress/types'
+import { MistakeCard } from './MistakeCard'
 import { PracticeHistory } from './SessionHistory'
 import { WeeklyStreakChip } from './WeeklyStreak'
 
@@ -126,5 +127,31 @@ describe('a practice row’s tags', () => {
     expect(tag('Bonus earned').length).toBeGreaterThan(0)
     expectOutlineTag('Review', tag('Review'))
     expectOutlineTag('Bonus earned', tag('Bonus earned'))
+  })
+})
+
+describe('a mistake’s "To fix" tag', () => {
+  const lesson = courses[0].units.flatMap((u) => u.lessons).find((l) => l.practice && l.skills.length > 0)!
+  const attempt: Attempt = {
+    id: 'm1',
+    ts: 1_000,
+    sessionId: 's1',
+    mode: 'practice',
+    lessonId: lesson.id,
+    skillId: lesson.skills[0],
+    seed: 1,
+    difficulty: 1,
+    correct: false,
+    timeSec: 20,
+    parts: [{ partId: 'a', promptSnapshot: 'Differentiate.', correct: false, response: { kind: 'expression', latex: 'x' }, responseLatex: 'x', correctLatex: '2x' }],
+    stemSnapshot: 'Let $f(x) = x^2$.',
+  }
+
+  it('is an outline pill like a practice row’s "Review", only on a mistake still to fix', () => {
+    const html = render(createElement(MistakeCard, { attempt, toFix: true }))
+    const tag = classesOf(/<span [^>]*class="([^"]*)"[^>]*>To fix<\/span>/.exec(html)?.[1] ?? '')
+    expect(tag.length).toBeGreaterThan(0)
+    expectOutlineTag('To fix', tag)
+    expect(render(createElement(MistakeCard, { attempt }))).not.toContain('To fix')
   })
 })

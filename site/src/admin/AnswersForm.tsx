@@ -23,11 +23,14 @@ const small = cx(inputClass, 'px-2.5 text-sm')
 export function AnswersForm({
   initial,
   editable,
+  lockedWhy,
   checks,
   onSave,
 }: {
   initial: Pair[]
   editable: boolean
+  /** while not editable, why (lockedReason in jobs.ts): the start of the notice */
+  lockedWhy: string
   checks: JobChecks | null
   onSave: (pairs: Pair[]) => Promise<void>
 }) {
@@ -74,7 +77,7 @@ export function AnswersForm({
         <code className="font-mono">xsin(x)</code>. Single letters other than the variable are constants. The worker checks these while it processes the
         recording.
       </p>
-      {!editable ? <Notice>This job is past review, so its examples can't change.</Notice> : null}
+      {!editable ? <Notice>{lockedWhy}, so its examples can't change.</Notice> : null}
 
       <ol className="space-y-3">
         {rows.map((r, i) => (

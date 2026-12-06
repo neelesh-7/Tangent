@@ -1,0 +1,41 @@
+/*
+ * Scroll cue (scrollCue.ts). A line of maths wider than its box scrolls sideways inside the box,
+ * and phones show no scroll bar there. While more of the line is hidden to the right, the box's
+ * right edge fades out; scrolled to the end, the fade goes. It is a mask, not a colour, so it works
+ * on every background in both themes. The fade eases in and out, at once with reduced motion.
+ */
+@property --tg-scroll-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+:is(.katex-display, .tg-tex-display, .tg-math-scroll)[data-scroll-cue] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--tg-scroll-fade)), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--tg-scroll-fade)), transparent);
+  transition: --tg-scroll-fade 200ms ease-out;
+}
+
+:is(.katex-display, .tg-tex-display, .tg-math-scroll)[data-scroll-cue='more'] {
+  --tg-scroll-fade: 2rem;
+}
+
+/* a keyboard user who tabs to the box sees its focus ring whole (a mask would cut it) */
+:is(.katex-display, .tg-tex-display, .tg-math-scroll)[data-scroll-cue]:focus-visible {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.katex-display, .tg-tex-display, .tg-math-scroll)[data-scroll-cue] {
+    transition: none;
+  }
+}
+
+/* paper does not scroll: print the line as it is */
+@media print {
+  :is(.katex-display, .tg-tex-display, .tg-math-scroll)[data-scroll-cue] {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}

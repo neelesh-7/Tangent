@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PLAYBACK_RATES } from '../../components/video/prefs'
 import { dayKey } from './dates'
+import { makeLesson, makeState, sessionWith } from './fixtures'
 import { recomputeSkills } from './mastery'
-import { activityLog, dailyActivity } from './selectors'
+import { mergeProgress } from './merge'
+import { activityLog, answerSecondsBySession, dailyActivity, lessonStatus, mistakes, sessionScorePct } from './selectors'
 import { normalizeProgress } from './state'
 import { MemoryStorage, storageEvent } from './testStorage'
-import type { Attempt } from './types'
+import type { Attempt, ProgressState, SessionRecord } from './types'
 
 type Store = typeof import('./store')
 
@@ -31,6 +33,26 @@ function answer(store: Store, sessionId: string, correct: boolean, over: Partial
     stemSnapshot: 'stem',
     ...over,
   })
+}
+
+/** The answer to a practice set's bonus question, saved as the runner saves it. */
+function bonusAnswer(store: Store, sessionId: string, correct: boolean, over: Partial<Omit<Attempt, 'id' | 'ts'>> = {}): Attempt {
+  return store.recordAttempt(
+    {
+      sessionId,
+      mode: 'practice',
+      lessonId: 'L1',
+      skillId: 'S1',
+      seed: 2,
+      difficulty: 1,
+      correct,
+      timeSec: 20,
+      parts: [{ partId: 'a', promptSnapshot: 'p', correct, response: null, responseLatex: '', correctLatex: '1' }],
+      stemSnapshot: 'bonus stem',
+      ...over,
+    },
+    { bonus: true },
+  )
 }
 
 beforeEach(() => {
@@ -241,20 +263,138 @@ describe('sessions and attempts', () => {
 })
 
 describe('bonus question, quiz marks and spaced review', () => {
-  it('a redeemed bonus on a set with exactly one miss is stored and counts as 100 %', async () => {
+  it('a redeemed bonus on a set with exactly one miss is stored and counts as a perfect set, as the summary shows it', async () => {
     const store = await freshStore()
     const p = store.startSession('practice', 'L1', { total: 4 })
     answer(store, p.id, true)
     answer(store, p.id, false)
     answer(store, p.id, true)
     answer(store, p.id, true)
-    answer(store, p.id, true) // the bonus question itself
+    const bonus = bonusAnswer(store, p.id, true) // the bonus question itself
     const done = store.finishSession(p.id, { bonusRedeemed: true })
     expect(done.bonusRedeemed).toBe(true)
-    expect(done).toMatchObject({ correct: 4, total: 5 }) // the real score is kept
+    // the set's own four questions, its miss forgiven: the summary's "4 of 4 correct"
+    expect(done).toMatchObject({ correct: 4, total: 4 })
+    expect(done.attemptIds).toHaveLength(4)
+    expect(done.attemptIds).not.toContain(bonus.id)
+    expect(sessionScorePct(done)).toBe(100)
     const s = store.getProgress()
+    expect(s.attempts.map((a) => a.id)).toContain(bonus.id)
     expect(s.skills.S1.level).toBe('proficient')
     expect(s.sessions[0].bonusRedeemed).toBe(true)
+    expect(s.skills).toEqual(recomputeSkills(s))
+  })
+
+  it('a missed bonus leaves the set’s score as it was: saved with the set for review, but not as one of its answers', async () => {
+    const store = await freshStore()
+    const lesson = makeLesson('L1', ['S1'])
+    // the simulations' set: 8 questions, the first one missed, then the bonus missed too
+    const p = store.startSession('practice', 'L1', { total: 8 })
+    answer(store, p.id, false)
+    for (let i = 0; i < 7; i++) answer(store, p.id, true)
+    const bonus = bonusAnswer(store, p.id, false)
+    expect(store.getProgress().sessions[0]).toMatchObject({ total: 8, correct: 7 })
+    const done = store.finishSession(p.id)
+    // 7 of 8, 88 %: what the summary said ("your score stays as it was"), not 7 of 9 (78 %)
+    expect(done).toMatchObject({ total: 8, correct: 7 })
+    expect(done.attemptIds).toHaveLength(8)
+    expect(sessionScorePct(done)).toBe(88)
+    const s = store.getProgress()
+    // the practice best (lesson page, My progress), the activity row, with the bonus's time
+    expect(lessonStatus(s, lesson).practiceBest).toBe(88)
+    const row = activityLog(s).find((r) => r.sessionId === p.id)
+    expect(row?.score).toMatchObject({ correct: 7, total: 8, pct: 88 })
+    expect(row?.detail).toContain('7/8')
+    expect(row?.seconds).toBe(9 * 20)
+    // and My progress's practice history, the same way
+    expect(answerSecondsBySession(s).get(p.id)).toBe(9 * 20)
+    // review and the mistakes list still see the bonus answer, with the set's session id
+    expect(mistakes(s).map((a) => a.id)).toContain(bonus.id)
+    expect(s.attempts.find((a) => a.id === bonus.id)?.sessionId).toBe(p.id)
+    expect(s.skills).toEqual(recomputeSkills(s))
+    // and so it stays after a reload
+    store.flushProgress()
+    const again = await freshStore()
+    expect(again.getProgress().sessions[0]).toMatchObject({ total: 8, correct: 7 })
+    expect(again.getProgress().attempts).toHaveLength(9)
+  })
+
+  it('a set rebuilt from its answers (its record gone) leaves the bonus answer out too', async () => {
+    const store = await freshStore()
+    const missed = store.startSession('practice', 'L1', { total: 4 })
+    answer(store, missed.id, false)
+    for (let i = 0; i < 3; i++) answer(store, missed.id, true)
+    const missedBonus = bonusAnswer(store, missed.id, false)
+    const redeemed = store.startSession('practice', 'L1', { total: 4 })
+    answer(store, redeemed.id, false, { skillId: 'S2' })
+    for (let i = 0; i < 3; i++) answer(store, redeemed.id, true, { skillId: 'S2' })
+    const rightBonus = bonusAnswer(store, redeemed.id, true, { skillId: 'S2' })
+    // both records went (merged away in another tab, say); their answers are still there
+    store.replaceProgress({ ...store.getProgress(), sessions: [] })
+
+    const one = store.finishSession(missed.id, { total: 4 })
+    expect(one).toMatchObject({ total: 4, correct: 3 })
+    expect(one.attemptIds).toHaveLength(4)
+    expect(one.attemptIds).not.toContain(missedBonus.id)
+    expect(sessionScorePct(one)).toBe(75)
+
+    const two = store.finishSession(redeemed.id, { total: 4, bonusRedeemed: true })
+    expect(two).toMatchObject({ total: 4, correct: 4, bonusRedeemed: true })
+    expect(two.attemptIds).not.toContain(rightBonus.id)
+
+    const s = store.getProgress()
+    expect(s.attempts.map((a) => a.id)).toEqual(expect.arrayContaining([missedBonus.id, rightBonus.id]))
+    expect(s.skills).toEqual(recomputeSkills(s))
+  })
+
+  it('a redeemed bonus still joins its kind’s end-of-set tally: a kind asked once, missed, then redeemed ends Proficient, and a replay agrees', async () => {
+    const store = await freshStore()
+    const p = store.startSession('practice', 'L1', { total: 4 })
+    answer(store, p.id, true)
+    answer(store, p.id, false, { skillId: 'S2' })
+    answer(store, p.id, true)
+    answer(store, p.id, true)
+    const bonus = bonusAnswer(store, p.id, true, { skillId: 'S2' })
+    const done = store.finishSession(p.id, { bonusRedeemed: true })
+    expect(done).toMatchObject({ total: 4, correct: 4, bonusRedeemed: true })
+    expect(done.attemptIds).not.toContain(bonus.id)
+    const s = store.getProgress()
+    // S2: its one question missed, then the bonus (another S2) right: 2 of 2, as when the bonus was saved in the set
+    expect(s.skills.S2).toMatchObject({ level: 'proficient', firstProficientAt: done.finishedAt, reviewStage: 1 })
+    expect(s.skills.S1.level).toBe('proficient')
+    // a replay (a merge, a fold, another tab's copy) gives the same skills
+    expect(s.skills).toEqual(recomputeSkills(s))
+    expect(mergeProgress(s, makeState({ deviceId: 'other-device' })).skills).toEqual(s.skills)
+    store.flushProgress()
+    const again = await freshStore()
+    expect(again.getProgress().skills).toEqual(s.skills)
+  })
+
+  it('a redeemed bonus joins the tally of a set rebuilt from its answers (its record gone) too', async () => {
+    const store = await freshStore()
+    const p = store.startSession('practice', 'L1', { total: 3 })
+    answer(store, p.id, true)
+    answer(store, p.id, true)
+    answer(store, p.id, false, { skillId: 'S2' })
+    const bonus = bonusAnswer(store, p.id, true, { skillId: 'S2' })
+    store.replaceProgress({ ...store.getProgress(), sessions: [] })
+    const done = store.finishSession(p.id, { total: 3, bonusRedeemed: true })
+    expect(done).toMatchObject({ total: 3, correct: 3, bonusRedeemed: true })
+    expect(done.attemptIds).not.toContain(bonus.id)
+    const s = store.getProgress()
+    expect(s.skills.S2.level).toBe('proficient')
+    expect(s.skills).toEqual(recomputeSkills(s))
+  })
+
+  it('a missed bonus lowers no level: the set’s kinds end as its own answers leave them', async () => {
+    const store = await freshStore()
+    // S2 asked four times, one missed: 3 of 4, Familiar. Counted, the missed bonus would make it 3 of 5 (60 %).
+    const p = store.startSession('practice', 'L1', { total: 4 })
+    for (const right of [true, false, true, true]) answer(store, p.id, right, { skillId: 'S2' })
+    bonusAnswer(store, p.id, false, { skillId: 'S2' })
+    store.finishSession(p.id)
+    const s = store.getProgress()
+    expect(s.skills.S2.level).toBe('familiar')
     expect(s.skills).toEqual(recomputeSkills(s))
   })
 
@@ -345,6 +485,164 @@ describe('bonus question, quiz marks and spaced review', () => {
     const s = store.getProgress()
     expect(s.skills.S1).toMatchObject({ level: 'proficient', reviewStage: 2, nextReviewAt: (reviewed.finishedAt as number) + 7 * 24 * 60 * 60 * 1000 })
     expect(s.skills).toEqual(recomputeSkills(s))
+  })
+})
+
+describe('practice sets saved before the bonus answer was saved apart', () => {
+  const KEY = 'tangent.progress.v1'
+
+  /** Saved progress holding these sets, as an older version saved it (plain uuid-style ids, no mark). */
+  function savedState(sets: { session: SessionRecord; attempts: Attempt[] }[], deviceId = 'device-local'): ProgressState {
+    const s = makeState({ deviceId, attempts: sets.flatMap((x) => x.attempts), sessions: sets.map((x) => x.session) })
+    return { ...s, skills: recomputeSkills(s) }
+  }
+
+  /** The simulations' set, saved the old way: 8 questions, the first one missed, then the bonus (the 9th answer) missed too. */
+  const missedBonusSet = () => sessionWith([false, true, true, true, true, true, true, true, false].map((correct) => ({ correct })))
+
+  it('reads a missed bonus as the set’s own score, keeps its answer for review, and saves it so once', async () => {
+    const old = missedBonusSet()
+    const bonusId = old.attempts[8].id
+    storage.setItem(KEY, JSON.stringify(savedState([old])))
+    const writes = storage.writeCount(KEY)
+    const store = await freshStore()
+    const s = store.getProgress()
+    const x = s.sessions[0]
+    // 7 of 8 (88 %), what the summary said, not the 7 of 9 (78 %) it was saved as
+    expect(x).toMatchObject({ total: 8, correct: 7 })
+    expect(x.attemptIds).toEqual(old.session.attemptIds.slice(0, 8))
+    expect(sessionScorePct(x)).toBe(88)
+    expect(lessonStatus(s, makeLesson('L1', ['S1'])).practiceBest).toBe(88)
+    const row = activityLog(s).find((r) => r.sessionId === x.id)
+    expect(row?.score).toMatchObject({ correct: 7, total: 8, pct: 88 })
+    // the bonus question's time still counts in the set's
+    expect(row?.seconds).toBe(9 * 30)
+    // the bonus answer stays, with the set's session id: review and the mistakes list still see it
+    expect(s.attempts.find((a) => a.id === bonusId)?.sessionId).toBe(x.id)
+    expect(mistakes(s).map((a) => a.id)).toContain(bonusId)
+    expect(s.skills).toEqual(recomputeSkills(s))
+
+    // saved the new way, once: the next load finds nothing to change
+    vi.advanceTimersByTime(store.WRITE_DELAY_MS)
+    expect(storage.writeCount(KEY)).toBe(writes + 1)
+    expect(JSON.parse(storage.getItem(KEY) ?? '{}').sessions[0]).toMatchObject({ total: 8, correct: 7 })
+    const again = await freshStore()
+    expect(again.getProgress().sessions[0]).toEqual(x)
+    expect(again.getProgress().attempts).toHaveLength(9)
+    vi.advanceTimersByTime(again.WRITE_DELAY_MS)
+    expect(storage.writeCount(KEY)).toBe(writes + 1)
+  })
+
+  it('reads a redeemed bonus as a perfect set of the set’s own questions', async () => {
+    const old = sessionWith([true, false, true, true, true].map((correct) => ({ correct })), { bonusRedeemed: true })
+    storage.setItem(KEY, JSON.stringify(savedState([old])))
+    const store = await freshStore()
+    const x = store.getProgress().sessions[0]
+    expect(x).toMatchObject({ total: 4, correct: 4, bonusRedeemed: true })
+    expect(x.attemptIds).not.toContain(old.attempts[4].id)
+    expect(sessionScorePct(x)).toBe(100)
+    expect(store.getProgress().attempts).toHaveLength(5)
+    expect(store.getProgress().skills).toEqual(recomputeSkills(store.getProgress()))
+  })
+
+  it('leaves a redeemed set as saved when the missed kind had one question in it, so no level it reached drops', async () => {
+    // S2 asked once and missed, then the bonus (another S2) right: the old way's tally gave S2 2 of 2, proficient
+    const old = sessionWith(
+      [{ correct: true }, { skillId: 'S2', correct: false }, { correct: true }, { correct: true }, { skillId: 'S2', correct: true }],
+      { bonusRedeemed: true },
+    )
+    const saved = savedState([old])
+    expect(saved.skills.S2.level).toBe('proficient')
+    storage.setItem(KEY, JSON.stringify(saved))
+    const writes = storage.writeCount(KEY)
+    const store = await freshStore()
+    const s = store.getProgress()
+    expect(s.sessions[0]).toEqual(normalizeProgress(saved)?.sessions[0])
+    expect(sessionScorePct(s.sessions[0])).toBe(100)
+    expect(s.skills.S2.level).toBe('proficient')
+    expect(s.skills).toEqual(recomputeSkills(s))
+    vi.advanceTimersByTime(store.WRITE_DELAY_MS)
+    expect(storage.writeCount(KEY)).toBe(writes)
+  })
+
+  it('leaves every other set as it was saved, this version’s own sets first of all', async () => {
+    const first = await freshStore()
+    // A set this version saved that ended with two misses of the same kind at the same difficulty (no
+    // bonus is offered then; a lesson with two such questions can give one) reads like an old set with
+    // a missed bonus. Its id says how it was saved, so it stays 6 of 8.
+    const mine = first.startSession('practice', 'L1', { total: 8 })
+    expect(mine.id.startsWith(first.BONUS_APART_PREFIX)).toBe(true)
+    expect(first.startSession('quiz', 'L1').id.startsWith(first.BONUS_APART_PREFIX)).toBe(false)
+    for (const right of [true, true, true, true, true, false, true, false]) answer(first, mine.id, right, { difficulty: 3 })
+    first.finishSession(mine.id)
+    first.flushProgress()
+    const saved = JSON.parse(storage.getItem(KEY) ?? '{}') as ProgressState
+
+    const otherDifficulty = sessionWith([false, true, true, false].map((correct) => ({ correct })))
+    otherDifficulty.attempts[3].difficulty = 2
+    const others = [
+      // an older version's set whose bonus offer was declined: one miss, nothing after it
+      sessionWith([true, false, true, true].map((correct) => ({ correct }))),
+      // a last answer wrong, but not like the one miss before it: another kind, another difficulty
+      sessionWith([{ correct: false }, { correct: true }, { correct: true }, { skillId: 'S2', correct: false }]),
+      otherDifficulty,
+      // two misses before the last answer: no bonus was offered
+      sessionWith([false, false, true, false].map((correct) => ({ correct }))),
+      // not a finished lesson set: a quiz, a set left part-way, a per-skill set
+      sessionWith([false, true, true, false].map((correct) => ({ correct })), { mode: 'quiz' }),
+      sessionWith([false, true, true, false].map((correct) => ({ correct })), { finished: false }),
+      sessionWith([false, true, true, false].map((correct) => ({ correct })), { scope: { kind: 'skill', id: 'S1' } }),
+    ]
+    const state: ProgressState = {
+      ...saved,
+      attempts: [...saved.attempts, ...others.flatMap((o) => o.attempts)],
+      sessions: [...saved.sessions, ...others.map((o) => o.session)],
+    }
+    storage.setItem(KEY, JSON.stringify(state))
+    const writes = storage.writeCount(KEY)
+
+    const store = await freshStore()
+    expect(store.getProgress().sessions).toEqual(normalizeProgress(state)?.sessions)
+    expect(store.getProgress().sessions.find((x) => x.id === mine.id)).toMatchObject({ total: 8, correct: 6 })
+    vi.advanceTimersByTime(store.WRITE_DELAY_MS)
+    expect(storage.writeCount(KEY)).toBe(writes)
+  })
+
+  it('reads a set another tab saved the old way (a tab still on an older version), also when both tabs changed things', async () => {
+    const store = await freshStore()
+    const deviceId = store.getProgress().deviceId
+    const old = missedBonusSet()
+    win.dispatchEvent(storageEvent(KEY, JSON.stringify(savedState([old], deviceId))))
+    expect(store.getProgress().sessions[0]).toMatchObject({ id: old.session.id, total: 8, correct: 7 })
+    expect(store.getProgress().skills).toEqual(recomputeSkills(store.getProgress()))
+
+    // this tab has a change of its own not saved yet: the two are merged, the older tab's set read the new way
+    const mine = store.startSession('practice', 'L1')
+    const later = missedBonusSet()
+    win.dispatchEvent(storageEvent(KEY, JSON.stringify(savedState([old, later], deviceId))))
+    const s = store.getProgress()
+    expect(s.sessions.map((x) => x.id).sort()).toEqual([old.session.id, later.session.id, mine.id].sort())
+    for (const id of [old.session.id, later.session.id]) expect(s.sessions.find((x) => x.id === id)).toMatchObject({ total: 8, correct: 7 })
+    expect(s.attempts).toHaveLength(18)
+    expect(s.skills).toEqual(recomputeSkills(s))
+  })
+
+  it('reads a merged copy right: the account’s old copy brings the bonus answer back into the set, and replaceProgress takes it out', async () => {
+    const old = missedBonusSet()
+    storage.setItem(KEY, JSON.stringify(savedState([old])))
+    const store = await freshStore()
+    const local = store.getProgress()
+    expect(local.sessions[0].attemptIds).toHaveLength(8)
+    // the account's copy, uploaded by a device still on an older version: a merge unions the set's answers
+    const merged = mergeProgress(local, { ...savedState([old]), deviceId: 'other-device' })
+    expect(merged.sessions[0].attemptIds).toHaveLength(9)
+    store.replaceProgress(merged)
+    const s = store.getProgress()
+    expect(s.sessions[0]).toMatchObject({ total: 8, correct: 7 })
+    expect(s.sessions[0].attemptIds).toEqual(old.session.attemptIds.slice(0, 8))
+    expect(s.attempts).toHaveLength(9)
+    expect(s.skills).toEqual(recomputeSkills(s))
+    expect(JSON.parse(storage.getItem(KEY) ?? '{}').sessions[0]).toMatchObject({ total: 8, correct: 7 })
   })
 })
 

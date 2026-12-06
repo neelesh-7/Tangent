@@ -19,9 +19,10 @@ export function timedRules(noun: 'test' | 'exam'): string[] {
 }
 
 /**
- * The class's calculator policy by unit (docs/curriculum/TEST_FORMAT.md §2.1): no calculator
- * for Units 1, 2, 3 and 5.5; a calculator for Units 4 (Optimization) and 5 (Curve Sketching).
- * Units not listed (vectors) have no stated policy yet, so they add no line.
+ * The calculator policy by unit of the class the course follows (docs/curriculum/TEST_FORMAT.md §2.1):
+ * no calculator for Units 1, 2, 3 and 5.5; a calculator for Units 4 (Optimization) and 5 (Curve
+ * Sketching). Units not listed (vectors) have no stated policy yet, so they add no line. The lines
+ * speak of "your class", the student's own (never "the class", which they can't place).
  */
 const NO_CALCULATOR_UNITS: ReadonlySet<number> = new Set([1, 2, 3, 5.5])
 const CALCULATOR_UNITS: ReadonlySet<number> = new Set([4, 5])
@@ -36,8 +37,8 @@ export function calculatorRule(unitNumbers: readonly number[], noun: 'test' | 'e
   const known = unitNumbers.filter((n) => NO_CALCULATOR_UNITS.has(n) || CALCULATOR_UNITS.has(n))
   if (known.length === 0) return null
   const allowed = known.filter((n) => CALCULATOR_UNITS.has(n))
-  if (allowed.length === 0) return noun === 'exam' && known.length > 1 ? 'No calculator, as on the class’s tests for these units.' : 'No calculator, as on the class’s test for this unit.'
-  if (allowed.length === known.length) return 'Calculator allowed, as on the class’s tests.'
+  if (allowed.length === 0) return noun === 'exam' && known.length > 1 ? 'No calculator, as on your class’s tests for these units.' : 'No calculator, as on your class’s test for this unit.'
+  if (allowed.length === known.length) return 'Calculator allowed, as on your class’s tests.'
   return `Calculator allowed only on the ${unitList(allowed)} part${allowed.length === 1 ? '' : 's'}; none on the others.`
 }
 
@@ -47,7 +48,7 @@ export function examConventions(unitNumbers: readonly number[]): string[] {
   return [
     ...(calc ? [calc] : []),
     'Work on paper, then type your final answer.',
-    'Give exact values unless a question asks you to round.',
+    // the answer rule (exact, or rounded where a question says so) is in the start screen's facts row: instructionsFor
     'One sitting: there is no pause.',
   ]
 }

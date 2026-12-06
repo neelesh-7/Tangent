@@ -6,7 +6,7 @@
 import { formatBytes } from '../jobs'
 import { Panel } from '../parts'
 import { Bars, ChartBlock, DataTable, Histogram, LineChart, StatGrid, StatTile } from './charts'
-import { EMPTY, fmtCount, fmtDay, fmtDuration, fmtHour, fmtPct, share } from './chartMath'
+import { EMPTY, fmtCount, fmtCountOf, fmtDay, fmtDuration, fmtHour, fmtPct, share } from './chartMath'
 import { DEVICE_LABELS, SOURCE_LABELS, keyed, lessonTitle, pageLabel, unitTitle, type TabContext } from './model'
 
 const PRINT_KINDS = ['Worksheet', 'Notes', 'Unit pack'] as const
@@ -105,7 +105,7 @@ export function SiteTab({ ctx }: { ctx: TabContext }) {
         <StatGrid>
           <StatTile label="Running for" value={fmtDuration(s.uptimeSec)} />
           <StatTile label="Memory" value={formatBytes(s.rssBytes)} hint={`${formatBytes(s.heapUsedBytes)} in use by scripts`} />
-          <StatTile label="Database" value={formatBytes(s.dbBytes)} hint={`${fmtCount(s.statsDailyRows)} daily count rows`} />
+          <StatTile label="Database" value={formatBytes(s.dbBytes)} hint={fmtCountOf(s.statsDailyRows, 'daily count row')} />
           <StatTile label="Free disk" value={s.diskFreeBytes === null ? EMPTY : formatBytes(s.diskFreeBytes)} />
           <StatTile
             label="Account summaries"

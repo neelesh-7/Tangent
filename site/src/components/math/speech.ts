@@ -176,7 +176,12 @@ export function texToSpeech(tex: string): string {
     }
     i++
   }
-  return out.replace(/\s+/g, ' ').replace(/ \)/g, ')')
+  return tidy(out)
+}
+
+/** One space between words, none inside a bracket's ends: "( minus 10 )" is read "(minus 10)". */
+function tidy(spoken: string): string {
+  return spoken.replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')')
 }
 
 function inlineToSpeech(nodes: InlineNode[]): string {
@@ -199,10 +204,9 @@ function inlineToSpeech(nodes: InlineNode[]): string {
 
 /** Spoken form of a content-markdown string (text with $math$). */
 export function mathTextToSpeech(source: string): string {
-  return parseMathMarkdown(source)
-    .map(inlineToSpeech)
-    .join(' ')
-    .replace(/\s+/g, ' ')
-    .replace(/\s+([.,?!])/g, '$1')
+  // maths is read with a space on each side, so punctuation and brackets in the text around it
+  // ("Cancel every $h$: the limit", "($\ln x$)") are pulled back against it
+  return tidy(parseMathMarkdown(source).map(inlineToSpeech).join(' '))
+    .replace(/ ([.,;:?!])/g, '$1')
     .trim()
 }

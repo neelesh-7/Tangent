@@ -1,16 +1,21 @@
 import { useId, useMemo, useState } from 'react'
-import { getLesson, getSkill } from '../../content'
-import { isBlankAttempt, mistakes } from '../../lib/progress/selectors'
+import { getLesson } from '../../content'
+import { isBlankAttempt } from '../../lib/progress/selectors'
 import type { ProgressState } from '../../lib/progress/types'
 import { plural } from './format'
 import { MistakeCard } from './MistakeCard'
+import { loggedWrongAnswers, mistakesLogStatus, mistakesToFix } from './mistakesToFix'
 import { RowList } from '../ui/Rows'
 import { lessonTitle } from './names'
 import { buttonClass, cx, inputClass } from './styles'
 
 export const MISTAKES_PAGE_SIZE = 10
 
-/** Every wrong answer, newest first, filterable by lesson, 10 at a time. */
+/**
+ * Every wrong answer, newest first, filterable by lesson, 10 at a time. The ones still to fix carry a
+ * "To fix" tag, and the status line counts them: the same count as the tab's badge and the
+ * Overview's "Practice my mistakes" row (mistakesToFix.ts).
+ */
 export function MistakesLog({ state }: { state: ProgressState }) {
   const selectId = useId()
   const statusId = useId()
@@ -19,7 +24,8 @@ export function MistakesLog({ state }: { state: ProgressState }) {
   const [includeBlank, setIncludeBlank] = useState(false)
 
   // only skills a lesson teaches (old answers on a skill that was retired or never part of a lesson stay hidden)
-  const everything = useMemo(() => mistakes(state).filter((a) => getSkill(a.skillId) !== undefined), [state])
+  const everything = useMemo(() => loggedWrongAnswers(state), [state])
+  const toFix = useMemo(() => mistakesToFix(state), [state])
   const blankCount = useMemo(() => everything.filter(isBlankAttempt).length, [everything])
   // Blank answers (timed-out tests, "Show me how") would bury the real mistakes, so they're opt-in.
   const all = useMemo(
@@ -38,6 +44,13 @@ export function MistakesLog({ state }: { state: ProgressState }) {
   const active = lessonFilter !== 'all' && lessons.some((l) => l.id === lessonFilter) ? lessonFilter : 'all'
   const filtered = active === 'all' ? all : all.filter((a) => a.lessonId === active)
   const visible = filtered.slice(0, shown)
+  const blankShown = filtered.filter(isBlankAttempt).length
+  const status = mistakesLogStatus({
+    shown: visible.length,
+    mistakes: filtered.length - blankShown,
+    blank: blankShown,
+    toFix: filtered.filter((a) => toFix.has(a.id)).length,
+  })
 
   if (everything.length === 0) {
     return (
@@ -77,14 +90,14 @@ export function MistakesLog({ state }: { state: ProgressState }) {
       <RowList as="ul">
         {visible.map((a) => (
           <li key={a.id} className="border-b border-line">
-            <MistakeCard attempt={a} showLesson={active === 'all'} />
+            <MistakeCard attempt={a} showLesson={active === 'all'} toFix={toFix.has(a.id)} />
           </li>
         ))}
       </RowList>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <p id={statusId} aria-live="polite" className="text-body text-muted">
-          Showing {visible.length} of {plural(filtered.length, 'mistake')}
+          {status}
         </p>
         {blankCount > 0 && blankCount < everything.length ? (
           <button

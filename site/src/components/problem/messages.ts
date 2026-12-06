@@ -1,4 +1,4 @@
-import type { GenericMistake, Problem, ProblemResult } from '../../engine/types'
+import type { GenericMistake, PartResult, Problem, ProblemResult } from '../../engine/types'
 import { mathTextToSpeech } from '../math/speech'
 
 /** Plain, encouraging copy for the feedback panel (Canadian spelling). */
@@ -39,11 +39,40 @@ export function resultAnnouncement(problem: Problem, r: ProblemResult): string {
   return `${head}${why} The correct answer and the worked solution are below.`
 }
 
+/** How to type a power so the box ends it where it should (powerReadNote). */
+function powerTip(readAs: string): string {
+  const example = /(?:^|[^A-Za-z\\])e\^/.test(readAs) ? 'e^(2x)' : '3^(2x)'
+  return `Next time, put the power in brackets, like ${example}, then press → to leave the power.`
+}
+
 /**
  * The checker reread a power the answer box ended too early (3^2x shows as 3²x) or too late (after a
  * bracket the box stays in the power until →): PartResult.readAs. Markdown with $latex$ for MathText.
  */
 export function powerReadNote(readAs: string): string {
-  const example = /(?:^|[^A-Za-z\\])e\^/.test(readAs) ? 'e^(2x)' : '3^(2x)'
-  return `We read your answer as $${readAs}$. Next time, put the power in brackets, like ${example}, then press → to leave the power.`
+  return `We read your answer as $${readAs}$. ${powerTip(readAs)}`
+}
+
+/** \ln(n) followed by a bracket, as the checker's other reading writes "\ln n(…)" (engine/lnReadings.ts). */
+const LN_OF_NUMBER = /\\ln\((\d+(?:\.\d+)?)\)\s*(?=[([])/g
+
+/**
+ * The checker read a number after ln as all that ln takes, "3 ln 7(7ˣ)" as (3 ln 7)(7ˣ), the way the
+ * lessons write it, and that reading is the one it marked (PartResult.lnReadAs): say how it read the
+ * answer, which the box still shows as typed. Markdown with $latex$ for MathText.
+ */
+export function lnReadNote(lnReadAs: string): string {
+  const numbers = [...new Set([...lnReadAs.matchAll(LN_OF_NUMBER)].map((m) => m[1]))]
+  const how = numbers.length === 1 ? `$\\ln ${numbers[0]}$ times the bracket after it` : 'the $\\ln$ of each number, times the bracket after it'
+  return `We read your answer as $${lnReadAs}$: ${how}, the way the lessons write it.`
+}
+
+/**
+ * What the feedback says about how the checker read the answer, when that differs from what the box
+ * shows (a power, PartResult.readAs; the number after ln, lnReadAs; or both at once, one reading), or
+ * null when it read it as shown.
+ */
+export function readNote(r: Pick<PartResult, 'readAs' | 'lnReadAs'>): string | null {
+  if (r.lnReadAs) return r.readAs ? `${lnReadNote(r.lnReadAs)} ${powerTip(r.readAs)}` : lnReadNote(r.lnReadAs)
+  return r.readAs ? powerReadNote(r.readAs) : null
 }

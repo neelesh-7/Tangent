@@ -20,7 +20,7 @@ import { formatTime } from './edit'
 import { ExtrasEditor } from './ExtrasEditor'
 import { JobUploadPanel } from './JobUploadPanel'
 import { usePolling, useNow } from './hooks'
-import { absoluteTime, canApprove, canEditInputs, canReject, formatBytes, isFinal, isWorking, relativeTime } from './jobs'
+import { absoluteTime, canApprove, canEditInputs, canReject, chunksReceived, formatBytes, isFinal, isWorking, lockedReason, relativeTime } from './jobs'
 import { Notice, Panel, StatusBadge, linkClass, summaryClass } from './parts'
 import { SAVE_RETIME_FIRST, retimeErrors } from './replace'
 import type { ReplaceExtras } from './replaceTypes'
@@ -105,6 +105,7 @@ export function JobDetail({ id, onAuthLost, onChanged }: { id: string; onAuthLos
 
   const has = (name: string) => job.outputs.includes(name)
   const editable = canEditInputs(job.status)
+  const lockedWhy = lockedReason(job.status, job.step)
   const decisions = autocutDecisions(job.report)
   const checks = jobChecks(job.report)
   const match = renderMatch(job.report)
@@ -159,7 +160,7 @@ export function JobDetail({ id, onAuthLost, onChanged }: { id: string; onAuthLos
             <Row term="Created">{absoluteTime(job.createdAt)}</Row>
             {job.upload ? (
               <Row term="Recording">
-                {job.upload.filename || 'unnamed'} · {formatBytes(job.upload.size)} · {job.upload.receivedCount} of {job.upload.chunks} chunks
+                {job.upload.filename || 'unnamed'} · {formatBytes(job.upload.size)} · {chunksReceived(job.upload.receivedCount, job.upload.chunks)}
                 {job.upload.sha256 ? <span className="block font-mono text-xs text-muted">sha256 {job.upload.sha256.slice(0, 16)}…</span> : null}
               </Row>
             ) : null}
@@ -228,7 +229,13 @@ export function JobDetail({ id, onAuthLost, onChanged }: { id: string; onAuthLos
       )}
 
       <Panel title="Board examples">
-        <AnswersForm initial={job.answers} editable={editable} checks={checks} onSave={(pairs: Pair[]) => write(() => adminApi.saveAnswers(job.id, pairs))} />
+        <AnswersForm
+          initial={job.answers}
+          editable={editable}
+          lockedWhy={lockedWhy}
+          checks={checks}
+          onSave={(pairs: Pair[]) => write(() => adminApi.saveAnswers(job.id, pairs))}
+        />
       </Panel>
 
       {replaces?.mode === 'final' ? null : (
@@ -291,6 +298,7 @@ export function JobDetail({ id, onAuthLost, onChanged }: { id: string; onAuthLos
           <ExtrasEditor
             initial={job.extras}
             editable={editable}
+            lockedWhy={lockedWhy}
             durationSec={duration}
             getTime={getTime}
             seek={seek}

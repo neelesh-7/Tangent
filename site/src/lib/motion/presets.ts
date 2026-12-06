@@ -195,6 +195,8 @@ export interface RevealOptions {
 export function useReveal(ref: RefObject<HTMLElement | null>, { selector, deps = [] }: RevealOptions = {}): void {
   useGsap(ref, (kit, scope) => reveal(kit, pick(scope, selector)), deps, {
     hideWhileLoading: (scope) => pick(scope, selector),
+    // the split measures the lines: after the first paint, the heading hidden until then (useGsap)
+    afterPaint: true,
   })
 }
 
@@ -235,7 +237,8 @@ export interface StaggerOptions {
 /** staggerIn() for the list in `ref`. */
 export function useStaggerIn(ref: RefObject<HTMLElement | null>, { selector, deps = [] }: StaggerOptions = {}): void {
   const items = (scope: HTMLElement) => (selector ? pick(scope, selector) : Array.from(scope.children))
-  useGsap(ref, (kit, scope) => staggerIn(kit, scope, items(scope)), deps, { hideWhileLoading: items })
+  // its scroll trigger measures the list: after the first paint, the items hidden until then (useGsap)
+  useGsap(ref, (kit, scope) => staggerIn(kit, scope, items(scope)), deps, { hideWhileLoading: items, afterPaint: true })
 }
 
 // ---------------------------------------------------------------------------

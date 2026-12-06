@@ -116,6 +116,20 @@ export function canEditInputs(status: string): boolean {
   return ['uploading', 'queued', 'processing', 'ready_for_review', 'failed'].includes(status)
 }
 
+/**
+ * Why a job's board examples, chapters, callouts and new times can't change (canEditInputs is
+ * false), as the start of a sentence. A rejected job says how it stopped, since one whose upload
+ * was cancelled never reached review.
+ */
+export function lockedReason(status: string, step: string): string {
+  if (status === 'rejected') {
+    if (step === 'upload_cancelled') return "This job's upload was cancelled"
+    if (step === 'rolled-back') return 'This job was rolled back'
+    return 'This job was rejected'
+  }
+  return 'This job is past review'
+}
+
 export const canApprove = (status: string): boolean => status === 'ready_for_review'
 export const canReject = (status: string): boolean => status === 'queued' || status === 'ready_for_review' || status === 'failed'
 
@@ -155,6 +169,16 @@ export function formatBytes(bytes: number): string {
     i++
   }
   return `${v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)} ${units[i]}`
+}
+
+/** A count and its noun, singular for exactly one: (1, 'chunk') gives "1 chunk", (3, 'chunk') "3 chunks". */
+export function countOf(n: number, one: string, many = `${one}s`): string {
+  return `${n.toLocaleString('en-CA')} ${n === 1 ? one : many}`
+}
+
+/** How much of an upload the server holds: "0 of 1 chunk", "2 of 5 chunks". */
+export function chunksReceived(received: number, chunks: number): string {
+  return `${received.toLocaleString('en-CA')} of ${countOf(chunks, 'chunk')}`
 }
 
 export type Route =

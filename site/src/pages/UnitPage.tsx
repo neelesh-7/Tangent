@@ -22,11 +22,15 @@ import { useReveal, useScrollRefresh, useStaggerIn } from '../lib/motion'
 import { nextStep } from '../lib/nextStep'
 import type { ProgressState } from '../lib/progress/types'
 import { useProgress } from '../lib/progress/store'
+import { useSlugRedirect } from './slugRedirect'
 
 export default function UnitPage() {
   const { courseSlug = '', unitSlug = '' } = useParams()
   const course = getCourse(courseSlug)
   const unit = course?.units.find((u) => u.slug === unitSlug)
+  // an old link with the course's id in place of its slug moves to the slug address
+  const redirect = useSlugRedirect(course && unit ? paths.unit(course, unit) : undefined)
+  if (redirect) return redirect
   if (!course || !unit) {
     return <NotFoundView title="We couldn’t find that unit." message="It may have moved, or the link is missing a piece. Every unit is listed on the Units page." />
   }

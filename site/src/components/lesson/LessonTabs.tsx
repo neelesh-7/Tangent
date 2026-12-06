@@ -12,9 +12,12 @@ export interface LessonTab<T extends string> {
 /**
  * WAI-ARIA tabs (automatic activation; ←/→, Home/End) for the lesson's
  * Notes · Transcript. They look like the UI kit's Tabs in its line variant (a
- * white underline under the chosen tab), but every panel stays mounted (hidden),
- * so a revealed example, a check or the transcript's scroll position survive
- * switching tabs (the kit's Tabs renders only the open panel).
+ * white underline under the chosen tab), but every panel element stays mounted
+ * (hidden), and so does whatever the page put in it, so a revealed example, a
+ * check or the transcript's scroll position survive switching tabs (the kit's
+ * Tabs renders only the open panel). The page decides when a panel's body is
+ * built: LessonPage passes null for a tab until it is first opened, so a
+ * hidden panel can be empty.
  */
 export function LessonTabs<T extends string>({
   tabs,

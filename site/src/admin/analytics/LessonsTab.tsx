@@ -9,7 +9,7 @@ import { cx } from '../../components/ui/cx'
 import { STALE_BUILD_HINT } from '../adminApi'
 import { Panel } from '../parts'
 import { Bars, ChartBlock, DataTable, Empty, LineChart, ReachCurve, StatGrid, StatTile } from './charts'
-import { EMPTY, fmtCount, fmtDay, fmtDuration, fmtPct, reachLabel, share } from './chartMath'
+import { EMPTY, fmtCount, fmtCountOf, fmtDay, fmtDuration, fmtPct, reachLabel, share } from './chartMath'
 import { ScoreSpread } from './LessonDetail'
 import {
   MODES,
@@ -67,8 +67,8 @@ export function LessonsTab({ ctx }: { ctx: TabContext }) {
       ) : (
         <Panel title="Account holders">
           <p className="text-sm text-muted">
-            Exact figures from {fmtCount(report.learners.accounts)} accounts with saved progress (admins left out), over everything they have done, not only the
-            dates above. Watching counts how much of each video accounts have played. {WATCH_BEFORE_NOTE} {PRACTICE_START_NOTE}
+            Exact figures from {fmtCountOf(report.learners.accounts, 'account')} with saved progress (admins left out), over everything they have done, not
+            only the dates above. Watching counts how much of each video accounts have played. {WATCH_BEFORE_NOTE} {PRACTICE_START_NOTE}
           </p>
         </Panel>
       )}
@@ -160,7 +160,9 @@ function Answers({ ctx }: { ctx: TabContext }) {
             />
           )}
           {answers.retired > 0 ? (
-            <p className="mt-2 text-xs text-faint">Practice includes {fmtCount(answers.retired)} first tries from practice pages the site no longer has.</p>
+            <p className="mt-2 text-xs text-faint">
+              Practice includes {fmtCountOf(answers.retired, 'first try', 'first tries')} from practice pages the site no longer has.
+            </p>
           ) : null}
         </ChartBlock>
       </div>

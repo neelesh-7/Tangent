@@ -142,7 +142,14 @@ export function CalloutOverlay({ video, callouts, enabled, controlsShown, captio
             // measured as it would stand
             className={cx('flex justify-center', captionYields && 'invisible absolute inset-x-0 bottom-0 px-[inherit]', captionUnderPlay && 'invisible')}
           >
-            <p className="max-w-[90%] whitespace-pre-line rounded-md bg-black/80 px-3 py-1.5 text-center text-sm leading-snug font-medium text-white sm:text-lg @5xl:text-2xl">
+            {/* every cue fits between the player's top and the control bar at any player width from
+                288 px (playerLayout.test.ts measures the real caption files). From a 576 px player
+                (@xl) a cue keeps its own two lines, and each fits on one. On a smaller player its
+                words flow as one balanced paragraph: kept, the two lines each wrapped on a phone,
+                four lines in all, and the first was cut off at the player's top. From sm the text
+                stays 14 px on a player under 384 px; under 320 px (the 288 px player of a 320 px
+                phone) it is 13 px with tighter padding. */}
+            <p className="max-w-[90%] rounded-md bg-black/80 px-3 py-1.5 text-center text-sm leading-snug font-medium text-balance text-white sm:text-lg @xl:whitespace-pre-line @5xl:text-2xl sm:@max-[24rem]:text-sm @max-xs:px-2 @max-xs:py-1 @max-xs:text-[0.8125rem]">
               {caption}
             </p>
           </div>
@@ -337,6 +344,15 @@ function useCaptionUnderPlay(stack: HTMLElement | null, caption: HTMLElement | n
  * Where the picture actually sits inside the player (object-contain), so the
  * title strip lines up with the top of the frame even when fullscreen
  * letterboxes a 16:9 video on a 16:10 screen.
+ *
+ * The player's size comes only from the ResizeObserver: its first callback arrives once the page is
+ * laid out, before that frame is painted, with the size in its entry (the overlay has no padding or
+ * border, so its content box is the player). Nothing here reads the layout while the overlay mounts:
+ * it used to measure straight away, which forced the whole lesson page's first layout inside React's
+ * commit, part of the long task on opening a lesson (calloutOverlayMount.test.ts). Until then the
+ * frame is null and the title strip and the lower stack fill the player, which is the frame of a
+ * 16:9 video in the 16:9 player; and nothing shows yet anyway, as callouts and captions wait for the
+ * first play (Html5Player's overlayOn).
  */
 function useVideoFrame(
   rootRef: RefObject<HTMLDivElement | null>,
@@ -345,13 +361,17 @@ function useVideoFrame(
   const [box, setBox] = useState({ w: 0, h: 0 })
   const [ratio, setRatio] = useState(16 / 9)
 
+  // observed from a layout effect, so the first callback comes in the frame the overlay mounts in
   useLayoutEffect(() => {
     const el = rootRef.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    const measure = () => setBox((prev) => (prev.w === el.clientWidth && prev.h === el.clientHeight ? prev : { w: el.clientWidth, h: el.clientHeight }))
-    const ro = new ResizeObserver(measure)
+    const ro = new ResizeObserver((entries) => {
+      const rect = entries.at(-1)?.contentRect
+      if (!rect) return
+      const { width: w, height: h } = rect
+      setBox((prev) => (prev.w === w && prev.h === h ? prev : { w, h }))
+    })
     ro.observe(el)
-    measure()
     return () => ro.disconnect()
   }, [rootRef])
 

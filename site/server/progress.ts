@@ -8,7 +8,7 @@ import express from 'express'
 import type { Router } from 'express'
 import type { Auth } from './auth.ts'
 import type { Db } from './db.ts'
-import { sendError } from './http.ts'
+import { jsonBody, sendError } from './http.ts'
 
 /** A full 3,000-answer history measured about 2.6 MB, so 2 MB was too tight for heavy users. */
 export const PROGRESS_BODY_LIMIT = '4mb'
@@ -73,7 +73,7 @@ export function createProgressRouter(db: Db, auth: Auth, now: () => number = Dat
   const { onSaved } = opts
   const router = express.Router()
   router.use(auth.requireUser)
-  router.use(express.json({ limit: PROGRESS_BODY_LIMIT }))
+  router.use(jsonBody(PROGRESS_BODY_LIMIT))
 
   router.get('/', (req, res) => {
     const user = auth.currentUser(req)

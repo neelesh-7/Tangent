@@ -131,6 +131,11 @@ export function fmtCount(n: number | null | undefined): string {
   return Math.abs(n) >= 10_000 ? compact.format(n) : whole.format(n)
 }
 
+/** A count (fmtCount) and its noun, singular for exactly one: (1, 'browser-day') → "1 browser-day", (12900, 'open') → "12.9K opens". */
+export function fmtCountOf(n: number | null | undefined, one: string, many = `${one}s`): string {
+  return `${fmtCount(n)} ${n === 1 ? one : many}`
+}
+
 /** 0.4567 → "46%"; under 10 % keeps one decimal ("4.5%"); null → "–". */
 export function fmtPct(x: number | null | undefined): string {
   if (x === null || x === undefined || !Number.isFinite(x)) return EMPTY

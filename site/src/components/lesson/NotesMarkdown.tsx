@@ -10,7 +10,7 @@
  */
 import { Fragment, useMemo, type ReactNode } from 'react'
 import { parseMathMarkdown, type InlineNode } from '../math/markdown'
-import { Tex } from '../math/MathText'
+import { renderInline } from '../math/renderInline'
 import { cx } from '../ui/cx'
 import { BLANK_OPEN, BLANK_TOKEN, markBlanks } from './notesText'
 import './notes.css'
@@ -50,25 +50,12 @@ function textWithBlanks(value: string, words: readonly string[], mode: BlankMode
   )
 }
 
+/**
+ * The notes' paragraphs are laid out like MathText's (renderInline), so inline maths keeps the
+ * punctuation right against it on its line; only the text is shown with its blanks.
+ */
 function renderNodes(nodes: InlineNode[], words: readonly string[], mode: BlankMode): ReactNode[] {
-  return nodes.map((node, i) => {
-    switch (node.type) {
-      case 'text':
-        return <Fragment key={i}>{textWithBlanks(node.value, words, mode)}</Fragment>
-      case 'break':
-        return <br key={i} />
-      case 'math':
-        return <Tex key={i} latex={node.latex} display={node.display} />
-      case 'strong':
-        return (
-          <strong key={i} className="font-semibold">
-            {renderNodes(node.children, words, mode)}
-          </strong>
-        )
-      case 'em':
-        return <em key={i}>{renderNodes(node.children, words, mode)}</em>
-    }
-  })
+  return renderInline(nodes, { text: (value) => textWithBlanks(value, words, mode) })
 }
 
 export function NotesMarkdown({ source, mode = 'screen', block = true, className }: NotesMarkdownProps) {

@@ -9,7 +9,7 @@ import { AlertIcon } from './icons'
 import { courseTitle, findUnit, numberedLessonTitle, sessionHref, unitTitle } from './names'
 import { OntarioLevelBadge } from './OntarioLevelBadge'
 import { CATEGORY_LABEL, LEVEL_BAND, levelText } from './ontarioLevels'
-import { panelIndentClass, rowButtonClass } from './pageStyles'
+import { outlineTagClass, panelIndentClass, rowButtonClass, smallTagClass } from './pageStyles'
 import { buttonClass, cx } from './styles'
 
 const INITIAL_ROWS = 10
@@ -140,11 +140,14 @@ function TestRow({ session }: { session: SessionRecord }) {
           <RowArrow className={open ? 'rotate-90' : undefined} />
         </span>
       </button>
+      {/* closed, the panel is an empty hidden element, so the button's aria-controls always names one */}
       {open ? (
         <div id={panelId} className={cx('pb-row-pad', panelIndentClass)}>
           <TestDetails session={session} result={result} />
         </div>
-      ) : null}
+      ) : (
+        <div id={panelId} hidden />
+      )}
     </li>
   )
 }
@@ -254,14 +257,11 @@ function TestDetails({ session, result }: { session: SessionRecord; result: Quiz
 // ---------------------------------------------------------------------------
 
 /**
- * The tags on a practice row ("Review", "Bonus earned"): outline pills like the outline Badge (a
- * form-field border, white text on the page; docs/REDESIGN.md section 3, no grey-filled pills). The
- * border takes 1 px of the old padding, so they keep their height: "Bonus earned" stays as tall as
- * the score pill beside it.
+ * The tags on a practice row ("Review", "Bonus earned"): outline pills (pageStyles.ts). "Bonus
+ * earned" stays as tall as the score pill beside it.
  */
-const OUTLINE_TAG = 'inline-block rounded-full border border-field py-px font-medium whitespace-nowrap text-ink'
-const PRACTICE_TAG = cx(OUTLINE_TAG, 'ml-2 px-2 align-[0.1em] text-xs')
-const BONUS_TAG = cx(OUTLINE_TAG, 'px-2.5 text-sm')
+const PRACTICE_TAG = smallTagClass
+const BONUS_TAG = cx(outlineTagClass, 'px-2.5 text-sm')
 
 /**
  * Finished practice and review sets, newest first, as rows: the date in the label column, then the

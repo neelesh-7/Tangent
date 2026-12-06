@@ -39,6 +39,9 @@ export interface ProblemCardProps {
   className?: string
 }
 
+/** The stem's type; the typing tip under it uses the same. */
+const STEM_TEXT = 'text-[clamp(1.15rem,0.95rem+0.7vw,1.6rem)] leading-[1.45] text-ink'
+
 /** Right or wrong after checking: a tick or a cross on the success or danger mark, named for screen readers. */
 function StatusMark({ correct, className }: { correct: boolean; className?: string }) {
   return (
@@ -83,6 +86,8 @@ export function ProblemCard({
   const checked = Boolean(result)
   const locked = checked || Boolean(lockedProp)
   const multi = problem.parts.length > 1
+  /** how to type the answer: only where there is a box to type in */
+  const tip = hideInputs ? undefined : problem.tip
   const headingId = `${uid}-heading`
   const sections = useRef<(HTMLElement | null)[]>([])
   /** when Enter last moved focus to the next part: that same keystroke must not also submit from there */
@@ -129,7 +134,16 @@ export function ProblemCard({
         </header>
       ) : null}
 
-      {problem.stem ? <MathText block source={problem.stem} className="text-[clamp(1.15rem,0.95rem+0.7vw,1.6rem)] leading-[1.45] text-ink" /> : null}
+      {tip ? (
+        // the typing tip sits right under the stem as its next paragraph, in the same type (screen only:
+        // paper prints the stem alone)
+        <div className="space-y-3">
+          {problem.stem ? <MathText block source={problem.stem} className={STEM_TEXT} /> : null}
+          <MathText block source={tip} className={STEM_TEXT} />
+        </div>
+      ) : problem.stem ? (
+        <MathText block source={problem.stem} className={STEM_TEXT} />
+      ) : null}
 
       {problem.figure ? (
         <figure className="w-full max-w-md overflow-hidden rounded-card border border-line bg-surface p-2">
@@ -143,7 +157,9 @@ export function ProblemCard({
           const pr = result?.parts.find((r) => r.partId === part.id)
           const status = pr ? (pr.correct ? 'correct' : 'wrong') : undefined
           const context = multi ? `part ${partLetter(i)}` : 'this question'
-          const promptLine = Boolean(part.prompt || multi)
+          // how to type this part's answer, under its prompt (screen only, like the stem's tip)
+          const partTip = hideInputs ? undefined : part.tip
+          const promptLine = Boolean(part.prompt || multi || partTip)
           // a checked answer box says right or wrong with a mark beside it, not with its border colour
           // alone (choices mark their own options)
           const markByInput = Boolean(pr) && !promptLine && !hideInputs && part.answer.kind !== 'choice'
@@ -159,7 +175,10 @@ export function ProblemCard({
               {promptLine ? (
                 <div id={promptId} className="flex gap-3 text-[clamp(1.0625rem,0.95rem+0.45vw,1.35rem)] leading-[1.45] text-ink">
                   {multi ? <span className="shrink-0 font-medium text-muted">{partLetter(i)}</span> : null}
-                  <div className="min-w-0 flex-1">{part.prompt ? <MathText block source={part.prompt} /> : null}</div>
+                  <div className={cx('min-w-0 flex-1', partTip && 'space-y-3')}>
+                    {part.prompt ? <MathText block source={part.prompt} /> : null}
+                    {partTip ? <MathText block source={partTip} /> : null}
+                  </div>
                   {pr ? <StatusMark correct={pr.correct} className="mt-0.5" /> : null}
                 </div>
               ) : null}

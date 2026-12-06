@@ -27,11 +27,15 @@ const notesDoc: NotesBlock[] = [
     title: 'Example: the conical tank, way 1',
     prompt: 'A conical tank is $9$ m deep with a radius of $3$ m at the top. Water enters at $4$ m³/min. Find $\\frac{dh}{dt}$ when the water is $6$ m deep.',
     t: 0,
+    // one result per display line, as in practice: the givens in the words, "Find" on its own short
+    // line (Given and Find on one line ran off a 320 px phone), then r and dr/dt as two steps, like
+    // the video's two chapters
     steps: [
-      { math: '\\text{Given: cone},\\ \\frac{dV}{dt} = 4\\text{ m}^{3}/\\text{min},\\ h = 6\\text{ m} \\qquad \\text{Find: } \\frac{dh}{dt}', why: 'Underline the givens and the unknown. $6$ m is when we want the rate; $9$ m is the full tank.' },
+      { math: '\\text{Find: } \\frac{dh}{dt}', why: 'Underline the givens and the unknown. We are given that it is a cone, $\\frac{dV}{dt} = 4$ m³/min and $h = 6$ m. The $6$ m is when we want the rate; $9$ m is the full tank.' },
       { math: 'V = \\frac{1}{3}\\pi r^{2}h \\quad (1)', why: 'It is a cone and we are dealing with its volume.' },
       { math: '\\frac{dV}{dt} = \\frac{1}{3}\\pi\\left(2rh\\frac{dr}{dt} + r^{2}\\frac{dh}{dt}\\right) \\quad (2)', why: 'Differentiate with respect to time. $r$ and $h$ both change, so use the product rule; $\\frac{1}{3}\\pi$ stays in front.' },
-      { math: 'r = \\frac{1}{3}h \\qquad \\frac{dr}{dt} = \\frac{1}{3}\\frac{dh}{dt}', why: 'Draw it: the radius is $3$ when the depth is $9$, and the cone is straight, so this holds at every depth, and for the rates too.' },
+      { math: 'r = \\frac{1}{3}h', why: 'Draw it: the radius is $3$ when the depth is $9$, and the cone is straight, so this holds at every depth.' },
+      { math: '\\frac{dr}{dt} = \\frac{1}{3}\\frac{dh}{dt}', why: 'The rates keep the same ratio too.' },
       { math: '\\frac{dV}{dt} = \\frac{1}{3}\\pi\\left(2\\left(\\frac{h}{3}\\right)h\\cdot\\frac{1}{3}\\frac{dh}{dt} + \\left(\\frac{h}{3}\\right)^{2}\\frac{dh}{dt}\\right) = \\frac{1}{9}\\pi h^{2}\\frac{dh}{dt}', why: 'Substitute both into equation (2) and collect: $\\frac{2h^{2}}{9} + \\frac{h^{2}}{9} = \\frac{h^{2}}{3}$.' },
       { math: '4 = \\frac{1}{9}\\pi(6)^{2}\\frac{dh}{dt} = 4\\pi\\frac{dh}{dt}', why: 'Plug in $\\frac{dV}{dt} = 4$ and $h = 6$, not $9$.' },
       { math: '\\therefore \\frac{dh}{dt} = \\frac{1}{\\pi} \\approx 0.32\\text{ m/min}', why: 'Divide by $4\\pi$.' },
@@ -295,7 +299,7 @@ export const relatedRatesCones: Lesson = {
     '*From us (not in the video):* the class proves the ratio with similar triangles ($\\triangle$ of the full cone and of the water). What goes in before differentiating is only the constant ratio, never the depth.',
   ].join('\n\n'),
   skills: [SKILL.conicalTank, SKILL.mistake],
-  // ≈ 20 min (easy → hard; the session builder orders by difficulty — scripts/measure-assessments.ts)
+  // ≈ 20 min (easy → hard; the session builder orders by difficulty: scripts/measure-assessments.ts)
   practice: {
     targetMinutes: 20,
     items: [

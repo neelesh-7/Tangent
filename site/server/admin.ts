@@ -48,7 +48,7 @@ import { join } from 'node:path'
 import type { Auth } from './auth.ts'
 import { contentSecurityPolicy } from './csp.ts'
 import { replacementWentLive, type Db, type JobStatus, type LessonJobRecord } from './db.ts'
-import { sendError } from './http.ts'
+import { jsonBody, sendError } from './http.ts'
 import type { MountAdmin } from './statsTypes.ts'
 import {
   DISK_HEADROOM_BYTES,
@@ -599,9 +599,9 @@ export function createAdminRouter(opts: AdminOptions): Router {
   router.use(gate)
   opts.mount?.(router, { listedAt })
 
-  const smallJson = express.json({ limit: '16kb' })
-  const uploadJson = express.json({ limit: UPLOAD_JSON_LIMIT })
-  const editJson = express.json({ limit: '256kb' })
+  const smallJson = jsonBody('16kb')
+  const uploadJson = jsonBody(UPLOAD_JSON_LIMIT)
+  const editJson = jsonBody('256kb')
 
   function findJob(req: Request, res: Response): LessonJobRecord | undefined {
     const id = param(req, 'id')

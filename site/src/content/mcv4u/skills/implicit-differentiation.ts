@@ -991,14 +991,14 @@ const LINE_MISTAKES: LineMistake[] = ['sign-not-changed', 'flipped-fraction', 's
 const lineThrough = (m: Fraction, a: number, b: number): { m: Fraction; k: Fraction } => ({ m, k: F(b).sub(m.mul(a)) })
 const lineLatex = (l: { m: Fraction; k: Fraction }): string => joinTerms([l.m.equals(1) ? 'x' : l.m.equals(-1) ? '-x' : `${l.m.toLatex()}x`, l.k.toLatex()])
 
-/** Standard form from m = (y - b)/(x - a): p(x - a) = q(y - b) → Ax + By + C = 0 with A > 0. */
-function standardForm(m: Fraction, a: number, b: number): { A: number; B: number; C: number; latex: string; cross: string; expanded: string } {
-  const p = m.num
-  const q = m.den
-  // p(x - a) = q(y - b)  →  px - pa - qy + qb = 0
-  let A = p
-  let B = -q
-  let C = q * b - p * a
+/** A term c·v as written: "" for 0, "x" for 1, "-x" for -1, "3x" otherwise. */
+const coefTerm = (c: number, v: string): string => (c === 0 ? '' : c === 1 ? v : c === -1 ? `-${v}` : `${c}${v}`)
+
+/** Ax + By + C = 0 in lowest terms with A > 0 (class convention), as numbers and LaTeX. */
+function standardTerms(A0: number, B0: number, C0: number): { A: number; B: number; C: number; latex: string } {
+  let A = A0
+  let B = B0
+  let C = C0
   if (A < 0) {
     A = -A
     B = -B
@@ -1008,12 +1008,22 @@ function standardForm(m: Fraction, a: number, b: number): { A: number; B: number
   A /= g
   B /= g
   C /= g
-  const t = (c: number, v: string) => (c === 0 ? '' : c === 1 ? v : c === -1 ? `-${v}` : `${c}${v}`)
-  const latex = `${joinTerms([t(A, 'x'), t(B, 'y'), C === 0 ? '' : String(C)])} = 0`
+  return { A, B, C, latex: `${joinTerms([coefTerm(A, 'x'), coefTerm(B, 'y'), C === 0 ? '' : String(C)])} = 0` }
+}
+
+/** y = (p/q)x + r/s in standard form: multiply by qs, ps·x − qs·y + qr = 0. */
+const lineStandardLatex = (l: { m: Fraction; k: Fraction }): string => standardTerms(l.m.num * l.k.den, -l.m.den * l.k.den, l.m.den * l.k.num).latex
+
+/** Standard form from m = (y - b)/(x - a): p(x - a) = q(y - b) → Ax + By + C = 0 with A > 0. */
+function standardForm(m: Fraction, a: number, b: number): { A: number; B: number; C: number; latex: string; cross: string; expanded: string } {
+  const p = m.num
+  const q = m.den
+  // p(x - a) = q(y - b)  →  px - pa - qy + qb = 0
+  const { A, B, C, latex } = standardTerms(p, -q, q * b - p * a)
   const xa = a === 0 ? 'x' : `(${joinTerms(['x', String(-a)])})`
   const yb = b === 0 ? 'y' : joinTerms(['y', String(-b)])
   const cross = `${p === 1 ? '' : p === -1 ? '-' : p}${xa} = ${q === 1 ? yb : `${q}${b === 0 ? yb : `(${yb})`}`}`
-  const expanded = `${joinTerms([t(p, 'x'), String(-p * a)])} = ${joinTerms([t(q, 'y'), String(-q * b)])}`
+  const expanded = `${joinTerms([coefTerm(p, 'x'), String(-p * a)])} = ${joinTerms([coefTerm(q, 'y'), String(-q * b)])}`
   return { A, B, C, latex, cross, expanded }
 }
 
@@ -1086,7 +1096,10 @@ function generateTangent(rng: Rng, opts: GenerateOptions): Problem {
   const at = `(${c.a}, ${c.b})`
   const sf = standardForm(c.m, c.a, c.b)
   const right = lineThrough(c.m, c.a, c.b)
-  const lineAns = (l: { m: Fraction; k: Fraction }) => expressionAnswer(lineLatex(l), { prefixLatex: 'y =' })
+  // The part asks for standard form, so the box has no "y =" label and the answer is shown as Ax + By + C = 0.
+  // The checker compares with the slope form (y, the dependent variable, is solved for), so every
+  // equivalent line is accepted: 6x + y - 15 = 0, -12x - 2y + 30 = 0, y = -6x + 15.
+  const lineAns = (l: { m: Fraction; k: Fraction }) => expressionAnswer(lineLatex(l), { displayLatex: lineStandardLatex(l) })
   const slopeSteps: SolutionStep[] = [
     ...steps.slice(0, -1),
     { text: `Now plug in the point: $x = ${c.a}$, $y = ${c.b}$.`, math: `${DYDX} = ${substituteFinal(final, c.a, c.b)} = ${num(c.m)}` },

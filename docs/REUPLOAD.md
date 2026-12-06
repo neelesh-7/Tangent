@@ -13,7 +13,7 @@ The admin dashboard can replace the video of a lesson that is already live: a ha
 
 **What stays:** the lesson file (title, summary, notes text, practice, goals), the skills files and their times, the old video file.
 **What changes:** the video, its captions and poster (unless kept), its chapters and callouts, and the time of every moment.
-**Limits:** one file per replacement (splice takes together before uploading). "Make new captions" means Whisper's captions, not hand-fixed ones. Printed worksheets and shared `?t=` links keep the old times. A clock time written inside notes or practice text ("at 10:49") needs a code edit; one in a callout can be fixed in the review.
+**Limits:** one file per replacement (splice takes together before uploading). "Make new captions" means Whisper's captions, not hand-fixed ones. Since Dec 2026 render.py ends each cue by the next one's start and the last by the video's length, so they never overlap, but read them for numbers Whisper split ("1 ,800"): the full suite's `captionFiles.test.ts` reads every caption file, a replacement's included, and the replaced lesson's old file may stay in the folder. Printed worksheets and shared `?t=` links keep the old times. A clock time written inside notes or practice text ("at 10:49") needs a code edit; one in a callout can be fixed in the review.
 
 ### What the admin does (https://stayonthetangent.ca/admin, "Admin dashboard" in the account menu, then "Replace a video")
 

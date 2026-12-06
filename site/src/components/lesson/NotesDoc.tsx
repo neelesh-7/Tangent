@@ -15,9 +15,11 @@ import { Button } from '../ui/Button'
 import { cx } from '../ui/cx'
 import { formatClock } from '../ui/format'
 import { AlertIcon, CheckIcon, InfoIcon, PlayIcon, SparkleIcon } from '../ui/Icon'
+import { CaretText } from './CaretText'
+import { caretToSpeech } from './caret'
 import { NotesMarkdown } from './NotesMarkdown'
 import { PONDER_MAX, saveCheck, savedCheck, savedPonder, savePonder } from './notesStorage'
-import { exampleTitle, groupBySection, sectionTime, type CheckBlock, type ExampleBlock, type SectionBlock } from './notesText'
+import { exampleTitle, exampleTitleTail, groupBySection, sectionTime, type CheckBlock, type ExampleBlock, type SectionBlock } from './notesText'
 import { usePlaybackSelector, type PlaybackTime } from './playbackTime'
 import './notes.css'
 
@@ -96,7 +98,7 @@ function NotesSection({
     <section aria-labelledby={headingId} id={`notes-${section.id}`} className="scroll-mt-[calc(var(--app-header-h)+1rem)]">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line pb-3">
         <Heading id={headingId} className="min-w-0 text-[1.375rem] font-medium leading-snug text-ink sm:text-[1.75rem] sm:leading-tight">
-          {section.title}
+          <CaretText text={section.title} />
         </Heading>
         {t !== null && onSeek ? <WatchButton t={t} onSeek={onSeek} label="Watch this part" playing={playing} /> : null}
       </div>
@@ -151,7 +153,14 @@ function Block({ block, section, lessonId, onSeek }: { block: NotesBlock; sectio
   }
 }
 
+/** The small coloured label over a box, for the fixed words ("Remember", "Worked example") in small capitals. */
 const eyebrow = 'text-sm font-medium uppercase tracking-[0.1em]'
+
+/**
+ * A rule's own title in the eyebrow's place: the same small coloured label, in sentence case, since it
+ * holds maths that capitals would change (e is not E, f(x + h) is not F(X + H)).
+ */
+const titleEyebrow = 'text-sm font-medium tracking-[0.04em]'
 
 /**
  * The notes' buttons keep the small size's look but are 44 px tall for a mouse too, not only on a
@@ -162,8 +171,10 @@ const TARGET = 'min-h-11'
 function RuleBox({ title, md }: { title: string; md: string }) {
   return (
     // a flat panel with a form-field border (3:1 on the page), so a rule stands apart from the other boxes
-    <div role="note" aria-label={title} className="rounded-card border border-field bg-surface px-4 py-4 sm:px-5">
-      <p className={cx(eyebrow, 'text-brand-ink')}>{title}</p>
+    <div role="note" aria-label={caretToSpeech(title)} className="rounded-card border border-field bg-surface px-4 py-4 sm:px-5">
+      <p className={cx(titleEyebrow, 'text-brand-ink')}>
+        <CaretText text={title} />
+      </p>
       <NotesMarkdown source={md} className="mt-2 text-body leading-relaxed text-ink" />
     </div>
   )
@@ -256,10 +267,22 @@ function Example({ block, section, onSeek }: { block: ExampleBlock; section: Sec
     <div role="group" aria-labelledby={labelId} className="overflow-hidden rounded-card border border-line bg-surface">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 pt-4 sm:px-5 sm:pt-5">
         <div className="min-w-0">
+          {/* the group's name: "Worked example 2: y = 5" read out as one phrase, never "Worked example: Example 2" */}
           <p id={labelId} className={cx(eyebrow, 'text-accent-ink')}>
-            Worked example{title ? <span className="sr-only">: {title}</span> : null}
+            {title ? (
+              <>
+                <span aria-hidden="true">Worked example</span>
+                <span className="sr-only">{`Worked example${caretToSpeech(exampleTitleTail(title))}`}</span>
+              </>
+            ) : (
+              'Worked example'
+            )}
           </p>
-          {title ? <p className="mt-1 text-[1.125rem] font-medium leading-snug text-ink">{title}</p> : null}
+          {title ? (
+            <p className="mt-1 text-[1.125rem] font-medium leading-snug text-ink">
+              <CaretText text={title} />
+            </p>
+          ) : null}
         </div>
         {hasT && onSeek ? <WatchButton t={block.t as number} onSeek={onSeek} label="Watch it" /> : null}
       </div>

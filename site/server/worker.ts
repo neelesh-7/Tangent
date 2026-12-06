@@ -20,7 +20,7 @@ import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 import { copyFile, mkdir, open, rename, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Db, JobStatus, LessonJobRecord } from './db.ts'
-import { clientIp, sendError } from './http.ts'
+import { clientIp, jsonBody, sendError } from './http.ts'
 import { RateLimiter } from './rateLimit.ts'
 import { createIpHasher, ipLockout } from './reports.ts'
 import {
@@ -134,8 +134,8 @@ export function createWorker(opts: WorkerOptions): Worker {
     next()
   })
 
-  const smallJson = express.json({ limit: '16kb' })
-  const statusJson = express.json({ limit: '256kb' })
+  const smallJson = jsonBody('16kb')
+  const statusJson = jsonBody('256kb')
 
   function findJob(req: Request, res: Response): LessonJobRecord | undefined {
     const id = param(req, 'id')

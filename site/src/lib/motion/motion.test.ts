@@ -13,7 +13,8 @@ import appLayoutSrc from '../../components/layout/AppLayout.tsx?raw'
 import { fadeRule, reveal, routeFadePath, staggerIn, useExpand, useFadeIn, useParallax, useReveal, useStaggerIn } from './presets'
 import { debounce, useScrolledPast, useScrollRefresh, watchLayout } from './scroll'
 import { EASE_OUT_CSS, EASE_OUT_POINTS, MOTION, cubicBezier, parallaxRange, parseSpeed, triggerUnreachable } from './timing'
-import { PENDING_TIMEOUT_IN_VIEW_MS, PENDING_TIMEOUT_MS, startGsap, useGsap } from './useGsap'
+import presetsSrc from './presets.ts?raw'
+import { PENDING_TIMEOUT_IN_VIEW_MS, PENDING_TIMEOUT_MS, afterNextPaint, startGsap, useGsap } from './useGsap'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -436,6 +437,207 @@ describe('entrances finish as soon as keyboard focus reaches them', () => {
     expect(tweens[0].progress).toHaveBeenCalledWith(1)
     stop()
     expect(heading.listening).toBe(0)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Layout reads wait for the first paint (opening a lesson)
+// ---------------------------------------------------------------------------
+
+/**
+ * A stand-in for afterNextPaint: the test says when the browser has painted. Opening a lesson took a
+ * 250 to 360 ms task (simulations, Dec 5): the first layout of the whole page (thousands of nodes of
+ * notes and maths) was forced inside React's commit by the first code to read the layout there, the
+ * title's SplitText with motion on.
+ */
+function paintLater() {
+  const waiting: (() => void)[] = []
+  const afterPaint = vi.fn((fn: () => void) => {
+    waiting.push(fn)
+    return () => {
+      const i = waiting.indexOf(fn)
+      if (i >= 0) waiting.splice(i, 1)
+    }
+  })
+  return { afterPaint, paint: () => waiting.splice(0).forEach((fn) => fn()) }
+}
+
+describe('startGsap with afterPaint: a setup that measures waits for the first paint', () => {
+  it('GSAP loaded: the setup runs after the paint, the heading hidden until its lines are in their starting place', () => {
+    const { kit, contexts } = fakeKit()
+    const { afterPaint, paint } = paintLater()
+    const heading = hideable()
+    let duringSetup = ''
+    const setup = vi.fn(() => {
+      duringSetup = heading.style.visibility
+    })
+    const stop = startGsap(scope(), setup, { hideWhileLoading: () => [heading], afterPaint: true }, { getKit: () => kit, afterPaint })
+    expect(setup).not.toHaveBeenCalled() // before: it ran here, in the layout effect, inside React's commit
+    expect(heading.style.visibility).toBe('hidden') // so the first paint never shows it in its final place
+    paint()
+    expect(setup).toHaveBeenCalledTimes(1)
+    expect(duringSetup).toBe('hidden') // still hidden while SplitText splits it and the rise sets its start
+    expect(heading.style.visibility).toBe('') // shown in the same task: no frame shows it unsplit
+    stop()
+    expect(contexts[0].reverted).toBe(1)
+  })
+
+  it('gone before the paint: the setup never runs and the heading is shown as rendered', () => {
+    const { kit, contexts } = fakeKit()
+    const { afterPaint, paint } = paintLater()
+    const heading = hideable()
+    const setup = vi.fn()
+    const stop = startGsap(scope(), setup, { hideWhileLoading: () => [heading], afterPaint: true }, { getKit: () => kit, afterPaint })
+    stop()
+    expect(heading.style.visibility).toBe('')
+    paint()
+    expect(setup).not.toHaveBeenCalled()
+    expect(contexts).toHaveLength(0)
+  })
+
+  it('a setup that throws after the paint is reverted, and the heading is shown', () => {
+    const { kit, contexts } = fakeKit()
+    const { afterPaint, paint } = paintLater()
+    const heading = hideable()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    startGsap(
+      scope(),
+      () => {
+        throw new Error('bad selector')
+      },
+      { hideWhileLoading: () => [heading], afterPaint: true },
+      { getKit: () => kit, afterPaint },
+    )
+    paint()
+    expect(contexts[0].reverted).toBe(1)
+    expect(heading.style.visibility).toBe('')
+  })
+
+  it('focus already inside (a re-run after a dep change): runs at once, since hiding it would drop the focus', () => {
+    const { kit } = fakeKit()
+    const { afterPaint } = paintLater()
+    const style = { visibility: '' }
+    const heading = focusable({ focusWithin: true, style })
+    const setup = vi.fn()
+    startGsap(scope(), setup, { hideWhileLoading: () => [asElement(heading)], afterPaint: true }, { getKit: () => kit, afterPaint })
+    expect(setup).toHaveBeenCalledTimes(1)
+    expect(afterPaint).not.toHaveBeenCalled()
+    expect(style.visibility).toBe('')
+  })
+
+  it('GSAP still downloading: the setup runs when it arrives, as without the option', async () => {
+    const { kit } = fakeKit()
+    const load = deferred<GsapKit>()
+    const { afterPaint } = paintLater()
+    const heading = hideable()
+    const setup = vi.fn()
+    startGsap(scope(), setup, { hideWhileLoading: () => [heading], afterPaint: true }, { getKit: () => null, load: () => load.promise, afterPaint })
+    load.resolve(kit)
+    await load.promise
+    expect(setup).toHaveBeenCalledTimes(1)
+    expect(heading.style.visibility).toBe('')
+  })
+
+  it('the heading reveal (SplitText) and the list stagger (a scroll trigger) ask for it', () => {
+    const useReveal = presetsSrc.slice(presetsSrc.indexOf('export function useReveal('), presetsSrc.indexOf('// Stagger in'))
+    expect(useReveal).toMatch(/hideWhileLoading: \(scope\) => pick\(scope, selector\),\s*\/\/[^\n]*\n\s*afterPaint: true,/)
+    const useStagger = presetsSrc.slice(presetsSrc.indexOf('export function useStaggerIn('), presetsSrc.indexOf('// Parallax'))
+    expect(useStagger).toContain('{ hideWhileLoading: items, afterPaint: true }')
+  })
+})
+
+describe('while GSAP downloads, how long to wait is settled after the first paint', () => {
+  it('whether hidden content is on screen is read after the paint, and the wait counts from there', () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('window', { innerHeight: 800 })
+    const { afterPaint, paint } = paintLater()
+    const measure = vi.fn(() => ({ top: 160, bottom: 280 }))
+    const hero = Object.assign(hideable(), { getBoundingClientRect: measure })
+    startGsap(scope(), vi.fn(), { hideWhileLoading: () => [hero] }, { getKit: () => null, load: () => new Promise<GsapKit>(() => {}), afterPaint })
+    expect(measure).not.toHaveBeenCalled() // before: measured here, which laid out the whole new page in the commit
+    expect(hero.style.visibility).toBe('hidden')
+    vi.advanceTimersByTime(PENDING_TIMEOUT_MS)
+    expect(hero.style.visibility).toBe('hidden') // no paint yet, no wait yet
+    paint()
+    expect(measure).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(PENDING_TIMEOUT_IN_VIEW_MS - 1)
+    expect(hero.style.visibility).toBe('hidden')
+    vi.advanceTimersByTime(1)
+    expect(hero.style.visibility).toBe('')
+  })
+
+  it('GSAP arriving before the paint: nothing is measured and no wait starts', async () => {
+    vi.useFakeTimers()
+    const { kit } = fakeKit()
+    const load = deferred<GsapKit>()
+    const { afterPaint, paint } = paintLater()
+    const measure = vi.fn(() => ({ top: 160, bottom: 280 }))
+    const hero = Object.assign(hideable(), { getBoundingClientRect: measure })
+    const setup = vi.fn()
+    startGsap(scope(), setup, { hideWhileLoading: () => [hero] }, { getKit: () => null, load: () => load.promise, afterPaint })
+    load.resolve(kit)
+    await load.promise
+    expect(setup).toHaveBeenCalledTimes(1)
+    expect(hero.style.visibility).toBe('')
+    paint()
+    expect(measure).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('gone before the paint: no wait starts', () => {
+    vi.useFakeTimers()
+    const { afterPaint, paint } = paintLater()
+    const hero = hideable()
+    const stop = startGsap(scope(), vi.fn(), { hideWhileLoading: () => [hero] }, { getKit: () => null, load: () => new Promise<GsapKit>(() => {}), afterPaint })
+    stop()
+    expect(afterPaint.mock.results[0].value).toBeTypeOf('function')
+    paint()
+    expect(vi.getTimerCount()).toBe(0)
+    expect(hero.style.visibility).toBe('')
+  })
+})
+
+describe('afterNextPaint', () => {
+  function frames() {
+    const waiting = new Map<number, () => void>()
+    let last = 0
+    vi.stubGlobal('requestAnimationFrame', (fn: () => void) => {
+      waiting.set(++last, fn)
+      return last
+    })
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => void waiting.delete(id))
+    return () => {
+      const due = [...waiting.values()]
+      waiting.clear()
+      due.forEach((fn) => fn())
+    }
+  }
+
+  it('runs in a task queued from the next frame, so after that frame’s layout and paint', () => {
+    vi.useFakeTimers()
+    const frame = frames()
+    const fn = vi.fn()
+    afterNextPaint(fn)
+    vi.advanceTimersByTime(100)
+    expect(fn).not.toHaveBeenCalled() // no frame yet (a tab that is not showing waits here)
+    frame()
+    expect(fn).not.toHaveBeenCalled() // not in the frame callback, which runs before the frame's layout
+    vi.advanceTimersByTime(0)
+    expect(fn).toHaveBeenCalledTimes(1)
+  })
+
+  it('can be cancelled before the frame or between the frame and the task', () => {
+    vi.useFakeTimers()
+    const frame = frames()
+    const early = vi.fn()
+    afterNextPaint(early)()
+    const late = vi.fn()
+    const cancelLate = afterNextPaint(late)
+    frame()
+    cancelLate()
+    vi.advanceTimersByTime(10)
+    expect(early).not.toHaveBeenCalled()
+    expect(late).not.toHaveBeenCalled()
   })
 })
 

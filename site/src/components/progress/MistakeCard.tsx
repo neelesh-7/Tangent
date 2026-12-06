@@ -9,7 +9,7 @@ import { formatDate, formatTime } from './format'
 import { ArrowRightIcon, CheckIcon, CloseIcon } from './icons'
 import { explainPart, matchesSnapshot, mistakeHeadline, regenerateProblem, solutionSteps } from './mistakeDetails'
 import { modeLabel, numberedLessonTitle, reviewHref } from './names'
-import { panelIndentClass, rowButtonClass } from './pageStyles'
+import { panelIndentClass, rowButtonClass, smallTagClass } from './pageStyles'
 import { buttonClass, cx } from './styles'
 
 export interface MistakeCardProps {
@@ -17,12 +17,21 @@ export interface MistakeCardProps {
   /** show the lesson name in the header (off when the list is already filtered to one lesson) */
   showLesson?: boolean
   defaultOpen?: boolean
+  /** still to fix (mistakesToFix.ts): the row says so with a "To fix" tag */
+  toFix?: boolean
 }
 
-/** Choice answers are stored as their (markdown) label; everything else as LaTeX. */
-function Answer({ part, value }: { part: AttemptPart; value: string }) {
+/** A `$` that isn't escaped (`\$`): markdown with maths in it, not LaTeX. */
+const MARKDOWN_MATH = /(?:^|[^\\])\$/
+
+/**
+ * Every answer is stored as LaTeX, a choice too: its label made LaTeX (engine/check.ts
+ * responseToLatex and specToLatex, a text box around its words). A value that is still a markdown
+ * label (maths between `$`s) is rendered as one.
+ */
+function Answer({ value }: { value: string }) {
   if (value.trim() === '') return <span className="italic text-muted">No answer</span>
-  return part.response?.kind === 'choice' ? <MathText source={value} /> : <Tex latex={value} />
+  return MARKDOWN_MATH.test(value) ? <MathText source={value} /> : <Tex latex={value} />
 }
 
 /**
@@ -30,7 +39,7 @@ function Answer({ part, value }: { part: AttemptPart; value: string }) {
  * icon says "wrong" as well as the colour), the mistake, its lesson and when. The row is one button
  * that opens the question, your answer next to the correct one, why, and how.
  */
-export function MistakeCard({ attempt, showLesson = true, defaultOpen = false }: MistakeCardProps) {
+export function MistakeCard({ attempt, showLesson = true, defaultOpen = false, toFix = false }: MistakeCardProps) {
   const [open, setOpen] = useState(defaultOpen)
   const panelId = useId()
   // Regenerating can be costly and may fail; only do it once the card is opened.
@@ -57,6 +66,7 @@ export function MistakeCard({ attempt, showLesson = true, defaultOpen = false }:
             ) : null}
             <span className="mt-0.5 block font-sans text-sm font-normal tracking-normal text-muted">
               {modeLabel(attempt.mode)} · <time dateTime={new Date(attempt.ts).toISOString()}>{formatDate(attempt.ts)}, {formatTime(attempt.ts)}</time>
+              {toFix ? <span className={smallTagClass}>To fix</span> : null}
             </span>
           </span>
           <span aria-hidden="true" className="grid min-h-11 place-items-center text-medium text-ink">
@@ -65,6 +75,7 @@ export function MistakeCard({ attempt, showLesson = true, defaultOpen = false }:
         </button>
       </h3>
 
+      {/* closed, the panel is an empty hidden element (nothing regenerated), so aria-controls always names one */}
       {open ? (
         <div id={panelId} className={cx('max-w-4xl space-y-6 pb-row-pad', panelIndentClass)}>
           <section aria-label="Question" className="space-y-3">
@@ -84,7 +95,7 @@ export function MistakeCard({ attempt, showLesson = true, defaultOpen = false }:
                       Your answer{part.correct ? ' (correct)' : ''}
                     </dt>
                     <dd className="mt-1.5 overflow-x-auto text-ink">
-                      <Answer part={part} value={part.responseLatex} />
+                      <Answer value={part.responseLatex} />
                     </dd>
                   </div>
                   {!part.correct ? (
@@ -94,7 +105,7 @@ export function MistakeCard({ attempt, showLesson = true, defaultOpen = false }:
                         Correct answer
                       </dt>
                       <dd className="mt-1.5 overflow-x-auto text-ink">
-                        <Answer part={part} value={part.correctLatex} />
+                        <Answer value={part.correctLatex} />
                       </dd>
                     </div>
                   ) : null}
@@ -122,7 +133,9 @@ export function MistakeCard({ attempt, showLesson = true, defaultOpen = false }:
             ) : null}
           </div>
         </div>
-      ) : null}
+      ) : (
+        <div id={panelId} hidden />
+      )}
     </article>
   )
 }

@@ -47,7 +47,9 @@ function watchedPct(v: Pick<VideoProgress, 'maxWatchedSec' | 'watchedSec'>, dura
  * questions. Tests with Ontario-style marks score by marks (a [3] question
  * counts three times a [1]); everything else by questions right. A practice
  * set whose one miss was redeemed by the bonus question counts as perfect,
- * the same as the end-of-set summary shows.
+ * the same as the end-of-set summary shows; a missed bonus question leaves the
+ * score as it was, since its answer isn't one of the set's (store.ts
+ * BONUS_APART_PREFIX: sets saved before that are read that way too).
  */
 export function sessionScorePct(session: SessionRecord): number | null {
   if (session.marks && session.marks.possible > 0) return Math.round((session.marks.earned / session.marks.possible) * 100)
@@ -310,11 +312,6 @@ export function totals(s: ProgressState): { questions: number; correct: number; 
   }
 }
 
-/** Number of distinct open misconceptions across all skills (only the skills `keep` accepts, e.g. those review still asks). */
-export function openMisconceptionCount(s: ProgressState, keep: (skillId: string) => boolean = () => true): number {
-  return Object.values(s.skills).reduce((n, sk) => n + (keep(sk.skillId) ? sk.openMisconceptions.length : 0), 0)
-}
-
 /** True once the learner has done anything at all. */
 export function hasActivity(s: ProgressState): boolean {
   return s.attempts.length > 0 || s.sessions.some((x) => x.finishedAt !== null) || Object.keys(s.videos).length > 0
@@ -548,9 +545,35 @@ export function sessionTitle(x: SessionRecord, names: ActivityNames = {}): strin
   }
 }
 
-/** Seconds spent on a session: its answers' time, else the clock time (capped at the limit). */
-export function sessionSeconds(x: SessionRecord, attemptsById: ReadonlyMap<string, Attempt>): number {
-  let sec = 0
+/**
+ * For each session, the seconds of the answers saved with it (their session id) but not as its own
+ * answers: a practice set's bonus question (store.ts recordAttempt). Sessions without one are left out.
+ */
+function bonusSecondsBySession(s: Pick<ProgressState, 'attempts' | 'sessions'>): Map<string, number> {
+  const listed = new Set(s.sessions.flatMap((x) => x.attemptIds))
+  const out = new Map<string, number>()
+  for (const a of s.attempts) if (!listed.has(a.id)) out.set(a.sessionId, (out.get(a.sessionId) ?? 0) + a.timeSec)
+  return out
+}
+
+/**
+ * Each session's answer time (seconds, by session id): its own answers' and its bonus question's, as
+ * the end-of-set summary and the activity log count it. No clock time (sessionSeconds adds that).
+ * My progress's Practice history reads it through components/progress/practiceTime.ts.
+ */
+export function answerSecondsBySession(s: Pick<ProgressState, 'attempts' | 'sessions'>): Map<string, number> {
+  const timeById = new Map(s.attempts.map((a) => [a.id, a.timeSec]))
+  const bonus = bonusSecondsBySession(s)
+  return new Map(s.sessions.map((x) => [x.id, x.attemptIds.reduce((n, id) => n + (timeById.get(id) ?? 0), bonus.get(x.id) ?? 0)]))
+}
+
+/**
+ * Seconds spent on a session: its answers' time, else the clock time (capped at the limit).
+ * `extraSec`: answers saved with the session but not as its own, a practice set's bonus question
+ * (store.ts recordAttempt), which the end-of-set summary counts in the set's time.
+ */
+export function sessionSeconds(x: SessionRecord, attemptsById: ReadonlyMap<string, Attempt>, extraSec = 0): number {
+  let sec = extraSec
   for (const id of x.attemptIds) sec += attemptsById.get(id)?.timeSec ?? 0
   if (sec > 0 || x.finishedAt === null) return sec
   const used = Math.max(0, (x.finishedAt - x.startedAt) / 1000)
@@ -578,6 +601,8 @@ export function activityLog(s: ProgressState, f: ActivityFilter = {}, names: Act
   const inRange = (ts: number) => (f.from === undefined || ts >= f.from) && (f.to === undefined || ts <= f.to)
   const byId = new Map(s.attempts.map((a) => [a.id, a]))
   const rows: ActivityRow[] = []
+  // a practice set's bonus answer is saved with the set but not as one of its answers: its time still counts
+  const extraSec = bonusSecondsBySession(s)
 
   for (const x of s.sessions) {
     const type = activityTypeOf(x)
@@ -589,7 +614,7 @@ export function activityLog(s: ProgressState, f: ActivityFilter = {}, names: Act
     const ts = x.finishedAt ?? own.reduce((t, a) => Math.max(t, a.ts), x.startedAt)
     if (!inRange(ts)) continue
 
-    const seconds = sessionSeconds(x, byId)
+    const seconds = sessionSeconds(x, byId, extraSec.get(x.id))
     // a set left part-way is scored on what was answered, not on the planned length
     const answered = finished ? x : { ...x, total: x.attemptIds.length, correct: Math.min(x.correct, x.attemptIds.length) }
     const pct = sessionScorePct(answered)

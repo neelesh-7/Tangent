@@ -127,6 +127,26 @@ describe('nextStep', () => {
     expect(practiceStepFor(state({ sessions: [practiced('L1', 4)] }), U1, L1)).toMatchObject({ action: 'Try again', meta: 'Best 40% · aim for 70% on a new set' })
   })
 
+  it('never asks a learner whose best is 70% or more to aim for 70% (the lesson’s Up next bar)', () => {
+    const metaAt = (...scores: number[]) => practiceStepFor(state({ sessions: scores.map((c, i) => practiced('L1', c, 2_000 + i * 1_000)) }), U1, L1)
+    // under the pass mark the aim stays
+    expect(metaAt(6)).toMatchObject({ action: 'Try again', meta: 'Best 60% · aim for 70% on a new set' })
+    // at it and above: the best only, and a new set to try (live, Dec 1: "Best 88% · aim for 70% on a new set")
+    expect(metaAt(7)).toMatchObject({ action: 'Try again', meta: 'Best 70% · try a new set' })
+    expect(metaAt(8)?.meta).toBe('Best 80% · try a new set')
+    expect(metaAt(10)?.meta).toBe('Best 100% · try a new set')
+    // the best of several sets decides, whatever the order
+    expect(metaAt(9, 4)?.meta).toBe('Best 90% · try a new set')
+    expect(metaAt(4, 5)?.meta).toBe('Best 50% · aim for 70% on a new set')
+    // no meta ever names an aim at or below the best shown with it
+    for (let c = 0; c <= 10; c++) {
+      const meta = metaAt(c)?.meta ?? ''
+      const best = Number(/Best (\d+)%/.exec(meta)?.[1])
+      const aim = /aim for (\d+)%/.exec(meta)?.[1]
+      if (aim !== undefined) expect(Number(aim), meta).toBeGreaterThan(best)
+    }
+  })
+
   it('does not send someone back to the video once they have finished a practice set', () => {
     const s = state({ sessions: [practiced('L1', 4)] })
     const step = nextStep(s, C)

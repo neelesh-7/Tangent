@@ -21,6 +21,10 @@ import {
 } from '../course/assessmentInfo'
 import { paths, unitLabel } from '../course/courseHelpers'
 import { unitTestLockReason } from '../lesson/unitTest'
+import { keepTogether } from './keepTogether'
+
+// re-exported for the callers that import it from here (one copy for every time column)
+export { keepTogether }
 
 export interface TestRow {
   key: string
@@ -33,11 +37,6 @@ export interface TestRow {
   status: string | null
   /** where the row goes; null when it is locked */
   href: string | null
-}
-
-/** "1 h 30 min" with no-break spaces inside each number and unit, so a narrow column breaks as "1 h" / "30 min". */
-export function keepTogether(text: string): string {
-  return text.replace(/(\d) (h|min)\b/g, '$1 $2')
 }
 
 function questionsLine(info: AssessmentInfo): string {

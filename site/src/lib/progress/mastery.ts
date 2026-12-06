@@ -7,7 +7,10 @@
  *   skill, accuracy ≥ 70 % → at least `familiar`; 100 % with ≥ 2 questions →
  *   at least `proficient`. Never lowers a level, never grants `mastered`.
  * - Bonus question (Khan rule): a practice set finished with exactly one wrong
- *   answer and `bonusRedeemed` counts as 100 % for the practice rules.
+ *   answer and `bonusRedeemed` counts as 100 % for the practice rules. The
+ *   bonus answer (saved with the set's session id but not as one of its
+ *   answers) joins its kind's tally, so a kind asked once, missed and
+ *   redeemed ends 2 of 2 (endOfSessionAttempts). A missed one never counts.
  * - Timed unit test or course exam finished (and legacy lesson quizzes, which
  *   follow the same rule when old saved data is replayed), per skill
  *   (PARITY_PLAN §2.1, WP4.2): all correct → up one level (max `mastered`);
@@ -303,25 +306,45 @@ function endSkill(cur: SkillProgress, rule: Exclude<SessionRule, 'none'>, t: Tal
 }
 
 /**
+ * The answers a session's end-of-session rule counts: its own (`sessionAttempts`), plus, when its
+ * bonus question erased its one miss (bonusApplies), the right answers saved with its session id but
+ * not as its own and given before it ended (`apart`): the bonus question's, which store.ts
+ * recordAttempt saves outside the set. So the bonus answer joins its kind's tally, as it did when it
+ * was saved in the set: a kind asked once, missed, then redeemed ends the set 2 of 2 (proficient),
+ * not 1 of 1. A missed bonus answer never counts, so it can't lower anything.
+ */
+export function endOfSessionAttempts(session: SessionRecord, sessionAttempts: readonly Attempt[], apart: readonly Attempt[] = []): readonly Attempt[] {
+  if (apart.length === 0 || !bonusApplies(session, sessionAttempts)) return sessionAttempts
+  const end = session.finishedAt ?? Number.POSITIVE_INFINITY
+  const own = new Set(sessionAttempts.map((a) => a.id))
+  const right = apart.filter((a) => a.correct && a.sessionId === session.id && a.ts <= end && !own.has(a.id))
+  return right.length === 0 ? sessionAttempts : [...sessionAttempts, ...right]
+}
+
+/**
  * End-of-session rules. `sessionAttempts` are the attempts recorded in the
- * session (the caller resolves `session.attemptIds`). Returns `skills`
- * itself when nothing changed.
+ * session (the caller resolves `session.attemptIds`); `apart` the answers
+ * saved with its session id that no session lists (a practice set's bonus
+ * answer, see endOfSessionAttempts). Returns `skills` itself when nothing
+ * changed.
  */
 export function applySessionEnd(
   skills: Record<string, SkillProgress>,
   session: SessionRecord,
   sessionAttempts: readonly Attempt[],
+  apart: readonly Attempt[] = [],
 ): Record<string, SkillProgress> {
   if (sessionAttempts.length === 0) return skills
   const rule = sessionRule(session)
   if (rule === 'none') return skills
   const complete = session.attemptIds.length >= session.total
   const bonus = bonusApplies(session, sessionAttempts)
+  const counted = endOfSessionAttempts(session, sessionAttempts, apart)
   let at = session.finishedAt ?? 0
-  if (session.finishedAt === null) for (const a of sessionAttempts) at = Math.max(at, a.ts)
+  if (session.finishedAt === null) for (const a of counted) at = Math.max(at, a.ts)
 
   let next: Record<string, SkillProgress> | null = null
-  for (const [skillId, tally] of tallyBySkill(sessionAttempts)) {
+  for (const [skillId, tally] of tallyBySkill(counted)) {
     const cur = skills[skillId] ?? emptySkill(skillId)
     const t = bonus ? { correct: tally.total, total: tally.total } : tally
     const out = endSkill(cur, rule, t, complete, at)
@@ -370,6 +393,18 @@ export function replayProgress(state: ReplayInput): Replay {
     finished.add(s.id)
   }
   events.sort((x, y) => x.t - y.t || x.order - y.order || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))
+  // a redeemed practice set's bonus answer: saved with its session id, but no session lists it
+  const apart = new Map<string, Attempt[]>()
+  const redeemed = new Set(state.sessions.filter((s) => s.bonusRedeemed === true && finished.has(s.id)).map((s) => s.id))
+  if (redeemed.size > 0) {
+    const listed = new Set(state.sessions.flatMap((s) => s.attemptIds))
+    for (const a of state.attempts) {
+      if (!redeemed.has(a.sessionId) || listed.has(a.id)) continue
+      const list = apart.get(a.sessionId)
+      if (list) list.push(a)
+      else apart.set(a.sessionId, [a])
+    }
+  }
 
   let skills: Record<string, SkillProgress> = state.baseline ? { ...state.baseline.skills } : {}
   const before = new Map<string, Map<string, MasteryLevel>>()
@@ -385,12 +420,13 @@ export function replayProgress(state: ReplayInput): Replay {
       skills = applyAttemptToSkills(skills, a)
     } else {
       const own = e.session.attemptIds.map((id) => byId.get(id)).filter((a): a is Attempt => a !== undefined)
+      const extra = apart.get(e.session.id) ?? []
       const pre = skills
-      skills = applySessionEnd(skills, e.session, own)
+      skills = applySessionEnd(skills, e.session, own, extra)
       const was = before.get(e.session.id)
       const list: SessionLevelChange[] = []
       const listed = new Set<string>()
-      for (const a of own) {
+      for (const a of endOfSessionAttempts(e.session, own, extra)) {
         if (listed.has(a.skillId)) continue
         listed.add(a.skillId)
         list.push({

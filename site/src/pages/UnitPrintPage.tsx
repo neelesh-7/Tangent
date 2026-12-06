@@ -6,17 +6,20 @@ import { courses, getLesson, type LessonLocation } from '../content/index'
 import type { Course, Unit } from '../content/types'
 import { lessonNumber, paths } from '../components/course/courseHelpers'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
+import { CaretText } from '../components/lesson/CaretText'
 import { defaultSetNumber, parseSeed } from '../components/lesson/sheetSeed'
 import { MathText } from '../components/math/MathText'
 import { NotesSheet } from '../components/print/NotesSheet'
 import { PaperSheet, PrintFrame } from '../components/print/PaperSheet'
 import { parseUnitPrintKind, unitPrintHref, UNIT_PRINT_KINDS, type UnitPrintKind } from '../components/print/printPaths'
+import { PrintText } from '../components/print/PrintText'
 import { PrintToolbar } from '../components/print/PrintToolbar'
 import { useLightPaper } from '../components/print/useLightPaper'
 import { WorksheetSheet } from '../components/print/WorksheetSheet'
 import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ClockIcon } from '../components/ui/Icon'
+import { useSlugRedirect } from './slugRedirect'
 import '../components/problem/worksheet.css'
 import '../components/print/print.css'
 
@@ -47,7 +50,8 @@ function findUnit(unitId: string): { course: Course; unit: Unit } | undefined {
  * every READY lesson of a unit in one printable package (no app chrome): a
  * cover with the contents and learning goals, then each lesson's notes or
  * worksheet on its own pages. Workbooks use one fixed set number per unit
- * (shown on the cover) so a class can print identical copies.
+ * (shown on the cover) so a class can print identical copies. An old link with the unit's id moves
+ * to the slug address (useSlugRedirect).
  */
 export default function UnitPrintPage() {
   const { unitId: unitParam = '' } = useParams()
@@ -57,6 +61,9 @@ export default function UnitPrintPage() {
   const found = findUnit(unitId)
   useDocumentTitle(found ? `Unit ${found.unit.number} ${KIND_TITLE[kind].toLowerCase()}` : 'Unit package')
   useLightPaper()
+  // only the path changes: ?kind= and ?seed= stay as they were
+  const redirect = useSlugRedirect(found ? paths.unitPrint(found.unit.id, kind) : undefined)
+  if (redirect) return redirect
 
   return (
     <PrintFrame notes>
@@ -166,18 +173,20 @@ function UnitPackage({ course, unit, kind, seedParam }: { course: Course; unit: 
               {included.map(({ lesson }) => (
                 <tr key={lesson.id} className="border-b border-line-strong align-top break-inside-avoid">
                   <td className="py-2 pr-3 font-semibold tabular-nums">L{lessonNumber(unit, lesson)}</td>
-                  <td className="py-2 pr-3 font-semibold">{lesson.title}</td>
+                  <td className="py-2 pr-3 font-semibold">
+                    <CaretText text={lesson.title} />
+                  </td>
                   <td className="py-2">
                     {(lesson.goals ?? []).length > 0 ? (
                       <ul className="space-y-0.5">
                         {(lesson.goals ?? []).map((g) => (
                           <li key={g}>
-                            – <MathText source={g} />
+                            – <PrintText source={g} />
                           </li>
                         ))}
                       </ul>
                     ) : (
-                      <MathText source={lesson.summary} />
+                      <PrintText source={lesson.summary} />
                     )}
                   </td>
                 </tr>
@@ -202,7 +211,8 @@ function UnitPackage({ course, unit, kind, seedParam }: { course: Course; unit: 
               )}
             </div>
             {i === included.length - 1 ? (
-              <footer className="mt-12 border-t border-line pt-3 text-xs text-muted">
+              // kept with the last lesson's end on paper, never on a page of its own
+              <footer className="mt-12 border-t border-line pt-3 text-xs text-muted break-before-avoid break-inside-avoid">
                 <p>
                   Unit {unit.number}: {unit.title} · {KIND_TITLE[kind]}
                   {notes ? '' : ` · set ${seed}`} · {SITE_NAME} · Free calculus practice · <span className="break-all">{reprint}</span>

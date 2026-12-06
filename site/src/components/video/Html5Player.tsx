@@ -13,6 +13,7 @@ import {
 } from 'react'
 import type { LessonVideo } from '../../content/types'
 import { statsVideoError } from '../../lib/stats'
+import { CaretText } from '../lesson/CaretText'
 import { cx } from '../ui/cx'
 import { formatClock, spokenDuration } from '../ui/format'
 import {
@@ -41,6 +42,7 @@ import {
 } from './fullscreen'
 import { CalloutOverlay } from './CalloutOverlay'
 import { prepareCallouts, type PreparedCallout } from './callouts'
+import { cueDisplayText, newestCue } from './captions'
 import {
   applyVolume,
   loadCaptions,
@@ -494,16 +496,10 @@ export function Html5Player({
     const tt = trackEl?.track
     if (!tt) return
     setTrackMode(tt, 'hidden')
+    // one caption at a time: the newest active cue (two that overlap would stack for a moment)
     const onCue = () => {
-      const cues = tt.activeCues
-      const lines: string[] = []
-      if (cues) {
-        for (let i = 0; i < cues.length; i++) {
-          const c = cues[i] as VTTCue
-          lines.push(c.text.replace(/<[^>]+>/g, ''))
-        }
-      }
-      setCue(lines.join('\n'))
+      const c = newestCue(tt.activeCues as ArrayLike<VTTCue> | null)
+      setCue(c ? cueDisplayText(c.text) : '')
     }
     tt.addEventListener('cuechange', onCue)
     return () => tt.removeEventListener('cuechange', onCue)
@@ -642,6 +638,10 @@ export function Html5Player({
   const showBigPlay = started && !playing && !waiting && !switching && !ended && !error
   // the paused Play's button, so a caption that would cover it gives way (CalloutOverlay)
   const [bigPlayEl, setBigPlayEl] = useState<HTMLButtonElement | null>(null)
+  // callouts and captions show from the first play until the end card: before it the poster block
+  // (Resume and Start over, or the Play, and the length) owns the picture, and a caption at the resume
+  // point or a ?t= start covered it on a phone; at the end a last cue still running sat on the end card
+  const overlayOn = started && !ended && !error
   const replay = useCallback(() => {
     revealForPlay(containerRef.current)
     seek(0, true)
@@ -697,9 +697,9 @@ export function Html5Player({
       <CalloutOverlay
         video={el}
         callouts={callouts}
-        enabled={started && !ended && !error}
+        enabled={overlayOn}
         controlsShown={controlsShown}
-        caption={captionsOn ? cue : ''}
+        caption={captionsOn && overlayOn ? cue : ''}
         pausedPlay={showBigPlay ? bigPlayEl : null}
         onActiveChange={onActiveCalloutsChange}
       />
@@ -1014,8 +1014,11 @@ function EndScreenSlot({ render, replay }: { render: (api: { replay: () => void 
   return render({ replay })
 }
 
-/** "1:23 / 4:56 · Chapter title": re-renders on timeupdate only. Also reports chapter changes upward. */
-function TimeReadout({
+/**
+ * "1:23 / 4:56 · Chapter title": re-renders on timeupdate only. Also reports chapter changes upward.
+ * The title's typed powers ("y = e^(8x)") show raised (CaretText). Exported for its test.
+ */
+export function TimeReadout({
   video,
   duration,
   chapters,
@@ -1047,7 +1050,7 @@ function TimeReadout({
           <span aria-hidden="true" className="mr-2 text-white/40">
             ·
           </span>
-          {chapter.title}
+          <CaretText text={chapter.title} />
         </span>
       ) : null}
     </>

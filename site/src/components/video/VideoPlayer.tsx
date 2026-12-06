@@ -8,9 +8,8 @@ import { CalloutList } from './CalloutList'
 import { prepareCallouts, type PreparedCallout } from './callouts'
 import { ChapterList } from './ChapterList'
 import { Html5Player, type PlayerHandle } from './Html5Player'
-import { remPx, revealScroll, scrollRoom } from './revealOnPlay'
 import { YouTubeEmbed } from './YouTubeEmbed'
-import { prefersReducedMotion } from '../ui/useMediaQuery'
+import { revealPlayer } from './videoJump'
 
 export interface VideoPlayerProps {
   lessonId: string
@@ -71,23 +70,16 @@ export function VideoPlayer({
   const callouts = useMemo(() => prepareCallouts(video.callouts), [video.callouts])
   const youtubeId = video.youtubeId
 
-  /** Bring the player into view (lists sit below it; on phones it may have scrolled away). */
+  // the jump scroll still being checked (guardedScroll), stopped by the next jump or when the player goes
+  const stopJump = useRef<() => void>(() => {})
+  useEffect(() => () => stopJump.current(), [])
+
+  /** Bring the player into view (lists sit below it; on phones it may have scrolled away), and see that it lands. */
   const reveal = () => {
     const el = boxRef.current
     if (!el || typeof window === 'undefined') return
-    const r = el.getBoundingClientRect()
-    const reduced = prefersReducedMotion()
-    // A phone on its side: the player is taller than the room between the header and the tab bar, and
-    // its top under the header would put its control bar under the tab bar. Line its bottom up instead.
-    const room = scrollRoom()
-    if (r.bottom - r.top > room.bottom - room.top) {
-      const d = revealScroll(r, room, remPx())
-      if (d !== 0) window.scrollBy({ top: d, behavior: reduced ? 'auto' : 'smooth' })
-      return
-    }
-    const headerPx = parseFloat(getComputedStyle(document.documentElement).fontSize) * 3.5
-    if (r.top >= headerPx && r.bottom <= window.innerHeight) return
-    el.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' })
+    stopJump.current()
+    stopJump.current = revealPlayer(el)
   }
 
   const jumpTo = (t: number) => {

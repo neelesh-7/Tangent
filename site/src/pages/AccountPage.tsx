@@ -6,9 +6,11 @@ import { FEATURES, SITE_NAME } from '../config'
 import { AccountForm } from '../components/account/AccountForm'
 import { ACCOUNT_DELETED_MESSAGE, ACCOUNT_PITCH, SIGNED_OUT_MESSAGE, successMessage } from '../components/account/copy'
 import { DeleteAccountPanel } from '../components/account/DeleteAccountPanel'
+import { SignOutConfirm } from '../components/account/SignOutConfirm'
 import { SyncStatusBadge } from '../components/account/SyncStatusBadge'
 import { Toaster } from '../components/account/Toaster'
 import { showToast } from '../components/account/toast'
+import { useSignOutFlow } from '../components/account/useSignOutFlow'
 import { Container } from '../components/layout/Container'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { formatFullDate, formatRelative } from '../components/progress/format'
@@ -111,7 +113,14 @@ function SignedOut() {
 function SignedIn({ acct, onDeleted }: { acct: AccountApi; onDeleted: () => void }) {
   const { account, status, lastSyncedAt, signOut, syncNow } = acct
   const [syncing, setSyncing] = useState(false)
-  const [signingOut, setSigningOut] = useState(false)
+  // the final upload first; when it didn't reach the account, the question (SignOutConfirm)
+  const signOutFlow = useSignOutFlow(async () => {
+    // an admin upload still running in this tab asks first and pauses (lib/signOutGuard.ts)
+    if (!canSignOut()) return
+    await signOut()
+    showToast(SIGNED_OUT_MESSAGE, 'info')
+  })
+  const signingOut = signOutFlow.busy
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   // while the delete request runs, nothing may close the panel (its answer is shown there)
   const [deleting, setDeleting] = useState(false)
@@ -130,18 +139,6 @@ function SignedIn({ acct, onDeleted }: { acct: AccountApi; onDeleted: () => void
       await syncNow()
     } finally {
       setSyncing(false)
-    }
-  }
-
-  async function onSignOut() {
-    // an admin upload still running in this tab asks first and pauses (lib/signOutGuard.ts)
-    if (!canSignOut()) return
-    setSigningOut(true)
-    try {
-      await signOut()
-      showToast(SIGNED_OUT_MESSAGE, 'info')
-    } finally {
-      setSigningOut(false)
     }
   }
 
@@ -197,7 +194,15 @@ function SignedIn({ acct, onDeleted }: { acct: AccountApi; onDeleted: () => void
               <RefreshIcon className={cx(busy && 'motion-safe:animate-spin')} />
               {busy ? 'Syncing…' : 'Sync now'}
             </button>
-            <button type="button" onClick={onSignOut} disabled={signingOut || deleting} className={buttonClass('secondary')}>
+            {/* aria-disabled while it works, not disabled, so focus stays on it (the question gives it back) */}
+            <button
+              type="button"
+              onClick={signOutFlow.begin}
+              disabled={deleting}
+              aria-disabled={signingOut || undefined}
+              aria-busy={signingOut || undefined}
+              className={buttonClass('secondary')}
+            >
               <LogOutIcon />
               {signingOut ? 'Signing out…' : 'Sign out'}
             </button>
@@ -214,6 +219,7 @@ function SignedIn({ acct, onDeleted }: { acct: AccountApi; onDeleted: () => void
             </button>
           </div>
           <p className="mt-4 text-body text-muted">Signing out keeps your progress on this device.</p>
+          <SignOutConfirm flow={signOutFlow} />
           {confirmingDelete ? (
             <div className="max-w-3xl">
               <DeleteAccountPanel id={deletePanelId} onCancel={closeDeletePanel} onDeleted={onDeleted} onBusyChange={setDeleting} />

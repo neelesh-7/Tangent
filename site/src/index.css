@@ -649,10 +649,13 @@ mark.search-hit {
   padding-inline: 0.05em;
 }
 
-/* Lazy route fallback (rendered by App.tsx): a spinner that only appears if loading is slow. */
+/* Lazy route fallback (rendered by App.tsx): a spinner that only appears if loading is slow. A full
+   screen tall, so the footer waits below the fold while the page's chunk loads instead of showing
+   in the lower third and jumping away when the page arrives (simulations, Dec 5: a shift of 0.33). */
 .page-loading {
   position: relative;
-  min-height: 50vh;
+  min-height: 100vh;
+  min-height: 100dvh;
 }
 .page-loading::after {
   content: '';

@@ -153,11 +153,15 @@ export const given = (v: number): string => num(v, { style: 'decimal' })
 // Steps (his order)
 // ---------------------------------------------------------------------------
 
-/** Step 1: "underline the givens (black) and the unknown (blue)". */
+/**
+ * Step 1: "underline the givens (black) and the unknown (blue)". The givens are listed in the sentence,
+ * where they wrap on a phone, and the unknown gets its own short line (all of them on one display line
+ * ran off a phone screen).
+ */
 export function givensStep(givens: readonly string[], unknown: string, extra = ''): SolutionStep {
   return {
-    text: `Underline the givens and the unknown.${extra ? ` ${extra}` : ''} We are given $${givens.join('$, $')}$, and we need $${unknown}$.`,
-    math: `\\text{Given: } ${givens.join(',\\ ')} \\qquad \\text{Find: } ${unknown}`,
+    text: `Underline the givens and the unknown.${extra ? ` ${extra}` : ''} We are given $${givens.join('$, $')}$.`,
+    math: `\\text{Find: } ${unknown}`,
   }
 }
 

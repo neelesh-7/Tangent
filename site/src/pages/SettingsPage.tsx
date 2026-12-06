@@ -6,9 +6,11 @@ import { Link } from 'react-router-dom'
 import { FEATURES, STATIC_SITE } from '../config'
 import { ChangePasswordForm } from '../components/account/ChangePasswordForm'
 import { SIGNED_OUT_MESSAGE } from '../components/account/copy'
+import { SignOutConfirm } from '../components/account/SignOutConfirm'
 import { SyncStatusBadge } from '../components/account/SyncStatusBadge'
 import { Toaster } from '../components/account/Toaster'
 import { showToast } from '../components/account/toast'
+import { useSignOutFlow } from '../components/account/useSignOutFlow'
 import { Container } from '../components/layout/Container'
 import { useThemePreference, type ThemePreference } from '../components/layout/theme'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
@@ -236,7 +238,6 @@ function CountingSettings() {
 function AccountSettings() {
   const { account, status, ready, signOut } = useAccount()
   const [changing, setChanging] = useState(false)
-  const [signingOut, setSigningOut] = useState(false)
   // closing the form (done or cancelled) removes the button that was pressed: return focus to "Change password"
   const openButtonRef = useRef<HTMLButtonElement>(null)
   const restoreFocus = useRef(false)
@@ -250,15 +251,33 @@ function AccountSettings() {
     restoreFocus.current = true
     setChanging(false)
   }
-  // signing out swaps this group to its signed-out view and removes "Sign out": focus its new link
+  // signing out swaps this group to its signed-out view and removes "Sign out": focus its new link.
+  // So does a change of password that ended the session (too many wrong tries): its form is gone too.
   const signedOutLinkRef = useRef<HTMLAnchorElement>(null)
   const focusAfterSignOut = useRef(false)
   useEffect(() => {
-    if (!account && focusAfterSignOut.current) {
+    if (account) return
+    if (focusAfterSignOut.current || changing) {
       focusAfterSignOut.current = false
+      setChanging(false)
       signedOutLinkRef.current?.focus()
     }
-  }, [account])
+  }, [account, changing])
+  // the final upload first; when it didn't reach the account, the question (SignOutConfirm)
+  async function finishSignOut() {
+    // an admin upload still running in this tab asks first and pauses (lib/signOutGuard.ts)
+    if (!canSignOut()) return
+    focusAfterSignOut.current = true
+    try {
+      await signOut()
+      showToast(SIGNED_OUT_MESSAGE, 'info')
+    } finally {
+      // a sign-out that never ended the session must not move focus on a later one from elsewhere
+      if (getAccountSnapshot().account) focusAfterSignOut.current = false
+    }
+  }
+  const signOutFlow = useSignOutFlow(finishSignOut)
+  const signingOut = signOutFlow.busy
 
   if (!account) {
     return (
@@ -286,21 +305,6 @@ function AccountSettings() {
         </div>
       </SideSection>
     )
-  }
-
-  async function onSignOut() {
-    // an admin upload still running in this tab asks first and pauses (lib/signOutGuard.ts)
-    if (!canSignOut()) return
-    setSigningOut(true)
-    focusAfterSignOut.current = true
-    try {
-      await signOut()
-      showToast(SIGNED_OUT_MESSAGE, 'info')
-    } finally {
-      setSigningOut(false)
-      // a sign-out that never ended the session must not move focus on a later one from elsewhere
-      if (getAccountSnapshot().account) focusAfterSignOut.current = false
-    }
   }
 
   return (
@@ -331,11 +335,13 @@ function AccountSettings() {
         )}
       </div>
       <div>
-        <button type="button" onClick={onSignOut} disabled={signingOut} className={buttonClass('secondary')}>
+        {/* aria-disabled while it works, not disabled, so focus stays on it (the question gives it back) */}
+        <button type="button" onClick={signOutFlow.begin} aria-disabled={signingOut || undefined} aria-busy={signingOut || undefined} className={buttonClass('secondary')}>
           <LogOutIcon />
           {signingOut ? 'Signing out…' : 'Sign out'}
         </button>
         <p className="mt-3 text-body text-muted">Signing out keeps your progress on this device.</p>
+        <SignOutConfirm flow={signOutFlow} />
       </div>
     </SideSection>
   )

@@ -239,6 +239,26 @@ describe('pause, reload and continue', () => {
     expect(pending?.uploadId).toBe('u-1')
   })
 
+  it('says how many tries a failed chunk had, "1 try" when a retry could not help', async () => {
+    // a 400 is not retried: one try
+    const refused = fakeServer({ saved: saved(), uploads: { 'u-1': { status: 'uploading', received: [] } } })
+    refused.state.putError = new ApiError(400, 'invalid_chunk_size')
+    const s1 = createUploadSession(refused.deps)
+    s1.resume(localFile(10))
+    await settle()
+    const p1 = s1.getSnapshot().phase
+    expect(p1.kind === 'paused' && p1.message).toMatch(/^Chunk 1 of 3 failed after 1 try\. /)
+
+    // a 503 is retried until the last of its tries
+    const busy = fakeServer({ saved: saved(), uploads: { 'u-1': { status: 'uploading', received: [] } } })
+    busy.state.putError = new ApiError(503, 'unavailable')
+    const s2 = createUploadSession(busy.deps)
+    s2.resume(localFile(10))
+    await settle()
+    const p2 = s2.getSnapshot().phase
+    expect(p2.kind === 'paused' && p2.message).toMatch(/^Chunk 1 of 3 failed after 4 tries\. /)
+  })
+
   it('pauses with a sign-in message and tells the app when the session ends', async () => {
     const server = fakeServer({ saved: saved(), uploads: { 'u-1': { status: 'uploading', received: [] } } })
     server.state.putError = new ApiError(401, 'unauthenticated')

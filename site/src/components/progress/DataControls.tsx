@@ -1,15 +1,14 @@
 import { useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { useAccount } from '../../lib/progress/account'
-import { restartFirstVisit } from '../../lib/progress/preferences'
-import { getProgress, resetProgress } from '../../lib/progress/store'
+import { getProgress } from '../../lib/progress/store'
 import { IMPORT_PROBLEM_COPY, MAX_IMPORT_BYTES, importAddsNothing, importProgress, parseProgressFile, previewImport, type ImportSummary } from '../../lib/progress/transfer'
 import type { ProgressState } from '../../lib/progress/types'
-import { canSignOut } from '../../lib/signOutGuard'
 import { showToast } from '../account/toast'
 import { ConfirmDialog } from './ConfirmDialog'
 import { downloadProgressJson } from './exportProgress'
 import { AlertIcon, DownloadIcon, RefreshIcon, UploadIcon } from './icons'
 import { NOTHING_NEW, importAdds, importHolds, importedMessage } from './importWording'
+import { UNSYNCED_RESET_ADVICE, UNSYNCED_RESET_WARNING, useResetFlow, type ResetFlowState } from './resetFlow'
 import { buttonClass } from './styles'
 
 interface PendingImport {
@@ -18,35 +17,20 @@ interface PendingImport {
   fileName: string
 }
 
+type FocusTarget = () => HTMLElement | null | undefined
+
 /**
  * Export, import (merge) and reset the progress kept in this browser. Works
  * signed out. `afterReset` says where focus goes once the reset button is gone.
+ * Signed in, the reset uploads first and asks when that didn't reach the account (resetFlow.ts).
  */
-export function DataControls({ afterReset }: { afterReset?: () => HTMLElement | null | undefined }) {
-  const { account, signOut, syncNow } = useAccount()
+export function DataControls({ afterReset }: { afterReset?: FocusTarget }) {
+  const { account, syncNow } = useAccount()
   const fileRef = useRef<HTMLInputElement>(null)
   const errorId = useId()
-  const [confirmingReset, setConfirmingReset] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const reset = useResetFlow()
   const [pending, setPending] = useState<PendingImport | null>(null)
   const [importError, setImportError] = useState<string | null>(null)
-
-  async function reset() {
-    // the reset signs out first: an admin upload still running in this tab asks and pauses (lib/signOutGuard.ts)
-    if (account && !canSignOut()) return setConfirmingReset(false)
-    setBusy(true)
-    try {
-      // Signed in: sign out first so the account copy stays safe and doesn't refill this device.
-      if (account) await signOut()
-      resetProgress()
-      // the Days active calendar starts again today (it began at this browser's first visit)
-      restartFirstVisit()
-      showToast('Progress on this device was reset.', 'info')
-    } finally {
-      setBusy(false)
-      setConfirmingReset(false)
-    }
-  }
 
   async function onFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -139,9 +123,9 @@ export function DataControls({ afterReset }: { afterReset?: () => HTMLElement | 
         </Row>
         <Row
           title="Reset all progress"
-          body={account ? 'Clears this browser and signs you out. Your account keeps its copy.' : 'Deletes everything saved on this device. It can’t be undone.'}
+          body={account ? 'Clears this browser and signs you out. Your synced progress stays in your account.' : 'Deletes everything saved on this device. It can’t be undone.'}
           action={
-            <button type="button" onClick={() => setConfirmingReset(true)} className={buttonClass('danger-outline', 'md', 'w-full sm:w-auto')}>
+            <button type="button" onClick={reset.open} className={buttonClass('danger-outline', 'md', 'w-full sm:w-auto')}>
               <RefreshIcon />
               Reset progress
             </button>
@@ -167,23 +151,54 @@ export function DataControls({ afterReset }: { afterReset?: () => HTMLElement | 
         ) : null}
       </ConfirmDialog>
 
+      <ResetDialogs reset={reset} afterReset={afterReset} />
+    </>
+  )
+}
+
+/**
+ * The reset's two dialogs (resetFlow.ts): the confirm, then, signed in, the question when the final
+ * upload didn't reach the account. Both start on Cancel, and focus goes back to "Reset progress".
+ */
+export function ResetDialogs({
+  reset,
+  afterReset,
+}: {
+  reset: Pick<ResetFlowState, 'dialog' | 'busy' | 'account' | 'confirm' | 'resetAnyway' | 'cancel'>
+  afterReset?: FocusTarget
+}) {
+  return (
+    <>
       <ConfirmDialog
-        open={confirmingReset}
+        open={reset.dialog === 'confirm'}
         title="Reset progress on this device?"
-        confirmLabel={busy ? 'Resetting…' : 'Reset progress'}
-        busy={busy}
-        onConfirm={reset}
-        onCancel={() => setConfirmingReset(false)}
+        confirmLabel={reset.busy ? 'Resetting…' : 'Reset progress'}
+        busy={reset.busy}
+        onConfirm={reset.confirm}
+        onCancel={reset.cancel}
         finalFocus={afterReset}
       >
         <p>This deletes everything saved on this device: videos watched, answers, test results and your mistakes log.</p>
-        {account ? (
+        {reset.account !== null ? (
           <p>
-            You’ll be signed out of <strong className="text-ink">{account.username}</strong> first. Your account keeps everything, and signing in again brings it back.
+            Your progress syncs to your account first, then you’re signed out of <strong className="text-ink">{reset.account}</strong>. Signing in again brings it back.
           </p>
         ) : (
           <p>It can’t be undone. Download your progress first if you might want it later.</p>
         )}
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={reset.dialog === 'unsynced'}
+        title="Reset progress now?"
+        confirmLabel={reset.busy ? 'Resetting…' : 'Reset anyway'}
+        busy={reset.busy}
+        onConfirm={reset.resetAnyway}
+        onCancel={reset.cancel}
+        finalFocus={afterReset}
+      >
+        <p>{UNSYNCED_RESET_WARNING}</p>
+        <p>{UNSYNCED_RESET_ADVICE}</p>
       </ConfirmDialog>
     </>
   )

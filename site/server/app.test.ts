@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { AddressInfo } from 'node:net'
-import type { Server } from 'node:http'
+import { request as httpRequest, type Server } from 'node:http'
 import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -56,6 +56,23 @@ async function stop(h: Harness): Promise<void> {
 function sessionCookie(res: Response): string | undefined {
   const raw = res.headers.getSetCookie().find((c) => c.startsWith('tg_session='))
   return raw?.split(';')[0]
+}
+
+/** A GET whose path goes out exactly as written (fetch would resolve `..` and `%2e%2e` first). */
+function rawGet(base: string, path: string): Promise<{ status: number; type: string; body: string }> {
+  const { hostname, port } = new URL(base)
+  return new Promise((resolve, reject) => {
+    const req = httpRequest({ hostname, port, path, method: 'GET' }, (res) => {
+      let body = ''
+      res.setEncoding('utf8')
+      res.on('data', (piece: string) => {
+        body += piece
+      })
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, type: String(res.headers['content-type'] ?? ''), body }))
+    })
+    req.on('error', reject)
+    req.end()
+  })
 }
 
 function setCookieHeader(res: Response): string {
@@ -155,6 +172,26 @@ describe('basics', () => {
     const res = await fetch(`${h.base}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{nope' })
     expect(res.status).toBe(400)
     expect(await res.json()).toEqual({ error: 'invalid_json' })
+  })
+
+  it('names a body it cannot read by its status, never the generic bad_request', async () => {
+    const origin = { Origin: h.base }
+    const body = JSON.stringify({ username: 'x', password: 'y' })
+    const latin1 = await json(h.base, '/api/auth/signup', { body: { username: 'x', password: 'y' }, headers: { ...origin, 'Content-Type': 'application/json; charset=latin1' } })
+    expect(latin1.status).toBe(415)
+    expect(await latin1.json()).toEqual({ error: 'unsupported_media_type' })
+    const unknown = await fetch(`${h.base}/api/auth/signup`, { method: 'POST', headers: { ...origin, 'Content-Type': 'application/json', 'Content-Encoding': 'x-made-up' }, body })
+    expect(unknown.status).toBe(415)
+    expect(await unknown.json()).toEqual({ error: 'unsupported_media_type' })
+    for (const encoding of ['br', 'gzip']) {
+      const res = await fetch(`${h.base}/api/auth/signup`, { method: 'POST', headers: { ...origin, 'Content-Type': 'application/json', 'Content-Encoding': encoding }, body })
+      expect(res.status, encoding).toBe(400)
+      expect(await res.json(), encoding).toEqual({ error: 'invalid_body' })
+    }
+    // the routes' own codes are untouched: a readable body with a bad username
+    const plain = await json(h.base, '/api/auth/signup', { body: { username: 'x', password: 'y' }, headers: origin })
+    expect(plain.status).toBe(400)
+    expect(await plain.json()).toEqual({ error: 'invalid_username' })
   })
 })
 
@@ -850,15 +887,33 @@ describe('media', () => {
     const bad = await fetch(`${h.base}/media/videos/clip.mp4`, { headers: { Range: 'bytes=5000-6000' } })
     expect(bad.status).toBe(416)
     expect(bad.headers.get('content-range')).toBe(`bytes */${VIDEO_BYTES}`)
-    await bad.arrayBuffer()
+    expect(await bad.json()).toEqual({ error: 'range_not_satisfiable' })
 
     const missing = await fetch(`${h.base}/media/videos/nope.mp4`)
     expect(missing.status).toBe(404)
     expect(await missing.json()).toEqual({ error: 'not_found' })
+  })
 
-    const traversal = await fetch(`${h.base}/media/..%2F..%2Fpackage.json`)
-    expect(traversal.status).toBeGreaterThanOrEqual(400)
-    await traversal.arrayBuffer()
+  it('refuses a path out of the media folder with 403 forbidden, and a failed If-Match with 412', async () => {
+    // fetch would resolve the dots itself, so the first two go out as written with node:http
+    for (const path of ['/media/../server/index.ts', '/media/%2e%2e/server/index.ts']) {
+      const res = await rawGet(h.base, path)
+      expect(res.status, path).toBe(403)
+      expect(res.type, path).toBe('application/json; charset=utf-8')
+      expect(JSON.parse(res.body), path).toEqual({ error: 'forbidden' })
+    }
+    for (const path of ['/media/..%2F..%2Fpackage.json', '/media/..%5c..%5cpackage.json']) {
+      const res = await fetch(h.base + path)
+      expect(res.status, path).toBe(403)
+      expect(await res.json(), path).toEqual({ error: 'forbidden' })
+    }
+    const file = await fetch(`${h.base}/media/videos/clip.mp4`, { method: 'HEAD' })
+    const fileTag = file.headers.get('etag')
+    expect(fileTag).toBeTruthy()
+    const stale = await fetch(`${h.base}/media/videos/clip.mp4`, { headers: { 'If-Match': '"not-this-one"' } })
+    expect(stale.status).toBe(412)
+    expect(stale.headers.get('etag')).not.toBe(fileTag) // the file's validator is dropped from the error
+    expect(await stale.json()).toEqual({ error: 'precondition_failed' })
   })
 
   it('does not serve the SPA outside production', async () => {
@@ -917,6 +972,10 @@ describe('production mode', () => {
     const missing = await fetch(`${prod.base}/assets/index-gone.js`)
     expect(missing.status).toBe(404)
     await missing.arrayBuffer()
+
+    const traversal = await rawGet(prod.base, '/assets/%2e%2e/index.html')
+    expect(traversal.status).toBe(403)
+    expect(JSON.parse(traversal.body)).toEqual({ error: 'forbidden' })
 
     const favicon = await fetch(`${prod.base}/favicon.svg`)
     expect(favicon.status).toBe(200)

@@ -17,6 +17,7 @@ import type { NextStep } from '../../lib/nextStep'
 import lessonPageSource from '../../pages/LessonPage.tsx?raw'
 import { ReviewCard } from '../course/LessonCards'
 import { EXTENSION_HINT, ExtensionBadge } from '../course/LessonRow'
+import { PrintToolbar } from '../print/PrintToolbar'
 import { BUTTON_VARIANTS } from '../ui/buttonClasses'
 import overlay from '../video/CalloutOverlay.tsx?raw'
 import { KeyIdeas } from './KeyIdeas'
@@ -190,11 +191,37 @@ describe('focus outlines in the lesson, the player, Report a mistake and the pri
 })
 
 describe('the print pages’ sticky toolbar (print/PrintToolbar.tsx)', () => {
-  const toolbar = readText(new URL('../print/PrintToolbar.tsx', import.meta.url))
-  const bar = (/<div data-print-hide className="([^"]*)"/.exec(toolbar)?.[1] ?? '').split(/\s+/)
+  const html = renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(PrintToolbar, {
+        backTo: '/units',
+        backLabel: 'Back to Unit 1',
+        choicesLabel: 'Package',
+        choices: ['Notes', 'Notes (filled in)', 'Workbook', 'Workbook solutions'].map((label, i) => ({ label, to: `/print/unit/x?kind=${i}`, current: i === 3 })),
+      }),
+    ),
+  )
+  const bar = (/^<div data-print-hide="[^"]*" class="([^"]*)"/.exec(html)?.[1] ?? '').split(/\s+/)
+
+  it('is pinned only where it takes a small part of the window: from 640 px wide and 600 px tall (edge-print, Dec 4: 38% at 200% zoom)', () => {
+    expect(bar, 'pinned from sm and 37.5rem tall').toContain('sm:[@media(min-height:37.5rem)]:sticky')
+    // never pinned at every size, as before
+    expect(bar.filter((c) => c === 'sticky' || /^(max-sm|sm|md|lg):sticky$/.test(c))).toEqual([])
+    expect(bar).toContain('top-0')
+  })
+
+  it('shows every version on a phone, wrapping instead of a sideways strip that hid the current one (phones-layout, Dec 4)', () => {
+    const strip = /<nav aria-label="Package"[^>]*><ul class="([^"]*)"/.exec(html)?.[1].split(/\s+/) ?? []
+    expect(strip).toContain('flex-wrap')
+    expect(strip.filter((c) => /overflow-x-(auto|scroll)|no-scrollbar|^rounded-full$/.test(c))).toEqual([])
+    expect([...html.matchAll(/<a [^>]*>([^<]*)<\/a>/g)].map((m) => m[1])).toEqual(expect.arrayContaining(['Notes', 'Notes (filled in)', 'Workbook', 'Workbook solutions']))
+    expect(html).toMatch(/aria-current="page"[^>]*>Workbook solutions</)
+  })
 
   it('keeps its white text at 4.5:1 or more when the white sheet scrolls under it, in every theme', () => {
-    expect(bar, 'the sticky bar').toContain('sticky')
+    expect(bar, 'the bar').toContain('sm:[@media(min-height:37.5rem)]:sticky')
     const fill = bar.map((c) => /^bg-([a-z-]+?)(?:\/(\d+))?$/.exec(c)).find(Boolean)
     expect(fill, 'the bar takes a bg-* fill').toBeTruthy()
     const [, token, percent] = fill as RegExpExecArray
@@ -372,14 +399,15 @@ describe('monochrome lesson page with white pills (owner: colour only from the c
 })
 
 describe('Up next under the lesson video on a narrow phone (owner item E5)', () => {
-  const step: NextStep = { kind: 'practice', label: 'Practice · The Chain Rule', short: 'Practice', meta: 'Best 75% · aim for 70% on a new set', href: '/practice/x', action: 'Try again' }
+  // the longest facts the bar shows: a best under the pass mark with the aim (nextStep.ts, retryMeta)
+  const step: NextStep = { kind: 'practice', label: 'Practice · The Chain Rule', short: 'Practice', meta: 'Best 60% · aim for 70% on a new set', href: '/practice/x', action: 'Try again' }
   const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(UpNextBar, { step })))
   const classesOf = (pattern: RegExp) => (pattern.exec(html)?.[1] ?? '').split(/\s+/)
 
   it('never cuts the step’s name off, and keeps every fact whole', () => {
     expect(html).not.toContain('truncate')
     expect(html).toContain('>Practice</p>')
-    expect([...html.matchAll(/<span class="whitespace-nowrap">([^<]*)<\/span>/g)].map((m) => m[1])).toEqual(['Best 75%', 'aim for 70% on a new set'])
+    expect([...html.matchAll(/<span class="whitespace-nowrap">([^<]*)<\/span>/g)].map((m) => m[1])).toEqual(['Best 60%', 'aim for 70% on a new set'])
   })
 
   it('moves the button under the text where both do not fit, instead of squeezing the text', () => {

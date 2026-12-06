@@ -911,6 +911,21 @@ describe('the pages render', () => {
     expect(savedPage).not.toContain('Not saved yet')
   }, 120_000)
 
+  it('the re-timing panel says truthfully why its times are locked: a cancelled upload, not past review', () => {
+    const { job, replaces } = replacementJob(quotientBase(), null)
+    // without React's <!-- --> between the reason and the rest of the sentence
+    const page = (patch: Partial<Job>) =>
+      text(
+        renderToStaticMarkup(
+          createElement(RetimePanel, { job: { ...job, ...patch }, replaces, editable: false, onSave: async () => {}, onAuthLost: noop, onState: noop }),
+        ).replace(/<!-- -->/g, ''),
+      )
+    const cancelled = page({ status: 'rejected', step: 'upload_cancelled' })
+    expect(cancelled).toContain("This job's upload was cancelled, so its times can't change.")
+    expect(cancelled).not.toContain('past review')
+    expect(page({ status: 'published', step: 'published' })).toContain("This job is past review, so its times can't change.")
+  }, 120_000)
+
   it('the re-timing panel explains a moment the video on the site now leaves out', () => {
     const notesT = quotientMoments().notes[0].t
     const current = shiftedOverride(JOB_1, [[notesT, null]])

@@ -4,11 +4,12 @@
  *
  * The assessment blueprints (`unitTestBlueprint`, `examBlueprint`, engine) and the progress
  * selectors are the source of truth; this module only shapes their numbers for the course pages.
- * (It imports engine/assessments directly, not engine/api, so the answer checker stays out of the
- * course-page bundles.)
+ * It reads the blueprints through content/assessmentFacts.ts, which has them worked out ahead of
+ * time for the published course, so no page plans a test while it renders (that sampled hundreds
+ * of generated questions on the main thread).
  */
+import { examFacts, unitTestFacts } from '../../content/assessmentFacts'
 import type { Course, Lesson, Unit } from '../../content/types'
-import { examBlueprint, unitTestBlueprint } from '../../engine/assessments'
 import { ontarioLevel, sessionScorePct, type OntarioLevel } from '../../lib/progress/selectors'
 import type { ProgressState, SessionRecord } from '../../lib/progress/types'
 
@@ -69,7 +70,7 @@ function fromBlueprint(scope: Course | Unit, b: { questions: number; minutes: nu
 export function unitTestInfo(unit: Unit): AssessmentInfo {
   const hit = unitCache.get(unit.id)
   if (hit) return hit
-  const info = fromBlueprint(unit, unitTestBlueprint(unit))
+  const info = fromBlueprint(unit, unitTestFacts(unit))
   unitCache.set(unit.id, info)
   return info
 }
@@ -78,7 +79,7 @@ export function unitTestInfo(unit: Unit): AssessmentInfo {
 export function examInfo(course: Course): AssessmentInfo {
   const hit = examCache.get(course.id)
   if (hit) return hit
-  const info = fromBlueprint(course, examBlueprint(course))
+  const info = fromBlueprint(course, examFacts(course))
   examCache.set(course.id, info)
   return info
 }

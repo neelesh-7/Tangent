@@ -16,7 +16,7 @@
 import { useSyncExternalStore } from 'react'
 import { SAME_DURATION_SEC } from '../../content/videoOverride'
 import { uuid } from './ids'
-import { applyAttemptToSkills, applySessionEnd, bonusApplies } from './mastery'
+import { applyAttemptToSkills, applySessionEnd, bonusApplies, PRACTICE_PROFICIENT_MIN_QUESTIONS, recomputeSkills } from './mastery'
 import { mergeProgress } from './merge'
 import { coerceMarks, createEmptyProgress, latestStamp, normalizeProgress, trimHistory } from './state'
 import { parseJson, safeStorage } from './storage'
@@ -116,7 +116,12 @@ function load(): ProgressState {
   const raw = storage.get(STORAGE_KEY)
   if (raw === null) return createEmptyProgress()
   const parsed = normalizeProgress(parseJson(raw))
-  if (parsed) return parsed
+  if (parsed) {
+    const settled = settleBonusAnswers(parsed)
+    // a set saved the old way is read the new way: saved so, once (ensure sets `state` before the write runs)
+    if (settled !== parsed) scheduleWrite()
+    return settled
+  }
   if (storage.get(UNREADABLE_BACKUP_KEY) === null) storage.set(UNREADABLE_BACKUP_KEY, raw)
   return createEmptyProgress()
 }
@@ -130,6 +135,99 @@ function ensure(): ProgressState {
     attachGlobalListeners()
   }
   return state
+}
+
+// ---------------------------------------------------------------------------
+// The bonus question's answer
+// ---------------------------------------------------------------------------
+
+/**
+ * Before this version the practice runner saved the bonus question's answer as one more of the set's
+ * answers, so the saved set disagreed with the summary the learner saw: a missed bonus lowered the
+ * score (7 of 9, where the summary said 7 of 8 and "your score stays as it was") and a redeemed one
+ * read 8 of 9. Now the bonus answer is saved with the set's session id (review and the mistakes list
+ * count it like any answer) but not as one of the set's answers (recordAttempt's `bonus`), and a
+ * redeemed set counts its forgiven miss as right (finishSession). Skills follow the set's own answers
+ * too (mastery.ts applySessionEnd and its replay read `attemptIds`), plus a redeemed set's right bonus
+ * answer, which joins its kind's tally as it did in the set (mastery.ts endOfSessionAttempts). A set
+ * saved the old way is read the new way where that can't change a skill's level (settleBonusAnswers).
+ *
+ * Every practice set started since has an id that begins with this (startSession), so it is never
+ * read the old way; a practice set without it was saved by an older version. The mark is in the id
+ * because the id is the one part of a session every copy keeps as it is: the server stores sessions
+ * whole, but the app's own reading (state.ts coerceSession, in this version and in older ones still
+ * open in a tab) keeps only the fields it knows, so an older tab would drop a new field when it saves.
+ * Old ids are plain uuids (hex digits), which never begin with it.
+ */
+export const BONUS_APART_PREFIX = 'p2-'
+
+/** The practice set was started by a version that saves its bonus answer apart (BONUS_APART_PREFIX). */
+const savesBonusApart = (x: SessionRecord): boolean => x.id.startsWith(BONUS_APART_PREFIX)
+
+/**
+ * The bonus answer a practice set saved the old way holds (its last answer), or null for none.
+ * The bonus came only after a set with every question answered and exactly one of them missed, and
+ * asked the same kind of question (skill) at the same difficulty as the missed one (PracticeRunner
+ * buildBonus). So the last answer is the bonus when it is like the set's one miss and:
+ * - the set says the bonus was redeemed and still has fewer right than answers (the old way counted
+ *   the forgiven miss as wrong), and the set asked the missed kind of question at least twice. The
+ *   old way counted the bonus answer in that kind's end-of-set tally too, and a perfect set makes a
+ *   kind proficient only with 2 or more questions on it (mastery.ts practiceLevel). This version's
+ *   replay still counts a redeemed bonus answer saved apart (mastery.ts endOfSessionAttempts), but an
+ *   older version (a tab or device not yet reloaded) replays a set by its own answers only: with one
+ *   question in the set, reading it the new way could let that version take back the level it
+ *   reached, so it stays as saved (its score is already 100 %, sessionScorePct);
+ * - or it is wrong too, in a lesson's set. A set that ended with two misses of the same kind at the
+ *   same difficulty, and so had no bonus, reads the same: only a lesson with two such questions can
+ *   give one, and only in sets saved before the change.
+ * `outside`: the session has an answer saved outside the set, which only the new way saves.
+ */
+function legacyBonusAnswer(x: SessionRecord, byId: ReadonlyMap<string, Attempt>, outside: boolean): Attempt | null {
+  if (x.mode !== 'practice' || x.finishedAt === null || savesBonusApart(x) || outside || x.attemptIds.length < 3) return null
+  const own = x.attemptIds.map((id) => byId.get(id))
+  // some answers were folded into the baseline (old history): nothing to tell from
+  if (own.some((a) => a === undefined)) return null
+  const set = own.slice(0, -1) as Attempt[]
+  const last = own[own.length - 1] as Attempt
+  const missed = set.filter((a) => !a.correct)
+  if (missed.length !== 1) return null
+  const [one] = missed as [Attempt]
+  if (one.skillId !== last.skillId || one.difficulty !== last.difficulty) return null
+  if (x.bonusRedeemed === true) {
+    const asked = set.filter((a) => a.skillId === one.skillId).length
+    return last.correct && x.correct < x.total && asked >= PRACTICE_PROFICIENT_MIN_QUESTIONS ? last : null
+  }
+  // the per-skill sets (since removed) asked one skill throughout, so a second miss like the first was common
+  if (last.correct || (x.scope !== undefined && x.scope.kind !== 'lesson')) return null
+  return last
+}
+
+/**
+ * `s` with every practice set saved the old way (BONUS_APART_PREFIX) read the new way: the bonus
+ * answer stays in `attempts` with the set's session id, but leaves the set's answers, so the set
+ * scores its own questions (a redeemed one counts its miss as right). Skills are replayed when a set
+ * changes, so they follow the sets as saved now. The same object when nothing changes, and reading
+ * a settled state again changes nothing (its bonus answers are now outside their sets).
+ */
+function settleBonusAnswers(s: ProgressState): ProgressState {
+  if (!s.sessions.some((x) => x.mode === 'practice' && x.finishedAt !== null && x.attemptIds.length >= 3 && !savesBonusApart(x))) return s
+  const byId = new Map(s.attempts.map((a) => [a.id, a]))
+  const listed = new Set(s.sessions.flatMap((x) => x.attemptIds))
+  const outside = new Set<string>()
+  for (const a of s.attempts) if (!listed.has(a.id)) outside.add(a.sessionId)
+  let changed = false
+  const sessions = s.sessions.map((x) => {
+    const bonus = legacyBonusAnswer(x, byId, outside.has(x.id))
+    if (!bonus) return x
+    changed = true
+    const attemptIds = x.attemptIds.filter((id) => id !== bonus.id)
+    const total = Math.max(attemptIds.length, x.total - 1)
+    return { ...x, attemptIds, total, correct: x.bonusRedeemed === true ? total : Math.min(x.correct, total) }
+  })
+  if (!changed) return s
+  const next: ProgressState = { ...s, sessions }
+  next.skills = recomputeSkills(next)
+  return next
 }
 
 /** Returns false when the progress could only be kept in memory. */
@@ -269,12 +367,14 @@ function onStorage(e: StorageEvent): void {
     commit(createEmptyProgress(), 'external')
     return
   }
-  const incoming = normalizeProgress(parseJson(e.newValue))
-  if (!incoming) return
+  const saved = normalizeProgress(parseJson(e.newValue))
+  if (!saved) return
+  // a tab still running an older version saves its bonus answers the old way
+  const incoming = settleBonusAnswers(saved)
   lastStamp = Math.max(lastStamp, latestStamp(incoming))
   if (unwritten && incoming.deviceId === state.deviceId) {
     // both tabs changed things; keep both
-    commit(mergeProgress(state, incoming), 'external')
+    commit(settleBonusAnswers(mergeProgress(state, incoming)), 'external')
     scheduleWrite()
   } else {
     // storage already holds exactly this value; nothing of ours left to write
@@ -543,7 +643,8 @@ export function startSession(mode: SessionMode, lessonId: string | null, opts?: 
   const s = ensure()
   const startedAt = stamp()
   const record: SessionRecord = {
-    id: uuid(),
+    // a practice set started now saves its bonus answer apart: marked so, it is never read the old way
+    id: mode === 'practice' ? `${BONUS_APART_PREFIX}${uuid()}` : uuid(),
     mode,
     lessonId,
     startedAt,
@@ -563,12 +664,27 @@ export function startSession(mode: SessionMode, lessonId: string | null, opts?: 
   return record
 }
 
+export interface RecordAttemptOptions {
+  /**
+   * The answer to a practice set's bonus question (BONUS_APART_PREFIX): saved with the set's
+   * session id, so review and the mistakes list count it like any answer, but not as one of the
+   * set's answers, so the set's score stays its own questions'. Only a right one changes it, through
+   * finishSession's `bonusRedeemed`; a missed one never lowers it.
+   */
+  bonus?: boolean
+}
+
+/** The bonus answers recorded on this page, kept out of a set finishSession has to rebuild from its answers. */
+const bonusAnswerIds = new Set<string>()
+
 /** Records one answered problem and updates skill stats/mastery. Returns the stored attempt. */
-export function recordAttempt(a: Omit<Attempt, 'id' | 'ts'>): Attempt {
+export function recordAttempt(a: Omit<Attempt, 'id' | 'ts'>, opts?: RecordAttemptOptions): Attempt {
   const s = ensure()
   const attempt: Attempt = { ...a, id: uuid(), ts: stamp() }
+  const inSet = opts?.bonus !== true
+  if (!inSet) bonusAnswerIds.add(attempt.id)
   const sessions = s.sessions.map((x) =>
-    x.id === attempt.sessionId && x.finishedAt === null
+    inSet && x.id === attempt.sessionId && x.finishedAt === null
       ? {
           ...x,
           attemptIds: [...x.attemptIds, attempt.id],
@@ -621,8 +737,9 @@ export function finishSession(sessionId: string, opts?: FinishSessionOptions): S
   const byId = new Map(s.attempts.map((a) => [a.id, a]))
   if (!session) {
     // The record vanished (e.g. progress was reset in another tab mid-session).
-    // Rebuild it from its attempts if there are any; otherwise hand back an unsaved stub.
-    const own = s.attempts.filter((a) => a.sessionId === sessionId)
+    // Rebuild it from its attempts if there are any; otherwise hand back an unsaved stub. A practice
+    // set's bonus answer has its session id but isn't one of its answers (recordAttempt's `bonus`).
+    const own = s.attempts.filter((a) => a.sessionId === sessionId && !bonusAnswerIds.has(a.id))
     const scope = opts?.scope && opts.scope.id ? { kind: opts.scope.kind, id: opts.scope.id } : undefined
     // a unit test, the exam or a challenge spans lessons; skill practice keeps its lesson
     const crossLesson = scope !== undefined && scope.kind !== 'skill' && scope.kind !== 'lesson'
@@ -649,14 +766,26 @@ export function finishSession(sessionId: string, opts?: FinishSessionOptions): S
   const own = finished.attemptIds.map((id) => byId.get(id)).filter((a): a is Attempt => a !== undefined)
   const marks = opts?.marks === undefined ? null : coerceMarks(opts.marks)
   if (marks) finished.marks = marks
-  // Only a practice set with exactly one miss can be redeemed (mastery.ts → bonusApplies).
-  if (opts?.bonusRedeemed === true && bonusApplies({ mode: finished.mode, bonusRedeemed: true }, own)) finished.bonusRedeemed = true
+  // Only a practice set with exactly one miss can be redeemed (mastery.ts → bonusApplies). Its miss is
+  // forgiven: the set counts as all right, as the summary shows it (8 of 8 correct).
+  if (opts?.bonusRedeemed === true && bonusApplies({ mode: finished.mode, bonusRedeemed: true }, own)) {
+    finished.bonusRedeemed = true
+    finished.correct = Math.min(finished.total, finished.correct + 1)
+  }
   const exists = s.sessions.some((x) => x.id === sessionId)
+  const sessions = exists ? s.sessions.map((x) => (x.id === sessionId ? finished : x)) : [...s.sessions, finished]
+  // a redeemed set's right bonus answer (saved with its session id, but no session lists it) joins its
+  // kind's end-of-set tally, as the replay counts it (mastery.ts endOfSessionAttempts)
+  let apart: Attempt[] = []
+  if (finished.bonusRedeemed === true) {
+    const listed = new Set(sessions.flatMap((x) => x.attemptIds))
+    apart = s.attempts.filter((a) => a.sessionId === sessionId && !listed.has(a.id))
+  }
   commit(
     {
       ...s,
-      sessions: exists ? s.sessions.map((x) => (x.id === sessionId ? finished : x)) : [...s.sessions, finished],
-      skills: applySessionEnd(s.skills, finished, own),
+      sessions,
+      skills: applySessionEnd(s.skills, finished, own, apart),
       updatedAt: finishedAt,
     },
     'local',
@@ -674,7 +803,8 @@ export function replaceProgress(next: ProgressState): void {
   const normalized = normalizeProgress(next)
   if (!normalized) throw new TypeError('replaceProgress: not a valid ProgressState')
   lastStamp = Math.max(lastStamp, latestStamp(normalized))
-  commit(normalized, 'replace')
+  // the server copy, or a device still running an older version, may hold sets saved the old way
+  commit(settleBonusAnswers(normalized), 'replace')
 }
 
 export function resetProgress(): void {

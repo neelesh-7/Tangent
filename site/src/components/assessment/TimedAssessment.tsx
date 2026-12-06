@@ -23,8 +23,18 @@ import { cx } from '../ui/cx'
 import { Dialog } from '../ui/Dialog'
 import { ChevronLeftIcon, ChevronRightIcon, FlagIcon } from '../ui/Icon'
 import { AssessmentResults } from './AssessmentResults'
+import { focusIntroTitle } from './introFocus'
 import { assessmentLayout, assessmentMarks, limitMinutesFor, type AssessmentLayout } from './layout'
-import { bankTime, clearAssessment, loadAssessment, saveAssessment, type AssessmentActiveState, type AssessmentRef, type AssessmentState } from './storage'
+import {
+  bankTime,
+  clearAssessment,
+  isReloadOfThisPage,
+  loadAssessment,
+  saveAssessment,
+  type AssessmentActiveState,
+  type AssessmentRef,
+  type AssessmentState,
+} from './storage'
 
 export type TimedMode = Extract<SessionRecord['mode'], 'unit-test' | 'exam'>
 
@@ -103,6 +113,10 @@ export function TimedAssessment(props: TimedAssessmentProps) {
     if (!saved || !regenerate(saved.refs)) return null // its questions can no longer be rebuilt
     // an unfinished test that was already submitted elsewhere (another tab) is stale
     if (saved.phase === 'active' && sessionFinished(saved.sessionId)) return null
+    // just-finished results come back on a reload of this page only: found on any other visit, they
+    // are from a page the learner left by a full page load (which skips the unmount cleanup below), and
+    // "Take the exam again" or a unit test link must open the start screen (the persist effect clears them)
+    if (saved.phase === 'results' && !isReloadOfThisPage()) return null
     // resumed (a reload, or back on the page): the time it was away doesn't count toward its question
     return saved.phase === 'active' ? { ...saved, currentSince: Date.now() } : saved
   })
@@ -111,6 +125,9 @@ export function TimedAssessment(props: TimedAssessmentProps) {
   const [notice, setNotice] = useState<string | null>(null)
   /** Start was just pressed (not a resumed test): the run brings question 1 into view and focuses it */
   const [justStarted, setJustStarted] = useState(false)
+  /** times the start screen took over from the results or a run (0 on a first visit): each opens at its top, its title focused */
+  const [introShown, setIntroShown] = useState(0)
+  const introRef = useRef<HTMLDivElement>(null)
   const refs = state?.refs
   const entries = useMemo(() => (refs ? (regenerate(refs) ?? []) : []), [refs])
   const layout = useMemo(() => assessmentLayout(entries.map((e) => ({ ref: e.ref as AssessmentRef, problem: e.problem })), partTitles), [entries, partTitles])
@@ -123,7 +140,9 @@ export function TimedAssessment(props: TimedAssessmentProps) {
   useEffect(() => warmUp(), [])
 
   // Persist on every change. An unfinished test survives closing the tab (localStorage); results are
-  // cleared when the learner leaves the page (a refresh skips unmount cleanup, so they survive it).
+  // cleared when the learner leaves the page by a link (unmount cleanup). A full page load skips that
+  // cleanup, a refresh and leaving by a typed address alike, so the initial state keeps saved results
+  // only on a reload of this page (isReloadOfThisPage).
   useEffect(() => {
     if (state) saveAssessment(state)
     else clearAssessment(storageKey)
@@ -160,9 +179,17 @@ export function TimedAssessment(props: TimedAssessmentProps) {
       setState(null)
       setDraft(generateEntries(build()).entries)
       setNotice(message)
+      setIntroShown((n) => n + 1)
     },
     [build],
   )
+
+  // The start screen after Retake (or a run handed in elsewhere): back at the page's top, with focus on
+  // its title (or the notice above it), since the button that had focus is gone (introFocus.ts).
+  useEffect(() => {
+    if (introShown > 0) focusIntroTitle(introRef.current)
+  }, [introShown])
+
   const onFinishedElsewhere = useCallback(() => toIntro(`This ${noun} was handed in in another tab. Its result is saved in your progress.`), [toIntro, noun])
 
   const start = () => {
@@ -236,7 +263,14 @@ export function TimedAssessment(props: TimedAssessmentProps) {
     )
   }
 
-  return <Container>{renderIntro({ draft, layout: draftLayout, minutes: limitFor(minutes, draft), marks: marksOf(draft), onStart: start, startError, notice })}</Container>
+  // the wrapper adds no box of its own (display: contents): it only finds the title for the focus above
+  return (
+    <Container>
+      <div ref={introRef} className="contents">
+        {renderIntro({ draft, layout: draftLayout, minutes: limitFor(minutes, draft), marks: marksOf(draft), onStart: start, startError, notice })}
+      </div>
+    </Container>
+  )
 }
 
 // ---------------------------------------------------------------------------

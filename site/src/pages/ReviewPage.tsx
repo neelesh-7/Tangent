@@ -18,6 +18,7 @@ import { warmUp } from '../components/problem/warmUp'
 import { Button } from '../components/ui/Button'
 import { PageHeader } from '../components/ui/PageHeader'
 import { RotateIcon, SparkleIcon, TargetIcon } from '../components/ui/Icon'
+import { useSlugRedirect } from './slugRedirect'
 
 /**
  * /review (optional ?lessonId=): a personalized set built from the learner's own mistakes, plus
@@ -26,7 +27,8 @@ import { RotateIcon, SparkleIcon, TargetIcon } from '../components/ui/Icon'
  * (owner, Nov 28: no skills anywhere) and says no more than a learner needs to start: each group's
  * question count, the exact mistakes the set aims at (with their lessons), the lessons it draws on
  * (in course order, the same list as My progress's "Review due" row) and the Start button (owner:
- * no explanatory paragraph). Like practice: on the site's grid, no scroll effects.
+ * no explanatory paragraph). Like practice: on the site's grid, no scroll effects. An old link with
+ * a lesson id in ?lessonId= moves to the slug address (useSlugRedirect).
  */
 export default function ReviewPage() {
   const [params] = useSearchParams()
@@ -34,6 +36,8 @@ export default function ReviewPage() {
   const lessonId = lessonParam ? lessonIdFromKey(lessonParam) : undefined
   const focus = params.get('focus') === 'due' ? 'due' : undefined
   const loc = lessonId ? getLesson(lessonId) : undefined
+  const redirect = useSlugRedirect(undefined, { lessonId: 'lesson' })
+  if (redirect) return redirect
 
   return (
     <Container className="pb-[calc(3rem+4vw)]">

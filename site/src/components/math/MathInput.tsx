@@ -78,9 +78,10 @@ function revealField(mf: MathfieldElement) {
 
 /**
  * React wrapper around MathLive's <math-field>. MathLive is loaded lazily on
- * first mount; until then a same-sized placeholder keeps the layout stable.
+ * first mount; until then a same-sized placeholder keeps the layout stable
+ * (.tg-math-standin: the field's height at each size, math-input.css).
  * If the library fails to load, a plain text input is used instead (the
- * engine still understands typed answers like 3/4 or x^2).
+ * engine still understands typed answers like 3/4 or x^2), the same height.
  */
 export function MathInput({
   value,
@@ -227,7 +228,7 @@ export function MathInput({
       spellCheck={false}
       // focus: the white border and a 2 px white outline around it (5:1 on the page and the panels);
       // checked: the mark colours (the tick or cross beside the box says which, ProblemCard)
-      className="tg-math-fallback block min-h-12 w-full rounded-xl border-[1.5px] border-field bg-surface px-3 py-2 font-mono text-lg text-ink placeholder:text-faint focus:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-brand-500 data-[locked=true]:bg-surface-2 data-[status=correct]:border-success-mark data-[status=correct]:bg-success-soft data-[status=wrong]:border-danger-mark data-[status=wrong]:bg-danger-soft"
+      className="tg-math-fallback tg-math-standin block w-full rounded-xl border-[1.5px] border-field bg-surface px-3 py-2 font-mono text-lg text-ink placeholder:text-faint focus:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-brand-500 data-[locked=true]:bg-surface-2 data-[status=correct]:border-success-mark data-[status=correct]:bg-success-soft data-[status=wrong]:border-danger-mark data-[status=wrong]:bg-danger-soft"
       value={value}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => {
@@ -240,6 +241,7 @@ export function MathInput({
       aria-label={ariaLabel}
       aria-describedby={describedBy}
       placeholder={placeholder}
+      data-size={size}
       data-locked={disabled ? 'true' : undefined}
       data-status={status}
     />
@@ -256,8 +258,10 @@ export function MathInput({
       data-locked={disabled ? 'true' : undefined}
     />
   ) : (
+    // the field's own height at this size (math-input.css), so nothing moves when MathLive arrives
     <div
-      className="flex min-h-12 w-full items-center rounded-xl border-[1.5px] border-field bg-surface px-3 text-faint"
+      className="tg-math-standin flex w-full items-center rounded-xl border-[1.5px] border-field bg-surface px-3 text-faint"
+      data-size={size}
       aria-busy="true"
       aria-label={`${ariaLabel} (loading)`}
       role="status"

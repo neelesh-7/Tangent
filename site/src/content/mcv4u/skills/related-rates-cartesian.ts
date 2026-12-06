@@ -320,18 +320,23 @@ function carsHead(k: Cars): SolutionStep[] {
       ? `a = ${k.head}\\text{ km} + ${k.vA}\\text{ km/h} \\times ${given(k.T)}\\text{ h} = ${k.a}\\text{ km}`
       : `a = ${k.vA}\\text{ km/h} \\times ${given(k.T)}\\text{ h} = ${k.a}\\text{ km}`
   const bLine = `b = ${k.vB}\\text{ km/h} \\times ${given(tB(k))}\\text{ h} = ${k.b}\\text{ km}`
-  const timeWords =
+  // a and b on lines of their own (side by side they ran off a phone screen), each after the words about its time
+  const aWords =
+    k.kind === 'head' ? ` ${cap(nA)} also had its ${k.head} km head start.` : k.kind === 'same' ? ` They left together, so both have travelled for ${fmtH(k.T)}.` : ''
+  // after A's head start, "The same for B" would read as if B had one too
+  const bWords =
     k.kind === 'later'
-      ? `${nB} left ${fmtH(k.delay)} later, so it has only travelled for ${fmtH(tB(k))}.`
+      ? `${cap(nB)} left ${fmtH(k.delay)} later, so it has only travelled for ${fmtH(tB(k))}.`
       : k.kind === 'head'
-        ? `${nA} also had its ${k.head} km head start.`
-        : `They left together, so both have travelled for ${fmtH(k.T)}.`
+        ? `${cap(nB)} had no head start.`
+        : `The same for ${nB}.`
   return [
     givensStep(carsGivens(k), '\\frac{dc}{dt}', `Let $a$ be ${nA}'s distance from ${st.place}, $b$ be ${nB}'s, and $c$ the distance between them.`),
     {
-      text: `The relationship is hidden, so draw it: the two paths meet at a right angle, and $c$ joins the two ${st.noun[0].split(' ')[0]}s. Turn each rate into a distance: rate × time. ${timeWords}`,
-      math: `${aLine} \\qquad ${bLine}`,
+      text: `The relationship is hidden, so draw it: the two paths meet at a right angle, and $c$ joins the two ${st.noun[0].split(' ')[0]}s. Turn each rate into a distance: rate × time.${aWords}`,
+      math: aLine,
     },
+    { text: bWords, math: bLine },
     { text: 'The distances form a right triangle, so use the Pythagorean theorem.', math: 'a^{2} + b^{2} = c^{2} \\quad (1)' },
     {
       text: 'Take the derivative of every term with respect to time (Leibniz notation, chain rule).',
@@ -386,7 +391,7 @@ function carsInfo(id: CarsMistake, k: Cars): MisconceptionInfo {
     case 'same-time':
       return {
         label,
-        explanation: `${st.noun[1]} left ${fmtH(k.delay)} later, so at that instant it has travelled for ${fmtH(tB(k))}: $b = ${k.vB} \\times ${given(tB(k))} = ${k.b}$ km, not $${k.vB * k.T}$ km.`,
+        explanation: `${cap(st.noun[1])} left ${fmtH(k.delay)} later, so at that instant it has travelled for ${fmtH(tB(k))}: $b = ${k.vB} \\times ${given(tB(k))} = ${k.b}$ km, not $${k.vB * k.T}$ km.`,
       }
     case 'c-as-sum':
       return { label, explanation: `The paths are at right angles, so $c$ is the hypotenuse: $c = \\sqrt{${k.a}^{2} + ${k.b}^{2}} = ${k.c}$, not $${k.a} + ${k.b}$.` }
@@ -737,6 +742,7 @@ const SHOWN_CARS_BY_D: Record<Difficulty, readonly ShownCars[]> = {
 /** The rate the shown error ends on (ignoring the later start gives √(vA² + vB²)). */
 const shownRate = (k: Cars, e: ShownCars): Exact => (e === 'same-time' ? rootOf(k.vA * k.vA + k.vB * k.vB) : (carsWrong(k)[e] as Exact))
 
+/** The student's lines, one display each (a and b side by side ran off a phone screen). */
 function carsWork(k: Cars, e: ShownCars): string[] {
   const a = `a = ${k.a}\\text{ km}`
   const b = `b = ${k.b}\\text{ km}`
@@ -746,20 +752,21 @@ function carsWork(k: Cars, e: ShownCars): string[] {
       const bS = k.vB * k.T
       const cS = rootDec(k.a * k.a + bS * bS)
       return [
-        `a = ${k.vA}(${given(k.T)}) = ${k.a}\\text{ km} \\qquad b = ${k.vB}(${given(k.T)}) = ${given(bS)}\\text{ km}`,
+        `a = ${k.vA}(${given(k.T)}) = ${k.a}\\text{ km}`,
+        `b = ${k.vB}(${given(k.T)}) = ${given(bS)}\\text{ km}`,
         `c = \\sqrt{${k.a}^{2} + ${given(bS)}^{2}} \\approx ${exactValue(cS).toFixed(2)}\\text{ km}`,
         '2a\\frac{da}{dt} + 2b\\frac{db}{dt} = 2c\\frac{dc}{dt}',
         `\\frac{dc}{dt} \\approx ${exactValue(wrong).toFixed(2)}\\text{ km/h}`,
       ]
     }
     case 'substituted-first':
-      return [`${a} \\qquad ${b}`, `${k.a}^{2} + ${k.b}^{2} = c^{2} \\;\\Rightarrow\\; c^{2} = ${k.c * k.c}`, `\\frac{d(${k.c * k.c})}{dt} = 0 = 2c\\frac{dc}{dt}`, '\\frac{dc}{dt} = 0']
+      return [a, b, `${k.a}^{2} + ${k.b}^{2} = c^{2} \\;\\Rightarrow\\; c^{2} = ${k.c * k.c}`, `\\frac{d(${k.c * k.c})}{dt} = 0 = 2c\\frac{dc}{dt}`, '\\frac{dc}{dt} = 0']
     case 'c-as-sum':
-      return [`${a} \\qquad ${b}`, `c = a + b = ${k.a + k.b}\\text{ km}`, '2a\\frac{da}{dt} + 2b\\frac{db}{dt} = 2c\\frac{dc}{dt}', `\\frac{dc}{dt} = ${exactWithApprox(wrong)}\\text{ km/h}`]
+      return [a, b, `c = a + b = ${k.a + k.b}\\text{ km}`, '2a\\frac{da}{dt} + 2b\\frac{db}{dt} = 2c\\frac{dc}{dt}', `\\frac{dc}{dt} = ${exactWithApprox(wrong)}\\text{ km/h}`]
     case 'added-rates':
-      return [`${a} \\qquad ${b}`, `c = \\sqrt{${k.a}^{2} + ${k.b}^{2}} = ${k.c}\\text{ km}`, `\\frac{dc}{dt} = \\frac{da}{dt} + \\frac{db}{dt} = ${k.vA} + ${k.vB} = ${k.vA + k.vB}\\text{ km/h}`]
+      return [a, b, `c = \\sqrt{${k.a}^{2} + ${k.b}^{2}} = ${k.c}\\text{ km}`, `\\frac{dc}{dt} = \\frac{da}{dt} + \\frac{db}{dt} = ${k.vA} + ${k.vB} = ${k.vA + k.vB}\\text{ km/h}`]
     case 'pythagoras-on-rates':
-      return [`${a} \\qquad ${b}`, `\\left(\\frac{dc}{dt}\\right)^{2} = \\left(\\frac{da}{dt}\\right)^{2} + \\left(\\frac{db}{dt}\\right)^{2} = ${k.vA}^{2} + ${k.vB}^{2}`, `\\frac{dc}{dt} = ${exactWithApprox(wrong)}\\text{ km/h}`]
+      return [a, b, `\\left(\\frac{dc}{dt}\\right)^{2} = \\left(\\frac{da}{dt}\\right)^{2} + \\left(\\frac{db}{dt}\\right)^{2} = ${k.vA}^{2} + ${k.vB}^{2}`, `\\frac{dc}{dt} = ${exactWithApprox(wrong)}\\text{ km/h}`]
   }
 }
 

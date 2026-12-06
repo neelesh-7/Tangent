@@ -10,7 +10,7 @@ import { buttonClass } from '../components/progress/styles'
 import { ApiError } from '../lib/api'
 import { errorText } from './adminApi'
 import { currentUpload, useCurrentUpload } from './currentUpload'
-import { formatBytes } from './jobs'
+import { chunksReceived, formatBytes } from './jobs'
 import { Field, FileInput, Notice, Panel } from './parts'
 import type { Job, JobUpload } from './types'
 import { DATE_MISMATCH_QUESTION, fileMatchesPending, pendingFileMatch } from './upload'
@@ -113,7 +113,8 @@ export function JobUploadPanel({
         ) : (
           // a file name often has no spaces: let it break rather than run out of the panel
           <p className="[overflow-wrap:anywhere]">
-            {upload.receivedCount} of {upload.chunks} chunks of {upload.filename || 'the recording'} ({formatBytes(upload.size)}) are on the server.
+            {chunksReceived(upload.receivedCount, upload.chunks)} of {upload.filename || 'the recording'} ({formatBytes(upload.size)}){' '}
+            {upload.receivedCount === 1 ? 'is' : 'are'} on the server.
             <span className="text-muted">
               {' '}
               {otherRunning

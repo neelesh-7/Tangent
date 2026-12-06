@@ -58,12 +58,21 @@ export function explainPart(part: AttemptPart, problem: Problem | null): PartExp
   return null
 }
 
-/** One-line headline for the collapsed card. */
+const isBlankPart = (p: AttemptPart): boolean => p.generic === 'blank' || p.response === null
+
+/**
+ * One-line headline for the collapsed card: the first wrong part's named mistake, in any part (an
+ * unnamed miss in part (a) never hides the named one in part (b): that is the mistake review aims
+ * at), else the first wrong part's pattern (a sign slip, rounding), else "Not quite". "No answer
+ * entered" only when every wrong part was left blank.
+ */
 export function mistakeHeadline(a: Attempt): string {
-  const wrong = a.parts.find((p) => !p.correct)
-  if (!wrong) return 'Not quite'
-  if (wrong.misconceptionLabel) return wrong.misconceptionLabel
-  if (wrong.generic) return GENERIC_MISTAKE_COPY[wrong.generic].title
+  const wrong = a.parts.filter((p) => !p.correct)
+  const named = wrong.find((p) => p.misconceptionLabel)?.misconceptionLabel
+  if (named) return named
+  const pattern = wrong.find((p) => p.generic !== undefined && p.generic !== 'blank')?.generic
+  if (pattern) return GENERIC_MISTAKE_COPY[pattern].title
+  if (wrong.length > 0 && wrong.every(isBlankPart)) return GENERIC_MISTAKE_COPY.blank.title
   return 'Not quite'
 }
 

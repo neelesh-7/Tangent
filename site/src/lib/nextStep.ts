@@ -135,8 +135,16 @@ function practiceMeta(lesson: Lesson): string {
 }
 
 /**
+ * A finished practice set's facts: the best score, and the 70 % aim only while the best is under it (a
+ * learner on 88 % is never asked to aim for 70 %).
+ */
+function retryMeta(top: number): string {
+  return top >= PRACTICE_PASS_PCT ? `Best ${top}% · try a new set` : `Best ${top}% · aim for ${PRACTICE_PASS_PCT}% on a new set`
+}
+
+/**
  * The Up next bar under a lesson's video: always that lesson's practice (owner, Nov 6), not the
- * course-wide next step. "Try again" with the best score once a set is finished.
+ * course-wide next step, even once it is done. "Try again" with the best score once a set is finished.
  */
 export function practiceStepFor(s: ProgressState, unit: Unit, lesson: Lesson): NextStep | null {
   if (!lesson.practice) return null
@@ -149,7 +157,7 @@ export function practiceStepFor(s: ProgressState, unit: Unit, lesson: Lesson): N
     kind: 'practice',
     label: `Practice · ${lesson.title}`,
     short: 'Practice',
-    meta: retry && top !== null ? `Best ${top}% · aim for ${PRACTICE_PASS_PCT}% on a new set` : practiceMeta(lesson),
+    meta: retry && top !== null ? retryMeta(top) : practiceMeta(lesson),
     href: paths.practice(lesson.id),
     action: retry ? 'Try again' : 'Start practice',
   }
@@ -187,7 +195,7 @@ function lessonStep(s: ProgressState, course: Course, unit: Unit, lesson: Lesson
       kind: 'practice',
       label: `Practice · ${lesson.title}`,
       short: 'Practice',
-      meta: retry && top !== null ? `Best ${top}% · aim for ${PRACTICE_PASS_PCT}% on a new set` : practiceMeta(lesson),
+      meta: retry && top !== null ? retryMeta(top) : practiceMeta(lesson),
       href: paths.practice(lesson.id),
       action: retry ? 'Try again' : 'Start practice',
     }

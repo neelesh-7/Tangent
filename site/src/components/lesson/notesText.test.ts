@@ -9,6 +9,7 @@ import {
   blankOut,
   blankWords,
   exampleTitle,
+  exampleTitleTail,
   fillIn,
   findBlanks,
   groupBySection,
@@ -155,6 +156,20 @@ describe('structure and stats', () => {
   it('example titles', () => {
     const e2 = doc[7] as Extract<NotesBlock, { kind: 'example' }>
     expect(exampleTitle(e2, null)).toBe('Example 2: y = 5')
+  })
+
+  it('follow the word "Example" in a label without repeating it (it printed "Example: Example 2: …")', () => {
+    // the printed label is "Example" + this, the spoken one "Worked example" + this
+    expect(exampleTitleTail('Example 2: 3√x + 2/y = 4, the tangent at (1, 2)')).toBe(' 2: 3√x + 2/y = 4, the tangent at (1, 2)')
+    expect(exampleTitleTail('Example: two cars')).toBe(': two cars')
+    expect(exampleTitleTail('Example 2 with the power case')).toBe(' 2 with the power case')
+    expect(exampleTitleTail('example 3: lower case')).toBe(' 3: lower case')
+    // a title without the word, or one that only starts with its letters, keeps all of it
+    expect(exampleTitleTail('Two cars')).toBe(': Two cars')
+    expect(exampleTitleTail('Examples of rates')).toBe(': Examples of rates')
+    expect(exampleTitleTail(null)).toBe('')
+    expect(exampleTitleTail('  ')).toBe('')
+    expect(`Worked example${exampleTitleTail('Example: the conical tank, way 1')}`).toBe('Worked example: the conical tank, way 1')
   })
 })
 

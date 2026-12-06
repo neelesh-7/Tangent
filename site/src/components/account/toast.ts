@@ -8,6 +8,8 @@ export interface Toast {
 }
 
 const DEFAULT_MS = 4_500
+/** Long enough to read a two-sentence message, like "you've been signed out, and why". */
+export const LONG_TOAST_MS = 10_000
 const MAX_VISIBLE = 3
 
 let toasts: readonly Toast[] = []

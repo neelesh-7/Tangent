@@ -16,6 +16,7 @@ import { Spinner } from '../components/ui/Icon'
 import { ApiError } from '../lib/api'
 import { MEDIA_CROSS_ORIGIN, adminApi, errorText, jobMediaUrl } from './adminApi'
 import { parseTime } from './edit'
+import { countOf, lockedReason } from './jobs'
 import { ErrorList, Notice, summaryClass } from './parts'
 import {
   CALLOUT_KIND_WORDS,
@@ -240,7 +241,7 @@ export function RetimePanel({
         <p className="font-medium text-ink">
           {retime ? `Matched ${Math.round(retime.coverage * 100)}%. ` : ''}
           {needs === 0 ? 'Nothing needs you.' : `${needs} ${needs === 1 ? 'moment needs' : 'moments need'} you.`}
-          {readyCount > 0 ? <span className="font-normal text-muted"> {readyCount} confident suggestions to accept.</span> : null}
+          {readyCount > 0 ? <span className="font-normal text-muted"> {countOf(readyCount, 'confident suggestion')} to accept.</span> : null}
         </p>
         <label className="inline-flex min-h-11 items-center gap-2 text-sm text-ink">
           <input type="checkbox" className="size-4 shrink-0 accent-brand-600 dark:accent-brand-400" checked={onlyNeeds} onChange={(e) => toggleNeeds(e.target.checked)} />
@@ -268,7 +269,7 @@ export function RetimePanel({
           <Spinner /> Loading the proposals…
         </div>
       ) : null}
-      {!editable ? <Notice>This job is past review, so its times can't change.</Notice> : null}
+      {!editable ? <Notice>{lockedReason(job.status, job.step)}, so its times can't change.</Notice> : null}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <fieldset disabled={!editable || busy} className="min-w-0 space-y-6">

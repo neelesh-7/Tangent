@@ -3,13 +3,16 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { AccountError, MIN_PASSWORD_LENGTH, useAccount } from '../../lib/progress/account'
 import { AlertIcon, EyeIcon, EyeOffIcon } from '../progress/icons'
 import { buttonClass, cx, inputClass } from '../progress/styles'
-import { showToast } from './toast'
+import { LONG_TOAST_MS, showToast } from './toast'
 
 interface Errors {
   current?: string
   next?: string
   form?: string
 }
+
+/** The session ended, so Settings has switched to its signed-out view and this form is gone: say why in a toast. */
+const SIGNED_OUT_CODES = new Set(['not_signed_in', 'password_tries_signed_out'])
 
 /** `autoFocus`: the form was just opened by a button that is now gone, so start in the first box. */
 export function ChangePasswordForm({ onDone, autoFocus = false }: { onDone?: () => void; autoFocus?: boolean }) {
@@ -41,7 +44,9 @@ export function ChangePasswordForm({ onDone, autoFocus = false }: { onDone?: () 
       onDone?.()
     } catch (err) {
       const ae = err instanceof AccountError ? err : new AccountError('unknown')
-      if (ae.field === 'current') {
+      if (SIGNED_OUT_CODES.has(ae.code)) {
+        showToast(ae.message, 'info', LONG_TOAST_MS)
+      } else if (ae.field === 'current') {
         setErrors({ current: ae.message })
         currentRef.current?.focus()
       } else if (ae.field === 'password') {
@@ -120,7 +125,9 @@ export function ChangePasswordForm({ onDone, autoFocus = false }: { onDone?: () 
           <span>{errors.form}</span>
         </div>
       ) : null}
-      <button type="submit" className={buttonClass('primary', 'md', 'w-full sm:w-auto')} disabled={busy} aria-busy={busy || undefined}>
+      {/* aria-disabled, not disabled, so focus stays on the button while it works and an error for
+          the whole form is heard from there; onSubmit ignores presses meanwhile */}
+      <button type="submit" className={buttonClass('primary', 'md', 'w-full sm:w-auto')} aria-disabled={busy || undefined} aria-busy={busy || undefined}>
         {busy ? 'Changing password…' : 'Change password'}
       </button>
     </form>

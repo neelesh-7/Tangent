@@ -21,7 +21,8 @@
  * layout, ln e and ln 1, ln of a quotient, ln as a factor or raised to a power, tangents and f′(a).
  *
  * Answers are checked by numeric equivalence, so every equivalent form is accepted (factored or not,
- * e^(kx) divided out or not). Every generated part is run through the checker before it is used.
+ * e^(kx) divided out or not). Every generated part must get the checker's verdict before it is used
+ * (`soundPart` in engine/sound.ts, via `firstSound`).
  */
 import { choiceShuffle, numParen } from '../../../engine/fmt'
 import { difficultyOf, expressionAnswer, makeProblem, misconception, type MisconceptionInfo } from '../../../engine/author'

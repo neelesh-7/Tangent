@@ -7,32 +7,38 @@
  *
  * The questions come from the lesson's practice set with a fixed seed, so the
  * worksheet and its solutions always match; the seed is printed in the footer
- * so the exact sheet can be reprinted.
+ * so the exact sheet can be reprinted. The header gives one answer rule, true
+ * for every question on the sheet (worksheetSet.ts).
+ *
+ * On paper (printFit.ts): a question that fits in half a page is kept whole; a taller one may break
+ * between its blocks but never inside one (the stem stays with its first part, each part's prompt
+ * with its answer, each solution step whole, the "Video" line with the last step), and the footer
+ * stays with the last question, so no page carries only a leftover line. Each question and part
+ * has a little padding at its top on paper, so a fraction raised above the first line stays on its
+ * own page instead of showing at the foot of the page before.
  */
 import { Fragment, useMemo, type ReactNode } from 'react'
-import { answerToLatex, buildPracticeSet, createRng } from '../../engine/api'
+import { answerToLatex } from '../../engine/api'
 import type { Problem, ProblemPart } from '../../engine/types'
 import { videoMoment, type LessonLocation } from '../../content'
 import { SITE_NAME } from '../../config'
 import { lessonNumber } from '../course/courseHelpers'
 import { Graph } from '../graph/Graph'
+import { CaretText } from '../lesson/CaretText'
 import { MathText, Tex } from '../math/MathText'
 import { CorrectValue } from '../problem/AnswerValue'
 import { partLetter } from '../problem/format'
 import { CategoryName, MarksTag } from '../problem/Marks'
-import { groupSections, itemMarks, marksLabel, sortBySection, TEST_INSTRUCTIONS } from '../problem/ontario'
-import { generateEntries, type ProblemEntry } from '../problem/problemSet'
+import { groupSections, itemMarks, marksLabel } from '../problem/ontario'
+import type { ProblemEntry } from '../problem/problemSet'
 import { SolutionSteps } from '../problem/SolutionSteps'
 import { cx } from '../ui/cx'
 import { formatClock } from '../ui/format'
+import { keepQuestionWhole } from './printFit'
 import { worksheetHref } from './printPaths'
+import { paperText, worksheetEntries, worksheetInstructions, type WorksheetVariant } from './worksheetSet'
 
-export type WorksheetVariant = 'questions' | 'solutions'
-
-/** The worksheet's problems for a seed, in test order (by section, easy → hard within each). */
-function worksheetEntries(loc: LessonLocation, seed: number): ProblemEntry[] {
-  return sortBySection(generateEntries(buildPracticeSet(loc.lesson, { rng: createRng(seed) })).entries, (e) => e.problem)
-}
+export type { WorksheetVariant } from './worksheetSet'
 
 function reprintUrl(lessonId: string, seed: number, solutions: boolean): string {
   const path = worksheetHref(lessonId, { seed, solutions })
@@ -69,7 +75,7 @@ export function WorksheetSheet({
           {[course.code, course.title].filter(Boolean).join(' · ')} · Unit {unit.number}: {unit.title}
         </p>
         <Title id={`${idBase}-title`} className="mt-1 text-2xl font-extrabold text-ink sm:text-3xl">
-          L{lessonNumber(unit, lesson)} {lesson.title}
+          L{lessonNumber(unit, lesson)} <CaretText text={lesson.title} />
         </Title>
         <p className="mt-0.5 text-base text-muted">
           {solutions ? 'Worksheet solutions' : 'Practice worksheet'} · {entries.length} questions ·{' '}
@@ -77,7 +83,7 @@ export function WorksheetSheet({
         </p>
         {solutions ? null : (
           <>
-            <p className="mt-2 text-base font-semibold text-ink">{TEST_INSTRUCTIONS}</p>
+            <p className="mt-2 text-base font-semibold text-ink">{worksheetInstructions(entries.map((e) => e.problem))}</p>
             <div className="mt-6 grid grid-cols-[auto_1fr] items-end gap-x-3 gap-y-4 text-base sm:grid-cols-[auto_1fr_auto_12rem]">
               <span className="font-semibold text-ink">Name</span>
               <span className="h-6 border-b border-ink" aria-hidden="true" />
@@ -125,7 +131,8 @@ export function WorksheetSheet({
       )}
 
       {footer ? (
-        <footer className="mt-12 border-t border-line pt-3 text-xs text-muted">
+        // kept with the last question on paper: never a page with only the footer on it
+        <footer className="mt-12 border-t border-line pt-3 text-xs text-muted break-before-avoid break-inside-avoid">
           <p>
             {solutions ? `Solutions for worksheet set ${seed}` : `Worksheet set ${seed}`} · {SITE_NAME} · Free calculus practice · Reprint this exact
             {solutions ? ' page' : ' sheet'}: <span className="break-all">{reprintUrl(lesson.id, seed, solutions)}</span>
@@ -194,31 +201,50 @@ function Choices({ part, mark = false }: { part: ProblemPart; mark?: boolean }) 
   )
 }
 
-/** The question itself: stem, marks, figure and each part's prompt. */
-function QuestionBody({ problem, children }: { problem: Problem; children: (part: ProblemPart, j: number) => ReactNode }) {
+/** The print padding at the top of a question and of each part (see the file's comment). */
+const PRINT_TOP = 'print:pt-2'
+
+/**
+ * The question itself: stem, marks, figure and each part's prompt. On paper the stem stays with what
+ * follows it; `wholeParts` keeps each part (its prompt and answer line) on one page, for the questions;
+ * the solutions keep each prompt with its answer and let the steps under it break between them.
+ */
+function QuestionBody({
+  problem,
+  wholeParts,
+  children,
+}: {
+  problem: Problem
+  wholeParts: boolean
+  children: (part: ProblemPart, j: number) => ReactNode
+}) {
   const multi = problem.parts.length > 1
+  const stem = paperText(problem.stem)
   return (
     <div className="min-w-0 flex-1 space-y-4">
-      <div className="flex items-start gap-3">
-        {problem.stem ? <MathText block source={problem.stem} className="min-w-0 flex-1 text-lg leading-relaxed text-ink" /> : <span className="flex-1" />}
+      <div className="flex items-start gap-3 break-inside-avoid break-after-avoid">
+        {stem ? <MathText block source={stem} className="min-w-0 flex-1 text-lg leading-relaxed text-ink" /> : <span className="flex-1" />}
         <MarksTag possible={itemMarks(problem)} className="mt-0.5 shrink-0 text-lg" />
       </div>
       {problem.figure ? (
-        <figure className="w-full max-w-xs">
+        <figure className="w-full max-w-xs break-inside-avoid break-after-avoid">
           <Graph spec={problem.figure} />
         </figure>
       ) : null}
-      {problem.parts.map((part, j) => (
-        <div key={part.id} className="space-y-3">
-          {part.prompt || multi ? (
-            <div className="flex gap-2 text-lg leading-relaxed text-ink">
-              {multi ? <span className="shrink-0 font-semibold">{partLetter(j)}</span> : null}
-              {part.prompt ? <MathText block source={part.prompt} className="min-w-0 flex-1" /> : null}
-            </div>
-          ) : null}
-          {children(part, j)}
-        </div>
-      ))}
+      {problem.parts.map((part, j) => {
+        const prompt = paperText(part.prompt)
+        return (
+          <div key={part.id} className={cx('space-y-3', j > 0 && PRINT_TOP, wholeParts && 'break-inside-avoid')}>
+            {prompt || multi ? (
+              <div className="flex gap-2 text-lg leading-relaxed text-ink break-inside-avoid break-after-avoid">
+                {multi ? <span className="shrink-0 font-semibold">{partLetter(j)}</span> : null}
+                {prompt ? <MathText block source={prompt} className="min-w-0 flex-1" /> : null}
+              </div>
+            ) : null}
+            {children(part, j)}
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -227,11 +253,11 @@ function WorksheetQuestion({ number, problem }: { number: number; problem: Probl
   const multi = problem.parts.length > 1
   const needsWork = problem.parts.some((p) => p.answer.kind !== 'choice')
   return (
-    <li className="break-inside-avoid">
+    <li className={cx(PRINT_TOP, keepQuestionWhole(problem, 'questions') && 'break-inside-avoid')}>
       <div className="flex gap-3">
         <span className="w-7 shrink-0 text-lg font-bold tabular-nums text-ink">{number}.</span>
         <div className="min-w-0 flex-1 space-y-4">
-          <QuestionBody problem={problem}>
+          <QuestionBody problem={problem} wholeParts>
             {(part) => (
               <>
                 <Choices part={part} />
@@ -241,7 +267,8 @@ function WorksheetQuestion({ number, problem }: { number: number; problem: Probl
               </>
             )}
           </QuestionBody>
-          {needsWork ? <div className="h-28 rounded-lg border border-dashed border-line-strong" aria-hidden="true" /> : null}
+          {/* the working space stays whole, with the last part */}
+          {needsWork ? <div className="h-28 rounded-lg border border-dashed border-line-strong break-inside-avoid break-before-avoid" aria-hidden="true" /> : null}
         </div>
       </div>
     </li>
@@ -299,28 +326,37 @@ function SolvedQuestion({ number, problem }: { number: number; problem: Problem 
   // the time in the video that plays now (a replaced video has its own); null when the moment isn't in it
   const videoT = video && Number.isFinite(video.t) ? videoMoment(video.lessonId, video.t) : null
   return (
-    <li className="break-inside-avoid">
+    <li className={cx(PRINT_TOP, keepQuestionWhole(problem, 'solutions') && 'break-inside-avoid')}>
       <div className="flex gap-3">
         <span className="w-7 shrink-0 text-lg font-bold tabular-nums text-ink">{number}.</span>
         <div className="min-w-0 flex-1 space-y-4">
-          <QuestionBody problem={problem}>
+          <QuestionBody problem={problem} wholeParts={false}>
             {(part) => (
               <div className="space-y-2.5 border-l-2 border-line-strong pl-3">
-                <Choices part={part} mark />
-                <p className="flex flex-wrap items-baseline gap-2 text-lg text-ink">
-                  <span className="text-sm font-semibold uppercase tracking-wide text-muted">Answer</span>
-                  <span className="tg-accent tg-math-scroll flex-1">
-                    <CorrectValue part={part} />
-                  </span>
-                </p>
-                <SolutionSteps steps={part.steps} className="text-[0.95rem]" />
+                <div className="space-y-2.5 break-inside-avoid">
+                  <Choices part={part} mark />
+                  <p className="flex flex-wrap items-baseline gap-2 text-lg text-ink">
+                    <span className="text-sm font-semibold uppercase tracking-wide text-muted">Answer</span>
+                    <span className="tg-accent tg-math-scroll flex-1">
+                      <CorrectValue part={part} />
+                    </span>
+                  </p>
+                </div>
+                {/* each step whole on paper, with a little top padding for its smaller text */}
+                <SolutionSteps steps={part.steps} className="text-[0.95rem] *:break-inside-avoid *:print:pt-1.5" />
               </div>
             )}
           </QuestionBody>
+          {/* stays with the last step on paper, never alone at the top of a page */}
           {video && videoT !== null ? (
-            <p className="text-sm font-semibold text-muted">
+            <p className="text-sm font-semibold text-muted break-before-avoid break-inside-avoid">
               Video: {formatClock(videoT)}
-              {video.label ? ` · ${video.label}` : ''}
+              {video.label ? (
+                <>
+                  {' · '}
+                  <CaretText text={video.label} />
+                </>
+              ) : null}
             </p>
           ) : null}
         </div>

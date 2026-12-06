@@ -327,7 +327,8 @@ function generateRule(rng: Rng, opts: GenerateOptions): Problem {
     () => ruleCase(rng, d),
     (rc) =>
       makeProblem(RULE_ID, opts, {
-        stem: `Differentiate. Simplify final answers. ${typeLn(rc.c)}`,
+        stem: 'Differentiate. Simplify final answers.',
+        tip: typeLn(rc.b, rc.c),
         parts: [rulePartA(rc), rulePartB(rc)],
         hint: "$y = \\log_{a} b$ gives $y' = \\frac{1}{b\\ln a}\\cdot b'$: one over the inside times $\\ln$ of the base, times the inside's derivative.",
         video: videoFor(opts.targetMisconception, { t: T.ex1, label: 'Example 1: log₄ 5x' }),
@@ -461,7 +462,8 @@ function buildChain(cc: ChainCase, rng: Rng, opts: GenerateOptions): Problem {
     },
   ])
   return makeProblem(CHAIN_ID, opts, {
-    stem: `Differentiate $y = ${outer}$ using Leibniz notation. ${typeLn(b)}`,
+    stem: `Differentiate $y = ${outer}$ using Leibniz notation.`,
+    tip: typeLn(b),
     parts: [partA, partB],
     hint: 'Leibniz: $\\frac{d(\\text{whole})}{d(\\text{inside})}\\cdot\\frac{d(\\text{inside})}{dx}$. The first fraction is one over the inside times $\\ln$ of the base.',
     video: videoFor(opts.targetMisconception, { t: T.ex2, label: 'Example 2: Leibniz notation for log₃(5x² − 2x)' }),
@@ -668,7 +670,8 @@ function buildProduct(pc: ProductCase, rng: Rng, opts: GenerateOptions): Problem
   }
   const fLatex = `${first}${lg}`
   return makeProblem(PRODUCT_ID, opts, {
-    stem: `Differentiate $y = ${fLatex}$. ${typeLn(b)}`,
+    stem: `Differentiate $y = ${fLatex}$.`,
+    tip: typeLn(b),
     parts: [partA, partB],
     hint: "Product rule: (first)′ · second + first · (second)′, with $(\\log_{a} b)' = \\frac{1}{b\\ln a}\\cdot b'$. For natural logs only, use $\\log_{a} b = \\frac{\\ln b}{\\ln a}$.",
     video: videoFor(opts.targetMisconception, { t: T.ex3, label: 'Example 3: x³ log₅ x' }),
@@ -810,7 +813,8 @@ function buildTriple(tc: TripleCase, opts: GenerateOptions): Problem {
     { text: finalText, math: finalMath },
   ])
   return makeProblem(TRIPLE_ID, opts, {
-    stem: `Differentiate $y = ${fLatex}$. ${typeLn(b)}`,
+    stem: `Differentiate $y = ${fLatex}$.`,
+    tip: typeLn(b),
     parts: [part],
     hint: 'Three fractions: the log (one over its inside times $\\ln$ of the base), then the middle function, then the power rule on the innermost one.',
     video: videoFor(opts.targetMisconception, { t: T.ex4, label: 'Example 4: log₇ of e to the x⁵' }),
@@ -973,7 +977,8 @@ function buildEa(ec: EaCase, rng: Rng, opts: GenerateOptions): Problem {
   }
   const work = sw.lines.map((l) => `$$${l}$$`).join('\n\n')
   return makeProblem(EA_ID, opts, {
-    stem: `A student was asked to differentiate $y = ${fLatex}$. Here is their work:\n\n${work}\n\n${typeLn(base)}`,
+    stem: `A student was asked to differentiate $y = ${fLatex}$. Here is their work:\n\n${work}`,
+    tip: typeLn(base),
     parts: [partA, partB],
     hint: ec.kind === 'chain' ? 'Check the bottom (the inside times $\\ln$ of the base) and the derivative of the inside.' : "Check the product rule, and $(\\log_{a} b)' = \\frac{1}{b\\ln a}\\cdot b'$.",
     video: videoFor(ec.error, { t: T.ex2, label: 'Example 2: one over the inside times ln 3, times the inside’s derivative' }),

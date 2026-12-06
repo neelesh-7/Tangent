@@ -45,8 +45,10 @@ const notesDoc: NotesBlock[] = [
     title: 'Example: a balloon’s surface area',
     prompt: 'A spherical balloon’s radius grows at $0.5$ cm/s. Find the rate of change of the surface area when $SA = 100\\pi$ cm².',
     t: 9.0,
+    // as in practice: the givens in the words and "Find" on its own short line (Given and Find on one
+    // display line ran off a 320 px phone)
     steps: [
-      { math: '\\text{Given: spherical},\\ \\frac{dr}{dt} = 0.5\\text{ cm/s},\\ SA = 100\\pi\\text{ cm}^{2} \\qquad \\text{Find: } \\frac{d(SA)}{dt}', why: 'Underline the givens (black) and the unknown (blue): the rate of change of the surface area.' },
+      { math: '\\text{Find: } \\frac{d(SA)}{dt}', why: 'Underline the givens (black) and the unknown (blue): the rate of change of the surface area. We are given that the balloon is spherical, $\\frac{dr}{dt} = 0.5$ cm/s and $SA = 100\\pi$ cm².' },
       { math: 'SA = 4\\pi r^{2} \\quad (1)', why: 'It is a sphere and we need its surface area, so we bring out the sphere’s surface-area equation.' },
       { math: '\\frac{d(SA)}{dt} = 4\\pi\\frac{d(r^{2})}{dt}', why: 'Take the derivative with respect to time. $4\\pi$ is a constant, so it stays in front.' },
       { math: '\\frac{d(SA)}{dt} = 4\\pi\\frac{d(r^{2})}{dr}\\cdot\\frac{dr}{dt} = 4\\pi(2r)\\frac{dr}{dt} = 8\\pi r\\frac{dr}{dt} \\quad (2)', why: 'Chain rule in Leibniz notation, then the power rule.' },

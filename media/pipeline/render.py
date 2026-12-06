@@ -167,8 +167,17 @@ def fix_word(word: str) -> str:
     return LETTERS_RE.sub(_fixed, word)
 
 
-def captions(edl: dict) -> str:
-    """Re-time Whisper word timestamps onto the final timeline and group into cues."""
+CUE_TAIL = 0.15  # s a cue stays up after its last word, unless the next cue starts sooner
+
+
+def captions(edl: dict, length: float | None = None) -> str:
+    """Re-time Whisper word timestamps onto the final timeline and group into cues.
+
+    A cue ends CUE_TAIL s after its last word, but never after the next cue starts: a cue split off by
+    the 5.5 s or 84-character rule (no pause in the speech) used to run 0.15 s into the next one, and a
+    player that draws every active cue stacked the two for that moment. Given the rendered video's
+    length (s), the last cue ends by then too.
+    """
     words = []
     offset = 0.0
     for seg in edl["segments"]:
@@ -188,13 +197,19 @@ def captions(edl: dict) -> str:
     if cur:
         cues.append(cur)
     lines = ["WEBVTT", ""]
-    for c in cues:
+    for i, c in enumerate(cues):
         text = " ".join(x[2] for x in c)
         if len(text) > 42:  # two balanced lines
             mid = len(text) // 2
             cut = text.rfind(" ", 0, mid + 8)
             text = text[:cut] + "\n" + text[cut + 1 :] if cut > 0 else text
-        lines += [f"{fmt_vtt(c[0][0])} --> {fmt_vtt(c[-1][1] + 0.15)}", text, ""]
+        start = c[0][0]
+        end = c[-1][1] + CUE_TAIL
+        if i + 1 < len(cues):
+            end = min(end, cues[i + 1][0][0])
+        elif length is not None:
+            end = min(end, length)
+        lines += [f"{fmt_vtt(start)} --> {fmt_vtt(max(end, start))}", text, ""]
     return "\n".join(lines)
 
 
@@ -239,7 +254,7 @@ def main(argv: list[str] | None = None) -> None:
     if poster is not None and vtt is not None:
         subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", str(edl.get("poster_t", min(20, dur / 3))),
                         "-i", str(out), "-frames:v", "1", "-vf", "scale=1280:-2", "-q:v", "3", str(poster)], check=True)
-        vtt.write_text(captions(edl), encoding="utf-8")
+        vtt.write_text(captions(edl, dur), encoding="utf-8")
     seg_map, t = [], 0.0
     for seg in edl["segments"]:
         d = (seg["out"] - seg["in"]) / float(seg.get("speed", 1))

@@ -11,7 +11,8 @@
  *  - every part ends on a ∴ line; the practice has the intended length; callouts sit inside the video.
  */
 import { describe, expect, it } from 'vitest'
-import { checkPart } from '../../../engine/api'
+import { answerToLatex, checkPart } from '../../../engine/api'
+import { specToLatex } from '../../../engine/check'
 import { generateWith } from '../../../engine/generate'
 import { gcd } from '../../../engine/fmt'
 import type { Difficulty, Problem, ProblemPart } from '../../../engine/types'
@@ -137,6 +138,36 @@ describe('implicit skills: dy/dx is the implicit derivative, and the checker acc
       expect(checkPart(part(p, 'b'), { kind: 'expression', latex: sf }).correct, `${where}: ${sf}`).toBe(true)
       const lastB = part(p, 'b').steps.at(-1)?.math ?? ''
       expect(lastB, where).toMatch(/^\\therefore .* = 0$/)
+    })
+  }, 120_000)
+
+  it('tangent line: part (b) asks for standard form, so its box has no "y =" and the answer shown is the standard form', () => {
+    forEachProblem(S.tangentLine, (p, where) => {
+      const b = part(p, 'b')
+      const ans = b.answer
+      if (ans.kind !== 'expression') throw new Error('expression part expected')
+      expect(b.prompt, where).toMatch(/standard form/)
+      expect(ans.prefixLatex, `${where}: no "y =" before the box`).toBeUndefined()
+      // feedback, results and the worksheet's answers show what the last step shows
+      const shown = answerToLatex(b)
+      expect(`\\therefore ${shown}`, where).toBe(b.steps.at(-1)?.math)
+      expect(shown, where).toMatch(/^\d*x .*= 0$/)
+      // every equivalent line is still accepted: the slope form typed with its y =, a multiple of the standard form
+      expect(checkPart(b, { kind: 'expression', latex: `y = ${ans.latex}` }).correct, `${where}: y = ${ans.latex}`).toBe(true)
+      expect(checkPart(b, { kind: 'expression', latex: ans.latex }).correct, `${where}: ${ans.latex}`).toBe(true)
+      const [A, B, C] = [Number(p.meta?.A), Number(p.meta?.B), Number(p.meta?.C)]
+      const scaled = `${-2 * A}x ${B < 0 ? '+' : '-'} ${Math.abs(2 * B)}y ${C < 0 ? '+' : '-'} ${Math.abs(2 * C)} = 0`
+      expect(checkPart(b, { kind: 'expression', latex: scaled }).correct, `${where}: ${scaled}`).toBe(true)
+      // a mistake's line is shown in standard form too, and typed that way it is named
+      for (const m of b.misconceptions) {
+        const w = m.wrongAnswer
+        if (!w || w.kind !== 'expression') throw new Error(`${where}: ${m.id} needs a line`)
+        expect(w.prefixLatex, `${where} ${m.id}`).toBeUndefined()
+        expect(specToLatex(w), `${where} ${m.id}`).toMatch(/^-?\d*x .*= 0$|^-?\d*y .*= 0$/)
+        const r = checkPart(b, { kind: 'expression', latex: specToLatex(w) })
+        expect(r.correct, `${where} ${m.id}`).toBe(false)
+        expect(r.misconception?.id, `${where} ${m.id}`).toBe(m.id)
+      }
     })
   }, 120_000)
 

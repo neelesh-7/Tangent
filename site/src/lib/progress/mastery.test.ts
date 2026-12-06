@@ -9,11 +9,13 @@ import {
   atLeast,
   bonusApplies,
   emptySkill,
+  endOfSessionAttempts,
   isReviewDue,
   isScheduled,
   lowestLevel,
   needsSchedule,
   recomputeSkills,
+  replayProgress,
   reviewDueAt,
   stepLevel,
 } from './mastery'
@@ -302,6 +304,89 @@ describe('bonus question', () => {
 
   it('still needs at least two questions on the skill for proficient', () => {
     expect(practice([{ correct: false }], true).S1.level).toBe('familiar')
+  })
+})
+
+describe('the bonus answer saved apart from the set (store.ts recordAttempt `bonus`)', () => {
+  /**
+   * A practice set (S1 asked three times, S2 once and missed) and its bonus question's answer, a
+   * second S2: saved with the set's session id, not in its attemptIds, before the set ended.
+   */
+  function setWithBonus(bonusRight: boolean, opts: { bonusRedeemed?: boolean; start?: number } = {}) {
+    const start = opts.start ?? 10_000
+    const { session, attempts } = sessionWith([{ correct: true }, { skillId: 'S2', correct: false }, { correct: true }, { correct: true }], {
+      bonusRedeemed: opts.bonusRedeemed ?? bonusRight,
+      start,
+    })
+    session.finishedAt = start + 20
+    const bonus = makeAttempt({ sessionId: session.id, skillId: 'S2', correct: bonusRight, ts: start + 10, seed: 7 })
+    return { session, attempts, bonus }
+  }
+
+  it('joins its kind’s end-of-set tally when it redeemed the set: a kind asked once ends 2 of 2, proficient', () => {
+    const { session, attempts, bonus } = setWithBonus(true)
+    const skills = { ...withLevel('attempted', 'S1'), ...withLevel('attempted', 'S2') }
+    const next = applySessionEnd(skills, session, attempts, [bonus])
+    expect(next.S2.level).toBe('proficient')
+    expect(next.S2.firstProficientAt).toBe(session.finishedAt)
+    expect(isScheduled(next.S2)).toBe(true)
+    expect(next.S1.level).toBe('proficient')
+    // the set's own answers alone give S2 1 of 1: familiar
+    expect(applySessionEnd(skills, session, attempts).S2.level).toBe('familiar')
+    expect(endOfSessionAttempts(session, attempts, [bonus])).toEqual([...attempts, bonus])
+  })
+
+  it('never counts a missed one, so a missed bonus lowers nothing', () => {
+    // S2 asked four times, one missed (3 of 4, familiar); counted, a missed bonus would make it 3 of 5 (60 %)
+    const { session, attempts } = sessionWith([true, true, true, false].map((correct) => ({ skillId: 'S2', correct })))
+    session.finishedAt = (session.finishedAt as number) + 10
+    const missed = makeAttempt({ sessionId: session.id, skillId: 'S2', correct: false, ts: (session.finishedAt as number) - 5 })
+    const skills = withLevel('attempted', 'S2')
+    expect(applySessionEnd(skills, session, attempts, [missed])).toEqual(applySessionEnd(skills, session, attempts))
+    expect(applySessionEnd(skills, session, attempts, [missed]).S2.level).toBe('familiar')
+    // the same with the set marked redeemed (a page that says so wrongly): the missed answer still isn't counted
+    const redeemed = { ...session, bonusRedeemed: true }
+    expect(endOfSessionAttempts(redeemed, attempts, [missed])).toBe(attempts)
+  })
+
+  it('counts only for a redeemed set, only its own session’s answer, and only one given before the set ended', () => {
+    const notRedeemed = setWithBonus(true, { bonusRedeemed: false })
+    expect(endOfSessionAttempts(notRedeemed.session, notRedeemed.attempts, [notRedeemed.bonus])).toBe(notRedeemed.attempts)
+    const { session, attempts, bonus } = setWithBonus(true)
+    expect(endOfSessionAttempts(session, attempts, [{ ...bonus, sessionId: 'another-set' }])).toBe(attempts)
+    expect(endOfSessionAttempts(session, attempts, [{ ...bonus, ts: (session.finishedAt as number) + 1 }])).toBe(attempts)
+    // one of the set's own answers passed again is not counted twice
+    expect(endOfSessionAttempts(session, attempts, [attempts[0]])).toBe(attempts)
+  })
+
+  it('replays as it is applied: recomputeSkills equals the incremental path, and the session lists the change', () => {
+    const { session, attempts, bonus } = setWithBonus(true)
+    let incremental: Record<string, SkillProgress> = {}
+    for (const a of [...attempts, bonus]) incremental = applyAttemptToSkills(incremental, a)
+    incremental = applySessionEnd(incremental, session, attempts, [bonus])
+    const history = { attempts: [bonus, ...attempts], sessions: [session] }
+    const replay = replayProgress(history)
+    expect(replay.skills).toEqual(incremental)
+    expect(replay.skills.S2).toMatchObject({ level: 'proficient', correct: 1, total: 2, firstProficientAt: session.finishedAt })
+    expect(replay.changes.get(session.id)).toEqual([
+      { skillId: 'S1', before: 'not-started', after: 'proficient' },
+      { skillId: 'S2', before: 'not-started', after: 'proficient' },
+    ])
+    // the same set saved the old way (the bonus answer as its fifth answer) replays to the same skills
+    const oldWay = { ...session, attemptIds: [...session.attemptIds, bonus.id], total: 5 }
+    expect(recomputeSkills({ attempts: [...attempts, bonus], sessions: [oldWay] })).toEqual(replay.skills)
+  })
+
+  it('replays a missed bonus, or one given after the set ended, as the set’s own answers only', () => {
+    const missed = setWithBonus(false)
+    const own = recomputeSkills({ attempts: missed.attempts, sessions: [missed.session] })
+    const withMissed = recomputeSkills({ attempts: [...missed.attempts, missed.bonus], sessions: [missed.session] })
+    expect(withMissed.S2.level).toBe(own.S2.level)
+    expect(withMissed.S1).toEqual(own.S1)
+
+    const { session, attempts, bonus } = setWithBonus(true)
+    const late = { ...bonus, ts: (session.finishedAt as number) + 1 }
+    expect(recomputeSkills({ attempts: [...attempts, late], sessions: [session] }).S2.level).toBe('familiar')
   })
 })
 

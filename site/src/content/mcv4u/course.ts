@@ -28,7 +28,10 @@ import { videoOverrides } from './lessons/video-overrides'
  *
  * This file is the full plan. The site only ever sees the published view
  * (src/content/index.ts): units with a ready lesson, and only their ready
- * lessons. Nothing else is mentioned anywhere except `comingSoon`.
+ * lessons. Nothing else is mentioned anywhere except `comingSoon`. So a
+ * unit's summary (its page and its print packages show it) describes only
+ * what its ready lessons teach: rewrite it when a lesson is published
+ * (unitSummaries.test.ts fails on a coming-soon lesson's words).
  *
  * The three recorded lessons keep their original ids (progress keys) even
  * though power and quotient rule now sit in Unit 1.
@@ -50,7 +53,7 @@ const units: Unit[] = [
     slug: 'derivatives',
     number: 1,
     title: 'Derivatives',
-    summary: 'The derivative from first principles, differentiability, limit laws, and every differentiation rule: power, product, quotient and chain.',
+    summary: 'The derivative from first principles, then the power, product, quotient and chain rules.',
     test: { targetMinutes: 30 },
     lessons: [
       firstPrinciples,
@@ -72,7 +75,7 @@ const units: Unit[] = [
     test: { targetMinutes: 30 },
     number: 2,
     title: 'Derivative Applications',
-    summary: 'Higher derivatives, velocity and acceleration, implicit differentiation and related rates.',
+    summary: 'Second and higher derivatives, implicit differentiation and related rates.',
     lessons: [
       higherOrderDerivatives,
       soon('2', 'velocity-and-acceleration', 'Velocity and Acceleration', 'Use v = s′ and a = v′ = s″: maximum height, velocity at a given height, and when an object moves forward.'),

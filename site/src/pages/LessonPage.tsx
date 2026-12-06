@@ -31,10 +31,15 @@ import { practiceStepFor } from '../lib/nextStep'
 import { mistakes } from '../lib/progress/selectors'
 import { useProgress } from '../lib/progress/store'
 import { statsVideoJump } from '../lib/stats'
+import { historyEntry, rememberTab, rememberedTab, type LessonTabId } from './lessonHistory'
+import { useSlugRedirect } from './slugRedirect'
 
 export default function LessonPage() {
   const { courseSlug = '', unitSlug = '', lessonSlug = '' } = useParams()
   const loc = findLessonBySlugs(courseSlug, unitSlug, lessonSlug)
+  // an old link with the course's id in place of its slug moves to the slug address, ?t= and the hash kept
+  const redirect = useSlugRedirect(loc ? paths.lesson(loc.course, loc.unit, loc.lesson) : undefined)
+  if (redirect) return redirect
   if (!loc) {
     return (
       <NotFoundView
@@ -55,7 +60,7 @@ const NBSP = ' '
  */
 const TEXT_COLUMN = 'md:pl-[calc(var(--left-col)+var(--col-gap))]'
 
-type TabId = 'notes' | 'transcript'
+type TabId = LessonTabId
 
 /** `?t=90` (search results and shared links) → start the video there. */
 function parseStart(raw: string | null): number | undefined {
@@ -96,7 +101,8 @@ function ReadyLesson({ loc }: { loc: LessonLocation }) {
   const { course, unit, lesson } = loc
   const progress = useProgress()
   const [params] = useSearchParams()
-  const { pathname, search } = useLocation()
+  const location = useLocation()
+  const { pathname, search } = location
   const startAt = parseStart(params.get('t'))
   // anonymous counts (lib/stats): the lesson was opened at a time (a Rewatch or shared link)
   useEffect(() => {
@@ -130,22 +136,39 @@ function ReadyLesson({ loc }: { loc: LessonLocation }) {
   const available: TabId[] = []
   if (hasNotes) available.push('notes')
   if (video && (transcript.status === 'loading' || transcript.status === 'ready')) available.push('transcript')
-  const [tab, setTab] = useState<TabId>(() => available[0] ?? 'notes')
+  // The tab this history entry had open: back from practice, the Transcript is still the open tab where
+  // the scroll position puts the learner (both are kept per entry, for this browser tab's session).
+  const entry = historyEntry(location)
+  const [picked, setPicked] = useState<{ entry: string; tab: TabId }>(() => ({
+    entry,
+    tab: rememberedTab(entry, lesson.id) ?? available[0] ?? 'notes',
+  }))
+  // Back or Forward to another entry of this same lesson keeps the page mounted (a link to it with ?t=):
+  // that entry's tab, as ScrollRestoration puts back that entry's scroll position
+  if (picked.entry !== entry) setPicked({ entry, tab: rememberedTab(entry, lesson.id) ?? picked.tab })
+  const tab = picked.tab
+  const chooseTab = (id: TabId) => setPicked({ entry, tab: id })
   const activeTab = available.includes(tab) ? tab : (available[0] ?? 'notes')
+  useEffect(() => rememberTab(entry, lesson.id, tab), [entry, lesson.id, tab])
+  // A tab's body is built the first time the tab is open, then kept while the learner switches (LessonTabs
+  // keeps a built panel mounted, hidden, so a revealed example or the transcript's place survive). A
+  // hidden panel is neither printed nor found by the browser's search, so nothing is lost by not building
+  // it: the transcript (hundreds of lines) is never built for a learner who stays on the notes, and Back
+  // to the Transcript does not build the notes.
+  const [opened, setOpened] = useState<readonly TabId[]>(() => [activeTab])
+  if (!opened.includes(activeTab)) setOpened([...opened, activeTab])
+  const built = (id: TabId) => id === activeTab || opened.includes(id)
+  const transcriptBody =
+    transcript.status === 'ready' ? (
+      <Transcript rows={transcript.rows} time={time} onSeek={seek} active={activeTab === 'transcript'} />
+    ) : (
+      <TranscriptSkeleton />
+    )
   const tabs: LessonTab<TabId>[] = available.map(
     (id): LessonTab<TabId> =>
       id === 'notes'
-        ? { id, label: 'Notes', panel: <LessonNotes lesson={lesson} onSeek={seek} time={time} /> }
-        : {
-            id,
-            label: 'Transcript',
-            panel:
-              transcript.status === 'ready' ? (
-                <Transcript rows={transcript.rows} time={time} onSeek={seek} active={activeTab === 'transcript'} />
-              ) : (
-                <TranscriptSkeleton />
-              ),
-          },
+        ? { id, label: 'Notes', panel: built(id) ? <LessonNotes lesson={lesson} onSeek={seek} time={time} /> : null }
+        : { id, label: 'Transcript', panel: built(id) ? transcriptBody : null },
   )
 
   // Under the video, always this lesson's practice (owner)
@@ -218,7 +241,7 @@ function ReadyLesson({ loc }: { loc: LessonLocation }) {
 
       {tabs.length > 0 ? (
         <div className={`mt-[calc(var(--row-pad)*1.5)] min-w-0 ${TEXT_COLUMN}`}>
-          <LessonTabs label="About this lesson" tabs={tabs} value={activeTab} onChange={setTab} />
+          <LessonTabs label="About this lesson" tabs={tabs} value={activeTab} onChange={chooseTab} />
         </div>
       ) : null}
 

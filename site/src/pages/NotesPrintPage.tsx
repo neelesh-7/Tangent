@@ -4,6 +4,7 @@ import { SITE_NAME } from '../config'
 import { getLesson, lessonPath } from '../content/index'
 import { lessonNumber, paths } from '../components/course/courseHelpers'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
+import { CaretText } from '../components/lesson/CaretText'
 import type { NotesVariant } from '../components/lesson/notesText'
 import { NotesSheet } from '../components/print/NotesSheet'
 import { PaperSheet, PrintFrame } from '../components/print/PaperSheet'
@@ -13,6 +14,7 @@ import { useLightPaper } from '../components/print/useLightPaper'
 import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ClockIcon } from '../components/ui/Icon'
+import { useSlugRedirect } from './slugRedirect'
 import '../components/problem/worksheet.css'
 import '../components/print/print.css'
 
@@ -20,6 +22,7 @@ import '../components/print/print.css'
  * /print/notes/:lessonId?v=blank|filled — a lesson's written notes on paper
  * (no app chrome): blank to fill in while watching, or filled in. On screen the
  * sheet lies on the site's grey page under the toolbar; only the sheet prints.
+ * An old link with the lesson's id moves to the slug address (useSlugRedirect).
  */
 export default function NotesPrintPage() {
   const { lessonId: lessonParam = '' } = useParams()
@@ -30,6 +33,9 @@ export default function NotesPrintPage() {
   const ready = loc !== undefined && loc.lesson.status === 'ready' && (loc.lesson.notesDoc?.length ?? 0) > 0
   useDocumentTitle(loc ? `${variant === 'blank' ? 'Notes (blank)' : 'Notes (filled in)'}: ${loc.lesson.title}` : 'Lesson notes')
   useLightPaper()
+  // only the path changes: ?v= stays as it was
+  const redirect = useSlugRedirect(loc ? paths.notesPrint(loc.lesson.id) : undefined)
+  if (redirect) return redirect
 
   return (
     <PrintFrame notes>
@@ -46,9 +52,10 @@ export default function NotesPrintPage() {
           />
           <PaperSheet notes className="px-5 py-7 sm:px-12 sm:py-12">
             <NotesSheet loc={loc} variant={variant} />
-            <footer className="mt-12 border-t border-line pt-3 text-xs text-muted">
+            {/* kept with the notes' last block on paper, never on a page of its own */}
+            <footer className="mt-12 border-t border-line pt-3 text-xs text-muted break-before-avoid break-inside-avoid">
               <p>
-                L{lessonNumber(loc.unit, loc.lesson)} {loc.lesson.title} · {variant === 'blank' ? 'Notes (blank)' : 'Notes (filled in)'} · {SITE_NAME} · Free
+                L{lessonNumber(loc.unit, loc.lesson)} <CaretText text={loc.lesson.title} /> · {variant === 'blank' ? 'Notes (blank)' : 'Notes (filled in)'} · {SITE_NAME} · Free
                 notes, written from the lesson video ·{' '}
                 <span className="break-all">{typeof window !== 'undefined' ? `${window.location.origin}${lessonPath(loc.lesson.id)}` : lessonPath(loc.lesson.id)}</span>
               </p>

@@ -26,5 +26,20 @@ export {
   type RevealOptions,
   type StaggerOptions,
 } from './presets'
-export { REFRESH_WAIT_MS, debounce, refreshScroll, useScrollRefresh, useScrolledPast, watchLayout } from './scroll'
+export {
+  REFRESH_WAIT_MS,
+  SCROLL_IDLE_MS,
+  SCROLL_STUCK_MS,
+  createScrollWatch,
+  debounce,
+  guardedScroll,
+  refreshScroll,
+  useScrollRefresh,
+  useScrolledPast,
+  watchLayout,
+  type GuardedScrollOptions,
+  type ScrollEvents,
+  type ScrollWatch,
+  type ScrollWatchOptions,
+} from './scroll'
 export { EASE_OUT, EASE_OUT_CSS, EASE_OUT_POINTS, MOTION, cubicBezier, parallaxRange, parseSpeed, triggerUnreachable } from './timing'

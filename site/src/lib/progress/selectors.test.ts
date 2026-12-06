@@ -15,7 +15,6 @@ import {
   lessonStatus,
   mistakes,
   ontarioLevel,
-  openMisconceptionCount,
   quizResult,
   sessionScorePct,
   sessionsFor,
@@ -320,7 +319,7 @@ describe('activity helpers', () => {
     expect(courseStarted(stateFrom([h]), course)).toBe(true)
   })
 
-  it('hasActivity, openMisconceptionCount and courseStarted', () => {
+  it('hasActivity and courseStarted', () => {
     const empty = makeState()
     const course = makeCourse([makeUnit('U1', [makeLesson('L1', ['S1'])])])
     expect(hasActivity(empty)).toBe(false)
@@ -328,8 +327,6 @@ describe('activity helpers', () => {
     const h = sessionWith([{ correct: false, misconceptionId: 'm1' }])
     const s = stateFrom([h])
     expect(hasActivity(s)).toBe(true)
-    expect(openMisconceptionCount(s)).toBe(1)
-    expect(openMisconceptionCount(s, () => false)).toBe(0) // e.g. a held-back skill review no longer asks
     expect(courseStarted(s, course)).toBe(true)
   })
 })

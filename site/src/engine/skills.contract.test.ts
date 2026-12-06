@@ -83,6 +83,7 @@ function describeCase(skill: Skill, seed: number, difficulty: Difficulty, target
 function assertPart(part: ProblemPart, skill: Skill, where: string): void {
   expect(part.id, `${where}: part id`).toMatch(/\S/)
   assertMarkdown(part.prompt, `${where} prompt`)
+  if (part.tip !== undefined) assertMarkdown(part.tip, `${where} tip`)
   expect(part.steps.length, `${where}: steps`).toBeGreaterThan(0)
   for (const [i, step] of part.steps.entries()) {
     expect(step.text.trim(), `${where}: step ${i} text`).not.toBe('')
@@ -155,6 +156,7 @@ function assertProblem(problem: Problem, skill: Skill, seed: number, difficulty:
   expect(problem.estSeconds, `${where}: estSeconds`).toBeLessThanOrEqual(15 * 60)
   expect(problem.stem.trim(), `${where}: stem`).not.toBe('')
   assertMarkdown(problem.stem, `${where} stem`)
+  if (problem.tip !== undefined) assertMarkdown(problem.tip, `${where} tip`)
   if (problem.hint !== undefined) assertMarkdown(problem.hint, `${where} hint`)
   if (problem.video) {
     expect(problem.video.lessonId === demoLesson.id || getLesson(problem.video.lessonId) !== undefined, `${where}: video lesson exists`).toBe(true)

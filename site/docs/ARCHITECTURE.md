@@ -44,43 +44,50 @@ the footer (plus the strand labels in `UnitsOverview.tsx`, an open decision in `
 Addresses use slugs only (`lessonKey`, `unitKey`, `courseKey`, `skillKey` in `src/content/index.ts`).
 `paths` in `courseHelpers.ts` (and `components/print/printPaths.ts` on top of it) builds every link;
 `src/content/urlKeys.test.ts` checks that no link contains an internal id and that pages don't
-hand-build route addresses. Old id-style links still resolve.
+hand-build route addresses. An old id-style link still opens its page, which moves it to the slug
+address with the history entry replaced and the query and hash kept (`useSlugRedirect` in
+`src/pages/slugRedirect.ts`; old ids in `?lessonId=` and `?skill=` become slugs too).
 
 The site keeps the original rich design. The owner asked for a simpler site on Nov 5, rejected the
 stripped-down redesign that followed ("too too simple"), and it was reverted. What he wants is clear
 navigation (where am I, what's next), not less content. Confirm the scope of any big layout change
-with him first. `docs/HANDOFF.md` section 3 is the authoritative page-by-page description; this is
-the summary.
+with him first. `docs/HANDOFF.md` section 3 is the authoritative page-by-page description, and
+`docs/REDESIGN.md` (released Nov 30) describes how every page looks; this is the summary.
 
-- **Header (desktop):** Tangent logo (home), **Units**, **My progress**, **Review**. The account
-  menu ("Save progress") shows on the server build only. No header search, no theme toggle.
-- **Mobile tab bar:** Home, Units, Review, Progress. Hidden on practice, test, exam and challenge
-  pages (`FEATURES.focusModeRoutes`).
+- **Header (desktop):** Tangent logo (home), **Units**, **My progress**, **Review**, the account
+  menu ("Save progress" signed out) wherever accounts are on (`FEATURES.accounts`: the server
+  build, and the static site with an API host, live since Nov 16), and a pill (Start learning /
+  Continue). No header search, no theme toggle.
+- **Mobile tab bar:** Home, Units, Review, Progress. Hidden on practice, test and exam pages
+  (`FEATURES.focusModeRoutes`).
 - **Footer:** logo, `ABOUT_LINE` and `REGION_LINE`; Learn (each unit, Review my mistakes, My
-  progress); You (Settings, Contact us, plus Save progress and Report a mistake on the server
-  build); "Coming soon: Vectors"; "© 2026 Tangent · Free for every student." and a disclaimer.
+  progress); You ("Save progress across devices" wherever accounts are on, Settings, Privacy,
+  "Report a mistake" on the server build, Contact us); "Coming soon: Vectors"; "© 2026 Tangent ·
+  Free for every student." and a disclaimer.
 
 | Page | Route | What is on it |
 |---|---|---|
-| Home | `/` | Hero: headline, sub-copy, review-due and weekly-streak chips, an interactive tangent-line plot. The buttons depend on the visitor: a brand-new visitor sees "Start learning" (opens the Unit 1 page); a visitor with an Up next step sees the Up next card plus "All units"; anyone else sees "All units" and "My progress". Below: KeepGoing cards for returning visitors (the mastery challenge once unlocked, "Practice the final exam"), the Units section (`UnitsOverview`), and the account strip (server build only). |
+| Home | `/` | Over the 3D ring of lesson covers (`docs/REDESIGN.md` sections 5 and 6). Hero: headline, sub-copy, the review-due pill and the weekly streak. The buttons depend on the visitor: a brand-new visitor sees "Start learning" (opens the Unit 1 page); a visitor with an Up next step sees the Up next card plus "All units"; anyone else sees "All units" and "My progress". Below: the Units section (`UnitsOverview`), Browse (the covers), Keep going for returning visitors (the final exam cards), Tests and exam, How Tangent works, the owner's quote, and the account strip wherever accounts are on. |
 | Units | `/units` | `UnitsOverview` with an h1: the Ontario curriculum note with strands A/B/C, each unit with its lesson count, "Coming soon: Vectors". |
-| Unit | `/course/<course-slug>/<unit-slug>` | Breadcrumb "Units › Unit N"; h1 "Unit N: Title"; summary; skills card; Up next card. One row per lesson that opens into its details (the Up next lesson starts open): number, title, Extension badge, summary, a Learn cell (video length, % watched), a Practice cell (question count, about 20 min, best %, Practice button) and a Resources row (Notes (blank), Notes (filled in), Worksheet, Solutions; each opens in a new tab). Then the unit test section, "Unit resources" (4 print packages), previous and next unit. |
-| Lesson | `/course/<course-slug>/<unit-slug>/<lesson-slug>` (`?t=<sec>` starts the video there) | Breadcrumb; "Lesson N.M" eyebrow and Extension badge; h1; "What you'll learn" goals; mastery squares after activity. Video player (720p on the static site; callouts, captions, speed, PiP, keyboard shortcuts; an end card with Practice, the unit test or next lesson, Replay). Below it: the "Up next: Practice" bar, a review-your-mistakes card when the lesson has mistakes, tabs **Notes** and **Transcript**, previous / next lesson. |
-| Practice | `/practice/<lesson-slug>` (an old link's query, such as `?skill=<key>`, is ignored) | No start screen: the page opens on question 1. Runner: Show a hint (before checking), Show me how, Check. Every Check shows the full feedback at once: a wrong answer shows your answer beside the correct one, why it is wrong, the worked solution step by step and a Rewatch link, then Next question; there is no second try. The one Check is what counts. Then a bonus question and an end card. |
-| Unit test | `/test/<unit-slug>` (`?mode=untimed` for an untimed version that changes no levels) | Intro: sections, marks, calculator rule, best attempt. Timed; an attempt resumes after a reload and is handed in when time runs out. Results: marks, Ontario level per category, a per-question review. |
-| Practice exam | `/exam/<course-slug>` | One part per unit, sectioned by category, one sitting. |
-| Mastery challenge | `/challenge/<course-slug>` | 6 questions on 3 skills; unlocks at 3 skills Familiar or higher plus 1 Proficient or higher; once per 12 h. Linked from the home page cards. |
+| Unit | `/course/<course-slug>/<unit-slug>` | Breadcrumb "Units › Unit N"; the eyebrow "Unit N" and the h1, the unit's title; summary (published lessons only); the Up next card, or "Start with Lesson N.M" for a new visitor. One row per lesson that opens into its details (the Up next lesson starts open): number, title, Extension badge, summary, a Learn cell (video length, % watched), a Practice cell (question count, about 20 min, best %, Practice button) and its printables (Notes (blank), Notes (filled in), Worksheet, Solutions; each opens in a new tab). Then the unit test row, "Unit resources" (4 print packages), previous and next unit. No skills card or levels (removed Nov 28). |
+| Lesson | `/course/<course-slug>/<unit-slug>/<lesson-slug>` (`?t=<sec>` starts the video there) | Breadcrumb; "Lesson N.M" eyebrow and Extension badge; h1; "What you'll learn" goals (caret powers raised); "Your progress". Video player (720p on the static site; callouts, captions, speed, PiP, keyboard shortcuts; an end card with Practice, the unit test or next lesson, Replay). Below it: the "Up next: Practice" bar, a review-your-mistakes card when the lesson has mistakes, tabs **Notes** and **Transcript** (the open one remembered per history entry, `src/pages/lessonHistory.ts`), previous / next lesson. Captions show from the first play to the end card, one cue at a time. |
+| Practice | `/practice/<lesson-slug>` (an old `?skill=<key>` only feeds the anonymous counts) | No start screen: the page opens on question 1. Runner: Show a hint (before checking), Show me how, Check. Every Check shows the full feedback at once: a wrong answer shows your answer beside the correct one, why it is wrong, the worked solution step by step and a Rewatch link, then Next question; there is no second try. The one Check is what counts. The verdict stays in view after a Check, and from 640 px up the action row is sticky at the bottom. Then a bonus question (its answer saved apart from the set's) and an end card. Leaving a fully answered set finishes it. |
+| Unit test | `/test/<unit-slug>` (`?mode=untimed` for an untimed version that changes no levels) | Intro: sections, marks, an answer rule true for every question the test can hold, calculator rule, best attempt. Timed; an attempt resumes after a reload and is handed in when time runs out. Results: marks, Ontario level per category, a per-question review; they come back only on a reload of the test page. |
+| Practice exam | `/exam/<course-slug>` | "Calculus Final Exam": one part per unit, sectioned by category, one sitting. |
+| Mastery challenge | `/challenge/*` | Removed (owner, Nov 28): redirects to `/`. |
 | Review | `/review` (`?lessonId=<lesson-slug>`, `?focus=due`) | A personalised set: mistakes first, then skills due for spaced review, then the weakest skills. |
 | My progress | `/progress` | Tabs Overview, Activity, Mistakes. |
-| Settings | `/settings` | Display (theme, reduce motion); Video (captions, speed, and video quality on the server build only); Progress (weekly streak); Your data (download, import, reset); Account (server build only). |
-| Account | `/account` | On the static site it explains that there are no accounts and progress saves in this browser. |
+| Settings | `/settings` | In order: Display (theme, reduce motion); Video (captions, speed, and video quality on the server build only); Progress (weekly streak); Your data (download, import, reset); Anonymous counts (wherever the counts are on); Account (wherever accounts are on). |
+| Account | `/account` | Sign in or create an account; signed in, the account, Sign out and Delete account. Without accounts (a static build with no API host) it explains that progress saves in this browser. |
 | Print pages (no app chrome) | `/print/notes/<lesson-slug>?v=blank\|filled`, `/worksheet/<lesson-slug>?seed=N[&v=solutions]`, `/print/unit/<unit-slug>?kind=notes\|notes-filled\|workbook\|workbook-solutions` | Printables. The worksheet seed is fixed per lesson, so a worksheet and its solutions always match; "New questions" picks a random seed. |
-| Redirects | `/courses` and `/course/<course-slug>` → `/units`; `/search` → `/`; `/quiz/<id>` → practice; old id-style links (for example `/practice/mcv4u.u2.power-rule`) still resolve. | |
+| Redirects | `/courses` and `/course/<course-slug>` → `/units`; `/search` and `/challenge/*` → `/`; `/quiz/<id>` → practice; an old id-style link (for example `/practice/mcv4u.u2.power-rule`) moves to its slug address. | |
 
 Removed on purpose (ask the owner before bringing any back): the course and courses pages, the
 search page and header search, the header theme toggle, lesson quizzes, the home "How it works"
-section, the hero checklist and "University prep" pill, the lesson summary, side cards, resources
-box and Chapters / Corrections tabs, and the "Practice a skill" sections. `docs/HANDOFF.md`
+section and its hero button (the redesign's "How Tangent works" is a new section the owner chose
+on Nov 26), the hero checklist and "University prep" pill, the lesson summary, side cards, resources
+box and Chapters / Corrections tabs, the "Practice a skill" sections, and (Nov 28, with the redesign)
+the mastery challenge and every skill grid, square and level students saw. `docs/HANDOFF.md`
 section 3 lists the reasons. Search engines are blocked (`noindex, nofollow` meta tag and
 `robots.txt`).
 
@@ -133,10 +140,18 @@ mention it in your report — don't edit their files.
 
 Cross-module imports go through the contracts only:
 - Engine: `src/engine/api.ts` (plus types from `src/engine/types.ts`). Code that only regenerates
-  problems (no answer checking, e.g. the mistakes log) imports `src/engine/problems.ts` instead, which
-  keeps the answer parser out of that page's bundle.
+  problems (no answer checking, e.g. the mistakes log) imports `src/engine/problems.ts` instead, so
+  it doesn't need the answer parser. No skill imports the checker or the parser (Dec 2026:
+  `engine/sound.test.ts` checks it), but they still reach every page's first load another way:
+  the header's `lib/nextStep.ts` imports `components/assessment/copy.ts`, which imports
+  `keepTogether` from `components/home/testRows.ts`, which imports `assessment/storage.ts`, which
+  imports `problem/responses.ts`, which imports the `engine/api` barrel (and with it the checker).
+  Importing `keepTogether` from
+  `components/home/keepTogether.ts` (a leaf with no imports) cuts that chain (about 48 KB raw, 16 KB
+  gzip, measured Dec 5).
 - Progress: `src/lib/progress/store.ts`, `selectors.ts`, `account.ts`.
-- Math rendering: `src/components/math/MathText.tsx` (`MathText`, `Tex`).
+- Math rendering: `src/components/math/MathText.tsx` (`MathText`, and `Tex`, which lives in `Tex.tsx`
+  and MathText re-exports). Inline layout is shared with the lesson notes (`renderInline.tsx`).
 - Content: `src/content/index.ts`.
 - UI kit: `src/components/ui/*` (D). Until D's kit exists, others use plain Tailwind
   with the design tokens; integration will unify.
@@ -154,10 +169,13 @@ themselves are derived from the recorded lessons.
 A **Skill** is a deterministic, seeded problem generator. `generate(rng, opts)` returns a
 `Problem` (pure data): a stem, 1+ parts, each part with an `answer`, `misconceptions`
 (predictable wrong answers + explanation) and `steps` (worked solution in the video's
-method). Store only `{ skillId, seed, difficulty, targetMisconception }` to regenerate.
+method). Stems and prompts print on paper as they are, so how to type an answer goes in the
+optional `tip` of the problem or a part, shown on screen only (Dec 2026). Store only `{ skillId,
+seed, difficulty, targetMisconception }` to regenerate.
 
-Answer kinds: `numeric`, `expression` (numeric-equivalence check), `choice`, `tuple`
-(point/vector), `set` (unordered numbers).
+Answer kinds: `numeric`, `expression` (numeric-equivalence check; `displayLatex` shows the answer
+in the form the question asks for, such as a tangent line in standard form, while the check uses
+`latex`), `choice`, `tuple` (point/vector), `set` (unordered numbers).
 
 ## Answer checking & feedback (engine, B1)
 
@@ -167,10 +185,13 @@ Answer kinds: `numeric`, `expression` (numeric-equivalence check), `choice`, `tu
    - numeric/tuple/set: parse each LaTeX value with `src/engine/latex` (`\frac`, `\sqrt`,
      decimals, `3/4`, negative signs, `\pi`, `e`), compare within tolerance (default 1e-6
      absolute **or** 1e-9 relative).
-   - expression: parse student + correct LaTeX; evaluate both at ≥ 6 random points in
-     `sampleRange` (skip points where either is undefined/non-finite; require ≥ 4 valid);
-     equal if all within 1e-6 relative/absolute. Accept `y=`/`f'(x)=` prefixes typed by
-     the student (strip them). Treat implicit multiplication sensibly (`2x`, `x\sin x`).
+   - expression: parse student + correct LaTeX; evaluate both at sample points seeded by the
+     answer's LaTeX in `sampleRange` (`src/engine/samples.ts`: of up to 32 points, those of the
+     first 8 where both are finite, then later points only until at least 4 are); equal if all
+     within 1e-6 relative/absolute. Accept
+     `y=`/`f'(x)=` prefixes typed by the student (strip them). Treat implicit multiplication
+     sensibly (`2x`, `x\sin x`). An unbraced `\log` base is one digit, as MathLive writes it
+     (`\log_54x` is log base 5 of 4x; the parser's deliberate difference 7).
    - choice: `choice.correct`.
 3. If wrong, look for a matching misconception (`wrongAnswer`, same comparison) → attach it.
    Still wrong and no misconception (not tuples): reread the powers of a number or of e that
@@ -179,7 +200,10 @@ Answer kinds: `numeric`, `expression` (numeric-equivalence check), `choice`, `tu
    in the power). `powerReadings` in `src/engine/powerReadings.ts` lists the readings; one
    equal to the correct answer → correct with `readAs`, else one equal to a misconception's
    `wrongAnswer` → that misconception with `readAs`. Powers of x are never reread, and an
-   answer right as typed is never reread.
+   answer right as typed is never reread. The same way (Dec 2026), `\ln n(…)` is reread the
+   course's way, as (ln n)(…) (`src/engine/lnReadings.ts`; the parser reads ln(n·(…))): a reading
+   equal to the answer or to a misconception's `wrongAnswer` sets `lnReadAs` (both fields when a
+   power was reread too).
 4. Else detect generic patterns: `sign` (= −correct), `factor` (constant ratio ≠ 1 at all
    sample points), `rounding` (within 1% but outside tolerance), `partial-set`,
    `wrong-order` (tuple values right, slots wrong).
@@ -193,8 +217,13 @@ own label) when `problem.video` is set; then "Next question" (`PracticeRunner.ts
 no "Try again": the answer and the steps are already on screen. "Show me how" → the same
 panel under "Here's how to do it", counted as left blank. That one Check is what counts, for
 the score and for review. When `readAs` is set, every view adds `powerReadNote` (`messages.ts`): how the answer was read,
-and to put a longer power in brackets and press → to leave it. The mistakes log stores that
-reading as the answer. Stems carry no typing tip for powers.
+and to put a longer power in brackets and press → to leave it. When `lnReadAs` is set, it says the
+answer was read as ln n times the bracket after it, "the way the lessons write it"; one note when
+both are set (`readNote`). The mistakes log stores a power reading (`readAs`) as the answer; an
+ln-only reading keeps the answer as typed (`responses.ts`). Stems and prompts
+carry no typing tips; a question's `tip` shows under its stem or part prompt on screen. After a
+Check the page stops with the verdict under the header (`feedbackScroll.ts`), and the action row
+stays on screen (pinned on phones, sticky from 640 px).
 
 ## Sessions & assessments (engine)
 
@@ -220,10 +249,20 @@ reading as the answer. Stems carry no typing tip for powers.
     questions, marks and limits of each unit test and the exam, run
     `npx tsx scripts/measure-assessments.ts` from `site/` (about 10-20 s). The ceilings the suite
     enforces are in `src/engine/assessments.test.ts`.
-  - `buildSkillPractice(skillId)`: 4 questions at difficulties 1, 2, 2, 3.
-  - `buildMasteryChallenge(progress, course)`: 6 questions on 3 skills (due for review, then
-    open misconceptions, then Familiar → Mastered, least recently seen first); unlocks at
-    3 skills Familiar+ and 1 Proficient+, at most one per 12 hours.
+  - The course pages don't plan tests (Dec 2026): the home page, the unit page, each lesson's unit
+    test line and the header's Up next read the numbers from `src/content/assessmentFacts.generated.ts`
+    through `src/content/assessmentFacts.ts` (`unitTestFacts`, `examFacts`). Each stored plan has a
+    key of the skills, target time and extras it was planned from; a unit or course whose key
+    differs is planned by the engine as before, so the numbers are always the engine's.
+    `npx tsx scripts/assessment-facts.ts` rewrites the file (`--check` only checks), and
+    `src/content/assessmentFacts.test.ts` fails until it matches. The unit test and exam pages
+    still plan on render; Start plans the attempt (`buildUnitTest`, `buildExam`).
+  - The start screen's instructions line is true for every question the test can hold
+    (`instructionsFor` in `components/assessment/AssessmentIntro.tsx`): exact answers, or "unless a
+    question says you may round" when some questions (related rates) take a rounded answer, or the
+    worksheet's rounding rule if every question does.
+  - `buildSkillPractice` and `buildMasteryChallenge` were removed with the redesign (Nov 28;
+    `api.test.ts` checks they are gone). Old saved sessions of those modes still replay.
   - `estSeconds` on every generated problem is the expected time for an average student at
     test pace (working on paper, typing the final answer); practice and test lengths are sums
     of it.
@@ -241,15 +280,19 @@ Levels: not-started → attempted → familiar → proficient → mastered (poin
 The full rules (with spaced review) are in the header of `src/lib/progress/mastery.ts`.
 Applied per skill:
 - Any attempt moves `not-started` → `attempted`.
-- **Practice or skill practice finished:** accuracy ≥ 70 % → at least `familiar`; 100 % (and
-  ≥ 2 questions) → at least `proficient`. Never lowers a level, never grants `mastered`. One
-  miss redeemed by the bonus question counts as 100 %.
+- **Practice (or an old skill-practice set) finished:** accuracy ≥ 70 % → at least `familiar`;
+  100 % (and ≥ 2 questions) → at least `proficient`. Never lowers a level, never grants
+  `mastered`. One miss redeemed by the bonus question counts as 100 %. The bonus answer is saved
+  with the set's session id but not as one of its answers (Dec 2026), so a missed bonus leaves the
+  score as it was; a redeemed one still joins its kind's tally (`endOfSessionAttempts`), so a kind
+  asked once, missed and redeemed ends 2 of 2. Sets saved before that are read the new way where
+  it can't lower a level (`settleBonusAnswers` in `store.ts`; new sets have ids starting `p2-`).
 - **Timed unit test or exam handed in (or timed out):** all correct on the skill → up one level
   (max `mastered`); all wrong → down one (never below `attempted`); a split (e.g. 1 of 2 on the
   exam) → no change (PARITY_PLAN §2.1). Blanks count as wrong. An
   untimed unit test, or a test that was started but never handed in, changes no levels.
-- **Mastery challenge:** 2 of 2 → up one (may reach `mastered`); 0 of 2 → down one; 1 of 2 →
-  no change.
+- **Mastery challenge (removed Nov 28; old saved sets still replay):** 2 of 2 → up one (may
+  reach `mastered`); 0 of 2 → down one; 1 of 2 → no change.
 - **Every mode:** a wrong answer adds its misconception to `openMisconceptions`; a correct
   answer on a targeted misconception removes it.
 - Lesson level = lowest level across its skills. Mastery % everywhere = "X of Y skills
@@ -276,23 +319,40 @@ All under `/api`. Session cookie `tg_session` (httpOnly, SameSite=Lax, Secure in
 | GET | `/api/reports` | header `x-admin-token` | 404 unless `ADMIN_TOKEN` (16+ chars) is set; 403 on a wrong token |
 | POST | `/api/stats` | `{ v: 1, e: [[metric, key, bucket, n?], …] }` as `text/plain` (or JSON), at most 60 counts and 8 KB, no cookie | 204 (also when counts were dropped, or under GPC/DNT); 400 `invalid_body`, 403 `cross_site_request`, 413, 415, 429 with `Retry-After`. See "Anonymous counts" below |
 
-Username: 3–24 chars `[a-zA-Z0-9_.-]`, case-insensitive unique. Password: ≥ 6 chars.
+Username: 3–24 chars `[a-zA-Z0-9_.-]`, case-insensitive unique. Password: 6 to 200 characters,
+counted in code points; the client checks the same limits first (Dec 2026: "Use 200 characters or
+fewer.", client-only code `password_too_long`), and the server answers `weak_password`.
 Login rate limit: 10 failures / 10 min per IP+username. Sign-ups: 300 / IP / hour and 1000 / hour
-overall (`SIGNUP_GLOBAL_LIMIT_PER_HOUR`). Body limit 2 MB. `PUT /api/progress` stores only the
-ProgressState fields the client reads (`schemaVersion`, `deviceId`, `updatedAt`, `videos`,
-`attempts`, `sessions`, `skills`, `baseline`; at most 4000 attempts and 3000 sessions), so an
-account can't be used to park arbitrary JSON.
+overall (`SIGNUP_GLOBAL_LIMIT_PER_HOUR`). Progress body limit 4 MB (`PROGRESS_BODY_LIMIT`); every
+JSON route reads its body through `jsonBody(limit)` in `server/http.ts`, never `express.json`
+directly. `PUT /api/progress` stores only the ProgressState fields the client reads
+(`schemaVersion`, `deviceId`, `updatedAt`, `videos`, `attempts`, `sessions`, `skills`, `baseline`,
+`firstVisit`; at most 4000 attempts and 3000 sessions), so an account can't be used to park
+arbitrary JSON.
 `account = { username, createdAt }`.
+
+Errors no route answers itself get a code that matches their status (Dec 2026, `clientErrorCode`
+in `server/http.ts`): 403 `forbidden`, 412 `precondition_failed`, 415 `unsupported_media_type`,
+400 `invalid_body` (a body that couldn't be read) or `invalid_json`, 404 `not_found`, 413
+`payload_too_large`, 416 `range_not_satisfiable`, 500 `server_error`, and `bad_request` for any
+other 4xx. The table above is
+the learner's API; `server/README.md` lists every route (delete account, the admin and worker
+APIs) and every code.
 
 ## Sync (C)
 
 `src/lib/api.ts` wraps fetch. On sign-up: PUT local state. On sign-in: GET server state,
 `mergeProgress(local, remote)` (union attempts/sessions by id; videos take max; recompute
-skills from merged attempts + sessions by replaying in time order), PUT the merge, then
-`replaceProgress`. While signed in: debounce-push 3 s after changes; on 409 merge + retry.
-Sign-out that can't reach the server is finished later (`tangent.account.logout`, retried at
-start-up and on `online`). "Report a mistake" sends no cookie unless the dialog said the report
-is linked to the account and that account is still signed in when it goes out.
+skills from merged attempts + sessions by replaying in time order); when the merge differs from
+this device's copy, `replaceProgress` takes it first (reading practice sets saved the old way the
+new way), and that settled copy is what is PUT and fingerprinted (Dec 2026). While signed in:
+debounce-push 3 s after changes; on 409 merge + retry.
+Sign-out starts with one last upload (`uploadBeforeSignOut`, at most 4 s); when that didn't reach
+the account, the site's Sign out buttons ask "Sign out now?" first (`useSignOutFlow`,
+`SignOutConfirm`), and a signed-in reset asks "Reset progress now?" (`resetFlow.ts`) instead of
+deleting progress that never synced. A sign-out that can't reach the server is finished later
+(`tangent.account.logout`, retried at start-up and on `online`). "Report a mistake" sends no
+cookie unless the dialog said the report is linked to the account and that account is still signed in when it goes out.
 
 **Size and history.** `attempts` stays under MAX_ATTEMPTS (3000) without losing any level:
 past the cap the oldest answers are folded into `state.baseline` (the skills as they stood at a
@@ -350,12 +410,15 @@ words). Wire format, metrics and the admin report shape: `src/lib/stats/contract
 ## Design direction (D sets it; everyone follows)
 
 - Friendly, confident, uncluttered; built for 15–18-year-olds on phones. Not childish.
-- Tokens only (see `src/index.css`). Display font *Bricolage Grotesque* for headings,
-  *Figtree* for UI/body. Generous whitespace, 14 px card radius, subtle borders over
-  heavy shadows. Cobalt brand, marigold accent for streaks/highlights.
-- Mastery visual language (Khan-like): small squares per skill —
-  none (outline), attempted, familiar, proficient, mastered (filled darkest).
+- Tokens only (see `src/index.css`). Since the Nov 30 redesign the system is `docs/REDESIGN.md`
+  section 3: imdday-style greys and white ("grey" and "graphite" themes), one family (*Inter
+  Tight*, plus JetBrains Mono), rows divided by 1 px lines, white pills. (Before it: Bricolage
+  Grotesque and Figtree, a cobalt brand and a marigold accent.)
+- Students see no levels per kind of question (Nov 28): progress shows in lessons, units and
+  questions only. The engine still keeps skill levels to pick questions and schedule review.
 - Dark mode via tokens. Every interactive element keyboard-accessible, visible focus,
-  44 px touch targets, WCAG AA contrast. `prefers-reduced-motion` respected.
+  44 px touch targets (the on-screen math keyboard's keys are the one exception to the width:
+  44 px tall, about 29 px wide on a 320 px phone), WCAG AA contrast. `prefers-reduced-motion`
+  respected.
 - No emojis in UI chrome. Copy is plain, encouraging, Canadian spelling (colour, centre), except
   "practice" for the noun and the verb alike (never spelled with an s; src/spelling.test.ts checks).

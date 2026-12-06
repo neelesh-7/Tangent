@@ -10,7 +10,9 @@ import { isBlankResponse, type Responses } from '../problem/responses'
  * `startedAt`, and one whose time ran out meanwhile is submitted
  * automatically (timedOut). Just-finished results live in sessionStorage (per
  * tab), so a refresh keeps them on screen but they are gone once the learner
- * leaves the page.
+ * leaves the page: leaving by a link clears them as the page closes, and any
+ * other visit that finds them (after leaving by a typed address or a bookmark,
+ * which closes no page) drops them unless it is a reload (isReloadOfThisPage).
  */
 
 /** A question in a timed assessment; exam questions say which part (unit) they belong to. */
@@ -143,6 +145,31 @@ export function loadAssessment(key: string): AssessmentState | null {
   const active = read('local', key)
   if (active?.phase === 'active') return active
   return read('session', key) ?? active
+}
+
+/** "/exam/x/" and "/exam/x" are the same page. */
+const samePath = (a: string, b: string) => (a.replace(/\/+$/, '') || '/') === (b.replace(/\/+$/, '') || '/')
+
+/**
+ * True when this page load is a reload of the page the learner is on now, or a phone bringing back a
+ * tab it had discarded there: the only visits that show a just-finished test's results again. Any
+ * other way back (an in-app link after leaving by a typed address or a bookmark, a typed address, Back
+ * after such a load) opens the start screen, as the results are gone once the learner leaves the page.
+ * It reads how the browser loaded this document (its navigation entry: the type, and the address it
+ * loaded, so a reload of another page followed by a link here doesn't count). A browser that keeps no
+ * such entry keeps the results, as before.
+ */
+export function isReloadOfThisPage(): boolean {
+  try {
+    const nav = globalThis.performance?.getEntriesByType?.('navigation')?.[0] as PerformanceNavigationTiming | undefined
+    const here = typeof window === 'undefined' ? undefined : window.location?.pathname
+    if (!nav || typeof nav.type !== 'string' || typeof nav.name !== 'string' || here === undefined) return true
+    const doc = typeof document === 'undefined' ? undefined : (document as Document & { wasDiscarded?: boolean })
+    if (nav.type !== 'reload' && doc?.wasDiscarded !== true) return false
+    return samePath(new URL(nav.name).pathname, here)
+  } catch {
+    return true
+  }
 }
 
 /** Questions with anything entered in at least one part. */

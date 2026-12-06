@@ -28,6 +28,39 @@
       rel="stylesheet"
     />
     <title>Tangent · Calculus & Vectors, the Ontario way</title>
+    <style>
+      /* The loading line in #root, until the app's first render replaces it. It fades in only after
+         0.6 s, so a fast load never shows it; fixed in place, so nothing moves when it goes. The
+         colours are the theme's (src/index.css, loaded before first paint). */
+      .tg-boot {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0;
+        padding: 0 16px;
+        color: var(--color-muted, GrayText);
+        font: 500 1rem/1.5 'Inter Tight', ui-sans-serif, system-ui, sans-serif;
+        text-align: center;
+        pointer-events: none;
+        opacity: 0;
+        animation: tg-boot-in 0.3s ease-out 0.6s forwards;
+      }
+      @keyframes tg-boot-in {
+        to {
+          opacity: 1;
+        }
+      }
+    </style>
+    <!-- JavaScript off: no loading line (the noscript message says why instead) -->
+    <noscript>
+      <style>
+        .tg-boot {
+          display: none;
+        }
+      </style>
+    </noscript>
   </head>
   <body>
     <noscript>
@@ -35,7 +68,7 @@
         Tangent needs JavaScript to run the lessons, practice and tests. Please turn it on and reload the page.
       </p>
     </noscript>
-    <div id="root"></div>
+    <div id="root"><p class="tg-boot" role="status">Loading Tangent…</p></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

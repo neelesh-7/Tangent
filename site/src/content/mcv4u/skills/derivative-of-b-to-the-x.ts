@@ -22,11 +22,12 @@
  * derivatives wait for their videos.
  *
  * Answers are checked by numeric equivalence, so every equivalent form is accepted. Answer LaTeX always
- * ends a constant `\ln b` with `\cdot` (the checker reads `\ln 3\left(…\right)` as ln(3(…))), and every
- * generated part is run through the checker before it is used (`soundPart`).
+ * ends a constant `\ln b` with `\cdot` (the parser reads `\ln 3\left(…\right)` as ln(3(…))), worked lines
+ * put it in its own brackets, and every generated part must get the checker's verdict before it is used
+ * (`soundPart` in engine/sound.ts, which reads the generated LaTeX without loading the checker).
  */
-import { checkPart, specToLatex } from '../../../engine/check'
 import { choiceShuffle, generateUntil, numParen, poly } from '../../../engine/fmt'
+import { soundPart } from '../../../engine/sound'
 import { difficultyOf, expressionAnswer, makeProblem, misconception, type MisconceptionInfo } from '../../../engine/author'
 import type { Difficulty, ExpressionAnswer, GenerateOptions, Problem, ProblemPart, Rng, Skill, SolutionStep } from '../../../engine/types'
 
@@ -79,8 +80,16 @@ const T = {
 
 const video = (t: number, label: string) => ({ lessonId: LESSON_ID, t, label })
 
-/** The checker reads `\ln 3\left(…\right)` as ln(3(…)), so every stem says how to type a constant log. */
-export const typeLn = (b: number): string => `Type $\\ln ${b}$ as $\\ln(${b})$.`
+/**
+ * The screen-only tip (Problem.tip, never printed) on how to type a constant log, naming every base the
+ * parts use: "Type $\ln 3$ as $\ln(3)$ and $\ln 7$ as $\ln(7)$." In brackets the number can't run into
+ * what the box puts after it (`\ln 77^{x}` is ln of 77ˣ).
+ */
+export function typeLn(...bases: number[]): string {
+  const each = [...new Set(bases)].map((b) => `$\\ln ${b}$ as $\\ln(${b})$`)
+  const list = each.length > 1 ? `${each.slice(0, -1).join(', ')} and ${each.at(-1) as string}` : (each[0] ?? '')
+  return `Type ${list}.`
+}
 
 // ---------------------------------------------------------------------------
 // Integer polynomials (coefficients high power -> low), shared with ./derivative-of-log-b.ts
@@ -155,23 +164,6 @@ export function sym(p: Poly): string {
 // Building and checking parts
 // ---------------------------------------------------------------------------
 
-/**
- * The engine accepts the right answer and matches every wrong answer to its own misconception
- * (exactly what src/engine/skills.contract.test.ts checks), so a generator can reject an instance
- * where two mistakes give the same answer, or a mistake gives the right one.
- */
-export function soundPart(part: ProblemPart): boolean {
-  const a = part.answer
-  if (a.kind !== 'expression') return true
-  if (!checkPart(part, { kind: 'expression', latex: specToLatex(a) }).correct) return false
-  return part.misconceptions.every((m) => {
-    const w = m.wrongAnswer
-    if (!w || w.kind !== 'expression') return true
-    const r = checkPart(part, { kind: 'expression', latex: specToLatex(w) })
-    return !r.correct && r.misconception?.id === m.id
-  })
-}
-
 export interface Wrong<Id extends string> {
   id: Id
   latex: string
@@ -195,7 +187,12 @@ export function exprPart<Id extends string>(
   }
 }
 
-/** Build candidates until every part is sound; the hand-checked fallback is used after `attempts`. */
+/**
+ * Build candidates until every part is sound: the checker accepts the right answer and matches every
+ * wrong answer to its own misconception (what src/engine/skills.contract.test.ts checks), so an instance
+ * where two mistakes give the same answer, or a mistake gives the right one, is skipped. The
+ * hand-checked fallback is used after `attempts`.
+ */
 export function firstSound<C>(make: () => C, build: (c: C) => Problem, opts: { ok?: (c: C) => boolean; fallback: C; attempts?: number }): Problem {
   let found: Problem | null = null
   generateUntil(
@@ -416,11 +413,12 @@ function buildRule(rc: RuleCase, opts: GenerateOptions): Problem {
         text: `The first fraction is the rule for $a^{x}$ with the inside as the variable: keep $${pw(c, g)}$ and multiply by $\\ln ${c}$. The second is the derivative of the inside, $${k}$: the $${m}$ is a constant, so it goes to $0$.`,
         math: `= ${pw(c, g)}\\cdot\\ln ${c}\\cdot ${numParen(k)}`,
       },
-      { text: `Write the numbers in front, and the power in brackets.`, math: `\\therefore f'(x) = ${k}\\ln ${c}\\left(${pw(c, g)}\\right)` },
+      { text: `Write the numbers in front, and the power in brackets.`, math: `\\therefore f'(x) = \\left(${k}\\ln ${c}\\right)\\left(${pw(c, g)}\\right)` },
     ],
   )
   return makeProblem(RULE_ID, opts, {
-    stem: `Differentiate. Simplify final answers. ${typeLn(c)}`,
+    stem: 'Differentiate. Simplify final answers.',
+    tip: typeLn(b, c),
     parts: [partA, partB],
     hint: 'For $a^{x}$, keep $a^{x}$ and multiply by $\\ln a$. If the power is a function of $x$, also multiply by the derivative of the power (chain rule).',
     video: videoFor(opts.targetMisconception, { t: T.rule, label: "The rule: y = a^x gives y' = a^x ln a" }),
@@ -577,11 +575,12 @@ function buildChain(cc: ChainCase, rng: Rng, opts: GenerateOptions): Problem {
         text: `The first fraction: keep $${outer}$ and multiply by $\\ln ${b}$. The second: the power rule on the inside gives $${P(gp)}$;${constantNote || ' every term has an $x$, so nothing goes to $0$.'}`,
         math: `= ${outer}\\cdot\\ln ${b}\\cdot ${brP(gp)}`,
       },
-      { text: `You could keep it like that, or write it with brackets: keep the $\\ln ${b}$ in front.`, math: `\\therefore \\frac{dy}{dx} = \\ln ${b}\\left(${outer}\\right)\\left(${P(gp)}\\right)` },
+      { text: `You could keep it like that, or write it with brackets: keep the $\\ln ${b}$ in front.`, math: `\\therefore \\frac{dy}{dx} = \\left(\\ln ${b}\\right)\\left(${outer}\\right)\\left(${P(gp)}\\right)` },
     ],
   )
   return makeProblem(CHAIN_ID, opts, {
-    stem: `Differentiate $y = ${outer}$ using Leibniz notation. ${typeLn(b)}`,
+    stem: `Differentiate $y = ${outer}$ using Leibniz notation.`,
+    tip: typeLn(b),
     parts: [partA, partB],
     hint: `Leibniz: $\\frac{d(\\text{whole})}{d(\\text{inside})}\\cdot\\frac{d(\\text{inside})}{dx}$. The first fraction is $${b}$ to the power times $\\ln ${b}$; the second is the power rule on the power.`,
     video: videoFor(opts.targetMisconception, { t: T.ex2, label: "Example 2: Leibniz notation for 3^(2x² − 7)" }),
@@ -740,7 +739,8 @@ function buildProduct(pc: ProductCase, rng: Rng, opts: GenerateOptions): Problem
     ],
   }
   return makeProblem(PRODUCT_ID, opts, {
-    stem: `Differentiate $y = ${first}\\cdot ${e}$. ${typeLn(b)}`,
+    stem: `Differentiate $y = ${first}\\cdot ${e}$.`,
+    tip: typeLn(b),
     parts: [partA, partB],
     hint: "Product rule: (first)′ · second + first · (second)′. The derivative of $a^{x}$ is $a^{x}\\ln a$.",
     video: videoFor(opts.targetMisconception, { t: T.ex3, label: 'Example 3: x² · 2ˣ with the product rule' }),
@@ -848,9 +848,10 @@ function buildTriple(tc: TripleCase, opts: GenerateOptions): Problem {
       ? `Multiply them together and reduce: the $${k}$'s cancel.`
       : `Multiply them together and reduce: ${k === 1 ? '' : `the $${k}$'s cancel, and `}$x^{${n - 1}}$ over $x^{${n}}$ leaves one $x$ on the bottom.`
     : 'Multiply them together. Nothing cancels this time.'
+  // the ln b in front in its own brackets: typed back, "\ln 4\left(…\right)" would be read as ln(4(…))
   const finalMath = single
-    ? `\\therefore \\frac{dy}{dx} = \\frac{${n === 1 ? '' : n}\\ln ${b}\\left(${top}\\right)}{x}`
-    : `\\therefore \\frac{dy}{dx} = \\frac{${brP(gp)}\\ln ${b}\\left(${top}\\right)}{${P(g)}}`
+    ? `\\therefore \\frac{dy}{dx} = \\frac{\\left(${n === 1 ? '' : n}\\ln ${b}\\right)\\left(${top}\\right)}{x}`
+    : `\\therefore \\frac{dy}{dx} = \\frac{${brP(gp)}\\left(\\ln ${b}\\right)\\left(${top}\\right)}{${P(g)}}`
   const part = exprPart<TripleMistake>(
     'a',
     'Find $\\frac{dy}{dx}$.',
@@ -871,7 +872,8 @@ function buildTriple(tc: TripleCase, opts: GenerateOptions): Problem {
   )
   const symTop = `${b}**log(${sym(g)})`
   return makeProblem(TRIPLE_ID, opts, {
-    stem: `Differentiate $y = ${top}$. ${typeLn(b)}`,
+    stem: `Differentiate $y = ${top}$.`,
+    tip: typeLn(b),
     parts: [part],
     hint: 'Three fractions: $a$ to a power (times $\\ln a$), then the $\\ln$ (one over its inside), then the power rule on the inside.',
     video: videoFor(opts.targetMisconception, { t: T.ex4, label: 'Example 4: 8 to the ln 2x³, a triple chain rule' }),
@@ -1051,7 +1053,8 @@ function buildEa(ec: EaCase, rng: Rng, opts: GenerateOptions): Problem {
   }
   const work = sw.lines.map((l) => `$$${l}$$`).join('\n\n')
   return makeProblem(EA_ID, opts, {
-    stem: `A student was asked to differentiate $y = ${fLatex}$. Here is their work:\n\n${work}\n\n${typeLn(base)}`,
+    stem: `A student was asked to differentiate $y = ${fLatex}$. Here is their work:\n\n${work}`,
+    tip: typeLn(base),
     parts: [partA, partB],
     hint: ec.kind === 'chain' ? 'Check each factor: $a$ to the power, $\\ln a$, and the derivative of the power.' : "Check the product rule: first′ · second + first · second′, and $(a^{x})' = a^{x}\\ln a$.",
     video: videoFor(ec.error, { t: T.ex2Result, label: 'Example 2: the three factors' }),

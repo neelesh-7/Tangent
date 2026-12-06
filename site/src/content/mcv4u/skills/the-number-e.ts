@@ -31,7 +31,7 @@
  * ln with e, roots or fractions in the power, a constant term in the power, and the limit definition of e.
  *
  * Answers are checked by numeric equivalence, so every equivalent form is accepted, and every generated
- * part is run through the checker before it is used (`soundPart`, via `firstSound`).
+ * part must get the checker's verdict before it is used (`soundPart` in engine/sound.ts, via `firstSound`).
  */
 import { choiceShuffle, gcd, numParen, poly } from '../../../engine/fmt'
 import { difficultyOf, expressionAnswer, makeProblem, misconception, type MisconceptionInfo } from '../../../engine/author'

@@ -7,9 +7,10 @@
  * rounding, partial-set, wrong-order). Expression answers are compared at
  * deterministic, seeded sample points so results are reproducible.
  */
+import { lnNumberReadings } from './lnReadings'
 import { compileExpression, parseNumber, parseNumberList, splitTupleLatex, cleanLatex, type CompiledExpression } from './parse'
 import { powerReadings } from './powerReadings'
-import { createRng, hashString } from './rng'
+import { evaluatePairs as pairsAt, EXPR_TOL, exprClose, MIN_VALID_POINTS, pairsEqual as pairsMatch, samplePoints } from './samples'
 import type {
   AnswerSpec,
   ChoiceAnswer,
@@ -28,12 +29,8 @@ type FreeAnswer = Exclude<AnswerSpec, ChoiceAnswer>
 
 const DEFAULT_ABS_TOL = 1e-6
 const DEFAULT_REL_TOL = 1e-9
-const EXPR_TOL = 1e-6
 /** "close but not right": within 1 % */
 const ROUNDING_REL = 0.01
-const MIN_VALID_POINTS = 4
-const FIRST_POINTS = 8
-const MAX_POINTS = 32
 
 // ---------------------------------------------------------------------------
 // Numeric comparison
@@ -76,30 +73,10 @@ function genericForNumber(student: number, correct: number, tolerance?: number):
 }
 
 // ---------------------------------------------------------------------------
-// Expression comparison at sample points
+// Expression comparison at sample points (./samples.ts)
 // ---------------------------------------------------------------------------
 
-type Point = Record<string, number>
-
-const pointCache = new Map<string, Point[]>()
-
-/** Deterministic sample points for an expression answer (seeded by its LaTeX). */
-export function samplePoints(spec: ExpressionAnswer, count = MAX_POINTS): Point[] {
-  const [lo, hi] = spec.sampleRange ?? [-3, 3]
-  const key = `${spec.latex}|${spec.vars.join(',')}|${lo}|${hi}|${count}`
-  const hit = pointCache.get(key)
-  if (hit) return hit
-  const rng = createRng(hashString(key))
-  const points: Point[] = []
-  for (let i = 0; i < count; i++) {
-    const p: Point = {}
-    for (const v of spec.vars) p[v] = lo + (hi - lo) * (0.02 + 0.96 * rng.next())
-    points.push(p)
-  }
-  if (pointCache.size > 500) pointCache.clear()
-  pointCache.set(key, points)
-  return points
-}
+export { samplePoints }
 
 interface FnPairs {
   /** [reference, student] values at points where both are finite */
@@ -107,22 +84,11 @@ interface FnPairs {
 }
 
 function evaluatePairs(reference: CompiledExpression, student: CompiledExpression, spec: ExpressionAnswer): FnPairs {
-  const points = samplePoints(spec)
-  const pairs: [number, number][] = []
-  for (let i = 0; i < points.length; i++) {
-    if (i >= FIRST_POINTS && pairs.length >= MIN_VALID_POINTS) break
-    const p = points[i] as Point
-    const a = reference.evaluate(p)
-    const b = student.evaluate(p)
-    if (Number.isFinite(a) && Number.isFinite(b)) pairs.push([a, b])
-  }
-  return { pairs }
+  return { pairs: pairsAt((p) => reference.evaluate(p), (p) => student.evaluate(p), spec) }
 }
 
-const exprClose = (a: number, b: number): boolean => Math.abs(a - b) <= EXPR_TOL * Math.max(1, Math.abs(a), Math.abs(b))
-
 function pairsEqual({ pairs }: FnPairs): boolean {
-  return pairs.length >= MIN_VALID_POINTS && pairs.every(([a, b]) => exprClose(a, b))
+  return pairsMatch(pairs)
 }
 
 function genericForPairs({ pairs }: FnPairs): GenericMistake | undefined {
@@ -329,12 +295,13 @@ function genericForTuple(spec: TupleAnswer, got: readonly number[]): GenericMist
 function result(
   partId: string,
   correct: boolean,
-  extra: { misconception?: Misconception; generic?: GenericMistake; readAs?: string } = {},
+  extra: { misconception?: Misconception; generic?: GenericMistake; readAs?: string; lnReadAs?: string } = {},
 ): PartResult {
   const r: PartResult = { partId, correct }
   if (extra.misconception) r.misconception = extra.misconception
   if (extra.generic) r.generic = extra.generic
   if (extra.readAs) r.readAs = extra.readAs
+  if (extra.lnReadAs) r.lnReadAs = extra.lnReadAs
   return r
 }
 
@@ -342,26 +309,57 @@ function matchMisconception(part: ProblemPart, answer: FreeAnswer, parsed: Parse
   return part.misconceptions.find((m) => m.wrongAnswer && m.wrongAnswer.kind === answer.kind && equalsSpec(m.wrongAnswer, parsed))
 }
 
+/** Another way to read what was typed, and what it changed: a power (readAs) or the number after \ln (lnReadAs). */
+interface Reading {
+  latex: string
+  power: boolean
+  ln: boolean
+}
+
+/** At most this many readings tried per answer. */
+const MAX_READINGS = 64
+
+function otherReadings(typed: string): Reading[] {
+  const out: Reading[] = []
+  const seen = new Set<string>([typed])
+  const add = (latex: string, power: boolean, ln: boolean) => {
+    if (seen.has(latex) || out.length >= MAX_READINGS) return
+    seen.add(latex)
+    out.push({ latex, power, ln })
+  }
+  const lnReadings = lnNumberReadings(typed)
+  for (const latex of lnReadings) add(latex, false, true)
+  for (const latex of powerReadings(typed)) add(latex, true, false)
+  for (const ln of lnReadings) for (const latex of powerReadings(ln)) add(latex, true, true)
+  return out
+}
+
+const readFields = (r: Reading): { readAs?: string; lnReadAs?: string } => ({
+  ...(r.power ? { readAs: r.latex } : {}),
+  ...(r.ln ? { lnReadAs: r.latex } : {}),
+})
+
 /**
  * The box can end a power too early (3^2x arrives as 3²·x) or too late (e^(3x)(6x+7) with no → puts
- * (6x+7) in the power); see powerReadings.ts. When the answer as typed is wrong, try the other readings:
- * the right answer first, then a known mistake.
+ * (6x+7) in the power); see powerReadings.ts. And "\ln 7(…)" is (ln 7)(…) to the course but ln(7(…)) to
+ * the parser; see lnReadings.ts. When the answer as typed is wrong, try the other readings: the right
+ * answer first, then a known mistake.
  */
-function rereadPower(part: ProblemPart, answer: FreeAnswer, response: StudentResponse): PartResult | null {
+function reread(part: ProblemPart, answer: FreeAnswer, response: StudentResponse): PartResult | null {
   if (answer.kind === 'tuple') return null
   const strings = responseStrings(response)
   if (!strings) return null
-  const readings = powerReadings(cleanLatex(strings.join(', ')))
-  const parsedReadings: { latex: string; parsed: Parsed }[] = []
-  for (const latex of readings) {
-    const outcome = parseResponse(answer, { ...response, latex } as StudentResponse)
+  const readings = otherReadings(cleanLatex(strings.join(', ')))
+  const parsedReadings: { reading: Reading; parsed: Parsed }[] = []
+  for (const reading of readings) {
+    const outcome = parseResponse(answer, { ...response, latex: reading.latex } as StudentResponse)
     if (!outcome.ok) continue
-    if (equalsSpec(answer, outcome.parsed)) return result(part.id, true, { readAs: latex })
-    parsedReadings.push({ latex, parsed: outcome.parsed })
+    if (equalsSpec(answer, outcome.parsed)) return result(part.id, true, readFields(reading))
+    parsedReadings.push({ reading, parsed: outcome.parsed })
   }
-  for (const { latex, parsed } of parsedReadings) {
+  for (const { reading, parsed } of parsedReadings) {
     const misconception = matchMisconception(part, answer, parsed)
-    if (misconception) return result(part.id, false, { misconception, readAs: latex })
+    if (misconception) return result(part.id, false, { misconception, ...readFields(reading) })
   }
   return null
 }
@@ -391,8 +389,8 @@ export function checkPart(part: ProblemPart, response: StudentResponse | null): 
     if (equalsSpec(answer, parsed)) return result(part.id, true)
     const misconception = matchMisconception(part, answer, parsed)
     if (misconception) return result(part.id, false, { misconception })
-    const reread = rereadPower(part, answer, response)
-    if (reread) return reread
+    const other = reread(part, answer, response)
+    if (other) return other
     return result(part.id, false, { generic: genericFor(answer, parsed) })
   } catch {
     return result(part.id, false, { generic: 'unparseable' })
@@ -501,7 +499,7 @@ export function specToLatex(spec: AnswerSpec): string {
     case 'numeric':
       return spec.latex + unitSuffix(spec.unit)
     case 'expression':
-      return withPrefix(spec.prefixLatex, spec.latex)
+      return spec.displayLatex ?? withPrefix(spec.prefixLatex, spec.latex)
     case 'choice': {
       const correct = spec.choices.find((c) => c.correct)
       return correct ? markdownToLatex(correct.label) : ''

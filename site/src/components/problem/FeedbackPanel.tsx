@@ -4,6 +4,8 @@ import type { PartResult, Problem, ProblemPart, ProblemResult } from '../../engi
 import { FEATURES } from '../../config'
 import { getSkill, lessonPath, videoMoment } from '../../content/index'
 import { ReportButton } from '../feedback/ReportButton'
+import { caretToSpeech } from '../lesson/caret'
+import { CaretText } from '../lesson/CaretText'
 import { MathText } from '../math/MathText'
 import { cx } from '../ui/cx'
 import { CheckIcon, ChevronDownIcon, InfoIcon, PlayIcon, XIcon } from '../ui/Icon'
@@ -12,7 +14,7 @@ import { HalfIcon, MinusIcon } from './icons'
 // the video clock (rounds down, like the player and the lesson page), not the timer's
 import { formatClock } from '../ui/format'
 import { partLetter } from './format'
-import { correctLine, FALLBACK_MISTAKE_COPY, GENERIC_MISTAKE_COPY, powerReadNote } from './messages'
+import { correctLine, FALLBACK_MISTAKE_COPY, GENERIC_MISTAKE_COPY, readNote } from './messages'
 import type { Responses } from './responses'
 import { SolutionSteps } from './SolutionSteps'
 
@@ -28,7 +30,8 @@ export interface FeedbackPanelProps {
 /**
  * Link into the lesson video at the moment this kind of problem is worked. Skills keep the times of
  * the lesson file's own video, so a replaced video gets the matching time in the new one, and no
- * link at all when that moment isn't in it.
+ * link at all when that moment isn't in it. A chapter title types its powers with ^ ("a^x is
+ * multiplied by a factor"): they show raised, as in the lesson.
  */
 export function RewatchLink({ video, className }: { video: NonNullable<Problem['video']>; className?: string }) {
   const t = videoMoment(video.lessonId, video.t)
@@ -38,6 +41,8 @@ export function RewatchLink({ video, className }: { video: NonNullable<Problem['
   return (
     <Link
       to={href}
+      // one name for the whole link, its title's powers read out ("a to the power x")
+      aria-label={video.label ? `Rewatch “${caretToSpeech(video.label)}” (${time})` : undefined}
       className={cx(
         '-ml-1 inline-flex min-h-11 items-center gap-2.5 rounded-sm px-1 text-body font-medium text-ink underline decoration-1 underline-offset-[0.22em] hover:decoration-2',
         className,
@@ -46,7 +51,13 @@ export function RewatchLink({ video, className }: { video: NonNullable<Problem['
       <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-600 text-on-brand" aria-hidden="true">
         <PlayIcon size={13} />
       </span>
-      {video.label ? `Rewatch “${video.label}” (${time})` : `Rewatch how it’s done (${time})`}
+      {video.label ? (
+        <span>
+          Rewatch “<CaretText text={video.label} />” ({time})
+        </span>
+      ) : (
+        `Rewatch how it’s done (${time})`
+      )}
     </Link>
   )
 }
@@ -127,12 +138,18 @@ function YourCorrectAnswer({ part, responses }: { part: ProblemPart; responses: 
   )
 }
 
-/** The checker reread a power the box ended too early or too late (3^2x shows as 3²x): say how it read the answer. */
-function PowerNote({ readAs }: { readAs: string }) {
+/**
+ * The checker read the answer another way than the box shows it: a power the box ended too early or too
+ * late (3^2x shows as 3²x), or a number after ln run into a bracket (ln 7(7ˣ) read as (ln 7)(7ˣ)). Says
+ * how it read the answer (messages.ts readNote); nothing when it read it as shown.
+ */
+function ReadNote({ result }: { result: PartResult }) {
+  const note = readNote(result)
+  if (!note) return null
   return (
     <div className="flex gap-2.5 rounded-card bg-surface-2 px-4 py-3 text-body text-ink">
       <InfoIcon size={18} className="mt-0.5 shrink-0" />
-      <MathText block source={powerReadNote(readAs)} className="min-w-0 overflow-x-auto overflow-y-hidden" />
+      <MathText block source={note} className="min-w-0 overflow-x-auto overflow-y-hidden" />
     </div>
   )
 }
@@ -167,7 +184,7 @@ function PartFeedback({
             </span>
           </h4>
         ) : null}
-        {result.readAs ? <PowerNote readAs={result.readAs} /> : null}
+        <ReadNote result={result} />
         {part.steps.length ? (
           <Disclosure summary={multi ? `See the solution for part ${partLetter(index)}` : 'See the solution'}>
             <SolutionSteps steps={part.steps} />
@@ -186,7 +203,7 @@ function PartFeedback({
         </h4>
       ) : null}
       <AnswerComparison part={part} responses={responses} />
-      {result.readAs ? <PowerNote readAs={result.readAs} /> : null}
+      <ReadNote result={result} />
       <WhyBox result={result} />
       {part.steps.length ? (
         <div className="border-t border-line pt-5">

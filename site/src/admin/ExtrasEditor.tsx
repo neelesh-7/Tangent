@@ -15,6 +15,7 @@ const small = cx(inputClass, 'px-2.5 text-sm')
 export function ExtrasEditor({
   initial,
   editable,
+  lockedWhy,
   durationSec,
   getTime,
   seek,
@@ -22,6 +23,8 @@ export function ExtrasEditor({
 }: {
   initial: Extras
   editable: boolean
+  /** while not editable, why (lockedReason in jobs.ts): the start of the notice */
+  lockedWhy: string
   /** the preview's length, once known */
   durationSec: number | undefined
   /** the preview's current time, or null without a preview */
@@ -88,7 +91,7 @@ export function ExtrasEditor({
         Times are in the final video (the preview): type <code className="font-mono">1:23</code> or <code className="font-mono">83</code>, or press Now while
         the preview is paused at the right moment.
       </p>
-      {!editable ? <Notice>This job is past review, so its chapters and callouts can't change.</Notice> : null}
+      {!editable ? <Notice>{lockedWhy}, so its chapters and callouts can't change.</Notice> : null}
 
       <fieldset disabled={!editable || busy} className="space-y-2">
         <legend className="mb-2 text-body font-medium text-ink">Chapters</legend>

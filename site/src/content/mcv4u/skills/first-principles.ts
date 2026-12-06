@@ -951,7 +951,9 @@ function generatePolyDerivative(rng: Rng, opts: GenerateOptions): Problem {
     },
     {
       id: 'b',
-      prompt: `Plug into $f'(x) = ${LIM} \\frac{f(x+h) - f(x)}{h}$, cancel like terms, and divide one $h$ out of every term. You'll have $${LIM}\\left(\\ \\ldots\\ \\right)$. Enter just what goes inside the brackets.`,
+      prompt: `Plug into $f'(x) = ${LIM} \\frac{f(x+h) - f(x)}{h}$, cancel like terms, and divide one $h$ out of every term. You'll have $${LIM}\\left(\\ \\ldots\\ \\right)$.`,
+      // the box takes only the bracket's inside; paper takes the whole line, so this is a screen tip
+      tip: 'Enter just what goes inside the brackets.',
       answer: expressionAnswer(monosLatex(w.dq), optsB),
       misconceptions: exprMisconceptions(wrongs.b, info, optsB),
       steps: concluded(quotientSteps(w), "f'(x)"),

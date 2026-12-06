@@ -6,10 +6,9 @@ import type { Course, Unit } from '../content/types'
 import type { ProblemRef } from '../engine/api'
 import { buildUnitTest, readyLessonsOf, unitTestBlueprint } from '../engine/assessments'
 import { useProgress } from '../lib/progress/store'
-import { ontarioLevel, sessionScorePct } from '../lib/progress/selectors'
-import type { ProgressState } from '../lib/progress/types'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { Container } from '../components/layout/Container'
+import { levelLabel, unitTestBest } from '../components/course/assessmentInfo'
 import { paths } from '../components/course/courseHelpers'
 import { AssessmentIntro, type IntroSectionRow } from '../components/assessment/AssessmentIntro'
 import { UnitTestLocked } from '../components/assessment/LockedScreens'
@@ -22,6 +21,7 @@ import { PracticeRunner } from '../components/problem/PracticeRunner'
 import { warmUp } from '../components/problem/warmUp'
 import { Button } from '../components/ui/Button'
 import { BookIcon, StopwatchIcon } from '../components/ui/Icon'
+import { useSlugRedirect } from './slugRedirect'
 
 function findUnit(unitId: string): { course: Course; unit: Unit } | undefined {
   for (const course of courses) {
@@ -38,6 +38,7 @@ function findUnit(unitId: string): { course: Course; unit: Unit } | undefined {
  * feedback, and it doesn't count toward the best result.
  * Until a recorded lesson of the unit has practice questions the test has no
  * questions, and the page says it opens once one has (UnitTestLocked).
+ * An old link with the unit's id moves to the slug address (useSlugRedirect).
  */
 export default function UnitTestPage() {
   const { unitId: unitParam = '' } = useParams()
@@ -46,6 +47,8 @@ export default function UnitTestPage() {
   const found = findUnit(unitId)
   const untimed = params.get('mode') === 'untimed'
   useDocumentTitle(found ? `Unit ${found.unit.number} test${untimed ? ' (practice)' : ''}` : 'Unit test')
+  const redirect = useSlugRedirect(found ? paths.unitTest(found.unit.id) : undefined)
+  if (redirect) return redirect
 
   // focus mode, on the site's grid; the timed test brings its own page column (its status bar spans the screen)
   return (
@@ -93,23 +96,13 @@ function coverage(course: Course, unit: Unit) {
   }
 }
 
-/** Best finished timed attempt at this unit's test. */
-function bestTimed(s: ProgressState, unitId: string): { pct: number; at: number } | null {
-  let best: { pct: number; at: number } | null = null
-  for (const x of s.sessions) {
-    if (x.mode !== 'unit-test' || x.finishedAt === null || x.variant === 'untimed' || x.scope?.id !== unitId) continue
-    const pct = sessionScorePct(x)
-    if (pct !== null && (best === null || pct > best.pct)) best = { pct, at: x.finishedAt }
-  }
-  return best
-}
-
 function TimedUnitTest({ course, unit }: { course: Course; unit: Unit }) {
   const progress = useProgress()
   const build = useCallback(() => buildUnitTest(unit), [unit])
   const scope = useMemo(() => ({ kind: 'unit' as const, id: unit.id }), [unit.id])
   const blueprint = useMemo(() => unitTestBlueprint(unit), [unit])
-  const best = bestTimed(progress, unit.id)
+  // the best finished timed attempt, read and worded as on the home page and the unit page
+  const best = unitTestBest(progress, unit)
   const label = `Unit ${unit.number} test`
 
   const renderIntro = ({ draft, layout, minutes, marks, onStart, startError, notice }: IntroRenderProps) => {
@@ -149,7 +142,7 @@ function TimedUnitTest({ course, unit }: { course: Course; unit: Unit }) {
             {note ? <p className="text-muted">{note}</p> : null}
             {best ? (
               <p className="font-medium text-ink">
-                Best: {ontarioLevel(best.pct) === 'R' ? 'R' : `Level ${ontarioLevel(best.pct)}`} ({best.pct}%) · {shortDate(best.at)}. Retakes use new questions.
+                Best: {levelLabel(best)} · {shortDate(best.at)}. Retakes use new questions.
               </p>
             ) : null}
           </div>

@@ -79,7 +79,7 @@ Then:
 
    The `test ! -e` stops it from replacing a file already there (a live lesson's, or a dashboard job's): pick another media id instead. Copy it before publishing the lesson, so the site never links a video that isn't there yet. The 14 lessons published by Nov 15 keep their 720p on Pages.
 
-**Caption rules:** fix Whisper's mistakes in the `.vtt`, and **bracket** every editorial change, for example `[denominator]`. Leave the teacher's name out of the captions (owner, Nov 28); render.py doesn't remove it, so do it by hand.
+**Caption rules:** fix Whisper's mistakes in the `.vtt`, and **bracket** every editorial change, for example `[denominator]`. Leave the teacher's name out of the captions (owner, Nov 28); render.py doesn't remove it, so do it by hand. render.py ends each cue 0.15 s after its last word but never after the next cue starts, and the last cue by the video's length (Dec 2026); keep it that way when you edit times, because the player shows one cue at a time and a cue that runs on hides the next. Join any number Whisper split ("1 ,800", "0 .5"). `site/src/components/video/captionFiles.test.ts` (in the full suite) fails on a split number, an overlapping or empty cue, or a last cue past the lesson's `durationSec`.
 
 All callout and chapter times are **final-video seconds**. Map them through `<id>.render.json` and check them against frame grabs of the render.
 
@@ -126,6 +126,13 @@ Copy the structure of `skills/quotient-rule.ts`: seeded `Skill.generate`, diffic
 **What to leave out:**
 - Practice only what this lesson's video teaches. Anything else stays out, and gets listed in your report.
 
+**What prints and what doesn't (Dec 2026):**
+- The stem and every part's prompt print on worksheets exactly as written, so they hold no typing instructions ("Type ln 7 as ln(7)", "Enter just what goes inside the brackets"). Put those in `tip` on the problem or the part (`Problem.tip`, `ProblemPart.tip` in `src/engine/types.ts`): the site shows it under the stem or the prompt, and paper never does. `skills/studentText.test.ts` checks every skill: no typing instruction in a stem or prompt, and every sentence of every text (stem, tip, hint, prompts, steps, labels, explanations, choices) starting with a capital.
+- When a question asks for an answer in another form than the one the checker compares (a tangent line in standard form, say), set `displayLatex` on the expression answer: feedback, results and worksheet answers show it, and the check still uses `latex`.
+- Keep display lines short enough for a 320 px phone: one result per line (no `\qquad` between two equations), and the givens in the step's words rather than in one long "Given: …" line, as `givensStep` in `skills/related-rates-common.ts` does. A line still too wide scrolls with a fade at its edge.
+- A generator that must keep only candidates the checker accepts uses `firstSound` (`skills/derivative-of-b-to-the-x.ts`, built on `src/engine/sound.ts`), never `engine/check`: a skill file must not import the checker or the LaTeX parser, which would load them on every page (`src/engine/sound.test.ts` fails if one does).
+- Write each worked solution's last ∴ line so the checker reads it as the answer: `src/engine/finalLines.test.ts` types every skill's last line back into its own checker (write a bracketed form such as `(3\ln 7)(7^{3x+2})`).
+
 **Correctness:**
 - Every answer must be mathematically right.
 - The engine checks answers by numeric equivalence, so equivalent forms pass.
@@ -147,12 +154,14 @@ Copy the structure of `skills/quotient-rule.ts`: seeded `Skill.generate`, diffic
 
 **Length:** `npx tsx scripts/measure-assessments.ts` prints each lesson's average practice minutes (aim for about 20) and the unit test and exam blueprints. The unit test and exam are built automatically (every skill of every ready lesson at least once). Don't change `src/engine/assessments.ts`. Report the numbers.
 
+**Assessment facts (Dec 2026):** the home page, the unit page, the lesson pages and the header read the unit test and exam numbers from `src/content/assessmentFacts.generated.ts` instead of planning while they render. A new or changed practice makes it stale: `src/content/assessmentFacts.test.ts` then fails and prints the command, `cd site && npx tsx scripts/assessment-facts.ts` (`--check` only checks). Don't edit the file by hand. With several agents working at once, the main session regenerates it once after all of them land and commits it with the lessons; say in your report that it needs regenerating.
+
 ## 5. Checks (in `site/`)
 
 - `npx tsc -b`
 - `npx oxlint`
 - `npx vitest run <your test files>` while working
-- `npx vitest run src/engine/skills.contract.test.ts src/content` before you finish
+- `npx vitest run src/engine/skills.contract.test.ts src/content` before you finish (with new or changed practice, `assessmentFacts.test.ts` there fails until the facts are regenerated: section 4, "Assessment facts")
 
 The machine is heavily loaded. Run anything that might take more than about 4 minutes (full vitest, renders, x264 encodes, big SymPy sweeps) with `run_in_background` and read its output file. An agent with no output for 10 minutes is stopped. Use `--testTimeout=180000` if tests time out. Failures in files you didn't touch belong to another agent: note them and move on.
 
@@ -168,7 +177,7 @@ Sections 1 to 6 are the hand path. The admin dashboard is a second path for a le
 
 ### What the admin does (https://stayonthetangent.ca/admin, "Admin dashboard" in the account menu)
 
-1. **New lesson:** pick the unit and the slot (a coming-soon lesson, or "add at the end of the unit"); check the title, summary and slug; choose the file (.mov, .mp4 or .m4v). It uploads in 32 MiB chunks; after a reload, pick the same file again and only the missing chunks are sent (a phone may hand over a fresh copy with another date: the page asks before using it). A wrong file can be rejected while the job is still queued, and the server deletes it.
+1. **New lesson:** pick the unit and the slot (a coming-soon lesson, or "add at the end of the unit"); check the title, summary and slug; choose the file (.mov, .mp4 or .m4v). It uploads in 32 MiB chunks; after a reload, pick the same file again and only the missing chunks are sent (a phone may hand over a fresh copy with another date: the page asks before using it). A wrong file can be rejected while the job is still queued, and the server deletes it. Cancelling an upload part way (`POST /api/admin/uploads/:id/cancel`) deletes what arrived and rejects the job with step `upload_cancelled`, freeing its slot and slug; its page then says "This job's upload was cancelled, so its examples can't change." (and the same for chapters and callouts).
 2. **Board examples** (optional, any time before approval): pairs in the `--job` format of section 1 (`{label, kind: derivative|equal|value, f, answer, var, at?}`, SymPy syntax). The worker checks them with `check_answers.py --job`.
 3. **Review** once the job says "ready for review": the 720p preview, the captions, the first-draft edit's decisions (every cut with its reason and its time in the preview) and the SymPy results. If the render's transcript matches the edit less than 60%, a warning asks for a full watch of the preview (Whisper misheard the recording, or the render lost sync). Add chapters `{t, title}` and correction or key-step callouts `{t, until, kind, text}` in **final-video seconds** (the preview's clock).
 4. **Approve** to publish, or **Reject**.
@@ -181,7 +190,7 @@ python media/pipeline/worker.py           # poll every 15 s, one job at a time (
 python media/pipeline/worker.py --once    # at most one job
 ```
 
-Settings are Windows user environment variables: `TANGENT_WORKER_TOKEN` (the server's `WORKER_TOKEN`; the worker never prints it or passes it to the programs it runs), `TANGENT_API` (default `https://api.stayonthetangent.ca`), `WORKER_PUBLISH` (`dry-run`, the default, or `live`), `WORKER_ENCODER` (`h264_nvenc` or `libx264`). After every step it posts the step to the API (that is the heartbeat; long steps send one every 5 minutes too), and it keeps its progress in `media/work/jobs/<jobId>/state.json` and the job in hand in `media/work/jobs/current.json`, so a worker stopped half way (Ctrl+C, a crash, a power cut) carries on from the last finished step at its next start. A job without a heartbeat for 30 minutes goes back in the queue, and the worker that claims it again also skips the finished steps.
+Settings are Windows user environment variables: `TANGENT_WORKER_TOKEN` (the server's `WORKER_TOKEN`; the worker never prints it or passes it to the programs it runs), `TANGENT_API` (default `https://api.stayonthetangent.ca`), `WORKER_PUBLISH` (`dry-run`, the default, or `live`), `WORKER_ENCODER` (`h264_nvenc` or `libx264`), `WORKER_POLL_SECONDS` (seconds between polls while idle, default 15) and `TANGENT_BASH` (the Git Bash that runs `publish-committed.sh`, when it isn't the one next to git; never WSL's). After every step it posts the step to the API (that is the heartbeat; long steps send one every 5 minutes too), and it keeps its progress in `media/work/jobs/<jobId>/state.json` and the job in hand in `media/work/jobs/current.json`, so a worker stopped half way (Ctrl+C, a crash, a power cut) carries on from the last finished step at its next start. A job without a heartbeat for 30 minutes goes back in the queue, and the worker that claims it again also skips the finished steps.
 
 An API host that can't be reached (a Wi-Fi drop, a restart) never fails a job: a progress post that doesn't get through is skipped (the next one reports again), the post that ends a job is tried for about 12 minutes, and anything else keeps the job in hand until the API answers. Before each poll the worker also puts back any files that a hard-stopped publish run of another job left in the main tree, so they can't block the next job.
 
@@ -204,7 +213,7 @@ An API host that can't be reached (a Wi-Fi drop, a restart) never fails a job: a
 
 **Publishing an approved job:**
 1. Refuse if `git status` shows any change to a file the job writes, or any uncommitted or untracked file in `lessons/generated/` (index.ts imports every lesson file there): commit, move or delete it first.
-2. `make_lesson.py` writes the lesson (below), then in `site/`: `npx tsc -b`, `npx oxlint`, `npx vitest run src/content src/engine/skills.contract.test.ts`. A failure fails the job and puts the files back.
+2. `make_lesson.py` writes the lesson (below), then in `site/`: `npx tsc -b`, `npx oxlint`, `npx vitest run src/content src/engine/skills.contract.test.ts`. A failure fails the job and puts the files back. (A dashboard lesson has no practice, so it never makes the assessment facts stale: `assessmentFacts.test.ts` there stays green, also for the first lesson of a unit not on the site yet.)
 3. **Dry run** (the default): commit the job's files on a throwaway branch `dry-run/<jobId>` of master in a temporary worktree, run `bash site/scripts/publish-committed.sh --dry-run dry-run/<jobId>` and record the staged size, then remove the worktree and the branch and put the main tree back exactly as it was. The job shows as published with `dryRun: true`; nothing was uploaded, committed to master or pushed.
 4. **Live** (`WORKER_PUBLISH=live`): the main tree must be on master, and after a `git fetch` master must be the same commit as GitHub main (push or pull first), so nothing but this lesson goes live. After the checks, master must still be checked out at that commit. The server copies the 720p preview to the media host (`https://media.stayonthetangent.ca/videos/<slug>-720p.mp4`) and the worker checks that it is served. Then it commits exactly the files make_lesson wrote (refused if anyone changed them during the checks), with the message "Publish lesson: <title> (admin job <id>)", on top of that commit, in a temporary index, and moves master to it only if master hasn't moved (`git update-ref` compare-and-swap); the main tree's index catches up for those files, so `git status` stays clean. It pushes that commit by its sha to GitHub main (gh as the credential helper) and runs `bash site/scripts/publish-committed.sh <sha>`. The job shows the lesson's address, `https://stayonthetangent.ca/course/calculus-and-vectors/<unit-slug>/<slug>`.
    - The push and the site build are each tried 3 times. If they still fail, the job stays in hand ("trying again" in its log) and the worker tries again every 5 minutes from the commit, without redoing the checks. After about an hour it gives up and the job fails: an unpushed commit is first taken off master again and the main tree put back; a pushed one is left on GitHub main, and the job's message gives the `publish-committed.sh <sha>` command to run by hand.

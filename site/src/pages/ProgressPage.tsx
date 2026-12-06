@@ -1,6 +1,6 @@
 // "My progress" (docs/REDESIGN.md section 6): the title, the numbers as columns, then the
 // Overview, Activity and Mistakes tabs, each a list of imdday rows. No ring here: students read.
-import { useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { FEATURES } from '../config'
 import { AccountDialog } from '../components/account/AccountDialog'
@@ -14,9 +14,11 @@ import { CourseLessons } from '../components/progress/CourseLessons'
 import { plural } from '../components/progress/format'
 import { AlertIcon, ArrowRightIcon, ChartIcon, CloudIcon, CogIcon, TargetIcon } from '../components/progress/icons'
 import { MistakesLog } from '../components/progress/MistakesLog'
+import { mistakesToFix } from '../components/progress/mistakesToFix'
 import { reviewHref } from '../components/progress/names'
 import { ActionRow, PageSection } from '../components/progress/PageSections'
 import { focusableTitle } from '../components/progress/pageStyles'
+import { practiceSecondsBySession } from '../components/progress/practiceTime'
 import { ReviewDueCard } from '../components/progress/ReviewDue'
 import { PracticeHistory, TestsHistory } from '../components/progress/SessionHistory'
 import { StatCard } from '../components/progress/StatCard'
@@ -27,7 +29,6 @@ import { PageHeader } from '../components/ui/PageHeader'
 import { Row, RowList } from '../components/ui/Rows'
 import { Tabs } from '../components/ui/Tabs'
 import { courses, lessonPath } from '../content'
-import { isAskableSkill } from '../engine/heldBack'
 import { useStaggerIn } from '../lib/motion'
 import { useAccount } from '../lib/progress/account'
 import { PREF_KEYS, readPref, recordFirstVisit, writePref } from '../lib/progress/preferences'
@@ -38,7 +39,6 @@ import {
   dailyActivity,
   firstActivityAt,
   hasActivity,
-  openMisconceptionCount,
   practiceHistory,
   totals,
 } from '../lib/progress/selectors'
@@ -103,8 +103,9 @@ export default function ProgressPage() {
 
 function Dashboard({ state }: { state: ProgressState }) {
   const [tab, setTab] = useState<TabId>(initialTab)
-  // mistakes on a held-back skill stay in the log, but review no longer asks them, so they aren't "to fix"
-  const openMistakes = openMisconceptionCount(state, isAskableSkill)
+  // the mistakes still to fix: the badge, the Overview's row and the log count the same ones
+  // (mistakesToFix.ts; those on a held-back skill stay in the log, but review no longer asks them)
+  const toFix = useMemo(() => mistakesToFix(state).size, [state])
 
   return (
     <Tabs<TabId>
@@ -117,15 +118,15 @@ function Dashboard({ state }: { state: ProgressState }) {
         writePref(PREF_KEYS.progressTab, t === 'overview' ? null : t)
       }}
       tabs={[
-        { id: 'overview', label: 'Overview', panel: <Overview state={state} openMistakes={openMistakes} /> },
+        { id: 'overview', label: 'Overview', panel: <Overview state={state} toFix={toFix} /> },
         { id: 'activity', label: 'Activity', panel: <ActivityPanel state={state} /> },
         {
           id: 'mistakes',
           label: 'Mistakes',
           badge:
-            openMistakes > 0 ? (
+            toFix > 0 ? (
               <span className="rounded-full bg-danger-soft px-1.5 text-xs font-semibold text-danger tabular-nums">
-                {openMistakes}
+                {toFix}
                 <span className="sr-only"> to fix</span>
               </span>
             ) : undefined,
@@ -136,7 +137,7 @@ function Dashboard({ state }: { state: ProgressState }) {
   )
 }
 
-function Overview({ state, openMistakes }: { state: ProgressState; openMistakes: number }) {
+function Overview({ state, toFix }: { state: ProgressState; toFix: number }) {
   const t = useMemo(() => totals(state), [state])
   const started = useMemo(() => courses.filter((c) => c.status === 'ready' && courseStarted(state, c)), [state])
   const activity = useMemo(() => dailyActivity(state), [state])
@@ -146,10 +147,8 @@ function Overview({ state, openMistakes }: { state: ProgressState; openMistakes:
   const firstDay = useMemo(() => Math.min(visit, state.firstVisit ?? visit, firstActivityAt(state) ?? visit), [visit, state])
   const tests = useMemo(() => assessmentHistory(state), [state])
   const practice = useMemo(() => practiceHistory(state), [state])
-  const practiceSec = useMemo(() => {
-    const byId = new Map(state.attempts.map((a) => [a.id, a.timeSec]))
-    return new Map(state.sessions.map((s) => [s.id, s.attemptIds.reduce((n, id) => n + (byId.get(id) ?? 0), 0)]))
-  }, [state])
+  // each set's answering time with its bonus question's, as the activity log counts it
+  const practiceSec = useMemo(() => practiceSecondsBySession(state), [state])
   const streak = useVisibleStreak(state)
   const accuracy = t.questions > 0 ? Math.round((t.correct / t.questions) * 100) : null
   // the numbers come in one after another (once, as they scroll in; at once with motion reduced)
@@ -170,7 +169,7 @@ function Overview({ state, openMistakes }: { state: ProgressState; openMistakes:
       {/* what to do next: the spaced review and the mistakes to fix, as rows */}
       <div className="mt-[calc(2rem+2vw)] divide-y divide-line border-y border-line empty:hidden">
         <ReviewDueCard state={state} />
-        {openMistakes > 0 ? <MistakesCta count={openMistakes} /> : null}
+        {toFix > 0 ? <MistakesCta count={toFix} /> : null}
       </div>
 
       {started.length > 0 ? (
@@ -211,19 +210,35 @@ function Overview({ state, openMistakes }: { state: ProgressState; openMistakes:
   )
 }
 
+/**
+ * A tab's log under its h2, read out but not shown (the tab above already names it): the page's
+ * headings go h1, then h2, and the Mistakes log's h3 rows sit under it, never straight under the h1.
+ */
+function LogPanel({ title, children }: { title: string; children: ReactNode }) {
+  const titleId = useId()
+  return (
+    <section aria-labelledby={titleId} className="mt-4">
+      <h2 id={titleId} className="sr-only">
+        {title}
+      </h2>
+      {children}
+    </section>
+  )
+}
+
 function ActivityPanel({ state }: { state: ProgressState }) {
   return (
-    <section aria-label="Activity log" className="mt-4">
+    <LogPanel title="Activity log">
       <ActivityLog state={state} />
-    </section>
+    </LogPanel>
   )
 }
 
 function MistakesPanel({ state }: { state: ProgressState }) {
   return (
-    <section aria-label="Mistakes log" className="mt-4">
+    <LogPanel title="Mistakes log">
       <MistakesLog state={state} />
-    </section>
+    </LogPanel>
   )
 }
 

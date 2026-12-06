@@ -11,7 +11,7 @@ import { usePolling } from '../hooks'
 import { Notice, Panel } from '../parts'
 import { LIVE_POLL_MS, analyticsApi } from './analyticsApi'
 import { Bars, ChartBlock, Funnel, Histogram, LineChart, StatGrid, StatTile } from './charts'
-import { fmtCount, fmtDay, fmtPct, funnel, share } from './chartMath'
+import { fmtCount, fmtCountOf, fmtDay, fmtPct, funnel, share } from './chartMath'
 import { PRACTICE_START_NOTE, RANK_MIN, RETURN_GAPS, byLabel, journey, pageLabel, ranked, visitorMix, type Ranked, type TabContext } from './model'
 
 /** The fewest a lesson needs before it is ranked, as ranked() in model.ts filters them. */
@@ -52,7 +52,7 @@ export function Overview({ ctx }: { ctx: TabContext }) {
                 { label: 'Browsers', values: report.daily['visit.day'] },
                 { label: 'First visits', values: report.daily['visit.day:0'] },
               ]}
-              ariaLabel={`Visitors per day: ${fmtCount(report.daily['visit.day'].reduce((a, b) => a + b, 0))} browser-days in these dates`}
+              ariaLabel={`Visitors per day: ${fmtCountOf(report.daily['visit.day'].reduce((a, b) => a + b, 0), 'browser-day')} in these dates`}
             />
           </ChartBlock>
           <div className="space-y-6">

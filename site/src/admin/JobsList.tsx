@@ -142,12 +142,17 @@ export function JobsList({ jobs, error, checkedAt, onRefresh }: JobsListProps) {
                   </th>
                 </tr>
               </thead>
+              {/*
+                Every cell sits on the title's baseline: the title's 44 px target centres its text, so
+                cells aligned to the top would sit about 10 px above it. A cell's baseline is its first
+                line's, so a two-line title keeps the status, step and time on its first line.
+              */}
               <tbody>
                 {jobs.map((job) => {
                   const quiet = quietMinutes(job, now)
                   return (
                     <tr key={job.id} className="border-b border-line last:border-b-0 hover:bg-surface-2">
-                      <td className="px-4 py-3.5 align-top sm:pl-0">
+                      <td className="px-4 py-3.5 align-baseline sm:pl-0">
                         <div className="flex flex-wrap items-center gap-2">
                           {/* the phone list's 44 by 44 px target: a tablet shows this table to a finger too */}
                           <a href={`#/jobs/${job.id}`} className={`inline-flex min-h-11 min-w-11 items-center text-body ${linkClass}`}>
@@ -161,14 +166,14 @@ export function JobsList({ jobs, error, checkedAt, onRefresh }: JobsListProps) {
                         </div>
                         <div className="mt-0.5 font-mono text-xs text-muted">{jobRef(job)}</div>
                       </td>
-                      <td className="px-3 py-3.5 align-top">
+                      <td className="px-3 py-3.5 align-baseline">
                         <StatusBadge status={job.status} />
                       </td>
-                      <td className="px-3 py-3.5 align-top text-muted">
+                      <td className="px-3 py-3.5 align-baseline text-muted">
                         {job.step || '-'}
                         {quiet !== null ? <QuietWarning minutes={quiet} /> : null}
                       </td>
-                      <td className="px-3 py-3.5 align-top text-muted" title={absoluteTime(job.updatedAt)}>
+                      <td className="px-3 py-3.5 align-baseline text-muted" title={absoluteTime(job.updatedAt)}>
                         {relativeTime(job.updatedAt, now)}
                       </td>
                     </tr>

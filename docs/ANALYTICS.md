@@ -141,7 +141,7 @@ The Lessons tab lists every lesson by unit: opened, started the video, finished 
 | Rewatch and link jumps | `video.jump`: opened at a set time (`?t=`) | not shown |
 | Video load errors | `video.error` | not shown |
 | Practice started, finished | `practice.reach` 0 and 100 (started: at the first answer, see above) | accounts with a started or finished set |
-| Question by question | `practice.reach` k: answered k questions (1 to 99), 100 finished | most questions answered in one set |
+| Question by question | `practice.reach` k: answered k questions (1 to 99), 100 finished. Since Dec 2026 the bonus question's answer is saved with the set but not as one of its answers, so k stops at the set's own question count (a bonus used to push it one higher), and a set left with every question answered is finished (100) when the learner leaves it | most questions answered in one set |
 | Scores | `practice.done` band of every finished set (the whole spread hidden when any band holds 1 to 4, section 2) | each account's best band (the same rule) |
 | Saved by the bonus question | `bonus`: finished sets where a right bonus question made up for the one miss (scored 100 %) | not shown |
 | Unit steps | `unit.reach` 0 to 5: opened a lesson, played a video, started practice, finished a set, started its test, handed one in | not shown |
@@ -199,12 +199,12 @@ The Lessons tab lists every lesson by unit: opened, started the video, finished 
 
 | Figure | How it is computed | Source |
 |---|---|---|
-| Page views per day, by kind | `page` (page kind: home, units, a unit, a lesson, practice, tests, progress, settings, privacy, prints, page not found and so on) | E |
+| Page views per day, by kind | `page` (page kind: home, units, a unit, a lesson, practice, tests, progress, settings, privacy, prints, page not found and so on). An old id link that moves to its slug address (Dec 2026) counts once, as the same page twice in a row counts once; the one exception for now is an old review link with a lesson id in `?lessonId=`, counted before and after the move (`lib/stats/pages.ts` reads the raw value; `docs/HANDOFF.md` 11.2) | E |
 | Activity by hour (Eastern time) | `page.hour`: the Eastern-time hour (0 to 23) of every page view, added up over the dates | E |
 | Devices | `visit.device`: phone, tablet or computer, once per browser per day | E |
 | How they arrived | `visit.from`: direct or bookmark, search engine, social media, school tools, another site; once per tab, from the kind of site only (never the address) | E |
 | Prints | `print`: worksheet, notes or unit pack, by lesson or unit | E |
-| Pages that crashed | `error` (the error page was shown), by page kind | E |
+| Pages that crashed | `error` (the crash screen was shown), by page kind. Since Dec 2026 a page whose code didn't load (offline, or a chunk a deploy removed) shows "This page couldn’t load." instead and isn't counted, so offline visits don't swell this | E |
 | Page not found | `page` with kind not-found | E |
 | Videos that didn't load | `video.error` by lesson | E |
 | Server | uptime, memory (RSS and heap), database size (`page_count × page_size`), daily count rows, account summaries and how many wait to be rebuilt, free disk where the database lives | S |
@@ -234,6 +234,8 @@ One JSON object per account (`account_facts.facts`, about 1 to 5 KB), built by `
 An id is kept only when it has the shape of its kind (`ID_RE` in the contract), and each account keeps at most 400 lessons (for videos, and again for practice sets), 600 skills (levels, and again for skill practice), 60 units, 10 courses and 200 mistakes. The course has 14 lessons, 3 units and 72 skills now, so a real account never comes near these; an account saving made-up ids keeps its facts under about 260 KB, even with every id at the 120-character limit (`MAX_KEY_LENGTH`). Facts stored by an older build are read back with the same limits.
 
 Scores use the site's own rule (marks when a test has them, otherwise questions right; a practice set redeemed by the bonus question counts as 100 %) and are kept as bands (under 50, 50s, 60s, 70s, 80s, 90s, 100).
+
+The facts read the sets as stored. Since Dec 2026 a practice set's bonus answer is saved with the set's session id but not as one of its answers (`docs/HANDOFF.md` 5.7), so a missed bonus no longer lowers the set's band and "most questions answered" stops at the set's own count. A copy uploaded by an older version still holds old sets the old way (a missed bonus as one more wrong answer) until a device on the new version syncs and uploads its settled copy.
 
 ## 8. Tests
 

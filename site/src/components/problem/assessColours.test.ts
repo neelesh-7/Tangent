@@ -261,7 +261,8 @@ describe('focus', () => {
   it('keeps keyboard focus clear of the pinned Check row and of the test’s status bar', () => {
     // while pinned (phones) the row publishes its height, which index.css adds to the scroll padding
     const bar = src('./ActionBar.tsx')
-    expect(bar).toContain("root.style.setProperty('--app-pinned-h', `${bar.offsetHeight}px`)")
+    // so does practice's sticky row from sm up, while it is held over the bottom of the screen
+    expect(bar).toContain("if (pinned.matches || held) root.style.setProperty('--app-pinned-h', `${bar.offsetHeight}px`)")
     expect(bar).toContain("root.style.removeProperty('--app-pinned-h')")
     expect(css).toMatch(/scroll-padding-bottom:[^;]*var\(--app-pinned-h\b/)
     // a running test gives whatever has focus a scroll margin of its sticky status bar's height
@@ -276,8 +277,20 @@ describe('focus', () => {
     expect(input).toContain("mf.addEventListener('focusin', onFocusIn)")
   })
 
-  it('shows a keyboard user the button focus moves to after Check, and moves focus onto the hint it opens', () => {
-    expect(src('./PracticeRunner.tsx')).toMatch(/if \(button && r && \(r\.bottom > window\.innerHeight \|\| r\.top < 0\)\) button\.scrollIntoView\(\{ block: 'nearest' \}\)/)
+  it('keeps the button focus moves to after Check on screen with the verdict, and moves focus onto the hint it opens', () => {
+    // the action row stays on screen (pinned on phones, sticky from sm up), so the page never scrolls to
+    // the button at the cost of the feedback's top (feedbackScroll.test.ts)
+    const runner = src('./PracticeRunner.tsx')
+    expect(runner).toContain('<ActionBar sticky>')
+    expect(runner).toMatch(/revealFeedback\(panel, button\?\.closest<HTMLElement>\('\[data-action-row\]'\) \?\? null, scrollBehavior\(\)\)/)
+    expect(runner).not.toMatch(/button\.scrollIntoView|viaKeyboard/)
+    const bar = src('./ActionBar.tsx')
+    expect(bar).toContain("sticky ? cx('mb-0 sm:sticky sm:px-0', !held && 'sm:border-transparent')")
+    // "held" is judged against where the row really sticks: above the on-screen keyboard, or above the
+    // tab bar below md (the review page), so its line and scroll padding come with it
+    expect(bar).toContain('const above = parseFloat(getComputedStyle(bar).bottom) || 0')
+    expect(bar).toContain('{ rootMargin: `0px 0px ${-above}px 0px` }')
+    expect(bar).toMatch(/tabBar\?\.addEventListener\('change', watch\)/)
     expect(src('./ProblemCard.tsx')).toMatch(/ref=\{focusHint\}\s*tabIndex=\{-1\}/)
   })
 

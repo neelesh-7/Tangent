@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { VideoChapter } from '../../content/types'
+import { caretToSpeech } from '../lesson/caret'
+import { CaretText } from '../lesson/CaretText'
 import { cx } from '../ui/cx'
 import { formatClock, spokenDuration } from '../ui/format'
 import { chapterIndexAt, useMediaTime } from './useMediaTime'
@@ -23,7 +25,8 @@ function bufferedEndAt(video: HTMLVideoElement): number {
 /**
  * Seek slider drawn over a native range input (so it stays keyboard and
  * screen-reader friendly): played + buffered ranges, chapter gaps, and a
- * hover preview with the time and chapter name.
+ * hover preview with the time and chapter name. A chapter title's typed powers ("y = e^(8x)") show
+ * raised in the preview and are read out as words ("e to the power 8x").
  */
 export function SeekBar({ video, duration, chapters, onSeek }: SeekBarProps) {
   const time = useMediaTime(video, 'frame')
@@ -121,7 +124,11 @@ export function SeekBar({ video, duration, chapters, onSeek }: SeekBarProps) {
           className="pointer-events-none absolute bottom-full mb-2.5 -translate-x-1/2 whitespace-nowrap rounded-lg bg-black/85 px-2.5 py-1.5 text-center text-xs font-semibold text-white shadow-pop"
           style={{ left: tooltipX }}
         >
-          {hoverChapter ? <span className="block max-w-48 truncate text-[0.7rem] font-medium text-white/75">{hoverChapter.title}</span> : null}
+          {hoverChapter ? (
+            <span className="block max-w-48 truncate text-[0.7rem] font-medium text-white/75">
+              <CaretText text={hoverChapter.title} />
+            </span>
+          ) : null}
           <span className="font-mono tabular-nums">{formatClock(hover.t)}</span>
         </span>
       ) : null}
@@ -135,7 +142,7 @@ export function SeekBar({ video, duration, chapters, onSeek }: SeekBarProps) {
         onChange={(e) => onSeek(Number(e.currentTarget.value))}
         onKeyDown={onKeyDown}
         aria-label="Seek"
-        aria-valuetext={`${spokenDuration(time)} of ${spokenDuration(safeDuration)}${current ? `, chapter: ${current.title}` : ''}`}
+        aria-valuetext={`${spokenDuration(time)} of ${spokenDuration(safeDuration)}${current ? `, chapter: ${caretToSpeech(current.title)}` : ''}`}
         disabled={!safeDuration}
         className="tg-range absolute inset-0 h-full w-full"
       />

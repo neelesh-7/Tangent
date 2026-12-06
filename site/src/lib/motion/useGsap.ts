@@ -9,8 +9,10 @@
  * - The setup runs inside gsap.context(scope), so selector strings resolve inside the scope and
  *   every tween, ScrollTrigger, SplitText and matchMedia it creates is reverted together.
  * - It runs in a layout effect (before paint) when GSAP is already loaded; otherwise as soon as the
- *   dynamic import resolves. On the server and in node tests it is a plain useEffect, which never
- *   runs there, so renderToStaticMarkup stays silent.
+ *   dynamic import resolves. A setup that measures the page can ask to run after the first paint
+ *   instead, its elements hidden until then (options.afterPaint: the reveal and stagger presets). On
+ *   the server and in node tests it is a plain useEffect, which never runs there, so
+ *   renderToStaticMarkup stays silent.
  * - Unmount, a dep change, or motion being turned off reverts everything to the markup React
  *   rendered. StrictMode's mount, unmount, mount in development is just that: revert, run again.
  * - When motion is not allowed the setup never runs, so content simply shows in its final state.
@@ -30,11 +32,23 @@ export interface GsapOptions {
    * Elements to keep invisible while GSAP is still downloading, so content that is about to be
    * animated in from hidden does not flash in its final state first. Only used on that slow path;
    * they are shown again right after the setup applies its starting states, or when the wait runs
-   * out (PENDING_TIMEOUT_IN_VIEW_MS if one of them is on screen, PENDING_TIMEOUT_MS otherwise),
-   * and that mount then skips its animation. Several hooks may hide the same element: it shows
+   * out (PENDING_TIMEOUT_IN_VIEW_MS if one of them is on screen, PENDING_TIMEOUT_MS otherwise,
+   * counted from the first paint), and that mount then skips its animation. Several hooks may hide the same element: it shows
    * again once the last of them lets go.
    */
   hideWhileLoading?: (scope: HTMLElement) => Element[]
+  /**
+   * Run the setup after the page's next paint even when GSAP is already loaded, keeping the
+   * hideWhileLoading elements hidden until then (written, never measured). For setups that read the
+   * layout: a SplitText split or a ScrollTrigger's measurements. In the layout effect, the first read
+   * makes the browser lay out the whole new page there and then, inside React's commit (a lesson:
+   * thousands of nodes of notes and maths, the 250 to 360 ms task the simulations found on opening one).
+   * After the paint the browser has laid the page out for that frame anyway, so the same reads cost
+   * little, and the first paint does not wait for the setup. What shows is the same: the elements are
+   * invisible in the first frame either way (hidden here, or at the setup's starting state).
+   * Skipped when focus is inside one of them (hiding it would drop the focus).
+   */
+  afterPaint?: boolean
 }
 
 /** How long hidden content below the fold may wait for GSAP before it is shown without animation. */
@@ -51,6 +65,33 @@ export const PENDING_TIMEOUT_IN_VIEW_MS = 400
 export interface StartDeps {
   getKit?: () => GsapKit | null
   load?: () => Promise<GsapKit>
+  /** schedules a function after the next paint and returns its cancel (default afterNextPaint) */
+  afterPaint?: (fn: () => void) => () => void
+}
+
+/**
+ * Runs `fn` once the browser has painted the next frame: a frame callback (it runs just before that
+ * frame's layout and paint), then a task queued from it (it runs after them). Returns a function that
+ * cancels it. In a tab that is not showing, frames wait until it shows, and so does `fn`.
+ */
+export function afterNextPaint(fn: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  if (typeof requestAnimationFrame !== 'function') {
+    timer = setTimeout(fn, 0)
+    return () => clearTimeout(timer)
+  }
+  const frame = requestAnimationFrame(() => {
+    timer = setTimeout(fn, 0)
+  })
+  return () => {
+    cancelAnimationFrame(frame)
+    clearTimeout(timer)
+  }
+}
+
+/** True when keyboard focus is on `el` or inside it. */
+function holdsFocus(el: Element): boolean {
+  return typeof el.matches === 'function' && el.matches(':focus-within')
 }
 
 type Hideable = Element & { style: CSSStyleDeclaration }
@@ -88,7 +129,7 @@ function hideElements(elements: Element[]): () => void {
   }
 }
 
-/** True when one of `elements` is in the viewport (measured in the layout effect, before paint). */
+/** True when one of `elements` is in the viewport (measured after the first paint, when the page is laid out). */
 function anyOnScreen(elements: Element[]): boolean {
   if (typeof window === 'undefined') return false
   return elements.some((el) => {
@@ -103,11 +144,12 @@ function anyOnScreen(elements: Element[]): boolean {
  * Exported so the lifecycle (sync and async paths, early cleanup, failures) can be tested in node.
  */
 export function startGsap(scope: HTMLElement, setup: GsapSetup, options: GsapOptions = {}, deps: StartDeps = {}): () => void {
-  const { getKit = getGsap, load = loadGsap } = deps
+  const { getKit = getGsap, load = loadGsap, afterPaint = afterNextPaint } = deps
   let ctx: gsap.Context | null = null
   let finished = false // cleaned up, or gave up waiting
   let unhide: (() => void) | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
+  let cancelPaintWait = () => {}
 
   const show = () => {
     clearTimeout(timer)
@@ -132,19 +174,30 @@ export function startGsap(scope: HTMLElement, setup: GsapSetup, options: GsapOpt
   }
 
   const kit = getKit()
-  if (kit) {
+  const waitForPaint = kit && options.afterPaint ? (options.hideWhileLoading?.(scope) ?? []) : null
+  if (kit && waitForPaint && !waitForPaint.some(holdsFocus)) {
+    // GSAP is here, but the setup reads the layout: after the paint (see GsapOptions.afterPaint)
+    if (waitForPaint.length) unhide = hideElements(waitForPaint)
+    cancelPaintWait = afterPaint(() => run(kit))
+  } else if (kit) {
     run(kit)
   } else {
     const hide = options.hideWhileLoading?.(scope) ?? []
     if (hide.length) {
       unhide = hideElements(hide)
-      timer = setTimeout(
-        () => {
-          finished = true
-          show()
-        },
-        anyOnScreen(hide) ? PENDING_TIMEOUT_IN_VIEW_MS : PENDING_TIMEOUT_MS,
-      )
+      // How long to wait is settled after the first paint: whether one of them is on screen is a layout
+      // read, and here, in the layout effect, it would lay out the whole new page inside React's commit
+      // (a lesson loaded directly, before GSAP has arrived). The wait counts from that paint.
+      cancelPaintWait = afterPaint(() => {
+        if (finished || !unhide) return // GSAP came first, or the component went
+        timer = setTimeout(
+          () => {
+            finished = true
+            show()
+          },
+          anyOnScreen(hide) ? PENDING_TIMEOUT_IN_VIEW_MS : PENDING_TIMEOUT_MS,
+        )
+      })
     }
     // A failed download leaves the content as React rendered it.
     load().then(run, show)
@@ -152,6 +205,7 @@ export function startGsap(scope: HTMLElement, setup: GsapSetup, options: GsapOpt
 
   return () => {
     finished = true
+    cancelPaintWait()
     show()
     ctx?.revert()
     ctx = null

@@ -374,3 +374,85 @@ describe('a power the answer box ended after its first digit (powerReadings)', (
     expect(r.readAs).toBeUndefined()
   })
 })
+
+describe("MathLive's unbraced one-digit scripts", () => {
+  // MathLive writes a script of one character without braces: log base 5 of 4x arrives as "\log_54x"
+  const logOf = (latex: string) => part({ kind: 'expression', latex, vars: ['x'], sampleRange: [0.5, 4] })
+
+  it('reads an unbraced log base as one digit, as TeX does', () => {
+    expect(checkPart(logOf('\\log_{5}\\left(4x\\right)'), expr('\\log_54x'))).toEqual({ partId: 'p', correct: true })
+    expect(checkPart(logOf('\\log_{9}\\left(3x\\right)'), expr('\\log_93x'))).toEqual({ partId: 'p', correct: true })
+    expect(checkPart(logOf('\\log_{2}x'), expr('\\log_2x'))).toEqual({ partId: 'p', correct: true })
+    // the product rule answer with ln 5 in front, typed the way the box sends it
+    expect(checkPart(logOf('\\ln 5\\cdot\\log_{5}\\left(4x\\right)'), expr('\\ln5\\cdot\\log_54x'))).toEqual({ partId: 'p', correct: true })
+    // and it is not base 54
+    expect(checkPart(logOf('\\log_{54}x'), expr('\\log_54x')).correct).toBe(false)
+  })
+
+  it('still reads a braced base, and a typed log_10 x, as base 10', () => {
+    const ten = logOf('\\log x')
+    expect(checkPart(ten, expr('\\log_{10}x')).correct).toBe(true)
+    expect(checkPart(ten, expr('log_10 x')).correct).toBe(true)
+    expect(checkPart(ten, expr('\\log_{10}(x)')).correct).toBe(true)
+  })
+
+  it('ends a one-digit power that runs into the next power: x^22^{x} is x² times 2ˣ', () => {
+    const p = part({ kind: 'expression', latex: '3x^{2}\\cdot 2^{x}', vars: ['x'] })
+    expect(checkPart(p, expr('3x^22^{x}'))).toEqual({ partId: 'p', correct: true })
+    expect(checkPart(p, expr('3x^22^x'))).toEqual({ partId: 'p', correct: true })
+    // a two-digit power with nothing after it is still read as one number
+    expect(checkPart(part({ kind: 'expression', latex: 'x^{23}', vars: ['x'], sampleRange: [0.5, 1.5] }), expr('x^23')).correct).toBe(true)
+  })
+})
+
+describe('a number after \\ln that runs into a bracket (lnReadings)', () => {
+  // the worked solutions and the teacher write "3 ln 7 (7^(3x+2))" for (3 ln 7)(7^(3x+2))
+  const rule = part({ kind: 'expression', latex: '3\\ln 7\\cdot 7^{3x + 2}', vars: ['x'], prefixLatex: "f'(x) =" }, [
+    { id: 'forgot-inner', label: 'Forgot the inside', explanation: '...', wrongAnswer: { kind: 'expression', latex: '7^{3x + 2}\\ln 7', vars: ['x'], prefixLatex: "f'(x) =" } },
+  ])
+
+  it('accepts ln 7 written straight before a bracket, and says how it read it', () => {
+    for (const typed of ['3\\ln 7\\left(7^{3x+2}\\right)', "f'(x)=3\\ln7\\left(7^{\\left(3x+2\\right)}\\right)", '3\\ln 7(7^{3x+2})']) {
+      const r = checkPart(rule, expr(typed))
+      expect(r.correct, typed).toBe(true)
+      expect(r.lnReadAs, typed).toMatch(/\\ln\(7\)\(/)
+      expect(r.readAs, typed).toBeUndefined()
+    }
+  })
+
+  it('names a known mistake through that reading', () => {
+    const r = checkPart(rule, expr('\\ln 7\\left(7^{3x+2}\\right)'))
+    expect(r.correct).toBe(false)
+    expect(r.misconception?.id).toBe('forgot-inner')
+    expect(r.lnReadAs).toBe('\\ln(7)(7^{3x+2})')
+  })
+
+  it('never rereads an answer that is right as typed', () => {
+    // here ln(7(x+1)) is the answer, so "\ln 7(x+1)" is right as the parser reads it
+    const inside = part({ kind: 'expression', latex: '\\ln\\left(7x + 7\\right)', vars: ['x'], sampleRange: [0.5, 4] })
+    expect(checkPart(inside, expr('\\ln 7(x+1)'))).toEqual({ partId: 'p', correct: true })
+    expect(checkPart(rule, expr('3\\ln(7)\\left(7^{3x+2}\\right)'))).toEqual({ partId: 'p', correct: true })
+  })
+
+  it('gives a wrong answer with no better reading the usual feedback, without lnReadAs', () => {
+    const r = checkPart(rule, expr('5\\ln 7(7^{3x+2})'))
+    expect(r.correct).toBe(false)
+    expect(r.misconception).toBeUndefined()
+    expect(r.lnReadAs).toBeUndefined()
+  })
+})
+
+describe('an answer shown in another form than it is checked in (displayLatex)', () => {
+  // a tangent line asked for in standard form: checked against the slope form, shown as Ax + By + C = 0
+  const line = part({ kind: 'expression', latex: '-6x + 15', vars: ['x'], displayLatex: '6x + y - 15 = 0' })
+
+  it('shows the display form as the correct answer, with no prefix', () => {
+    expect(answerToLatex(line)).toBe('6x + y - 15 = 0')
+    expect(specToLatex(line.answer)).toBe('6x + y - 15 = 0')
+  })
+
+  it('accepts the display form, the slope form and any multiple of the standard form', () => {
+    for (const typed of ['6x + y - 15 = 0', 'y = -6x + 15', '-6x + 15', '-12x - 2y + 30 = 0']) expect(checkPart(line, expr(typed)).correct, typed).toBe(true)
+    expect(checkPart(line, expr('6x - y - 15 = 0')).correct).toBe(false)
+  })
+})

@@ -126,6 +126,25 @@ prefixes every path and sends `credentials: 'include'`).
   `unauthenticated` (401), `invalid_body`, `invalid_state`, `invalid_version`, `invalid_json`,
   `payload_too_large` (413), `conflict` (409, with `state` and `version`), `admin_account` (409), `not_found`,
   `server_error`, and for reports `invalid_kind`, `invalid_category`, `invalid_message`, `invalid_context`, `forbidden` (403).
+- Errors no route answers itself (the JSON body parser, the static files under `/media` and `/assets`, Express)
+  get their code from the status in the central error handler (`clientErrorCode` in `http.ts`):
+
+  | Status | Code | When |
+  |---|---|---|
+  | 400 | `invalid_json` | the body is not JSON, or is JSON but not an object or array |
+  | 400 | `invalid_body` | the body could not be read: cut short, not the length its `Content-Length` says, or compressed data (`Content-Encoding: gzip`, `deflate` or `br`) that does not decompress |
+  | 403 | `forbidden` | a static file path that climbs out of its folder (`..`, also encoded) |
+  | 404 | `not_found` | no such route or file |
+  | 412 | `precondition_failed` | a static file request whose `If-Match` or `If-Unmodified-Since` does not match the file |
+  | 413 | `payload_too_large` | the body is over the route's limit |
+  | 415 | `unsupported_media_type` | a JSON body in a charset that is not UTF (say `charset=latin1`), or a `Content-Encoding` the server doesn't know |
+  | 416 | `range_not_satisfiable` | a `Range` past the end of a file (with `Content-Range: bytes */<size>`) |
+  | other 4xx | `bad_request` | anything else, such as an address that does not decode |
+  | 500 | `server_error` | any error without a 4xx status (a crash, or any 5xx), logged; the answer never has any detail |
+
+  Every route that reads JSON uses `jsonBody(limit)` from `http.ts`, never `express.json`, so its read errors
+  are marked as `invalid_body` (`http.test.ts` checks this). The site's own client sends plain
+  `application/json`, with no charset and no `Content-Encoding`.
 - `POST /api/auth/change-password { currentPassword, newPassword }` (signed in only; `/api/auth/password`
   with `{ current, next }` is an alias). `200 { ok: true, account }` with a fresh session cookie for this
   device; every other session of the account is signed out. Errors: `401 unauthenticated`,
@@ -392,6 +411,12 @@ changes in "Replacing a live lesson's video" below; the whole path is in
   "Reports", Privacy). The token is never read from the URL. It never gets CORS headers,
   whatever the `Origin` (`cors.ts`).
 
+The dashboard's first call asks whether the signed-in account gets in:
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /api/admin/me` | | `{ username, admin: true }` for an account that passes the gate; otherwise the gate's answer above (404, 403 `cross_site_request`, 401 `unauthenticated` or 403 `forbidden`). It decides what `/admin` shows first. |
+
 ### Uploading (admin)
 
 | Route | Body | Answer |
@@ -400,6 +425,7 @@ changes in "Replacing a live lesson's video" below; the whole path is in
 | `PUT /api/admin/uploads/:id/chunks/:n` | `application/octet-stream`, the chunk's bytes | `{ ok, receivedCount, chunks }` |
 | `GET /api/admin/uploads/:id` | | `{ received: number[], chunks, chunkSize, size, status }` (to resume after a reload) |
 | `POST /api/admin/uploads/:id/complete` | `{}` | `{ ok, sha256 }`; the job is queued |
+| `POST /api/admin/uploads/:id/cancel` | `{}` | `{ ok: true }`; the unfinished upload ends (`expired`), what was sent is deleted and the job is rejected (step `upload_cancelled`), which frees its upload slot and its slug |
 
 - `filename` is display text only (folders and control characters dropped, 200 characters); its extension must be
   `.mov`, `.mp4` or `.m4v` (`invalid_extension`). On disk the file is `UPLOAD_DIR/raw/<random UUID><ext>`.
@@ -418,6 +444,9 @@ changes in "Replacing a live lesson's video" below; the whole path is in
 - Complete: `409 incomplete` until every chunk is in, `409 size_mismatch` if the file on disk isn't the declared
   size, `409 upload_busy` while a chunk is being written. The sha256 is computed by reading the file as a stream.
   Calling it again answers the same sha256.
+- Cancel: only while the upload is unfinished. `409 upload_busy` while a chunk is being written or the upload is
+  completing (the dashboard tries again), `409 upload_closed` once it is no longer `uploading` (complete, expired or
+  removed), `404 not_found` for an unknown upload.
 - Memory: request bodies are streamed to disk a few KiB at a time and never held whole (the VM has 1 GB), and the
   hash reads 1 MiB at a time.
 - Time: a whole request (body included) may take up to 15 minutes to arrive (`REQUEST_TIMEOUT_MS` in `index.ts`;
@@ -578,12 +607,21 @@ worker keeps its own copy of each recording, and outputs can be made again.
 - Any host that runs Node 22.5+ with a persistent disk for `data/`. The live one is a small VPS (see
   "Live deployment"). Run `npm ci && npm start` behind HTTPS, and set `TRUST_PROXY` to match your proxy.
 - Rate limits are kept in memory, so run **one** instance (sessions and progress live in SQLite).
-- **Videos:** don't serve production video from this process. Upload `media/` to a CDN or object
-  store (Cloudflare R2 with a public bucket or custom domain works well, and R2 has no egress fees),
-  then set each lesson's `video.src`, `poster` and `captions` in the course content to the full CDN
-  URLs. `/media` keeps working for local development and as a fallback. Captions served from
-  another origin need a CORS rule on the bucket (`GET` from your site's origin) and
-  `crossorigin="anonymous"` on the `<video>`. Without both, `<track>` won't load.
+- **Videos:** no live lesson plays from this process's `/media` (in local development it serves `site/media`; on
+  the VM it serves `MEDIA_DIR`, the media host's folder, but no lesson uses that address).
+  The live videos sit in two places (the whole setup is in [`docs/HANDOFF.md`](../../docs/HANDOFF.md), 7.5):
+  - **GitHub Pages:** the 720p videos of the first 14 lessons (published by Nov 15), at
+    `/media/videos/<id>-720p.mp4` on the site. `scripts/deploy-pages.mjs` copies only the 720p files the
+    committed lessons point at (from `deploy/web-videos/`), and refuses a site over 990,000,000 bytes, so no new
+    video goes there.
+  - **The VM's media host:** every new or replaced video, at `https://media.stayonthetangent.ca/videos/<id>-720p.mp4`
+    (Caddy's `file_server` over `MEDIA_DIR`, `/var/lib/tangent/media`; Range requests work). A dashboard
+    lesson's video is copied there by publish-video (`<slug>-720p.mp4`, a replacement's `<mediaId>-720p.mp4`, see
+    "The worker"); a lesson built by hand is copied there before it is published
+    ([`docs/LESSON_BUILD.md`](../../docs/LESSON_BUILD.md) section 2, step 6). A replaced Pages lesson's old 720p
+    file is left out of the next Pages build.
+
+  Posters and captions stay on Pages, the site's own origin, so a lesson's `<track>` needs no CORS rule.
 
 ## Live deployment
 

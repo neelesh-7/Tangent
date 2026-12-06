@@ -863,3 +863,172 @@ describe('deleteAccount', () => {
     expect(attemptIds(store.getProgress())).toEqual([a.id])
   })
 })
+
+describe('a new password takes 6 to 200 characters, counted as the server counts them', () => {
+  it('signUp refuses one over 200 characters with its own message, before calling the server', async () => {
+    const { sync } = await load()
+    await expect(sync.signUp('sammy', 'Zq7' + 'x'.repeat(198))).rejects.toMatchObject({
+      code: 'password_too_long',
+      field: 'password',
+      message: 'Use 200 characters or fewer.',
+    })
+    // an emoji is one character, as on the server: 3 are too few, 200 are fine
+    const emoji = '\u{1F600}'
+    await expect(sync.signUp('sammy', emoji.repeat(3))).rejects.toMatchObject({ code: 'weak_password', field: 'password' })
+    expect(server.calls).toEqual([])
+    await sync.signUp('sammy', emoji.repeat(200))
+    expect(server.calls).toEqual(['POST /api/auth/signup', 'PUT /api/progress'])
+  })
+
+  it('changePassword refuses a new one over 200 characters, before calling the server', async () => {
+    const { sync } = await load()
+    await sync.signUp('sam_12', 'secret1')
+    server.calls = []
+    await expect(sync.changePassword('secret1', 'y'.repeat(201))).rejects.toMatchObject({
+      code: 'password_too_long',
+      field: 'password',
+      message: 'Use 200 characters or fewer.',
+    })
+    expect(server.calls).toEqual([])
+    await sync.changePassword('secret1', 'y'.repeat(200))
+    expect(server.calls).toEqual(['POST /api/auth/password'])
+  })
+
+  it('signIn sends any password: one that long gets the server’s answer', async () => {
+    const { sync } = await load()
+    server.accounts.set('sam', { username: 'sam', password: 'secret1', createdAt: 1 })
+    await expect(sync.signIn('sam', 'x'.repeat(201))).rejects.toMatchObject({ code: 'bad_credentials', message: 'Username or password doesn’t match.' })
+    expect(server.calls).toEqual(['POST /api/auth/login'])
+  })
+})
+
+describe('the final upload before a sign-out (the site asks first when it did not reach the account)', () => {
+  async function signedIn() {
+    const ctx = await load()
+    await ctx.sync.signUp('sam', 'secret1')
+    server.calls = []
+    return ctx
+  }
+  const fetchMock = () => vi.mocked(globalThis.fetch)
+
+  it('online: uploads what is waiting, answers synced and signs nobody out', async () => {
+    const { store, sync } = await signedIn()
+    const a = answer(store, true)
+    await expect(sync.uploadBeforeSignOut()).resolves.toBe('synced')
+    expect(server.calls).toEqual(['PUT /api/progress'])
+    expect(attemptIds(server.stored('sam').state)).toEqual([a.id])
+    expect(sync.getAccountSnapshot()).toMatchObject({ account: { username: 'sam' }, status: 'synced' })
+    expect(server.session).toBe('sam')
+  })
+
+  it('nothing new since the last sync: answers synced without a request, even offline', async () => {
+    const { store, sync } = await signedIn()
+    answer(store, true)
+    await vi.advanceTimersByTimeAsync(sync.PUSH_DEBOUNCE_MS)
+    expect(server.count('PUT /api/progress')).toBe(1)
+    server.online = false
+    fetchMock().mockClear()
+    await expect(sync.uploadBeforeSignOut()).resolves.toBe('synced')
+    expect(fetchMock()).not.toHaveBeenCalled()
+  })
+
+  it('offline: answers unsynced and keeps the session, so staying signed in still syncs on reconnect', async () => {
+    const { store, sync } = await signedIn()
+    server.online = false
+    const a = answer(store, true)
+    await expect(sync.uploadBeforeSignOut()).resolves.toBe('unsynced')
+    expect(sync.getAccountSnapshot()).toMatchObject({ account: { username: 'sam' }, status: 'offline' })
+    expect(storage.getItem(sync.ACCOUNT_HINT_KEY)).toContain('sam')
+    expect(attemptIds(server.stored('sam').state)).toEqual([])
+    server.online = true
+    win.dispatchEvent(new Event('online'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(attemptIds(server.stored('sam').state)).toEqual([a.id])
+    await expect(sync.uploadBeforeSignOut()).resolves.toBe('synced')
+  })
+
+  it('what the question says is true: signing out anyway keeps it here, and the next sign-in here uploads it', async () => {
+    const { store, sync } = await signedIn()
+    server.online = false
+    const a = answer(store, true)
+    await expect(sync.uploadBeforeSignOut()).resolves.toBe('unsynced')
+    await sync.signOut()
+    expect(sync.getAccountSnapshot().account).toBeNull()
+    expect(attemptIds(store.getProgress())).toEqual([a.id])
+    expect(attemptIds(server.stored('sam').state)).toEqual([])
+    server.online = true
+    await sync.signIn('sam', 'secret1')
+    expect(attemptIds(server.stored('sam').state)).toEqual([a.id])
+  })
+
+  it('no answer in time: answers unsynced after SIGN_OUT_FLUSH_MS, still signed in', async () => {
+    const { store, sync } = await signedIn()
+    answer(store, true)
+    // the upload's request hangs until the api's own timeout aborts it
+    fetchMock().mockImplementationOnce(
+      (_input: URL | RequestInfo, init?: RequestInit) =>
+        new Promise<Response>((_, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')))
+        }),
+    )
+    let found: string | null = null
+    void sync.uploadBeforeSignOut().then((r) => {
+      found = r
+    })
+    await vi.advanceTimersByTimeAsync(sync.SIGN_OUT_FLUSH_MS - 1)
+    expect(found).toBeNull()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(found).toBe('unsynced')
+    expect(sync.getAccountSnapshot().account?.username).toBe('sam')
+  })
+
+  it('a session the server already ended, or nobody signed in: answers signed-out', async () => {
+    const { store, sync } = await signedIn()
+    server.session = null
+    answer(store, true)
+    await expect(sync.uploadBeforeSignOut()).resolves.toBe('signed-out')
+    expect(sync.getAccountSnapshot().account).toBeNull()
+    fetchMock().mockClear()
+    await expect(sync.uploadBeforeSignOut()).resolves.toBe('signed-out')
+    expect(fetchMock()).not.toHaveBeenCalled()
+  })
+})
+
+describe('an account copy saved before bonus answers were kept apart (store.ts settleBonusAnswers)', () => {
+  it('uploads the copy as this device reads it, so the server holds the same and the fingerprints match', async () => {
+    const at = (min: number) => new Date(2026, 10, 1, 9, min).getTime()
+    const attempt = (id: string, correct: boolean, min: number): Attempt => ({ ...answerShape(), id, ts: at(min), sessionId: 'old-set', correct })
+    const attempts = [attempt('q1', true, 1), attempt('q2', true, 2), attempt('q3', false, 3), attempt('bonus', false, 4)]
+    // the old way: the missed bonus question saved as one more of the set's answers (2 of 4)
+    const set = { id: 'old-set', mode: 'practice', lessonId: 'L1', startedAt: at(0), finishedAt: at(5), total: 4, correct: 2, attemptIds: attempts.map((a) => a.id) }
+    const old = { schemaVersion: 1, deviceId: 'old-laptop', updatedAt: at(5), videos: {}, attempts, sessions: [set], skills: {} }
+    server.accounts.set('sam', { username: 'sam', password: 'secret1', createdAt: 1 })
+    server.pushFromElsewhere('sam', old as unknown as ProgressState)
+
+    const { store, sync } = await load()
+    await sync.signIn('sam', 'secret1')
+    // this device reads the set without its bonus answer, which stays in attempts (review, mistakes)
+    const settled = { attemptIds: ['q1', 'q2', 'q3'], total: 3, correct: 2 }
+    expect(store.getProgress().sessions.find((x) => x.id === 'old-set')).toMatchObject(settled)
+    expect(attemptIds(store.getProgress())).toContain('bonus')
+    // the server now holds the same, not the merge as it was made before reading it
+    expect(server.count('PUT /api/progress')).toBe(1)
+    const stored = server.stored('sam').state as ProgressState
+    expect(stored.sessions.find((x) => x.id === 'old-set')).toMatchObject(settled)
+    const { progressFingerprint } = await import('./fingerprint')
+    const hint = JSON.parse(storage.getItem(sync.ACCOUNT_HINT_KEY) ?? 'null') as { syncedFp: string }
+    expect(hint.syncedFp).toBe(progressFingerprint(store.getProgress()))
+    expect(progressFingerprint(stored)).toBe(hint.syncedFp)
+
+    // quiet from then on: pulls find nothing to send, and a sign-out finds nothing waiting
+    server.calls = []
+    for (let i = 0; i < 2; i++) {
+      await vi.advanceTimersByTimeAsync(61_000)
+      win.dispatchEvent(new Event('focus'))
+      await vi.advanceTimersByTimeAsync(0)
+    }
+    expect(server.calls).toEqual(['GET /api/progress', 'GET /api/progress'])
+    await expect(sync.uploadBeforeSignOut()).resolves.toBe('synced')
+    expect(server.count('PUT /api/progress')).toBe(0)
+  })
+})

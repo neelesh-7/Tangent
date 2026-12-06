@@ -26,6 +26,9 @@
  *     are read; the engine rejects them (or reads `2{,}5` as 25).
  *  6. An empty exponent box `x^{}` is a syntax error. The engine skipped it and used whatever
  *     followed as the power: `x^{}-4` was x^{-4}, `x^{}2` was x^2, `x^{}+1` was x.
+ *  7. MathLive writes a one-digit script without braces, so an unbraced `\log` base is one digit, as
+ *     in TeX: `\log_54x` is log base 5 of 4x (the engine read base 54). Digits in a power that run
+ *     into another power end after one digit: `x^22^{x}` is x²·2ˣ (the engine rejected it).
  *
  * The parser never evaluates; see ./evaluate.ts.
  */
@@ -853,7 +856,9 @@ class Parser {
       }
       if (c === '_' && base === null) {
         this.i++
-        base = this.parseScriptOperand(true)
+        // MathLive writes a one-digit base without braces (\log_54x is log base 5 of 4x), so a command's
+        // unbraced base is one digit, as in TeX; a typed word takes a digit run (log_10 x)
+        base = this.parseScriptOperand(word ? 'run' : 'one')
         continue
       }
       if (c === "'") {
@@ -1035,7 +1040,7 @@ class Parser {
     if (c === '-' || c === '+') {
       this.checkPlusMinus()
       this.i++
-      const t = this.parseScriptOperand(false)
+      const t = this.parseScriptOperand('number')
       return c === '-' ? neg(t) : t
     }
     const cmd = this.cmdAt(this.i)
@@ -1048,23 +1053,39 @@ class Parser {
       this.flag('Prime')
       return int(1)
     }
-    return this.parseScriptOperand(false)
+    return this.parseScriptOperand('number')
   }
 
-  /** A single script token: number literal (or a digit run for a log base), letter, group or command. */
-  private parseScriptOperand(isBase: boolean): Node {
+  /**
+   * A single script token: a number, letter, group or command. `digits` says how much of an unbraced
+   * number it takes: 'number' a number literal (x^23, x^2.5: the box leaves a power after its first
+   * digit, so x^10 arrives as "x^10"), 'one' a single digit (a log base, \log_54x, as in TeX), 'run' a
+   * run of digits (a typed log_10 x).
+   */
+  private parseScriptOperand(digits: 'number' | 'one' | 'run'): Node {
     this.ws()
     const s = this.s
     const c = s[this.i]
     if (c === undefined) this.syntax('missing script')
     if (isDigit(c) || c === '.') {
-      // a number literal (x^23, x^2.5) — or, for a log base, a run of digits (\log_2 8 reads base 28, as in the engine)
+      const start = this.i
+      if (digits === 'one' && isDigit(c)) {
+        this.i++
+        return int(Number(c))
+      }
       let text = this.readDigits()
-      if (!isBase && s[this.i] === '.' && isDigit(s[this.i + 1])) {
+      if (digits === 'number' && s[this.i] === '.' && isDigit(s[this.i + 1])) {
         this.i++
         text += `.${this.readDigits()}`
       }
       if (text === '') this.syntax('lone decimal point')
+      // "x^22^{x}" is x²·2ˣ (MathLive writes x^2 then 2^x that way): when the digits run into another
+      // power, the power is one digit, as in TeX, and the rest is the next base (read as a whole it
+      // would be a double superscript)
+      if (digits === 'number' && text.length > 1 && !text.includes('.') && s[this.skipBlank(this.i)] === '^') {
+        this.i = start + 1
+        return int(Number(c))
+      }
       const v = Number(text)
       return text.includes('.') ? num(v) : int(v)
     }

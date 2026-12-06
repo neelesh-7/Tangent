@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import type { Course, Lesson } from '../content/types'
 import { draftFromExtras, draftFromPair, emptyPairDraft, extrasFromDraft, formatTime, pairsFromDrafts, parseTime, samePairs } from './edit'
-import { canApprove, canEditInputs, canReject, formatBytes, isRouteHash, normalizeJob, parseRoute, relativeTime, routeHash, toMs } from './jobs'
+import {
+  canApprove,
+  canEditInputs,
+  canReject,
+  chunksReceived,
+  countOf,
+  formatBytes,
+  isRouteHash,
+  lockedReason,
+  normalizeJob,
+  parseRoute,
+  relativeTime,
+  routeHash,
+  toMs,
+} from './jobs'
 import { autocutDecisions, jobChecks, renderMatch } from './report'
 import { END_OF_UNIT, checkSlug, slotOptions, slugify, unitNumberOf } from './slots'
 import { transcriptFromVtt } from './transcript'
@@ -224,6 +238,14 @@ describe('jobs', () => {
     expect(['approved', 'publishing', 'published', 'rejected'].some(canEditInputs)).toBe(false)
   })
 
+  it('says truthfully why a job can no longer change: a cancelled upload was never reviewed', () => {
+    // POST /uploads/:id/cancel leaves the job rejected at step upload_cancelled
+    expect(lockedReason('rejected', 'upload_cancelled')).toBe("This job's upload was cancelled")
+    expect(lockedReason('rejected', 'rejected')).toBe('This job was rejected')
+    expect(lockedReason('rejected', 'rolled-back')).toBe('This job was rolled back')
+    for (const status of ['approved', 'publishing', 'published']) expect(lockedReason(status, status)).toBe('This job is past review')
+  })
+
   it('routes by hash', () => {
     expect(parseRoute('#/jobs')).toEqual({ view: 'jobs' })
     expect(parseRoute('#jobs')).toEqual({ view: 'jobs' })
@@ -282,6 +304,19 @@ describe('jobs', () => {
     for (const hash of ['#/analytics/accounts', '#/analytics/lesson/mcv4u.u1.chain-rule?from=2026-11-01&to=2026-11-17&source=everyone', '#/replace/mcv4u.u1.chain-rule']) {
       expect(routeHash(parseRoute(hash))).toBe(hash)
     }
+  })
+
+  it('counts chunks (and anything else) in the singular for one', () => {
+    expect(countOf(1, 'chunk')).toBe('1 chunk')
+    expect(countOf(0, 'chunk')).toBe('0 chunks')
+    expect(countOf(3, 'chunk')).toBe('3 chunks')
+    expect(countOf(1, 'try', 'tries')).toBe('1 try')
+    expect(countOf(4, 'try', 'tries')).toBe('4 tries')
+    expect(countOf(1200, 'chunk')).toBe('1,200 chunks')
+    // any recording up to 32 MiB is one chunk
+    expect(chunksReceived(1, 1)).toBe('1 of 1 chunk')
+    expect(chunksReceived(0, 1)).toBe('0 of 1 chunk')
+    expect(chunksReceived(2, 5)).toBe('2 of 5 chunks')
   })
 
   it('formats sizes and times', () => {

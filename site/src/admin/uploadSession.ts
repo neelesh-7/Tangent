@@ -12,6 +12,7 @@
  */
 import { ApiError } from '../lib/api'
 import { errorText } from './adminApi'
+import { countOf } from './jobs'
 import type { JobUpload, NewUpload, NewUploadInput, UploadState } from './types'
 import {
   ChunkUploadError,
@@ -300,7 +301,7 @@ export function createUploadSession(deps: UploadSessionDeps): UploadSession {
         set({ phase: { kind: 'paused', message: MESSAGES.gone } })
         return
       }
-      const where = err instanceof ChunkUploadError ? `Chunk ${err.chunk + 1} of ${p.chunks} failed after ${err.tries} tries. ` : ''
+      const where = err instanceof ChunkUploadError ? `Chunk ${err.chunk + 1} of ${p.chunks} failed after ${countOf(err.tries, 'try', 'tries')}. ` : ''
       set({ phase: { kind: 'paused', message: where + errorText(cause) } })
     } finally {
       if (controller === ac) controller = null

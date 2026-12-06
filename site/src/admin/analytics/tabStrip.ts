@@ -1,5 +1,5 @@
 /**
- * Pure helper for the analytics tab strip (AnalyticsPage.tsx): if the six tabs are ever wider
+ * Pure helper for the analytics tab strip (AnalyticsPage.tsx): if the five tabs are ever wider
  * than the strip (below lg they wrap instead), the current one can sit off to the right. No
  * React, no DOM.
  */

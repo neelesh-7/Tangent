@@ -46,3 +46,39 @@ describe('mathTextToSpeech', () => {
     expect(mathTextToSpeech('The slope is $\\sqrt{2}$.')).toBe('The slope is square root of 2.')
   })
 })
+
+describe('spoken maths has no stray spaces (the choices’ aria-labels)', () => {
+  it('reads a bracket without a space inside it', () => {
+    // The Number e, quick check
+    expect(texToSpeech('e^{-10x}\\cdot(-10)').trim()).toBe('e to the power minus 10x times (minus 10)')
+    // The Natural Logarithm, quick check
+    expect(texToSpeech("(\\ln x)' = \\frac{1}{x}").trim()).toBe('(natural log x) prime equals 1 over x')
+    // practice, the natural log's Leibniz fractions
+    expect(texToSpeech('\\frac{dy}{dx} = \\frac{d(3x)}{d(\\ln 3x)}').trim()).toBe('dy over dx equals d of (3x) over d of (natural log 3x)')
+    expect(texToSpeech('\\frac{d(\\ln 8x)}{d(8x)}').trim()).toBe('d of (natural log 8x) over d of (8x)')
+  })
+
+  it('keeps a colon or a semicolon in the text against the maths before it', () => {
+    // First Principles, quick check choice C
+    expect(mathTextToSpeech('Cancel every $h$: $\\lim_{h \\to 0}\\left(8x + 4 + 1\\right)$.')).toBe(
+      'Cancel every h: the limit as h approaches 0 of (8x plus 4 plus 1).',
+    )
+    expect(mathTextToSpeech('Take $x = 2$; then $y = 3$.')).toBe('Take x equals 2; then y equals 3.')
+  })
+
+  it('keeps the text’s own brackets around maths tight too', () => {
+    expect(mathTextToSpeech('the area ($\\pi r^2$) grows')).toBe('the area (pi r squared) grows')
+    expect(mathTextToSpeech('Right: $e^{-10x}$ again, times $-10$.')).toBe('Right: e to the power minus 10x again, times minus 10.')
+  })
+
+  it('never leaves a space after an opening bracket or before a closing one, nor before punctuation', () => {
+    const labels = [
+      texToSpeech('-(-x)'),
+      texToSpeech('\\left(\\frac{1}{2}\\right)^{2}'),
+      mathTextToSpeech('so ($f(x) = -3$), and $g$; then $h$: done.'),
+    ]
+    for (const label of labels) {
+      expect(label, label).not.toMatch(/\( | \)| [.,;:?!]|\s{2}/)
+    }
+  })
+})

@@ -230,7 +230,10 @@ export function AccountForm({ initialMode = 'signup', onSuccess, autoFocus = fal
             </div>
           ) : null}
 
-          <button type="submit" className={buttonClass('primary', 'md', 'w-full')} disabled={busy} aria-busy={busy || undefined}>
+          {/* aria-disabled, not disabled, so focus stays on the button while it works (a disabled one
+              drops focus to the page) and an error for the whole form is heard from there; onSubmit
+              ignores presses meanwhile */}
+          <button type="submit" className={buttonClass('primary', 'md', 'w-full')} aria-disabled={busy || undefined} aria-busy={busy || undefined}>
             {busy ? (mode === 'signup' ? 'Creating your account…' : 'Signing in…') : TAB_LABEL[mode]}
           </button>
 

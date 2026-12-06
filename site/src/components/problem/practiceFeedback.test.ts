@@ -10,9 +10,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { checkProblem } from '../../engine/api'
-import type { Problem } from '../../engine/types'
+import type { Problem, ProblemResult } from '../../engine/types'
 import { sampleProblems } from './__fixtures__/sampleProblems'
-import { FeedbackPanel } from './FeedbackPanel'
+import { FeedbackPanel, RewatchLink } from './FeedbackPanel'
 import * as messages from './messages'
 import { ProblemCard } from './ProblemCard'
 import { normaliseResponses, type Responses } from './responses'
@@ -134,6 +134,70 @@ describe('what a screen reader hears after Check', () => {
   it('says "Correct." for a right answer and points to the solution after "Show me how"', () => {
     expect(resultAnnouncement(powerRule, check(powerRule, { a: { kind: 'expression', latex: '12x^2-10x+7' } }))).toBe('Correct.')
     expect(resultAnnouncement(powerRule, check(powerRule, {}))).toBe('Here’s how to do it. The worked solution is below.')
+  })
+})
+
+describe('how the checker read the answer', () => {
+  const panel = (result: ProblemResult) =>
+    renderToStaticMarkup(createElement(MemoryRouter, null, createElement(FeedbackPanel, { problem: powerRule, result, responses: {} })))
+  // the checker's other reading of "3\ln 7(7^{3x+2})" (engine/lnReadings.ts)
+  const LN_READ = '3\\ln(7)(7^{3x+2})'
+
+  it('says how it read a number after ln run into a bracket: ln 7(…) as ln 7 times the bracket, as the lessons write it', () => {
+    expect(messages.lnReadNote(LN_READ)).toBe('We read your answer as $3\\ln(7)(7^{3x+2})$: $\\ln 7$ times the bracket after it, the way the lessons write it.')
+    // two numbers: one line for both
+    expect(messages.lnReadNote('\\ln(2)(2^{x})+\\ln(5)(5^{x})')).toBe(
+      'We read your answer as $\\ln(2)(2^{x})+\\ln(5)(5^{x})$: the $\\ln$ of each number, times the bracket after it, the way the lessons write it.',
+    )
+  })
+
+  it('shows that note in the feedback, on a right answer and on a wrong one (the checker read it so)', () => {
+    const right = words(panel({ correct: true, parts: [{ partId: 'a', correct: true, lnReadAs: LN_READ }] }))
+    expect(right).toContain('We read your answer as')
+    expect(right).toContain('times the bracket after it, the way the lessons write it.')
+    const wrong = words(panel({ correct: false, parts: [{ partId: 'a', correct: false, lnReadAs: LN_READ, misconception: powerRule.parts[0]!.misconceptions[0] }] }))
+    expect(wrong).toContain('the way the lessons write it.')
+    expect(wrong).toContain('Forgot to multiply by the power')
+    // nothing to say when it read the answer as the box shows it
+    expect(words(panel({ correct: true, parts: [{ partId: 'a', correct: true }] }))).not.toContain('We read your answer as')
+  })
+
+  it('keeps the power note as it was, and gives one note when one reading changed both', () => {
+    expect(messages.readNote({})).toBeNull()
+    expect(messages.readNote({ readAs: '3^{2x}' })).toBe(messages.powerReadNote('3^{2x}'))
+    expect(messages.powerReadNote('3^{2x}')).toBe('We read your answer as $3^{2x}$. Next time, put the power in brackets, like 3^(2x), then press → to leave the power.')
+    const both = messages.readNote({ readAs: LN_READ, lnReadAs: LN_READ }) ?? ''
+    expect(both.startsWith(messages.lnReadNote(LN_READ))).toBe(true)
+    expect(both).toContain('Next time, put the power in brackets')
+    expect(both.match(/We read your answer as/g)).toHaveLength(1)
+    expect(words(panel({ correct: true, parts: [{ partId: 'a', correct: true, readAs: '3^{2x}' }] }))).toContain('Next time, put the power in brackets')
+  })
+})
+
+describe('the Rewatch link', () => {
+  const link = (label: string) =>
+    renderToStaticMarkup(
+      createElement(MemoryRouter, null, createElement(RewatchLink, { video: { lessonId: 'mcv4u.u3.derivative-of-b-to-the-x', t: 21.9, label } })),
+    )
+
+  it('raises the powers a chapter title types with ^, as the lesson shows them, and reads them out as one name', () => {
+    const html = link('a^x is multiplied by a factor, ln a')
+    // shown raised: no caret left on screen
+    expect(html).toContain('<sup>x</sup>')
+    expect(words(html.replace(/<span class="sr-only">[^<]*<\/span>/g, ''))).not.toContain('^')
+    // one name for the whole link, in words
+    expect(html).toContain('aria-label="Rewatch “a to the power x is multiplied by a factor, ln a” (0:21)"')
+    // the words on screen, in one piece in the link (not split into flex items around the raised power)
+    expect(html).toMatch(/<\/span><span>Rewatch “.*<sup>x<\/sup>.* is multiplied by a factor, ln a” \((<!-- -->)?0:21(<!-- -->)?\)<\/span><\/a>/)
+  })
+
+  it('names a title without powers as it shows it, and a moment without a title as before', () => {
+    expect(link('Multiplied by a factor: ln a')).toContain('aria-label="Rewatch “Multiplied by a factor: ln a” (0:21)"')
+    const plain = renderToStaticMarkup(
+      createElement(MemoryRouter, null, createElement(RewatchLink, { video: { lessonId: 'mcv4u.u3.derivative-of-b-to-the-x', t: 21.9 } })),
+    )
+    expect(plain).not.toContain('aria-label')
+    expect(words(plain)).toContain('Rewatch how it’s done (0:21)')
   })
 })
 

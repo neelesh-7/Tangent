@@ -58,9 +58,10 @@ describe('revealScrollLeft', () => {
 })
 
 describe('the strip', () => {
-  it('wraps instead of scrolling below lg, where a tablet column is about as wide as the six tabs', () => {
-    // measured at 768 px beside the expanded sidebar: 464 px of column, 472 px of tabs at gap-6, so a
-    // strip that scrolled there cut Overview or Site with nothing to say so (no-scrollbar)
+  it('wraps instead of scrolling below lg, where a tablet column is about as wide as the tabs', () => {
+    // measured at 768 px beside the expanded sidebar, back when there were six tabs: 464 px of column,
+    // 472 px of tabs at gap-6, so a strip that scrolled there cut Overview or Site with nothing to say
+    // so (no-scrollbar)
     const nav = /<nav\s[^>]*className="([^"]*)"/.exec(pageSource)?.[1].split(' ') ?? []
     expect(nav).toContain('no-scrollbar')
     expect(nav).toEqual(expect.arrayContaining(['max-lg:flex-wrap', 'max-lg:overflow-visible']))

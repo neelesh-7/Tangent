@@ -3,12 +3,14 @@ import { lessonIdFromKey } from '../content'
 import { useParams } from 'react-router-dom'
 import { buildPracticeSet, type ProblemRef } from '../engine/api'
 import { getLesson, lessonPath, type LessonLocation } from '../content/index'
+import { paths } from '../components/course/courseHelpers'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { Container } from '../components/layout/Container'
 import { BackLink } from '../components/assessment/introParts'
 import { LessonUnavailable } from '../components/problem/LessonUnavailable'
 import { PracticeRunner } from '../components/problem/PracticeRunner'
 import { warmUp } from '../components/problem/warmUp'
+import { useSlugRedirect } from './slugRedirect'
 
 /**
  * /practice/:lessonId — the lesson's practice set, straight onto question 1 (no start screen:
@@ -17,13 +19,16 @@ import { warmUp } from '../components/problem/warmUp'
  * the first checked answer does (PracticeRunner's opensOnQuestion).
  * The header stays compact: the link back to the lesson (its title) over the runner's own
  * "Question 1 of 9" row. Focus mode (no tab bar on phones, no scroll effects): the page sits on
- * the site's grid, its left edge under the logo.
+ * the site's grid, its left edge under the logo. An old link with the lesson's id (or a skill's full
+ * id in ?skill=) moves to the slug address (useSlugRedirect).
  */
 export default function PracticePage() {
   const { lessonId: lessonParam = '' } = useParams()
   const lessonId = lessonIdFromKey(lessonParam)
   const loc = getLesson(lessonId)
   useDocumentTitle(loc ? `Practice: ${loc.lesson.title}` : 'Practice')
+  const redirect = useSlugRedirect(loc ? paths.practice(loc.lesson.id) : undefined, { skill: 'skill' })
+  if (redirect) return redirect
   const ready = Boolean(loc && loc.lesson.status === 'ready')
 
   return (

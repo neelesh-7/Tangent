@@ -73,7 +73,7 @@ export function UnitsOverview({ course, headingLevel = 2 }: { course: Course; he
           <p className="text-sm font-medium uppercase tracking-[0.12em] text-ink">Ontario curriculum</p>
           <SubHeading className="mt-2 text-medium text-ink">Built for the Ontario curriculum, in the order your school teaches it.</SubHeading>
           <p className="mt-4 text-body text-ink">
-            Lessons cover the Ontario Grade 12 Calculus and Vectors expectations and follow the class’s own unit order,
+            Lessons cover the Ontario Grade 12 Calculus and Vectors expectations and follow your class’s unit order,
             so what you watch tonight matches what you saw in class today.
           </p>
           <ul className="mt-6 border-t border-line">

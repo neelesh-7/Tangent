@@ -3,7 +3,7 @@
  * screen (owner): the end screen's cards, a correction or key-step card, the poster block and the big
  * Play shown while paused stay off the seek bar's 44 px target and the button row, and the button
  * row's controls never run into each other (the "1×" speed button once covered the time between 640
- * and 820 px).
+ * and 820 px), and every caption of every lesson fits between the player's top and the control bar.
  * Read from the sources (the tests run without a DOM); the widths below were measured in Chrome.
  */
 import { describe, expect, it } from 'vitest'
@@ -11,6 +11,7 @@ import endCardSrc from './EndCard.tsx?raw'
 import playerSrc from './Html5Player.tsx?raw'
 import overlaySrc from './CalloutOverlay.tsx?raw'
 import { overlapsVertically } from './callouts'
+import { cueDisplayText } from './captions'
 import seekSrc from './SeekBar.tsx?raw'
 import settingsSrc from './SettingsMenu.tsx?raw'
 import volumeSrc from './VolumeControl.tsx?raw'
@@ -74,6 +75,194 @@ describe('the seek target', () => {
     expect(SEEK_TOP).toEqual({ base: 92, sm: 96 })
   })
 })
+
+// ---- the caption's box -----------------------------------------------------------------------------
+
+/** the lower stack (cards above the caption), and where it ends with the controls up and hidden */
+const stackClasses = words(/'(absolute top-0 flex flex-col justify-end [^']*)'/.exec(overlaySrc)?.[1] ?? '')
+const shownClasses = words(/controlsShown \? '([^']*)'/.exec(overlaySrc)?.[1] ?? '')
+const hiddenClasses = words(/: '(bottom-4 [^']*)'/.exec(overlaySrc)?.[1] ?? '')
+/** the caption's own box, the <p> inside the stack's caption row */
+const captionClasses = classesAt(overlaySrc, /ref=\{setCaptionEl\}/)
+
+/** px from the player's top to the stack's bottom on a 16:9 player `w` px wide: the caption's room */
+const stackRoom = (w: number, controlsUp: boolean, sm: boolean) =>
+  w * (9 / 16) - px(find(controlsUp ? shownClasses : hiddenClasses, sm ? /^sm:bottom-/ : /^bottom-/))
+
+/**
+ * Whether a class variant holds on a player `w` px wide (in a window from sm, or under it), and its
+ * place in the CSS Tailwind writes, where a later rule wins: `sm:` first, then the container's `@max-`
+ * sizes (the smallest last), then its `@min` sizes (the largest last); a class takes the place of its
+ * last-placed variant (checked against the CSS Tailwind writes for the caption's classes).
+ */
+const variantAt = (v: string, w: number, sm: boolean): { holds: boolean; order: number } => {
+  if (v === 'sm') return { holds: sm, order: 1 }
+  const max = /^@max-(?:\[([\d.]+)rem\]|(\w+))$/.exec(v)
+  if (max) {
+    const rem = max[1] ? Number(max[1]) : CONTAINER[max[2]]
+    expect(rem, v).toBeTruthy()
+    return { holds: w < rem * REM, order: 10_000 - rem * REM }
+  }
+  const at = containerMin(v)
+  return { holds: w >= at, order: 20_000 + at }
+}
+/** the variants' places, last first: is `a` written after `b`? */
+const writtenAfter = (a: number[], b: number[]) => {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] ?? -1) !== (b[i] ?? -1)) return (a[i] ?? -1) > (b[i] ?? -1)
+  }
+  return true
+}
+/** the value `read` finds in the classes that hold on a player `w` px wide; the one written last wins */
+function resolve<T>(classes: string[], w: number, sm: boolean, read: (utility: string) => T | undefined): T | undefined {
+  let best: { value: T; order: number[] } | undefined
+  for (const cls of classes) {
+    const variants = cls.split(':')
+    const value = read(variants.pop()!)
+    if (value === undefined) continue
+    const at = variants.map((v) => variantAt(v, w, sm))
+    if (!at.every((v) => v.holds)) continue
+    const order = at.map((v) => v.order).sort((a, b) => b - a)
+    if (!best || writtenAfter(order, best.order)) best = { value, order }
+  }
+  return best?.value
+}
+
+const FONT_PX: Record<string, number> = { xs: 12, sm: 14, base: 16, lg: 18, xl: 20, '2xl': 24, '3xl': 30 }
+const LEADING: Record<string, number> = { none: 1, tight: 1.25, snug: 1.375, normal: 1.5, relaxed: 1.625 }
+const fontPx = (u: string) => {
+  const named = /^text-(xs|sm|base|lg|xl|2xl|3xl)$/.exec(u)
+  const arb = /^text-\[([\d.]+)rem\]$/.exec(u)
+  return named ? FONT_PX[named[1]] : arb ? Number(arb[1]) * REM : undefined
+}
+const leadingOf = (u: string) => LEADING[/^leading-(\w+)$/.exec(u)?.[1] ?? '']
+const padXOf = (u: string) => (/^px-[\d.]+$/.test(u) ? px(u) : undefined)
+const padYOf = (u: string) => (/^py-[\d.]+$/.test(u) ? px(u) : undefined)
+const maxWidthOf = (u: string) => (u === 'max-w-full' ? 1 : /^max-w-\[(\d+)%\]$/.test(u) ? Number(/\d+/.exec(u)![0]) / 100 : undefined)
+const keepsLinesOf = (u: string) => (u === 'whitespace-pre-line' ? true : u === 'whitespace-normal' ? false : undefined)
+
+/** the caption's box on a player `w` px wide, in a window from sm or under it, from these classes */
+const captionBoxOf = (classes: string[], w: number, sm: boolean) => {
+  const size = resolve(classes, w, sm, fontPx)
+  const leading = resolve(classes, w, sm, leadingOf)
+  const padX = resolve(classes, w, sm, padXOf) ?? 0
+  const padY = resolve(classes, w, sm, padYOf) ?? 0
+  const maxWidth = resolve(classes, w, sm, maxWidthOf) ?? 1
+  // the stack's own side padding
+  const side = resolve(stackClasses, w, sm, padXOf) ?? 0
+  expect(size, `the caption's font size at ${w} px`).toBeDefined()
+  expect(leading, `the caption's leading at ${w} px`).toBeDefined()
+  return {
+    size: size!,
+    leading: leading!,
+    padY,
+    /** a cue keeps its own line breaks (whitespace-pre-line); otherwise its words flow as one paragraph */
+    keepsLines: resolve(classes, w, sm, keepsLinesOf) ?? false,
+    /** px for the text: the caption's widest, inside its padding, in the stack's padding */
+    textWidth: maxWidth * (w - 2 * side) - 2 * padX,
+    /** px tall with `lines` lines */
+    height: (lines: number) => lines * size! * leading! + 2 * padY,
+  }
+}
+const captionBox = (w: number, sm: boolean) => captionBoxOf(captionClasses, w, sm)
+
+/**
+ * Inter Tight's advance widths at weight 500 (the captions' font-medium), per 1000 em, for the
+ * printable ASCII characters from the space on, rounded up (read from the font file the site loads
+ * from Google Fonts). Any other character counts a whole em. Summed over a cue they match Chrome
+ * within 1%: with the caption's classes of Dec 5 (14 px, the cue's own lines kept) they give the
+ * four-line cues the checks measured at a 288 px player in Chrome, first-principles 47 against 46,
+ * power-rule 39 against 39, chain-rule 32 against 32. The tests below take every width 10% wider.
+ */
+const INTER_TIGHT_500 = [
+  223, 271, 453, 595, 602, 787, 609, 269, 324, 324, 480, 624, 274, 420, 260, 326, 604, 371, 572, 603, 612, 576, 589, 528,
+  588, 589, 260, 272, 624, 624, 624, 484, 926, 658, 612, 694, 680, 561, 544, 707, 700, 228, 509, 623, 522, 859, 706, 727,
+  597, 727, 603, 602, 609, 696, 658, 941, 624, 643, 597, 324, 326, 324, 433, 418, 403, 529, 574, 528, 574, 543, 328, 575,
+  561, 207, 207, 515, 207, 843, 557, 561, 574, 574, 343, 494, 330, 553, 525, 783, 510, 525, 510, 396, 301, 396, 624,
+]
+const ADVANCE = new Map(INTER_TIGHT_500.map((w, i) => [String.fromCharCode(32 + i), w / 1000]))
+/** em wide, set in Inter Tight 500 */
+const emWide = (s: string) => [...s].reduce((sum, c) => sum + (ADVANCE.get(c) ?? 1), 0)
+const SPACE = emWide(' ')
+/** the margin on every width */
+const WIDER = 1.1
+
+/** every cue of every caption file, as the player draws it (cueDisplayText), line by line */
+const CAPTION_FILES = import.meta.glob('/media/captions/*.vtt', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+const CUES = Object.entries(CAPTION_FILES).flatMap(([file, src]) =>
+  src
+    .replace(/\r\n?/g, '\n')
+    .split(/\n[ \t]*\n/)
+    .flatMap((block) => {
+      const lines = block.split('\n')
+      const at = lines.findIndex((l) => l.includes('-->'))
+      if (at < 0) return []
+      const own = cueDisplayText(lines.slice(at + 1).join('\n'))
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean)
+      return own.length ? [{ file, at: lines[at].split(' ')[0], lines: own }] : []
+    }),
+)
+const wordsEm = (s: string) => words(s).map(emWide)
+
+/**
+ * Lines the words take when wrapped at spaces into `width` em, each line as full as it goes. A browser
+ * breaks there too (and at hyphens, which only ever saves a line); text-balance evens the lines out
+ * without adding one.
+ */
+const wrappedLines = (ws: number[], width: number) => {
+  let lines = 1
+  let line = ws[0]
+  for (let i = 1; i < ws.length; i++) {
+    if (line + SPACE + ws[i] <= width) line += SPACE + ws[i]
+    else {
+      lines++
+      line = ws[i]
+    }
+  }
+  return lines
+}
+/**
+ * The least width (em) from `lo` at which `linesAt` gives at most `n` lines (fewer lines as the width
+ * grows), or Infinity when even `hi` takes more
+ */
+const leastWidth = (linesAt: (width: number) => number, n: number, lo: number, hi: number) => {
+  if (linesAt(hi) > n) return Infinity
+  if (linesAt(lo) <= n) return lo
+  for (let k = 0; k < 50; k++) {
+    const mid = (lo + hi) / 2
+    if (linesAt(mid) <= n) hi = mid
+    else lo = mid
+  }
+  return hi
+}
+const MOST_LINES = 6
+/**
+ * NEEDS[keepsLines][n - 1]: the least width (em) at which every cue takes at most n lines, its words
+ * flowed as one paragraph, or its own lines kept (each wrapping on its own)
+ */
+const NEEDS = (() => {
+  const flowed = new Array<number>(MOST_LINES).fill(0)
+  const kept = new Array<number>(MOST_LINES).fill(0)
+  for (const cue of CUES) {
+    const all = cue.lines.flatMap(wordsEm)
+    const own = cue.lines.map(wordsEm)
+    const lo = Math.max(...all)
+    const hi = all.reduce((a, b) => a + b, 0) + SPACE * all.length
+    for (let n = 1; n <= MOST_LINES; n++) {
+      flowed[n - 1] = Math.max(flowed[n - 1], leastWidth((width) => wrappedLines(all, width), n, lo, hi))
+      kept[n - 1] = Math.max(kept[n - 1], leastWidth((width) => own.reduce((sum, ws) => sum + wrappedLines(ws, width), 0), n, lo, hi))
+    }
+  }
+  return { flowed, kept }
+})()
+/** the most lines a cue takes in `width` em (Infinity past MOST_LINES) */
+const mostLinesIn = (width: number, keepsLines: boolean) => {
+  const needs = keepsLines ? NEEDS.kept : NEEDS.flowed
+  const n = needs.findIndex((need) => need <= width)
+  return n < 0 ? Infinity : n + 1
+}
 
 describe('the end screen', () => {
   const end = playerSrc.slice(playerSrc.indexOf('{ended ? ('), playerSrc.indexOf('{/* error */}'))
@@ -186,16 +375,16 @@ describe('a correction or key-step card', () => {
     expect(overlaySrc).toContain('size.room < size.caption + cards * (CARD_MIN_PX + size.gap)')
     expect(overlaySrc).toContain("captionYields && 'invisible absolute inset-x-0 bottom-0 px-[inherit]'")
     // the stack's room on a 16:9 player: up to the player's top, down to its bottom inset
-    const hidden = words(/: '(bottom-4 [^']*)'/.exec(overlaySrc)?.[1] ?? '')
     const gap = px(find(words(stack.slice(1, -1)), /^gap-/))
-    const room = (w: number, up: boolean, sm = false) =>
-      w * (9 / 16) - px(find(up ? shown : hidden, sm ? /^sm:bottom-/ : /^bottom-/))
-    // a caption is text-sm (text-lg from sm) at leading-snug with py-1.5: 31.25 px for one line, 50.5 for two
-    const caption = (lines: number, font = 14) => lines * font * 1.375 + 2 * 6
-    const yields = (w: number, up: boolean, lines: number, sm = false) => room(w, up, sm) < caption(lines, sm ? 18 : 14) + 1 * (44 + gap)
+    const room = (w: number, up: boolean, sm = false) => stackRoom(w, up, sm)
+    // a caption's height (the caption's box, above): at a 288 px player 13 px at leading-snug with py-1,
+    // 43.75 px for two lines; at 343 px 14 px with py-1.5, 31.25 px for one line, 50.5 for two
+    const caption = (w: number, lines: number, sm = false) => captionBox(w, sm).height(lines)
+    expect([caption(288, 2), caption(343, 1), caption(343, 2)]).toEqual([43.75, 31.25, 50.5])
+    const yields = (w: number, up: boolean, lines: number, sm = false) => room(w, up, sm) < caption(w, lines, sm) + 1 * (44 + gap)
     // the verifier's case: paused on a 320 px phone (288 px player) and at 375 (343), a two-line caption
     // used to leave the card 7.5 and 38.4 px; now the caption gives way and the card keeps its height
-    expect(room(288, true) - caption(2) - gap).toBeLessThan(44)
+    expect(room(288, true) - caption(288, 2) - gap).toBeLessThan(44)
     expect(yields(288, true, 2)).toBe(true)
     expect(yields(343, true, 2)).toBe(true)
     // ... and comes back when the controls hide, or with a one-line caption at 343
@@ -203,6 +392,93 @@ describe('a correction or key-step card', () => {
     expect(yields(343, true, 1)).toBe(false)
     // a 768 px window's 648 px player has room for both with the controls up, three lines and all
     expect(yields(648, true, 3, true)).toBe(false)
+  })
+})
+
+describe('a caption', () => {
+  /**
+   * every player width to check from 288 px (a 320 px phone's player): below sm up to 639, and from sm up
+   * to 1920, where a short window holds the player small too (LessonPage keeps it within the window's
+   * height from md: 288 px wide in a window 274 px tall)
+   */
+  const widths = (sm: boolean) => Array.from({ length: (sm ? 1920 : 639) - 288 + 1 }, (_, i) => 288 + i)
+  /** the most lines a cue takes on a player `w` px wide, every advance width taken `wider` times */
+  const linesOn = (box: ReturnType<typeof captionBox>, wider = WIDER) => mostLinesIn(box.textWidth / (box.size * wider), box.keepsLines)
+
+  it('is measured over every cue of every lesson', () => {
+    const files = new Set(CUES.map((c) => c.file))
+    expect(files.size).toBeGreaterThanOrEqual(15)
+    expect(files).toContain('/media/captions/first-principles.vtt')
+    expect(CUES.length).toBeGreaterThan(1400)
+    // a cue is at most two lines as written (render.py balances a long one over two)
+    expect(Math.max(...CUES.map((c) => c.lines.length))).toBe(2)
+  })
+
+  it('fits between the player’s top and the control bar at every player width from 288 px, every cue', () => {
+    // The stack ends at the player's top, which clips: a caption taller than the room lost its first
+    // line there with the controls up on a 320 px phone (a quarter to a third of the cues in the lessons
+    // the checks measured).
+    const over: string[] = []
+    for (const sm of [false, true]) {
+      for (const w of widths(sm)) {
+        const box = captionBox(w, sm)
+        const height = box.height(linesOn(box))
+        const room = stackRoom(w, true, sm)
+        if (!(height <= room)) over.push(`${sm ? 'from sm' : 'below sm'} ${w} px: ${height.toFixed(1)} px in ${room.toFixed(1)}`)
+      }
+    }
+    expect(over).toEqual([])
+    // the tightest: a 320 px phone's 288 px player, the longest cues 3 lines of 13 px in its 66 px
+    const phone = captionBox(288, false)
+    expect({ size: phone.size, lines: linesOn(phone), height: phone.height(linesOn(phone)), room: stackRoom(288, true, false) }).toEqual({
+      size: 13,
+      lines: 3,
+      height: 61.625,
+      room: 66,
+    })
+    // and with the controls hidden there is more room still
+    for (const sm of [false, true]) for (const w of widths(sm)) expect(stackRoom(w, false, sm)).toBeGreaterThan(stackRoom(w, true, sm))
+  })
+
+  it('keeps a cue’s own two lines on a player from 576 px, where each fits on one line', () => {
+    const widest = Math.max(...CUES.flatMap((c) => c.lines.map(emWide)))
+    const kept: number[] = []
+    const wrapped: string[] = []
+    for (const sm of [false, true]) {
+      for (const w of widths(sm)) {
+        const box = captionBox(w, sm)
+        if (!box.keepsLines) continue
+        kept.push(w)
+        // 5% to spare: a line set wider than the box would wrap on its own, leaving a word alone
+        if (widest * box.size * 1.05 > box.textWidth) wrapped.push(`${sm ? 'from sm' : 'below sm'} ${w} px`)
+      }
+    }
+    expect(Math.min(...kept)).toBe(576)
+    expect(wrapped).toEqual([])
+    // under 576 px the words flow as one paragraph, its lines evened out
+    expect(captionBox(575, true).keepsLines).toBe(false)
+    expect(captionClasses).toEqual(expect.arrayContaining(['text-balance', '@xl:whitespace-pre-line']))
+    expect(captionClasses).not.toContain('whitespace-pre-line')
+  })
+
+  it('reads at 13 px or more at every width', () => {
+    for (const sm of [false, true]) for (const w of widths(sm)) expect(captionBox(w, sm).size).toBeGreaterThanOrEqual(13)
+    expect({ phone: captionBox(320, false).size, side: captionBox(383, true).size, sm: captionBox(384, true).size, big: captionBox(1024, true).size }).toEqual({
+      phone: 14,
+      side: 14,
+      sm: 18,
+      big: 24,
+    })
+  })
+
+  it('ran off the top of a 288 px player with the classes it had before (the cue’s own lines, 14 px)', () => {
+    const before = words('max-w-[90%] whitespace-pre-line rounded-md bg-black/80 px-3 py-1.5 text-center text-sm leading-snug font-medium text-white sm:text-lg @5xl:text-2xl')
+    const box = captionBoxOf(before, 288, false)
+    // even at the font's own widths, the longest cues took 4 lines, 89 px in 66
+    const lines = mostLinesIn(box.textWidth / box.size, box.keepsLines)
+    expect(lines).toBe(4)
+    expect(box.height(lines)).toBe(89)
+    expect(box.height(lines)).toBeGreaterThan(stackRoom(288, true, false))
   })
 })
 
@@ -430,13 +706,14 @@ describe('the big Play shown while paused', () => {
   })
 
   it('is not covered by a caption: one that would cover it gives way while it shows', () => {
-    // a one-line caption (31.25 px) stands on the stack's bottom, 96 px above the player's bottom with the
-    // controls up (always, while paused): at a 288 px player it would cover the button's lower 28 px
+    // a one-line caption (25.9 px there) stands on the stack's bottom, 96 px above the player's bottom
+    // with the controls up (always, while paused): at a 288 px player it would cover the button's lower 23 px
     const h = (288 * 9) / 16
-    const caption = { top: h - 96 - 31.25, bottom: h - 96 }
+    const caption = { top: stackRoom(288, true, false) - captionBox(288, false).height(1), bottom: stackRoom(288, true, false) }
+    expect(caption.bottom).toBe(h - 96)
     const play = { top: playTop(288, false), bottom: playTop(288, false) + 56 }
     expect(overlapsVertically(caption, play)).toBe(true)
-    expect(play.bottom - caption.top).toBeCloseTo(28.25, 1)
+    expect(play.bottom - caption.top).toBeCloseTo(22.875, 3)
     // a hidden button (a card or the title strip is up) has an empty box: the caption stays
     expect(overlapsVertically(caption, { top: 0, bottom: 0 })).toBe(false)
     expect(overlapsVertically({ top: 0, bottom: 10 }, { top: 10, bottom: 20 })).toBe(false)

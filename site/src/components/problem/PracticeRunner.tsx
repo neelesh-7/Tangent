@@ -3,12 +3,14 @@ import { checkProblem, randomSeed, type ProblemRef, type ReviewReason } from '..
 import type { Problem, ProblemResult, StudentResponse } from '../../engine/types'
 import type { SessionRecord } from '../../lib/progress/types'
 import { getSkill } from '../../content/index'
-import { finishSession, recordAttempt, startSession } from '../../lib/progress/store'
+import { finishSession, flushProgress, recordAttempt, startSession } from '../../lib/progress/store'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { EmptyState } from '../ui/EmptyState'
 import { AlertIcon, ArrowRightIcon, BoltIcon, CheckIcon, RotateIcon, SparkleIcon, TargetIcon } from '../ui/Icon'
 import { ActionBar } from './ActionBar'
+import { revealFeedback } from './feedbackScroll'
+import { finishOnLeave, type SetOnLeave } from './leaveSet'
 import { estimatedSeconds, generateEntries, type ProblemEntry } from './problemSet'
 import { ProblemCard } from './ProblemCard'
 import { buildAttempt, isProblemAnswered, normaliseResponses, type Responses } from './responses'
@@ -102,8 +104,10 @@ export interface PracticeRunnerProps {
  * wrong answer shows what was wrong (your answer beside the correct one), why
  * (the recognised mistake) and the full worked solution, step by step, then
  * "Next question". The session finishes after the last question, then the
- * summary shows. A practice set that ends with exactly one miss offers a
- * bonus question first (recorded in the same session); getting it right
+ * summary shows; leaving with every question answered finishes it too
+ * (leaveSet.ts). A practice set that ends with exactly one miss offers a
+ * bonus question first (saved with the set's session, but not as one of its
+ * answers, so missing it leaves the score as it was); getting it right
  * finishes with `bonusRedeemed`.
  */
 export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart, focusOnStart = false, opensOnQuestion = false }: PracticeRunnerProps) {
@@ -174,40 +178,17 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
     }
   }, [index, finished, bonusOffer, entries.length, stopwatch, focusOnStart, opensOnQuestion])
 
-  // How the last check was asked for: from `sm` up the action row sits under the feedback, often below
-  // the fold, so a keyboard user is shown the button focus moves to (a mouse user keeps the feedback's
-  // top in view; on phones the row is pinned on screen anyway).
-  const viaKeyboard = useRef(false)
-  useEffect(() => {
-    const key = () => {
-      viaKeyboard.current = true
-    }
-    const pointer = () => {
-      viaKeyboard.current = false
-    }
-    document.addEventListener('keydown', key, true)
-    document.addEventListener('pointerdown', pointer, true)
-    return () => {
-      document.removeEventListener('keydown', key, true)
-      document.removeEventListener('pointerdown', pointer, true)
-    }
-  }, [])
-
-  // After checking: show the feedback and move focus to "Next question" (or "See results").
+  // After checking: show the feedback and move focus to "Next question" (or "See results"). The action
+  // row stays on screen at the bottom (pinned on phones, sticky from `sm` up), so the button focus moves
+  // to is in view wherever the page stops, for the keyboard and the mouse alike; the page stops with the
+  // feedback's top (the verdict, both answers and why) in view however long the worked solution under
+  // it runs (feedbackScroll.ts).
   useEffect(() => {
     if (stage !== 'done') return
     const button = nextRef.current
     button?.focus({ preventScroll: true })
-    if (!viaKeyboard.current) {
-      feedbackRef.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
-      return
-    }
-    // keyboard: the feedback (at once, so where that leaves the button can be measured), then the
-    // button if it is still off screen, which puts it just above the bottom edge with as much of
-    // the feedback above it as fits
-    feedbackRef.current?.scrollIntoView({ block: 'nearest' })
-    const r = button?.getBoundingClientRect()
-    if (button && r && (r.bottom > window.innerHeight || r.top < 0)) button.scrollIntoView({ block: 'nearest' })
+    const panel = feedbackRef.current
+    if (panel) revealFeedback(panel, button?.closest<HTMLElement>('[data-action-row]') ?? null, scrollBehavior())
   }, [stage])
 
   useEffect(() => {
@@ -246,6 +227,8 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
       const checked = checkProblem(entry.problem, normalised)
       const timeSec = stopwatch.stop()
       const skillLesson = getSkill(entry.problem.skillId)?.lessonId
+      // the bonus question's answer is saved with the set but isn't one of its answers: missing it
+      // leaves the set's score as it was (review and the mistakes list still see it)
       recordAttempt(
         buildAttempt({
           problem: entry.problem,
@@ -258,6 +241,7 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
           timeSec,
           usedHint,
         }),
+        isBonus ? { bonus: true } : undefined,
       )
       setResults((prev) => prev.map((r, i) => (i === index ? checked : r)))
       setTimes((prev) => prev.map((t, i) => (i === index ? timeSec : t)))
@@ -267,20 +251,60 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
       setAnnouncement(resultAnnouncement(entry.problem, checked))
       setStage('done')
     },
-    [entry, index, stopwatch, mode, lessonId, usedHint, ensureSession],
+    [entry, index, isBonus, stopwatch, mode, lessonId, usedHint, ensureSession],
   )
 
-  const finish = useCallback((bonusRedeemed: boolean) => {
-    if (closed.current) return
+  /** Finishes the progress session, once: it counts from then on (the score, the sets done, Up next). */
+  const closeSession = useCallback((bonusRedeemed: boolean): boolean => {
+    if (closed.current) return false
     closed.current = true
-    setBonusOffer(null)
     if (sessionId.current) finishSession(sessionId.current, bonusRedeemed ? { bonusRedeemed: true } : undefined)
-    setFinished(true)
-    window.scrollTo({ top: 0, behavior: scrollBehavior() })
+    return true
   }, [])
+
+  const finish = useCallback(
+    (bonusRedeemed: boolean) => {
+      if (!closeSession(bonusRedeemed)) return
+      setBonusOffer(null)
+      setFinished(true)
+      window.scrollTo({ top: 0, behavior: scrollBehavior() })
+    },
+    [closeSession],
+  )
 
   const mainResults = results.slice(0, entries.length)
   const offerIndex = mode === 'practice' && bonus === null ? missedOnlyOne(mainResults) : null
+
+  // What leaving needs to know, as of the last render (the unmount below runs after it).
+  const leaving = useRef<Omit<SetOnLeave, 'open'>>({ allChecked: false, bonusRight: false })
+  useEffect(() => {
+    leaving.current = {
+      allChecked: entries.length > 0 && mainResults.every((r) => r !== null),
+      bonusRight: bonus !== null && results[entries.length]?.correct === true,
+    }
+  })
+  // Leaving with every question answered (at the bonus offer, on the bonus question, or before pressing
+  // See results) finishes the set as "No thanks, see my results" would; a bonus already checked right
+  // counts. Not when the offer appears: a bonus taken after it must still count.
+  useEffect(
+    () =>
+      finishOnLeave(
+        window,
+        () => ({ open: sessionId.current !== null && !closed.current, ...leaving.current }),
+        (bonusRedeemed, via) => {
+          if (via === 'unmount') {
+            // another page of the app: only the progress is left to finish
+            closeSession(bonusRedeemed)
+            return
+          }
+          // the page is going away (back from the back/forward cache, it shows the summary)
+          finish(bonusRedeemed)
+          // the store's own save on pagehide may have run already, and a later one never comes: save now
+          flushProgress()
+        },
+      ),
+    [finish, closeSession],
+  )
 
   const resetQuestion = () => {
     responsesRef.current = {}
@@ -466,7 +490,8 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
         </div>
       </div>
 
-      <ActionBar className="sm:pt-2">
+      {/* sticky: from `sm` up the row stays on screen while a long worked solution runs on above it */}
+      <ActionBar sticky>
         {stage === 'done' ? (
           <>
             <span className="hidden flex-1 items-center gap-2 text-body text-muted sm:flex">

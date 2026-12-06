@@ -9,11 +9,12 @@ import { canSignOut } from '../../lib/signOutGuard'
 import { ChartIcon, ChevronDownIcon, ClipboardIcon, CloudIcon, CogIcon, LogOutIcon, UserIcon } from '../progress/icons'
 import { cx } from '../progress/styles'
 import { AccountDialog } from './AccountDialog'
-import { SIGNED_OUT_MESSAGE } from './copy'
+import { SIGNED_OUT_MESSAGE, chipName } from './copy'
+import { SignOutConfirm } from './SignOutConfirm'
 import { SyncDot, SyncStatusBadge } from './SyncStatusBadge'
-import { SYNC_LABEL } from './syncStatus'
 import { Toaster } from './Toaster'
 import { showToast } from './toast'
+import { useSignOutFlow } from './useSignOutFlow'
 
 export function AccountMenu() {
   const { account, status } = useAccount()
@@ -74,27 +75,47 @@ interface UserMenuProps {
 export function UserMenu({ account, status, triggerRef, onSignedOut }: UserMenuProps) {
   const { signOut } = useAccount()
   const [open, setOpen] = useState(false)
-  const [signingOut, setSigningOut] = useState(false)
   const menuId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
-
-  const items = () => [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
-
-  useEffect(() => {
-    if (!open) return
-    items()[0]?.focus()
-    const onPointerDown = (e: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    return () => document.removeEventListener('pointerdown', onPointerDown)
-  }, [open])
 
   function close(refocus: boolean) {
     setOpen(false)
     if (refocus) triggerRef.current?.focus()
   }
+
+  // the final upload first; when it didn't reach the account, the question (SignOutConfirm)
+  const signOutFlow = useSignOutFlow(async () => {
+    // an admin upload still running in this tab asks first and pauses (lib/signOutGuard.ts)
+    if (!canSignOut()) return close(true)
+    try {
+      await signOut()
+      showToast(SIGNED_OUT_MESSAGE, 'info')
+      onSignedOut()
+    } finally {
+      setOpen(false)
+    }
+  })
+  const signingOut = signOutFlow.busy
+  // While it runs, and while the question is open, a click elsewhere leaves the panel open, so
+  // "Signing out…" stays in view and the question can give focus back to its "Sign out" item. Escape
+  // (focus goes to the chip) and Tab (focus moves on) still close it.
+  const keepOpen = signOutFlow.busy || signOutFlow.question
+
+  const items = () => [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
+
+  useEffect(() => {
+    if (open) items()[0]?.focus()
+  }, [open])
+
+  useEffect(() => {
+    if (!open || keepOpen) return
+    const onPointerDown = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [open, keepOpen])
 
   function onMenuKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     const list = items()
@@ -119,25 +140,12 @@ export function UserMenu({ account, status, triggerRef, onSignedOut }: UserMenuP
     }
   }
 
-  async function onSignOut() {
-    // an admin upload still running in this tab asks first and pauses (lib/signOutGuard.ts)
-    if (!canSignOut()) return close(true)
-    setSigningOut(true)
-    try {
-      await signOut()
-      showToast(SIGNED_OUT_MESSAGE, 'info')
-      onSignedOut()
-    } finally {
-      setSigningOut(false)
-      setOpen(false)
-    }
-  }
-
   return (
     <div ref={rootRef} className="relative flex min-w-0">
       <button
         ref={triggerRef}
         type="button"
+        aria-label={chipName(account.username, status)}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -157,13 +165,12 @@ export function UserMenu({ account, status, triggerRef, onSignedOut }: UserMenuP
           </span>
         </span>
         {/* beside the nav and pill on a tablet (768 to 1023 px) only the initial shows, as "Save
-            progress" shortens to "Save"; the username stays the button's name for screen readers.
-            The username and the chevron fold away with the header's nav (chrome.css), leaving the
-            initial in its ring; the username stays in the button, so its name is whole. */}
+            progress" shortens to "Save"; the button's name (its aria-label, chipName) keeps the
+            username for screen readers. The username and the chevron fold away with the header's
+            nav (chrome.css), leaving the initial in its ring; the name stays whole. */}
         <span className="tg-fold min-w-0 md:max-lg:sr-only">
           <span className="truncate">{account.username}</span>
         </span>
-        <span className="sr-only">, {SYNC_LABEL[status]}</span>
         {/* shrink-0: a long username gives way, never the chevron */}
         <span className="tg-fold shrink-0">
           <span className="flex">
@@ -181,10 +188,11 @@ export function UserMenu({ account, status, triggerRef, onSignedOut }: UserMenuP
           </div>
           <div aria-hidden="true" className="my-1 h-px bg-line" />
           <div ref={menuRef} id={menuId} role="menu" aria-label={`Account: ${account.username}`} onKeyDown={onMenuKeyDown}>
-            <AccountMenuItems account={account} onNavigate={() => close(false)} onSignOut={onSignOut} signingOut={signingOut} />
+            <AccountMenuItems account={account} onNavigate={() => close(false)} onSignOut={signOutFlow.begin} signingOut={signingOut} />
           </div>
         </div>
       ) : null}
+      <SignOutConfirm flow={signOutFlow} />
     </div>
   )
 }
@@ -223,7 +231,15 @@ export function AccountMenuItems({ account, onNavigate, onSignOut, signingOut }:
           Admin dashboard
         </Link>
       ) : null}
-      <button role="menuitem" type="button" onClick={onSignOut} disabled={signingOut} className={cx(menuItemClass, 'w-full')}>
+      {/* aria-disabled, not disabled, so focus stays on it while it works (onSignOut ignores presses then) */}
+      <button
+        role="menuitem"
+        type="button"
+        onClick={onSignOut}
+        aria-disabled={signingOut || undefined}
+        aria-busy={signingOut || undefined}
+        className={cx(menuItemClass, 'w-full', signingOut && 'cursor-progress')}
+      >
         <LogOutIcon className="text-muted" />
         {signingOut ? 'Signing out…' : 'Sign out'}
       </button>
@@ -232,4 +248,4 @@ export function AccountMenuItems({ account, onNavigate, onSignOut, signingOut }:
 }
 
 const menuItemClass =
-  'flex min-h-11 items-center gap-3 rounded-full px-3 text-left text-[0.95rem] font-medium text-ink underline-offset-4 hover:bg-surface-2 hover:underline focus-visible:bg-surface-2 disabled:opacity-50'
+  'flex min-h-11 items-center gap-3 rounded-full px-3 text-left text-[0.95rem] font-medium text-ink underline-offset-4 hover:bg-surface-2 hover:underline focus-visible:bg-surface-2 aria-disabled:opacity-50'

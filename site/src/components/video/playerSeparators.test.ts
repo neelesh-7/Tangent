@@ -145,6 +145,7 @@ describe('the player', () => {
 
   it('puts a dot between the time and the chapter title in the control bar', () => {
     const readout = playerSrc.slice(playerSrc.indexOf('function TimeReadout('))
-    expect(readout).toMatch(/<span aria-hidden="true" className="mr-2 text-white\/40">\s*·\s*<\/span>\s*\{chapter\.title\}/)
+    // the title with its typed powers raised (chapterTitles.test.ts)
+    expect(readout).toMatch(/<span aria-hidden="true" className="mr-2 text-white\/40">\s*·\s*<\/span>\s*<CaretText text=\{chapter\.title\} \/>/)
   })
 })

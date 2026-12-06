@@ -11,8 +11,10 @@ const fn = (name: string): Partial<VirtualKeyboardKeycap> => ({
 
 /**
  * Compact on-screen keyboard for calculus answers: digits, the variables used
- * in MCV4U, the four operations, powers, roots, brackets, constants and the
- * common functions. Fits a 375 px phone in four rows.
+ * in the course, the four operations, powers, roots, brackets, constants and
+ * the common functions. Fits a 320 px phone in four rows of ten keys (and a
+ * half-width gap): keys are 44 px tall (math-input.css) but, ten across, about
+ * 29 px wide there, as on a phone's own keyboard.
  */
 const rows: Key[][] = [
   [

@@ -9,7 +9,7 @@ import type { Request, RequestHandler, Response, Router } from 'express'
 import { createHash, randomBytes } from 'node:crypto'
 import type { ServerMetric } from '../src/lib/stats/contract.ts'
 import type { Db, UserRecord } from './db.ts'
-import { clientIp, sendError } from './http.ts'
+import { clientIp, jsonBody, sendError } from './http.ts'
 import { dummyVerify, hashPassword, verifyPassword, warmUpDummyHash } from './password.ts'
 import { RateLimiter } from './rateLimit.ts'
 import { createIpHasher, ipLockout, type IpKeys } from './reports.ts'
@@ -210,7 +210,7 @@ export function createAuth(opts: AuthOptions): Auth {
 
   const router = express.Router()
   // Parsed per route (not router.use) so this small limit never applies to /api/progress.
-  const json = express.json({ limit: '16kb' })
+  const json = jsonBody('16kb')
 
   router.post('/auth/signup', json, async (req, res) => {
     const username = field(req.body, 'username')?.trim()

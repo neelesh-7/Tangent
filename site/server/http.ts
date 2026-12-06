@@ -1,7 +1,8 @@
 /**
  * Cross-cutting HTTP middleware: security headers, the CSRF guard for
- * cookie-authenticated writes, JSON error responses.
+ * cookie-authenticated writes, the JSON body parser, JSON error responses.
  */
+import express from 'express'
 import type { ErrorRequestHandler, Request, RequestHandler, Response } from 'express'
 
 export function sendError(res: Response, status: number, error: string): void {
@@ -83,6 +84,61 @@ export const csrfGuard: RequestHandler = createCsrfGuard()
 
 export const apiNotFound: RequestHandler = (_req, res) => sendError(res, 404, 'not_found')
 
+/** Marks an error that came from reading a JSON body (`jsonBody`), for the central error handler. */
+const BODY_ERROR = Symbol('tangent.bodyError')
+
+/**
+ * express.json with a size limit, for every route that reads a JSON body (never express.json itself).
+ * Its errors go on to the central error handler marked as body errors, so a body that could not be
+ * read (cut short, not the length it declared, or compressed data that does not decompress) is
+ * `400 invalid_body` there and not the generic `bad_request`.
+ */
+export function jsonBody(limit: string | number): RequestHandler {
+  const parse = express.json({ limit })
+  return (req, res, next) => {
+    parse(req, res, (err?: unknown) => {
+      // Reflect, not Object.defineProperty: a frozen error must not throw here, outside any handler
+      if (typeof err === 'object' && err !== null) Reflect.defineProperty(err, BODY_ERROR, { value: true })
+      next(err)
+    })
+  }
+}
+
+function isBodyError(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && BODY_ERROR in err
+}
+
+/** raw-body's types for a body that stopped early or did not match its Content-Length. */
+const BODY_READ_TYPES = new Set(['request.aborted', 'request.size.invalid'])
+
+/**
+ * The `error` code for a 4xx that reached the central handler (from the JSON body parser, a static
+ * file handler or Express itself): the code that names the status, `bad_request` when none fits.
+ * A route that answers its own errors (sendError) is not affected. Listed in server/README.md.
+ */
+export function clientErrorCode(status: number, type: string | undefined, fromBody: boolean): string {
+  if (type === 'entity.parse.failed') return 'invalid_json'
+  switch (status) {
+    case 400:
+      return fromBody || (type !== undefined && BODY_READ_TYPES.has(type)) ? 'invalid_body' : 'bad_request'
+    case 403:
+      return 'forbidden'
+    case 404:
+      return 'not_found'
+    case 412:
+      return 'precondition_failed'
+    case 413:
+      return 'payload_too_large'
+    // a charset other than UTF (charset.unsupported) or a Content-Encoding the parser doesn't know (encoding.unsupported)
+    case 415:
+      return 'unsupported_media_type'
+    case 416:
+      return 'range_not_satisfiable'
+    default:
+      return 'bad_request'
+  }
+}
+
 function statusOf(err: unknown): number {
   if (typeof err === 'object' && err !== null) {
     const { status, statusCode } = err as { status?: unknown; statusCode?: unknown }
@@ -114,11 +170,11 @@ export function errorHandler(log: (err: unknown) => void): ErrorRequestHandler {
     res.setHeader('Cache-Control', 'no-store')
     const status = statusOf(err)
     if (status === 413) return sendError(res, 413, 'payload_too_large')
-    if (typeOf(err) === 'entity.parse.failed') return sendError(res, 400, 'invalid_json')
+    const type = typeOf(err)
+    if (type === 'entity.parse.failed') return sendError(res, 400, 'invalid_json')
     if (status < 500) {
       applyErrorHeaders(res, err)
-      const code = status === 404 ? 'not_found' : status === 416 ? 'range_not_satisfiable' : 'bad_request'
-      return sendError(res, status, code)
+      return sendError(res, status, clientErrorCode(status, type, isBodyError(err)))
     }
     log(err)
     sendError(res, 500, 'server_error')

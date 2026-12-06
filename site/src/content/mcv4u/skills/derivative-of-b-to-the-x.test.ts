@@ -5,7 +5,7 @@
  *  - multiple-choice parts: the right choice equals the answer, every distractor is a different function;
  *  - error analysis: the student's shown answer is wrong and is recognised as the shown mistake;
  *  - his board examples and the class's worksheet functions are never asked;
- *  - every part ends on a ∴ line; stems say how to type a constant log;
+ *  - every part ends on a ∴ line; a screen tip (not the printed stem) says how to type a constant log;
  *  - the practice has the intended length; callouts and rewatch links sit inside the video.
  */
 import { describe, expect, it } from 'vitest'
@@ -122,7 +122,13 @@ describe('a^x skills: the maths', () => {
         if (q.answer.kind !== 'expression') throw new Error('expression part expected')
         sameFn(latexFn(q.answer.latex), ans, pts, `${where} part ${id} latex`)
       }
-      expect(p.stem, where).toMatch(/^Differentiate\. Simplify final answers\. Type \$\\ln \d\$ as \$\\ln\(\d\)\$\.$/)
+      // the stem prints on paper as it is; the screen tip names both parts' bases
+      expect(p.stem, where).toBe('Differentiate. Simplify final answers.')
+      const [a, b] = (['a', 'b'] as const).map((id) => {
+        const ans = part(p, id).answer
+        return ans.kind === 'expression' ? /\\ln (\d)/.exec(ans.latex)?.[1] : undefined
+      })
+      expect(p.tip, where).toBe(`Type $\\ln ${a}$ as $\\ln(${a})$ and $\\ln ${b}$ as $\\ln(${b})$.`)
     })
   }, 180_000)
 
@@ -175,12 +181,13 @@ describe('a^x skills: the maths', () => {
     })
   }, 180_000)
 
-  it('every part ends on a ∴ line, and every stem says how to type a constant log', () => {
+  it('every part ends on a ∴ line, and a screen tip (never the printed stem) says how to type a constant log', () => {
     for (const skill of bToTheXSkills) {
       for (const d of DIFFICULTIES) {
         for (let seed = 1; seed <= 40; seed++) {
           const p = generateWith(skill.id, seed, { difficulty: d })
-          expect(p.stem, `${skill.id}`).toMatch(/Type \$\\ln \d\$ as \$\\ln\(\d\)\$\./)
+          expect(p.stem, `${skill.id}`).not.toMatch(/Type \$/)
+          expect(p.tip, `${skill.id}`).toMatch(/^Type \$\\ln \d\$ as \$\\ln\(\d\)\$/)
           for (const q of p.parts) {
             const last = q.steps[q.steps.length - 1]
             expect(last?.math ?? last?.text ?? '', `${skill.id} seed=${seed} d=${d} part ${q.id}`).toMatch(/^\$?\\therefore/)

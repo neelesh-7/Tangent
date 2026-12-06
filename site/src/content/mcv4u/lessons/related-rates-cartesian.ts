@@ -26,9 +26,12 @@ const notesDoc: NotesBlock[] = [
     title: 'Example: two cars',
     prompt: 'Car A heads south at $20$ km/h; car B leaves the same intersection one hour later, heading east at $30$ km/h. How fast is the distance between them changing $2$ h after A leaves?',
     t: 0,
+    // one result per display line, as in practice: the givens in the words, "Find" on its own short
+    // line, a and b on lines of their own (side by side they ran off a 320 px phone)
     steps: [
-      { math: '\\text{Given: } \\frac{da}{dt} = 20\\text{ km/h},\\ \\frac{db}{dt} = 30\\text{ km/h},\\ \\text{B leaves 1 h later} \\qquad \\text{Find: } \\frac{dc}{dt} \\text{ at } t = 2\\text{ h}', why: 'Underline the givens and the unknown. "One hour later" is a given too: it relates A and B.' },
-      { math: 'a = 20\\text{ km/h} \\times 2\\text{ h} = 40\\text{ km} \\qquad b = 30\\text{ km/h} \\times 1\\text{ h} = 30\\text{ km}', why: 'Draw it. B left an hour later, so compare distances: rate × time for each car.' },
+      { math: '\\text{Find: } \\frac{dc}{dt} \\text{ at } t = 2\\text{ h}', why: 'Underline the givens and the unknown. We are given $\\frac{da}{dt} = 20$ km/h and $\\frac{db}{dt} = 30$ km/h. "One hour later" is a given too: it relates A and B.' },
+      { math: 'a = 20\\text{ km/h} \\times 2\\text{ h} = 40\\text{ km}', why: 'Draw it. B left an hour later, so compare distances: rate × time for each car. A has driven for $2$ h.' },
+      { math: 'b = 30\\text{ km/h} \\times 1\\text{ h} = 30\\text{ km}', why: 'B has only driven for $1$ h.' },
       { math: 'a^{2} + b^{2} = c^{2} \\quad (1)', why: 'The two distances meet at a right angle: the Pythagorean theorem relates them.' },
       { math: '\\frac{d(a^{2})}{dt} + \\frac{d(b^{2})}{dt} = \\frac{d(c^{2})}{dt} \\;\\Rightarrow\\; 2a\\frac{da}{dt} + 2b\\frac{db}{dt} = 2c\\frac{dc}{dt} \\quad (2)', why: 'Differentiate every term with respect to time (chain rule in Leibniz notation), just like $SA = 4\\pi r^{2}$.' },
       { math: 'c = \\sqrt{40^{2} + 30^{2}} = \\sqrt{2500} = 50\\text{ km}', why: 'We know $a$, $b$ and both rates; only $c$ and $\\frac{dc}{dt}$ are missing, so find $c$ from equation (1).' },
@@ -115,7 +118,7 @@ const notesDoc: NotesBlock[] = [
     kind: 'text',
     md: 'Multiply each speed by how long that car has been going. We want the moment $2$ hours after A leaves: A has driven for $2$ h, but B only for $1$ h. The hours cancel, leaving [[kilometres]].',
   },
-  { id: 'rrc-dist-rule', kind: 'rule', title: 'Distance = rate × time', md: '$$a = 20\\text{ km/h} \\times 2\\text{ h} = 40\\text{ km} \\qquad b = 30\\text{ km/h} \\times 1\\text{ h} = 30\\text{ km}$$' },
+  { id: 'rrc-dist-rule', kind: 'rule', title: 'Distance = rate × time', md: '$$a = 20\\text{ km/h} \\times 2\\text{ h} = 40\\text{ km}$$\n\n$$b = 30\\text{ km/h} \\times 1\\text{ h} = 30\\text{ km}$$' },
   {
     id: 'rrc-dist-check',
     kind: 'check',
@@ -134,7 +137,7 @@ const notesDoc: NotesBlock[] = [
     kind: 'text',
     md: 'The distances make a right triangle, so $a^{2} + b^{2} = c^{2}$ models the distance between the cars. Its derivative with respect to time relates the rates: differentiate every term with the chain rule in Leibniz notation, as we did for $SA = 4\\pi r^{2}$.',
   },
-  { id: 'rrc-pyth-rule', kind: 'rule', title: 'Equations (1) and (2)', md: '$$a^{2} + b^{2} = c^{2} \\quad (1) \\qquad 2a\\frac{da}{dt} + 2b\\frac{db}{dt} = 2c\\frac{dc}{dt} \\quad (2)$$' },
+  { id: 'rrc-pyth-rule', kind: 'rule', title: 'Equations (1) and (2)', md: '$$a^{2} + b^{2} = c^{2} \\quad (1)$$\n\n$$2a\\frac{da}{dt} + 2b\\frac{db}{dt} = 2c\\frac{dc}{dt} \\quad (2)$$' },
   {
     id: 'rrc-pyth-check',
     kind: 'check',

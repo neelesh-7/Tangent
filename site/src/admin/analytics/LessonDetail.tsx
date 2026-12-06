@@ -8,7 +8,7 @@ import { BANDS } from '../../lib/stats/contract'
 import { Notice, Panel } from '../parts'
 import { useSeries } from './analyticsApi'
 import { Bars, ChartBlock, Histogram, LineChart, ReachCurve, StatGrid, StatTile } from './charts'
-import { BAND_LABELS, LEVEL_LABELS, fmtCount, fmtDay, fmtDuration, fmtPct, reachLabel } from './chartMath'
+import { BAND_LABELS, LEVEL_LABELS, fmtCount, fmtCountOf, fmtDay, fmtDuration, fmtPct, reachLabel } from './chartMath'
 import type { BarItem } from './charts'
 import {
   accuracy,
@@ -74,7 +74,7 @@ function LessonView({ ctx: c, lessonId }: { ctx: TabContext; lessonId: string })
 
       <Panel title="Video">
         <StatGrid>
-          {everyone ? <StatTile label="Opened the lesson" value={fmtCount(l.opened)} hint={`${fmtCount(l.views)} opens in all`} /> : null}
+          {everyone ? <StatTile label="Opened the lesson" value={fmtCount(l.opened)} hint={`${fmtCountOf(l.views, 'open')} in all`} /> : null}
           <StatTile
             label="Started the video"
             value={fmtCount(l.started)}

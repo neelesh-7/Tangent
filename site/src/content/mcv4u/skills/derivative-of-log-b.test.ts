@@ -6,7 +6,7 @@
  *    and the "natural logarithms only" choices have no log base b left in the right one;
  *  - error analysis: the student's shown answer is wrong and is recognised as the shown mistake;
  *  - his board examples and the class's worksheet functions are never asked;
- *  - every part ends on a ∴ line; stems say how to type a constant log;
+ *  - every part ends on a ∴ line; a screen tip (not the printed stem) says how to type a constant log;
  *  - the practice has the intended length; callouts and rewatch links sit inside the video.
  */
 import { describe, expect, it } from 'vitest'
@@ -171,12 +171,13 @@ describe('log_b skills: the maths', () => {
     })
   }, 180_000)
 
-  it('every part ends on a ∴ line, and every stem says how to type a constant log', () => {
+  it('every part ends on a ∴ line, and a screen tip (never the printed stem) says how to type a constant log', () => {
     for (const skill of logBSkills) {
       for (const d of DIFFICULTIES) {
         for (let seed = 1; seed <= 40; seed++) {
           const p = generateWith(skill.id, seed, { difficulty: d })
-          expect(p.stem, `${skill.id}`).toMatch(/Type \$\\ln \d\$ as \$\\ln\(\d\)\$\./)
+          expect(p.stem, `${skill.id}`).not.toMatch(/Type \$/)
+          expect(p.tip, `${skill.id}`).toMatch(/^Type \$\\ln \d\$ as \$\\ln\(\d\)\$/)
           for (const q of p.parts) {
             const last = q.steps[q.steps.length - 1]
             expect(last?.math ?? last?.text ?? '', `${skill.id} seed=${seed} d=${d} part ${q.id}`).toMatch(/^\$?\\therefore/)

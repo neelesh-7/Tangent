@@ -6,7 +6,7 @@
 import { CATEGORIES } from '../../lib/stats/contract'
 import { Panel } from '../parts'
 import { Bars, ChartBlock, DataTable, Empty, Histogram, LineChart, ReachCurve, StatGrid, StatTile } from './charts'
-import { LEVEL_LABELS, fmtCount, fmtDay, fmtPct, reachLabel, share } from './chartMath'
+import { LEVEL_LABELS, fmtCount, fmtCountOf, fmtDay, fmtPct, reachLabel, share } from './chartMath'
 import { ScoreSpread } from './LessonDetail'
 import { examStats, testUnitIds, unitTestStats, type ExamStats, type Spread, type TabContext, type TimedStats } from './model'
 
@@ -38,8 +38,8 @@ export function TestsTab({ ctx }: { ctx: TabContext }) {
       ) : (
         <Panel title="Account holders">
           <p className="text-sm text-muted">
-            Exact figures from {fmtCount(report.learners.accounts)} accounts with saved progress (admins left out), over everything they have done. Each account
-            counts once per test; its score is its best hand-in.
+            Exact figures from {fmtCountOf(report.learners.accounts, 'account')} with saved progress (admins left out), over everything they have done. Each
+            account counts once per test; its score is its best hand-in.
           </p>
         </Panel>
       )}
@@ -90,7 +90,7 @@ function Timed({ t, who }: { t: TimedStats; who: string }) {
   return (
     <div>
       <StatGrid>
-        <StatTile label="Started" value={fmtCount(t.started)} hint={everyone ? `browsers; ${fmtCount(t.sessions)} tests in all` : who} />
+        <StatTile label="Started" value={fmtCount(t.started)} hint={everyone ? `browsers; ${fmtCountOf(t.sessions, 'test')} in all` : who} />
         <StatTile
           label="Handed in"
           value={fmtCount(t.handedIn)}
@@ -98,7 +98,7 @@ function Timed({ t, who }: { t: TimedStats; who: string }) {
         />
         <StatTile label="Ran out of time" value={fmtCount(t.timedOut)} hint={everyone ? 'tests' : who} />
         {everyone ? (
-          <StatTile label="Not handed in" value={fmtCount(t.abandoned)} hint={`of the ${fmtCount(t.sessions)} tests started`} />
+          <StatTile label="Not handed in" value={fmtCount(t.abandoned)} hint={`of the ${fmtCountOf(t.sessions, 'test')} started`} />
         ) : (
           <StatTile label="Never handed in" value={fmtCount(t.abandoned)} hint="accounts that started it" />
         )}

@@ -6,7 +6,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import playerSrc from './Html5Player.tsx?raw'
-import videoPlayerSrc from './VideoPlayer.tsx?raw'
+import videoJumpSrc from './videoJump.ts?raw'
 import { revealForPlay, revealScroll } from './revealOnPlay'
 
 const PHONE = { top: 72, bottom: 812 - 80 } // 375 x 812
@@ -122,17 +122,19 @@ describe('revealForPlay', () => {
   })
 })
 
-describe('a jump from the notes or the transcript (VideoPlayer.reveal)', () => {
+describe('a jump from the notes or the transcript (videoJump.ts, VideoPlayer.reveal)', () => {
   it('lines up the bottom of a player taller than the room, so its controls show once it plays', () => {
     // live, 667 x 375: "Watch this part" put the player at 72-393, Pause at 341-385 under the tab bar at 311;
     // 740 x 360: Pause at 373-417, below the screen. Lined up: the player at -26 to 295, Pause at 243-287
     expect(revealScroll({ top: 72, bottom: 393 }, LANDSCAPE)).toBe(98)
     // scrolled far down to the notes: the player is above the screen
     expect(revealScroll({ top: -1049, bottom: -728 }, LANDSCAPE)).toBe(-1023)
-    const reveal = videoPlayerSrc.slice(videoPlayerSrc.indexOf('const reveal = () => {'), videoPlayerSrc.indexOf('const jumpTo'))
-    expect(reveal).toMatch(/if \(r\.bottom - r\.top > room\.bottom - room\.top\) \{\s*const d = revealScroll\(r, room, remPx\(\)\)/)
+    // each jump scroll (the first and any correction: videoJump.test.ts)
+    const jump = videoJumpSrc.slice(videoJumpSrc.indexOf('function scrollToPlayer('), videoJumpSrc.indexOf('export function revealPlayer('))
+    expect(jump).toMatch(/if \(r\.bottom - r\.top > room\.bottom - room\.top\) \{\s*const d = revealScroll\(r, room, remPx\(\)\)/)
     // a player that fits (a phone upright, every screen from 768) still has its top lined up under the header
-    expect(reveal).toContain("el.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' })")
+    expect(jump).toContain("el.scrollIntoView({ block: 'start', behavior })")
+    expect(videoJumpSrc).toContain("scrollToPlayer(el, reduced || attempt === JUMP_TRIES ? 'auto' : 'smooth')")
   })
 })
 

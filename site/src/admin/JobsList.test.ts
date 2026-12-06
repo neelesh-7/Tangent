@@ -134,6 +134,20 @@ describe('the Jobs page', () => {
     }
   })
 
+  it('lines the status, step and time up with the title’s text, not with the top of its 44 px target', () => {
+    // the link centres its text in 44 px, so cells aligned to the top sat about 10 px above the title:
+    // every cell sits on the first line's baseline instead (the badge's and the title's text included)
+    const { rows } = layouts(render({ jobs }))
+    for (const row of rows) {
+      const cells = [...row.matchAll(/<td [^>]*class="([^"]*)"/g)].map((m) => m[1].split(' '))
+      expect(cells).toHaveLength(4)
+      for (const cls of cells) {
+        expect(cls, row).toContain('align-baseline')
+        expect(cls, row).not.toContain('align-top')
+      }
+    }
+  })
+
   it('keeps room in the table’s scroll box for the focus outline of a link at its left edge', () => {
     // the outline is 2 px wide and 2 px out (index.css); the first column has no left padding from sm
     const html = render({ jobs })

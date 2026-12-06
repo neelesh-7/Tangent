@@ -58,6 +58,13 @@ export interface ExpressionAnswer {
   sampleRange?: [number, number]
   /** text shown before the input box, e.g. "f'(x) =" or "y =" */
   prefixLatex?: string
+  /**
+   * The correct answer as shown (feedback, results, worksheet answers) when the question asks for another
+   * form than `latex`, e.g. a line in standard form, "6x + y - 15 = 0", for the slope form "-6x + 15".
+   * Shown as it is, with no prefix. It must be read by the checker as the same answer; the checker
+   * always compares with `latex`.
+   */
+  displayLatex?: string
 }
 
 /** Multiple choice: exactly one choice has correct: true. */
@@ -133,8 +140,10 @@ export interface SolutionStep {
 
 export interface ProblemPart {
   id: string
-  /** the question for this part (markdown) */
+  /** the question for this part (markdown); printed on paper as it is, so no typing instructions */
   prompt: string
+  /** how to type this part's answer in the box (markdown); shown on screen under the prompt, never on paper */
+  tip?: string
   answer: AnswerSpec
   misconceptions: Misconception[]
   /** worked solution for this part, in the SAME method the video teaches */
@@ -156,8 +165,13 @@ export interface Problem {
   seed: number
   difficulty: Difficulty
   targetMisconception?: string
-  /** shared setup text above the parts (markdown) */
+  /** shared setup text above the parts (markdown); printed on paper as it is, so no typing instructions */
   stem: string
+  /**
+   * How to type the answer in the box (markdown), e.g. "Type $\ln 7$ as $\ln(7)$.". Shown on screen
+   * right under the stem, never on paper.
+   */
+  tip?: string
   parts: ProblemPart[]
   /** optional nudge shown on request in practice mode (never in timed unit tests or the exam) */
   hint?: string
@@ -225,6 +239,11 @@ export interface PartResult {
    * reread matched (see powerReadings.ts).
    */
   readAs?: string
+  /**
+   * The answer as the checker read it when a number after \ln ran into a bracket: "3\ln 7(7^{x})" is read
+   * as (3 ln 7)(7ˣ), the way the course writes it, not 3 ln(7·7ˣ) (see lnReadings.ts). A screen may say so.
+   */
+  lnReadAs?: string
 }
 
 export interface ProblemResult {

@@ -145,6 +145,18 @@ export function exampleTitle(example: ExampleBlock, section: SectionBlock | null
   return section && section.title.trim() === t ? null : t
 }
 
+/**
+ * What follows the word "Example" in an example's label, so the label never says it twice: " 2: y = 5"
+ * for "Example 2: y = 5", ": two cars" for "Example: two cars", ": Two cars" for a title without the
+ * word, and nothing for no title. The printed notes show "Example" and this ("Example 2: y = 5"); the
+ * lesson page reads "Worked example" and this to a screen reader ("Worked example 2: y = 5").
+ */
+export function exampleTitleTail(title: string | null): string {
+  const t = title?.trim() ?? ''
+  if (!t) return ''
+  return /^example(?![\p{L}\p{N}])/iu.test(t) ? t.slice('example'.length) : `: ${t}`
+}
+
 /** Words a reader reads: maths counts as one word; a check's reasons only show after answering, so they don't count. */
 function readableText(b: NotesBlock): string[] {
   switch (b.kind) {

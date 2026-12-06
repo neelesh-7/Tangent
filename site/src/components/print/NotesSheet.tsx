@@ -10,11 +10,13 @@ import { useMemo } from 'react'
 import type { LessonLocation } from '../../content'
 import { SITE_NAME } from '../../config'
 import { lessonNumber } from '../course/courseHelpers'
+import { CaretText } from '../lesson/CaretText'
 import { NotesMarkdown } from '../lesson/NotesMarkdown'
-import { printBlocks, type NotesVariant, type PrintBlock } from '../lesson/notesText'
-import { MathText, Tex } from '../math/MathText'
+import { exampleTitleTail, printBlocks, type NotesVariant, type PrintBlock } from '../lesson/notesText'
+import { Tex } from '../math/MathText'
 import { cx } from '../ui/cx'
 import { formatClock } from '../ui/format'
+import { PrintText } from './PrintText'
 
 export function NotesSheet({ loc, variant, level = 1, className }: { loc: LessonLocation; variant: NotesVariant; level?: 1 | 2; className?: string }) {
   const { lesson, unit, course } = loc
@@ -27,7 +29,7 @@ export function NotesSheet({ loc, variant, level = 1, className }: { loc: Lesson
       <header className="flex items-start justify-between gap-4 rounded-sm border-2 border-dashed border-ink px-4 py-3 break-inside-avoid">
         <div className="min-w-0">
           <Title id={`notes-title-${lesson.id}`} className="text-xl font-extrabold leading-tight text-ink sm:text-2xl">
-            Lesson {num}: {lesson.title}
+            Lesson {num}: <CaretText text={lesson.title} />
           </Title>
           <p className="mt-1 text-sm text-muted">
             {[course.code, course.title].filter(Boolean).join(' · ')} · {variant === 'blank' ? 'Notes (blank)' : 'Notes (filled in)'}
@@ -45,7 +47,7 @@ export function NotesSheet({ loc, variant, level = 1, className }: { loc: Lesson
           <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[0.98rem] leading-snug text-ink">
             {goals.map((g) => (
               <li key={g}>
-                <MathText source={g} />
+                <PrintText source={g} />
               </li>
             ))}
           </ul>
@@ -79,7 +81,9 @@ function PrintedBlock({ block, variant, sectionLevel }: { block: PrintBlock; var
       const Heading = sectionLevel === 2 ? 'h2' : 'h3'
       return (
         <Heading className="mt-7 flex flex-wrap items-baseline justify-between gap-x-4 border-b border-ink pb-1 text-lg font-extrabold text-ink break-after-avoid">
-          <span>{block.title}</span>
+          <span>
+            <CaretText text={block.title} />
+          </span>
           {block.t !== null ? <span className="text-sm font-semibold text-muted">Video {formatClock(block.t)}</span> : null}
         </Heading>
       )
@@ -89,7 +93,9 @@ function PrintedBlock({ block, variant, sectionLevel }: { block: PrintBlock; var
     case 'rule':
       return (
         <div className="rounded-md border-2 border-ink px-4 py-2.5 break-inside-avoid">
-          <p className="text-sm font-bold text-ink">{block.title}</p>
+          <p className="text-sm font-bold text-ink">
+            <CaretText text={block.title} />
+          </p>
           <NotesMarkdown source={block.md} className="mt-1 leading-relaxed text-ink" />
         </div>
       )
@@ -104,9 +110,14 @@ function PrintedBlock({ block, variant, sectionLevel }: { block: PrintBlock; var
       return (
         // keep an example on one page when it can fit (a long filled-in one may continue overleaf, never mid-step)
         <div className={cx('rounded-md border border-line-strong px-4 py-3', (block.steps?.length ?? 0) <= LONG_EXAMPLE_STEPS && 'break-inside-avoid')}>
-          <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm font-bold uppercase tracking-[0.06em] text-ink">
-            <span>Example{block.title ? `: ${block.title}` : ''}</span>
-            {block.t !== null ? <span className="font-semibold normal-case tracking-normal text-muted">Video {formatClock(block.t)}</span> : null}
+          {/* "EXAMPLE" alone, or with the example's own title in its own case ("EXAMPLE 2: 3√x + 2/y = 4"):
+              the title already starts with the word, and capitals would change its maths */}
+          <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm font-bold text-ink">
+            <span>
+              <span className="uppercase tracking-[0.06em]">Example</span>
+              <CaretText text={exampleTitleTail(block.title)} />
+            </span>
+            {block.t !== null ? <span className="font-semibold text-muted">Video {formatClock(block.t)}</span> : null}
           </p>
           <NotesMarkdown source={block.prompt} className="mt-1 font-medium leading-relaxed text-ink break-after-avoid" />
           {block.steps ? (

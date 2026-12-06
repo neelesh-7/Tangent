@@ -3,8 +3,9 @@
  * taken and a short "N questions · M min" line. Lesson quizzes were removed
  * (owner decision); the unit test is the timed step after lesson practice.
  */
+import { unitTestFacts } from '../../content/assessmentFacts'
 import type { Lesson, Unit } from '../../content/types'
-import { unitTestBlueprint, type Blueprint } from '../../engine/assessments'
+import type { Blueprint } from '../../engine/assessments'
 
 export interface UnitTestInfo {
   available: boolean
@@ -66,10 +67,14 @@ export function unitTestInfo(unit: Unit): UnitTestInfo {
   return { available: true, meta, length, readyLessons, partial: bp ? bp.partial : partial, blueprint: bp }
 }
 
-/** The engine's blueprint, or null while the assessments engine can't build one yet. */
+/**
+ * The unit test's blueprint, worked out ahead of time for the published course
+ * (content/assessmentFacts.ts, so opening a lesson plans no test), or null while the assessments
+ * engine can't build one yet.
+ */
 function safeBlueprint(unit: Unit): Blueprint | null {
   try {
-    return unitTestBlueprint(unit)
+    return unitTestFacts(unit)
   } catch {
     return null
   }

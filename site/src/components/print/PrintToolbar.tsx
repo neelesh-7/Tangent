@@ -10,11 +10,20 @@ export interface PrintChoice {
   current: boolean
 }
 
+/** The bar's pinning (see PrintToolbar): `sticky` only from sm and from 37.5rem (600 px) tall. */
+const TOOLBAR_PIN = 'top-0 z-10 sm:[@media(min-height:37.5rem)]:sticky'
+
 /**
  * Screen-only bar above a printable, in the site's look (docs/REDESIGN.md section 6): on the page's
  * side padding, the back link (underlined, like every text link) on the left; the versions of this
  * sheet (blank / filled in, worksheet / solutions …) as a pill switch whose current version has its
  * own ring, any extra buttons, and Print as the white pill on the right. Hidden in print.
+ *
+ * It stays pinned to the top only where it takes a small part of the window: from 640 px wide and
+ * 600 px tall. On a phone it takes two or three rows, and at 200% zoom on a laptop it would cover a
+ * third of the window, so there it scrolls away with the page. On a phone the versions wrap onto a
+ * second row, so all of them, the current one included, are always in view (a sideways strip hid
+ * "Workbook solutions" past its edge).
  */
 export function PrintToolbar({
   backTo,
@@ -34,7 +43,7 @@ export function PrintToolbar({
   return (
     // Opaque on purpose: the white sheet scrolls under this sticky bar, and canvas at 90% over it
     // drops the bar's white text to about 4.2:1 (lessonLook.test.ts checks it stays 4.5:1 or more)
-    <div data-print-hide className="sticky top-0 z-10 border-b border-line bg-canvas">
+    <div data-print-hide className={cx(TOOLBAR_PIN, 'border-b border-line bg-canvas')}>
       <div className="mx-auto flex max-w-[calc(110rem+2*var(--pad))] flex-wrap items-center gap-x-3 gap-y-2 px-pad py-2.5">
         <Link
           to={backTo}
@@ -45,7 +54,8 @@ export function PrintToolbar({
         </Link>
         {choices && choices.length > 0 ? (
           <nav aria-label={choicesLabel ?? 'Version'} className="order-last w-full sm:order-none sm:w-auto">
-            <ul className="no-scrollbar flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface-2 p-1">
+            {/* the corners match the pills' (22 px) plus the 4 px padding and the border: a full pill on one row */}
+            <ul className="flex w-fit max-w-full flex-wrap gap-1 rounded-[1.6875rem] border border-line bg-surface-2 p-1">
               {choices.map((c) => (
                 <li key={c.label} className="shrink-0">
                   <Link

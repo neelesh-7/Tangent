@@ -16,7 +16,7 @@ import type { Request, Response, Router } from 'express'
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { Auth } from './auth.ts'
 import type { Db, ReportRecord } from './db.ts'
-import { clientIp, sendError } from './http.ts'
+import { clientIp, jsonBody, sendError } from './http.ts'
 import { RateLimiter } from './rateLimit.ts'
 
 export const REPORT_KINDS = ['problem', 'lesson', 'site'] as const
@@ -232,7 +232,7 @@ export function createReports(opts: ReportsOptions): Reports {
   const adminDigest = opts.adminToken && opts.adminToken.length >= ADMIN_TOKEN_MIN_LENGTH ? digest(opts.adminToken) : undefined
 
   const router = express.Router()
-  router.use(express.json({ limit: REPORT_BODY_LIMIT }))
+  router.use(jsonBody(REPORT_BODY_LIMIT))
 
   router.post('/', (req, res) => {
     const keys = hasher.keys(clientIp(req))

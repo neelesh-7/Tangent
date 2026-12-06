@@ -148,6 +148,32 @@ describe('two-cars lesson skills', () => {
     })
   }, 120_000)
 
+  it('two cars on a phone: a and b, and the givens and the unknown, never share one display line', () => {
+    // side by side ("a = … \qquad b = …", "Given: … \qquad Find: …") they ran off a phone screen
+    for (const suffix of ['two-cars', 'cars-mistake']) {
+      forEachProblem(suffix, (p, where) => {
+        const m = p.meta ?? {}
+        const work = [...p.stem.matchAll(/\$\$([\s\S]+?)\$\$/g)].map((x) => x[1] as string)
+        const displays = [...work, ...p.parts.flatMap((q) => q.steps.flatMap((s) => (s.math ? [s.math] : [])))]
+        for (const d of displays) {
+          expect(d, where).not.toMatch(/\\qquad/)
+          expect(/(^|[^a-z])a = /.test(d) && /(^|[^a-z])b = /.test(d), `${where}: ${d}`).toBe(false)
+        }
+        const steps = p.parts.find((q) => q.steps[0]?.text.startsWith('Underline the givens'))?.steps ?? []
+        // the student's work shows a and b, each on its own line
+        if (suffix === 'cars-mistake') expect(work.filter((l) => /^(a|b) = /.test(l)).length, where).toBe(2)
+        // the worked solution: the givens in the first step's words, the unknown on its own line
+        expect(steps[0]?.text, where).toContain(`$\\frac{da}{dt} = ${String(m.vA)}\\text{ km/h}$`)
+        expect(steps[0]?.math, where).toBe('\\text{Find: } \\frac{dc}{dt}')
+        // rate × time: a on one line, then b on the next, after the words about its time
+        const aStep = steps.findIndex((s) => /^a = /.test(s.math ?? ''))
+        expect(aStep, where).toBeGreaterThan(0)
+        expect(steps[aStep + 1]?.math ?? '', where).toMatch(/^b = /)
+        if (Number(m.delay) > 0) expect(steps[aStep + 1]?.text, where).toMatch(/^(Car|Ship|Cyclist) B left .* later, so it has only travelled for /)
+      })
+    }
+  }, 120_000)
+
   it('every part ends on a ∴ line', () => {
     for (const skill of relatedRatesCartesianSkills) {
       for (const d of DIFFICULTIES) {

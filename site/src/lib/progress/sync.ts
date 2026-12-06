@@ -261,7 +261,14 @@ async function syncOnce(kind: SyncKind, myEpoch: number): Promise<void> {
       // this browser's first visit goes with the progress (the earliest is kept), so the Days active
       // calendar starts on the same day on every device signed into the account
       upload = withFirstVisit(upload, readFirstVisit())
-      if (progressFingerprint(upload) !== progressFingerprint(local) || upload.firstVisit !== local.firstVisit) replaceProgress(upload)
+      if (progressFingerprint(upload) !== progressFingerprint(local) || upload.firstVisit !== local.firstVisit) {
+        replaceProgress(upload)
+        // What this device holds now goes up and is fingerprinted: replaceProgress reads a set saved
+        // the old way (in the server copy, or from a device still running an older version) the new
+        // way (store.ts settleBonusAnswers), so the merge as made may differ from it. Uploading the
+        // merge would leave the old copy on the server, and the fingerprints would never match.
+        upload = getProgress()
+      }
       const fp = progressFingerprint(upload)
       const serverFp = superset ? hint.syncedFp : remote ? progressFingerprint(remote) : null
       if (fp === serverFp) {
@@ -430,16 +437,56 @@ export async function signIn(username: string, password: string): Promise<void> 
   await runSync('pull')
 }
 
-/** Sign out. Progress stays on this device; we try one last upload first (briefly). */
+/** One upload now, waited for at most SIGN_OUT_FLUSH_MS (it carries on after that, unless the session ends). */
+async function uploadBriefly(): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const giveUp = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, SIGN_OUT_FLUSH_MS)
+  })
+  await Promise.race([runSync('push'), giveUp])
+  clearTimeout(timer)
+}
+
+/**
+ * The account holds everything on this device: the last sync that came back was of this very
+ * progress (same fingerprint, same device lineage). Video seconds still buffered are left out: the
+ * sign-out's own upload carries them.
+ */
+function accountHasThisDevice(hint: AccountHint): boolean {
+  const local = getProgress()
+  return hint.version !== null && hint.syncedFp !== null && hint.deviceId === local.deviceId && hint.syncedFp === progressFingerprint(local)
+}
+
+/**
+ * What the final upload before a sign-out found (uploadBeforeSignOut):
+ * - 'synced': the account holds everything on this device;
+ * - 'unsynced': it didn't get there (offline, a server error, or no answer in time) and the session
+ *   is still on. Signing out then keeps that progress on this device, and the next sign-in here
+ *   merges it into the account (signIn);
+ * - 'signed-out': nobody is signed in any more (the session ended meanwhile, or never was).
+ */
+export type FinalUpload = 'synced' | 'unsynced' | 'signed-out'
+
+/**
+ * Sign-out's first step, so the site can ask before going ahead: one last upload of this device's
+ * progress, waited for at most SIGN_OUT_FLUSH_MS. Signs nobody out; never throws. A failed upload is
+ * retried as usual (the 'online' event, the backoff), so staying signed in still syncs it later.
+ */
+export async function uploadBeforeSignOut(): Promise<FinalUpload> {
+  if (!readHint()) return 'signed-out'
+  await uploadBriefly()
+  const hint = readHint()
+  if (!hint) return 'signed-out'
+  return accountHasThisDevice(hint) ? 'synced' : 'unsynced'
+}
+
+/**
+ * Sign out. Progress stays on this device; we try one last upload first (briefly). The site's Sign
+ * out buttons call uploadBeforeSignOut first and ask when it says 'unsynced'
+ * (components/account/useSignOutFlow.ts).
+ */
 export async function signOut(): Promise<void> {
-  if (readHint()) {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const giveUp = new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, SIGN_OUT_FLUSH_MS)
-    })
-    await Promise.race([runSync('push'), giveUp])
-    clearTimeout(timer)
-  }
+  if (readHint()) await uploadBriefly()
   endSessionLocally()
   try {
     await api.logout()
@@ -452,7 +499,7 @@ export async function signOut(): Promise<void> {
 }
 
 /**
- * Change the signed-in account's password (current + new, at least 6
+ * Change the signed-in account's password (current + new, 6 to 200
  * characters; no email involved). Progress and the session are unaffected.
  * Throws AccountError with `field` 'current' or 'password' when it belongs
  * to one of the boxes.
