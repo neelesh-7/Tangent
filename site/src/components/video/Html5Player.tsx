@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -11,6 +12,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react'
+import { flushSync } from 'react-dom'
 import type { LessonVideo } from '../../content/types'
 import { statsVideoError } from '../../lib/stats'
 import { CaretText } from '../lesson/CaretText'
@@ -140,6 +142,8 @@ export function Html5Player({
   const trackRef = useRef<HTMLTrackElement>(null)
   /** the control bar's play/pause button: where focus goes when an overlay button vanishes on play */
   const playPauseRef = useRef<HTMLButtonElement>(null)
+  /** the error message's Try again: where focus in the player goes while the message is up */
+  const retryRef = useRef<HTMLButtonElement>(null)
   // the element lives in a ref for imperative calls and in state so hooks re-run once it mounts
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const [el, setEl] = useState<HTMLVideoElement | null>(null)
@@ -208,6 +212,15 @@ export function Html5Player({
     errorCounted.current = true
     statsVideoError(lessonId)
   }, [error, lessonId])
+
+  // While the error message is up the control bar under it is inert. Focus in the player (the bar's Play,
+  // when a Play on a failed video raised the error) moves to Try again, so it never sits on a control
+  // under the scrim. A layout effect: the browser drops focus from the inert bar once it lays it out
+  useLayoutEffect(() => {
+    if (!error) return
+    const player = containerRef.current
+    if (player?.contains(document.activeElement)) retryRef.current?.focus({ preventScroll: true })
+  }, [error])
 
   const controlsShown = !playing || !idle || keepControls || menusOpen > 0 || ended || error
   const controlsShownRef = useRef(controlsShown)
@@ -873,15 +886,25 @@ export function Html5Player({
 
       {/* error */}
       {error ? (
-        <div role="alert" className="absolute inset-0 grid place-items-center bg-black/80 p-6 text-center">
+        // Drawn over the control bar (z-20 over its z-10), whose Play and seek bar can do nothing for a
+        // video that failed. Under the bar, Try again sat on the seek bar or the button row of a phone's
+        // player, so a tap there seeked or pressed Captions and the video never loaded again (checks of
+        // Dec 6). The whole message fits on the player from 288 px: under a 360 px player (a 320 px
+        // phone's is 288) it leaves out the icon, has 12 px of padding, not 24, and a 16 px title in any
+        // window (playerLayout.test.ts holds the sums). The bar is inert meanwhile, so Tab never lands on
+        // a control under the scrim, and focus in the player moves to Try again.
+        <div role="alert" className="absolute inset-0 z-20 grid place-items-center bg-black/80 p-6 text-center @max-[22.5rem]:p-3">
           <div className="max-w-sm">
-            <AlertIcon size={28} className="mx-auto text-player-accent" />
-            <p className="mt-3 font-semibold">We couldn’t load this video.</p>
+            <AlertIcon size={28} className="mx-auto text-player-accent @max-[22.5rem]:hidden" />
+            <p className="mt-3 font-semibold @max-[22.5rem]:mt-0 @max-[22.5rem]:text-base">We couldn’t load this video.</p>
             <p className="mt-1 text-sm text-white/75">Check your connection, then try again.</p>
             <button
+              ref={retryRef}
               type="button"
               onClick={() => {
-                setError(false)
+                // the bar is back before this button goes, so focus moves to its Play, not to the page
+                flushSync(() => setError(false))
+                playPauseRef.current?.focus({ preventScroll: true })
                 videoRef.current?.load()
               }}
               className="mt-4 inline-flex h-11 items-center gap-2 rounded-full bg-player-accent px-4 text-sm font-semibold text-player-on-accent hover:bg-player-accent/85 focus-visible:outline-2 focus-visible:outline-player-focus"
@@ -895,6 +918,8 @@ export function Html5Player({
 
       {/* control bar */}
       <div
+        // under the error message it can do nothing for the video, and its focus ring can't be seen
+        inert={error}
         onFocus={onControlsFocus}
         onBlur={onControlsBlur}
         onPointerEnter={() => setKeepControls(true)}

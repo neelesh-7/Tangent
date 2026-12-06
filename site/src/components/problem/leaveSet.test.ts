@@ -66,7 +66,7 @@ describe('the practice runner', () => {
     expect(runnerSrc).toMatch(/bonusRight: bonus !== null && results\[entries\.length\]\?\.correct === true/)
     // unmounting finishes only the progress (no scrolling or state on a page that is going away)
     expect(runnerSrc).toMatch(/if \(via === 'unmount'\) \{[^}]*closeSession\(bonusRedeemed\)\s*return\s*\}/)
-    expect(runnerSrc).toMatch(/finish\(bonusRedeemed\)\s*\/\/[^\n]*\n\s*flushProgress\(\)/)
+    expect(runnerSrc).toMatch(/finish\(bonusRedeemed, 'auto'\)\s*\/\/[^\n]*\n\s*flushProgress\(\)/)
   })
 
   it('never finishes the set when the bonus offer appears: a bonus taken after it must still count', () => {

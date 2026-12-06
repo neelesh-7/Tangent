@@ -8,7 +8,16 @@
  *    page with maths (a check, a "Think about it", each paragraph of the text);
  *  - on paper the footer closes the last question (a copy, after its working space or Video line):
  *    from the sheet's level Chrome did not break back to the last part, so the footer printed alone
- *    (Dec 5); a unit workbook's own footer comes right after it;
+ *    (Dec 5); a unit workbook's own footer comes right after it; the notes' footer (a notes package's,
+ *    a lesson's notes page's) closes their last block in the same way (Unit 3 notes, p25 of 25);
+ *  - a check or a "Think about it" in the notes has a little padding at its foot on paper too, so a
+ *    denominator at the foot of a page never prints a speck at the top of the next (Unit 2 notes, p4);
+ *  - a stem stays with its first part only when the two fit in half a page: a student's work chained to
+ *    "What mistake did the student make?" and its choices moved over whole, leaving a page with only
+ *    the last step and the Video line (the cones solutions, set 72354, p5); a stem always keeps its graph;
+ *  - a list of choices prints one to a row, and an answer in the Answers box takes the whole row, when
+ *    a piece of its maths is too wide for half the page: it ran off the page and Chrome printed the
+ *    whole Unit 1 workbook at about 92%;
  *  - a unit package's contents table fits on its cover page (a row went to page 2 alone);
  *  - an example's printed label is "EXAMPLE 2: 3√x + 2/y = 4 …", never "EXAMPLE: EXAMPLE 2: 3√X …";
  *  - a video chapter title typed with a power prints it raised ("ln(xe²ˣ)"), never with the caret;
@@ -20,14 +29,33 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { courses, getLesson, type LessonLocation } from '../../content'
+import type { NotesBlock } from '../../content/types'
 import { ROUND_PROMPT } from '../../content/mcv4u/skills/related-rates-common'
-import type { Problem } from '../../engine/types'
+import type { FigureSpec, Problem } from '../../engine/types'
+import { paths } from '../course/courseHelpers'
+import { printBlocks, type NotesVariant } from '../lesson/notesText'
 import { defaultSetNumber } from '../lesson/sheetSeed'
 import { TEST_INSTRUCTIONS } from '../problem/ontario'
 import UnitPrintPage from '../../pages/UnitPrintPage'
-import { NotesSheet } from './NotesSheet'
-import { figureHeight, KEEP_WHOLE_PX, keepQuestionWhole, mathChars, PAGE_PX, questionPrintHeight, textHeight } from './printFit'
-import { WorksheetSheet, type WorksheetVariant } from './WorksheetSheet'
+import NotesPrintPage from '../../pages/NotesPrintPage'
+import { NotesSheet, PrintedBlock } from './NotesSheet'
+import {
+  choicesTwoAcross,
+  figureHeight,
+  fitsHalfWidth,
+  HALF_WIDTH_EM,
+  KEEP_WHOLE_PX,
+  keepNotesBlockWhole,
+  keepQuestionWhole,
+  keepStemWithFirstPart,
+  mathChars,
+  PAGE_PX,
+  questionPrintHeight,
+  stemOpeningHeight,
+  textHeight,
+  widestPiece,
+} from './printFit'
+import { SolvedQuestion, WorksheetQuestion, WorksheetSheet, type WorksheetVariant } from './WorksheetSheet'
 import { paperText, ROUNDED_INSTRUCTIONS, worksheetEntries, worksheetInstructions } from './worksheetSet'
 
 const lessons = courses.flatMap((c) => c.units.flatMap((u) => u.lessons))
@@ -82,6 +110,35 @@ describe('the height estimate (printFit.ts)', () => {
     expect(questionPrintHeight(long, 'solutions')).toBeGreaterThan(PAGE_PX)
     expect(keepQuestionWhole(long, 'solutions')).toBe(false)
     expect(KEEP_WHOLE_PX).toBe(PAGE_PX / 2)
+  })
+
+  it('measures the widest piece of maths that cannot wrap (KaTeX breaks only after a top-level + or =)', () => {
+    /** px at the choices' 18 px text: KaTeX sets its maths at 1.21 em */
+    const px = (md: string) => widestPiece(md) * 18 * 1.21
+    // the first principles choice that ran off the Unit 1 workbook's page: its limit and fraction, 325 px
+    const wide = "$f'(x) = \\lim_{h \\to 0} \\frac{3x^{2} + 6xh + 3h^{2} - 2x - 2h - 5 - 3x^{2} + 2x + 5}{h}$"
+    expect(px(wide)).toBeGreaterThan(300)
+    expect(px(wide)).toBeLessThan(345)
+    expect(fitsHalfWidth(wide)).toBe(false)
+    // half the page holds about 263 px of it; the estimate runs up to 4.6% under what KaTeX prints in Chrome,
+    // so a piece that counts as fitting stays in that room even at the largest error
+    expect(HALF_WIDTH_EM * 18 * 1.21 * 1.046).toBeLessThanOrEqual(263)
+    expect(HALF_WIDTH_EM * 18 * 1.21 * 1.046).toBeGreaterThan(255)
+    // it counted at 12 em: 11.92 em estimated, 266 px printed, 3 px off the page from a right-hand column
+    const edge = "$f'(x) = \\frac{6x^{2} + 12xh + 6h^{2} + 3x + 3h - 5 - 6x^{2} - 3x + 5}{h}$"
+    expect(widestPiece(edge)).toBeCloseTo(11.92, 2)
+    expect(fitsHalfWidth(edge)).toBe(false)
+    // a long sum wraps after its operators, so only its widest term counts; in a bracket it cannot wrap
+    const terms = 'x^{2} + 3x + 5 + 7x^{3} - 2x^{4} + 9x^{5} - 11x^{6} + 13x^{7} - 15x^{8}'
+    expect(fitsHalfWidth(`$${terms}$`)).toBe(true)
+    expect(fitsHalfWidth(`$\\left(${terms}\\right)$`)).toBe(false)
+    // a fraction is as wide as its wider part, which inline maths sets at 70%
+    expect(widestPiece('$\\frac{x^{2} + 1}{x}$')).toBeLessThan(widestPiece('$\\dfrac{x^{2} + 1}{x}$') * 0.75)
+    expect(widestPiece('$\\frac{x^{2} + 1}{x}$')).toBeCloseTo(widestPiece('$\\frac{x}{x^{2} + 1}$'))
+    // the quotient rule's long choices fit: they break after each = (the Unit 1 workbook printed them in place)
+    expect(fitsHalfWidth('$h(x) = \\dfrac{5x + 1}{x^{2} + 5x + 1} = \\frac{5(x^{2} + 5x + 1) - (5x + 1)(2x + 5)}{(x^{2} + 5x + 1)^{2}}$')).toBe(true)
+    // prose wraps between its words
+    expect(fitsHalfWidth('They put the distances in before differentiating, so everything became a constant. Differentiate $a^{2} + b^{2} = c^{2}$ first.')).toBe(true)
   })
 })
 
@@ -198,6 +255,118 @@ describe('worksheet questions and solutions on paper', () => {
     expect(raised.length, 'video lines with a power').toBeGreaterThan(0)
     expect(labels.filter((l) => strip(l).includes('^'))).toEqual([])
   })
+
+  it('keep a stem with its first part only when the two fit in half a page (the cones solutions, set 72354: p5 held only a step and the Video line)', () => {
+    const stems = (markup: string) => [...markup.matchAll(/<div class="(flex items-start gap-3 break-inside-avoid[^"]*)">/g)].map((m) => m[1].split(/\s+/))
+    /** each question's first part, after its stem */
+    const firstParts = (markup: string) =>
+      [...markup.matchAll(/<div class="flex items-start gap-3 break-inside-avoid[^"]*">[\s\S]*?<div class="(space-y-3[^"]*)">/g)].map((m) => m[1].split(/\s+/))
+    let parted = 0
+    for (const [slug, seed] of [
+      ['related-rates-similar-triangles', 72354],
+      ['product-rule', defaultSetNumber(loc('product-rule').lesson.id)],
+      ['chain-rule', defaultSetNumber(loc('chain-rule').lesson.id)],
+    ] as const) {
+      const entries = worksheetEntries(loc(slug), seed)
+      for (const variant of ['questions', 'solutions'] as const) {
+        const html = sheet(slug, variant, seed)
+        const found = stems(html)
+        const first = firstParts(html)
+        const id = `${slug} ${seed} ${variant}`
+        expect(found, id).toHaveLength(entries.length)
+        expect(first, id).toHaveLength(entries.length)
+        entries.forEach(({ problem }, i) => {
+          const kept = keepStemWithFirstPart(problem, variant)
+          // a stem with a graph stays with it (the test below)
+          expect(found[i]?.includes('break-after-avoid'), `${id} question ${i + 1}`).toBe(kept || problem.figure !== undefined)
+          // a first part that can start a page has the print padding at its top, as the later parts have
+          expect(first[i]?.includes('print:pt-2'), `${id} question ${i + 1}`).toBe(!kept)
+          // never inside the stem
+          expect(found[i], `${id} question ${i + 1}`).toContain('break-inside-avoid')
+          // a question kept whole keeps its stem with its first part, of course
+          if (keepQuestionWhole(problem, variant)) expect(kept, `${id} question ${i + 1}`).toBe(true)
+          expect(stemOpeningHeight(problem, variant)).toBeLessThanOrEqual(questionPrintHeight(problem, variant))
+          if (!kept) parted++
+        })
+      }
+    }
+    expect(parted).toBeGreaterThan(2)
+    // Q3 of the cones set 72354: a student's work, then "What mistake did the student make?" with its choices.
+    // Chained, they came to most of a page and moved over whole from under a leftover solution step.
+    const q3 = worksheetEntries(loc('related-rates-similar-triangles'), 72354)[2]?.problem
+    expect(q3?.parts[0]?.answer.kind).toBe('choice')
+    expect(stemOpeningHeight(q3 as Problem, 'solutions')).toBeGreaterThan(KEEP_WHOLE_PX)
+    expect(keepStemWithFirstPart(q3 as Problem, 'solutions')).toBe(false)
+    // short stems still keep their first part with them
+    expect(stems(sheet('chain-rule', 'questions')).filter((c) => c.includes('break-after-avoid')).length).toBeGreaterThan(5)
+  })
+
+  it('keep a stem with its graph, so when the opening may part from its first part the break falls after the graph', () => {
+    const graph: FigureSpec = { kind: 'graph', functions: [], xRange: [-5, 5], yRange: [-5, 5] }
+    const tall: Problem = {
+      skillId: 's',
+      seed: 1,
+      difficulty: 1,
+      stem: 'The graph shows the height of a ball, in metres, from the moment it is thrown until it lands. '.repeat(4).trim(),
+      figure: graph,
+      parts: [{ id: 'a', prompt: 'When is the ball at its highest?', answer: { kind: 'numeric', value: 2 } as never, misconceptions: [], steps: [] }],
+      estSeconds: 60,
+    }
+    const short: Problem = { ...tall, stem: 'The graph shows a height.', figure: { ...graph, xRange: [-10, 10], yRange: [0, 1] } }
+    const question = (problem: Problem, variant: WorksheetVariant) =>
+      renderToStaticMarkup(createElement(variant === 'questions' ? WorksheetQuestion : SolvedQuestion, { number: 1, problem }))
+    const classes = (html: string, re: RegExp) => re.exec(html)?.[1]?.split(/\s+/) ?? []
+    for (const variant of ['questions', 'solutions'] as const) {
+      expect(keepStemWithFirstPart(tall, variant), variant).toBe(false)
+      expect(keepStemWithFirstPart(short, variant), variant).toBe(true)
+      for (const problem of [tall, short]) {
+        const html = question(problem, variant)
+        const kept = keepStemWithFirstPart(problem, variant)
+        const id = `${variant} ${kept ? 'kept' : 'parted'}`
+        // the stem keeps its graph either way; the graph keeps the first part only when the stem would
+        expect(classes(html, /<div class="(flex items-start gap-3 break-inside-avoid[^"]*)">/), id).toContain('break-after-avoid')
+        const figure = classes(html, /<figure class="([^"]*)">/)
+        expect(figure, id).toContain('break-inside-avoid')
+        expect(figure.includes('break-after-avoid'), id).toBe(kept)
+        // a first part that can start a page has the print padding at its top
+        expect(classes(html, /<\/figure><div class="(space-y-3[^"]*)">/).includes('print:pt-2'), id).toBe(!kept)
+      }
+    }
+  })
+
+  it('print the choices one to a row, and an answer across the Answers box, when their maths is too wide for half the page (the Unit 1 workbook printed at about 92%)', () => {
+    const slug = 'derivative-from-first-principles'
+    const where = loc(slug)
+    let wide = 0
+    // the Unit 1 workbook's set and the lesson's own
+    for (const seed of [defaultSetNumber(where.unit.id), defaultSetNumber(where.lesson.id)]) {
+      const parts = worksheetEntries(where, seed).flatMap(({ problem }) => problem.parts)
+      const choiceParts = parts.filter((p) => p.answer.kind === 'choice')
+      for (const variant of ['questions', 'solutions'] as const) {
+        const id = `${slug} ${seed} ${variant}`
+        const lists = [...sheet(slug, variant, seed).matchAll(/<ol class="(grid grid-cols-\[minmax\(0,1fr\)\] gap-x-8 gap-y-2 text-lg [^"]*)">/g)].map((m) => m[1].split(/\s+/))
+        expect(lists, id).toHaveLength(choiceParts.length)
+        choiceParts.forEach((part, k) => {
+          // the screen keeps two to a row from 640 px; paper takes one when a choice is too wide for half of it
+          expect(lists[k], `${id} list ${k + 1}`).toContain('sm:grid-cols-2')
+          expect(lists[k]?.includes('print:grid-cols-[minmax(0,1fr)]'), `${id} list ${k + 1}`).toBe(!choicesTwoAcross(part))
+        })
+      }
+      // Q8's limit and fraction
+      const lone = choiceParts.filter((p) => !choicesTwoAcross(p))
+      expect(lone.length, `${slug} ${seed}`).toBeGreaterThan(0)
+      wide += lone.length
+      // the Answers box: Q8's answer is that fraction, across both columns on paper
+      const box = /<section aria-labelledby="[^"]*-answers"[^>]*>([\s\S]*?)<\/section>/.exec(sheet(slug, 'solutions', seed))?.[1] ?? ''
+      const items = [...box.matchAll(/<li class="([^"]*)">/g)].map((m) => m[1].split(/\s+/))
+      expect(items, `${slug} ${seed}`).toHaveLength(worksheetEntries(where, seed).length)
+      expect(items.filter((c) => c.includes('print:col-span-2')).length, `${slug} ${seed}`).toBeGreaterThan(0)
+      for (const c of items) expect(c, `${slug} ${seed}`).toEqual(expect.arrayContaining(['flex', 'gap-2', 'break-inside-avoid']))
+    }
+    expect(wide).toBeGreaterThan(1)
+    // a sheet with no wide maths keeps every list two to a row and every answer in its column
+    for (const variant of ['questions', 'solutions'] as const) expect(sheet('chain-rule', variant)).not.toMatch(/print:grid-cols-\[minmax|print:col-span-2/)
+  })
 })
 
 describe('one answer rule per worksheet', () => {
@@ -294,12 +463,97 @@ describe('printed lesson notes', () => {
       const starts = [...html.matchAll(/<div class="([^"]*)"><p class="leading-relaxed text-ink"><span class="font-bold">(Check|Think about it)/g)]
       expect(starts.filter((m) => m[2] === 'Check').length, id).toBeGreaterThan(2)
       expect(starts.filter((m) => m[2] === 'Think about it').length, id).toBeGreaterThan(0)
-      for (const m of starts) expect(m[1].split(/\s+/), `${id}: ${m[2]}`).toEqual(expect.arrayContaining(['break-inside-avoid', 'print:pt-1']))
+      // and at their foot: a denominator on the last line reached the page's foot and printed a speck overleaf (Unit 2 notes, p4)
+      for (const m of starts) expect(m[1].split(/\s+/), `${id}: ${m[2]}`).toEqual(expect.arrayContaining(['break-inside-avoid', 'print:pt-1', 'print:pb-1']))
       // each paragraph of the text
       const texts = [...html.matchAll(/<div class="(tg-mathtext space-y-3 text-\[1\.02rem\] [^"]*)">/g)].map((m) => m[1].split(/\s+/))
       expect(texts.length, id).toBeGreaterThan(3)
       for (const cls of texts) expect(cls, id).toContain('*:print:pt-1')
     }
+  })
+
+  it('close their last block with the footer’s copy on paper, in one box with it (a notes package’s footer printed alone, p25 of 25)', () => {
+    const copy = '<div class="hidden print:block break-before-avoid break-inside-avoid"><footer class="tg-test-footer">Footer</footer></div>'
+    /**
+     * The sheet with a footer, its last block, and how the sheet should end: that block (whatever it is)
+     * and the copy in one box, kept whole when the block is kept whole, otherwise plain, so the copy's
+     * break-before keeps it with the block's last lines.
+     */
+    const closing = (where: LessonLocation, variant: NotesVariant) => {
+      const html = renderToStaticMarkup(createElement(NotesSheet, { loc: where, variant, paperAfter: createElement('footer', { className: 'tg-test-footer' }, 'Footer') }))
+      const last = printBlocks(where.lesson.notesDoc ?? [], where.lesson.video?.chapters, variant).at(-1)
+      if (!last) throw new Error(`no notes in ${where.lesson.slug}`)
+      const block = renderToStaticMarkup(createElement(PrintedBlock, { block: last, variant, sectionLevel: 2 }))
+      const box = keepNotesBlockWhole(last) ? '<div class="break-inside-avoid">' : '<div>'
+      return { html, last, end: `${box}${block}${copy}</div></div></article>` }
+    }
+    const ready = lessons.filter((l) => l.status === 'ready' && (l.notesDoc?.length ?? 0) > 0)
+    expect(ready.length).toBeGreaterThan(10)
+    for (const l of ready)
+      for (const variant of ['blank', 'filled'] as const) {
+        const { html, last, end } = closing(loc(l.slug), variant)
+        const id = `${l.slug} ${variant}, ending with a ${last.kind}`
+        // the copy is the only thing hidden on screen
+        expect(html.match(/print:block/g), id).toHaveLength(1)
+        expect(html.endsWith(end), id).toBe(true)
+      }
+    // any last block: one that is kept whole puts the box whole, one that may break (the text, a long
+    // filled-in example) leaves it plain
+    const where = loc('chain-rule')
+    const longExample: NotesBlock = {
+      id: 'tail',
+      kind: 'example',
+      title: 'Example 9: a long one',
+      prompt: 'Differentiate $y = (x^{2} + 1)^{9}$.',
+      steps: Array.from({ length: 8 }, (_, i) => ({ math: `y_{${i}} = ${i}x`, why: 'One more step.' })),
+      answer: '18x(x^{2} + 1)^{8}',
+    }
+    const textTail: NotesBlock = { id: 'tail', kind: 'text', md: 'The last words of the notes.' }
+    const tails: [NotesBlock, NotesVariant, boolean][] = [
+      [textTail, 'filled', false],
+      [longExample, 'filled', false],
+      // blank, it leaves working space instead of its steps, and is kept whole
+      [longExample, 'blank', true],
+      [{ id: 'tail', kind: 'rule', title: 'The chain rule', md: "$$[f(g(x))]' = f'(g(x))\\cdot g'(x)$$" }, 'filled', true],
+      [{ id: 'tail', kind: 'remember', md: 'Multiply by the derivative of the inside.' }, 'blank', true],
+    ]
+    for (const [tail, variant, whole] of tails) {
+      const notesDoc = [...(where.lesson.notesDoc ?? []), tail]
+      const { html, last, end } = closing({ ...where, lesson: { ...where.lesson, notesDoc } }, variant)
+      const id = `${tail.kind} ${variant}`
+      expect(last.kind, id).toBe(tail.kind)
+      expect(keepNotesBlockWhole(last), id).toBe(whole)
+      expect(html.match(/print:block/g), id).toHaveLength(1)
+      expect(html.endsWith(end), id).toBe(true)
+    }
+    // the text's box, as it prints
+    expect(closing({ ...where, lesson: { ...where.lesson, notesDoc: [...(where.lesson.notesDoc ?? []), textTail] } }, 'filled').html).toMatch(
+      /<div><div class="tg-mathtext [^"]*"><p>The last words of the notes\.<\/p><\/div><div class="hidden print:block break-before-avoid break-inside-avoid"><footer class="tg-test-footer">Footer<\/footer><\/div><\/div><\/div><\/article>$/,
+    )
+    // no copy without a footer
+    expect(notes('chain-rule')).not.toContain('print:block')
+  })
+
+  it('print a lesson’s notes page footer with the last block, and on screen after the notes', () => {
+    const lesson = lessons.find((l) => l.slug === 'related-rates-cartesian')
+    expect(lesson).toBeDefined()
+    const html = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        { initialEntries: [paths.notesPrint(lesson?.id ?? '', 'blank')] },
+        createElement(Routes, null, createElement(Route, { path: '/print/notes/:lessonId', element: createElement(NotesPrintPage) })),
+      ),
+    )
+    const footers = [...html.matchAll(/<footer class="([^"]*)">([\s\S]*?)<\/footer>/g)]
+    expect(footers).toHaveLength(2)
+    const [copy, screen] = footers
+    // the copy in the last block's box; the one after the notes is the screen's
+    expect(html.indexOf('<div class="hidden print:block break-before-avoid break-inside-avoid"><footer ')).toBeGreaterThan(-1)
+    expect(copy?.[1]?.split(/\s+/)).not.toContain('print:hidden')
+    expect(screen?.[1]?.split(/\s+/)).toContain('print:hidden')
+    expect(strip(copy?.[2] ?? '')).toBe(strip(screen?.[2] ?? ''))
+    expect(strip(copy?.[2] ?? '')).toMatch(/^L\d+\.\d+ .* · Notes \(blank\) · /)
+    expect(html.match(/print:block/g)).toHaveLength(1)
   })
 
   it('raise the powers in the headings and goals, never print a caret', () => {
@@ -328,11 +582,22 @@ describe('the unit package page', () => {
     expect(courses.flatMap((c) => c.units).some((u) => u.slug === unitSlug)).toBe(true)
   })
 
-  it('keeps its footer with the last lesson and raises the powers in its contents', () => {
+  it('closes a notes package with its footer in the last lesson’s last block on paper, and raises the powers in its contents', () => {
+    for (const kind of ['notes', 'notes-filled'] as const) {
+      const html = page(kind)
+      // the copy closes the last lesson's last block, in one box with it (it printed alone on p25 of 25)
+      const copy = /<div class="break-inside-avoid"><div class="[^"]*"><p class="leading-relaxed text-ink">(?:(?!<div class="(?:break-inside-avoid|hidden))[\s\S])*<div class="hidden print:block break-before-avoid break-inside-avoid">(<footer class="[^"]*">[\s\S]*?<\/footer>)<\/div><\/div><\/div><\/article><\/div>/.exec(html)
+      expect(copy, kind).not.toBeNull()
+      // on screen the package keeps its footer after the last lesson; on paper that one is hidden
+      const unitFooters = [...html.matchAll(/<footer class="([^"]*)">([\s\S]*?)<\/footer>/g)].filter((m) => strip(m[2] ?? '').startsWith('Unit '))
+      expect(unitFooters.map((m) => m[1]?.split(/\s+/).includes('print:hidden')), kind).toEqual([false, true])
+      expect(strip(unitFooters[0]?.[2] ?? ''), kind).toBe(strip(unitFooters[1]?.[2] ?? ''))
+      expect(strip(unitFooters[0]?.[2] ?? ''), kind).toMatch(/^Unit 3: [\s\S]* · Notes package( \(filled in\))? · /)
+      // only one copy, only in the last lesson
+      expect(html.match(/print:block/g), kind).toHaveLength(1)
+      expect(html.lastIndexOf('<article ')).toBeLessThan(html.indexOf('print:block'))
+    }
     const html = page('notes')
-    const footers = [...html.matchAll(/<footer class="([^"]*)">/g)].map((m) => m[1].split(/\s+/))
-    expect(footers.length).toBeGreaterThan(0)
-    expect(footers.at(-1)).toEqual(expect.arrayContaining(['break-before-avoid', 'break-inside-avoid']))
     const contents = /<table[\s\S]*?<\/table>/.exec(html)?.[0] ?? ''
     expect(contents).toContain('<sup>2x</sup>')
     expect(strip(contents)).not.toContain('^')
@@ -350,8 +615,6 @@ describe('the unit package page', () => {
       const unitFooters = [...html.matchAll(/<footer class="([^"]*)">([\s\S]*?)<\/footer>/g)].filter((m) => strip(m[2] ?? '').startsWith('Unit '))
       expect(unitFooters.map((m) => m[1]?.split(/\s+/).includes('print:hidden')), kind).toEqual([false, true])
     }
-    // the notes packages print their footer where it is, kept with the last lesson
-    expect(page('notes')).not.toContain('print:hidden')
   })
 
   it('fits the whole contents table on the cover page on paper (its last row went to page 2 alone, the rest of that page blank)', () => {

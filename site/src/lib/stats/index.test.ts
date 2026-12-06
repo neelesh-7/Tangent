@@ -105,6 +105,35 @@ function copyOfTab() {
   nextPage()
 }
 
+/** A page of this tab, kept to be shown again: its window and document. */
+interface TabPage {
+  win: typeof win
+  doc: typeof doc
+}
+const thisPage = (): TabPage => ({ win, doc })
+
+/** Makes `page` the one the code sees (each page's handlers read the window and document globals). */
+function showPage(page: TabPage) {
+  win = page.win
+  doc = page.doc
+  vi.stubGlobal('window', win)
+  vi.stubGlobal('document', doc)
+}
+
+/** Back or Forward shows a page kept in memory: visible, then `events` in that order. */
+function comeBack(page: TabPage, events: readonly string[]) {
+  showPage(page)
+  doc.visibilityState = 'visible'
+  for (const e of events) {
+    if (e === 'pageshow') win.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+    else doc.dispatchEvent(new Event('visibilitychange'))
+  }
+}
+
+/** What the browser fires in the page shown when another page of the tab writes `key` to sessionStorage. */
+const storageEvent = (key: string) =>
+  win.dispatchEvent(Object.assign(new Event('storage'), { key, newValue: session.getItem(key), storageArea: session }))
+
 const beats = () => allEvents().filter(([m]) => m === 'beat').reduce((sum, t) => sum + (t[3] ?? 1), 0)
 
 const allEvents = () => sent.flatMap((s) => s.events)
@@ -466,15 +495,20 @@ describe('"on the site now": one beat per tab in any 2 minutes', () => {
     expect(beats()).toBe(1)
   })
 
-  // Back to a page kept in memory may come with no visibilitychange: pageshow alone restarts its beats
+  // Back to a page kept in memory: Chrome shows it (visibilitychange, then pageshow) before the page
+  // in between leaves, so that page's beat comes a moment later, through a storage event. Other
+  // browsers may let the page in between leave first, or show the page with no visibilitychange.
   it.each([
-    ['pageshow, then visibilitychange', true],
-    ['pageshow alone', false],
-  ])('beats from the tab’s last beat when Back brings a page kept in memory (%s)', async (_events, visibilitychange) => {
+    { order: 'Chrome: shown, then the page in between leaves', leavesFirst: false, events: ['visibilitychange', 'pageshow'] },
+    { order: 'pageshow, visibilitychange, then the page in between leaves', leavesFirst: false, events: ['pageshow', 'visibilitychange'] },
+    { order: 'pageshow alone, then the page in between leaves', leavesFirst: false, events: ['pageshow'] },
+    { order: 'the page in between leaves, then pageshow, visibilitychange', leavesFirst: true, events: ['pageshow', 'visibilitychange'] },
+    { order: 'the page in between leaves, then pageshow alone', leavesFirst: true, events: ['pageshow'] },
+  ])('beats from the tab’s last beat when Back brings a page kept in memory ($order)', async ({ leavesFirst, events }) => {
     const pageA = await boot()
     await start(pageA.stats, router('/'))
     const firstBeat = Date.now()
-    const a = { win, doc }
+    const a = thisPage()
     // a link to a full load: page A is kept in memory (pagehide, persisted)
     vi.advanceTimersByTime(5_000)
     leave(true)
@@ -482,25 +516,146 @@ describe('"on the site now": one beat per tab in any 2 minutes', () => {
     sent = []
     const pageB = await boot()
     await start(pageB.stats, router('/units'))
+    const b = thisPage()
     expect(names(allEvents())).toContain('page|units|0')
     expect(beats()).toBe(0)
-    // page B beats 2 minutes after the tab's last beat, then Back to page A 10 s later
+    // page B beats 2 minutes after the tab's last beat, then Back to page A 7 s later
     sent = []
     vi.advanceTimersByTime(firstBeat + pageB.stats.BEAT_MS - Date.now())
     expect(names(allEvents())).toEqual(['beat|units|0'])
     const secondBeat = Date.now()
-    vi.advanceTimersByTime(10_000)
-    leave(true)
-    win = a.win
-    doc = a.doc
-    vi.stubGlobal('window', win)
-    vi.stubGlobal('document', doc)
-    doc.visibilityState = 'visible'
+    vi.advanceTimersByTime(7_000)
     sent = []
-    win.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
-    if (visibilitychange) doc.dispatchEvent(new Event('visibilitychange'))
+    if (leavesFirst) leave(true)
+    comeBack(a, events)
+    if (!leavesFirst) {
+      // shown with page B's beat not handed over yet: no beat from page A's own, older one
+      expect(beats()).toBe(0)
+      showPage(b)
+      leave(true)
+      showPage(a)
+      vi.advanceTimersByTime(3)
+    }
+    storageEvent('tangent.stats.beat')
+    // page B's beat is taken, not left behind for a copy of the tab
+    expect(session.getItem('tangent.stats.beat')).toBeNull()
     expect(beats()).toBe(0)
     vi.advanceTimersByTime(secondBeat + pageA.stats.BEAT_MS - Date.now() - 1)
+    expect(beats()).toBe(0)
+    vi.advanceTimersByTime(1)
+    expect(names(allEvents())).toEqual(['beat|home|0'])
+  })
+
+  it('beats at once when Back brings a page kept in memory after 2 minutes on another site', async () => {
+    const pageA = await boot()
+    await start(pageA.stats, router('/'))
+    const a = thisPage()
+    // a link out: page A is kept in memory and hands its beat over, which nothing takes
+    vi.advanceTimersByTime(5_000)
+    leave(true)
+    vi.advanceTimersByTime(3 * 60_000)
+    sent = []
+    comeBack(a, ['visibilitychange', 'pageshow'])
+    expect(names(allEvents())).toEqual(['beat|home|0'])
+    expect(session.getItem('tangent.stats.beat')).toBeNull()
+  })
+
+  // the beat handed over is there when the page is shown, so it decides once: a second call (the
+  // pageshow after the visibilitychange) must not start a wait that puts the beat off
+  it.each([
+    { order: 'visibilitychange, then pageshow', events: ['visibilitychange', 'pageshow'] },
+    { order: 'pageshow, then visibilitychange', events: ['pageshow', 'visibilitychange'] },
+    { order: 'pageshow alone', events: ['pageshow'] },
+  ])('beats on time when Back brings a page kept in memory just under 2 minutes after its beat ($order)', async ({ events }) => {
+    const pageA = await boot()
+    await start(pageA.stats, router('/'))
+    const firstBeat = Date.now()
+    const a = thisPage()
+    // a link out: page A is kept in memory and hands its beat over; Back 1 s before the next is due
+    vi.advanceTimersByTime(5_000)
+    leave(true)
+    vi.advanceTimersByTime(firstBeat + pageA.stats.BEAT_MS - 1_000 - Date.now())
+    sent = []
+    comeBack(a, events)
+    expect(session.getItem('tangent.stats.beat')).toBeNull()
+    vi.advanceTimersByTime(999)
+    expect(beats()).toBe(0)
+    vi.advanceTimersByTime(1)
+    expect(names(allEvents())).toEqual(['beat|home|0'])
+    vi.advanceTimersByTime(pageA.stats.RESTORE_WAIT_MS)
+    expect(beats()).toBe(1)
+  })
+
+  it('hands the newer beat on when a page shown again leaves before the beat handed to it arrives', async () => {
+    const pageA = await boot()
+    await start(pageA.stats, router('/'))
+    const firstBeat = Date.now()
+    const a = thisPage()
+    vi.advanceTimersByTime(5_000)
+    leave(true)
+    nextPage()
+    const pageB = await boot()
+    await start(pageB.stats, router('/units'))
+    const b = thisPage()
+    // page B beats 2 minutes after the tab's last beat, then Back: page A is shown and waits
+    sent = []
+    vi.advanceTimersByTime(firstBeat + pageB.stats.BEAT_MS - Date.now())
+    expect(names(allEvents())).toEqual(['beat|units|0'])
+    const secondBeat = Date.now()
+    vi.advanceTimersByTime(7_000)
+    sent = []
+    comeBack(a, ['visibilitychange', 'pageshow'])
+    expect(beats()).toBe(0)
+    // page B leaves, then page A leaves again (a quick link) before the storage event is handled
+    showPage(b)
+    leave(true)
+    showPage(a)
+    leave(true)
+    // page A hands on page B's newer beat, not its own older one
+    expect(session.getItem('tangent.stats.beat')).toBe(String(secondBeat))
+    nextPage()
+    const pageC = await boot()
+    await start(pageC.stats, router('/settings'))
+    expect(names(allEvents())).toContain('page|settings|0')
+    expect(beats()).toBe(0)
+    // one beat 2 minutes after page B's: page A's wait, pending as it left, never beats
+    sent = []
+    vi.advanceTimersByTime(secondBeat + pageC.stats.BEAT_MS - Date.now() - 1)
+    expect(beats()).toBe(0)
+    vi.advanceTimersByTime(1)
+    expect(names(allEvents())).toEqual(['beat|settings|0'])
+    vi.advanceTimersByTime(pageC.stats.RESTORE_WAIT_MS)
+    expect(beats()).toBe(1)
+  })
+
+  it('waits at most RESTORE_WAIT_MS for the page in between to hand its beat over, and takes it later', async () => {
+    const pageA = await boot()
+    await start(pageA.stats, router('/'))
+    const a = thisPage()
+    vi.advanceTimersByTime(5_000)
+    leave(true)
+    nextPage()
+    const pageB = await boot()
+    await start(pageB.stats, router('/units'))
+    const b = thisPage()
+    // page B beats on its own, then Back: page A is shown and page B is slow to leave
+    vi.advanceTimersByTime(pageB.stats.BEAT_MS)
+    sent = []
+    comeBack(a, ['visibilitychange', 'pageshow'])
+    vi.advanceTimersByTime(pageA.stats.RESTORE_WAIT_MS - 1)
+    expect(beats()).toBe(0)
+    // nothing came: page A goes by its own last beat, over 2 minutes old
+    vi.advanceTimersByTime(1)
+    expect(names(allEvents())).toEqual(['beat|home|0'])
+    const ownBeat = Date.now()
+    // page B's older beat, handed over late, is taken and holds nothing off
+    showPage(b)
+    leave(true)
+    showPage(a)
+    storageEvent('tangent.stats.beat')
+    expect(session.getItem('tangent.stats.beat')).toBeNull()
+    sent = []
+    vi.advanceTimersByTime(ownBeat + pageA.stats.BEAT_MS - Date.now() - 1)
     expect(beats()).toBe(0)
     vi.advanceTimersByTime(1)
     expect(names(allEvents())).toEqual(['beat|home|0'])

@@ -8,7 +8,8 @@ import type { InputHTMLAttributes, ReactNode } from 'react'
 import { Badge } from '../components/ui/Badge'
 import { cx } from '../components/ui/cx'
 import { AlertIcon, CheckIcon, InfoIcon } from '../components/ui/Icon'
-import { statusInfo } from './jobs'
+import { jobStatusInfo } from './jobStatusText'
+import type { Job } from './types'
 import { ALLOWED_EXTENSIONS } from './upload'
 
 /** A panel's title (h2): imdday's row-title size. */
@@ -114,9 +115,13 @@ export function ErrorList({ errors }: { errors: readonly string[] }) {
   )
 }
 
-/** A job's status as a tinted pill: the tone carries the status (right, wrong, waiting on you). */
-export function StatusBadge({ status }: { status: string }) {
-  const { label, tone } = statusInfo(status)
+/**
+ * A job's status as a tinted pill: the tone carries the status (right, wrong, waiting on you). A
+ * dry-run publish ends as published, but nothing went live, so it reads Dry run in the outline
+ * pill, not Published in green (jobStatusInfo in jobStatusText.ts, as the home page names it too).
+ */
+export function StatusBadge({ job }: { job: Pick<Job, 'status' | 'step' | 'result'> }) {
+  const { label, tone } = jobStatusInfo(job)
   return <Badge tone={tone}>{label}</Badge>
 }
 

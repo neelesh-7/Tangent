@@ -14,6 +14,7 @@ import { MEDIA_VIDEOS_URL, MOMENT_MATCH_SEC, mapVideoTime, type VideoOverride } 
 import type { VideoMoments } from '../content/videoMoments'
 import { formatTime, parseTime } from './edit'
 import { isRecord } from './jobs'
+import { mathTextToPlain } from './mathPlain'
 import type { JobReplace, LessonCallout, ReplaceBase, ReplaceExtras, ReplaceMoment, ReplaceMomentKind, RetimeJson } from './replaceTypes'
 
 /** The server keeps at most this many moments per replacement. */
@@ -53,6 +54,13 @@ export function shorten(text: string, max = LABEL_MAX): string {
   const s = text.replace(/\s+/g, ' ').trim()
   return s.length <= max ? s : `${s.slice(0, max - 1).trimEnd()}…`
 }
+
+/**
+ * A moment's label as the re-timing panel shows it: plain text with readable maths ("Find y′ for
+ * y = e^(3x²+7x)"), never LaTeX. The notes' prompts and the callouts are content markdown, and
+ * labels the server keeps from before this are too (some cut short inside their maths).
+ */
+export const momentLabel = (label: string): string => mathTextToPlain(label)
 
 /** A site path (/media/…) as the live site's absolute URL; full URLs stay as they are. */
 export function liveMediaUrl(path: string): string {
@@ -106,20 +114,22 @@ export function buildReplaceBase({ file, live, override, moments, chaptersLocked
     const same = fileChapters[i]?.title === c.title
     out.push({ kind: 'chapter', key: `chapter:${i}`, label: shorten(c.title), base: same ? fileChapters[i].t : c.t, live: c.t })
   })
+  // the notes' prompts and the callouts are content markdown: each label is plain text (momentLabel),
+  // shortened after that, so it is never cut inside its maths
   for (const n of moments.notes) {
     const { live: t, gone } = liveOf(n.t)
-    const label = shorten(`${n.title}: ${n.prompt}`, LABEL_MAX - (gone ? GONE_NOW_SUFFIX.length : 0)) + (gone ? GONE_NOW_SUFFIX : '')
+    const label = shorten(momentLabel(`${n.title}: ${n.prompt}`), LABEL_MAX - (gone ? GONE_NOW_SUFFIX.length : 0)) + (gone ? GONE_NOW_SUFFIX : '')
     out.push({ kind: 'notes', key: `notes:${n.blockId}`, label, base: n.t, live: t })
   }
   for (const r of moments.rewatch) {
     const { live: t, gone } = liveOf(r.t)
     const words = r.labels.length > 0 ? r.labels.join(' / ') : 'Rewatch link'
-    const label = shorten(words, LABEL_MAX - (gone ? GONE_NOW_SUFFIX.length : 0)) + (gone ? GONE_NOW_SUFFIX : '')
+    const label = shorten(momentLabel(words), LABEL_MAX - (gone ? GONE_NOW_SUFFIX.length : 0)) + (gone ? GONE_NOW_SUFFIX : '')
     out.push({ kind: 'rewatch', key: `rewatch:${round2(r.t)}`, label, base: r.t, live: t })
   }
   const liveCallouts = [...(lv.callouts ?? [])].sort((a, b) => a.t - b.t)
   liveCallouts.forEach((c, i) => {
-    out.push({ kind: 'callout', key: `callout:${i}`, label: shorten(`${CALLOUT_KIND_WORDS[c.kind]}: ${c.text}`), base: c.t, live: c.t })
+    out.push({ kind: 'callout', key: `callout:${i}`, label: shorten(momentLabel(`${CALLOUT_KIND_WORDS[c.kind]}: ${c.text}`)), base: c.t, live: c.t })
   })
   if (out.length > MAX_REPLACE_MOMENTS) {
     throw new Error(`This lesson has ${out.length} moments to re-time, more than the ${MAX_REPLACE_MOMENTS} the server keeps.`)
@@ -695,7 +705,7 @@ export function extrasFromRetimeDraft(
     }
     if (m.value.trim() === '') continue
     const t = parseTime(m.value)
-    const where = shorten(row.moments.map((x) => x.label).join(' / '), 60)
+    const where = shorten(row.moments.map((x) => momentLabel(x.label)).join(' / '), 60)
     if (t === null) errors.push(`${where}: "${m.value}" isn't a time.`)
     else if (!inNew(t, newDurationSec)) errors.push(`${where}: ${clockText(t)} is past the end of the new video.`)
     else moments.push([row.base, t])

@@ -12,10 +12,13 @@ import { courses } from '../../content'
 import { buildPracticeSet } from '../../engine/api'
 import type { Problem, ProblemResult } from '../../engine/types'
 import { paths } from '../course/courseHelpers'
+import indexCss from '../../index.css?raw'
 import { generateEntries } from './problemSet'
 import { missedLessons, missedLine } from './missedLessons'
 import type { RunnerMode } from './PracticeRunner'
+import runnerSource from './PracticeRunner.tsx?raw'
 import { SessionSummary } from './SessionSummary'
+import summarySource from './SessionSummary.tsx?raw'
 
 const found = courses
   .flatMap((c) => c.units.flatMap((u) => u.lessons))
@@ -100,5 +103,23 @@ describe('the end of a set', () => {
   it('says a perfect set plainly', () => {
     expect(render('practice', []).text).toContain('Every question right.')
     expect(render('practice', []).text).not.toContain('Go over these')
+  })
+
+  it('opens at the top of the page: the set ends with a scroll to the top, and focus on the score never cuts it short (simulations, Dec 6)', () => {
+    // every way a set ends goes through finish(), which scrolls to the top
+    const finish = /const finish = useCallback\(([\s\S]*?)\n {2}\)\n/.exec(runnerSource)?.[1] ?? ''
+    expect(finish).toMatch(/^\s*\(bonusRedeemed: boolean, scroll: ScrollBehavior = scrollBehavior\(\)\) => \{/)
+    expect(finish).toMatch(/setFinished\(true\)\s+window\.scrollTo\(\{ top: 0, behavior: scroll \}\)/)
+    expect(runnerSource.match(/setFinished\(true\)/g)).toHaveLength(1)
+    // leaving the page with the set answered finishes it on pagehide: nobody sees that scroll, and a
+    // smooth one may not finish on a page being frozen, so back from the back/forward cache the summary
+    // would open partway down. It goes to the top at once ('auto': the root never scrolls smoothly in CSS)
+    expect(runnerSource).toMatch(/finish\(bonusRedeemed, 'auto'\)\s*\/\/[^\n]*\n\s*flushProgress\(\)/)
+    expect(runnerSource.match(/\bfinish\([^)]*,[^)]*\)/g)).toEqual(["finish(bonusRedeemed, 'auto')"])
+    expect(indexCss).not.toMatch(/scroll-behavior:\s*smooth|scroll-smooth/)
+    // a focus that scrolls jumps the page at once and stops the smooth scroll partway (80 px down on a phone)
+    expect(summarySource).toContain('headingRef.current?.focus({ preventScroll: true })')
+    expect(summarySource).not.toMatch(/preventScroll: false/)
+    expect(summarySource).not.toMatch(/\.focus\(\)/)
   })
 })

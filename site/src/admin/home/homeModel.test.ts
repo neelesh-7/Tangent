@@ -374,9 +374,23 @@ describe('recent activity', () => {
       ],
       o,
     )
-    expect(a).toEqual({ id: 'a1', title: 'The Chain Rule', status: 'ready_for_review', statusLabel: 'Ready for review', tone: 'accent', at: 3, href: '#/jobs/a1' })
+    expect(a).toEqual({ id: 'a1', title: 'The Chain Rule', status: 'ready_for_review', dryRun: false, statusLabel: 'Ready for review', tone: 'accent', at: 3, href: '#/jobs/a1' })
     expect(b).toMatchObject({ title: 'Untitled lesson', status: 'failed', statusLabel: 'Failed', tone: 'danger' })
     expect(c).toMatchObject({ title: 'Untitled lesson', status: 'something_newer', statusLabel: 'something newer', tone: 'outline' })
+  })
+
+  it('names a dry-run publish Dry run in the outline tone, as the job page and the Jobs list do, never Published', () => {
+    // worker.py with WORKER_PUBLISH=dry-run (the default): published, step dry-run, result.dryRun
+    const [dry, byResult, live] = recentActivity(
+      [
+        job('d1', { status: 'published', step: 'dry-run', result: { dryRun: true }, updatedAt: 3 }),
+        job('d2', { status: 'published', step: 'published', result: { dryRun: true }, updatedAt: 2 }),
+        job('p1', { status: 'published', step: 'published', result: { dryRun: false }, updatedAt: 1 }),
+      ],
+      o,
+    )
+    for (const row of [dry, byResult]) expect(row).toMatchObject({ status: 'published', dryRun: true, statusLabel: 'Dry run', tone: 'outline' })
+    expect(live).toMatchObject({ status: 'published', dryRun: false, statusLabel: 'Published', tone: 'success' })
   })
 
   it('names the lesson a replacement job replaces by its title, never its id', () => {

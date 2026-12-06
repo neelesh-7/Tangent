@@ -4,6 +4,7 @@ import { caretToSpeech } from '../lesson/caret'
 import { CaretText } from '../lesson/CaretText'
 import { cx } from '../ui/cx'
 import { formatClock, spokenDuration } from '../ui/format'
+import { previewShift } from './seekPreview'
 import { chapterIndexAt, useMediaTime } from './useMediaTime'
 
 export interface SeekBarProps {
@@ -74,7 +75,6 @@ export function SeekBar({ video, duration, chapters, onSeek }: SeekBarProps) {
 
   const current = chapterAt(time)
   const hoverChapter = hover ? chapterAt(hover.t) : undefined
-  const tooltipX = hover ? Math.min(Math.max(hover.x, 44), Math.max(44, hover.w - 44)) : 0
   const active = scrubbing || hover !== null
 
   return (
@@ -121,8 +121,9 @@ export function SeekBar({ video, duration, chapters, onSeek }: SeekBarProps) {
       {hover && safeDuration ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-full mb-2.5 -translate-x-1/2 whitespace-nowrap rounded-lg bg-black/85 px-2.5 py-1.5 text-center text-xs font-semibold text-white shadow-pop"
-          style={{ left: tooltipX }}
+          className="pointer-events-none absolute bottom-full mb-2.5 whitespace-nowrap rounded-lg bg-black/85 px-2.5 py-1.5 text-center text-xs font-semibold text-white shadow-pop"
+          // over the pointer, but whole inside the track's ends, so the player's edge never cuts it off
+          style={{ left: hover.x, translate: previewShift(hover.x, hover.w) }}
         >
           {hoverChapter ? (
             // a 20 px line, as the readout beside the time has: truncate clips at the line box, and on

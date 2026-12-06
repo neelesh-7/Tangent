@@ -34,6 +34,7 @@ import {
   extrasFromRetimeDraft,
   initialDraft,
   liveMediaUrl,
+  momentLabel,
   needsYouCount,
   retimeRows,
   rowDraft,
@@ -56,8 +57,6 @@ import type { Job } from './types'
 // the kit's field (44 px tall, the white focus outline), a little tighter inside
 const small = cx(inputClass, 'px-2.5 text-sm')
 const round1 = (t: number) => Math.round(t * 10) / 10
-/** Labels come from the lesson's markdown: drop the $ around math so they read as text. */
-const plain = (s: string) => s.replace(/\$/g, '')
 
 export interface RetimeState {
   /** something typed here isn't saved yet */
@@ -397,7 +396,7 @@ export function RetimePanel({
                     ))}
                     {/* below sm, when the badges leave it under 9rem, the label wraps to its own line instead of a sliver */}
                     <span className="min-w-0 flex-1 text-sm text-ink [overflow-wrap:anywhere] max-sm:min-w-[min(9rem,100%)]">
-                      {row.moments.map((x) => plain(x.label)).join(' · ')}
+                      {row.moments.map((x) => momentLabel(x.label)).join(' · ')}
                     </span>
                   </div>
                   {row.goneNow && !m.gone ? (
@@ -857,7 +856,7 @@ function CalloutBox({
         ) : null}
       </div>
       {c.gone ? (
-        <p className="text-xs text-muted [overflow-wrap:anywhere]">Not in the new video: {plain(c.text)}</p>
+        <p className="text-xs text-muted [overflow-wrap:anywhere]">Not in the new video: {momentLabel(c.text)}</p>
       ) : (
         <>
           <div>

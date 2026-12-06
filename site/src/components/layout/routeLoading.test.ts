@@ -8,6 +8,8 @@
  *   the page couldn't load, to check the connection and try again;
  * - its Try again, offline, answered before the next frame, so its spinner never showed and a second
  *   press changed nothing on screen (simulations, Dec 6): it stays busy a moment (checkConnection);
+ * - with that moment, a second press emptied the "Still no connection" line for 0.4 s and the footer
+ *   jumped up and back (simulations, Dec 6): the line keeps its space while it checks;
  * - a deploy that removed the old chunks reloads the page, only when the server answers and at most
  *   once in a few minutes, so a chunk that fails on every load never loops;
  * - a slow first visit was a blank screen: index.html holds a loading line until the app renders;
@@ -289,6 +291,26 @@ describe('the route error screen', () => {
     const lazyImport = /import \{([^}]*)\} from '\.\/lazyRoute'/.exec(routeErrorSource)?.[1] ?? ''
     expect(lazyImport).toContain('checkConnection')
     expect(lazyImport).not.toContain('serverReachable')
+  })
+
+  it('keeps the status line’s space while a second Try again checks, so the footer stays put (simulations, Dec 6)', () => {
+    const tryAgain = /const tryAgain = async \(\) => \{([\s\S]*?)\n {2}\}\n/.exec(routeErrorSource)?.[1] ?? ''
+    // the line's height is held in the same update that empties it (0 when it hasn't shown yet), read
+    // exactly: it is fractional (text-body at line-height 1.35), and offsetHeight rounds it, which
+    // still moved the footer a fraction of a pixel...
+    expect(tryAgain).toMatch(/setHeldHeight\(statusRef\.current\?\.getBoundingClientRect\(\)\.height \?\? 0\)\s+setChecking\(true\)\s+setStillOffline\(false\)/)
+    expect(tryAgain).not.toMatch(/offsetHeight|clientHeight|Math\.(round|floor|ceil)/)
+    // ...and let go in the same update that brings it back
+    expect(tryAgain).toMatch(/setChecking\(false\)\s+setStillOffline\(true\)\s+setHeldHeight\(0\)\s*$/)
+    const lines = routeErrorSource.split(/\r?\n/)
+    const at = lines.findIndex((line) => line.includes('role="status"'))
+    const tag = lines[at] ?? ''
+    expect(tag).toMatch(/<p ref=\{statusRef\} role="status" /)
+    expect(tag).toContain('style={heldHeight > 0 ? { minHeight: heldHeight } : undefined}')
+    // the text itself still goes while it checks, so a screen reader hears it again when it comes back
+    // (hiding it instead would change nothing a live region announces)
+    expect(lines[at + 1]?.trim()).toBe('{stillOffline ? \'Still no connection. Try again once you’re back online.\' : null}')
+    expect(tag).not.toMatch(/invisible|hidden|opacity/)
   })
 
   it('still calls a crash a crash', async () => {

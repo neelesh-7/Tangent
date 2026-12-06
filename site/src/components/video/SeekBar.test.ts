@@ -10,6 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { SeekBar } from './SeekBar'
 import seekSrc from './SeekBar.tsx?raw'
+import { previewShift } from './seekPreview'
 
 const markup = renderToStaticMarkup(
   createElement(SeekBar, {
@@ -104,5 +105,39 @@ describe('SeekBar time preview', () => {
     expect((lineBox - inherited) / 2).toBeGreaterThanOrEqual(2.5)
     // still one line, cut short with an ellipsis
     expect(line).toEqual(expect.arrayContaining(['block', 'max-w-48']))
+  })
+
+  it('stays whole inside the track’s ends, so the player’s edge never cuts it off (checks of Dec 6)', () => {
+    // its left is the pointer's place on the track, and its translate keeps it inside the track
+    expect(tooltip).not.toContain('-translate-x-1/2')
+    expect(seekSrc).toContain('style={{ left: hover.x, translate: previewShift(hover.x, hover.w) }}')
+    expect(seekSrc).not.toMatch(/hover\.w - 44/)
+    /** the shift the browser works out for a preview `tw` px wide: clamp(MIN, VAL, MAX) is max(MIN, min(VAL, MAX)), a percentage of the preview's own width */
+    const shiftOf = (x: number, w: number, tw: number) => {
+      const css = previewShift(x, w)
+      const m = /^clamp\((-?[\d.]+)px, -50%, calc\((-?[\d.]+)px - 100%\)\)$/.exec(css)
+      expect(m, css).not.toBeNull()
+      return Math.max(Number(m![1]), Math.min(-tw / 2, Number(m![2]) - tw))
+    }
+    // tracks: on a 320 px phone's 288 px player and a 390 px phone's 358 (14 px in from each edge below
+    // sm), and on players of 688 and 1280 px (18 px in from sm); previews from a time alone ("0:10",
+    // about 50 px) to a long chapter line (212 px)
+    const out: string[] = []
+    for (const w of [288 - 28, 358 - 28, 688 - 36, 1280 - 36]) {
+      for (const tw of [50, 120, 186, 212]) {
+        for (let x = 0; x <= w; x += 0.5) {
+          const left = x + shiftOf(x, w, tw)
+          if (left < -1e-9 || left + tw > w + 1e-9) out.push(`track ${w}, preview ${tw}, at ${x}: ${left.toFixed(1)} to ${(left + tw).toFixed(1)}`)
+          // centred over the pointer wherever it has the room
+          if (x >= tw / 2 && x <= w - tw / 2 && Math.abs(left - (x - tw / 2)) > 1e-9) out.push(`track ${w}, preview ${tw}, at ${x}: not centred`)
+        }
+      }
+    }
+    expect(out).toEqual([])
+    // the old clamp, its centre 44 px from either end: a 186 px preview at the right end of the bar ran 49 px
+    // past the track's end, 31 px past the player's edge from sm (product-rule at 6:27 in a 1280 px window)
+    const oldRight = (x: number, w: number, tw: number) => Math.min(Math.max(x, 44), Math.max(44, w - 44)) + tw / 2
+    expect(oldRight(1244, 1244, 186) - (1244 + 18)).toBe(31)
+    expect(1244 + shiftOf(1244, 1244, 186) + 186).toBe(1244)
   })
 })

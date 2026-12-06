@@ -482,6 +482,158 @@ describe('a caption', () => {
   })
 })
 
+describe('a caption and the title strip', () => {
+  const strip = overlaySrc.slice(overlaySrc.indexOf('function TitleStrip'))
+  const stripClasses = classesAt(strip, /data-title-strip=""/)
+  const py = Number(/^py-\[([\d.]+)cqw\]$/.exec(find(stripClasses, /^py-\[/) ?? '')?.[1])
+  /**
+   * px tall on a player `w` px wide, its title on `lines` lines: the strip's items are centred, the
+   * tallest its 32 px dismiss button or the title (clamp(0.85rem, 2.9cqw, 2.6rem) at leading-tight), with
+   * 1.1cqw above and below
+   */
+  const stripHeight = (w: number, lines = 1) => 2 * (py / 100) * w + Math.max(lines * Math.min(Math.max(0.85 * REM, 0.029 * w), 2.6 * REM) * 1.25, 32)
+  /** the first cue of first principles, under its title strip from 0 to 8.6 s */
+  const first = CUES.find((c) => c.file.endsWith('/first-principles.vtt'))!
+  /** px from the player's top to the caption's top, the first cue on a phone's player `w` px wide (the font's own widths) */
+  const firstTop = (w: number, controlsUp: boolean) => {
+    const box = captionBox(w, false)
+    const lines = box.keepsLines
+      ? first.lines.reduce((sum, line) => sum + wrappedLines(wordsEm(line), box.textWidth / box.size), 0)
+      : wrappedLines(first.lines.flatMap(wordsEm), box.textWidth / box.size)
+    return stackRoom(w, controlsUp, false) - box.height(lines)
+  }
+
+  it('found the strip’s sizes', () => {
+    expect(py).toBe(1.1)
+    expect(strip).toContain('text-[length:clamp(0.85rem,2.9cqw,2.6rem)] font-bold leading-tight')
+    expect(first.at).toBe('00:00:00.190')
+    expect(stripHeight(288)).toBeCloseTo(38.3, 1)
+    expect(stripHeight(343)).toBeCloseTo(39.5, 1)
+  })
+
+  it('gives way while it would cover the strip: with the controls up on a phone (checks of Dec 6)', () => {
+    // a 320 px phone (288 px player): the first cue's three lines started 4.4 px below the player's top
+    // and covered 34 of the strip's 38 px, the title cut to "Deriva"; a 375 px phone (343): 12 of 39.5
+    const covered = (w: number) => stripHeight(w) - firstTop(w, true)
+    expect(covered(288)).toBeCloseTo(34, 0)
+    expect(covered(343)).toBeCloseTo(12.4, 0)
+    for (const w of [288, 343]) {
+      const caption = { top: firstTop(w, true), bottom: stackRoom(w, true, false) }
+      expect(overlapsVertically(caption, { top: 0, bottom: stripHeight(w) }), `${w} px`).toBe(true)
+    }
+    // a 414 px phone (382 px player): already clear
+    expect(firstTop(382, true)).toBeGreaterThan(stripHeight(382))
+    // so the caption gives way to the strip as it does to the paused Play, in place, unseen
+    expect(overlaySrc).toContain('const captionOverStrip = useCaptionCovers(stackEl, captionEl, stripEl)')
+    expect(overlaySrc).toContain('<TitleStrip key={title.key} ref={setStripEl}')
+    expect(overlaySrc).toMatch(/function TitleStrip\(\{ callout, onDismiss, ref \}: [^\n]*\) \{\s*return \(\s*<div\s+ref=\{ref\}/)
+    expect(overlaySrc).toContain("(captionUnderPlay || captionOverStrip) && 'invisible'")
+  })
+
+  it('is back once the controls hide: with them hidden no cue reaches the strip, at any player width from 288 px', () => {
+    const over: string[] = []
+    for (const sm of [false, true]) {
+      for (let w = 288; w <= (sm ? 1920 : 639); w++) {
+        const box = captionBox(w, sm)
+        const lines = mostLinesIn(box.textWidth / (box.size * WIDER), box.keepsLines)
+        const top = stackRoom(w, false, sm) - box.height(lines)
+        // a two-line title strip, the tallest
+        if (top < stripHeight(w, 2)) over.push(`${sm ? 'from sm' : 'below sm'} ${w} px: caption at ${top.toFixed(1)}, strip ${stripHeight(w, 2).toFixed(1)}`)
+      }
+    }
+    expect(over).toEqual([])
+    // the first cue at 288 px: 84 px down, the strip 38 px tall
+    expect(firstTop(288, false)).toBeGreaterThan(80)
+  })
+})
+
+describe('the error message', () => {
+  const at = playerSrc.search(/\{error \? \(/)
+  const errorSrc = playerSrc.slice(at, playerSrc.indexOf('{/* control bar */}'))
+  const alert = classesAt(errorSrc, /role="alert"/)
+  const icon = classesAt(errorSrc, /<AlertIcon/)
+  const title = classesAt(errorSrc, /<p className="mt-3/)
+  const line = classesAt(errorSrc, /<p className="mt-1/)
+  const button = classesAt(errorSrc, /<button/)
+  const zOf = (c: string | undefined) => Number(/z-(\d+)$/.exec(c ?? '')?.[1])
+  const TITLE = 'We couldn’t load this video.'
+  const LINE = 'Check your connection, then try again.'
+
+  it('found the message', () => {
+    expect(at).toBeGreaterThan(0)
+    expect(errorSrc).toContain(`>${TITLE}</p>`)
+    expect(errorSrc).toContain(`>${LINE}</p>`)
+    expect(errorSrc).toContain('Try again')
+  })
+
+  it('is drawn over the control bar, so a tap on Try again reaches it on any player (checks of Dec 6)', () => {
+    // under the bar, on a phone's player Try again sat on the seek bar (a tap seeked to 4:36) or under
+    // the Captions and Settings buttons: 0 of 45 points on it at 320 and 390 px, 16 at 600
+    expect(alert).toEqual(expect.arrayContaining(['absolute', 'inset-0', 'grid', 'place-items-center']))
+    expect(zOf(find(alert, /^z-/))).toBeGreaterThan(zOf(find(bar, /^z-/)))
+    // the callout overlay is z-20 too, but comes first, so the message is drawn over it (and it holds
+    // nothing during an error)
+    expect(playerSrc.indexOf('<CalloutOverlay')).toBeLessThan(at)
+    expect(playerSrc).toContain('const overlayOn = started && !ended && !error')
+    // nothing else that reaches over the bar shows during an error: the poster and the paused Play
+    expect(playerSrc).toMatch(/const showPoster = !started && !error /)
+    expect(playerSrc).toMatch(/const showBigPlay = [^\n]*&& !error\n/)
+    // a 44 px target
+    expect(px(find(button, /^h-/))).toBe(44)
+  })
+
+  it('leaves no control under it for Tab to reach, and takes the focus that was in the player', () => {
+    // the bar under the 80% scrim: focus on its Play (a Play on a failed video raised the error) or on
+    // Seek, Captions or Settings was all but invisible, and those controls can do nothing for the video
+    const barTag = playerSrc.slice(playerSrc.indexOf('{/* control bar */}'), playerSrc.indexOf("'absolute inset-x-0 bottom-0 z-10"))
+    expect(barTag).toMatch(/^\{\/\* control bar \*\/\}\s*<div\s+(?:\/\/[^\n]*\n\s*)*inert=\{error\}\s/)
+    // focus in the player moves to Try again as the message comes, in a layout effect: before the
+    // browser lays the inert bar out and drops the focus to the page
+    expect(playerSrc).toMatch(
+      /useLayoutEffect\(\(\) => \{\s*if \(!error\) return\s*const player = containerRef\.current\s*if \(player\?\.contains\(document\.activeElement\)\) retryRef\.current\?\.focus\(\{ preventScroll: true \}\)\s*\}, \[error\]\)/,
+    )
+    expect(errorSrc).toMatch(/<button\s+ref=\{retryRef\}\s+type="button"/)
+    // and Try again hands it back: the bar is no longer inert when its Play takes the focus (flushSync),
+    // so focus is in the player again if the video fails once more, and moves back to Try again
+    expect(errorSrc).toMatch(
+      /onClick=\{\(\) => \{\s*(?:\/\/[^\n]*\n\s*)*flushSync\(\(\) => setError\(false\)\)\s*playPauseRef\.current\?\.focus\(\{ preventScroll: true \}\)\s*videoRef\.current\?\.load\(\)\s*\}\}/,
+    )
+    expect(playerSrc).toMatch(/^import \{ flushSync \} from 'react-dom'$/m)
+  })
+
+  it('fits on the player at every width from 288 px, Try again whole on it', () => {
+    const compact = Number(/^@max-\[([\d.]+)rem\]:p-/.exec(find(alert, /^@max-\[[\d.]+rem\]:p-/) ?? '')?.[1]) * REM
+    expect(compact).toBe(360)
+    expect(icon).toEqual(expect.arrayContaining(['@max-[22.5rem]:hidden']))
+    expect(title).toEqual(expect.arrayContaining(['mt-3', '@max-[22.5rem]:mt-0', '@max-[22.5rem]:text-base']))
+    expect(line).toContain('text-sm')
+    // The title takes the page's body size (16 to 20 px on a 1.35 line, index.css), 16 px on a 24 px line
+    // under a 360 px player; the second line 14 px on a 20 px line; the icon 28 px and 12 px above the
+    // title; Try again 44 px, 16 px below the line. Every width 10% wider than the font's own.
+    const low: string[] = []
+    for (let w = 288; w <= 1920; w++) {
+      const small = w < compact
+      const pad = px(find(alert, small ? /^@max-\[[\d.]+rem\]:p-/ : /^p-/))
+      const textWidth = Math.min(w - 2 * pad, 24 * REM) // max-w-sm
+      const titleSize = small ? 16 : 20
+      const titleLine = small ? 24 : 20 * 1.35
+      const titleLines = wrappedLines(wordsEm(TITLE), textWidth / (titleSize * WIDER))
+      const lineLines = wrappedLines(wordsEm(LINE), textWidth / (14 * WIDER))
+      const block =
+        (small ? 0 : 28 + px(find(title, /^mt-/))) + titleLines * titleLine + px(find(line, /^mt-/)) + lineLines * 20 + px(find(button, /^mt-/)) + 44
+      const room = w * (9 / 16) - 2 * pad
+      if (block > room) low.push(`${w} px: ${block.toFixed(1)} px in ${room.toFixed(1)}`)
+    }
+    expect(low).toEqual([])
+    // a 320 px phone's 288 px player, 162 px tall: with its icon and 24 px of padding the message took
+    // 145.6 px of 114, its top at the padding and Try again 125.6 to 169.6 px down, past the bottom
+    const before = 28 + 12 + 16 * 1.35 + 4 + 20 + 16 + 44
+    expect(before).toBeCloseTo(145.6, 6)
+    expect(24 + before).toBeCloseTo(169.6, 6)
+    expect(288 * (9 / 16)).toBe(162)
+  })
+})
+
 describe('the poster’s Resume and Start over pills', () => {
   const pill = words(/const posterPill =\s*"([^"]*)"/.exec(playerSrc)?.[1] ?? '')
 
@@ -689,7 +841,7 @@ describe('the big Play shown while paused', () => {
         'group-has-[[data-title-strip]]/player:not-focus-within:hidden',
       ]),
     )
-    expect(overlaySrc).toMatch(/<div ref=\{rootRef\} className="pointer-events-none absolute inset-0 z-20">/)
+    expect(overlaySrc).toMatch(/<div className="pointer-events-none absolute inset-0 z-20 \[container-type:size\]"/)
     // why the strip: at a 288 px player it is at least 38 px tall (its tallest item is the 32 px dismiss
     // button, over a one-line title's 17 px line, with 1.1cqw above and below; a two-line title is taller)
     // and the button's top is 7 px from the player's top, so the two would overlap
@@ -720,7 +872,8 @@ describe('the big Play shown while paused', () => {
     // wired up: the player hands the overlay its paused Play, and the caption hides in place
     expect(playerSrc).toContain('pausedPlay={showBigPlay ? bigPlayEl : null}')
     expect(playerSrc).toMatch(/aria-label="Play"\s+ref=\{setBigPlayEl\}/)
-    expect(overlaySrc).toContain("captionUnderPlay && 'invisible'")
+    expect(overlaySrc).toContain('const captionUnderPlay = useCaptionCovers(stackEl, captionEl, pausedPlay)')
+    expect(overlaySrc).toContain("(captionUnderPlay || captionOverStrip) && 'invisible'")
   })
 
   it('takes a tap on any part of it above the control bar on a touch screen (checks of Dec 1)', () => {

@@ -62,6 +62,54 @@ const FUNCTION_LETTER = /^[dfghFGHPQRSV]$/
 
 const ORDINALS = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth']
 
+/**
+ * A fraction's top or bottom that is read without saying where it ends: one number, letter or
+ * constant (squared or cubed at most), a word in \text, or a Leibniz part ("dy", "d squared y",
+ * "dx squared", "d of (3x)"). A fraction with anything longer says where it starts and ends: "the
+ * fraction 5 over 2 square root of x, end fraction", never the same words as 5 over 2, times the
+ * root ("5 over 2, times square root of x"). Any other power is longer too: "to the power 5" never
+ * says where the power ends, so x to the power 5, over 2, and x to the power 5 over 2 would sound
+ * the same.
+ */
+const PLAIN_POWER = String.raw`(?:\^(?:\{[23]\}|[23]))?`
+const PLAIN_PARTS = [
+  /^-?\d+(?:\.\d+)?$/,
+  new RegExp(String.raw`^(?:[a-zA-Z]|\d+|\\pi|\\theta)${PLAIN_POWER}$`),
+  /^\\(?:text|mathrm)\{[^{}]*\}$/,
+  new RegExp(String.raw`^d${PLAIN_POWER}\s*(?:[a-zA-Z]${PLAIN_POWER})?$`),
+  /^d\s*\(.*\)$/,
+]
+const isPlainPart = (tex: string): boolean => PLAIN_PARTS.some((re) => re.test(tex.trim()))
+
+/** Whether s at i (after spaces) is a power: a power straight after a fraction is on all of it. */
+const powerAt = (s: string, i: number): boolean => /^\s*\^/.test(s.slice(i))
+
+/** d/dx and d²/dx² are an operator: a bracket after one is read "of (", never "times". */
+const isLeibnizOperator = (numerator: string): boolean => /^d(?:\^\{?\d+\}?)?$/.test(numerator.trim())
+
+/** Commands that start a factor: after a fraction, one is a product ("1 over 2, times square root of x"). */
+const FACTOR_COMMANDS = new Set(['frac', 'dfrac', 'tfrac', 'sqrt', 'pi', 'theta', 'sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'ln', 'log', 'exp', 'arcsin', 'arccos', 'arctan', 'lim'])
+
+/** Whether s at i (after spaces) starts a factor: a number, a letter, a bracket, a root, a fraction or a function. */
+function factorAt(s: string, i: number): boolean {
+  let j = i
+  while (s[j] === ' ') j++
+  const ch = s[j]
+  if (ch === undefined) return false
+  if (/[a-zA-Z0-9(]/.test(ch)) return true
+  const command = ch === '\\' ? /^\\([a-zA-Z]+)/.exec(s.slice(j)) : null
+  return command ? FACTOR_COMMANDS.has(command[1] as string) : false
+}
+
+/** The words before a root's inside: \sqrt[3] is a cube root, \sqrt[5] a fifth root. */
+function rootWords(index: string): string {
+  const n = index.trim()
+  if (n === '' || n === '2') return 'square root of'
+  if (n === '3') return 'cube root of'
+  const ordinal = /^\d+$/.test(n) ? ORDINALS[Number(n)] : ''
+  return `${ordinal ? ordinal : `${texToSpeech(n).trim()}th`} root of`
+}
+
 function power(exp: string): string {
   // f^{(3)}(x) is the third derivative, not f cubed
   const order = /^\(\s*(\d+)\s*\)$/.exec(exp.trim())
@@ -104,13 +152,30 @@ export function texToSpeech(tex: string): string {
       i += s.startsWith('\\frac', i) ? 5 : 6
       const [num, a] = group(s, i)
       const [den, b] = group(s, a)
-      out += ` ${texToSpeech(num).trim()} over ${texToSpeech(den).trim()} `
+      const fraction = `${texToSpeech(num).trim()} over ${texToSpeech(den).trim()}`
+      // a top or bottom of more than one thing says where the fraction starts and ends, and a factor
+      // straight after it is a product: 5/(2√x) and (5/2)√x would otherwise sound the same. So does a
+      // fraction with a power on it: (1/x)² is not 1/x²
+      const plain = isPlainPart(num) && isPlainPart(den) && !powerAt(s, b)
+      const words = plain ? fraction : `the fraction ${fraction}, end fraction`
+      if (isLeibnizOperator(num)) {
+        out += ` ${words} `
+        afterFunction = true
+      } else out += ` ${words}${factorAt(s, b) ? ', times' : ''} `
       i = b
       continue
     }
     if (s.startsWith('\\sqrt', i)) {
-      const [arg, a] = group(s, i + 5)
-      out += ` square root of ${texToSpeech(arg).trim()} `
+      // \sqrt[3]{x^{2}}: the index in square brackets names the root
+      let at = i + 5
+      let index = ''
+      if (s[at] === '[') {
+        const close = s.indexOf(']', at)
+        index = s.slice(at + 1, close < 0 ? s.length : close)
+        at = close < 0 ? s.length : close + 1
+      }
+      const [arg, a] = group(s, at)
+      out += ` ${rootWords(index)} ${texToSpeech(arg).trim()} `
       i = a
       continue
     }

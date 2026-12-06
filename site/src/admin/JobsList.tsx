@@ -113,7 +113,7 @@ export function JobsList({ jobs, error, checkedAt, onRefresh }: JobsListProps) {
                   </div>
                   <div className="font-mono text-xs text-muted [overflow-wrap:anywhere]">{jobRef(job)}</div>
                   <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
-                    <StatusBadge status={job.status} />
+                    <StatusBadge job={job} />
                     <span className="tabular-nums" title={absoluteTime(job.updatedAt)}>
                       Updated {relativeTime(job.updatedAt, now)}
                     </span>
@@ -175,7 +175,7 @@ export function JobsList({ jobs, error, checkedAt, onRefresh }: JobsListProps) {
                         <div className="mt-0.5 font-mono text-xs text-muted">{jobRef(job)}</div>
                       </td>
                       <td className="px-3 py-3.5 align-baseline">
-                        <StatusBadge status={job.status} />
+                        <StatusBadge job={job} />
                       </td>
                       <td className="px-3 py-3.5 align-baseline text-muted">
                         {job.step || '-'}

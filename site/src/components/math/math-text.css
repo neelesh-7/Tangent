@@ -13,7 +13,7 @@
 
 /*
  * Inline maths tied to the text against it ("$a + b$.", renderInline.tsx). The tie is no-wrap, but
- * the formula itself keeps KaTeX's own line breaks (between its boxes, after a top-level + or =), so
+ * the formula itself keeps KaTeX's own line breaks (between its boxes, after a top-level operator such as + or a relation such as =), so
  * a long one wraps in a phone's column instead of running out of it. Chrome takes the break after a
  * box from the box's parent, so the last box is made inline: its no-wrap then holds a full stop,
  * comma or closing bracket after it, always. A trailing word ("-intercept", "s") is held only after

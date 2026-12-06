@@ -59,6 +59,11 @@ const SERVER_ADMIN_MODULE = '../../server/admin.ts'
 let serverChecks: Promise<ServerChecks> | null = null
 const server = (): Promise<ServerChecks> => (serverChecks ??= import(/* @vite-ignore */ SERVER_ADMIN_MODULE) as Promise<ServerChecks>)
 
+/** LaTeX shown as text: a dollar sign, a command, or a braced power or index. */
+const LATEX = /[$\\]|\^\{|_\{/
+/** A fraction run straight into a factor, so it reads as something else: "1/3h", "3/2√x", "1/2x³". */
+const FRACTION_INTO_FACTOR = /\d\/\d+[\p{L}√(]/u
+
 const JOB_1 = '3f2a9c1b-1111-4111-8111-111111111111'
 const JOB_2 = '7c0de4aa-2222-4222-8222-222222222222'
 
@@ -146,6 +151,17 @@ describe('buildReplaceBase', () => {
         expect(base.moments.length, lesson.id).toBeLessThanOrEqual(MAX_REPLACE_MOMENTS)
         // every lesson has Rewatch moments to re-time
         expect(base.moments.some((m) => m.kind === 'rewatch'), lesson.id).toBe(true)
+        // the labels the re-timing rows show are plain text: the notes' prompts lose their LaTeX
+        // before they are shortened, so none is cut inside its maths
+        for (const m of base.moments) expect(m.label, `${lesson.id} ${m.key}`).not.toMatch(LATEX)
+        // and their fractions keep their meaning: none runs straight into a factor ("1/3h", "3/2√x")
+        for (const m of base.moments) expect(m.label, `${lesson.id} ${m.key}`).not.toMatch(FRACTION_INTO_FACTOR)
+        if (lesson.id === 'mcv4u.u2.power-rule') {
+          // the callout at 8:19 tells 3/(2√x) from (3/2)√x
+          expect(base.moments.find((m) => m.kind === 'callout' && m.label.startsWith('Correction: Read this as'))?.label).toBe(
+            'Correction: Read this as 3/(2√x): all of 2√x is in the denominator (it is not (3/2)√x).',
+          )
+        }
 
         // the same video again ("Same timing"): the dashboard can save it, the server keeps exactly
         // that, and neither gate holds it back
@@ -849,6 +865,15 @@ describe('the pages render', () => {
     expect(changes).toContain('Poster: kept as it is')
     expect(changes).toContain('Captions: your choice below')
     expect(changes).toMatch(/Callout at 10:23 \(10:49\)/)
+
+    // a text with maths in it reads as plain maths, not LaTeX without its dollar signs
+    const withMaths: VideoMoments = {
+      ...quotientMoments(),
+      clockTimes: [{ where: 'Callout at 2:10', text: 'At 2:40 the board has $\\frac{dy}{dx} = e^{3x^{2}}$.', times: ['2:40'] }],
+    }
+    const mathsChanges = text(renderToStaticMarkup(createElement(WhatChanges, { moments: withMaths, base: quotientBase(), captions: null, poster: 'keep' })))
+    expect(mathsChanges).toContain('At 2:40 the board has dy/dx = e^(3x²).')
+    expect(mathsChanges).not.toMatch(LATEX)
   }, 120_000)
 
   /** A replacement job of the quotient rule, waiting for review, as the job page passes it. */
@@ -1016,6 +1041,35 @@ describe('the pages render', () => {
     const rejected = html({ status: 'rejected', step: 'rejected', outputs }, false)
     expect(noticeClass(rejected)).not.toContain('bg-warning-soft')
     expect(noticeClass(rejected)).toContain('bg-surface-2')
+  }, 120_000)
+
+  it("the re-timing panel shows a notes example's maths as plain text, also in a label the server kept from before (job b4e4a79d)", () => {
+    const quotient = quotientBase()
+    // labels as an older dashboard sent them: the prompt's LaTeX kept, and one cut short inside its maths
+    const kept = [
+      "Example 3: y = e^(3x² + 7x): Find $y'$ for $y = e^{3x^{2}+7x}$ using Leibniz notation.",
+      'Find $\\frac{dy}{dx}$ for $y = \\log_{3}\\left(5x^{2} - 2x\\right)$ using Leibniz notation.',
+      'Find $y = \\log_{7} e^{x^{5}…',
+    ]
+    const base: ReplaceBase = {
+      ...quotient,
+      moments: [
+        ...quotient.moments,
+        ...kept.map((label, i) => ({ kind: 'notes' as const, key: `notes:old-${i}`, label, base: 60 + i, live: 60 + i })),
+      ],
+    }
+    const { job, replaces } = replacementJob(base, null)
+    const page = text(
+      renderToStaticMarkup(createElement(RetimePanel, { job, replaces, editable: true, onSave: async () => {}, onAuthLost: noop, onState: noop })).replace(
+        /<!-- -->/g,
+        '',
+      ),
+    )
+    expect(page).toContain("Example 3: y = e^(3x² + 7x): Find y′ for y = e^(3x²+7x) using Leibniz notation.")
+    expect(page).toContain('Find dy/dx for y = log₃(5x² - 2x) using Leibniz notation.')
+    expect(page).toContain('Find y = log₇ e^(x⁵)…')
+    const at = page.indexOf('Examples in the notes and Rewatch links')
+    expect(page.slice(at, page.indexOf('Callouts', at))).not.toMatch(LATEX)
   }, 120_000)
 
   it('the re-timing panel explains a moment the video on the site now leaves out', () => {

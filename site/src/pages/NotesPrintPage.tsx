@@ -1,7 +1,7 @@
 import { useParams, useSearchParams } from 'react-router-dom'
 import { lessonIdFromKey } from '../content'
 import { SITE_NAME } from '../config'
-import { getLesson, lessonPath } from '../content/index'
+import { getLesson, lessonPath, type LessonLocation } from '../content/index'
 import { lessonNumber, paths } from '../components/course/courseHelpers'
 import { useDocumentTitle } from '../components/layout/useDocumentTitle'
 import { CaretText } from '../components/lesson/CaretText'
@@ -12,6 +12,7 @@ import { notesPrintHref } from '../components/print/printPaths'
 import { PrintToolbar } from '../components/print/PrintToolbar'
 import { useLightPaper } from '../components/print/useLightPaper'
 import { Button } from '../components/ui/Button'
+import { cx } from '../components/ui/cx'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ClockIcon } from '../components/ui/Icon'
 import { useSlugRedirect } from './slugRedirect'
@@ -19,7 +20,7 @@ import '../components/problem/worksheet.css'
 import '../components/print/print.css'
 
 /**
- * /print/notes/:lessonId?v=blank|filled — a lesson's written notes on paper
+ * /print/notes/:lessonId?v=blank|filled: a lesson's written notes on paper
  * (no app chrome): blank to fill in while watching, or filled in. On screen the
  * sheet lies on the site's grey page under the toolbar; only the sheet prints.
  * An old link with the lesson's id moves to the slug address (useSlugRedirect).
@@ -51,15 +52,9 @@ export default function NotesPrintPage() {
             ]}
           />
           <PaperSheet notes className="px-5 py-7 sm:px-12 sm:py-12">
-            <NotesSheet loc={loc} variant={variant} />
-            {/* kept with the notes' last block on paper, never on a page of its own */}
-            <footer className="mt-12 border-t border-line pt-3 text-xs text-muted break-before-avoid break-inside-avoid">
-              <p>
-                L{lessonNumber(loc.unit, loc.lesson)} <CaretText text={loc.lesson.title} /> · {variant === 'blank' ? 'Notes (blank)' : 'Notes (filled in)'} · {SITE_NAME} · Free
-                notes, written from the lesson video ·{' '}
-                <span className="break-all">{typeof window !== 'undefined' ? `${window.location.origin}${lessonPath(loc.lesson.id)}` : lessonPath(loc.lesson.id)}</span>
-              </p>
-            </footer>
+            {/* on paper the footer's copy closes the notes' last block, so it never prints on a page of its own */}
+            <NotesSheet loc={loc} variant={variant} paperAfter={<NotesFooter loc={loc} variant={variant} />} />
+            <NotesFooter loc={loc} variant={variant} className="print:hidden" />
           </PaperSheet>
         </>
       ) : (
@@ -88,5 +83,18 @@ export default function NotesPrintPage() {
         </main>
       )}
     </PrintFrame>
+  )
+}
+
+/** The notes' footer: on screen after the notes, on paper (its copy) with their last block. */
+function NotesFooter({ loc, variant, className }: { loc: LessonLocation; variant: NotesVariant; className?: string }) {
+  return (
+    <footer className={cx('mt-12 border-t border-line pt-3 text-xs text-muted', className)}>
+      <p>
+        L{lessonNumber(loc.unit, loc.lesson)} <CaretText text={loc.lesson.title} /> · {variant === 'blank' ? 'Notes (blank)' : 'Notes (filled in)'} · {SITE_NAME} · Free
+        notes, written from the lesson video ·{' '}
+        <span className="break-all">{typeof window !== 'undefined' ? `${window.location.origin}${lessonPath(loc.lesson.id)}` : lessonPath(loc.lesson.id)}</span>
+      </p>
+    </footer>
   )
 }

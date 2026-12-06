@@ -8,7 +8,10 @@ import { prepareCallouts } from './callouts'
  * the layout. React runs layout effects (and the state updaters they call) inside the commit, before
  * the browser has laid the new page out, so a read there forces the whole page's first layout early,
  * inside the long task that opening a lesson already is (250 to 360 ms in the browser simulations).
- * The overlay's useVideoFrame used to measure the player that way, at mount.
+ * The overlay used to measure the player that way, at mount, to find the picture's frame; then it took
+ * the frame from a ResizeObserver, which React rendered a task later, so the first frame of fullscreen
+ * and the first one back were painted at the old size (checks of Dec 6). Now the frame is CSS on the
+ * overlay's own size (a size container), laid out with the player: nothing to read, observe or render.
  *
  * The tests run without a DOM, so for the overlay React's hooks are a small runner instead: it keeps
  * their state, runs an effect when its deps change, attaches refs as a commit does and renders again at
@@ -133,6 +136,18 @@ const run = vi.hoisted(() => {
 
 vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...run.hooks }))
 
+/** flushSync as React runs it: the update inside is rendered and committed before it returns */
+const sync = vi.hoisted(() => ({ commit: () => {}, calls: 0 }))
+vi.mock('react-dom', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-dom')>()),
+  flushSync: <R,>(fn: () => R): R => {
+    sync.calls++
+    const out = fn()
+    if (run.dirty) sync.commit()
+    return out
+  },
+}))
+
 interface Read {
   /** 'commit' is inside React's commit (a forced layout); 'observer' is the ResizeObserver's callback, after layout */
   phase: 'commit' | 'observer'
@@ -142,7 +157,7 @@ const reads: Read[] = []
 let phase: Read['phase'] = 'commit'
 const player = { w: 1280, h: 720 }
 /** an element's own size where it isn't the player's (the caption's box) */
-const boxes = new Map<string, { w: number; h: number }>()
+const boxes = new Map<string, { w: number; h: number; y?: number }>()
 
 function logRead<T>(name: string, what: string, value: T): T {
   reads.push({ phase, what: `${name}.${what}` })
@@ -153,11 +168,12 @@ function logRead<T>(name: string, what: string, value: T): T {
 function stubElement(name: string): object {
   const style: Record<string, string> = {}
   const rect = () => {
-    const own = boxes.get(name) ?? player
+    const own: { w: number; h: number; y?: number } = boxes.get(name) ?? player
     // a width of its own (an inline style.width) is the width the browser gives it
     const w = style.width ? parseFloat(style.width) : own.w
     const h = own.h
-    return { x: 0, y: 0, left: 0, top: 0, width: w, height: h, right: w, bottom: h }
+    const y = own.y ?? 0
+    return { x: 0, y, left: 0, top: y, width: w, height: h, right: w, bottom: y + h }
   }
   return {
     name,
@@ -206,13 +222,6 @@ class FakeResizeObserver {
 }
 
 const watching = (target: object) => [...FakeResizeObserver.live].filter((ro) => ro.targets.has(target))
-
-/** What the browser does once it has laid the page out: each observer of the element gets its size. */
-function layOut(target: object, w: number, h: number) {
-  player.w = w
-  player.h = h
-  report(target, w, h)
-}
 
 /** Each observer of an element inside the player gets the element's size (the player's stays as it is). */
 function report(target: object, w: number, h: number) {
@@ -291,18 +300,41 @@ function show(next: Partial<CalloutOverlayProps> = {}) {
 }
 const find = (test: (el: Element) => boolean) => [...walk(tree)].find(([, el]) => test(el))?.[1]
 const stack = () => find((el) => nameOf(el) === 'lower stack')
-/** the box the title strip is drawn in (the frame, once known) */
+/** the box the title strip is drawn in (the picture's frame) */
 const titleBox = () => find((el) => el.props.className === '@container absolute')
-const overlayNode = () => {
-  const node = attached.get('root')?.node
-  if (!node) throw new Error('the overlay root has no element')
-  return node
-}
+const overlay = () => find((el) => nameOf(el) === 'overlay')
 const commitReads = () => reads.filter((r) => r.phase === 'commit').map((r) => r.what)
 
 /** A loaded lesson video, paused at the start (Html5Player hands the overlay its element). */
-function fakeVideo(): HTMLVideoElement {
-  return { readyState: 1, currentTime: 0, videoWidth: 1920, videoHeight: 1080, addEventListener() {}, removeEventListener() {} } as unknown as HTMLVideoElement
+function fakeVideo(videoWidth = 1920, videoHeight = 1080): HTMLVideoElement {
+  return { readyState: 1, currentTime: 0, videoWidth, videoHeight, addEventListener() {}, removeEventListener() {} } as unknown as HTMLVideoElement
+}
+
+/**
+ * A length of the frame's CSS (calc, min, cqw and cqh, the video's ratio) as the browser works it out
+ * in an overlay `w` by `h` px (the player) for a video `ratio` wide.
+ */
+function cssPx(expr: unknown, w: number, h: number, ratio: number): number {
+  expect(typeof expr, String(expr)).toBe('string')
+  const js = (expr as string)
+    .replace(/var\(--video-ratio\)/g, `(${ratio})`)
+    .replace(/([\d.]+)cqw/g, (_, n: string) => `(${(Number(n) / 100) * w})`)
+    .replace(/([\d.]+)cqh/g, (_, n: string) => `(${(Number(n) / 100) * h})`)
+    .replace(/calc\(/g, '(')
+    .replace(/min\(/g, 'Math.min(')
+  // nothing but numbers and arithmetic is left
+  expect(js.replace(/Math\.min/g, ''), String(expr)).toMatch(/^[\d.\s()+\-*/,]*$/)
+  return Function(`return ${js}`)() as number
+}
+/** each length of an element's frame style, worked out for the player's size */
+function frameAt(style: Record<string, unknown> | undefined, w: number, h: number, ratio = 16 / 9) {
+  expect(style).toBeDefined()
+  return Object.fromEntries(Object.entries(style!).map(([key, value]) => [key, cssPx(value, w, h, ratio)]))
+}
+function expectFrame(style: Record<string, unknown> | undefined, w: number, h: number, want: Record<string, number>, ratio = 16 / 9) {
+  const got = frameAt(style, w, h, ratio)
+  expect(Object.keys(got).sort()).toEqual(Object.keys(want).sort())
+  for (const [key, value] of Object.entries(want)) expect(got[key], `${key} at ${w} by ${h}`).toBeCloseTo(value, 6)
 }
 // First Principles opens on a title callout from 0 s
 const TITLE_AT_START = prepareCallouts([{ t: 0, until: 8.6, kind: 'title', text: 'Derivatives Using First Principles' }])
@@ -323,6 +355,8 @@ beforeEach(() => {
   // control bar is up and there is no caption or paused Play yet
   props = { video: fakeVideo(), callouts: TITLE_AT_START, enabled: false, controlsShown: true, caption: '', pausedPlay: null }
   tree = null
+  sync.commit = () => show()
+  sync.calls = 0
 })
 
 afterEach(() => {
@@ -331,83 +365,57 @@ afterEach(() => {
 })
 
 describe('the callout overlay on opening a lesson', () => {
-  it('mounts without reading the layout, and takes the player size from the observer that reports after layout', () => {
+  it('mounts without reading the layout or watching the player: the frame is CSS on the overlay’s size', () => {
     show()
-    // the old mount measured at once: overlay.clientWidth and overlay.clientHeight inside the commit
     expect(commitReads()).toEqual([])
     expect(reads).toEqual([])
-    expect(watching(overlayNode())).toHaveLength(1)
-    // no frame yet: the lower stack spans the player, and nothing is up before the first play
-    expect(stack()?.props.style).toBeUndefined()
-    expect(stack()?.props.className).toContain('inset-x-0')
+    // nothing observed while nothing shows (the old overlay watched its own size from the mount)
+    expect(FakeResizeObserver.live.size).toBe(0)
+    expect(overlay()?.props.ref).toBeUndefined()
+    // the overlay is a size container with the video's ratio, and the lower stack takes the picture's sides
+    expect(overlay()?.props.className?.split(' ')).toContain('[container-type:size]')
+    expect(overlay()?.props.style).toEqual({ '--video-ratio': 16 / 9 })
+    expectFrame(stack()?.props.style, 1280, 720, { left: 0, width: 1280 })
+    // nothing is up before the first play
     expect(titleBox()).toBeUndefined()
-
-    layOut(overlayNode(), 1280, 720)
-    expect(run.dirty).toBe(true)
-    show()
-    expect(stack()?.props.style).toEqual({ left: 0, width: 1280 })
-    expect(stack()?.props.className).not.toContain('inset-x-0')
-    expect(commitReads()).toEqual([])
   })
 
-  it('shows the title from 0 s at the first play, in the frame the observer gave (letterboxed fullscreen on a 16:10 screen)', () => {
-    show()
-    layOut(overlayNode(), 1280, 800)
+  it('shows the title from 0 s at the first play, on the picture’s top edge when fullscreen letterboxes it on a 16:10 screen', () => {
     show()
     // the first play (Html5Player's overlayOn)
     show({ enabled: true })
-    expect(titleBox()?.props.style).toEqual({ left: 0, top: 40, width: 1280, height: 720 })
-    expect(stack()?.props.style).toEqual({ left: 0, width: 1280 })
-    expect(commitReads()).toEqual([])
-  })
-
-  it('fills the player before the first callback, the frame of a 16:9 video in the 16:9 player', () => {
-    // never the case on a lesson page (the overlay is off until the first play, long after the
-    // first frame), but it holds if the overlay were on before the observer reported
-    show({ enabled: true })
-    expect(titleBox()?.props.style).toEqual({ inset: 0 })
-    expect(stack()?.props.style).toBeUndefined()
+    expectFrame(titleBox()?.props.style, 1280, 800, { left: 0, top: 40, width: 1280, height: 720 })
+    expectFrame(stack()?.props.style, 1280, 800, { left: 0, width: 1280 })
     expect(reads).toEqual([])
   })
 
-  it('follows the player size through fullscreen and back, and a callback with the same size changes nothing', () => {
+  it('follows the player into fullscreen and back in the layout itself, so no frame is painted at the old size (checks of Dec 6)', () => {
     show({ enabled: true })
-    const root = overlayNode()
-    layOut(root, 1280, 720)
+    const strip = titleBox()?.props.style
+    const lower = stack()?.props.style
+    // in the page
+    expectFrame(strip, 1280, 720, { left: 0, top: 0, width: 1280, height: 720 })
+    // an ultrawide screen pillarboxes the picture: the strip on its top edge, the stack from its left edge
+    expectFrame(strip, 2560, 1080, { left: 320, top: 0, width: 1920, height: 1080 })
+    expectFrame(lower, 2560, 1080, { left: 320, width: 1920 })
+    // a 16:10 screen letterboxes it
+    expectFrame(strip, 1280, 800, { left: 0, top: 40, width: 1280, height: 720 })
+    // back in the page on a phone, at the fractional size the layout gives
+    expectFrame(lower, 343.5, 193.21875, { left: 0, width: 343.5 })
+    // the same styles at every size: nothing waits for a callback or a render, and nothing is read
     show()
-    expect(titleBox()?.props.style).toEqual({ left: 0, top: 0, width: 1280, height: 720 })
-
-    // an ultrawide screen pillarboxes the picture
-    layOut(root, 2560, 1080)
-    show()
-    expect(titleBox()?.props.style).toEqual({ left: 320, top: 0, width: 1920, height: 1080 })
-    expect(stack()?.props.style).toEqual({ left: 320, width: 1920 })
-
-    layOut(root, 2560, 1080)
+    expect(titleBox()?.props.style).toEqual(strip)
+    expect(stack()?.props.style).toEqual(lower)
     expect(run.dirty).toBe(false)
-
-    // back from fullscreen on a phone, at the fractional size the layout gives (the entry's own size)
-    layOut(root, 343.5, 193.21875)
-    show()
-    const style = stack()?.props.style ?? {}
-    expect(style.left).toBeCloseTo(0, 6)
-    expect(style.width).toBeCloseTo(343.5, 6)
-    expect(commitReads()).toEqual([])
-  })
-
-  it('without a ResizeObserver reads nothing and keeps to the whole player', () => {
-    vi.stubGlobal('ResizeObserver', undefined)
-    show({ enabled: true })
+    expect(FakeResizeObserver.live.size).toBe(0)
     expect(reads).toEqual([])
-    expect(titleBox()?.props.style).toEqual({ inset: 0 })
   })
 
-  it('stops observing when the player goes', () => {
-    show()
-    const root = overlayNode()
-    expect(watching(root)).toHaveLength(1)
-    run.unmount()
-    expect(watching(root)).toHaveLength(0)
+  it('takes the video’s own ratio from its metadata (a 4:3 video pillarboxed in the 16:9 player)', () => {
+    show({ enabled: true, video: fakeVideo(1440, 1080) })
+    expect(overlay()?.props.style).toEqual({ '--video-ratio': 4 / 3 })
+    expectFrame(titleBox()?.props.style, 1280, 720, { left: 160, top: 0, width: 960, height: 720 }, 4 / 3)
+    expectFrame(stack()?.props.style, 1280, 720, { left: 160, width: 960 }, 4 / 3)
   })
 })
 
@@ -528,5 +536,87 @@ describe("the caption's box", () => {
     show({ enabled: true, caption: 'the limit as h goes to 0' })
     expect(nodeNamed('p').style.width).toBeUndefined()
     expect(reads).toEqual([])
+  })
+})
+
+describe('a caption that would cover the paused Play or the title strip', () => {
+  const hidden = () =>
+    find((el) => nameOf(el) === 'caption')
+      ?.props.className?.split(' ')
+      .includes('invisible') ?? false
+  const nodeOf = (name: string) => {
+    const hit = [...attached.values()].find((a) => (a.node as { name?: string }).name === name)
+    if (!hit) throw new Error(`no ${name} element`)
+    return hit.node
+  }
+
+  it('gives way as it comes, and in the observer’s callback its answer is committed before that frame is painted', () => {
+    // paused on a 320 px phone (a 288 px player): the Play 7 to 63 px down, a one-line caption 40 to 66
+    const play = stubElement('play') as unknown as HTMLElement
+    boxes.set('play', { w: 56, h: 56, y: 7 })
+    boxes.set('caption', { w: 264, h: 25.9, y: 40.1 })
+    show({ enabled: true, caption: 'the limit as h goes to 0', pausedPlay: play })
+    expect(hidden()).toBe(true)
+
+    // the phone turns (a 494 px player): the Play 51 to 131 px down, the caption 157 to 182. The
+    // observer reports after layout; the caption is back inside its callback, not a frame later
+    boxes.set('play', { w: 80, h: 80, y: 51 })
+    boxes.set('caption', { w: 470, h: 25, y: 157 })
+    let calls = sync.calls
+    report(nodeOf('caption'), 470, 25)
+    expect(sync.calls).toBeGreaterThan(calls)
+    expect(hidden()).toBe(false)
+
+    // and back: it gives way inside the callback too, so no frame shows it over the Play
+    boxes.set('play', { w: 56, h: 56, y: 7 })
+    boxes.set('caption', { w: 264, h: 25.9, y: 40.1 })
+    calls = sync.calls
+    report(nodeOf('caption'), 264, 25.9)
+    expect(sync.calls).toBeGreaterThan(calls)
+    expect(hidden()).toBe(true)
+  })
+
+  it('reads nothing and observes nothing while there is no caption', () => {
+    const play = stubElement('play') as unknown as HTMLElement
+    show({ enabled: true, caption: '', pausedPlay: play })
+    expect(reads).toEqual([])
+    expect(FakeResizeObserver.live.size).toBe(0)
+  })
+})
+
+describe('a caption that would leave a correction card too little room', () => {
+  const CORRECTION_AT_START = prepareCallouts([{ t: 0, until: 8, kind: 'correction', text: 'The limit is taken as h goes to 0, not x.' }])
+  /** the caption gives way to the card: out of the flow, unseen */
+  const yields = () => {
+    const classes = find((el) => nameOf(el) === 'caption')?.props.className?.split(' ') ?? []
+    return classes.includes('invisible') && classes.includes('absolute')
+  }
+  const captionNode = () => {
+    const hit = [...attached.values()].find((a) => (a.node as { name?: string }).name === 'caption')
+    if (!hit) throw new Error('no caption element')
+    return hit.node
+  }
+
+  it('gives way and comes back inside the observer’s callback, so fullscreen never paints a frame of the old answer', () => {
+    // fullscreen on a phone turned sideways: the stack 300 px tall over the controls, a two-line caption 50.5
+    player.h = 300
+    boxes.set('caption', { w: 300, h: 50.5 })
+    show({ enabled: true, callouts: CORRECTION_AT_START, caption: 'so the derivative of f at x is the limit as h goes to 0 of the slope of the secant' })
+    expect(yields()).toBe(false)
+    // measured as the caption came, in the layout effect, never with flushSync there
+    expect(sync.calls).toBe(0)
+
+    // back in the page on a 343 px player with the controls up: 97 px of stack, too little for the
+    // caption and the card's 44 px with the 8 px gap. The answer is committed inside the callback
+    player.h = 97
+    report(captionNode(), 300, 50.5)
+    expect(sync.calls).toBe(1)
+    expect(yields()).toBe(true)
+
+    // and into fullscreen again: the caption is back inside the callback too
+    player.h = 300
+    report(captionNode(), 300, 50.5)
+    expect(sync.calls).toBe(2)
+    expect(yields()).toBe(false)
   })
 })

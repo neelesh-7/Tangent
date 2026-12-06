@@ -4,12 +4,16 @@
  *    48 px and the field 58 px, so a practice card moved 10 to 20 px. Both now take one height per size.
  *  - learner-phone/math-keyboard-keys-under-44: MathLive draws its keys 42 px tall on a phone and its
  *    Math and abc tabs 42 by 34; they are 44 px now (the width of ten keys across is the exception).
+ *  - sweep-practice/keyboard-has-no-h: the Math layer had no h, which First Principles' typed answers
+ *    use (f(x + h), the difference quotient), so a phone student switched to abc for each one.
  * Rendered to static markup (no DOM); the CSS and MathLive's own stylesheet are read as text.
  */
 import type { VirtualKeyboardKeycap } from 'mathlive'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { skills } from '../../content/index'
+import { generateWith } from '../../engine/generate'
 import mathCss from './math-input.css?raw'
 import { CALCULUS_KEYBOARD } from './keyboard'
 import { MathInput, type MathInputSize } from './MathInput'
@@ -127,5 +131,30 @@ describe('the on-screen log key', () => {
     expect(inserts).toEqual(['\\log_{10}\\left(#0\\right)', '\\log\\left(#0\\right)'])
     const ln = keys.find((k) => k.latex === '\\ln')
     expect(ln?.insert).toBe('\\ln\\left(#0\\right)')
+  })
+})
+
+describe('the on-screen keyboard’s variables', () => {
+  const keys = ('rows' in CALCULUS_KEYBOARD ? CALCULUS_KEYBOARD.rows : []).flat().filter((k): k is Partial<VirtualKeyboardKeycap> => typeof k !== 'string')
+  const own = new Set(keys.map((k) => k.latex))
+  const longPress = new Set(keys.flatMap((k) => (Array.isArray(k.variants) ? k.variants.map((v) => (typeof v === 'string' ? v : v.latex)) : [])))
+
+  it('gives every variable a typed answer uses a key of its own (h for First Principles was only on the abc layer)', () => {
+    // the variables of every skill's typed answers, a few seeds per difficulty, with and without a target
+    const used = new Map<string, string>()
+    for (const skill of Object.values(skills))
+      for (const difficulty of [1, 2, 3] as const)
+        for (const target of [undefined, ...skill.misconceptionIds])
+          for (let seed = 1; seed <= 3; seed++) {
+            const p = generateWith(skill.id, seed, target ? { difficulty, targetMisconception: target } : { difficulty })
+            for (const part of p.parts) if (part.answer.kind === 'expression') for (const v of part.answer.vars) if (!used.has(v)) used.set(v, skill.id)
+          }
+    expect([...used.keys()].sort()).toEqual(['h', 'x', 'y'])
+    for (const [v, skill] of used) expect(own.has(v), `${v} (${skill}) has no key of its own`).toBe(true)
+  }, 300_000)
+
+  it('keeps t and the other letters as a long press on x', () => {
+    expect(own.has('t')).toBe(false)
+    for (const v of ['t', 'a', 'b', 'k', 'n', 'r', '\\theta']) expect(longPress.has(v), v).toBe(true)
   })
 })

@@ -25,7 +25,7 @@ import { ACCOUNT_HINT_KEY } from '../progress/sync'
 import { onStatsSwitch, statsAllowed, statsDebug, statsSwitchOn } from './consent'
 import { STATS_PATH, metricSpec, torontoDay, type PageKind, type StatsTuple } from './contract'
 import { keepTuple, observe, quarterOf, type KnownIds } from './derive'
-import { BEAT_MS, type StatsLocation, type StatsRouter } from './index'
+import { BEAT_MS, RESTORE_WAIT_MS, type StatsLocation, type StatsRouter } from './index'
 import { gate, loadMarks, saveMarks, visitEvents } from './marks'
 import { deviceOf, pageEvents, sourceOf } from './pages'
 import { createQueue, type StatsQueue } from './queue'
@@ -34,8 +34,9 @@ import { createQueue, type StatsQueue } from './queue'
 const TAB_KEY = 'tangent.stats.tab'
 /**
  * sessionStorage: when this tab last sent a beat (ms). Written only as a page leaves (pagehide) and
- * taken back by the next page in the same tab, so a reload or another full load within 2 minutes
- * does not beat again and "on the site now" counts the tab once. Never sent. A copy of the tab
+ * taken back by the next page in the same tab (or by a page kept in memory that Back or Forward
+ * shows again: cameBack), so a reload or another full load within 2 minutes does not beat again
+ * and "on the site now" counts the tab once. Never sent. A copy of the tab
  * (Duplicate, a link opened in a new tab) is made while a page is open, so it finds nothing here
  * and beats at once. The exception: a copy made in the few seconds between a page leaving and the
  * next page starting to count (or after the next page never started) waits at most 2 minutes for
@@ -60,6 +61,10 @@ interface Runtime {
   /** this tab's last beat (ms): this page's own, or one handed over by a page that left the tab */
   lastBeat: number
   beatTimer: ReturnType<typeof setTimeout> | null
+  /** this page has left (pagehide): shown again, it is back from memory (Back or Forward) */
+  left: boolean
+  /** back from memory: waiting for the beat the page it replaces hands over (cameBack) */
+  handoverTimer: ReturnType<typeof setTimeout> | null
 }
 
 let runtime: Runtime | null = null
@@ -193,10 +198,24 @@ function takeHandedBeat(now: number): number {
   }
 }
 
-/** The page leaves (pagehide): the next page in this tab beats only once this beat is 2 minutes old. */
+/** A beat handed over by a page that left this tab, not taken yet. */
+function beatHandedOver(): boolean {
+  try {
+    return sessionStorage.getItem(BEAT_KEY) !== null
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The page leaves (pagehide): the next page in this tab beats only once the tab's last beat is 2
+ * minutes old. That is this page's own, or one handed over that it has not taken yet.
+ */
 function handOverBeat(): void {
   const rt = runtime
-  if (!rt || rt.lastBeat <= 0) return
+  if (!rt) return
+  rt.lastBeat = Math.max(rt.lastBeat, takeHandedBeat(Date.now()))
+  if (rt.lastBeat <= 0) return
   try {
     sessionStorage.setItem(BEAT_KEY, String(rt.lastBeat))
   } catch {
@@ -205,9 +224,40 @@ function handOverBeat(): void {
 }
 
 /**
+ * Back or Forward shows this page again from memory. Chrome shows it (visibilitychange, pageshow)
+ * before the page it replaces leaves, so that page's last beat (handOverBeat, in its pagehide)
+ * comes a moment later, through a storage event. With no beat handed over yet, this waits for one,
+ * RESTORE_WAIT_MS at most, before deciding to beat: else one tab would count as 2 for up to 2
+ * minutes.
+ */
+function cameBack(): void {
+  const rt = runtime
+  if (!rt) return
+  rt.left = false
+  if (rt.handoverTimer !== null) return
+  if (beatHandedOver()) {
+    beatWhenDue()
+    return
+  }
+  if (rt.beatTimer !== null) clearTimeout(rt.beatTimer)
+  rt.beatTimer = null
+  rt.handoverTimer = setTimeout(handedOver, RESTORE_WAIT_MS)
+}
+
+/** A beat was handed over (a storage event), or the wait for one ran out: decides now. */
+function handedOver(): void {
+  const rt = runtime
+  if (!rt) return
+  if (rt.handoverTimer !== null) clearTimeout(rt.handoverTimer)
+  rt.handoverTimer = null
+  beatWhenDue()
+}
+
+/**
  * Beats now when this tab's last beat is 2 minutes old (or there was none), else sets the next beat
  * for then. The last beat is this page's own or one handed over by a page that left this tab (a
- * reload, a full load, Back to a page kept in memory), so a tab is one beat in any 2 minutes.
+ * reload, a full load, Back to a page kept in memory: cameBack), so a tab is one beat in any 2
+ * minutes.
  */
 function beatWhenDue(): void {
   const rt = runtime
@@ -250,7 +300,15 @@ export function startStats(router: StatsRouter, replay?: () => void, baseline?: 
       delayMs: debug ? DEBUG_FLUSH_MS : undefined,
       onSend: debug ? (events) => console.info('[tangent stats] sent', events) : undefined,
     })
-    const rt: Runtime = { queue, currentKind: 'home', lastPageId: null, lastBeat: 0, beatTimer: null }
+    const rt: Runtime = {
+      queue,
+      currentKind: 'home',
+      lastPageId: null,
+      lastBeat: 0,
+      beatTimer: null,
+      left: false,
+      handoverTimer: null,
+    }
     runtime = rt
 
     // progress: diff each change against the one before (the baseline always moves)
@@ -271,17 +329,31 @@ export function startStats(router: StatsRouter, replay?: () => void, baseline?: 
         if (rt.beatTimer !== null) clearTimeout(rt.beatTimer)
         rt.beatTimer = null
         sendNow()
-      } else {
+      } else if (rt.left) {
+        // shown again after it left: back from memory (Chrome fires this before pageshow)
+        cameBack()
+      } else if (rt.handoverTimer === null) {
         beatWhenDue()
       }
     })
     window.addEventListener('pagehide', () => {
+      // kept in memory, its timers must not run when it is shown again: cameBack decides then
+      if (rt.beatTimer !== null) clearTimeout(rt.beatTimer)
+      if (rt.handoverTimer !== null) clearTimeout(rt.handoverTimer)
+      rt.beatTimer = null
+      rt.handoverTimer = null
+      rt.left = true
       handOverBeat()
       sendNow()
     })
-    // Back or Forward to this page kept in memory: beats again from the tab's last beat
+    // Back or Forward to this page kept in memory: beats again from the tab's last beat (only
+    // when a visibilitychange has not already shown it again, so cameBack decides once)
     window.addEventListener('pageshow', (e) => {
-      if (e.persisted) beatWhenDue()
+      if (e.persisted && rt.left) cameBack()
+    })
+    // the beat the page this one replaced hands over as it leaves, after this page is shown again
+    window.addEventListener('storage', (e) => {
+      if (e.key === BEAT_KEY && !rt.left && beatHandedOver()) handedOver()
     })
 
     // what happened before this code loaded, then the page the tab is on now

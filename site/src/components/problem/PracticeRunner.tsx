@@ -271,11 +271,11 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
   }, [])
 
   const finish = useCallback(
-    (bonusRedeemed: boolean) => {
+    (bonusRedeemed: boolean, scroll: ScrollBehavior = scrollBehavior()) => {
       if (!closeSession(bonusRedeemed)) return
       setBonusOffer(null)
       setFinished(true)
-      window.scrollTo({ top: 0, behavior: scrollBehavior() })
+      window.scrollTo({ top: 0, behavior: scroll })
     },
     [closeSession],
   )
@@ -305,8 +305,9 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
             closeSession(bonusRedeemed)
             return
           }
-          // the page is going away (back from the back/forward cache, it shows the summary)
-          finish(bonusRedeemed)
+          // the page is going away (back from the back/forward cache, it shows the summary). Nobody sees
+          // this scroll, and a smooth one may not finish on a page being frozen: to the top at once
+          finish(bonusRedeemed, 'auto')
           // the store's own save on pagehide may have run already, and a later one never comes: save now
           flushProgress()
         },

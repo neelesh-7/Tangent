@@ -11,11 +11,13 @@
  * for every question on the sheet (worksheetSet.ts).
  *
  * On paper (printFit.ts): a question that fits in half a page is kept whole; a taller one may break
- * between its blocks but never inside one (the stem stays with its first part, each part's prompt
- * with its answer, each solution step whole, the "Video" line with the last step), and the footer
- * stays with the last question, so no page carries only a leftover line. Each question and part
- * has a little padding at its top on paper, so a fraction raised above the first line stays on its
- * own page instead of showing at the foot of the page before.
+ * between its blocks but never inside one (the stem stays with its first part when the two fit in
+ * half a page, each part's prompt with its answer, each solution step whole, the "Video" line with
+ * the last step), and the footer stays with the last question, so no page carries only a leftover
+ * line. Each question and part has a little padding at its top on paper, so a fraction raised above
+ * the first line stays on its own page instead of showing at the foot of the page before. A list of
+ * choices, or an answer in the Answers box, takes the page's whole width on paper when a piece of
+ * its maths would not fit in half of it (it ran off the page, and Chrome shrank the whole sheet).
  *
  * The footer is the sheet's last block on screen; on paper a copy of it closes the last question
  * instead. Chrome keeps a block with the one before it (break-before: avoid) by breaking earlier, but
@@ -43,7 +45,7 @@ import type { ProblemEntry } from '../problem/problemSet'
 import { SolutionSteps } from '../problem/SolutionSteps'
 import { cx } from '../ui/cx'
 import { formatClock } from '../ui/format'
-import { keepQuestionWhole } from './printFit'
+import { choicesTwoAcross, fitsHalfWidth, keepQuestionWhole, keepStemWithFirstPart } from './printFit'
 import { worksheetHref } from './printPaths'
 import { paperText, worksheetEntries, worksheetInstructions, type WorksheetVariant } from './worksheetSet'
 
@@ -209,7 +211,8 @@ function AnswerLine({ part }: { part: ProblemPart }) {
 function Choices({ part, mark = false }: { part: ProblemPart; mark?: boolean }) {
   if (part.answer.kind !== 'choice') return null
   return (
-    <ol className="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-2 text-lg text-ink sm:grid-cols-2">
+    // on paper one choice to a row when one of them is too wide for half the page (printFit.ts); the screen is as before
+    <ol className={cx('grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-2 text-lg text-ink sm:grid-cols-2', !choicesTwoAcross(part) && 'print:grid-cols-[minmax(0,1fr)]')}>
       {part.answer.choices.map((c, j) => (
         <li key={c.id} className="flex gap-2.5">
           <span
@@ -234,38 +237,44 @@ const PRINT_TOP = 'print:pt-2'
 
 /**
  * The question itself: stem, marks, figure and each part's prompt. On paper the stem stays with what
- * follows it; `wholeParts` keeps each part (its prompt and answer line) on one page, for the questions;
- * the solutions keep each prompt with its answer and let the steps under it break between them.
+ * follows it when that opening fits in half a page (printFit.ts: a taller one, such as a student's work
+ * to check, may end a page with the first part on the next), and always with its graph. The questions
+ * keep each part (its prompt and answer line) on one page; the solutions keep each prompt with its
+ * answer and let the steps under it break between them.
  */
 function QuestionBody({
   problem,
-  wholeParts,
+  variant,
   children,
   after,
 }: {
   problem: Problem
-  wholeParts: boolean
+  variant: WorksheetVariant
   children: (part: ProblemPart, j: number) => ReactNode
   /** the question's last block, after its parts */
   after?: ReactNode
 }) {
   const multi = problem.parts.length > 1
   const stem = paperText(problem.stem)
+  const wholeParts = variant === 'questions'
+  const stemKept = keepStemWithFirstPart(problem, variant)
   return (
     <div className="min-w-0 flex-1 space-y-4">
-      <div className="flex items-start gap-3 break-inside-avoid break-after-avoid">
+      {/* the stem always stays with its graph; when the opening may part, the break falls after the graph */}
+      <div className={cx('flex items-start gap-3 break-inside-avoid', (stemKept || problem.figure !== undefined) && 'break-after-avoid')}>
         {stem ? <MathText block source={stem} className="min-w-0 flex-1 text-lg leading-relaxed text-ink" /> : <span className="flex-1" />}
         <MarksTag possible={itemMarks(problem)} className="mt-0.5 shrink-0 text-lg" />
       </div>
       {problem.figure ? (
-        <figure className="w-full max-w-xs break-inside-avoid break-after-avoid">
+        <figure className={cx('w-full max-w-xs break-inside-avoid', stemKept && 'break-after-avoid')}>
           <Graph spec={problem.figure} />
         </figure>
       ) : null}
       {problem.parts.map((part, j) => {
         const prompt = paperText(part.prompt)
         return (
-          <div key={part.id} className={cx('space-y-3', j > 0 && PRINT_TOP, wholeParts && 'break-inside-avoid')}>
+          // the first part can start a page too when its stem may part from it
+          <div key={part.id} className={cx('space-y-3', (j > 0 || !stemKept) && PRINT_TOP, wholeParts && 'break-inside-avoid')}>
             {prompt || multi ? (
               <div className="flex gap-2 text-lg leading-relaxed text-ink break-inside-avoid break-after-avoid">
                 {multi ? <span className="shrink-0 font-semibold">{partLetter(j)}</span> : null}
@@ -287,7 +296,7 @@ function QuestionBody({
  * would not do (see the file's comment). The space keeps its 16 px gap (mt-4 over the part's 12 px), and
  * the copy sits in the same box after it, so the part's spacing (and the screen) is as before.
  */
-function WorksheetQuestion({ number, problem, after }: { number: number; problem: Problem; after?: ReactNode }) {
+export function WorksheetQuestion({ number, problem, after }: { number: number; problem: Problem; after?: ReactNode }) {
   const multi = problem.parts.length > 1
   const needsWork = problem.parts.some((p) => p.answer.kind !== 'choice')
   const lastPart = problem.parts.length - 1
@@ -296,7 +305,7 @@ function WorksheetQuestion({ number, problem, after }: { number: number; problem
       <div className="flex gap-3">
         <span className="w-7 shrink-0 text-lg font-bold tabular-nums text-ink">{number}.</span>
         <div className="min-w-0 flex-1 space-y-4">
-          <QuestionBody problem={problem} wholeParts>
+          <QuestionBody problem={problem} variant="questions">
             {(part, j) => (
               <>
                 <Choices part={part} />
@@ -320,6 +329,15 @@ function WorksheetQuestion({ number, problem, after }: { number: number; problem
   )
 }
 
+/** A part's answer in LaTeX, or '' when it has none to show. */
+function answerLatex(part: ProblemPart): string {
+  try {
+    return answerToLatex(part)
+  } catch {
+    return ''
+  }
+}
+
 /** "B" for a choice part, otherwise the answer's LaTeX. */
 function finalAnswer(part: ProblemPart) {
   if (part.answer.kind === 'choice') {
@@ -331,13 +349,15 @@ function finalAnswer(part: ProblemPart) {
       </>
     ) : null
   }
-  let latex = ''
-  try {
-    latex = answerToLatex(part)
-  } catch {
-    latex = ''
-  }
+  const latex = answerLatex(part)
   return latex ? <Tex latex={latex} /> : <span className="italic text-muted">see the solution</span>
+}
+
+/** The maths of the answer finalAnswer shows: the right choice's label, or the answer's LaTeX. */
+function finalAnswerSource(part: ProblemPart): string {
+  if (part.answer.kind === 'choice') return part.answer.choices.find((c) => c.correct)?.label ?? ''
+  const latex = answerLatex(part)
+  return latex ? `$${latex}$` : ''
 }
 
 /** Jensen-style box of final answers only, for a quick self-check. */
@@ -349,7 +369,8 @@ function AnswersBox({ entries, headingId, Heading }: { entries: ProblemEntry[]; 
       </Heading>
       <ol className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-2 text-[1.02rem] text-ink sm:grid-cols-2 print:grid-cols-2">
         {entries.map(({ problem }, i) => (
-          <li key={i} className="flex gap-2 break-inside-avoid">
+          // on paper an answer too wide for half the box takes the whole row (printFit.ts); the screen is as before
+          <li key={i} className={cx('flex gap-2 break-inside-avoid', problem.parts.some((part) => !fitsHalfWidth(finalAnswerSource(part))) && 'print:col-span-2')}>
             <span className="w-7 shrink-0 font-bold tabular-nums">{i + 1}.</span>
             <span className="tg-accent min-w-0 flex-1 space-y-1">
               {problem.parts.map((part, j) => (
@@ -372,7 +393,7 @@ function AnswersBox({ entries, headingId, Heading }: { entries: ProblemEntry[]; 
  * that by taking the last step over with them, also when the last part began pages earlier, because the
  * block is inside the question (from the sheet's level it was not honoured, see the file's comment).
  */
-function SolvedQuestion({ number, problem, after }: { number: number; problem: Problem; after?: ReactNode }) {
+export function SolvedQuestion({ number, problem, after }: { number: number; problem: Problem; after?: ReactNode }) {
   const video = problem.video
   // the time in the video that plays now (a replaced video has its own); null when the moment isn't in it
   const videoT = video && Number.isFinite(video.t) ? videoMoment(video.lessonId, video.t) : null
@@ -395,7 +416,7 @@ function SolvedQuestion({ number, problem, after }: { number: number; problem: P
         <div className="min-w-0 flex-1 space-y-4">
           <QuestionBody
             problem={problem}
-            wholeParts={false}
+            variant="solutions"
             after={
               videoLine || after ? (
                 // with no Video line the block is empty on screen: -mt-4 takes back the 16 px gap the parts leave above it

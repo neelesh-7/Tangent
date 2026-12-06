@@ -74,8 +74,11 @@ export function SessionSummary({ mode, entries, results, times, lessonId, scope,
   const step = next && !(mode === 'practice' && next.kind === 'practice' && next.lessonId === lessonId) ? next : null
   const untimedTest = mode === 'unit-test' && variant === 'untimed'
 
+  // The runner's finish() scrolls the page to the top (smoothly, unless motion is reduced). The focus
+  // must not scroll: a focus scroll jumps at once and cuts that scroll short, so the summary opened
+  // 80 px down with the back link under the header (simulations, Dec 6).
   useEffect(() => {
-    headingRef.current?.focus({ preventScroll: false })
+    headingRef.current?.focus({ preventScroll: true })
   }, [])
 
   const restartLabel = mode === 'review' ? 'New review set' : mode === 'unit-test' ? 'Retake with new questions' : 'Practice again'

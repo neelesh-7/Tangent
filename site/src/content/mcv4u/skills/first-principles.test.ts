@@ -386,3 +386,29 @@ describe('first-principles skills', () => {
     expect(avg).toBeLessThan(22)
   }, 120_000)
 })
+
+describe('an inline limit of a bracket can wrap in a phone’s column', () => {
+  // KaTeX ends a line only after a + or − outside \left…\right: "The line should be lim(−2x − h + 6)."
+  // was one box, 18 px past a worksheet solution's column at 320 px
+  it('is written with plain brackets in the solutions and the explanations of every skill', () => {
+    const found: string[] = []
+    let plain = 0
+    for (const skill of firstPrinciplesSkills)
+      for (const difficulty of DIFFICULTIES)
+        for (const target of [undefined, ...skill.misconceptionIds])
+          for (let seed = 1; seed <= 20; seed++) {
+            const p = generateWith(skill.id, seed, target ? { difficulty, targetMisconception: target } : { difficulty })
+            for (const part of p.parts)
+              for (const text of [...part.steps.map((s) => s.text), ...part.misconceptions.map((m) => m.explanation)])
+                for (const m of text.matchAll(/\$\$[\s\S]+?\$\$|\$([^$]+?)\$/g)) {
+                  const inline = m[1]
+                  if (inline === undefined) continue
+                  if (/\\lim_\{h \\to 0\}\s*\\left\(.*[+-].*\\right\)/.test(inline) && found.length < 10) found.push(`${skill.id} seed ${seed} d${difficulty} ${target ?? ''}: ${inline}`)
+                  if (/\\lim_\{h \\to 0\}\(/.test(inline)) plain++
+                }
+          }
+    expect(found).toEqual([])
+    // the find-the-error explanations and the limit-brackets one do have them
+    expect(plain).toBeGreaterThan(0)
+  }, 300_000)
+})

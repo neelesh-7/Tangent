@@ -1,7 +1,8 @@
 /**
  * Board examples for SymPy (check_answers.py --job): what was written on the board as the answer,
- * next to the function it came from. The worker checks them during processing; the results of
- * the last run are listed under the form.
+ * next to the function it came from. The worker checks them while it processes the recording and
+ * again as it publishes (the intro says which is still to come); the results of the last run are
+ * listed under the form.
  */
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { buttonClass, cx, inputClass } from '../components/progress/styles'
@@ -26,6 +27,7 @@ export function AnswersForm({
   lockedWhy,
   checks,
   missingWhy = null,
+  checkText = null,
   onSave,
 }: {
   initial: Pair[]
@@ -35,6 +37,8 @@ export function AnswersForm({
   checks: JobChecks | null
   /** with no SymPy results, why the worker won't make any (missingWhy in jobStatusText.ts); null while it still may */
   missingWhy?: string | null
+  /** when the worker checks the examples (answersCheckText in jobStatusText.ts); null for a job it won't check again */
+  checkText?: string | null
   onSave: (pairs: Pair[]) => Promise<void>
 }) {
   const id = useId()
@@ -77,8 +81,7 @@ export function AnswersForm({
         One row per board answer, in SymPy syntax: <code className="font-mono">x**2</code> or <code className="font-mono">x^2</code>,{' '}
         <code className="font-mono">3*x</code>, <code className="font-mono">e**x</code>, <code className="font-mono">ln(x)</code>,{' '}
         <code className="font-mono">sqrt(x)</code>, <code className="font-mono">sin(x)</code>. Write <code className="font-mono">x*sin(x)</code>, not{' '}
-        <code className="font-mono">xsin(x)</code>. Single letters other than the variable are constants. The worker checks these while it processes the
-        recording.
+        <code className="font-mono">xsin(x)</code>. Single letters other than the variable are constants.{checkText ? ` ${checkText}` : null}
       </p>
       {!editable ? <Notice>{lockedWhy}, so its examples can't change.</Notice> : null}
 

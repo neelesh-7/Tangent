@@ -42,6 +42,12 @@ import type { Choice, Difficulty, GenerateOptions, Misconception, Problem, Probl
 
 const LESSON_ID = 'mcv4u.u1.first-principles'
 const LIM = '\\lim_{h \\to 0}'
+/**
+ * The limit of a bracket inside a sentence: plain brackets, not \left( \right), so KaTeX may end a line
+ * after a + or a − inside them. A \left…\right bracket is one box: "lim(−2x − h + 6)." ran 18 px out of
+ * a worksheet solution's 160 px column at 320 px. Display lines keep \left( \right).
+ */
+const limOf = (inside: string): string => `${LIM}(${inside})`
 
 export const FIRST_PRINCIPLES_IDS = {
   fxh: 'mcv4u.first-principles.fxh',
@@ -711,7 +717,7 @@ function polyInfo(w: PolyWork, id: PolyMisconception, derivative = true): Miscon
     case 'h-zero-too-early':
       return {
         label: 'Plugged in $h = 0$ too early',
-        explanation: `Plugging $h = 0$ into $\\frac{${monosLatex(w.num)}}{h}$ gives $\\frac{${zeroSubLatex(w.num)}}{0} = \\frac{0}{0}$, which is undefined, not $0$. There's an $h$ in every term, so divide one $h$ out of each term first, $${LIM}\\left(${monosLatex(w.dq)}\\right)$, and then send $h$ to $0$.`,
+        explanation: `Plugging $h = 0$ into $\\frac{${monosLatex(w.num)}}{h}$ gives $\\frac{${zeroSubLatex(w.num)}}{0} = \\frac{0}{0}$, which is undefined, not $0$. There's an $h$ in every term, so divide one $h$ out of each term first, $${limOf(monosLatex(w.dq))}$, and then send $h$ to $0$.`,
       }
   }
 }
@@ -1689,7 +1695,7 @@ function polyErrorWork(p: Poly, error: (typeof ERROR_POLY)[number]): ShownWork {
         correctSym: monosSym(w.dq),
         info: {
           label: 'Plugged in $h = 0$ too early',
-          explanation: `The first error is on ${lineRef(4)}: you can't plug in $h = 0$ while $h$ is still in the denominator, because that gives $0$ on the bottom (undefined). There's an $h$ in every term, so first divide one $h$ out of each term: $${LIM}\\left(${monosLatex(w.dq)}\\right)$. Then send $h$ to $0$.`,
+          explanation: `The first error is on ${lineRef(4)}: you can't plug in $h = 0$ while $h$ is still in the denominator, because that gives $0$ on the bottom (undefined). There's an $h$ in every term, so first divide one $h$ out of each term: $${limOf(monosLatex(w.dq))}$. Then send $h$ to $0$.`,
         },
         moment: AT.cantPlugZero,
         seconds: 130,
@@ -1706,7 +1712,7 @@ function polyErrorWork(p: Poly, error: (typeof ERROR_POLY)[number]): ShownWork {
         correctSym: monosSym(w.dq),
         info: {
           label: H_TO_ONE_LABEL,
-          explanation: `The first error is on ${lineRef(4)}: divide **one** $h$ out of each term, so $\\frac{${monoLatex(m2)}}{h} = ${monoLatex({ ...m2, j: m2.j - 1 })}$, not $${monoLatex({ ...m2, j: 0 })}$. The line should be $${LIM}\\left(${monosLatex(w.dq)}\\right)$.`,
+          explanation: `The first error is on ${lineRef(4)}: divide **one** $h$ out of each term, so $\\frac{${monoLatex(m2)}}{h} = ${monoLatex({ ...m2, j: m2.j - 1 })}$, not $${monoLatex({ ...m2, j: 0 })}$. The line should be $${limOf(monosLatex(w.dq))}$.`,
         },
         moment: AT.divideH,
         seconds: 130,
@@ -1967,7 +1973,7 @@ function notationPolyInfo(id: NotationId, inside: string): MisconceptionInfo {
     case 'limit-brackets':
       return {
         label: 'Left out the brackets after the limit',
-        explanation: `Once there's more than one term, put them in brackets after the limit: $${LIM}\\left(${inside}\\right)$. Without brackets it looks like the limit only applies to the first term, the same way $-5x + h$ looks like the $-5$ only multiplies the $x$.`,
+        explanation: `Once there's more than one term, put them in brackets after the limit: $${limOf(inside)}$. Without brackets it looks like the limit only applies to the first term, the same way $-5x + h$ looks like the $-5$ only multiplies the $x$.`,
       }
     case 'wrong-limit-variable':
       return {

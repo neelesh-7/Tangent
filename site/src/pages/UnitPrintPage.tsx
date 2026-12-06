@@ -49,7 +49,7 @@ function findUnit(unitId: string): { course: Course; unit: Unit } | undefined {
 }
 
 /**
- * /print/unit/:unitId?kind=notes|notes-filled|workbook|workbook-solutions —
+ * /print/unit/:unitId?kind=notes|notes-filled|workbook|workbook-solutions:
  * every READY lesson of a unit in one printable package (no app chrome): a
  * cover with the contents and learning goals, then each lesson's notes or
  * worksheet on its own pages. Workbooks use one fixed set number per unit
@@ -214,28 +214,27 @@ function UnitPackage({ course, unit, kind, seedParam }: { course: Course; unit: 
           ) : null}
         </section>
 
-        {included.map((loc, i) => (
-          <Fragment key={loc.lesson.id}>
-            <div className="mt-16 break-before-page border-t-2 border-dashed border-line-strong pt-10 print:mt-0 print:border-0 print:pt-0">
-              {notes ? (
-                <NotesSheet loc={loc} variant={kind === 'notes' ? 'blank' : 'filled'} level={2} />
-              ) : (
-                <WorksheetSheet
-                  loc={loc}
-                  seed={seed}
-                  variant={kind === 'workbook' ? 'questions' : 'solutions'}
-                  level={2}
-                  paperAfter={i === last ? <footer className={UNIT_FOOTER}>{footerText}</footer> : undefined}
-                />
-              )}
-            </div>
-            {i === last ? (
-              // kept with the last lesson's end on paper, never on a page of its own; a workbook prints its
-              // copy inside the last question instead, after the sheet's own footer (WorksheetSheet.tsx)
-              <footer className={cx(UNIT_FOOTER, 'break-before-avoid break-inside-avoid', !notes && 'print:hidden')}>{footerText}</footer>
-            ) : null}
-          </Fragment>
-        ))}
+        {included.map((loc, i) => {
+          // on paper the unit's footer closes the last lesson: its last block (NotesSheet.tsx), or its last
+          // question after the sheet's own footer (WorksheetSheet.tsx)
+          const paperAfter = i === last ? <footer className={UNIT_FOOTER}>{footerText}</footer> : undefined
+          return (
+            <Fragment key={loc.lesson.id}>
+              <div className="mt-16 break-before-page border-t-2 border-dashed border-line-strong pt-10 print:mt-0 print:border-0 print:pt-0">
+                {notes ? (
+                  <NotesSheet loc={loc} variant={kind === 'notes' ? 'blank' : 'filled'} level={2} paperAfter={paperAfter} />
+                ) : (
+                  <WorksheetSheet loc={loc} seed={seed} variant={kind === 'workbook' ? 'questions' : 'solutions'} level={2} paperAfter={paperAfter} />
+                )}
+              </div>
+              {i === last ? (
+                // on screen; on paper its copy closes the last lesson, so it never prints on a page of its own:
+                // from here Chrome did not break back into the last lesson to keep it with its end
+                <footer className={cx(UNIT_FOOTER, 'print:hidden')}>{footerText}</footer>
+              ) : null}
+            </Fragment>
+          )
+        })}
       </PaperSheet>
     </>
   )

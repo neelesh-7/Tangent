@@ -25,6 +25,7 @@ import {
   ClockIcon,
   ExternalLinkIcon,
   EyeIcon,
+  FileIcon,
   PlusIcon,
   RotateIcon,
   TrendDownIcon,
@@ -494,9 +495,11 @@ function Empty({ children }: { children: ReactNode }) {
  * A job's status as a small tile at the start of its row, as the owner's template draws each
  * activity: an icon for the status (STATUS_ICON) in a tint for its tone. Grey for the jobs on their
  * way (uploading and queued outlined, the rest filled), white for the one waiting on you (ready for
- * review), green for published, pink for failed, hollow for rejected. The label beside it says the
- * same in words. Each icon keeps 3:1 against its tile, and a hollow tile's icon and border keep it
- * against the panel and the row's hover fill, in both themes (contrast.test.ts).
+ * review), green for published, pink for failed, hollow for rejected. A dry-run publish ends as
+ * published but put nothing live: hollow, with a file (it built the files and published none). The
+ * label beside it says the same in words. Each icon keeps 3:1 against its tile, and a hollow tile's
+ * icon and border keep it against the panel and the row's hover fill, in both themes
+ * (contrast.test.ts).
  */
 const TILE: Record<StatusTone, string> = {
   neutral: 'border border-line-strong bg-surface-2 text-muted',
@@ -521,8 +524,8 @@ const STATUS_ICON: Record<JobStatus, IconComponent> = {
   rejected: XIcon,
 }
 
-function StatusTile({ status, tone }: { status: string; tone: StatusTone }) {
-  const Icon = (STATUS_ICON as Partial<Record<string, IconComponent>>)[status] ?? CircleIcon
+function StatusTile({ status, dryRun, tone }: { status: string; dryRun: boolean; tone: StatusTone }) {
+  const Icon = dryRun ? FileIcon : ((STATUS_ICON as Partial<Record<string, IconComponent>>)[status] ?? CircleIcon)
   return (
     <span aria-hidden="true" className={cx('grid size-9 shrink-0 place-items-center rounded-lg', TILE[tone])}>
       <Icon size={18} />
@@ -538,7 +541,7 @@ function RecentList({ rows, now }: { rows: readonly ActivityRow[]; now: number }
         return (
           <li key={row.id} className="border-b border-line">
             <a href={row.href} className={cx(rowLinkClass, 'flex min-h-12 items-center gap-3')}>
-              <StatusTile status={row.status} tone={row.tone} />
+              <StatusTile status={row.status} dryRun={row.dryRun} tone={row.tone} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-body font-medium text-ink">{row.title}</span>
                 <span className="block text-sm text-muted">

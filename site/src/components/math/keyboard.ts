@@ -15,12 +15,16 @@ const fn = (name: string): Partial<VirtualKeyboardKeycap> => ({
  * the common functions. Fits a 320 px phone in four rows of ten keys (and a
  * half-width gap): keys are 44 px tall (math-input.css) but, ten across, about
  * 29 px wide there, as on a phone's own keyboard.
+ *
+ * Every variable a typed answer uses has a key of its own: x, y and h (First
+ * Principles' f(x + h) and its quotients; mathInputSize.test.ts reads them from
+ * the skills). Other letters, t among them, are a long press on x.
  */
 const rows: Key[][] = [
   [
-    { latex: 'x', variants: ['a', 'b', 'k', 'n', 'r', '\\theta'] },
+    { latex: 'x', variants: ['t', 'a', 'b', 'k', 'n', 'r', '\\theta'] },
     { latex: 'y' },
-    { latex: 't' },
+    { latex: 'h' },
     { latex: '\\pi', tooltip: 'pi' },
     { latex: 'e', tooltip: 'e (Euler’s number)' },
     '[separator-5]',

@@ -154,13 +154,22 @@ export const given = (v: number): string => num(v, { style: 'decimal' })
 // ---------------------------------------------------------------------------
 
 /**
+ * A given: a formula as LaTeX ("h = 6\text{ m}"), or one said in words ({ words: "car B leaves 1 hour
+ * later" }, content markdown). KaTeX breaks an inline formula only after a top-level = or +, never
+ * inside \text, so a phrase written in a formula ("\text{top: } 24\text{ m across, } H =") was one box
+ * 188 px wide, past the 156 px column of a worksheet's solution at 320 px. A phrase goes in words.
+ */
+export type Given = string | { words: string }
+
+/**
  * Step 1: "underline the givens (black) and the unknown (blue)". The givens are listed in the sentence,
  * where they wrap on a phone, and the unknown gets its own short line (all of them on one display line
  * ran off a phone screen).
  */
-export function givensStep(givens: readonly string[], unknown: string, extra = ''): SolutionStep {
+export function givensStep(givens: readonly Given[], unknown: string, extra = ''): SolutionStep {
+  const listed = givens.map((g) => (typeof g === 'string' ? `$${g}$` : g.words)).join(', ')
   return {
-    text: `Underline the givens and the unknown.${extra ? ` ${extra}` : ''} We are given $${givens.join('$, $')}$.`,
+    text: `Underline the givens and the unknown.${extra ? ` ${extra}` : ''} We are given ${listed}.`,
     math: `\\text{Find: } ${unknown}`,
   }
 }

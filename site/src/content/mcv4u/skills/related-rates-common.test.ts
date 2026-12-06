@@ -315,3 +315,131 @@ describe('owner rule: the timed tests ask only what the videos teach', () => {
     }
   })
 })
+
+// ---------------------------------------------------------------------------
+// The givens on a phone
+// ---------------------------------------------------------------------------
+
+/** `{…}` starting at s[i] === '{': [content, index after]. */
+function braced(s: string, i: number): [string, number] {
+  let depth = 0
+  for (let j = i; j < s.length; j++) {
+    if (s[j] === '{') depth++
+    else if (s[j] === '}' && --depth === 0) return [s.slice(i + 1, j), j + 1]
+  }
+  return [s.slice(i + 1), s.length]
+}
+
+/**
+ * The pieces KaTeX draws an inline formula in: it may break the line only after a relation or binary
+ * operator at the top level (=, +, −, <, >, ×, ·), never inside braces, \left…\right or \text.
+ */
+function unbreakablePieces(latex: string): string[] {
+  const pieces: string[] = []
+  let depth = 0
+  let start = 0
+  const cut = (end: number) => {
+    pieces.push(latex.slice(start, end))
+    start = end
+  }
+  for (let i = 0; i < latex.length; i++) {
+    const ch = latex[i] as string
+    if (ch === '\\') {
+      const name = /^\\([a-zA-Z]+|.)/.exec(latex.slice(i))?.[1] ?? ''
+      if (name === 'left') depth++
+      else if (name === 'right') depth--
+      else if (depth === 0 && ['cdot', 'times', 'le', 'ge', 'approx', 'neq', 'pm'].includes(name)) cut(i + 1 + name.length)
+      i += name.length
+      continue
+    }
+    if (ch === '{') depth++
+    else if (ch === '}') depth--
+    // a minus straight after the start or an operator is a sign, not an operator
+    else if (depth === 0 && (/[=+<>]/.test(ch) || (ch === '-' && /[^\s=+<>(-]\s*$/.test(latex.slice(start, i))))) cut(i + 1)
+  }
+  cut(latex.length)
+  return pieces.filter((p) => p.trim())
+}
+
+/** About how many characters wide a piece is drawn: \text as written, a fraction as its wider line. */
+function shownLength(latex: string): number {
+  let n = 0
+  for (let i = 0; i < latex.length; ) {
+    const rest = latex.slice(i)
+    const text = /^\\(?:text|mathrm)\{([^{}]*)\}/.exec(rest)
+    if (text) {
+      n += (text[1] as string).length
+      i += text[0].length
+      continue
+    }
+    if (rest.startsWith('\\frac')) {
+      const [top, j] = braced(latex, i + 5)
+      const [bottom, k] = braced(latex, j)
+      n += Math.max(shownLength(top), shownLength(bottom))
+      i = k
+      continue
+    }
+    const command = /^\\([a-zA-Z]+|.)/.exec(rest)
+    if (command) {
+      // \pi, \sqrt's sign: one character; spacing, \left and \right: none
+      if (/^[a-zA-Z]{2,}$/.test(command[1] as string) && !['left', 'right'].includes(command[1] as string)) n++
+      i += command[0].length
+      continue
+    }
+    if (!/[{}\s^_]/.test(rest[0] as string)) n++
+    i++
+  }
+  return n
+}
+
+/**
+ * At 320 px a worksheet's solution text has a 156 px column (under the question number and the step
+ * number), and KaTeX draws about 8 to 9.5 px a character there: a piece up to 14 characters fits.
+ */
+const MAX_PIECE = 14
+
+/** Each step 1 ("Underline the givens and the unknown.") of every related-rates skill, over seeds and targets. */
+function givensSteps(visit: (text: string, where: string) => void): void {
+  for (const [, skills] of LESSONS)
+    for (const skill of skills)
+      for (const difficulty of DIFFICULTIES)
+        for (const target of [undefined, ...skill.misconceptionIds])
+          for (let seed = 1; seed <= 12; seed++)
+            for (const part of generateWith(skill.id, seed, target ? { difficulty, targetMisconception: target } : { difficulty }).parts)
+              for (const step of part.steps)
+                if (step.text.startsWith('Underline the givens')) visit(step.text, `${skill.id} seed ${seed} d${difficulty}${target ? ` ${target}` : ''}`)
+}
+
+describe('the givens fit a phone’s column', () => {
+  it('measures a formula by the pieces KaTeX can put on separate lines', () => {
+    // the conical tank's top across, as it was: "top: 24 m across, H =" could not break (188 px)
+    const old = unbreakablePieces('\\text{top: } 24\\text{ m across, } H = 18\\text{ m}')
+    expect(old).toEqual(['\\text{top: } 24\\text{ m across, } H =', ' 18\\text{ m}'])
+    expect(shownLength(old[0] as string)).toBeGreaterThan(MAX_PIECE)
+    // and two cars' later start (157 px)
+    expect(shownLength('\\text{B leaves } 0.5\\text{ h later}')).toBeGreaterThan(MAX_PIECE)
+    // pieces that wrap: after each = and +, a sign kept on its number
+    expect(unbreakablePieces('\\text{top: } R = 4\\text{ m}, H = 12\\text{ m}')).toEqual(['\\text{top: } R =', ' 4\\text{ m}, H =', ' 12\\text{ m}'])
+    expect(unbreakablePieces('a = -2 + x - 1')).toEqual(['a =', ' -2 +', ' x -', ' 1'])
+    expect(unbreakablePieces('\\frac{dV}{dt} = 5\\text{ m}^{3}/\\text{min}').map(shownLength)).toEqual([3, 8])
+  })
+
+  it('in every related-rates solution, each given is words or a formula of short pieces', () => {
+    const found: string[] = []
+    givensSteps((text, where) => {
+      const listed = text.slice(text.indexOf('We are given '))
+      for (const m of listed.matchAll(/\$([^$]+)\$/g))
+        for (const piece of unbreakablePieces(m[1] as string)) if (shownLength(piece) > MAX_PIECE && found.length < 10) found.push(`${where}: ${piece}`)
+    })
+    expect(found).toEqual([])
+  }, 300_000)
+
+  it('says a later or farther start and a tank’s top across in words', () => {
+    const texts = new Set<string>()
+    givensSteps((text) => texts.add(text))
+    const all = [...texts].join('\n')
+    expect(all).toMatch(/, (car|ship|cyclist) B leaves (half an hour|1 hour|[\d.]+ hours) later, \$t = /)
+    expect(all).toMatch(/, the top is \d+ (m|cm) across, \$H = \d+\\text\{ (m|cm)\}\$\./)
+    expect(all).not.toMatch(/\\text\{[^}]*\b(leaves|starts|across)\b/)
+  }, 300_000)
+})

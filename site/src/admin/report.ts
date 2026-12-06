@@ -125,13 +125,19 @@ export const LOW_RENDER_MATCH = 0.6
  * The edit holds no words, so the render's transcript has nothing to match (no speech in the
  * recording: a microphone left off, or only music or a tone). verify_cuts.py says so in
  * rendered.noSpeech (with `words`, the edit's word count, 0); a report from before that has
- * autocut.words 0, and a ratio that only counts what Whisper made up on the render.
+ * autocut.words 0, and a ratio that only counts what Whisper made up on the render. A finished
+ * video's report from before that (a replacement used as uploaded) has no word count at all: its
+ * render is the upload re-encoded, so with speech the two transcripts always share words, and a
+ * ratio of exactly 0 means one of them has none.
  */
 export function renderNoSpeech(report: Record<string, unknown> | null): boolean {
   if (!report) return false
   const { rendered, autocut } = report
-  if (isRecord(rendered) && (rendered.noSpeech === true || rendered.words === 0)) return true
-  return isRecord(autocut) && autocut.words === 0
+  if (!isRecord(rendered)) return isRecord(autocut) && autocut.words === 0
+  if (rendered.noSpeech === true || rendered.words === 0) return true
+  if (isRecord(autocut) && autocut.words === 0) return true
+  const counted = 'words' in rendered || (isRecord(autocut) && 'words' in autocut)
+  return !counted && rendered.ratio === 0
 }
 
 /** How closely the render's transcript matches the edit (report.rendered.ratio, 0 to 1), or null (also when the edit has no speech to match). */

@@ -77,7 +77,10 @@ function Crashed() {
 function LoadFailed() {
   const [checking, setChecking] = useState(false)
   const [stillOffline, setStillOffline] = useState(false)
+  // the status line's height (px) while Try again checks after it has shown, 0 otherwise
+  const [heldHeight, setHeldHeight] = useState(0)
   const tryRef = useRef<HTMLButtonElement>(null)
+  const statusRef = useRef<HTMLParagraphElement>(null)
 
   // The button is disabled while it checks, so the browser drops its focus to the page: once the
   // check ends with no connection, a keyboard user is back on Try again (not at the top of the page).
@@ -86,6 +89,10 @@ function LoadFailed() {
   }, [stillOffline])
 
   const tryAgain = async () => {
+    // on a second press the line empties while it checks (so a screen reader hears it again when it
+    // comes back) but keeps its space, so the footer below doesn't jump up and back (simulations, Dec 6);
+    // the exact height: the line's is fractional, and a whole-pixel read would still move the footer a little
+    setHeldHeight(statusRef.current?.getBoundingClientRect().height ?? 0)
     setChecking(true)
     setStillOffline(false)
     // stays busy a moment even when the browser knows at once that it is offline, so the spinner
@@ -97,6 +104,7 @@ function LoadFailed() {
     }
     setChecking(false)
     setStillOffline(true)
+    setHeldHeight(0)
   }
 
   return (
@@ -115,7 +123,7 @@ function LoadFailed() {
         }
       />
       {/* always in the page, so a screen reader hears the line when it appears */}
-      <p role="status" className="max-w-[62ch] text-body text-muted">
+      <p ref={statusRef} role="status" className="max-w-[62ch] text-body text-muted" style={heldHeight > 0 ? { minHeight: heldHeight } : undefined}>
         {stillOffline ? 'Still no connection. Try again once you’re back online.' : null}
       </p>
     </Container>

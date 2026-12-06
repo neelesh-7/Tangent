@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest'
 import { mathTextToSpeech } from '../../components/math/speech'
 import { BANDS, MODE, PAGE_KINDS, type AnalyticsReport, type StatRow } from '../../lib/stats/contract'
 import { FIXTURE_DAY, makeReport } from '../home/fixtures'
+import { mathTextToPlain } from '../mathPlain'
 import { AccountsTab } from './AccountsTab'
 import { AnalyticsPage } from './AnalyticsPage'
 import { LessonDetail } from './LessonDetail'
@@ -248,19 +249,28 @@ describe('mistake labels', () => {
       expect(shown).not.toMatch(TEX)
       expect(shown).toContain('Wrote ')
       if (after) expect(shown).toContain(after)
-      // the tooltip (the bar cuts a long label short) reads the label in words
-      const titles = [...panel.matchAll(/<span title="([^"]*)"><span class="tg-mathtext"/g)].map((m) => m[1])
+      // the tooltip (the bar cuts a long label short) shows the label with its maths in plain text,
+      // not in words: the words are for screen readers only
+      const titles = [...panel.matchAll(/<span title="([^"]*)" class="relative"><span class="tg-mathtext"/g)].map((m) => m[1])
       expect(titles).toHaveLength(2)
       for (const t of titles) {
-        expect(t).toBe(`${mathTextToSpeech(label)}${after}`)
+        expect(t).toBe(`${mathTextToPlain(label)}${after}`)
+        expect(t).toContain('Wrote (x+h)² as x² + h²')
         expect(t).not.toMatch(TEX)
+        expect(t).not.toMatch(/squared|to the power/)
       }
       // screen readers get the words, not KaTeX: in the table the label is the row header, and Chrome
       // leaves KaTeX's MathML out of a name built from content ("Wrote as")
       const words = `<span class="sr-only">${mathTextToSpeech(label)}</span>`
       expect(panel.split('<span class="tg-mathtext" aria-hidden="true">')).toHaveLength(3)
       expect(panel.split(`${words}${after}</span>`)).toHaveLength(3)
-      expect(panel).toMatch(/<th scope="row"[^>]*><span title="[^"]*"><span class="tg-mathtext" aria-hidden="true">/)
+      expect(panel).toMatch(/<th scope="row"[^>]*><span title="[^"]*" class="relative"><span class="tg-mathtext" aria-hidden="true">/)
+      // the words' sr-only span is placed (absolute) at the end of the whole label, past the bar's
+      // cut: its wrapper is positioned, so the cut-short cell clips it rather than it widening a
+      // 320 px page
+      const wrappers = [...panel.matchAll(/<span title="[^"]*"( class="[^"]*")?><span class="tg-mathtext"/g)].map((m) => m[1] ?? '')
+      expect(wrappers).toHaveLength(2)
+      for (const w of wrappers) expect(w).toMatch(/\brelative\b/)
     }
   })
 })

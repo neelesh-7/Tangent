@@ -21,7 +21,7 @@ import { ExtrasEditor } from './ExtrasEditor'
 import { JobUploadPanel } from './JobUploadPanel'
 import { usePolling, useNow } from './hooks'
 import { absoluteTime, canApprove, canEditInputs, canReject, chunksReceived, formatBytes, isWorking, lockedReason, relativeTime } from './jobs'
-import { missingWhy, previewCaption, reviewClosedText } from './jobStatusText'
+import { answersCheckText, isDryRun, missingWhy, previewCaption, reviewClosedText } from './jobStatusText'
 import { Notice, Panel, StatusBadge, linkClass, summaryClass } from './parts'
 import { SAVE_RETIME_FIRST, retimeErrors } from './replace'
 import type { ReplaceExtras } from './replaceTypes'
@@ -112,6 +112,8 @@ export function JobDetail({ id, onAuthLost, onChanged }: { id: string; onAuthLos
   const renderWarn = job.status === 'ready_for_review' ? renderWarning(job.report) : null
   // why an output the job lacks won't come (null while the worker may still make it)
   const noOutput = missingWhy(job, now)
+  // published by a dry run: nothing went live, so no word or link says it did
+  const dryRun = isDryRun(job)
   const quiet = isWorking(job.status) && job.heartbeatAt !== null ? now - job.heartbeatAt : 0
   const replaces = job.replaces ?? null
   // what still stops Approve on a replacement (the server's approve gate checks the same on the saved times)
@@ -131,7 +133,7 @@ export function JobDetail({ id, onAuthLost, onChanged }: { id: string; onAuthLos
             {replaces ? <span className="text-muted">New video of </span> : null}
             {job.title || job.slug || 'Untitled'}
           </h2>
-          <StatusBadge status={job.status} />
+          <StatusBadge job={job} />
           {replaces ? <Badge tone="outline">Replacement</Badge> : null}
         </div>
         <p className="mt-3 font-mono text-xs text-muted [overflow-wrap:anywhere]">
@@ -170,7 +172,7 @@ export function JobDetail({ id, onAuthLost, onChanged }: { id: string; onAuthLos
             <Row term="Summary">{job.summary || '-'}</Row>
             {job.note ? <Row term="Review note">{job.note}</Row> : null}
           </dl>
-          <ResultView result={job.result} />
+          <ResultView result={job.result} dryRun={dryRun} />
         </Panel>
 
         <Panel title="Review">
@@ -213,7 +215,7 @@ export function JobDetail({ id, onAuthLost, onChanged }: { id: string; onAuthLos
                   {has('captions.vtt') ? <track kind="captions" src={jobMediaUrl(job.id, 'captions')} srcLang="en" label="English" default /> : null}
                 </video>
                 <p className="text-sm text-muted">
-                  {previewCaption(job.status, duration ? formatTime(Math.round(duration)) : null)} Its clock is the final-video time used by chapters and
+                  {previewCaption(job, duration ? formatTime(Math.round(duration)) : null)} Its clock is the final-video time used by chapters and
                   callouts.
                 </p>
               </div>
@@ -239,6 +241,7 @@ export function JobDetail({ id, onAuthLost, onChanged }: { id: string; onAuthLos
           lockedWhy={lockedWhy}
           checks={checks}
           missingWhy={noOutput}
+          checkText={answersCheckText(job.status)}
           onSave={(pairs: Pair[]) => write(() => adminApi.saveAnswers(job.id, pairs))}
         />
       </Panel>
@@ -305,6 +308,8 @@ export function JobDetail({ id, onAuthLost, onChanged }: { id: string; onAuthLos
             editable={editable}
             lockedWhy={lockedWhy}
             durationSec={duration}
+            hasPreview={has('preview.mp4')}
+            missingWhy={noOutput}
             getTime={getTime}
             seek={seek}
             onSave={(extras: Extras) => write(() => adminApi.saveExtras(job.id, extras))}
@@ -339,12 +344,17 @@ function Row({ term, stack = false, lines = true, children }: { term: string; st
   )
 }
 
-function ResultView({ result }: { result: Record<string, unknown> | null }) {
+/**
+ * The worker's result: the lesson's address once it is live, and the whole result to read. A dry
+ * run's result names the address the lesson would have (worker.py), but nothing is there, so it is
+ * left out.
+ */
+function ResultView({ result, dryRun }: { result: Record<string, unknown> | null; dryRun: boolean }) {
   if (!result) return null
-  const url = [result.url, result.lessonUrl].find((v): v is string => typeof v === 'string' && /^https:\/\//.test(v))
+  const url = dryRun ? undefined : [result.url, result.lessonUrl].find((v): v is string => typeof v === 'string' && /^https:\/\//.test(v))
   return (
     <div className="mt-4 space-y-2 text-sm">
-      {result.dryRun === true ? <Notice tone="warning">Dry run: nothing was published.</Notice> : null}
+      {dryRun ? <Notice tone="warning">Dry run: nothing was published.</Notice> : null}
       {url ? (
         <p className="[overflow-wrap:anywhere]">
           Lesson:{' '}

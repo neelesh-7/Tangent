@@ -46,6 +46,7 @@ import {
   rateUnitLatex,
   spreadOut,
   type Exact,
+  type Given,
   type Units,
 } from './related-rates-common'
 
@@ -324,9 +325,10 @@ function stemOf(c: Cone): string {
   return `${what} is ${c.H} ${L} deep and ${top}. Water flows in at ${inflow}. ${ask}`
 }
 
-function givensOf(c: Cone): string[] {
-  const g = [`\\frac{dV}{dt} = ${c.Q}${rateUnitLatex(c.u, 3)}`, `h = ${c.h0}\\text{ ${c.u.len}}`]
-  if (isTank(c)) g.push(c.diameter ? `\\text{top: } ${2 * c.R}\\text{ ${c.u.len} across, } H = ${c.H}\\text{ ${c.u.len}}` : `\\text{top: } R = ${c.R}\\text{ ${c.u.len}}, H = ${c.H}\\text{ ${c.u.len}}`)
+function givensOf(c: Cone): Given[] {
+  const g: Given[] = [`\\frac{dV}{dt} = ${c.Q}${rateUnitLatex(c.u, 3)}`, `h = ${c.h0}\\text{ ${c.u.len}}`]
+  // the top across in words: in the formula, "top: 24 m across, H =" could not wrap on a phone
+  if (isTank(c)) g.push(...(c.diameter ? [{ words: `the top is ${2 * c.R} ${c.u.len} across` }, `H = ${c.H}\\text{ ${c.u.len}}`] : [`\\text{top: } R = ${c.R}\\text{ ${c.u.len}}, H = ${c.H}\\text{ ${c.u.len}}`]))
   return g
 }
 

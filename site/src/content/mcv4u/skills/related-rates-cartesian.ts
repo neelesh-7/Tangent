@@ -51,6 +51,7 @@ import {
   spreadOut,
   splitRoot,
   type Exact,
+  type Given,
 } from './related-rates-common'
 
 const LESSON_ID = 'mcv4u.u2.related-rates-cartesian'
@@ -304,10 +305,13 @@ function carsStem(k: Cars): string {
   return `${setup} How fast is the distance between them changing ${when}?`
 }
 
-function carsGivens(k: Cars): string[] {
-  const g = [`\\frac{da}{dt} = ${k.vA}\\text{ km/h}`, `\\frac{db}{dt} = ${k.vB}\\text{ km/h}`]
-  if (k.kind === 'later') g.push(`\\text{B leaves } ${given(k.delay)}\\text{ h later}`)
-  if (k.kind === 'head') g.push(`\\text{A starts } ${k.head}\\text{ km out}`)
+function carsGivens(k: Cars): Given[] {
+  const st = STORIES[k.story] as Story
+  const [nA, nB] = st.noun
+  const g: Given[] = [`\\frac{da}{dt} = ${k.vA}\\text{ km/h}`, `\\frac{db}{dt} = ${k.vB}\\text{ km/h}`]
+  // the later or farther start in words: in a formula, "B leaves 0.5 h later" could not wrap on a phone
+  if (k.kind === 'later') g.push({ words: `${nB} leaves ${fmtH(k.delay)} later` })
+  if (k.kind === 'head') g.push({ words: `${nA} starts ${k.head} km from ${st.place}` })
   g.push(`t = ${given(k.T)}\\text{ h}`)
   return g
 }

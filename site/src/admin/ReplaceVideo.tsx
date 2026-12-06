@@ -31,8 +31,10 @@ import {
   buildReplaceBase,
   clockText,
   keepCaptionsProblem,
+  momentLabel,
   playsFrom,
   replaceAvailability,
+  shorten,
   type ReplaceAvailability,
 } from './replace'
 import type { ReplaceBase, ReplaceStart } from './replaceTypes'
@@ -579,11 +581,10 @@ export function WhatChanges({
             </p>
             <ul className="mt-1.5 list-disc space-y-1 pl-4">
               {moments.clockTimes.map((c, i) => {
-                // markdown with $latex$: shown as text, without the dollar signs (like the re-timing panel)
-                const words = c.text.replace(/\$/g, '')
+                // markdown with $latex$: shown as plain text with readable maths (like the re-timing panel)
                 return (
                   <li key={i}>
-                    <span className="font-medium">{c.where}</span> ({c.times.join(', ')}): {words.length > 160 ? `${words.slice(0, 159)}…` : words}
+                    <span className="font-medium">{c.where}</span> ({c.times.join(', ')}): {shorten(momentLabel(c.text), 160)}
                   </li>
                 )
               })}

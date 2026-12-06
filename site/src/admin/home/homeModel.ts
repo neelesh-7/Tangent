@@ -16,7 +16,8 @@
 import type { AnalyticsReport, LiveReport } from '../../lib/stats/contract'
 import { fmtCount, share } from '../analytics/chartMath'
 import { addDays, filtersQuery, lessonGroups, lessonTitle, outline, presetRange, testUnitIds, unitTestStats, type Counts, type Filters, type Outline } from '../analytics/model'
-import { routeHash, statusInfo, type StatusTone } from '../jobs'
+import { routeHash, type StatusTone } from '../jobs'
+import { jobStatusInfo } from '../jobStatusText'
 import { jobAttention } from '../shell'
 import type { Job } from '../types'
 
@@ -237,8 +238,12 @@ export interface ActivityRow {
   id: string
   /** the job's title, or "Untitled lesson"; a replacement job names the lesson it replaces: "New video of 12. The Power Rule" */
   title: string
-  /** the job's status as the server sends it (the row's icon), its label and its tone (the icon's tint) */
+  /**
+   * the job's status as the server sends it (the row's icon), whether it was a dry-run publish (its
+   * own icon), its label and its tone (the icon's tint), from jobStatusInfo in jobStatusText.ts
+   */
   status: string
+  dryRun: boolean
   statusLabel: string
   tone: StatusTone
   /** updatedAt, else createdAt (ms), or null when the job has neither */
@@ -261,12 +266,14 @@ export function recentActivity(jobs: readonly Job[], o: Outline = outline(), lim
     .sort((a, b) => (key(a) === key(b) ? 0 : key(a) < key(b) ? 1 : -1))
     .slice(0, Math.max(0, limit))
     .map((j) => {
-      const { label, tone } = statusInfo(j.status)
+      // as the job page's badge names it: a published dry run reads Dry run, not Published
+      const { label, tone, dryRun } = jobStatusInfo(j)
       return {
         id: j.id,
         // the lesson by its title, never by its id (ids carry the course code), as the job page says it
         title: j.replaces ? `New video of ${lessonTitle(j.replaces.lessonId, o)}` : j.title.trim() || 'Untitled lesson',
         status: j.status,
+        dryRun,
         statusLabel: label,
         tone,
         at: changedAt(j),

@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Ref, type RefObject } from 'react'
+import { flushSync } from 'react-dom'
 import type { VideoCallout } from '../../content/types'
 import { MathText } from '../math/MathText'
 import { mathTextToSpeech } from '../math/speech'
@@ -35,6 +36,30 @@ const KIND_STYLE: Record<Exclude<VideoCallout['kind'], 'title'>, { bar: string; 
 }
 
 /**
+ * Where the picture sits inside the player (object-contain), so the title strip lines up with the top
+ * of the frame and the lower stack with its sides, even when fullscreen letterboxes a 16:9 video on a
+ * 16:10 screen or pillarboxes it on an ultrawide one. It is CSS on the overlay's own size (the overlay
+ * is a size container: cqw and cqh) and the video's ratio (--video-ratio), so the browser lays it out
+ * with the player, in the same frame, and nothing is measured or rendered for it. It was React state
+ * set from a ResizeObserver: React rendered it in a later task, so the first frame of fullscreen, and
+ * the first one back, was painted with the strip and the captions at the old player's size (checks of
+ * Dec 6); and before that it was measured as the overlay mounted, which forced the lesson's first
+ * layout inside React's commit (calloutOverlayMount.test.ts). There is no fallback: every browser
+ * shipped container units with the container queries the whole player is laid out by, and as the
+ * values hold var(), a browser without them would not drop them but compute them to auto.
+ */
+const FRAME_WIDTH = 'min(100cqw, 100cqh * var(--video-ratio))'
+const FRAME_HEIGHT = 'min(100cqh, 100cqw / var(--video-ratio))'
+const FRAME = {
+  left: `calc((100cqw - ${FRAME_WIDTH}) / 2)`,
+  top: `calc((100cqh - ${FRAME_HEIGHT}) / 2)`,
+  width: FRAME_WIDTH,
+  height: FRAME_HEIGHT,
+} satisfies CSSProperties
+/** the lower stack's side of the frame */
+const STACK_FRAME = { left: FRAME.left, width: FRAME.width } satisfies CSSProperties
+
+/**
  * Timed pop-ups drawn inside the player (so they also show in fullscreen):
  * corrections and key steps as a lower-third card above the control bar,
  * and `title` callouts as a strip across the top of the frame that covers
@@ -44,10 +69,9 @@ const KIND_STYLE: Record<Exclude<VideoCallout['kind'], 'title'>, { bar: string; 
  * never overlap.
  */
 export function CalloutOverlay({ video, callouts, enabled, controlsShown, caption, pausedPlay = null, onActiveChange }: CalloutOverlayProps) {
-  const rootRef = useRef<HTMLDivElement>(null)
   const [activeKey, setActiveKey] = useState('')
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set())
-  const frame = useVideoFrame(rootRef, video)
+  const ratio = useVideoRatio(video)
 
   // Track which callouts the playhead is inside. State only changes when that set changes,
   // so this doesn't re-render on every timeupdate.
@@ -101,16 +125,19 @@ export function CalloutOverlay({ video, callouts, enabled, controlsShown, captio
   const dismiss = (key: string) => setDismissed((prev) => new Set(prev).add(key))
   const [stackEl, setStackEl] = useState<HTMLDivElement | null>(null)
   const [captionEl, setCaptionEl] = useState<HTMLDivElement | null>(null)
+  const [stripEl, setStripEl] = useState<HTMLDivElement | null>(null)
   const captionBoxRef = useRef<HTMLParagraphElement>(null)
   const captionYields = useCaptionYields(stackEl, captionEl, cards.length)
-  const captionUnderPlay = useCaptionUnderPlay(stackEl, captionEl, pausedPlay)
+  const captionUnderPlay = useCaptionCovers(stackEl, captionEl, pausedPlay)
+  const captionOverStrip = useCaptionCovers(stackEl, captionEl, stripEl)
   useCaptionHugsLines(stackEl, captionBoxRef, caption)
 
   return (
-    <div ref={rootRef} className="pointer-events-none absolute inset-0 z-20">
+    // a size container, so the frame below is CSS on the player's size (FRAME)
+    <div className="pointer-events-none absolute inset-0 z-20 [container-type:size]" style={{ '--video-ratio': ratio } as CSSProperties}>
       {title ? (
-        <div className="@container absolute" style={frame ?? { inset: 0 }}>
-          <TitleStrip key={title.key} callout={title} onDismiss={() => dismiss(title.key)} />
+        <div className="@container absolute" style={FRAME}>
+          <TitleStrip key={title.key} ref={setStripEl} callout={title} onDismiss={() => dismiss(title.key)} />
         </div>
       ) : null}
 
@@ -126,13 +153,12 @@ export function CalloutOverlay({ video, callouts, enabled, controlsShown, captio
         ref={setStackEl}
         className={cx(
           'absolute top-0 flex flex-col justify-end gap-2 px-3 transition-[bottom,opacity] duration-200 @lg:px-4 @5xl:gap-3 @5xl:px-6',
-          frame ? null : 'inset-x-0',
           controlsShown ? 'bottom-[6rem] sm:bottom-[6.25rem]' : 'bottom-4 sm:bottom-5 @5xl:bottom-8',
           // get out of the way of open player menus and of the seek-bar time preview
           'group-has-[[role=menu]]/player:invisible group-has-[[data-seekbar]:hover]/player:opacity-0',
         )}
         // line up with the picture, not the letterbox/pillarbox bars
-        style={frame ? { left: frame.left, width: frame.width } : undefined}
+        style={STACK_FRAME}
       >
         {cards.map((c) => (
           <LowerThird key={c.key} callout={c} onDismiss={() => dismiss(c.key)} />
@@ -141,12 +167,19 @@ export function CalloutOverlay({ video, callouts, enabled, controlsShown, captio
           <div
             ref={setCaptionEl}
             aria-hidden="true"
-            // giving way, it leaves the flow but keeps its width (the stack's own padding), so it is still
-            // measured as it would stand
-            className={cx('flex justify-center', captionYields && 'invisible absolute inset-x-0 bottom-0 px-[inherit]', captionUnderPlay && 'invisible')}
+            // giving way to a card, it leaves the flow but keeps its width (the stack's own padding), so it
+            // is still measured as it would stand; giving way to the paused Play or the title strip, it
+            // stays in place, unseen
+            className={cx(
+              'flex justify-center',
+              captionYields && 'invisible absolute inset-x-0 bottom-0 px-[inherit]',
+              (captionUnderPlay || captionOverStrip) && 'invisible',
+            )}
           >
             {/* every cue fits between the player's top and the control bar at any player width from
-                288 px (playerLayout.test.ts measures the real caption files). From a 576 px player
+                288 px (playerLayout.test.ts measures the real caption files), but not always below the
+                title strip: with the controls up on a phone a two- or three-line cue reached over it, so
+                the caption gives way to the strip then (useCaptionCovers). From a 576 px player
                 (@xl) a cue keeps its own two lines, and each fits on one. On a smaller player its
                 words flow as one balanced paragraph: kept, the two lines each wrapped on a phone,
                 four lines in all, and the first was cut off at the player's top. From sm the text
@@ -241,9 +274,10 @@ function LowerThird({ callout, onDismiss }: { callout: PreparedCallout; onDismis
   )
 }
 
-function TitleStrip({ callout, onDismiss }: { callout: PreparedCallout; onDismiss: () => void }) {
+function TitleStrip({ callout, onDismiss, ref }: { callout: PreparedCallout; onDismiss: () => void; ref?: Ref<HTMLDivElement> }) {
   return (
     <div
+      ref={ref}
       role="note"
       aria-label="Lesson title"
       // the big play button steps aside while the strip is up (Html5Player)
@@ -301,7 +335,9 @@ const CARD_MIN_PX = 44
  * caption then gives way (the card stays, so a viewer who paused to read it can), and it is back as
  * soon as the controls hide, the card is dismissed or a shorter line fits. Neither measure depends on
  * the answer (the stack's height is set by its position, and the caption keeps its width out of the
- * flow), so it never flips back and forth.
+ * flow), so it never flips back and forth. As useCaptionCovers does, it measures as the caption or the
+ * stack comes, and then in the ResizeObserver's callback, committing the answer there at once
+ * (flushSync): fullscreen starting or ending with a card up painted one frame of the old answer.
  */
 function useCaptionYields(stack: HTMLElement | null, caption: HTMLElement | null, cards: number): boolean {
   const [size, setSize] = useState({ room: 0, caption: 0, gap: 0 })
@@ -311,7 +347,7 @@ function useCaptionYields(stack: HTMLElement | null, caption: HTMLElement | null
       const next = { room: stack.clientHeight, caption: caption.getBoundingClientRect().height, gap: parseFloat(getComputedStyle(stack).rowGap) || 0 }
       setSize((prev) => (prev.room === next.room && prev.caption === next.caption && prev.gap === next.gap ? prev : next))
     }
-    const ro = new ResizeObserver(measure)
+    const ro = new ResizeObserver(() => flushSync(measure))
     ro.observe(stack)
     ro.observe(caption)
     measure()
@@ -321,27 +357,38 @@ function useCaptionYields(stack: HTMLElement | null, caption: HTMLElement | null
 }
 
 /**
- * True while the caption would cover the big Play shown while paused. On a small player the picture
- * above the seek bar's target (70 px at 288 px) can't hold the 56 px Play and a caption (31 px a
- * line) apart: a one-line caption covered half the button at 288 px, a two-line one more on a 375 px
- * phone. The caption then gives way (it stays in place, invisible, so it is measured where it stands
- * and never flips back and forth) until the video plays again; the Play hides by itself while a card
- * or the title strip is up (its box is then empty), so the caption is back then. Both centre across
- * the player, so sharing height is covering.
+ * True while the caption would cover `other`, the big Play shown while paused or the title strip; the
+ * caption then gives way (it stays in place, invisible, so it is measured where it stands and never
+ * flips back and forth). Both centre across the picture, so sharing height is covering.
+ *
+ * The Play: on a small player the picture above the seek bar's target (70 px at 288 px) can't hold the
+ * 56 px Play and a caption (31 px a line) apart: a one-line caption covered half the button at 288 px,
+ * a two-line one more on a 375 px phone. The caption is back when the video plays again; the Play hides
+ * by itself while a card or the title strip is up (its box is then empty), so the caption is back then.
+ *
+ * The title strip: with the controls up on a phone a two- or three-line cue reaches the top of the
+ * picture, over the strip (the first cue of first principles covered 34 of its 38 px at a 288 px
+ * player, the title cut to "Deriva", checks of Dec 6). The caption is back when the controls hide (the
+ * stack drops to the bottom of the picture), the strip goes or a shorter cue fits.
+ *
+ * It measures as the caption, the other or the stack comes, and then in the ResizeObserver's callback
+ * (a new cue, the stack following the control bar, a new player size), which comes after layout and
+ * before paint: the answer is committed there at once (flushSync), so no frame is painted with the
+ * caption over them.
  */
-function useCaptionUnderPlay(stack: HTMLElement | null, caption: HTMLElement | null, play: HTMLElement | null): boolean {
-  const [under, setUnder] = useState(false)
+function useCaptionCovers(stack: HTMLElement | null, caption: HTMLElement | null, other: HTMLElement | null): boolean {
+  const [covers, setCovers] = useState(false)
   useLayoutEffect(() => {
-    if (!caption || !play || typeof ResizeObserver === 'undefined') return
-    const measure = () => setUnder(overlapsVertically(caption.getBoundingClientRect(), play.getBoundingClientRect()))
-    const ro = new ResizeObserver(measure)
+    if (!caption || !other || typeof ResizeObserver === 'undefined') return
+    const measure = () => setCovers(overlapsVertically(caption.getBoundingClientRect(), other.getBoundingClientRect()))
+    const ro = new ResizeObserver(() => flushSync(measure))
     ro.observe(caption)
-    ro.observe(play)
+    ro.observe(other)
     if (stack) ro.observe(stack)
     measure()
     return () => ro.disconnect()
-  }, [stack, caption, play])
-  return caption !== null && play !== null && under
+  }, [stack, caption, other])
+  return caption !== null && other !== null && covers
 }
 
 /**
@@ -382,41 +429,9 @@ function useCaptionHugsLines(stack: HTMLElement | null, boxRef: RefObject<HTMLEl
   }, [stack, boxRef, text])
 }
 
-/**
- * Where the picture actually sits inside the player (object-contain), so the
- * title strip lines up with the top of the frame even when fullscreen
- * letterboxes a 16:9 video on a 16:10 screen.
- *
- * The player's size comes only from the ResizeObserver: its first callback arrives once the page is
- * laid out, before that frame is painted, with the size in its entry (the overlay has no padding or
- * border, so its content box is the player). Nothing here reads the layout while the overlay mounts:
- * it used to measure straight away, which forced the whole lesson page's first layout inside React's
- * commit, part of the long task on opening a lesson (calloutOverlayMount.test.ts). Until then the
- * frame is null and the title strip and the lower stack fill the player, which is the frame of a
- * 16:9 video in the 16:9 player; and nothing shows yet anyway, as callouts and captions wait for the
- * first play (Html5Player's overlayOn).
- */
-function useVideoFrame(
-  rootRef: RefObject<HTMLDivElement | null>,
-  video: HTMLVideoElement | null,
-): { left: number; top: number; width: number; height: number } | null {
-  const [box, setBox] = useState({ w: 0, h: 0 })
+/** The video's width over its height, once its metadata is in (16:9 until then, as every lesson is). */
+function useVideoRatio(video: HTMLVideoElement | null): number {
   const [ratio, setRatio] = useState(16 / 9)
-
-  // observed from a layout effect, so the first callback comes in the frame the overlay mounts in
-  useLayoutEffect(() => {
-    const el = rootRef.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver((entries) => {
-      const rect = entries.at(-1)?.contentRect
-      if (!rect) return
-      const { width: w, height: h } = rect
-      setBox((prev) => (prev.w === w && prev.h === h ? prev : { w, h }))
-    })
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [rootRef])
-
   useEffect(() => {
     if (!video) return
     const read = () => {
@@ -426,9 +441,5 @@ function useVideoFrame(
     read()
     return () => video.removeEventListener('loadedmetadata', read)
   }, [video])
-
-  if (box.w === 0 || box.h === 0) return null
-  const width = Math.min(box.w, box.h * ratio)
-  const height = width / ratio
-  return { left: (box.w - width) / 2, top: (box.h - height) / 2, width, height }
+  return ratio
 }

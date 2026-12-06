@@ -5,8 +5,8 @@
  * mode added up) and the most common mistakes.
  */
 import { MathText } from '../../components/math/MathText'
-import { mathTextToSpeech } from '../../components/math/speech'
 import { BANDS } from '../../lib/stats/contract'
+import { mathTextToPlain } from '../mathPlain'
 import { Notice, Panel } from '../parts'
 import { useSeries } from './analyticsApi'
 import { Bars, ChartBlock, Histogram, LineChart, ReachCurve, StatGrid, StatTile } from './charts'
@@ -165,15 +165,18 @@ function LessonView({ ctx: c, lessonId }: { ctx: TabContext; lessonId: string })
 /**
  * A mistake's label in a bar list. It is the generator's own words in content markdown ("Wrote
  * $h(x)$ instead of $h'(x)$"), so its maths is drawn the way students see it (it showed the dollar
- * signs and LaTeX), with the label in words as its tooltip, since the bar cuts a long one short.
- * It is spoken: in "Show as table" it is the row's header, whose name the browser builds from its
- * content, and Chrome leaves KaTeX's MathML out of that name ("Wrote as"), so screen readers get the
- * words instead. `withLesson` adds the lesson it came from.
+ * signs and LaTeX), with the label in plain text as its tooltip ("Wrote h(x) instead of h′(x)"),
+ * since the bar cuts a long one short. It is spoken: in "Show as table" it is the row's header,
+ * whose name the browser builds from its content, and Chrome leaves KaTeX's MathML out of that name
+ * ("Wrote as"), so screen readers get the words instead. Those words sit in an sr-only span placed
+ * at the end of the whole label; `relative` keeps it inside the bar's cut-short cell, which clips
+ * it, rather than placed on the page, where it ran past a phone's edge and widened the page.
+ * `withLesson` adds the lesson it came from.
  */
 export function MistakeLabel({ mistake, withLesson = false }: { mistake: MistakeRow; withLesson?: boolean }) {
   const lesson = withLesson ? ` (${mistake.lessonName})` : ''
   return (
-    <span title={`${mathTextToSpeech(mistake.label)}${lesson}`}>
+    <span title={`${mathTextToPlain(mistake.label)}${lesson}`} className="relative">
       <MathText source={mistake.label} spoken />
       {lesson}
     </span>

@@ -38,9 +38,10 @@ describe('a video that fails before the player listens', () => {
   })
 
   it('then offers Try again, which clears the error and loads the video again, and counts the failure once', () => {
-    expect(playerSrc).toMatch(/\{error \? \(\s*<div role="alert"/)
+    expect(playerSrc).toMatch(/\{error \? \(\s*(?:\/\/[^\n]*\n\s*)*<div role="alert"/)
     expect(playerSrc).toContain('We couldn’t load this video.')
-    expect(playerSrc).toMatch(/setError\(false\)\s*videoRef\.current\?\.load\(\)/)
+    // (the error message's block in playerLayout.test.ts pins where focus goes between the two)
+    expect(playerSrc).toMatch(/flushSync\(\(\) => setError\(false\)\)\s*playPauseRef\.current\?\.focus\(\{ preventScroll: true \}\)\s*videoRef\.current\?\.load\(\)/)
     expect(playerSrc).toMatch(/if \(!error \|\| errorCounted\.current\) return\s*errorCounted\.current = true\s*statsVideoError\(lessonId\)/)
   })
 })

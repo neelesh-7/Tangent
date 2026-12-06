@@ -23,6 +23,11 @@ import type { ProgressState } from '../progress/types'
 
 /** A visible tab sends a `beat` this often ("on the site now"; server/stats.ts LIVE_WINDOW_SEC). */
 export const BEAT_MS = 120_000
+/**
+ * Back or Forward to a page kept in memory, with no beat handed over yet: how long the page waits
+ * for the one the page it replaces hands over (runtime.ts cameBack) before it decides to beat.
+ */
+export const RESTORE_WAIT_MS = 2_000
 
 /** The parts of a router location the counts read. */
 export interface StatsLocation {

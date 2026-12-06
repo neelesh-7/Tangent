@@ -273,4 +273,22 @@ describe('the layout of the owner’s template', () => {
     expect(icons).toHaveLength(statuses.length)
     expect(new Set(icons).size).toBe(statuses.length)
   })
+
+  it('gives a dry-run publish its own icon in a hollow tile and the words Dry run, never the green published tile', () => {
+    const rowOf = (patch: Parameters<typeof makeJob>[1]) => {
+      const html = render({ jobs: [makeJob('j1', { status: 'published', updatedAt: NOW - MIN, ...patch })] })
+      const m = /<a href="#\/jobs\/j1"[^>]*><span aria-hidden="true" class="([^"]*)">(<svg.*?<\/svg>)<\/span>(.*?)<\/a>/.exec(html)
+      if (!m) throw new Error('no job row')
+      return { tile: m[1], icon: m[2], words: text(m[3]) }
+    }
+    const dry = rowOf({ step: 'dry-run', result: { dryRun: true } })
+    const live = rowOf({ step: 'published', result: { dryRun: false } })
+    expect(live.tile).toContain('bg-success-soft')
+    expect(live.words).toContain('Published')
+    expect(dry.tile).toContain('border-field')
+    expect(dry.tile).not.toContain('bg-success-soft')
+    expect(dry.icon).not.toBe(live.icon)
+    expect(dry.words).toContain('Dry run')
+    expect(dry.words).not.toContain('Published')
+  })
 })
