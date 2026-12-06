@@ -20,7 +20,8 @@
  *   part inside a page that itself loads fine.
  *
  * RouteError tells a failed load (isPageLoadError) from a crash: it says the page couldn't load,
- * to check the connection and try again, and its Try again reloads once the server answers.
+ * to check the connection and try again, and its Try again reloads once the server answers
+ * (checkConnection, which stays busy a moment when it finds no connection).
  */
 import { createElement, lazy, type ComponentType } from 'react'
 
@@ -60,6 +61,23 @@ export async function serverReachable(timeoutMs = 8000): Promise<boolean> {
   } finally {
     clearTimeout(timer)
   }
+}
+
+/** The shortest time Try again on the route error screen stays busy before it says there is still no connection. */
+export const TRY_AGAIN_MIN_MS = 400
+
+/**
+ * Try again on the route error screen (RouteError): true when the server answers (serverReachable).
+ * A false comes no sooner than `minMs` after the press, counting the check itself. The browser often
+ * knows at once that it is offline, and a busy state that ends before the next frame is never
+ * painted: the spinner never showed, and a second press changed nothing on screen (simulations,
+ * Dec 6). A true comes at once, since the page then reloads and the spinner stays until it does.
+ */
+export async function checkConnection(minMs = TRY_AGAIN_MIN_MS, reachable: () => Promise<boolean> = () => serverReachable()): Promise<boolean> {
+  const shortest = new Promise<void>((resolve) => setTimeout(resolve, minMs))
+  if (await reachable()) return true
+  await shortest
+  return false
 }
 
 // ---------------------------------------------------------------------------

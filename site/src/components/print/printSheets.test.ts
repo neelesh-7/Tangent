@@ -4,7 +4,12 @@
  *    between its blocks (never inside a step), its "Video" line stays with its last step and the
  *    footer with the last question, so no page carries only a leftover line or the footer;
  *  - each question and part has a little padding at its top on paper, so a raised fraction never
- *    shows at the foot of the page before;
+ *    shows at the foot of the page before; so does each block of the printed notes that can start a
+ *    page with maths (a check, a "Think about it", each paragraph of the text);
+ *  - on paper the footer closes the last question (a copy, after its working space or Video line):
+ *    from the sheet's level Chrome did not break back to the last part, so the footer printed alone
+ *    (Dec 5); a unit workbook's own footer comes right after it;
+ *  - a unit package's contents table fits on its cover page (a row went to page 2 alone);
  *  - an example's printed label is "EXAMPLE 2: 3√x + 2/y = 4 …", never "EXAMPLE: EXAMPLE 2: 3√X …";
  *  - a video chapter title typed with a power prints it raised ("ln(xe²ˣ)"), never with the caret;
  *  - a worksheet gives one answer rule in its header, true for every question on it (the related
@@ -40,6 +45,11 @@ const questionItems = (markup: string) =>
   [...markup.matchAll(/<ol class="mt-6 space-y-9">([\s\S]*?)<\/ol><\/section>/g)].flatMap((ol) =>
     [...ol[1].matchAll(/<li class="([^"]*)"><div class="flex gap-3"><span class="w-7 /g)].map((m) => m[1].split(/\s+/)),
   )
+/** A spacing class's size in px (Tailwind: 4 px a step), e.g. "-ml-10" → 40. */
+const spacingPx = (cls: string[], prefix: string) => {
+  const hit = cls.map((c) => new RegExp(`^${prefix}-(\\d+(?:\\.\\d+)?)$`).exec(c)).find(Boolean)
+  return hit ? Number(hit[1]) * 4 : NaN
+}
 
 describe('the height estimate (printFit.ts)', () => {
   it('counts maths by the symbols it shows', () => {
@@ -103,23 +113,76 @@ describe('worksheet questions and solutions on paper', () => {
   it('keep each solution step whole, each answer with its prompt, and the Video line with the last step', () => {
     const html = sheet('chain-rule', 'solutions')
     expect(html).toMatch(/<ol role="list" class="[^"]*\*:break-inside-avoid[^"]*\*:print:pt-1\.5/)
-    const video = [...html.matchAll(/<p class="([^"]*)">Video: /g)].map((m) => m[1].split(/\s+/))
+    // the Video line ends the question body, in one block (with the footer's paper copy on the last question).
+    // It must stay inside the question (body, row, item): from there Chrome takes the last step over with it,
+    // even from a last part that began pages earlier (Two Cars, Dec 6); from outside the question it did not.
+    const video =[...html.matchAll(/<div class="([^"]*)"><p class="[^"]*">Video: [\s\S]*?<\/p>(<div class="-ml-10 [^"]*">[\s\S]*?<\/footer><\/div>)?<\/div><\/div><\/div><\/div><\/li>/g)]
     expect(video.length).toBeGreaterThan(3)
-    for (const cls of video) expect(cls).toEqual(expect.arrayContaining(['break-before-avoid', 'break-inside-avoid']))
+    for (const m of video) expect(m[1].split(/\s+/)).toEqual(expect.arrayContaining(['break-before-avoid', 'break-inside-avoid']))
+    expect(video.filter((m) => m[2]).length).toBeLessThanOrEqual(1)
     expect(html).toMatch(/<div class="flex gap-2 text-lg leading-relaxed text-ink break-inside-avoid break-after-avoid">/)
     expect(html).toContain('<div class="space-y-2.5 break-inside-avoid">')
   })
 
-  it('keep the working space whole and with its question', () => {
-    const html = sheet('chain-rule', 'questions')
-    expect(html).toMatch(/<div class="h-28 [^"]*break-inside-avoid break-before-avoid" aria-hidden="true">/)
+  it('keep the working space whole and with its question: inside the last part, which is never split', () => {
+    for (const slug of ['chain-rule', 'related-rates-cartesian']) {
+      const html = sheet(slug, 'questions')
+      const items = [...html.matchAll(/<li class="[^"]*"><div class="flex gap-3">[\s\S]*?<\/li>/g)].map((m) => m[0])
+      const withSpace = items.filter((li) => li.includes('h-28'))
+      expect(withSpace.length, slug).toBeGreaterThan(2)
+      for (const li of withSpace) {
+        expect(li.match(/h-28/g), slug).toHaveLength(1)
+        // the last part opens after the previous ones and holds the space
+        const parts = [...li.matchAll(/<div class="(space-y-3[^"]*)">/g)]
+        const last = parts.at(-1)
+        expect(last?.[1].split(/\s+/), slug).toContain('break-inside-avoid')
+        expect(li.indexOf('h-28'), slug).toBeGreaterThan(last?.index ?? Infinity)
+        // the same 16 px gap as before over the part's 12 px spacing; on the last question the footer's paper copy
+        // follows it in the same box, so the part's spacing on screen is unchanged
+        expect(li, slug).toMatch(/<div class="mt-4"><div class="h-28 rounded-lg border border-dashed border-line-strong" aria-hidden="true"><\/div>(<div class="-ml-10 [\s\S]*?<\/footer><\/div>)?<\/div><\/div><\/div><\/div><\/div><\/li>$/)
+      }
+    }
   })
 
-  it('keep the footer with the last question, never on a page of its own', () => {
-    for (const variant of ['questions', 'solutions'] as const) {
-      const footer = /<footer class="([^"]*)">/.exec(sheet('chain-rule', variant))?.[1].split(/\s+/)
-      expect(footer, variant).toEqual(expect.arrayContaining(['break-before-avoid', 'break-inside-avoid']))
+  it('keep the footer with the last question, never on a page of its own: on paper it closes the last question', () => {
+    // From the sheet's level Chrome did not break back to the last part to keep the footer with it, so the
+    // footer printed alone (Unit 2 workbook p21 and p28; Two Cars and the cones, p7 of 7). Inside the
+    // question it does: the footer's copy comes after the working space (or the Video line).
+    for (const slug of ['related-rates-cartesian', 'related-rates-similar-triangles', 'related-rates-circles-spheres-squares', 'chain-rule']) {
+      for (const variant of ['questions', 'solutions'] as const) {
+        const html = sheet(slug, variant)
+        const id = `${slug} ${variant}`
+        // the copy ends the last question (inside its last part, or with its Video line); the screen footer ends the sheet
+        const m = /<div class="([^"]*)">(<footer class="[^"]*">(?:(?!<\/footer>)[\s\S])*<\/footer>)<\/div>(?:<\/div>){4,5}<\/li><\/ol><\/section><footer class="([^"]*)">([\s\S]*?)<\/footer><\/article>$/.exec(html)
+        expect(m, id).not.toBeNull()
+        const [, wrap = '', paper = '', screen = '', screenText = ''] = m ?? []
+        if (variant === 'questions') {
+          // in the last part (never split), after its answer line and working space
+          const lastLi = html.slice([...html.matchAll(/<li class="[^"]*"><div class="flex gap-3">/g)].at(-1)?.index ?? 0)
+          const lastPart = [...lastLi.matchAll(/<div class="(space-y-3[^"]*)">/g)].at(-1)
+          expect(lastPart?.[1].split(/\s+/), id).toContain('break-inside-avoid')
+          expect(lastLi.indexOf('<div class="-ml-10'), id).toBeGreaterThan(lastPart?.index ?? Infinity)
+        } else {
+          // in one block with the Video line, kept with the last step
+          expect(html, id).toMatch(/<div class="break-before-avoid break-inside-avoid">(<p class="[^"]*">Video: (?:(?!<\/p>)[\s\S])*<\/p>)?<div class="-ml-10 /)
+        }
+        expect(wrap.split(/\s+/), id).toEqual(expect.arrayContaining(['hidden', 'print:block', 'break-before-avoid', 'break-inside-avoid']))
+        expect(screen.split(/\s+/), id).toContain('print:hidden')
+        expect(strip(paper), id).toBe(strip(screenText))
+        expect(strip(paper), id).toMatch(/Reprint this exact (sheet|page)/)
+        // only one copy, and nothing else hidden on screen
+        expect(html.match(/print:block/g), id).toHaveLength(1)
+        // it backs out of the number column to the sheet's left edge (the number's width and the gap)
+        const row = /<li class="[^"]*"><div class="([^"]*)"><span class="([^"]*)">/.exec(html)
+        expect(spacingPx(wrap.split(/\s+/), '-ml'), id).toBe(spacingPx(row?.[2].split(/\s+/) ?? [], 'w') + spacingPx(row?.[1].split(/\s+/) ?? [], 'gap'))
+      }
     }
+  })
+
+  it('print no footer, on screen or on paper, when the sheet asks for none', () => {
+    const html = renderToStaticMarkup(createElement(WorksheetSheet, { loc: loc('chain-rule'), seed: 11111, variant: 'questions', footer: false }))
+    expect(html).not.toContain('<footer')
+    expect(html).not.toContain('print:block')
   })
 
   it('print the video chapter titles with their powers raised, never as caret notation', () => {
@@ -220,6 +283,25 @@ describe('printed lesson notes', () => {
     expect(all.filter((l) => /example\W+example/i.test(l))).toEqual([])
   })
 
+  it('pad the top of each block that can start a page with maths on paper (a tick of the next page’s power printed at the foot of p4)', () => {
+    for (const [slug, variant] of [
+      ['related-rates-cartesian', 'blank'],
+      ['implicit-differentiation', 'filled'],
+    ] as const) {
+      const html = notes(slug, variant)
+      const id = `${slug} ${variant}`
+      // the checks and the "Think about it" prompts
+      const starts = [...html.matchAll(/<div class="([^"]*)"><p class="leading-relaxed text-ink"><span class="font-bold">(Check|Think about it)/g)]
+      expect(starts.filter((m) => m[2] === 'Check').length, id).toBeGreaterThan(2)
+      expect(starts.filter((m) => m[2] === 'Think about it').length, id).toBeGreaterThan(0)
+      for (const m of starts) expect(m[1].split(/\s+/), `${id}: ${m[2]}`).toEqual(expect.arrayContaining(['break-inside-avoid', 'print:pt-1']))
+      // each paragraph of the text
+      const texts = [...html.matchAll(/<div class="(tg-mathtext space-y-3 text-\[1\.02rem\] [^"]*)">/g)].map((m) => m[1].split(/\s+/))
+      expect(texts.length, id).toBeGreaterThan(3)
+      for (const cls of texts) expect(cls, id).toContain('*:print:pt-1')
+    }
+  })
+
   it('raise the powers in the headings and goals, never print a caret', () => {
     const html = notes('the-number-e')
     const headings = [...html.matchAll(/<h2 [^>]*>([\s\S]*?)<\/h2>/g)].map((m) => m[1].replace(/<span class="text-sm font-semibold text-muted">Video [^<]*<\/span>$/, ''))
@@ -254,5 +336,45 @@ describe('the unit package page', () => {
     const contents = /<table[\s\S]*?<\/table>/.exec(html)?.[0] ?? ''
     expect(contents).toContain('<sup>2x</sup>')
     expect(strip(contents)).not.toContain('^')
+  })
+
+  it('prints a workbook’s own footer right after its last sheet’s footer, inside the last question on paper', () => {
+    for (const kind of ['workbook', 'workbook-solutions'] as const) {
+      const html = page(kind)
+      // each sheet's paper copy of its footer closes its last question; only the last one carries the unit's
+      const copies = [...html.matchAll(/<div class="-ml-10 hidden print:block[^"]*">([\s\S]*?)<\/div><\/div><\/div><\/li>/g)].map((m) => strip(m[1] ?? ''))
+      expect(copies.length, kind).toBe(html.match(/<article /g)?.length)
+      expect(copies.slice(0, -1).filter((c) => /Unit \d+: /.test(c)), kind).toEqual([])
+      expect(copies.at(-1), kind).toMatch(/^(Worksheet set|Solutions for worksheet set) \d+ ·[\s\S]*Unit 3: [\s\S]* · set \d+ · /)
+      // on screen the package keeps its footer after the last lesson; on paper that one is hidden
+      const unitFooters = [...html.matchAll(/<footer class="([^"]*)">([\s\S]*?)<\/footer>/g)].filter((m) => strip(m[2] ?? '').startsWith('Unit '))
+      expect(unitFooters.map((m) => m[1]?.split(/\s+/).includes('print:hidden')), kind).toEqual([false, true])
+    }
+    // the notes packages print their footer where it is, kept with the last lesson
+    expect(page('notes')).not.toContain('print:hidden')
+  })
+
+  it('fits the whole contents table on the cover page on paper (its last row went to page 2 alone, the rest of that page blank)', () => {
+    // print only: the screen keeps its spacing; checked by printing every package of Units 1 to 3 (Dec 6)
+    const cls = (s: string) => s.split(/\s+/)
+    for (const kind of ['notes', 'workbook-solutions'] as const) {
+      const cover = /<section aria-labelledby="unit-cover-title" class="break-after-page">([\s\S]*?)<\/section>/.exec(page(kind))?.[1] ?? ''
+      expect(cover, kind).toContain('Contents')
+      expect(cls(/<h2 class="([^"]*)">Contents<\/h2>/.exec(cover)?.[1] ?? ''), kind).toEqual(expect.arrayContaining(['mt-8', 'print:mt-5']))
+      const head = [...cover.matchAll(/<th scope="col" class="([^"]*)"/g)].map((m) => cls(m[1]))
+      expect(head, kind).toHaveLength(3)
+      for (const c of head) expect(c, kind).toEqual(expect.arrayContaining(['py-1.5', 'print:py-1']))
+      const rows = [...cover.matchAll(/<tr class="[^"]*break-inside-avoid"><td class="([^"]*)">[\s\S]*?<\/td><td class="([^"]*)">[\s\S]*?<\/td><td class="([^"]*)">/g)]
+      expect(rows.length, kind).toBeGreaterThan(2)
+      for (const [, lesson, subject, goals] of rows) {
+        for (const c of [lesson, subject, goals]) expect(cls(c ?? ''), kind).toEqual(expect.arrayContaining(['py-2', 'print:py-1']))
+        // the goals a little smaller on paper (the screen keeps the table's text-sm)
+        expect(cls(goals ?? ''), kind).toEqual(expect.arrayContaining(['print:text-[0.8125rem]', 'print:leading-[1.35]']))
+      }
+    }
+    // the workbook's set box and the summary above it
+    const cover = /<section aria-labelledby="unit-cover-title"[^>]*>([\s\S]*?)<\/section>/.exec(page('workbook'))?.[1] ?? ''
+    expect(cls(/<p class="([^"]*)"><strong class="font-bold">Set /.exec(cover)?.[1] ?? '')).toEqual(expect.arrayContaining(['mt-5', 'py-2.5', 'print:mt-4', 'print:py-1.5']))
+    expect(cover).toMatch(/class="[^"]*mt-4 [^"]*print:mt-3[^"]*"/)
   })
 })

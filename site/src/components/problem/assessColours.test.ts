@@ -261,10 +261,23 @@ describe('focus', () => {
   it('keeps keyboard focus clear of the pinned Check row and of the test’s status bar', () => {
     // while pinned (phones) the row publishes its height, which index.css adds to the scroll padding
     const bar = src('./ActionBar.tsx')
-    // so does practice's sticky row from sm up, while it is held over the bottom of the screen
-    expect(bar).toContain("if (pinned.matches || held) root.style.setProperty('--app-pinned-h', `${bar.offsetHeight}px`)")
+    expect(bar).toContain("if (pinned.matches) root.style.setProperty('--app-pinned-h', `${bar.offsetHeight}px`)")
     expect(bar).toContain("root.style.removeProperty('--app-pinned-h')")
     expect(css).toMatch(/scroll-padding-bottom:[^;]*var\(--app-pinned-h\b/)
+    // so does practice's sticky row from sm up, while it is held over the bottom of the screen, under its
+    // own name: the scroll padding takes it, but the layout keeps no room for it under the footer (a held
+    // row is still in the page flow; a 77 px band of page colour showed there at the page end)
+    expect(bar).toContain("if (held && !pinned.matches) root.style.setProperty('--app-held-h', `${bar.offsetHeight}px`)")
+    expect(bar).toContain("root.style.removeProperty('--app-held-h')")
+    expect(bar).not.toMatch(/pinned\.matches \|\| held/)
+    expect(css).toMatch(/scroll-padding-bottom:[^;]*var\(--app-held-h\b/)
+    const layout = read('../layout/AppLayout.tsx')
+    expect(layout).toContain('var(--app-pinned-h,0px)')
+    expect(layout).not.toContain('--app-held-h')
+    // a toast still stands above the held row, as it did when the row published --app-pinned-h
+    expect(read('../account/Toaster.tsx')).toContain('var(--app-pinned-h, 0px) + var(--app-held-h, 0px)')
+    // a math box brought up over the on-screen keyboard clears the row on top of it, pinned or held
+    expect(src('../math/MathInput.tsx')).toMatch(/getPropertyValue\('--app-pinned-h'\)\)[^\n]*getPropertyValue\('--app-held-h'\)\)/)
     // a running test gives whatever has focus a scroll margin of its sticky status bar's height
     const run = src('../assessment/TimedAssessment.tsx')
     expect(run).toContain('[&_:focus]:scroll-mt-(--tg-status-h)')
@@ -289,8 +302,16 @@ describe('focus', () => {
     // "held" is judged against where the row really sticks: above the on-screen keyboard, or above the
     // tab bar below md (the review page), so its line and scroll padding come with it
     expect(bar).toContain('const above = parseFloat(getComputedStyle(bar).bottom) || 0')
-    expect(bar).toContain('{ rootMargin: `0px 0px ${-above}px 0px` }')
-    expect(bar).toMatch(/tabBar\?\.addEventListener\('change', watch\)/)
+    // the observer's area reaches far above the screen, so a jump of any length past the row's own place
+    // (a fast scrollbar drag, Home or End with no smooth scrolling) still crosses its edge: with the screen
+    // alone, a line carried from below it to above it in one frame was never reported, and the row stayed held
+    expect(bar).toContain('{ rootMargin: `${PASSED_REACH}px 0px ${-above}px 0px` }')
+    expect(Number(/const PASSED_REACH = ([\d_]+)/.exec(bar)?.[1]?.replace(/_/g, ''))).toBeGreaterThanOrEqual(1_000_000)
+    // held only while the line is below where the row is held; passed (above the screen) is not held
+    expect(bar).toContain('setHeld(!e.isIntersecting && e.boundingClientRect.top >= (e.rootBounds?.bottom ?? window.innerHeight - above))')
+    // a new observer when the tab bar comes or goes (md) and when the line itself shows or hides (sm)
+    expect(bar).toContain('[window.matchMedia(TAB_BAR), window.matchMedia(PINNED)]')
+    expect(bar).toMatch(/for \(const q of media\) q\.addEventListener\('change', watch\)/)
     expect(src('./ProblemCard.tsx')).toMatch(/ref=\{focusHint\}\s*tabIndex=\{-1\}/)
   })
 
@@ -387,6 +408,11 @@ describe('start screens', () => {
     // shorter: only some lessons are recorded
     expect(said(timeNote(30, 45, 'test', true, false) ?? '')).toBe('Shorter than the usual 45 min because only some lessons are recorded so far.')
     expect(timeNote(45, 45, 'test', true, true)).toBeNull()
+  })
+
+  it('keep the limit and the total each on one line in the instructions row, so a phone wraps between them only', () => {
+    // never "Total: 206" / "marks" or "Total:" / "206 marks"; the dot ends the first line (keepSeparator's no-break space)
+    expect(html).toMatch(/<span class="whitespace-nowrap">Time limit: (?:<!-- -->)?45 min<\/span> · <span class="whitespace-nowrap">Total: (?:<!-- -->)?74 marks<\/span>/)
   })
 
   it('format a time with the homepage rows’ own keepTogether (one copy, so the two never drift apart)', () => {

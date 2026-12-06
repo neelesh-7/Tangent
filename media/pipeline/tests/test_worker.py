@@ -469,6 +469,7 @@ class FakeWorker(worker.Worker):
         self.publish_failures = 0  # the next N publish-committed.sh runs fail
         self.render_duration = 98.76  # s, the render map's
         self.render_vtt = 'WEBVTT\n'  # the render's captions
+        self.rendered: dict[str, Any] | None = None  # what verify_cuts.py --rendered writes (None: a good match)
         self.transcript: dict[str, Any] = {'segments': []}  # what transcribe.py writes for the upload
 
     def scripts(self) -> list[str]:
@@ -553,7 +554,7 @@ class FakeWorker(worker.Worker):
         if '--snap' in args:
             data = {'segments': 1, 'boundaries': 2, 'clipped': 1, 'snapped': 1}
         elif '--rendered' in args:
-            data = {'ratio': 0.987, 'nearCut': 1, 'cuts': 3, 'differences': [{'t': 1.0, 'expected': 'a', 'got': 'b'}]}
+            data = self.rendered or {'ratio': 0.987, 'words': 120, 'nearCut': 1, 'cuts': 3, 'differences': [{'t': 1.0, 'expected': 'a', 'got': 'b'}]}
         else:
             data = {'segments': 1, 'boundaries': 2, 'clipped': self.clipped, 'snapped': 0}
         out.write_text(json.dumps(data), encoding='utf-8')
@@ -621,6 +622,18 @@ class Processing(StubTest):
         self.assertNotIn(TOKEN, json.dumps(self.stub.statuses))
         self.assertIn('--force', next(c for c in self.w.calls if c[0] == sys.executable and c[1].endswith('render.py')))
         self.assertFalse((self.w.job_dir(JOB_ID) / 'render' / f'{SLUG}-720p.mp4').exists())
+
+    def test_a_recording_with_no_speech_is_reviewed_without_a_match_ratio(self) -> None:
+        # verify_cuts.py --rendered with no words in the edit: no ratio to format, and the log says why
+        self.w.rendered = {'ratio': None, 'noSpeech': True, 'words': 0, 'nearCut': 0, 'cuts': 0, 'differences': []}
+        self.run_job()
+        last = self.stub.last()
+        self.assertEqual(last['status'], 'ready_for_review')
+        self.assertIsNone(last['result']['renderedRatio'])
+        report = json.loads(self.stub.outputs['report.json'])
+        self.assertTrue(report['rendered']['noSpeech'])
+        verified = next(s for s in self.stub.statuses if s.get('step') == 'verified-render')
+        self.assertEqual(verified['message'], "no speech in the recording, so the render's transcript was not compared")
 
     def test_a_failed_board_check_is_shown_not_fatal(self) -> None:
         self.w.check_code = 1

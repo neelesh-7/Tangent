@@ -308,8 +308,8 @@ All under `/api`. Session cookie `tg_session` (httpOnly, SameSite=Lax, Secure in
 | Method | Path | Body | Response |
 |---|---|---|---|
 | GET | `/api/health` | – | `{ ok: true }` |
-| POST | `/api/auth/signup` | `{ username, password }` | `201 { account }` + cookie. 409 `{ error: 'username_taken' }`, 400 `{ error: 'invalid_username' \| 'weak_password' }` |
-| POST | `/api/auth/login` | `{ username, password }` | `{ account }` + cookie. 401 `{ error: 'bad_credentials' }`, 429 `{ error: 'rate_limited' }` |
+| POST | `/api/auth/signup` | `{ username, password }` | `201 { account }` + cookie. 409 `{ error: 'username_taken' }`, 400 `{ error: 'invalid_username' \| 'weak_password' }`, 429 `{ error: 'rate_limited' }` with `Retry-After` (the per-IP or the overall hourly limit) |
+| POST | `/api/auth/login` | `{ username, password }` | `{ account }` + cookie. 401 `{ error: 'bad_credentials' }`, 429 `{ error: 'rate_limited' }` with `Retry-After` |
 | POST | `/api/auth/logout` | – | `{ ok: true }` (clears cookie) |
 | GET | `/api/me` | – | `{ account }` or 401 |
 | GET | `/api/progress` | – | `{ state: ProgressState \| null, version: number }` (401 if signed out) |
@@ -322,8 +322,10 @@ All under `/api`. Session cookie `tg_session` (httpOnly, SameSite=Lax, Secure in
 Username: 3–24 chars `[a-zA-Z0-9_.-]`, case-insensitive unique. Password: 6 to 200 characters,
 counted in code points; the client checks the same limits first (Dec 2026: "Use 200 characters or
 fewer.", client-only code `password_too_long`), and the server answers `weak_password`.
-Login rate limit: 10 failures / 10 min per IP+username. Sign-ups: 300 / IP / hour and 1000 / hour
-overall (`SIGNUP_GLOBAL_LIMIT_PER_HOUR`). Progress body limit 4 MB (`PROGRESS_BODY_LIMIT`); every
+Login rate limit: 10 failures / 10 min per IP+username, each try counted before the password check
+(so tries sent at the same time count too); a right password under the limit clears it. Sign-ups:
+300 / IP / hour and 1000 / hour overall (`SIGNUP_GLOBAL_LIMIT_PER_HOUR`), counted before the
+password is hashed too. Progress body limit 4 MB (`PROGRESS_BODY_LIMIT`); every
 JSON route reads its body through `jsonBody(limit)` in `server/http.ts`, never `express.json`
 directly. `PUT /api/progress` stores only the ProgressState fields the client reads
 (`schemaVersion`, `deviceId`, `updatedAt`, `videos`, `attempts`, `sessions`, `skills`, `baseline`,
@@ -402,7 +404,8 @@ words). Wire format, metrics and the admin report shape: `src/lib/stats/contract
   `stats_daily` and `stats_total` (`server/statsStore.ts`). Caps per Eastern day: 5000 new
   (metric, key, bucket) and 20,000 new daily rows; 200,000 `stats_total` rows ever (a cap
   reached is logged once a day, name and day only). `beat` (one per request) only feeds "on the
-  site now": beats in the last 120 s, kept per second in memory, never stored; the 15-minute
+  site now": beats in the last 120 s (a tab beats at most once in 2 minutes, across reloads and
+  full page loads in it: `src/lib/stats/runtime.ts`), kept per second in memory, never stored; the 15-minute
   strip is that same count taken each minute. Daily rows older than 400 days are purged hourly.
   Sign-ups, sign-ins and failed sign-ins are counted by the server (`auth.*`, exempt from the
   caps), without the username.

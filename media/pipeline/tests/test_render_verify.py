@@ -169,6 +169,39 @@ class VerifyCuts(unittest.TestCase):
             self.assertEqual(data['nearCut'], 1)
             self.assertEqual(data['differences'][0]['expected'], 'third')
             self.assertLess(data['ratio'], 1)
+            self.assertEqual(data['words'], 3)
+            self.assertNotIn('noSpeech', data)
+            # the render is transcribed with the source's voice filter, so a tone or music isn't heard as words
+            kwargs = model.transcribe.call_args.kwargs
+            self.assertIs(kwargs['vad_filter'], True)
+            self.assertEqual(kwargs['vad_parameters'], {'min_silence_duration_ms': 700})
+
+    def test_the_voice_filter_is_transcribe_pys(self) -> None:
+        # transcribe.py loads faster-whisper on import, so its call is read as text
+        source = (PIPELINE / 'transcribe.py').read_text(encoding='utf-8')
+        self.assertIn('vad_filter=True', source)
+        self.assertIn(f"vad_parameters={json.dumps(verify_cuts.VAD['vad_parameters'])}", source)
+
+    def test_an_edit_with_no_speech_is_not_compared(self) -> None:
+        # a steady tone: the source transcript has no words (transcribe.py's filter), so autocut keeps
+        # everything; Whisper without the filter made words up on the render, and the ratio was 0
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            work = root / 'work'
+            (work / 'clip').mkdir(parents=True)
+            (work / 'clip' / 'transcript.json').write_text(json.dumps({'duration': 8.0, 'segments': []}), encoding='utf-8')
+            edl = write_edl(root / 'v.json', [{'clip': 'clip', 'in': 0.0, 'out': 8.0}])
+            edl.with_suffix('.render.json').write_text(json.dumps({'output': 'v.mp4', 'segments': [{'final_start': 0.0}]}), encoding='utf-8')
+            model = mock.Mock()
+            model.transcribe.return_value = ([types.SimpleNamespace(words=[types.SimpleNamespace(word=' thank', start=1.0)])], None)
+            out = root / 'rendered.json'
+            argv = ['verify_cuts.py', str(edl), '--rendered', '--json', str(out)]
+            with mock.patch.object(verify_cuts, 'WORK', work), mock.patch.object(verify_cuts, 'load_model', return_value=model), \
+                    mock.patch.object(sys, 'argv', argv):
+                verify_cuts.main()
+            data = json.loads(out.read_text(encoding='utf-8'))
+            self.assertEqual(data, {'ratio': None, 'noSpeech': True, 'words': 0, 'nearCut': 0, 'cuts': 0, 'differences': []})
+            model.transcribe.assert_not_called()
 
     def test_check_and_snap_write_json(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

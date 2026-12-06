@@ -130,10 +130,17 @@ export function AssessmentIntro({
             key: 'i',
             label: <PencilIcon size={24} className="size-[max(1.125rem,0.8em)]" />,
             title: instructionsFor(coverage?.lessons.map((l) => l.id) ?? []),
+            // the limit and the total each stay on one line, so a narrow column wraps between them only
+            // (never "Total: 206" / "marks"), with the dot kept at the end of the first line (keepSeparator)
             meta: (
               <>
-                Time limit: {formatDuration(minutes)}
-                {marks ? <> · Total: {marksLabel(marks)}</> : null}
+                <span className="whitespace-nowrap">Time limit: {formatDuration(minutes)}</span>
+                {marks ? (
+                  <>
+                    {keepSeparator(' · ')}
+                    <span className="whitespace-nowrap">Total: {marksLabel(marks)}</span>
+                  </>
+                ) : null}
               </>
             ),
           },

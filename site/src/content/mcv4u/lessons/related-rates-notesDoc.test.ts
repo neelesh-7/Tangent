@@ -9,13 +9,17 @@
  *    short display line;
  *  - Two Cars shows a and b on lines of their own, in the example and in the rule box, and the rule
  *    box shows equations (1) and (2) on lines of their own; the cone shows r and dr/dt on their own;
+ *  - a box's lines of maths are one display with a line each, never two $$ paragraphs in a row: each
+ *    paragraph kept its own display margins, so the Two Cars rule boxes had a wide gap between the lines
+ *    (checked for every lesson of the course);
  *  - the teacher's method stays: the steps keep his order, and the blanks ([[word]]), the example
  *    timestamps and the answers are unchanged.
  * The house rules for these notes (sections, checks, word counts) are in ../skills/related-rates-common.test.ts.
  */
 import { describe, expect, it } from 'vitest'
-import { parseMathMarkdown } from '../../../components/math/markdown'
+import { parseMathMarkdown, type Paragraph } from '../../../components/math/markdown'
 import type { Lesson, NotesBlock } from '../../types'
+import { mcv4u } from '../course'
 import { relatedRatesCartesian } from './related-rates-cartesian'
 import { relatedRatesSpheres } from './related-rates-circles-spheres-squares'
 import { relatedRatesCones } from './related-rates-similar-triangles'
@@ -25,7 +29,13 @@ type Rule = Extract<NotesBlock, { kind: 'rule' }>
 
 const LESSONS: Lesson[] = [relatedRatesSpheres, relatedRatesCartesian, relatedRatesCones]
 
-/** Every piece of display maths in a lesson's notes: example steps and answers, and $$…$$ in text, rules and reminders. */
+/** The lines of one display: a gathered (or aligned) display has one per \\, any other display is one line. */
+function rows(latex: string): string[] {
+  const m = /^\\begin\{(gathered|aligned)\}([\s\S]*)\\end\{\1\}$/.exec(latex.trim())
+  return m ? (m[2] ?? '').split('\\\\').map((r) => r.trim()) : [latex]
+}
+
+/** Every line of display maths in a lesson's notes: example steps and answers, and $$…$$ in text, rules and reminders. */
 function displayLines(lesson: Lesson): { where: string; latex: string }[] {
   const out: { where: string; latex: string }[] = []
   for (const b of lesson.notesDoc ?? []) {
@@ -34,11 +44,16 @@ function displayLines(lesson: Lesson): { where: string; latex: string }[] {
       out.push({ where: `${b.id} answer`, latex: b.answer })
     }
     if (b.kind === 'text' || b.kind === 'rule' || b.kind === 'remember') {
-      for (const m of b.md.matchAll(/\$\$([\s\S]+?)\$\$/g)) out.push({ where: b.id, latex: m[1] ?? '' })
+      for (const m of b.md.matchAll(/\$\$([\s\S]+?)\$\$/g)) for (const row of rows(m[1] ?? '')) out.push({ where: b.id, latex: row })
     }
   }
   return out
 }
+
+/** How many displays a paragraph holds, and whether it is display maths only (a paragraph of its own in NotesMarkdown). */
+const displays = (p: Paragraph): number => p.filter((n) => n.type === 'math' && n.display).length
+const displayOnly = (p: Paragraph): boolean =>
+  displays(p) > 0 && p.every((n) => (n.type === 'math' && n.display) || n.type === 'break' || (n.type === 'text' && !n.value.trim()))
 
 const examples = (lesson: Lesson): Example[] => (lesson.notesDoc ?? []).filter((b): b is Example => b.kind === 'example')
 
@@ -100,9 +115,35 @@ describe('Two Cars: a and b on lines of their own', () => {
     expect(steps[ib]?.why).toContain('B has only driven for $1$ h')
   })
 
-  it('shows the rule boxes one equation per line', () => {
-    expect(ruleDisplays(rule(lesson, 'rrc-dist-rule').md)).toEqual([[A], [B]])
-    expect(ruleDisplays(rule(lesson, 'rrc-pyth-rule').md)).toEqual([['a^{2} + b^{2} = c^{2} \\quad (1)'], ['2a\\frac{da}{dt} + 2b\\frac{db}{dt} = 2c\\frac{dc}{dt} \\quad (2)']])
+  it('shows the rule boxes one equation per line, in one display (as two $$ paragraphs they had a wide gap between them)', () => {
+    const want: [string, string[]][] = [
+      ['rrc-dist-rule', [A, B]],
+      ['rrc-pyth-rule', ['a^{2} + b^{2} = c^{2} \\quad (1)', '2a\\frac{da}{dt} + 2b\\frac{db}{dt} = 2c\\frac{dc}{dt} \\quad (2)']],
+    ]
+    for (const [id, lines] of want) {
+      const displays = ruleDisplays(rule(lesson, id).md)
+      // one paragraph holding one display ...
+      expect(displays.map((p) => p.length), id).toEqual([1])
+      // ... with a line for each equation, in order
+      expect(rows(displays[0]?.[0] ?? ''), id).toEqual(lines)
+    }
+  })
+})
+
+describe('display maths in the notes of every lesson', () => {
+  it('never writes two $$ paragraphs in a row: each kept its own display margins, a wide gap between the lines', () => {
+    const lessons = mcv4u.units.flatMap((u) => u.lessons).filter((l) => (l.notesDoc?.length ?? 0) > 0)
+    expect(lessons.length).toBeGreaterThan(10)
+    const pairs: string[] = []
+    for (const l of lessons)
+      for (const b of l.notesDoc ?? []) {
+        if (b.kind !== 'text' && b.kind !== 'rule' && b.kind !== 'remember') continue
+        const paras = parseMathMarkdown(b.md)
+        // two displays in one paragraph (a line break between them) leave the same gap
+        if (paras.some((p) => displays(p) > 1)) pairs.push(`${l.slug} ${b.id}`)
+        for (let i = 1; i < paras.length; i++) if (displayOnly(paras[i - 1] ?? []) && displayOnly(paras[i] ?? [])) pairs.push(`${l.slug} ${b.id}`)
+      }
+    expect(pairs).toEqual([])
   })
 })
 

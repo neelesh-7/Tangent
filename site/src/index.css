@@ -345,8 +345,8 @@
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
     scroll-padding-top: calc(var(--app-header-h) + 1rem);
-    /* keyboard focus and in-page jumps stop above the tab bar and a pinned Up-next bar */
-    scroll-padding-bottom: calc(var(--app-tabbar-h) + var(--app-pinned-h, 0px) + 1rem);
+    /* keyboard focus and in-page jumps stop above the tab bar, a pinned Up-next bar and practice's held Check row */
+    scroll-padding-bottom: calc(var(--app-tabbar-h) + var(--app-pinned-h, 0px) + var(--app-held-h, 0px) + 1rem);
   }
 
   /* the root font size stays the browser's (rem is 16 px); running text takes the fluid body size */

@@ -77,7 +77,6 @@ export default function SettingsPage() {
         {FEATURES.accounts ? <AccountSettings /> : null}
       </div>
 
-      <p className="mt-8 text-body text-muted">Settings are saved on this device.</p>
       <Toaster />
     </Container>
   )

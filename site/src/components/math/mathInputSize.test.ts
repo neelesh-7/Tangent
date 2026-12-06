@@ -6,6 +6,7 @@
  *    Math and abc tabs 42 by 34; they are 44 px now (the width of ten keys across is the exception).
  * Rendered to static markup (no DOM); the CSS and MathLive's own stylesheet are read as text.
  */
+import type { VirtualKeyboardKeycap } from 'mathlive'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -102,5 +103,29 @@ describe('the on-screen math keyboard’s touch targets', () => {
       expect(row).toHaveLength(11)
       expect(row.filter((k) => k === '[separator-5]')).toHaveLength(1)
     }
+  })
+})
+
+describe('the on-screen log key', () => {
+  const keys = ('rows' in CALCULUS_KEYBOARD ? CALCULUS_KEYBOARD.rows : []).flat().filter((k): k is Partial<VirtualKeyboardKeycap> => typeof k !== 'string')
+  const log = keys.filter((k) => /^\\log/.test(k.latex ?? ''))
+
+  it('opens a base slot, as typing "log" on a computer keyboard does (a phone has only this keyboard)', () => {
+    expect(log).toHaveLength(1)
+    const key = log[0]!
+    // MathLive's own shortcut for typed "log"
+    expect(mathlive).toContain('"log": "\\\\log_{#?}"')
+    // the caret starts in the base; the right arrow then lands on the argument, not between the base and a bracket
+    expect(key.insert).toBe('\\log_{#?}#?')
+    expect(key.latex).toBe('\\log_{#?}')
+  })
+
+  it('still gives base 10 and a plain log on a long press, in brackets like the other functions', () => {
+    const key = log[0]
+    const variants = key && Array.isArray(key.variants) ? key.variants : []
+    const inserts = variants.map((v) => (typeof v === 'string' ? v : v.insert))
+    expect(inserts).toEqual(['\\log_{10}\\left(#0\\right)', '\\log\\left(#0\\right)'])
+    const ln = keys.find((k) => k.latex === '\\ln')
+    expect(ln?.insert).toBe('\\ln\\left(#0\\right)')
   })
 })

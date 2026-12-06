@@ -125,7 +125,9 @@ export function SeekBar({ video, duration, chapters, onSeek }: SeekBarProps) {
           style={{ left: tooltipX }}
         >
           {hoverChapter ? (
-            <span className="block max-w-48 truncate text-[0.7rem] font-medium text-white/75">
+            // a 20 px line, as the readout beside the time has: truncate clips at the line box, and on
+            // the tooltip's own 15 px line the top of a raised power's "²" ("e^(3x² + 7x)") was cut off
+            <span className="block max-w-48 truncate text-[0.7rem] leading-5 font-medium text-white/75">
               <CaretText text={hoverChapter.title} />
             </span>
           ) : null}

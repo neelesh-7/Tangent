@@ -60,6 +60,16 @@ function AccountPageWithServer() {
     lastSignedIn.current = signedIn
     focusableTitle(PAGE_TITLE_ID)?.focus()
   }, [signedIn])
+  // The title rises into place as the page loads, but the view a sign-up, sign-in or sign-out swaps in
+  // shows its title at once (no reveal): the reveal hides a new title until after the next paint, and
+  // the browser ignores focus() on a hidden element, so the focus above was lost to the page body.
+  // The focus stays immediate, before a delete's notice below arrives, so the notice is read after the heading.
+  const [shownSignedIn, setShownSignedIn] = useState(signedIn)
+  const [revealTitle, setRevealTitle] = useState(true)
+  if (signedIn !== shownSignedIn) {
+    setShownSignedIn(signedIn)
+    setRevealTitle(false)
+  }
   // "Your account is deleted" stays on the signed-out view until someone signs in again.
   const [deleted, setDeleted] = useState(false)
   if (signedIn && deleted) setDeleted(false)
@@ -79,16 +89,16 @@ function AccountPageWithServer() {
           </p>
         ) : null}
       </div>
-      {acct.account ? <SignedIn acct={acct} onDeleted={() => setDeleted(true)} /> : <SignedOut />}
+      {acct.account ? <SignedIn acct={acct} revealTitle={revealTitle} onDeleted={() => setDeleted(true)} /> : <SignedOut revealTitle={revealTitle} />}
       <Toaster />
     </Container>
   )
 }
 
-function SignedOut() {
+function SignedOut({ revealTitle }: { revealTitle: boolean }) {
   return (
     <>
-      <PageHeader title="Save your progress" titleId={PAGE_TITLE_ID} description={ACCOUNT_PITCH} />
+      <PageHeader title="Save your progress" titleId={PAGE_TITLE_ID} description={ACCOUNT_PITCH} reveal={revealTitle} />
       {/* the form in a flat panel at the content edge, under the title and its line */}
       <div className={cx(cardClass, 'mt-2 max-w-md p-5 sm:p-7')}>
         <AccountForm onSuccess={(mode, username) => showToast(successMessage(mode, username))} />
@@ -110,7 +120,7 @@ function SignedOut() {
   )
 }
 
-function SignedIn({ acct, onDeleted }: { acct: AccountApi; onDeleted: () => void }) {
+function SignedIn({ acct, revealTitle, onDeleted }: { acct: AccountApi; revealTitle: boolean; onDeleted: () => void }) {
   const { account, status, lastSyncedAt, signOut, syncNow } = acct
   const [syncing, setSyncing] = useState(false)
   // the final upload first; when it didn't reach the account, the question (SignOutConfirm)
@@ -149,6 +159,7 @@ function SignedIn({ acct, onDeleted }: { acct: AccountApi; onDeleted: () => void
       <PageHeader
         title="Account"
         titleId={PAGE_TITLE_ID}
+        reveal={revealTitle}
         description="Your progress is saved to your account and kept in sync on every device you sign in on. It is also counted, without your username, in site-wide totals."
       />
 

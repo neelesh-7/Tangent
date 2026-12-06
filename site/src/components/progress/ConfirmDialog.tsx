@@ -16,12 +16,18 @@ export interface ConfirmDialogProps {
   finalFocus?: () => HTMLElement | null | undefined
 }
 
-/** In-app confirmation (never window.confirm). Focus starts on Cancel, the safe choice. */
+/**
+ * In-app confirmation (never window.confirm). Focus starts on Cancel, the safe choice.
+ * While it works (busy), both buttons are aria-disabled, never disabled: a disabled button drops
+ * focus to the page, which left a keyboard or screen reader user outside the dialog while a reset
+ * ran. Presses and Escape do nothing meanwhile.
+ */
 export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel = 'Cancel', tone = 'danger', busy = false, onConfirm, onCancel, finalFocus }: ConfirmDialogProps) {
   const titleId = useId()
   const bodyId = useId()
+  const ignore = () => {}
   return (
-    <Modal open={open} onClose={busy ? () => {} : onCancel} labelledBy={titleId} describedBy={bodyId} finalFocus={finalFocus}>
+    <Modal open={open} onClose={busy ? ignore : onCancel} labelledBy={titleId} describedBy={bodyId} finalFocus={finalFocus}>
       <h2 id={titleId} className="text-medium text-ink">
         {title}
       </h2>
@@ -29,10 +35,10 @@ export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel
         {children}
       </div>
       <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-        <button type="button" data-autofocus className={buttonClass('secondary')} onClick={onCancel} disabled={busy}>
+        <button type="button" data-autofocus className={buttonClass('secondary')} onClick={busy ? ignore : onCancel} aria-disabled={busy || undefined}>
           {cancelLabel}
         </button>
-        <button type="button" className={buttonClass(tone)} onClick={onConfirm} disabled={busy} aria-busy={busy || undefined}>
+        <button type="button" className={buttonClass(tone)} onClick={busy ? ignore : onConfirm} aria-disabled={busy || undefined} aria-busy={busy || undefined}>
           {confirmLabel}
         </button>
       </div>

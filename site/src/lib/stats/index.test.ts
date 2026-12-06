@@ -1,9 +1,9 @@
 /**
  * The runtime wiring (index.ts, runtime.ts) in a stubbed browser: the counting code loads only
  * once the page has loaded and the browser is idle, and what happened before is counted then; the
- * first page is sent at once with a beat, route changes and this tab's progress changes are queued
- * and sent when the tab is hidden, and nothing at all goes out under GPC or with the Settings
- * switch off.
+ * first page is sent at once, with a beat unless this tab beat less than 2 minutes ago (a reload or
+ * another full load in it), route changes and this tab's progress changes are queued and sent when
+ * the tab is hidden, and nothing at all goes out under GPC or with the Settings switch off.
  */
 // (Vite's ?raw import keeps this test free of node:fs)
 import indexSource from './index.ts?raw'
@@ -34,6 +34,8 @@ let doc: EventTarget & { visibilityState: string; referrer: string; readyState: 
 let win: EventTarget & { requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number }
 let nav: Record<string, unknown>
 let local: MemoryStorage
+/** this tab's sessionStorage */
+let session: MemoryStorage
 
 function router(pathname: string, search = '') {
   const listeners: ((s: { location: { pathname: string; search: string } }) => void)[] = []
@@ -76,6 +78,34 @@ const hide = () => {
   doc.visibilityState = 'hidden'
   doc.dispatchEvent(new Event('visibilitychange'))
 }
+
+/** The page leaves (a reload, a typed address, a link out): hidden, then pagehide. */
+const leave = (persisted = false) => {
+  hide()
+  win.dispatchEvent(Object.assign(new Event('pagehide'), { persisted }))
+}
+
+/** A new page in the same tab: a fresh window and document, the same storage. */
+function nextPage() {
+  win = new EventTarget()
+  doc = Object.assign(new EventTarget(), { visibilityState: 'visible', referrer: '', readyState: 'loading' })
+  vi.stubGlobal('window', win)
+  vi.stubGlobal('document', doc)
+}
+
+/** Another tab made from this one (Duplicate, a link opened in a new tab): a copy of its sessionStorage. */
+function copyOfTab() {
+  const copy = new MemoryStorage()
+  for (let i = 0; i < session.length; i++) {
+    const key = session.key(i)!
+    copy.setItem(key, session.getItem(key)!)
+  }
+  session = copy
+  vi.stubGlobal('sessionStorage', session)
+  nextPage()
+}
+
+const beats = () => allEvents().filter(([m]) => m === 'beat').reduce((sum, t) => sum + (t[3] ?? 1), 0)
 
 const allEvents = () => sent.flatMap((s) => s.events)
 const names = (events: StatsTuple[]) => events.map(([m, k, b]) => `${m}|${k}|${b}`)
@@ -123,8 +153,9 @@ beforeEach(() => {
   win = new EventTarget()
   doc = Object.assign(new EventTarget(), { visibilityState: 'visible', referrer: '', readyState: 'loading' })
   nav = {}
+  session = new MemoryStorage()
   vi.stubGlobal('localStorage', local)
-  vi.stubGlobal('sessionStorage', new MemoryStorage())
+  vi.stubGlobal('sessionStorage', session)
   vi.stubGlobal('window', win)
   vi.stubGlobal('document', doc)
   vi.stubGlobal('navigator', nav)
@@ -369,6 +400,124 @@ describe('startStats', () => {
     const after = JSON.parse(local.getItem('tangent.stats.v1') ?? '{}') as { reach: Record<string, number>; first: string }
     expect(after.reach).toEqual({})
     expect(after.first).toBe('2026-11-17')
+  })
+})
+
+describe('"on the site now": one beat per tab in any 2 minutes', () => {
+  it('does not beat again when the same tab loads more pages within 2 minutes, then beats on time', async () => {
+    const home = await boot()
+    await start(home.stats, router('/'))
+    const firstBeat = Date.now()
+    expect(names(allEvents())).toContain('beat|home|0')
+
+    // a typed address 7 s later, then a reload: each page is counted and sent at once, with no beat
+    for (const path of ['/settings', '/settings']) {
+      vi.advanceTimersByTime(7_000)
+      leave()
+      nextPage()
+      sent = []
+      const page = await boot()
+      await start(page.stats, router(path))
+      expect(sent).toHaveLength(1)
+      expect(names(allEvents())).toContain('page|settings|0')
+      expect(beats()).toBe(0)
+    }
+    expect(session.getItem('tangent.stats.beat')).toBeNull()
+
+    // the tab's next beat comes 2 minutes after its last one, from the page it is on now
+    sent = []
+    vi.advanceTimersByTime(firstBeat + home.stats.BEAT_MS - Date.now() - 1)
+    expect(beats()).toBe(0)
+    vi.advanceTimersByTime(1)
+    expect(names(allEvents())).toEqual(['beat|settings|0'])
+  })
+
+  it('beats at once on a page loaded 2 minutes or more after the tab last beat', async () => {
+    const first = await boot()
+    await start(first.stats, router('/'))
+    // hidden for 3 minutes (no beats while hidden), then a reload
+    hide()
+    vi.advanceTimersByTime(3 * 60_000)
+    leave()
+    nextPage()
+    sent = []
+    const second = await boot()
+    await start(second.stats, router('/units'))
+    expect(sent).toHaveLength(1)
+    expect(names(allEvents())).toContain('beat|units|0')
+  })
+
+  it('beats at once in a copy of the tab, which never gets a beat from a page still open', async () => {
+    const first = await boot()
+    await start(first.stats, router('/'))
+    // a reload: the new page takes the tab's last beat back out of sessionStorage
+    vi.advanceTimersByTime(5_000)
+    leave()
+    nextPage()
+    const second = await boot()
+    await start(second.stats, router('/units'))
+    // 5 s later the tab is duplicated, or a link in it opened in a new tab
+    vi.advanceTimersByTime(5_000)
+    copyOfTab()
+    sent = []
+    const copy = await boot()
+    await start(copy.stats, router(lessonPath))
+    expect(names(allEvents())).toContain('beat|lesson|0')
+    expect(beats()).toBe(1)
+  })
+
+  // Back to a page kept in memory may come with no visibilitychange: pageshow alone restarts its beats
+  it.each([
+    ['pageshow, then visibilitychange', true],
+    ['pageshow alone', false],
+  ])('beats from the tab’s last beat when Back brings a page kept in memory (%s)', async (_events, visibilitychange) => {
+    const pageA = await boot()
+    await start(pageA.stats, router('/'))
+    const firstBeat = Date.now()
+    const a = { win, doc }
+    // a link to a full load: page A is kept in memory (pagehide, persisted)
+    vi.advanceTimersByTime(5_000)
+    leave(true)
+    nextPage()
+    sent = []
+    const pageB = await boot()
+    await start(pageB.stats, router('/units'))
+    expect(names(allEvents())).toContain('page|units|0')
+    expect(beats()).toBe(0)
+    // page B beats 2 minutes after the tab's last beat, then Back to page A 10 s later
+    sent = []
+    vi.advanceTimersByTime(firstBeat + pageB.stats.BEAT_MS - Date.now())
+    expect(names(allEvents())).toEqual(['beat|units|0'])
+    const secondBeat = Date.now()
+    vi.advanceTimersByTime(10_000)
+    leave(true)
+    win = a.win
+    doc = a.doc
+    vi.stubGlobal('window', win)
+    vi.stubGlobal('document', doc)
+    doc.visibilityState = 'visible'
+    sent = []
+    win.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+    if (visibilitychange) doc.dispatchEvent(new Event('visibilitychange'))
+    expect(beats()).toBe(0)
+    vi.advanceTimersByTime(secondBeat + pageA.stats.BEAT_MS - Date.now() - 1)
+    expect(beats()).toBe(0)
+    vi.advanceTimersByTime(1)
+    expect(names(allEvents())).toEqual(['beat|home|0'])
+  })
+
+  it('does not hold the next page’s beat off with a beat that was never sent', async () => {
+    const first = await boot()
+    first.consent.setStatsSwitch(false)
+    await start(first.stats, router('/'))
+    expect(sent).toEqual([])
+    first.consent.setStatsSwitch(true)
+    vi.advanceTimersByTime(5_000)
+    leave()
+    nextPage()
+    const second = await boot()
+    await start(second.stats, router('/units'))
+    expect(names(allEvents())).toContain('beat|units|0')
   })
 })
 

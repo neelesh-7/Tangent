@@ -50,14 +50,3 @@ export function percent(correct: number, total: number): number {
 export function pluralise(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`
 }
-
-/** Rough spoken form of a short LaTeX snippet for aria labels: "f'(x) =" stays, "\frac{dy}{dx}" → "dy over dx". */
-export function latexToSpeech(latex: string): string {
-  let out = latex.replace(/\\left|\\right/g, '')
-  for (let i = 0; i < 4; i++) out = out.replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, '$1 over $2')
-  return out
-    .replace(/\\(sin|cos|tan|ln|log|sqrt|pi|theta)/g, ' $1 ')
-    .replace(/\\[a-zA-Z]+|[{}\\]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-}

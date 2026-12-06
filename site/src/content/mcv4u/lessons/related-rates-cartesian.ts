@@ -118,7 +118,8 @@ const notesDoc: NotesBlock[] = [
     kind: 'text',
     md: 'Multiply each speed by how long that car has been going. We want the moment $2$ hours after A leaves: A has driven for $2$ h, but B only for $1$ h. The hours cancel, leaving [[kilometres]].',
   },
-  { id: 'rrc-dist-rule', kind: 'rule', title: 'Distance = rate × time', md: '$$a = 20\\text{ km/h} \\times 2\\text{ h} = 40\\text{ km}$$\n\n$$b = 30\\text{ km/h} \\times 1\\text{ h} = 30\\text{ km}$$' },
+  // one display with a line each: as two $$ paragraphs each kept its own display margins, with a wide gap between
+  { id: 'rrc-dist-rule', kind: 'rule', title: 'Distance = rate × time', md: '$$\\begin{gathered} a = 20\\text{ km/h} \\times 2\\text{ h} = 40\\text{ km} \\\\ b = 30\\text{ km/h} \\times 1\\text{ h} = 30\\text{ km} \\end{gathered}$$' },
   {
     id: 'rrc-dist-check',
     kind: 'check',
@@ -137,7 +138,7 @@ const notesDoc: NotesBlock[] = [
     kind: 'text',
     md: 'The distances make a right triangle, so $a^{2} + b^{2} = c^{2}$ models the distance between the cars. Its derivative with respect to time relates the rates: differentiate every term with the chain rule in Leibniz notation, as we did for $SA = 4\\pi r^{2}$.',
   },
-  { id: 'rrc-pyth-rule', kind: 'rule', title: 'Equations (1) and (2)', md: '$$a^{2} + b^{2} = c^{2} \\quad (1)$$\n\n$$2a\\frac{da}{dt} + 2b\\frac{db}{dt} = 2c\\frac{dc}{dt} \\quad (2)$$' },
+  { id: 'rrc-pyth-rule', kind: 'rule', title: 'Equations (1) and (2)', md: '$$\\begin{gathered} a^{2} + b^{2} = c^{2} \\quad (1) \\\\ 2a\\frac{da}{dt} + 2b\\frac{db}{dt} = 2c\\frac{dc}{dt} \\quad (2) \\end{gathered}$$' },
   {
     id: 'rrc-pyth-check',
     kind: 'check',

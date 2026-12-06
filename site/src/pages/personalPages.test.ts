@@ -64,6 +64,14 @@ describe('the pages', () => {
   })
 })
 
+describe('Settings', () => {
+  it('says once, under the title, that settings are saved on this device', () => {
+    const text = textOf(render(SettingsPage))
+    expect(text).toContain('Settings are saved on this device. You don’t need an account for any of them.')
+    expect(text.match(/Settings are saved on this device/g)).toHaveLength(1)
+  })
+})
+
 describe('the error pages', () => {
   it('the 404 says so in the label column and links home and to the units', () => {
     const html = render(NotFoundPage)

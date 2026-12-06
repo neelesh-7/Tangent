@@ -2,8 +2,9 @@
  * The recording of a job that is still uploading. When this tab is sending it: its progress (the
  * rest of the job page, board examples included, can be used meanwhile). Otherwise, whether it
  * was started in another browser or this one forgot it: continue it here by choosing the same
- * file (only the chunks the server is missing are sent). Either way it can be cancelled, which
- * makes the server delete what was sent and frees the slug and the upload slot.
+ * file (only the chunks the server is missing are sent; with every chunk up, none is, and the
+ * server's final check of the whole file runs). Either way it can be cancelled, which makes the
+ * server delete what was sent and frees the slug and the upload slot.
  */
 import { useEffect, useId, useState } from 'react'
 import { buttonClass } from '../components/progress/styles'
@@ -97,6 +98,9 @@ export function JobUploadPanel({
   }
 
   const otherRunning = busy && !mine
+  // every chunk is on the server (the other browser stopped before, or during, the final check):
+  // continuing sends nothing and asks the server to check the whole file (uploadSession.ts, run)
+  const allUp = upload.chunks > 0 && upload.receivedCount >= upload.chunks
 
   return (
     <Panel title="Recording upload">
@@ -119,7 +123,9 @@ export function JobUploadPanel({
               {' '}
               {otherRunning
                 ? 'This tab is sending another upload; continue this one once that finishes or is paused.'
-                : 'To continue from this browser, choose the same file. Only the chunks the server is missing are sent.'}
+                : allUp
+                  ? "Only the server's final check of the whole file is left. To run it from this browser, choose the same file. Nothing more is sent."
+                  : 'To continue from this browser, choose the same file. Only the chunks the server is missing are sent.'}
             </span>
           </p>
         )}

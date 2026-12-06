@@ -10,3 +10,35 @@
 .tg-tex-left > .katex-display > .katex {
   text-align: left;
 }
+
+/*
+ * Inline maths tied to the text against it ("$a + b$.", renderInline.tsx). The tie is no-wrap, but
+ * the formula itself keeps KaTeX's own line breaks (between its boxes, after a top-level + or =), so
+ * a long one wraps in a phone's column instead of running out of it. Chrome takes the break after a
+ * box from the box's parent, so the last box is made inline: its no-wrap then holds a full stop,
+ * comma or closing bracket after it, always. A trailing word ("-intercept", "s") is held only after
+ * a plain glyph: when the formula ends in a raised or stacked part (a power, root or fraction), the
+ * word may wrap to the next line (renderInline.tsx). Set on the formula's span, not on .katex, so a
+ * place that holds its formulas whole on purpose (the Review page) still does. The inline last box
+ * also means an underline set on an ancestor (a Mistakes row's headline on hover) draws under that
+ * box only, not the formula's earlier boxes.
+ */
+.tg-tex-tie > .tg-tex {
+  white-space: normal;
+}
+.tg-tex-tie > .tg-tex .katex-html > .katex-base:last-child {
+  display: inline;
+}
+
+/*
+ * A tie inside a place that keeps to one line (a truncated label such as the admin area's mistake
+ * bars, or a no-wrap span) stays on one line as KaTeX draws it: the rules above would otherwise undo
+ * that place's no-wrap and put the end of the formula on a second line. A descendant selector, so
+ * the tie's own whitespace-nowrap class never matches it (ties never nest).
+ */
+:is(.truncate, .whitespace-nowrap, .text-nowrap) .tg-tex-tie > .tg-tex {
+  white-space: nowrap;
+}
+:is(.truncate, .whitespace-nowrap, .text-nowrap) .tg-tex-tie > .tg-tex .katex-html > .katex-base:last-child {
+  display: inline-block;
+}

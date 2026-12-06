@@ -249,6 +249,19 @@ describe('a mistake’s headline', () => {
     expect(textOf(html)).toMatch(/^Factored out more than both terms share /)
   })
 
+  it('gives the row a name with its maths in words (a name built from the text leaves KaTeX’s maths out)', () => {
+    const label = 'First fraction over $dx$ instead of the inside'
+    const html = render(createElement(MistakeCard, { attempt: { ...base, parts: [wrongPart('a', { misconceptionId: m1, misconceptionLabel: label })] } }))
+    const row = /<button [^>]*aria-expanded="false"[^>]*>([\s\S]*?)<\/button>/.exec(html)?.[1] ?? ''
+    expect(row).toContain('<span class="sr-only">First fraction over dx instead of the inside</span>')
+    // the shown headline, KaTeX and all, is hidden from screen readers so it is not read twice
+    expect(row).toMatch(/<span class="tg-mathtext [^"]*" aria-hidden="true">First fraction over <span class="tg-tex">/)
+    // a headline without maths is read as it is shown
+    const plain = render(createElement(MistakeCard, { attempt: { ...base, parts: [wrongPart('a', named)] } }))
+    expect(plain).not.toContain('sr-only">Factored')
+    expect(plain).not.toMatch(/tg-mathtext[^"]*" aria-hidden/)
+  })
+
   it('then a pattern in any part, then “Not quite”; “No answer entered” only when every wrong part was blank', () => {
     expect(mistakeHeadline({ ...base, parts: [wrongPart('a'), wrongPart('b', { generic: 'sign' })] })).toBe('Sign slip')
     expect(mistakeHeadline({ ...base, parts: [wrongPart('a', { generic: 'sign' }), wrongPart('b', named)] })).toBe(named.misconceptionLabel)
@@ -384,6 +397,27 @@ describe('a practice set’s time on My progress', () => {
   it('shows that time in Practice history', () => {
     const text = textOf(renderPage(withBonus(), 'overview'))
     expect(text).toMatch(/2 questions Time spent: 2 min/)
+  })
+
+  it('says a set under a minute the same way in Practice history and in the Activity log', () => {
+    // a set answered in 30 s with a 15 s bonus: both lists read "45 s" (the log said "1 min", and "< 1 min" under 30 s)
+    const now = Date.now()
+    const quick: SessionRecord = { ...set, id: 'p2-quick', startedAt: now - 60_000, finishedAt: now }
+    const s = createEmptyProgress('device-time', T)
+    const at = (id: string, parts: AttemptPart[]) => attempt(id, 0, A, parts, { ts: now - 1000, sessionId: quick.id, mode: 'practice', timeSec: 15 })
+    s.attempts = [at('q1', [rightPart('a')]), at('q2', [wrongPart('a')]), at('q-bonus', [rightPart('a')])]
+    s.sessions = [{ ...quick, attemptIds: ['q1', 'q2'], correct: 1 }]
+    s.skills = recomputeSkills(s)
+    expect(textOf(renderPage(s, 'overview'))).toMatch(/2 questions Time spent: 45 s/)
+    // the Activity tab opens on this week, which the set was finished in
+    const activity = textOf(renderPage(s, 'activity'))
+    expect(activity).toMatch(/ · 45 s 1\/2 right/)
+    expect(activity).not.toMatch(/1 min 1\/2 right/)
+    expect(activityLog(s).find((r) => r.sessionId === quick.id)?.detail).toBe('1/2 · 45 s')
+    // from a minute up both said it alike already: still so
+    s.attempts = s.attempts.map((a) => ({ ...a, timeSec: 40 }))
+    expect(textOf(renderPage(s, 'overview'))).toMatch(/Time spent: 2 min/)
+    expect(textOf(renderPage(s, 'activity'))).toMatch(/ · 2 min 1\/2 right/)
   })
 
   it('falls back to the clock time when its answers were folded away, as the activity log does', () => {

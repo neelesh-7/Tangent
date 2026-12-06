@@ -33,7 +33,7 @@ const TRIGGER_LABEL: Record<ReportContext['kind'], string> = {
 const ERRORS = {
   rateLimited: 'Too many reports from this network in the last hour. Please try again later.',
   server: 'Something went wrong on our side. Please try again.',
-  offline: "Can't reach Tangent right now. Check your connection and try again.",
+  offline: 'Can’t reach Tangent right now. Check your connection and try again.',
 } as const
 
 const linkClass =
@@ -186,13 +186,13 @@ function ReportButtonWithDialog({ context, variant = 'link', className }: { cont
             <p id={doneId} className="pt-2 text-[0.95rem] text-ink">
               {phase === 'sent'
                 ? 'Your report was sent. We look at every one and fix mistakes as soon as we can.'
-                : "You're offline, so your report is saved on this device. It will be sent automatically when you're back online."}
+                : 'You’re offline, so your report is saved on this device. It will be sent automatically when you’re back online.'}
             </p>
           </div>
         ) : (
           <form id={formId} noValidate onSubmit={submit} aria-busy={sending || undefined} className="space-y-5">
             <fieldset>
-              <legend className="text-sm font-semibold text-ink">What's wrong?</legend>
+              <legend className="text-sm font-semibold text-ink">What’s wrong?</legend>
               <div className="mt-2 flex flex-wrap gap-2">
                 {REPORT_CATEGORIES.map((c) => {
                   const checked = category === c.id
@@ -251,8 +251,8 @@ function ReportButtonWithDialog({ context, variant = 'link', className }: { cont
             <p className="flex items-start gap-2 rounded-xl bg-surface-2 px-3.5 py-3 text-sm text-muted">
               <LockIcon size={18} className="mt-px text-faint" />
               <span>
-                We don't collect your name or email.
-                {signedIn ? " Because you're signed in, the report is linked to your account." : null}
+                We don’t collect your name or email.
+                {signedIn ? ' Because you’re signed in, the report is linked to your account.' : null}
               </span>
             </p>
 

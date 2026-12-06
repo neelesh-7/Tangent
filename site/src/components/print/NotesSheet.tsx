@@ -74,6 +74,15 @@ export function NotesSheet({ loc, variant, level = 1, className }: { loc: Lesson
 /** a filled-in example with more steps than this is taller than a page, so it may break between steps */
 const LONG_EXAMPLE_STEPS = 7
 
+/**
+ * A little padding on paper at the top of a block that can start a page with maths in its first line
+ * (a check, a "Think about it", each paragraph of the text), so a power raised above that line stays on
+ * its own page instead of printing a speck at the foot of the page before (as the worksheet does,
+ * WorksheetSheet.tsx). The boxed blocks (rules, examples, Remember) have padding inside their border.
+ */
+const PRINT_TOP = 'print:pt-1'
+const PRINT_TOP_EACH = '*:print:pt-1'
+
 /** `sectionLevel`: one below the sheet's title (h2 under the page's h1, h3 inside a unit package). */
 function PrintedBlock({ block, variant, sectionLevel }: { block: PrintBlock; variant: NotesVariant; sectionLevel: 2 | 3 }) {
   switch (block.kind) {
@@ -89,7 +98,7 @@ function PrintedBlock({ block, variant, sectionLevel }: { block: PrintBlock; var
       )
     }
     case 'text':
-      return <NotesMarkdown source={block.md} mode={variant} className="text-[1.02rem] leading-relaxed text-ink" />
+      return <NotesMarkdown source={block.md} mode={variant} className={cx('text-[1.02rem] leading-relaxed text-ink', PRINT_TOP_EACH)} />
     case 'rule':
       return (
         <div className="rounded-md border-2 border-ink px-4 py-2.5 break-inside-avoid">
@@ -148,7 +157,7 @@ function PrintedBlock({ block, variant, sectionLevel }: { block: PrintBlock; var
       )
     case 'check':
       return (
-        <div className="break-inside-avoid">
+        <div className={cx('break-inside-avoid', PRINT_TOP)}>
           <p className="leading-relaxed text-ink">
             <span className="font-bold">Check {block.number}. </span>
             <NotesMarkdown block={false} source={block.prompt} />
@@ -179,7 +188,7 @@ function PrintedBlock({ block, variant, sectionLevel }: { block: PrintBlock; var
       )
     case 'ponder':
       return (
-        <div className="break-inside-avoid">
+        <div className={cx('break-inside-avoid', PRINT_TOP)}>
           <p className="leading-relaxed text-ink">
             <span className="font-bold">Think about it. </span>
             <NotesMarkdown block={false} source={block.prompt} />

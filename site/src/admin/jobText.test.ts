@@ -68,6 +68,20 @@ describe('upload counts', () => {
     expect(jobUploadPanel(2, 70 * MIB)).toContain('2 of 3 chunks of demo.mp4 (70.0 MB) are on the server.')
   })
 
+  it('a job whose every chunk is on the server says only the final check is left, not that missing chunks are sent', () => {
+    // continuing then sends no chunk and asks the server to check the whole file (uploadSession.ts)
+    const done = "Only the server's final check of the whole file is left. To run it from this browser, choose the same file. Nothing more is sent."
+    const missing = 'To continue from this browser, choose the same file. Only the chunks the server is missing are sent.'
+    for (const page of [jobUploadPanel(1, SMALL), jobUploadPanel(3, 70 * MIB)]) {
+      expect(page).toContain(done)
+      expect(page).not.toContain('missing')
+    }
+    for (const page of [jobUploadPanel(0, SMALL), jobUploadPanel(2, 70 * MIB)]) {
+      expect(page).toContain(missing)
+      expect(page).not.toContain('final check')
+    }
+  })
+
   it('once the last chunk is up, the check notice reads true for a one-chunk recording', () => {
     const p = pending(SMALL)
     const snap: UploadSnapshot = {

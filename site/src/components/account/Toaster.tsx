@@ -51,8 +51,8 @@ export function Toaster() {
       role="status"
       aria-live="polite"
       className="pointer-events-none fixed inset-x-0 z-50 flex flex-col items-center gap-2 px-4"
-      // above the phone tab bar and, on a lesson, the pinned Up next bar (--app-pinned-h)
-      style={{ bottom: 'calc(var(--app-tabbar-h, 0px) + var(--app-pinned-h, 0px) + 1rem + env(safe-area-inset-bottom))' }}
+      // above the phone tab bar, on a lesson the pinned Up next bar (--app-pinned-h), and in practice the held Check row (--app-held-h)
+      style={{ bottom: 'calc(var(--app-tabbar-h, 0px) + var(--app-pinned-h, 0px) + var(--app-held-h, 0px) + 1rem + env(safe-area-inset-bottom))' }}
     >
       {/* white, like the site's pills and footer: it stands out on the grey and the graphite page alike */}
       {toasts.map((t) => (

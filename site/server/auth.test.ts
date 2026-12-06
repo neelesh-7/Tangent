@@ -1,8 +1,9 @@
 /**
  * The sign-in and sign-up limits across 00:00 UTC, when the IP key (reports.ts createIpHasher)
  * changes: auth.ts counts yesterday's key with today's (reports.ts ipLockout), so a limit reached
- * just before midnight still holds just after it. The rest of auth is tested through createApp in
- * app.test.ts, which runs on the real clock.
+ * just before midnight still holds just after it. Also the limits' Retry-After on a clock the test
+ * moves, and the global sign-up ceiling against sign-ups from many IPs at once. The rest of auth is
+ * tested through createApp in app.test.ts, which runs on the real clock.
  */
 import { afterAll, describe, expect, it } from 'vitest'
 import express from 'express'
@@ -22,10 +23,10 @@ afterAll(() => {
 })
 
 /** The auth router on its own, with a clock the test moves. */
-async function start(at: string, signupLimitPerHour = 300) {
+async function start(at: string, signupLimitPerHour = 300, signupGlobalLimitPerHour?: number) {
   let clock = Date.parse(at)
   const db = openDb(join(tmpRoot, `auth-${++n}.db`))
-  const auth = createAuth({ db, secureCookies: false, signupLimitPerHour, now: () => clock })
+  const auth = createAuth({ db, secureCookies: false, signupLimitPerHour, signupGlobalLimitPerHour, now: () => clock })
   const app = express()
   app.set('trust proxy', true)
   app.use('/api', auth.router)
@@ -92,6 +93,52 @@ describe('per-IP limits across 00:00 UTC, when the IP key changes', () => {
       // the sign-up from 23:30 counts until 00:30
       h.setNow('2026-12-02T00:30:00Z')
       expect((await h.signup('192.0.2.80', 'night-three')).status).toBe(201)
+    } finally {
+      await h.close()
+    }
+  })
+})
+
+describe('Retry-After on a sign-in or sign-up 429', () => {
+  it('says when a locked sign-in opens again', async () => {
+    const h = await start('2026-12-03T10:00:00Z')
+    try {
+      for (let i = 1; i <= 10; i++) expect((await h.login('192.0.2.90', 'locked-name', `wrong-${i}`)).status, `try ${i}`).toBe(401)
+      const locked = await h.login('192.0.2.90', 'locked-name', 'wrong-11')
+      expect(locked.status).toBe(429)
+      expect(locked.headers.get('retry-after')).toBe('600')
+      h.setNow('2026-12-03T10:04:00Z')
+      expect((await h.login('192.0.2.90', 'locked-name', 'wrong-12')).headers.get('retry-after')).toBe('360')
+    } finally {
+      await h.close()
+    }
+  })
+
+  it('says when an IP can sign up again', async () => {
+    const h = await start('2026-12-03T10:00:00Z', 1)
+    try {
+      expect((await h.signup('192.0.2.91', 'hour-one')).status).toBe(201)
+      h.setNow('2026-12-03T10:15:00Z')
+      const second = await h.signup('192.0.2.91', 'hour-two')
+      expect(second.status).toBe(429)
+      expect(second.headers.get('retry-after')).toBe('2700')
+    } finally {
+      await h.close()
+    }
+  })
+})
+
+describe('the global sign-up ceiling', () => {
+  it('holds against sign-ups sent at once from many IPs, and says when it lifts', async () => {
+    const h = await start('2026-12-03T10:00:00Z', 300, 3)
+    try {
+      const tries = await Promise.all(Array.from({ length: 20 }, (_, i) => h.signup(`198.51.100.${i + 1}`, `crowd-${i}`)))
+      const statuses = tries.map((res) => res.status)
+      expect(statuses.filter((s) => s === 201)).toHaveLength(3)
+      expect(statuses.filter((s) => s === 429)).toHaveLength(17)
+      for (const res of tries) if (res.status === 429) expect(res.headers.get('retry-after')).toBe('3600')
+      h.setNow('2026-12-03T11:00:00Z')
+      expect((await h.signup('198.51.100.99', 'crowd-late')).status).toBe(201)
     } finally {
       await h.close()
     }

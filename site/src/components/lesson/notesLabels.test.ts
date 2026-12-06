@@ -88,8 +88,41 @@ describe('worked examples in the lesson notes', () => {
 
   it('show the visible eyebrow as "Worked example" over the title', () => {
     const html = render('related-rates-cartesian')
-    expect(html).toContain('<span aria-hidden="true">Worked example</span><span class="sr-only">Worked example: two cars</span>')
+    expect(html).toContain('<span aria-hidden="true">Worked example</span><span class="sr-only normal-case">Worked example: two cars</span>')
     expect(html).toMatch(/<p class="mt-1 [^"]*">Example: two cars<\/p>/)
+  })
+
+  /** Each example's label: its classes and its markup. */
+  const names = (markup: string) =>
+    [...markup.matchAll(/<div role="group" aria-labelledby="([^"]+)"/g)].map((m) => new RegExp(`<p id="${m[1]}" class="([^"]*)">([\\s\\S]*?)</p>`).exec(markup))
+  /** The label is in small capitals, but the words that name the group are not. */
+  const expectOwnCase = (m: RegExpExecArray | null, where: string) => {
+    expect(m, where).not.toBeNull()
+    expect(m?.[1].split(/\s+/), where).toContain('uppercase')
+    expect(m?.[2], where).toMatch(/^<span aria-hidden="true">Worked example<\/span><span class="[^"]*">Worked example[^<]*<\/span>$/)
+    const spoken = /<span class="([^"]*)">Worked example[^<]*<\/span>$/.exec(m?.[2] ?? '')
+    expect(spoken?.[1].split(/\s+/), `${where}: ${m?.[2]}`).toEqual(expect.arrayContaining(['sr-only', 'normal-case']))
+  }
+
+  it('give the group its name in its own case: the eyebrow is in capitals, and Chrome passed them on ("WORKED EXAMPLE 2: 3√X …")', () => {
+    for (const slug of ['related-rates-cartesian', 'implicit-differentiation', 'related-rates-similar-triangles']) {
+      const found = names(render(slug))
+      expect(found.length, slug).toBeGreaterThan(0)
+      for (const m of found) expectOwnCase(m, slug)
+    }
+  })
+
+  it('name an untitled example "Worked example" in its own case too, not in the eyebrow’s capitals', () => {
+    // an example titled like its section has no title of its own (exampleTitle), so its name is the fixed words
+    const doc: NotesBlock[] = [
+      { id: 'u-s', kind: 'section', title: 'Two cars' },
+      { id: 'u-e', kind: 'example', title: 'Two cars', prompt: 'Find $x$.', steps: [{ math: 'x = 1', why: 'Solve.' }], answer: '$x = 1$' },
+    ]
+    const html = renderToStaticMarkup(createElement(NotesDoc, { lessonId: bySlug('related-rates-cartesian').id, doc }))
+    expect(labels(html)).toEqual(['Worked example'])
+    const found = names(html)
+    expect(found).toHaveLength(1)
+    expectOwnCase(found[0] ?? null, 'untitled')
   })
 })
 

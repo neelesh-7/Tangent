@@ -25,6 +25,7 @@ export function AnswersForm({
   editable,
   lockedWhy,
   checks,
+  missingWhy = null,
   onSave,
 }: {
   initial: Pair[]
@@ -32,6 +33,8 @@ export function AnswersForm({
   /** while not editable, why (lockedReason in jobs.ts): the start of the notice */
   lockedWhy: string
   checks: JobChecks | null
+  /** with no SymPy results, why the worker won't make any (missingWhy in jobStatusText.ts); null while it still may */
+  missingWhy?: string | null
   onSave: (pairs: Pair[]) => Promise<void>
 }) {
   const id = useId()
@@ -204,7 +207,7 @@ export function AnswersForm({
         </div>
       ) : null}
 
-      <CheckResults checks={checks} />
+      <CheckResults checks={checks} missingWhy={missingWhy} />
     </div>
   )
 }
@@ -220,8 +223,13 @@ function Cell({ label, id, className, children }: { label: string; id: string; c
   )
 }
 
-function CheckResults({ checks }: { checks: JobChecks | null }) {
-  if (!checks) return <p className="text-body text-muted">No SymPy results yet: they appear once the worker has processed the recording.</p>
+function CheckResults({ checks, missingWhy }: { checks: JobChecks | null; missingWhy: string | null }) {
+  if (!checks)
+    return (
+      <p className="text-body text-muted">
+        {missingWhy === null ? 'No SymPy results yet: they appear once the worker has processed the recording.' : `No SymPy results: ${missingWhy}.`}
+      </p>
+    )
   return (
     <div className="space-y-2">
       <h3 className="text-body font-medium text-ink">

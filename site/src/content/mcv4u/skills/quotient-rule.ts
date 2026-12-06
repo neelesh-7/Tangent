@@ -581,8 +581,8 @@ const MISTAKE_VIDEO: Partial<Record<MistakeId, { t: number; label: string }>> = 
   'missing-brackets': { t: T.plugIn, label: "Plug in: f'(x) g(x) minus f(x) g'(x)" },
   'bottom-not-bracketed': { t: T.denominator, label: "All divided by g(x), all squared" },
   'bottom-dropped': { t: T.expand, label: 'Expand the top, all over g(x) squared' },
-  'prime-dropped': { t: T.plugIn, label: "h'(x) is equal to f'(x) g(x) ..." },
-  'equals-chain': { t: T.plugIn, label: "h'(x) is equal to f'(x) g(x) ..." },
+  'prime-dropped': { t: T.plugIn, label: "h'(x) = f'(x) g(x) minus f(x) g'(x), all over g(x) squared" },
+  'equals-chain': { t: T.plugIn, label: "h'(x) = f'(x) g(x) minus f(x) g'(x), all over g(x) squared" },
 }
 
 /** Default rewatch point for a whole quotient: identify f and g, take the primes, plug in. */
@@ -1448,7 +1448,7 @@ function generateNotation(rng: Rng, opts: GenerateOptions): Problem {
     stem: `Communication: write each line the way a test expects. A student is using the quotient rule on $h(x) = ${hLatex(w)}$, with $f'(x) = ${P(w.fp)}$ and $g'(x) = ${P(w.gp)}$.`,
     parts: [partA, partB],
     hint: "Start with $h'(x) =$. Put each product in brackets, and put brackets around the bottom before squaring it.",
-    video: videoFor(target, { t: T.plugIn, label: "h'(x) is equal to f'(x) g(x) ..." }),
+    video: videoFor(target, { t: T.plugIn, label: "h'(x) = f'(x) g(x) minus f(x) g'(x), all over g(x) squared" }),
     estSeconds: d === 1 ? 60 : d === 2 ? 70 : 80,
     category: 'COM',
     marks: 2,

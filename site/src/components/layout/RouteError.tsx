@@ -6,7 +6,7 @@ import { Button } from '../ui/Button'
 import { ArrowRightIcon, HomeIcon, RotateIcon } from '../ui/Icon'
 import { PageHeader } from '../ui/PageHeader'
 import { Container } from './Container'
-import { isPageLoadError, retryFailedRoutes, serverReachable } from './lazyRoute'
+import { checkConnection, isPageLoadError, retryFailedRoutes } from './lazyRoute'
 import { useDocumentTitle } from './useDocumentTitle'
 
 /**
@@ -18,10 +18,10 @@ import { useDocumentTitle } from './useDocumentTitle'
  *
  * A page whose code didn't arrive (offline, or a chunk a deploy removed: see
  * lazyRoute.ts) is not a crash, so it says so: the page couldn't load, check
- * the connection and try again. Try again reloads once the server answers and
- * says when there is still no connection (a reload offline would only show the
- * browser's own offline page). A link to the same page later loads it afresh
- * once the server answers (lazyRoute.ts).
+ * the connection and try again. Try again reloads once the server answers and,
+ * after a short spinner, says when there is still no connection (a reload
+ * offline would only show the browser's own offline page). A link to the same
+ * page later loads it afresh once the server answers (lazyRoute.ts).
  */
 export function RouteError() {
   const error = useRouteError()
@@ -88,7 +88,9 @@ function LoadFailed() {
   const tryAgain = async () => {
     setChecking(true)
     setStillOffline(false)
-    if (await serverReachable()) {
+    // stays busy a moment even when the browser knows at once that it is offline, so the spinner
+    // shows and, on a second press, the line goes and comes back
+    if (await checkConnection()) {
       // a fresh load: whatever failed (the page, its styles, a part inside it) is fetched again
       window.location.reload()
       return

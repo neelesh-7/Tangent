@@ -236,7 +236,10 @@ export function Html5Player({
     if (!v) return
     if (v.ended) v.currentTime = 0
     v.play().catch(() => {
-      // autoplay policy or a decode error; the error event covers real failures
+      // Refused by the autoplay policy or cut short by a pause: nothing to show. But an element that has
+      // already failed refuses too, with no event, so the error shows here with its Try again (a Play
+      // that did nothing was all a learner saw when the video failed before the player listened)
+      if (v.error) setError(true)
     })
   }, [])
 
@@ -477,7 +480,11 @@ export function Html5Player({
     // too, where the player shows its Mute button to undo it (from a 448 px player): a phone has no
     // mute control, so a mute made on a wider screen would leave its lessons silent for good
     applyVolume(media, prefsRef.current.volume, loadMuted() && muteButtonShown(containerRef.current))
+    // The element starts loading as React creates it, a render before these listeners: metadata that
+    // came in first is read now, and so is a failure (an offline visit fails at once). Missed, it left
+    // the poster with a Play that did nothing and no Try again, and the failure went uncounted
     if (media.readyState >= 1) onMeta()
+    if (media.error) onError()
     onVolume()
     return () => map.forEach(([name, fn]) => media.removeEventListener(name, fn))
   }, [el, video.durationSec, poke])

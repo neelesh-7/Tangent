@@ -414,13 +414,18 @@ describe('quotient-rule lesson', () => {
     }
   }, 120_000)
 
-  it('every rewatch link points inside the video', () => {
+  it('every rewatch link points inside the video, with a whole label (never a sentence cut off)', () => {
     for (const skill of quotientRuleSkills) {
       for (const target of [undefined, ...skill.misconceptionIds]) {
         const p = generateWith(skill.id, 3, target ? { difficulty: 2, targetMisconception: target } : { difficulty: 2 })
         expect(p.video?.lessonId).toBe(lesson.id)
         expect(p.video?.t ?? -1).toBeGreaterThanOrEqual(0)
         expect(p.video?.t ?? Infinity).toBeLessThan(lesson.video?.durationSec ?? 0)
+        // the label shows after "Video: 1:28 ·" on worksheets, workbooks and Rewatch links
+        // (simulations, Dec 6: "h'(x) is equal to f'(x) g(x) ..." trailed off)
+        const label = p.video?.label ?? ''
+        expect(label.trim(), `${skill.id} ${target ?? ''}`).not.toBe('')
+        expect(label, `${skill.id} ${target ?? ''}`).not.toMatch(/(\.\.\.|…)\s*$/)
       }
     }
   }, 120_000)

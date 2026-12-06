@@ -60,9 +60,9 @@ export interface CreateAppOptions {
   secureCookies?: boolean
   /** Express "trust proxy" setting. Default: parsed from env TRUST_PROXY (off when unset). */
   trustProxy?: TrustProxy
-  /** Successful sign-ups allowed per IP per hour. Default: env SIGNUP_LIMIT_PER_HOUR or 300 (a whole school shares one IP). */
+  /** Sign-ups allowed per IP per hour (each counted once past the checks, before its account is made). Default: env SIGNUP_LIMIT_PER_HOUR or 300 (a whole school shares one IP). */
   signupLimitPerHour?: number
-  /** Successful sign-ups allowed per hour from all IPs together. Default: env SIGNUP_GLOBAL_LIMIT_PER_HOUR or 1000. */
+  /** Sign-ups allowed per hour from all IPs together, counted the same way. Default: env SIGNUP_GLOBAL_LIMIT_PER_HOUR or 1000. */
   signupGlobalLimitPerHour?: number
   /** Extra origins allowed for video/images in the CSP (e.g. a media CDN). Default: env CSP_MEDIA_ORIGINS. */
   cspMediaOrigins?: string[]

@@ -204,7 +204,8 @@ describe('activityLog', () => {
     expect(rows[0]).toMatchObject({ title: 'Practice · Lesson L1', finished: false })
     // scored on what was answered (1 of the planned 10)
     expect(rows[0].score).toMatchObject({ correct: 0, total: 1, pct: 0 })
-    expect(rows[0].detail).toBe('Not finished · 0/1 · 1 min')
+    // under a minute in seconds, as Practice history says it (formatDuration), not "1 min"
+    expect(rows[0].detail).toBe('Not finished · 0/1 · 30 s')
     expect(rows[2]).toMatchObject({ title: 'Practice · Lesson L1', finished: true })
     expect(rows[2].detail).toBe('2/3 · 2 min')
     expect(rows[3]).toMatchObject({ title: 'Watched 6 min of Lesson L1', detail: 'Video finished', seconds: 380 })

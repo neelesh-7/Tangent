@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import authSource from '../../../server/auth.ts?raw'
 import { AccountError, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, checkPassword, errorField, friendlyMessage, passwordLength } from './accountErrors'
+import accountErrorsSource from './accountErrors.ts?raw'
 
 const EM_DASH = String.fromCharCode(0x2014)
 const serverLimit = (name: string) => Number(new RegExp(`export const ${name} = (\\d+)`).exec(authSource)?.[1])
@@ -44,6 +45,22 @@ describe('a new password (sign-up, change password)', () => {
     expect(e.message).not.toContain(EM_DASH)
     // the short one keeps its message
     expect(friendlyMessage('weak_password')).toBe('Use at least 6 characters.')
+  })
+})
+
+describe('the messages', () => {
+  // every code in the MESSAGES table, read from the source so a new one is checked too
+  const table = /const MESSAGES[^{]*\{([\s\S]*?)\n\}/.exec(accountErrorsSource)?.[1] ?? ''
+  const codes = [...table.matchAll(/^\s+(\w+):/gm)].map((m) => m[1])
+
+  it('write an apostrophe the curly way (’), as the rest of the site does', () => {
+    expect(codes.length).toBeGreaterThan(20)
+    for (const code of [...codes, 'unknown']) expect(friendlyMessage(code), code).not.toContain("'")
+  })
+
+  it('say a lost connection in short plain words', () => {
+    expect(friendlyMessage('network')).toBe('Can’t reach Tangent right now. Check your connection and try again.')
+    expect(friendlyMessage('timeout')).toBe(friendlyMessage('network'))
   })
 })
 

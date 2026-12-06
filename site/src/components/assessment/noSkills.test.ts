@@ -56,9 +56,11 @@ describe('the unit test and exam start screens', () => {
 
   it('say what they cover in lessons', () => {
     expect(textOf(timed)).toContain('At least one question on every lesson in this unit, timed like a real test.')
-    expect(textOf(untimed)).toContain('It doesn’t count toward your best result.')
+    expect(textOf(untimed)).toContain('The same kind of test with no clock and instant feedback after each question.')
     expect(textOf(untimed)).toContain('At least one question on every recorded lesson in the unit, in the order of a real test.')
+    // said once, in the rules (never again in the lead)
     expect(textOf(untimed)).toContain('Only the timed test counts toward your best result.')
+    expect(textOf(untimed).match(/best result/g)).toHaveLength(1)
     expect(textOf(exam)).toContain('Every recorded lesson, in one timed sitting like the final exam.')
   })
 

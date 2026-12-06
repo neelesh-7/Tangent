@@ -1,9 +1,10 @@
 /**
  * The caption the player draws: one cue at a time, the newest. Two cues that overlap (the caption
- * files once let most cues run 0.15 s into the next) were drawn stacked for that moment.
+ * files once let most cues run 0.15 s into the next) were drawn stacked for that moment. Its black box
+ * is drawn around its lines (huggingWidth; calloutOverlayMount.test.ts has the overlay measuring them).
  */
 import { describe, expect, it } from 'vitest'
-import { cueDisplayText, newestCue, type DrawnCue } from './captions'
+import { cueDisplayText, huggingWidth, newestCue, type DrawnCue } from './captions'
 import playerSrc from './Html5Player.tsx?raw'
 
 const cue = (startTime: number, text: string): DrawnCue => ({ startTime, text })
@@ -55,6 +56,29 @@ describe('cueDisplayText', () => {
   it('leaves plain text, brackets and maths as they are', () => {
     expect(cueDisplayText('That’ll be [√2,500], which would be 50.')).toBe('That’ll be [√2,500], which would be 50.')
     expect(cueDisplayText('')).toBe('')
+  })
+})
+
+describe('huggingWidth', () => {
+  it('draws the box around the widest balanced line, its padding in (checks of Dec 6)', () => {
+    // a 600 px window's 521 px player: two balanced lines of 226 and 232 px in a 440 px box (90% of the
+    // stack), 184 px of it empty black. The box takes the widest line, a pixel to spare and its 12 px
+    // padding each side
+    expect(huggingWidth([226.4, 231.6], 24, 439.9)).toBe(257)
+    // a 320 px phone's 288 px player: three lines of 155, 172 and 141 px in a 237.6 px box, 8 px of
+    // padding each side
+    expect(huggingWidth([155, 172, 141], 16, 237.6)).toBe(189)
+  })
+
+  it('leaves a box that is already around its text as it is', () => {
+    // a cue on one line (its box shrank to it), or a cue's own lines from a 576 px player
+    expect(huggingWidth([175.3], 24, 199.3)).toBeNull()
+    expect(huggingWidth([175], 24, 200)).toBeNull()
+    expect(huggingWidth([], 24, 300)).toBeNull()
+  })
+
+  it('never gives a line less room than it was laid out in, so no word moves to another line', () => {
+    for (const w of [226, 226.0001, 226.5, 226.99]) expect(huggingWidth([w], 0, 1000)! - w).toBeGreaterThanOrEqual(1)
   })
 })
 

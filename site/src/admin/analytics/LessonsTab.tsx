@@ -10,7 +10,7 @@ import { STALE_BUILD_HINT } from '../adminApi'
 import { Panel } from '../parts'
 import { Bars, ChartBlock, DataTable, Empty, LineChart, ReachCurve, StatGrid, StatTile } from './charts'
 import { EMPTY, fmtCount, fmtCountOf, fmtDay, fmtDuration, fmtPct, reachLabel, share } from './chartMath'
-import { ScoreSpread } from './LessonDetail'
+import { MistakeLabel, ScoreSpread } from './LessonDetail'
 import {
   MODES,
   MODE_LABELS,
@@ -183,7 +183,7 @@ function Mistakes({ ctx }: { ctx: TabContext }) {
           : 'Times made, summed over every account’s history, with how many accounts made it.'}
       </p>
       <Bars
-        items={mistakes.map((m) => ({ key: m.key, label: `${m.label} (${m.lessonName})`, value: m.times, note: mistakeAccounts(m) }))}
+        items={mistakes.map((m) => ({ key: m.key, label: <MistakeLabel mistake={m} withLesson />, value: m.times, note: mistakeAccounts(m) }))}
         valueHead="Times"
         empty={everyone ? 'No mistakes counted.' : 'No mistakes saved by accounts.'}
       />

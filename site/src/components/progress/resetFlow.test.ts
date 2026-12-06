@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FinalUpload } from '../../lib/progress/sync'
 import type { Attempt, ProgressState } from '../../lib/progress/types'
 import { MemoryStorage } from '../../lib/progress/testStorage'
+import confirmDialogSrc from './ConfirmDialog.tsx?raw'
 import { ResetDialogs } from './DataControls'
 import dataControlsSrc from './DataControls.tsx?raw'
 import { RESET_IDLE, UNSYNCED_RESET_ADVICE, UNSYNCED_RESET_WARNING, createResetFlow, type ResetDeps, type ResetState } from './resetFlow'
@@ -371,10 +372,26 @@ describe('the reset’s dialogs', () => {
     expect(described.filter((id) => new RegExp(`id="${id}"[^>]*><p>${UNSYNCED_RESET_WARNING}</p>`).test(html))).toHaveLength(1)
   })
 
-  it('waits while it works', () => {
-    const { buttons } = dialogs({ dialog: 'unsynced', busy: true, account: 'sam' })
-    expect(buttons.map((b) => b.label)).toEqual(['Cancel', 'Resetting…'])
-    for (const b of buttons) expect(b.attrs).toMatch(/\bdisabled=""/)
+  it('waits while it works, its buttons aria-disabled but never disabled, so focus stays in the dialog', () => {
+    for (const dialog of ['confirm', 'unsynced'] as const) {
+      const { buttons } = dialogs({ dialog, busy: true, account: 'sam' })
+      expect(buttons.map((b) => b.label), dialog).toEqual(['Cancel', 'Resetting…'])
+      for (const b of buttons) {
+        expect(b.attrs, dialog).toContain('aria-disabled="true"')
+        // a disabled button drops focus to the page: a keyboard user was left outside the dialog
+        expect(b.attrs, dialog).not.toMatch(/(?<!-)\bdisabled=""/)
+      }
+      expect(buttons[1].attrs, dialog).toContain('aria-busy="true"')
+    }
+    // and nothing is aria-disabled when it is not working
+    for (const b of dialogs({ dialog: 'unsynced', busy: false, account: 'sam' }).buttons) expect(b.attrs).not.toMatch(/\saria-disabled="/)
+  })
+
+  it('ignores presses and Escape while it works (resetFlow also ignores them)', () => {
+    expect(confirmDialogSrc).toContain('onClose={busy ? ignore : onCancel}')
+    expect(confirmDialogSrc).toMatch(/onClick=\{busy \? ignore : onCancel\} aria-disabled=\{busy \|\| undefined\}/)
+    expect(confirmDialogSrc).toMatch(/onClick=\{busy \? ignore : onConfirm\} aria-disabled=\{busy \|\| undefined\} aria-busy=\{busy \|\| undefined\}/)
+    expect(confirmDialogSrc).not.toMatch(/(?<!-)\bdisabled=\{busy/)
   })
 
   it('shows nothing until the panel’s button opens one', () => {

@@ -207,6 +207,19 @@ describe('signUp', () => {
     await expect(sync.signUp('newbie', 'secret1')).rejects.toMatchObject({ code: 'network' })
     expect(sync.getAccountSnapshot().account).toBeNull()
   })
+
+  it('says a sign-up limit can mean a wait of up to an hour (not the few minutes of a sign-in lockout)', async () => {
+    const { sync } = await load()
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'rate_limited' }), { status: 429, headers: { 'Retry-After': '2700' } })))
+    await expect(sync.signUp('newbie', 'secret1')).rejects.toMatchObject({
+      code: 'signup_rate_limited',
+      field: null,
+      message: 'Too many new accounts right now. Try again later.',
+    })
+    expect(sync.getAccountSnapshot().account).toBeNull()
+    // signing in keeps its own wording
+    await expect(sync.signIn('newbie', 'secret1')).rejects.toMatchObject({ code: 'rate_limited', message: 'Too many tries. Wait a few minutes.' })
+  })
 })
 
 describe('the first visit goes with the progress (Days active starts there on every device)', () => {

@@ -17,6 +17,7 @@ import { PrintToolbar } from '../components/print/PrintToolbar'
 import { useLightPaper } from '../components/print/useLightPaper'
 import { WorksheetSheet } from '../components/print/WorksheetSheet'
 import { Button } from '../components/ui/Button'
+import { cx } from '../components/ui/cx'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ClockIcon } from '../components/ui/Icon'
 import { useSlugRedirect } from './slugRedirect'
@@ -36,6 +37,8 @@ const KIND_SHORT: Record<UnitPrintKind, string> = {
   workbook: 'Workbook',
   'workbook-solutions': 'Workbook solutions',
 }
+
+const UNIT_FOOTER = 'mt-12 border-t border-line pt-3 text-xs text-muted'
 
 function findUnit(unitId: string): { course: Course; unit: Unit } | undefined {
   for (const course of courses) {
@@ -134,10 +137,20 @@ function UnitPackage({ course, unit, kind, seedParam }: { course: Course; unit: 
   }
 
   const reprint = typeof window !== 'undefined' ? `${window.location.origin}${unitPrintHref(unit.id, kind, seed)}` : unitPrintHref(unit.id, kind, seed)
+  const last = included.length - 1
+  const footerText = (
+    <p>
+      Unit {unit.number}: {unit.title} · {KIND_TITLE[kind]}
+      {notes ? '' : ` · set ${seed}`} · {SITE_NAME} · Free calculus practice · <span className="break-all">{reprint}</span>
+    </p>
+  )
   return (
     <>
       {toolbar}
       <PaperSheet notes className="px-5 py-7 sm:px-12 sm:py-12">
+        {/* On paper the cover is a little tighter (smaller gaps and cell padding, the goals at 13 px) so the
+            whole contents table fits on page 1: one row too many used to go to page 2 alone, and the break
+            before lesson 1 left the rest of that page blank (Units 1 to 3, every package). */}
         <section aria-labelledby="unit-cover-title" className="break-after-page">
           <p className="text-sm font-semibold uppercase tracking-[0.1em] text-muted">
             {[course.code, course.title, SITE_NAME].filter(Boolean).join(' · ')}
@@ -146,25 +159,25 @@ function UnitPackage({ course, unit, kind, seedParam }: { course: Course; unit: 
             Unit {unit.number}: {unit.title}
           </h1>
           <p className="mt-1 text-xl font-semibold text-muted">{KIND_TITLE[kind]}</p>
-          <MathText block source={unit.summary} className="mt-4 text-base leading-relaxed text-ink" />
+          <MathText block source={unit.summary} className="mt-4 text-base leading-relaxed text-ink print:mt-3" />
 
           {notes ? null : (
-            <p className="mt-5 rounded-md border border-ink px-3.5 py-2.5 text-sm leading-relaxed text-ink">
+            <p className="mt-5 rounded-md border border-ink px-3.5 py-2.5 text-sm leading-relaxed text-ink print:mt-4 print:py-1.5">
               <strong className="font-bold">Set {seed}.</strong> To reprint the same questions, use this link: <span className="break-all">{reprint}</span>
             </p>
           )}
 
-          <h2 className="mt-8 text-lg font-extrabold text-ink">Contents</h2>
+          <h2 className="mt-8 text-lg font-extrabold text-ink print:mt-5">Contents</h2>
           <table className="mt-2 w-full border-collapse text-left text-sm text-ink">
             <thead>
               <tr className="border-b-2 border-ink">
-                <th scope="col" className="w-16 py-1.5 pr-3 font-bold">
+                <th scope="col" className="w-16 py-1.5 pr-3 font-bold print:py-1">
                   Lesson
                 </th>
-                <th scope="col" className="w-[30%] py-1.5 pr-3 font-bold">
+                <th scope="col" className="w-[30%] py-1.5 pr-3 font-bold print:py-1">
                   Subject
                 </th>
-                <th scope="col" className="py-1.5 font-bold">
+                <th scope="col" className="py-1.5 font-bold print:py-1">
                   Learning goals
                 </th>
               </tr>
@@ -172,11 +185,11 @@ function UnitPackage({ course, unit, kind, seedParam }: { course: Course; unit: 
             <tbody>
               {included.map(({ lesson }) => (
                 <tr key={lesson.id} className="border-b border-line-strong align-top break-inside-avoid">
-                  <td className="py-2 pr-3 font-semibold tabular-nums">L{lessonNumber(unit, lesson)}</td>
-                  <td className="py-2 pr-3 font-semibold">
+                  <td className="py-2 pr-3 font-semibold tabular-nums print:py-1">L{lessonNumber(unit, lesson)}</td>
+                  <td className="py-2 pr-3 font-semibold print:py-1">
                     <CaretText text={lesson.title} />
                   </td>
-                  <td className="py-2">
+                  <td className="py-2 print:py-1 print:text-[0.8125rem] print:leading-[1.35]">
                     {(lesson.goals ?? []).length > 0 ? (
                       <ul className="space-y-0.5">
                         {(lesson.goals ?? []).map((g) => (
@@ -207,17 +220,19 @@ function UnitPackage({ course, unit, kind, seedParam }: { course: Course; unit: 
               {notes ? (
                 <NotesSheet loc={loc} variant={kind === 'notes' ? 'blank' : 'filled'} level={2} />
               ) : (
-                <WorksheetSheet loc={loc} seed={seed} variant={kind === 'workbook' ? 'questions' : 'solutions'} level={2} />
+                <WorksheetSheet
+                  loc={loc}
+                  seed={seed}
+                  variant={kind === 'workbook' ? 'questions' : 'solutions'}
+                  level={2}
+                  paperAfter={i === last ? <footer className={UNIT_FOOTER}>{footerText}</footer> : undefined}
+                />
               )}
             </div>
-            {i === included.length - 1 ? (
-              // kept with the last lesson's end on paper, never on a page of its own
-              <footer className="mt-12 border-t border-line pt-3 text-xs text-muted break-before-avoid break-inside-avoid">
-                <p>
-                  Unit {unit.number}: {unit.title} · {KIND_TITLE[kind]}
-                  {notes ? '' : ` · set ${seed}`} · {SITE_NAME} · Free calculus practice · <span className="break-all">{reprint}</span>
-                </p>
-              </footer>
+            {i === last ? (
+              // kept with the last lesson's end on paper, never on a page of its own; a workbook prints its
+              // copy inside the last question instead, after the sheet's own footer (WorksheetSheet.tsx)
+              <footer className={cx(UNIT_FOOTER, 'break-before-avoid break-inside-avoid', !notes && 'print:hidden')}>{footerText}</footer>
             ) : null}
           </Fragment>
         ))}

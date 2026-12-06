@@ -1,14 +1,16 @@
 /**
  * Every pipeline job, newest first. A new video for a live lesson is marked Replacement. The list is
  * the shell's (useJobsSummary.ts, every 10 s on this page), so the table, the Jobs badge and the
- * bell always agree. Below sm the jobs are a stacked list instead of the table, so a phone sees each
- * job's status without scrolling sideways.
+ * bell always agree. In a panel narrower than the table (40rem: a phone, or a tablet beside the open
+ * sidebar) the jobs are a stacked list instead, so each job's status, step and time are in view
+ * without scrolling sideways.
  */
+import { Fragment } from 'react'
 import { buttonClass } from '../components/progress/styles'
 import { Badge } from '../components/ui/Badge'
 import { AlertIcon, Spinner } from '../components/ui/Icon'
 import { useNow } from './hooks'
-import { absoluteTime, isWorking, relativeTime } from './jobs'
+import { absoluteTime, isWorking, relativeTime, relativeTimePieces } from './jobs'
 import { Notice, Panel, StatusBadge, linkClass, thClass, theadRowClass } from './parts'
 import type { Job } from './types'
 import { JOBS_POLL_MS } from './useJobsSummary'
@@ -83,18 +85,22 @@ export function JobsList({ jobs, error, checkedAt, onRefresh }: JobsListProps) {
           to start one.
         </p>
       ) : (
-        <>
+        // the panel's width decides, not the screen's: from md up the open sidebar takes 16rem, so a
+        // 768 px tablet left the table about 26rem, with Step and Updated scrolled out of view
+        <div className="@container">
           {/*
-            Below sm: one job per item, so the status is in view at any width (main clips what runs
-            past it rather than scrolling). Only one of the list and the table is ever displayed, so
-            a screen reader meets each job once. Titles and ids with no spaces break anywhere.
+            Below 40rem (the table's width): one job per item, so the status is in view at any width
+            (main clips what runs past it rather than scrolling). Only one of the list and the table
+            is ever displayed, so a screen reader meets each job once. Titles and ids with no spaces
+            break anywhere. items-baseline: the Replacement tag's text sits on the title's line,
+            not at the middle of the link's 44 px target.
           */}
-          <ul className="sm:hidden">
+          <ul className="@min-[40rem]:hidden">
             {jobs.map((job) => {
               const quiet = quietMinutes(job, now)
               return (
                 <li key={job.id} className="border-t border-line py-3 last:border-b">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     {/* min-h-11 min-w-11: a target at least 44 by 44 px to tap */}
                     <a href={`#/jobs/${job.id}`} className={`inline-flex min-h-11 min-w-11 items-center text-body [overflow-wrap:anywhere] ${linkClass}`}>
                       {jobName(job)}
@@ -122,9 +128,9 @@ export function JobsList({ jobs, error, checkedAt, onRefresh }: JobsListProps) {
               )
             })}
           </ul>
-          {/* From sm up: the table. -mx-1 px-1: 4 px of room inside the scroll box on each side, so
+          {/* From 40rem up: the table. -mx-1 px-1: 4 px of room inside the scroll box on each side, so
               it never clips the focus outline (2 px, 2 px out) of a link flush with the column's edge */}
-          <div className="-mx-1 hidden overflow-x-auto px-1 sm:block">
+          <div className="-mx-1 hidden overflow-x-auto px-1 @min-[40rem]:block">
             <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
               <thead>
                 <tr className={theadRowClass}>
@@ -145,7 +151,9 @@ export function JobsList({ jobs, error, checkedAt, onRefresh }: JobsListProps) {
               {/*
                 Every cell sits on the title's baseline: the title's 44 px target centres its text, so
                 cells aligned to the top would sit about 10 px above it. A cell's baseline is its first
-                line's, so a two-line title keeps the status, step and time on its first line.
+                line's, so a two-line title keeps the status, step and time on its first line. The
+                Replacement tag sits on that baseline too (items-baseline), and an older job's date
+                keeps to two lines (relativeTimePieces), so it never runs below the job's id.
               */}
               <tbody>
                 {jobs.map((job) => {
@@ -153,7 +161,7 @@ export function JobsList({ jobs, error, checkedAt, onRefresh }: JobsListProps) {
                   return (
                     <tr key={job.id} className="border-b border-line last:border-b-0 hover:bg-surface-2">
                       <td className="px-4 py-3.5 align-baseline sm:pl-0">
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-baseline gap-2">
                           {/* the phone list's 44 by 44 px target: a tablet shows this table to a finger too */}
                           <a href={`#/jobs/${job.id}`} className={`inline-flex min-h-11 min-w-11 items-center text-body ${linkClass}`}>
                             {jobName(job)}
@@ -174,7 +182,12 @@ export function JobsList({ jobs, error, checkedAt, onRefresh }: JobsListProps) {
                         {quiet !== null ? <QuietWarning minutes={quiet} /> : null}
                       </td>
                       <td className="px-3 py-3.5 align-baseline text-muted" title={absoluteTime(job.updatedAt)}>
-                        {relativeTime(job.updatedAt, now)}
+                        {relativeTimePieces(job.updatedAt, now).map((piece, i) => (
+                          <Fragment key={i}>
+                            {i > 0 ? ' ' : null}
+                            <span className="whitespace-nowrap">{piece}</span>
+                          </Fragment>
+                        ))}
                       </td>
                     </tr>
                   )
@@ -182,7 +195,7 @@ export function JobsList({ jobs, error, checkedAt, onRefresh }: JobsListProps) {
               </tbody>
             </table>
           </div>
-        </>
+        </div>
       )}
     </Panel>
   )

@@ -62,16 +62,17 @@ function watchFocusKeys() {
 /**
  * Brings a box into view the way MathLive does by default (nearest edge, then clear of its own
  * on-screen keyboard), honouring the page's scroll padding and the box's scroll margin, so it stops
- * clear of the header and of pinned bars. With the on-screen keyboard open, the pinned Check row
- * rides on top of it (ActionBar), so the box goes above both.
+ * clear of the header and of pinned bars. With the on-screen keyboard open, the Check row rides on
+ * top of it (ActionBar: pinned on phones, held from sm up), so the box goes above both.
  */
 function revealField(mf: MathfieldElement) {
   mf.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   // the keyboard stays in its default place, the body (MathLive checks that too)
   const kbd = window.mathVirtualKeyboard
   if (kbd?.visible) {
-    const pinned = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-pinned-h')) || 0
-    const overlap = mf.getBoundingClientRect().bottom - (kbd.boundingRect.top - pinned)
+    const root = getComputedStyle(document.documentElement)
+    const row = (parseFloat(root.getPropertyValue('--app-pinned-h')) || 0) + (parseFloat(root.getPropertyValue('--app-held-h')) || 0)
+    const overlap = mf.getBoundingClientRect().bottom - (kbd.boundingRect.top - row)
     if (overlap > 0) document.scrollingElement?.scrollBy(0, overlap + 8)
   }
 }

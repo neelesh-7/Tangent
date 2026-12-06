@@ -9,6 +9,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { SeekBar } from './SeekBar'
+import seekSrc from './SeekBar.tsx?raw'
 
 const markup = renderToStaticMarkup(
   createElement(SeekBar, {
@@ -80,5 +81,28 @@ describe('SeekBar hit area', () => {
     expect(marks).toHaveLength(2)
     expect(markup).toContain('left:25%')
     expect(markup).toContain('left:62.5%')
+  })
+})
+
+describe('SeekBar time preview', () => {
+  // it shows only while the pointer is over the bar, so it is read from the source
+  const line = /<span className="(block max-w-48 truncate [^"]*)"/.exec(seekSrc)?.[1].split(/\s+/) ?? []
+  const tooltip = /className="(pointer-events-none absolute bottom-full [^"]*)"/.exec(seekSrc)?.[1].split(/\s+/) ?? []
+
+  it('keeps a raised power whole inside the chapter line’s clip (checks of Dec 6)', () => {
+    // truncate clips at the line box. The chapter is 0.7 rem (11.2 px) in a text-xs tooltip, whose line
+    // is 4/3 of the size: on that 14.93 px line a power's <sup> (75%, raised 0.5 em) put the top of the
+    // "²" in "e^(3x² + 7x)" within 0.2 px of the clip, and at some window sizes it was cut flat
+    expect(line).toEqual(expect.arrayContaining(['truncate', 'text-[0.7rem]']))
+    expect(tooltip).toContain('text-xs')
+    const inherited = 0.7 * 16 * (4 / 3)
+    const leading = line.filter((c) => /^leading-/.test(c))
+    expect(leading).toEqual(['leading-5'])
+    // a 20 px line, as the readout beside the time has; it grows evenly above and below the text, so the
+    // power has 2.5 px more room above it
+    const lineBox = 5 * 4
+    expect((lineBox - inherited) / 2).toBeGreaterThanOrEqual(2.5)
+    // still one line, cut short with an ellipsis
+    expect(line).toEqual(expect.arrayContaining(['block', 'max-w-48']))
   })
 })

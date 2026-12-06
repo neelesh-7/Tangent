@@ -66,6 +66,7 @@ So the dashboard is for the admins only (the accounts on `ADMIN_USERNAMES`; sinc
 | Account facts | `account_facts` | While the account exists; deleted with the account (`ON DELETE CASCADE`) |
 | A built report | Server memory | 60 s, at most 8 date ranges and 8 MB in all (a report over 4 MB isn't kept) |
 | What a browser already counted | That browser's `localStorage` | Until the browser's site data is cleared, or Reset in Settings |
+| This tab's last beat time | That tab's `sessionStorage` (`tangent.stats.beat`) | From the moment a page leaves until the next page in the tab reads it, or the tab closes; never sent |
 
 An account its owner deletes from the site (`POST /api/auth/delete-account`) leaves the account-holder figures (S and F) at the next rebuild of the report (within 60 s, the cache); the anonymous counts it sent stay, since nothing ties them to it.
 
@@ -102,7 +103,7 @@ Addresses use slugs, never ids: `#/analytics/lesson/power-rule?range=7d&unit=der
 
 **Unknown ids.** Lessons are grouped by the unit that lists them in the bundled course, never by parsing ids (power-rule's id says `u2`, but it sits in Unit 1). A lesson or unit counted but not in the course bundled into the dashboard (published after the site build this dashboard came from) is listed last under "Not in this dashboard build", by the last part of its id. Reloading a tab opened before the last site publish gives it its title; if it still shows, publish the site.
 
-**Mistake labels** come from the bundled question generators (a problem generated with that mistake as its target carries the label), or the id in words when a generator no longer makes it.
+**Mistake labels** come from the bundled question generators (a problem generated with that mistake as its target carries the label), or the id in words when a generator no longer makes it. A label is the generators' content markdown, with `$...$` maths: the Lessons tab and a lesson's page draw it the way students see it (KaTeX, also in "Show as table"; `MistakeLabel` in `LessonDetail.tsx`), with the label in words as its tooltip, because a long label is cut short. Screen readers hear those words too (`MathText`'s `spoken`), also as the "Show as table" row header, since Chrome leaves KaTeX's MathML out of a name built from content.
 
 **Question generators are never shown.** Answers and mistakes are counted by question generator (the contract's `skill` keys), but the dashboard adds them up by the lesson each generator belongs to, by mode, or for the whole site (`model.ts`).
 
@@ -112,7 +113,7 @@ Addresses use slugs, never ids: `#/analytics/lesson/power-rule?range=7d&unit=der
 
 | Figure | How it is computed | Source |
 |---|---|---|
-| On the site now | `beat`, sent every 120 s while a tab is visible, naming the page kind only. Beats in the last 2 minutes, by page kind; a strip of the last 15 minutes. The dashboard home's card shows the same count, with the strip's first minute under it ("2 tabs 14 minutes ago") and a trend arrow, but only once the server was already counting at that minute (the live report's `startedAt`); just after a restart it says what the number counts and has no arrow. | E (memory) |
+| On the site now | `beat`, sent every 120 s while a tab is visible and at most once in any 2 minutes per tab, even across reloads and full page loads in it, naming the page kind only. A page that leaves hands the tab's last beat time to the next page in the tab through the tab's own `sessionStorage` (`tangent.stats.beat`, never sent), and that page beats only once it is 2 minutes old; a copy of the tab (Duplicate, a link opened in a new tab) beats at once (one copied in the few seconds between a page leaving and the next one starting to count waits up to 2 minutes). So the count is the tabs shown in the last 2 minutes, each once. Beats in the last 2 minutes, by page kind (the page each tab was on at its last beat, so after a full load the new page's kind shows at the tab's next beat, at most 2 minutes later); a strip of the last 15 minutes. The dashboard home's card shows the same count, with the strip's first minute under it ("2 tabs 14 minutes ago") and a trend arrow, but only once the server was already counting at that minute (the live report's `startedAt`); just after a restart it says what the number counts and has no arrow. | E (memory) |
 | Today, This week, This month (with yesterday, last week, last month) | `visit.day` summed over the day, `visit.week` over the ISO week (from Monday), `visit.month` over the month. Not affected by the date filter. | E |
 | All time | `visit.day` bucket 0 in `stats_total`: browsers since counting began. | E |
 | Visitors per day | `visit.day` (all buckets) and its bucket 0 (first visits) per day. | E |
@@ -206,7 +207,7 @@ The Lessons tab lists every lesson by unit: opened, started the video, finished 
 | Prints | `print`: worksheet, notes or unit pack, by lesson or unit | E |
 | Pages that crashed | `error` (the crash screen was shown), by page kind. Since Dec 2026 a page whose code didn't load (offline, or a chunk a deploy removed) shows "This page couldn’t load." instead and isn't counted, so offline visits don't swell this | E |
 | Page not found | `page` with kind not-found | E |
-| Videos that didn't load | `video.error` by lesson | E |
+| Videos that didn't load | `video.error` by lesson. Since Dec 2026 it also counts a video that failed before the player was listening (an offline visit), once, so the count may rise a little with no change in real failures | E |
 | Server | uptime, memory (RSS and heap), database size (`page_count × page_size`), daily count rows, account summaries and how many wait to be rebuilt, free disk where the database lives | S |
 | Counts received | requests, counts, dropped tuples, rate-limited, opted out (GPC or DNT: nothing was read) and refused, since the server started and in the last hour | S |
 | Pipeline jobs | `lesson_jobs` by status | S |
@@ -243,5 +244,7 @@ The facts read the sets as stored. Since Dec 2026 a practice set's bonus answer 
 - `server/adminAnalytics.test.ts`: the gate (401, 403, cross-site, 404 with no admins); the report shape with seeded counts (series, hours, uniques, system); admins left out, including an account made after its name was listed; a spread with any cell under 5 hidden whole, for accounts and for anonymous counts in the range and all time (one browser's hand-in today never shows its band); the series route, which refuses score and mastery metrics; junk accounts capped per account and across accounts, with the real figures unchanged and one warning; the 60 s cache, its 8 ranges and its size limit; Refresh (`fresh=1`) and its 10 s limit; `/live` never cached; `invalid_range`.
 - `src/admin/analytics/chartMath.test.ts` and `model.test.ts`: scales and paths, reach curves, the funnel, hiding a whole spread (no spread is ever partly shown), levels from bands (no level gives a hidden band away), the server's `-1` rows drawn as hidden with their activity counts kept, sums over keys, formats, presets and the filter address, grouping by the unit that lists a lesson, unknown ids, lesson, test and exam figures, "not handed in" with retakes, answers added up by lesson and by mode (the retired practice modes counted as practice), mistake labels (only the rows shown are labelled), Review, page names (never a retired page or mode) and the ranked lists.
 - `src/admin/analytics/charts.test.ts`: a line chart whose data gets shorter under the pointer drops the old point instead of reading past the end.
+- `src/admin/analytics/tabsText.test.ts`: every tab rendered from a report full of counts about question generators, mastery levels and the retired practice modes: no text, `aria-label` or `title` names them, and nothing links to the old Skills tab (an old link shows the overview); the watching and practice-start notes; a mistake's label drawn with KaTeX on the Lessons tab and a lesson's page, with no dollar signs or LaTeX shown, its tooltip and its screen-reader words from `mathTextToSpeech`.
+- `src/lib/stats/index.test.ts`, "on the site now": one beat per tab in any 2 minutes, across a typed address and a reload, after Back to a page kept in memory (with and without a `visibilitychange`), at once in a copy of the tab, and not held off by a beat the Settings switch stopped.
 
 All fixtures are made up; no test holds real data.

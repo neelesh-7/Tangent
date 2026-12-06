@@ -128,7 +128,12 @@ export function isLessonDone(s: ProgressState, lesson: Lesson): boolean {
   return !lesson.video || (s.videos[lesson.id]?.completed ?? false)
 }
 
-function practiceMeta(lesson: Lesson): string {
+/**
+ * A practice set's facts, "11 questions · ~20 min": the Up next bar's and the video end card's (one
+ * copy, so the two never drift). The count is exact, the set's real length (endCardFacts.test.ts), so
+ * only the time is "~".
+ */
+export function practiceMeta(lesson: Lesson): string {
   const q = lesson.practice ? lesson.practice.items.reduce((n, i) => n + i.count, 0) : 0
   const min = lesson.practice?.targetMinutes
   return [q > 0 ? `${q} questions` : null, min ? `~${min} min` : null].filter(Boolean).join(' · ') || 'Practice set'

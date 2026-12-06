@@ -1083,8 +1083,10 @@ class Worker:
                 self.python('verify_cuts.py', str(edl), '--rendered', '--json', str(jd / 'rendered.json'))
             rendered = json.loads((jd / 'rendered.json').read_text(encoding='utf-8'))
             report['rendered'] = rendered
-            go('verified-render', f"the render's transcript matches the edit {rendered.get('ratio', 0):.1%} "
-               f"({rendered.get('nearCut', 0)} difference(s) near a cut)", {'ratio': rendered.get('ratio')})
+            # no speech in the edit: verify_cuts.py compares nothing and gives no ratio
+            go('verified-render', "no speech in the recording, so the render's transcript was not compared" if rendered.get('noSpeech') else
+               f"the render's transcript matches the edit {rendered.get('ratio') or 0:.1%} ({rendered.get('nearCut', 0)} difference(s) near a cut)",
+               {'ratio': rendered.get('ratio')})
 
             step[0] = hb.step = 'web720'
             if not (st.done('web720') and web.exists()):

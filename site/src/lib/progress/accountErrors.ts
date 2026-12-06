@@ -14,12 +14,14 @@ const MESSAGES: Record<string, string> = {
   username_taken: 'That username is taken. Try another.',
   bad_credentials: 'Username or password doesn’t match.',
   rate_limited: 'Too many tries. Wait a few minutes.',
+  // sign-up: the limits count new accounts per hour (server/auth.ts), so the wait can be anything up to an hour
+  signup_rate_limited: 'Too many new accounts right now. Try again later.',
   weak_password: 'Use at least 6 characters.',
   // checked here only: the server answers weak_password for this too
   password_too_long: 'Use 200 characters or fewer.',
   invalid_username: '3–24 letters, numbers, dots, dashes or underscores.',
-  network: "Can't reach Tangent right now. Check your connection and try again.",
-  timeout: "Can't reach Tangent right now. Check your connection and try again.",
+  network: 'Can’t reach Tangent right now. Check your connection and try again.',
+  timeout: 'Can’t reach Tangent right now. Check your connection and try again.',
   missing_username: 'Pick a username.',
   missing_password: 'Enter your password.',
   // change password

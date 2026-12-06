@@ -5,6 +5,7 @@ import { mathTextToSpeech } from '../math/speech'
 import { cx } from '../ui/cx'
 import { AlertIcon, XIcon } from '../ui/Icon'
 import { activeCallouts, CALLOUT_LABEL, calloutSetKey, overlapsVertically, type PreparedCallout } from './callouts'
+import { huggingWidth } from './captions'
 
 export interface CalloutOverlayProps {
   video: HTMLVideoElement | null
@@ -100,8 +101,10 @@ export function CalloutOverlay({ video, callouts, enabled, controlsShown, captio
   const dismiss = (key: string) => setDismissed((prev) => new Set(prev).add(key))
   const [stackEl, setStackEl] = useState<HTMLDivElement | null>(null)
   const [captionEl, setCaptionEl] = useState<HTMLDivElement | null>(null)
+  const captionBoxRef = useRef<HTMLParagraphElement>(null)
   const captionYields = useCaptionYields(stackEl, captionEl, cards.length)
   const captionUnderPlay = useCaptionUnderPlay(stackEl, captionEl, pausedPlay)
+  useCaptionHugsLines(stackEl, captionBoxRef, caption)
 
   return (
     <div ref={rootRef} className="pointer-events-none absolute inset-0 z-20">
@@ -148,8 +151,9 @@ export function CalloutOverlay({ video, callouts, enabled, controlsShown, captio
                 words flow as one balanced paragraph: kept, the two lines each wrapped on a phone,
                 four lines in all, and the first was cut off at the player's top. From sm the text
                 stays 14 px on a player under 384 px; under 320 px (the 288 px player of a 320 px
-                phone) it is 13 px with tighter padding. */}
-            <p className="max-w-[90%] rounded-md bg-black/80 px-3 py-1.5 text-center text-sm leading-snug font-medium text-balance text-white sm:text-lg @xl:whitespace-pre-line @5xl:text-2xl sm:@max-[24rem]:text-sm @max-xs:px-2 @max-xs:py-1 @max-xs:text-[0.8125rem]">
+                phone) it is 13 px with tighter padding. The black box is drawn around the lines
+                (useCaptionHugsLines), never left wider than they are. */}
+            <p ref={captionBoxRef} className="max-w-[90%] rounded-md bg-black/80 px-3 py-1.5 text-center text-sm leading-snug font-medium text-balance text-white sm:text-lg @xl:whitespace-pre-line @5xl:text-2xl sm:@max-[24rem]:text-sm @max-xs:px-2 @max-xs:py-1 @max-xs:text-[0.8125rem]">
               {caption}
             </p>
           </div>
@@ -338,6 +342,44 @@ function useCaptionUnderPlay(stack: HTMLElement | null, caption: HTMLElement | n
     return () => ro.disconnect()
   }, [stack, caption, play])
   return caption !== null && play !== null && under
+}
+
+/**
+ * Draws the caption's box around its lines. On a player under 576 px a cue's words flow as one balanced
+ * paragraph in a box up to 90% of the stack wide, and a box only shrinks to its text when the text fits
+ * on one line: a cue of two or three lines kept the box at 90% while balancing evened its lines out
+ * well inside it (184 px of empty black beside lines of 226 and 232 px in a 440 px box on a 521 px
+ * player, up to 69 px beside three short lines at 288 px). So each cue is laid out with no width of its
+ * own, then the box takes its widest line's (huggingWidth): the same lines, so the same height
+ * (playerLayout.test.ts), and the box around them, as it is from 576 px. A new width of the player
+ * measures again; the stack's height, which follows the control bar, does not. It measures in the
+ * ResizeObserver's callback, which comes after layout and before paint: a cue never shows in the wide
+ * box, and nothing is read inside React's commit.
+ */
+function useCaptionHugsLines(stack: HTMLElement | null, boxRef: RefObject<HTMLElement | null>, text: string) {
+  useLayoutEffect(() => {
+    // the box is there whenever there is text (the caption shows with its text, and goes without it)
+    const box = boxRef.current
+    if (!stack || !box || !text || typeof ResizeObserver === 'undefined') return
+    // a new cue: the last one's width goes before this one is laid out
+    box.style.width = ''
+    /** the stack's width the box was last measured at */
+    const measured = { at: -1 }
+    const ro = new ResizeObserver((entries) => {
+      const width = entries.at(-1)?.contentRect.width ?? -1
+      if (width === measured.at) return
+      measured.at = width
+      box.style.width = ''
+      const range = document.createRange()
+      range.selectNodeContents(box)
+      const lines = Array.from(range.getClientRects(), (r) => r.width)
+      const style = getComputedStyle(box)
+      const hug = huggingWidth(lines, parseFloat(style.paddingLeft) + parseFloat(style.paddingRight), box.getBoundingClientRect().width)
+      if (hug !== null) box.style.width = `${hug}px`
+    })
+    ro.observe(stack)
+    return () => ro.disconnect()
+  }, [stack, boxRef, text])
 }
 
 /**

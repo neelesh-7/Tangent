@@ -41,8 +41,8 @@ shorthand (which turns `changeOrigin` on, so every sign-up, sign-in, progress sa
 | `DIST_DIR` | `site/dist` | |
 | `TRUST_PROXY` | off | Express `trust proxy`: `true`, a hop count (`1`), or `loopback` / CIDR list. Set it behind a proxy or CDN so rate limits see real client IPs. |
 | `COOKIE_SECURE` | on in production | `0` lets you run the production build over plain HTTP on a LAN. Never turn it off on the public site. |
-| `SIGNUP_LIMIT_PER_HOUR` | `300` | Successful sign-ups per IP per hour. A whole school signing up from one network shares one IP, which is why the default is high. |
-| `SIGNUP_GLOBAL_LIMIT_PER_HOUR` | `1000` | Successful sign-ups per hour from everyone together: a ceiling on how fast throwaway accounts can grow the database. Signing in is never affected. |
+| `SIGNUP_LIMIT_PER_HOUR` | `300` | Sign-ups per IP per hour, each counted once it passes the checks (its name is free), before the password is hashed, so sign-ups sent at the same time count too (one that then loses the race for its name, `409`, still counts). A whole school signing up from one network shares one IP, which is why the default is high. |
+| `SIGNUP_GLOBAL_LIMIT_PER_HOUR` | `1000` | Sign-ups per hour from everyone together, counted the same way: a ceiling on how fast throwaway accounts can grow the database. Signing in is never affected. |
 | `REPORTS_LIMIT_PER_HOUR` | `20` | "Report a mistake" submissions accepted per IP per hour. |
 | `REPORTS_GLOBAL_LIMIT_PER_HOUR` | `2000` | Reports accepted per hour from everyone together, a ceiling on table growth during a flood. |
 | `ADMIN_TOKEN` | none (admin view off) | Turns on the read-only `GET /api/reports` view (see "Reports" below). Use a long random value (at least 16 characters, e.g. `openssl rand -base64 32`); shorter values are ignored with a warning. |
@@ -145,6 +145,17 @@ prefixes every path and sends `credentials: 'include'`).
   Every route that reads JSON uses `jsonBody(limit)` from `http.ts`, never `express.json`, so its read errors
   are marked as `invalid_body` (`http.test.ts` checks this). The site's own client sends plain
   `application/json`, with no charset and no `Content-Encoding`.
+- `POST /api/auth/signup { username, password }`: `201 { account }` with a session cookie. Errors:
+  `400 invalid_username` / `weak_password`, `409 username_taken`, and `429 rate_limited` with `Retry-After`
+  past `SIGNUP_LIMIT_PER_HOUR` for the IP or `SIGNUP_GLOBAL_LIMIT_PER_HOUR` overall. A sign-up counts once its
+  name passes the taken check, before the password is hashed, so sign-ups sent at the same time can't pass
+  either limit (one that then loses the race for the same name, `409`, still counts).
+- `POST /api/auth/login { username, password }`: `200 { account }` with a session cookie, `400 invalid_body`
+  (no `username` or `password` string), or `401 bad_credentials` (a wrong password, or no such name). 10 failed
+  sign-ins per username per IP in 10 minutes, then `429 rate_limited` with `Retry-After` until that window ends,
+  even with the right password; other usernames and other IPs are unaffected (there is no per-IP ceiling across
+  usernames). Each try counts as a failure before the password is checked, so tries sent at the same time
+  count too; a right password under the limit signs in and clears the count.
 - `POST /api/auth/change-password { currentPassword, newPassword }` (signed in only; `/api/auth/password`
   with `{ current, next }` is an alias). `200 { ok: true, account }` with a fresh session cookie for this
   device; every other session of the account is signed out. Errors: `401 unauthenticated`,
@@ -264,7 +275,8 @@ tables), `accountFacts.ts`, `adminAnalytics.ts`. Tests: `stats.test.ts`, `accoun
 - Otherwise `204`. A single bad tuple (an unknown metric, a server-only one, a key of the wrong kind, a bucket out
   of range, a bad `n`) is dropped and counted as dropped; the rest still go in. So a `204` never proves that
   anything was counted.
-- `beat` (sent every 120 s while a tab is visible, naming only the page kind) is never stored: it feeds a
+- `beat` (sent every 120 s while a tab is visible, at most once in any 2 minutes per tab, a reload or another
+  full page load in the same tab included; naming only the page kind) is never stored: it feeds a
   per-second counter in memory for "On the site now", kept 15 minutes. One beat per request.
 - Sign-ups, sign-ins and failed sign-ins are counted by the server itself (`auth.signup`, `auth.login`,
   `auth.login_fail`, with no username or IP); a browser that sends them has them dropped. The sign-up and sign-in
@@ -315,7 +327,7 @@ accounts, 401 signed out. Details in `docs/ANALYTICS.md` section 4.
 | Route | Answer |
 |---|---|
 | `GET /api/admin/analytics?from=YYYY-MM-DD&to=YYYY-MM-DD` | The `AnalyticsReport` (contract) for Eastern days `from` to `to`, inclusive. Default the last 30 days, at most 400; anything else is `400 invalid_range`. Cached 60 s per range, at most 8 ranges and 8 MB in all (`X-Report-Cache: hit` or `miss`); `&fresh=1` builds it again, at most once every 10 s. |
-| `GET /api/admin/analytics/live` | `LiveReport`: beats in the last 2 minutes, by page kind, a 15-minute strip, and `startedAt` (ms), when this server began counting beats: they live in memory, so the strip's minutes before it are zeros that only mean nothing was counted yet (the dashboard home shows a trend only from minutes after it). Never cached. |
+| `GET /api/admin/analytics/live` | `LiveReport`: beats in the last 2 minutes (at most one per tab), by page kind, a 15-minute strip, and `startedAt` (ms), when this server began counting beats: they live in memory, so the strip's minutes before it are zeros that only mean nothing was counted yet (the dashboard home shows a trend only from minutes after it). Never cached. |
 | `GET /api/admin/analytics/series?metric=&key=&from=&to=` | One metric and key per day, `{ days, buckets }`. `400 invalid_metric` (also for every score and mastery metric, since a spread day by day would undo the hiding), `invalid_key` or `invalid_range`. |
 
 - Building a report first writes the counts still in memory, so it is up to the minute. A failed build is

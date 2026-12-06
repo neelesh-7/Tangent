@@ -883,9 +883,23 @@ describe('triggerUnreachable', () => {
 })
 
 describe('watchLayout (useScrollRefresh)', () => {
-  it('reports the mount, fonts, media loads and height changes, and stops on cleanup', async () => {
-    const fonts = deferred<void>()
-    vi.stubGlobal('document', { readyState: 'complete', fonts: { ready: fonts.promise } })
+  it('reports the mount, fonts, media loads and height changes, and stops on cleanup', () => {
+    // The font set: its loadingdone event, never its ready promise. Once ready has resolved, reading it
+    // makes the browser lay the whole page out on the spot, and useScrollRefresh's effect can run inside
+    // React's commit: opening a lesson from another page laid the lesson out in React's task.
+    const fontListeners = new Map<string, () => void>()
+    let readyReads = 0
+    const fonts = {
+      get ready() {
+        readyReads++
+        return Promise.resolve()
+      },
+      addEventListener: (type: string, fn: () => void) => fontListeners.set(type, fn),
+      removeEventListener: (type: string, fn: () => void) => {
+        if (fontListeners.get(type) === fn) fontListeners.delete(type)
+      },
+    }
+    vi.stubGlobal('document', { readyState: 'complete', fonts })
     vi.stubGlobal('window', { addEventListener() {}, removeEventListener() {} })
     let resize: ((entries: { contentRect: { height: number } }[]) => void) | null = null
     const disconnect = vi.fn()
@@ -908,21 +922,38 @@ describe('watchLayout (useScrollRefresh)', () => {
 
     const stop = watchLayout(target, onChange)
     expect(onChange).toHaveBeenCalledTimes(1) // mounted
-    fonts.resolve()
-    await fonts.promise
-    expect(onChange).toHaveBeenCalledTimes(2) // fonts ready
+    expect(readyReads).toBe(0)
+    fontListeners.get('loadingdone')!() // the text fonts finished loading
+    expect(onChange).toHaveBeenCalledTimes(2)
     listeners.get('load')?.() // an image inside loaded
     expect(onChange).toHaveBeenCalledTimes(3)
     resize!([{ contentRect: { height: 900 } }])
     resize!([{ contentRect: { height: 900 } }]) // same height (width-only change): ignored
     resize!([{ contentRect: { height: 1400 } }])
     expect(onChange).toHaveBeenCalledTimes(5)
+    fontListeners.get('loadingdone')!() // a later batch (the maths fonts the notes asked for)
+    expect(onChange).toHaveBeenCalledTimes(6)
 
     stop()
     expect(disconnect).toHaveBeenCalled()
     expect(listeners.has('load')).toBe(false)
+    expect(fontListeners.has('loadingdone')).toBe(false)
     resize!([{ contentRect: { height: 2000 } }])
-    expect(onChange).toHaveBeenCalledTimes(5)
+    expect(onChange).toHaveBeenCalledTimes(6)
+    expect(readyReads).toBe(0)
+  })
+
+  it('still reports the mount where the font set has no events, or there is none', () => {
+    vi.stubGlobal('window', { addEventListener() {}, removeEventListener() {} })
+    vi.stubGlobal('ResizeObserver', undefined)
+    const target = { addEventListener() {}, removeEventListener() {} } as unknown as Element
+    for (const fonts of [{ status: 'loaded' }, undefined]) {
+      vi.stubGlobal('document', { readyState: 'complete', fonts })
+      const onChange = vi.fn()
+      const stop = watchLayout(target, onChange)
+      expect(onChange).toHaveBeenCalledTimes(1)
+      expect(stop).not.toThrow()
+    }
   })
 })
 

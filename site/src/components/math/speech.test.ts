@@ -1,4 +1,7 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { MathText } from './MathText'
 import { mathTextToSpeech, texToSpeech } from './speech'
 
 describe('texToSpeech', () => {
@@ -80,5 +83,32 @@ describe('spoken maths has no stray spaces (the choices’ aria-labels)', () => 
     for (const label of labels) {
       expect(label, label).not.toMatch(/\( | \)| [.,;:?!]|\s{2}/)
     }
+  })
+})
+
+describe('the words for an answer box’s prefix (AnswerInput’s label)', () => {
+  it('says the sign and the primes, and reads a Leibniz fraction with its powers', () => {
+    expect(texToSpeech('\\frac{dy}{dx} =').trim()).toBe('dy over dx equals')
+    expect(texToSpeech('\\frac{d^{2}y}{dx^{2}} =').trim()).toBe('d squared y over dx squared equals')
+    expect(texToSpeech('\\frac{d^{3}y}{dx^{3}} =').trim()).toBe('d cubed y over dx cubed equals')
+    expect(texToSpeech("y' =").trim()).toBe('y prime equals')
+    expect(texToSpeech("y'' =").trim()).toBe('y prime prime equals')
+    expect(texToSpeech("f''(x) =").trim()).toBe('f prime prime of (x) equals')
+  })
+})
+
+describe('MathText spoken: maths in a name the browser builds from the text', () => {
+  const html = (source: string, spoken = true) => renderToStaticMarkup(createElement(MathText, { source, spoken }))
+
+  it('hides the shown text and its KaTeX from screen readers and gives them the words', () => {
+    const out = html('Didn’t cancel the $x$')
+    expect(out).toMatch(/^<span class="tg-mathtext" aria-hidden="true">Didn’t cancel the <span class="tg-tex">/)
+    expect(out).toMatch(/<span class="sr-only">Didn’t cancel the x<\/span>$/)
+  })
+
+  it('leaves text without maths, and text that is not asked to be spoken, as it is', () => {
+    expect(html('The 2s are in the wrong places')).toBe('<span class="tg-mathtext">The 2s are in the wrong places</span>')
+    expect(html('Didn’t cancel the $x$', false)).not.toContain('sr-only')
+    expect(html('Didn’t cancel the $x$', false)).not.toContain('aria-hidden="true">Didn')
   })
 })

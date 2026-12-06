@@ -74,10 +74,18 @@ function Disclosure({ summary, children, defaultOpen }: { summary: string; child
   )
 }
 
-/** Why the answer is wrong: the recognised mistake (its name and explanation), else the general pattern, else a pointer to the steps. */
-function WhyBox({ result }: { result: PartResult }) {
+/**
+ * Why the answer is wrong: the recognised mistake (its name and explanation), else the general
+ * pattern, else a pointer to the steps. The pointer says nothing about this part in particular, so a
+ * question shows it once, on the first part that has nothing else to say (`pointer`), not once a part.
+ * With nothing entered in any part (`allBlank`), the headline already says so ("Here’s how to do it",
+ * "Not answered"), so a blank part says nothing more; a blank part beside answered ones still says it.
+ */
+function WhyBox({ result, pointer, allBlank }: { result: PartResult; pointer: boolean; allBlank: boolean }) {
   const m = result.misconception
-  const copy = m ? null : result.generic ? GENERIC_MISTAKE_COPY[result.generic] : FALLBACK_MISTAKE_COPY
+  const general = result.generic === 'blank' && allBlank ? undefined : result.generic
+  const copy = m ? null : general ? GENERIC_MISTAKE_COPY[general] : pointer ? FALLBACK_MISTAKE_COPY : null
+  if (!m && !copy) return null
   return (
     <div className="flex gap-3 rounded-card bg-surface-2 px-4 py-3.5">
       <InfoIcon size={20} className="mt-0.5 shrink-0 text-ink" />
@@ -161,6 +169,8 @@ function PartFeedback({
   result,
   responses,
   showAnswer,
+  pointer,
+  allBlank,
 }: {
   part: ProblemPart
   index: number
@@ -169,6 +179,10 @@ function PartFeedback({
   responses: Responses
   /** results view: also show the learner's (correct) answer */
   showAnswer: boolean
+  /** the question's one pointer to the steps goes on this part (WhyBox) */
+  pointer: boolean
+  /** nothing entered in any part: the headline says so (WhyBox) */
+  allBlank: boolean
 }) {
   const headingId = useId()
   if (result.correct) {
@@ -204,7 +218,7 @@ function PartFeedback({
       ) : null}
       <AnswerComparison part={part} responses={responses} />
       <ReadNote result={result} />
-      <WhyBox result={result} />
+      <WhyBox result={result} pointer={pointer} allBlank={allBlank} />
       {part.steps.length ? (
         <div className="border-t border-line pt-5">
           <h4 className="mb-4 text-body font-medium text-ink">How to solve it</h4>
@@ -274,6 +288,11 @@ export function FeedbackPanel({
         : 'Not quite'
 
   const outcome: Outcome = result.correct ? 'correct' : allBlank ? 'blank' : multi && correctParts > 0 ? 'partial' : 'wrong'
+  // the first wrong part with no named or general mistake: the pointer to the steps goes there, once
+  const pointerPart = problem.parts.find((part) => {
+    const pr = result.parts.find((r) => r.partId === part.id)
+    return pr !== undefined && !pr.correct && !pr.misconception && !pr.generic
+  })?.id
 
   return (
     <div
@@ -292,7 +311,19 @@ export function FeedbackPanel({
         {problem.parts.map((part, i) => {
           const pr = result.parts.find((r) => r.partId === part.id)
           if (!pr) return null
-          return <PartFeedback key={part.id} part={part} index={i} multi={multi} result={pr} responses={responses} showAnswer={variant === 'results'} />
+          return (
+            <PartFeedback
+              key={part.id}
+              part={part}
+              index={i}
+              multi={multi}
+              result={pr}
+              responses={responses}
+              showAnswer={variant === 'results'}
+              pointer={part.id === pointerPart}
+              allBlank={allBlank}
+            />
+          )
         })}
 
         {problem.video ? <RewatchLink video={problem.video} /> : null}

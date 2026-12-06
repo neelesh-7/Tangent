@@ -1,8 +1,8 @@
 import { useId } from 'react'
 import type { ProblemPart, StudentResponse } from '../../engine/types'
 import { MathInput, type MathInputStatus } from '../math/MathInput'
+import { texToSpeech } from '../math/speech'
 import { ChoiceInput } from './ChoiceInput'
-import { latexToSpeech } from './format'
 import { TupleInput } from './TupleInput'
 
 export interface AnswerInputProps {
@@ -20,6 +20,12 @@ export interface AnswerInputProps {
   context: string
   autoFocus?: boolean
 }
+
+/**
+ * The maths beside the box ("f'(x) =") is hidden from screen readers, so the box's label says it in
+ * words, as the choices are read: " for d squared y over dx squared equals".
+ */
+const forPrefix = (prefixLatex: string | undefined): string => (prefixLatex ? ` for ${texToSpeech(prefixLatex).trim()}` : '')
 
 /** The right input for each answer kind. */
 export function AnswerInput({ part, response, onChange, onSubmit, locked, status, labelledBy, context, autoFocus }: AnswerInputProps) {
@@ -66,7 +72,7 @@ export function AnswerInput({ part, response, onChange, onSubmit, locked, status
             size="lg"
             autoFocus={autoFocus}
             describedBy={helperId}
-            ariaLabel={`Answer, ${context}. Separate values with commas.`}
+            ariaLabel={`Answer${forPrefix(a.prefixLatex)}, ${context}. Separate values with commas.`}
           />
           <p id={helperId} className="text-body text-muted">
             Separate values with commas{a.values.length > 1 ? ` (${a.values.length} values)` : ''}.
@@ -85,7 +91,7 @@ export function AnswerInput({ part, response, onChange, onSubmit, locked, status
           status={status}
           size="lg"
           autoFocus={autoFocus}
-          ariaLabel={`Answer${a.prefixLatex ? ` for ${latexToSpeech(a.prefixLatex)}` : ''}, ${context}`}
+          ariaLabel={`Answer${forPrefix(a.prefixLatex)}, ${context}`}
         />
       )
     case 'numeric':

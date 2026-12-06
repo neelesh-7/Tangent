@@ -6,6 +6,8 @@
  *   page load, so importing again in place would bring the page back without its styles);
  * - the error screen said "Something went wrong" for a page that simply didn't load: it now says
  *   the page couldn't load, to check the connection and try again;
+ * - its Try again, offline, answered before the next frame, so its spinner never showed and a second
+ *   press changed nothing on screen (simulations, Dec 6): it stays busy a moment (checkConnection);
  * - a deploy that removed the old chunks reloads the page, only when the server answers and at most
  *   once in a few minutes, so a chunk that fails on every load never loops;
  * - a slow first visit was a blank screen: index.html holds a loading line until the app renders;
@@ -22,6 +24,7 @@ import appSource from '../../App.tsx?raw'
 import indexHtml from '../../../index.html?raw'
 import indexCss from '../../index.css?raw'
 import {
+  checkConnection,
   CHUNK_RELOAD_KEY,
   isPageLoadError,
   lazyRoute,
@@ -31,6 +34,7 @@ import {
   retryFailedRoutes,
   type ReloadEnv,
   type RetryEnv,
+  TRY_AGAIN_MIN_MS,
   watchChunkLoads,
 } from './lazyRoute'
 import { RouteError } from './RouteError'
@@ -277,11 +281,66 @@ describe('the route error screen', () => {
     expect(routeErrorSource).toMatch(/if \(stillOffline && \(document\.activeElement === null \|\| document\.activeElement === document\.body\)\) tryRef\.current\?\.focus\(\)/)
   })
 
+  it('checks the connection with checkConnection, so the busy state and the cleared line are painted (simulations, Dec 6)', () => {
+    const tryAgain = /const tryAgain = async \(\) => \{([\s\S]*?)\n {2}\}\n/.exec(routeErrorSource)?.[1] ?? ''
+    expect(tryAgain).toMatch(/setChecking\(true\)\s+setStillOffline\(false\)[\s\S]*if \(await checkConnection\(\)\) \{/)
+    expect(tryAgain).not.toContain('serverReachable')
+    // the import from lazyRoute brings in checkConnection, not serverReachable (a comment may still name it)
+    const lazyImport = /import \{([^}]*)\} from '\.\/lazyRoute'/.exec(routeErrorSource)?.[1] ?? ''
+    expect(lazyImport).toContain('checkConnection')
+    expect(lazyImport).not.toContain('serverReachable')
+  })
+
   it('still calls a crash a crash', async () => {
     const { html, text } = await screen(new Error('test crash'))
     expect(/<h1[^>]*>([^<]*)<\/h1>/.exec(html)?.[1]).toBe('Something went wrong on this page.')
     expect(text).toContain('Reload the page')
     expect(text).not.toContain('couldn’t load')
+  })
+})
+
+describe('checkConnection (Try again on the error screen)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  /** Starts a check, recording its answer as it comes. */
+  function started(check: Promise<boolean>) {
+    const result: { answer?: boolean } = {}
+    void check.then((ok) => (result.answer = ok))
+    return result
+  }
+
+  it('stays busy a moment when the browser already knows it is offline, with no request made', async () => {
+    vi.useFakeTimers()
+    const fetches = vi.fn(async () => new Response(null))
+    vi.stubGlobal('navigator', { onLine: false })
+    vi.stubGlobal('fetch', fetches)
+    expect(TRY_AGAIN_MIN_MS).toBeGreaterThanOrEqual(300)
+    expect(TRY_AGAIN_MIN_MS).toBeLessThanOrEqual(1000)
+    const check = started(checkConnection())
+    // a few frames in, the spinner is still up: before, the answer came within the same task
+    await vi.advanceTimersByTimeAsync(TRY_AGAIN_MIN_MS - 1)
+    expect(check.answer).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(check.answer).toBe(false)
+    expect(fetches).not.toHaveBeenCalled()
+  })
+
+  it('counts the check itself toward that moment, so a slow answer is never made longer', async () => {
+    vi.useFakeTimers()
+    const check = started(checkConnection(400, () => new Promise((resolve) => setTimeout(() => resolve(false), 1200))))
+    await vi.advanceTimersByTimeAsync(1199)
+    expect(check.answer).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(check.answer).toBe(false)
+  })
+
+  it('answers at once when the server answers, since the page then reloads', async () => {
+    vi.useFakeTimers()
+    const check = started(checkConnection(400, async () => true))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(check.answer).toBe(true)
   })
 })
 

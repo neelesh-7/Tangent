@@ -10,6 +10,13 @@ import upNextSource from '../lesson/UpNextBar.tsx?raw'
 import accountFormSource from '../account/AccountForm.tsx?raw'
 import { renderTex } from './katex'
 import { MathText } from './MathText'
+import reviewPageSource from '../../pages/ReviewPage.tsx?raw'
+
+// math-text.css is handed over empty by vitest (vite.config.ts), so it is read from disk; src is
+// type-checked with vite/client's types only, so fs loads untyped (as in scrollCue.test.ts)
+const fsModule = 'node:fs'
+const fs = (await import(/* @vite-ignore */ fsModule)) as { readFileSync(path: URL, encoding: 'utf8'): string }
+const mathTextCss = fs.readFileSync(new URL('./math-text.css', import.meta.url), 'utf8')
 
 const html = (source: string) => renderToStaticMarkup(createElement(MathText, { source }))
 const NOWRAP = /<span class="whitespace-nowrap">([^<]*)<\/span>/g
@@ -56,12 +63,40 @@ describe('inline maths keeps the punctuation against it (no full stop alone on a
     expect(read('Use $a$ and $b$ here', 'a', 'b')).toBe('<span class="tg-mathtext">Use [a] and [b] here</span>')
   })
 
-  it('lets a long formula keep its own line breaks (after its + or =) rather than hold its full stop', () => {
+  it('holds the full stop of a long formula too, which keeps its own line breaks inside the tie', () => {
     const long = '\\frac{dV}{dt} = \\frac{1}{3}\\pi\\left(2rh\\frac{dr}{dt} + r^2\\frac{dh}{dt}\\right)'
-    expect(read(`so $${long}$.`, long)).toBe(`<span class="tg-mathtext">so [${long}].</span>`)
-    // a formula KaTeX cannot break anyway is held whatever its length
+    expect(read(`so $${long}$.`, long)).toBe(`<span class="tg-mathtext">so ${TIE}[${long}].</span></span>`)
+    // the implicit differentiation worksheet, question 3: wider than a 320 px phone's column in text-lg
+    const stem = 'xy^2 - 2y^2 + 6 = -x'
+    expect(read(`Given $${stem}$. Find $y$.`, stem, 'y')).toBe(`<span class="tg-mathtext">Given ${TIE}[${stem}].</span> Find ${TIE}[y].</span></span>`)
     const one = '\\frac{a + b + c + d + e + f}{g + h + i + j}'
     expect(read(`so $${one}$.`, one)).toBe(`<span class="tg-mathtext">so ${TIE}[${one}].</span></span>`)
+  })
+
+  it('lets the formula in a tie break where KaTeX breaks it, but never before the text against it', () => {
+    // inside the no-wrap tie the formula wraps again (after a top-level + or =). Chrome takes the break
+    // after a box from the box's parent, so the last box is inline and its own no-wrap holds the full stop.
+    const css = mathTextCss.replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(css).toMatch(/\.tg-tex-tie > \.tg-tex \{\s*white-space: normal;\s*\}/)
+    expect(css).toMatch(/\.tg-tex-tie > \.tg-tex \.katex-html > \.katex-base:last-child \{\s*display: inline;\s*\}/)
+    // set on the formula's span, never on .katex: a list that holds its formulas whole (the Review page's mistakes) still does
+    expect(css).not.toMatch(/\.tg-tex-tie[^{]*\.katex\s*\{/)
+    expect(reviewPageSource).toContain('[&_.katex]:whitespace-nowrap')
+  })
+
+  it('keeps a tie on one line inside a place that keeps to one line (a truncated bar label)', () => {
+    // the rules above are unlayered, so without these a tie inside a truncate or no-wrap ancestor (the
+    // admin mistake bars' "Subtracted in the wrong order ($fg' - f'g$)") broke onto a second line there
+    const css = mathTextCss.replace(/\/\*[\s\S]*?\*\//g, '')
+    const ONE_LINE = String.raw`:is\(\.truncate, \.whitespace-nowrap, \.text-nowrap\) \.tg-tex-tie > \.tg-tex`
+    const nowrap = new RegExp(String.raw`${ONE_LINE} \{\s*white-space: nowrap;\s*\}`)
+    const inlineBlock = new RegExp(String.raw`${ONE_LINE} \.katex-html > \.katex-base:last-child \{\s*display: inline-block;\s*\}`)
+    expect(css).toMatch(nowrap)
+    expect(css).toMatch(inlineBlock)
+    // after the rules they undo (they also outrank them), and a descendant selector, so the tie's own class never matches
+    expect(css.search(nowrap)).toBeGreaterThan(css.search(/\.tg-tex-tie > \.tg-tex \{\s*white-space: normal;/))
+    expect(css.search(inlineBlock)).toBeGreaterThan(css.search(/\.katex-base:last-child \{\s*display: inline;/))
+    expect(css).not.toMatch(/\.whitespace-nowrap\.tg-tex-tie|\.tg-tex-tie\.whitespace-nowrap/)
   })
 
   it('never holds display maths, and holds inline maths in an answer choice’s display style too', () => {

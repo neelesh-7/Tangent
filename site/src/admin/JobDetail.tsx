@@ -20,11 +20,12 @@ import { formatTime } from './edit'
 import { ExtrasEditor } from './ExtrasEditor'
 import { JobUploadPanel } from './JobUploadPanel'
 import { usePolling, useNow } from './hooks'
-import { absoluteTime, canApprove, canEditInputs, canReject, chunksReceived, formatBytes, isFinal, isWorking, lockedReason, relativeTime } from './jobs'
+import { absoluteTime, canApprove, canEditInputs, canReject, chunksReceived, formatBytes, isWorking, lockedReason, relativeTime } from './jobs'
+import { missingWhy, previewCaption, reviewClosedText } from './jobStatusText'
 import { Notice, Panel, StatusBadge, linkClass, summaryClass } from './parts'
 import { SAVE_RETIME_FIRST, retimeErrors } from './replace'
 import type { ReplaceExtras } from './replaceTypes'
-import { LOW_RENDER_MATCH, autocutDecisions, jobChecks, renderMatch, reportFacts } from './report'
+import { autocutDecisions, jobChecks, renderWarning, reportFacts } from './report'
 import { RetimePanel, type RetimeState } from './RetimePanel'
 import { TranscriptPanel } from './TranscriptPanel'
 import type { Extras, Job, Pair } from './types'
@@ -108,7 +109,9 @@ export function JobDetail({ id, onAuthLost, onChanged }: { id: string; onAuthLos
   const lockedWhy = lockedReason(job.status, job.step)
   const decisions = autocutDecisions(job.report)
   const checks = jobChecks(job.report)
-  const match = renderMatch(job.report)
+  const renderWarn = job.status === 'ready_for_review' ? renderWarning(job.report) : null
+  // why an output the job lacks won't come (null while the worker may still make it)
+  const noOutput = missingWhy(job, now)
   const quiet = isWorking(job.status) && job.heartbeatAt !== null ? now - job.heartbeatAt : 0
   const replaces = job.replaces ?? null
   // what still stops Approve on a replacement (the server's approve gate checks the same on the saved times)
@@ -171,12 +174,9 @@ export function JobDetail({ id, onAuthLost, onChanged }: { id: string; onAuthLos
         </Panel>
 
         <Panel title="Review">
-          {match !== null && match < LOW_RENDER_MATCH && job.status === 'ready_for_review' ? (
+          {renderWarn ? (
             <div className="mb-3">
-              <Notice tone="warning">
-                The render's transcript matches the edit only {Math.round(match * 100)}%. Whisper may have misheard the recording (look for repeated words in the
-                transcript) or the render lost sync: watch the whole preview before approving.
-              </Notice>
+              <Notice tone="warning">{renderWarn}</Notice>
             </div>
           ) : null}
           <ReviewActions job={job} write={write} approveBlockers={approveBlockers} />
@@ -213,17 +213,21 @@ export function JobDetail({ id, onAuthLost, onChanged }: { id: string; onAuthLos
                   {has('captions.vtt') ? <track kind="captions" src={jobMediaUrl(job.id, 'captions')} srcLang="en" label="English" default /> : null}
                 </video>
                 <p className="text-sm text-muted">
-                  The 720p file that will be published{duration ? `, ${formatTime(Math.round(duration))} long` : ''}. Its clock is the final-video time used by
-                  chapters and callouts.
+                  {previewCaption(job.status, duration ? formatTime(Math.round(duration)) : null)} Its clock is the final-video time used by chapters and
+                  callouts.
                 </p>
               </div>
               <div>
                 <h3 className="mb-2 text-body font-medium text-ink">Transcript</h3>
-                {has('captions.vtt') ? <TranscriptPanel jobId={job.id} videoRef={videoRef} seek={seek} /> : <p className="text-sm text-muted">No captions yet.</p>}
+                {has('captions.vtt') ? (
+                  <TranscriptPanel jobId={job.id} videoRef={videoRef} seek={seek} />
+                ) : (
+                  <p className="text-sm text-muted">{noOutput === null ? 'No captions yet.' : `No captions: ${noOutput}.`}</p>
+                )}
               </div>
             </div>
           ) : (
-            <p className="text-sm text-muted">No preview yet. The worker uploads it when processing finishes.</p>
+            <p className="text-sm text-muted">{noOutput === null ? 'No preview yet. The worker uploads it when processing finishes.' : `No preview: ${noOutput}.`}</p>
           )}
         </Panel>
       )}
@@ -234,6 +238,7 @@ export function JobDetail({ id, onAuthLost, onChanged }: { id: string; onAuthLos
           editable={editable}
           lockedWhy={lockedWhy}
           checks={checks}
+          missingWhy={noOutput}
           onSave={(pairs: Pair[]) => write(() => adminApi.saveAnswers(job.id, pairs))}
         />
       </Panel>
@@ -241,7 +246,7 @@ export function JobDetail({ id, onAuthLost, onChanged }: { id: string; onAuthLos
       {replaces?.mode === 'final' ? null : (
         <Panel title="Autocut decisions">
           {decisions === null ? (
-            <p className="text-body text-muted">No autocut report yet.</p>
+            <p className="text-body text-muted">{noOutput === null ? 'No autocut report yet.' : `No autocut report: ${noOutput}.`}</p>
           ) : decisions.length === 0 ? (
             <p className="text-body text-muted">Autocut made no cuts.</p>
           ) : (
@@ -446,18 +451,9 @@ function ReviewActions({
   }
 
   if (!approve && !reject) {
-    const text = isFinal(job.status)
-      ? job.status === 'published'
-        ? 'Published.'
-        : 'Rejected.'
-      : job.status === 'approved' || job.status === 'publishing'
-        ? 'Approved. The worker is building and publishing the lesson.'
-        : job.status === 'uploading'
-          ? 'The recording is still uploading. Approve and Reject open once the worker has processed it; to stop now, cancel the upload above.'
-          : 'Approve and Reject open once the worker has finished processing (status Ready for review).'
     return (
       <div className="space-y-3">
-        <p className="text-body text-muted">{text}</p>
+        <p className="text-body text-muted">{reviewClosedText(job)}</p>
         {error ? <Notice tone="error">{error}</Notice> : null}
       </div>
     )

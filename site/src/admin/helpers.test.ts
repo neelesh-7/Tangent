@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Course, Lesson } from '../content/types'
 import { draftFromExtras, draftFromPair, emptyPairDraft, extrasFromDraft, formatTime, pairsFromDrafts, parseTime, samePairs } from './edit'
 import {
+  absoluteTime,
   canApprove,
   canEditInputs,
   canReject,
@@ -13,6 +14,7 @@ import {
   normalizeJob,
   parseRoute,
   relativeTime,
+  relativeTimePieces,
   routeHash,
   toMs,
 } from './jobs'
@@ -325,6 +327,19 @@ describe('jobs', () => {
     expect(relativeTime(1000, 1000 + 10_000)).toBe('just now')
     expect(relativeTime(0 + 1, 1 + 5 * 60_000)).toBe('5 min ago')
     expect(relativeTime(null, 0)).toBe('never')
+  })
+
+  it('cuts a date over a day old into its date and its time, so a narrow column shows it on two lines', () => {
+    // local time, so the words are the same in any time zone
+    const at = new Date(2026, 11, 4, 23, 1).getTime()
+    const later = at + 2 * 24 * 3_600_000
+    expect(relativeTime(at, later)).toBe('Dec 4, 2026, 11:01 p.m.')
+    expect(relativeTimePieces(at, later)).toEqual(['Dec 4, 2026,', '11:01 p.m.'])
+    expect(relativeTimePieces(at, later).join(' ')).toBe(absoluteTime(at))
+    // anything newer, and no time at all, stay one piece
+    expect(relativeTimePieces(at, at + 5 * 60_000)).toEqual(['5 min ago'])
+    expect(relativeTimePieces(at, at + 3 * 3_600_000)).toEqual(['3 h ago'])
+    expect(relativeTimePieces(null, later)).toEqual(['never'])
   })
 })
 

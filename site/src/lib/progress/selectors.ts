@@ -3,6 +3,8 @@
  */
 import type { Course, Lesson } from '../../content/types'
 import type { AchievementCategory } from '../../engine/types'
+// a session's time as Practice history says it: one formatter for both lists ("32 s", never "1 min")
+import { formatDuration } from '../../components/progress/format'
 import { addDays, dayKey, startOfDay } from './dates'
 import { isLevelUp, isScheduled, levelRank, lowestLevel } from './mastery'
 import type { Attempt, MasteryLevel, ProgressState, SessionRecord, VideoProgress } from './types'
@@ -476,7 +478,7 @@ export interface ActivityRow {
   type: ActivityType
   title: string
   href?: string
-  /** one line, e.g. "9/11 · 14 min" ('' for an earlier day of a video) */
+  /** one line, e.g. "9/11 · 14 min" or "1/8 · 32 s" ('' for an earlier day of a video) */
   detail: string
   sessionId?: string
   lessonId?: string | null
@@ -642,7 +644,7 @@ export function activityLog(s: ProgressState, f: ActivityFilter = {}, names: Act
     if (!finished) bits.push('Not finished')
     if (score.marks) bits.push(`${score.marks.earned}/${score.marks.possible} marks${score.level ? ` · Level ${score.level}` : ''}`)
     else bits.push(`${score.correct}/${score.total}`)
-    bits.push(minutesLabel(seconds))
+    bits.push(formatDuration(seconds))
     row.detail = bits.join(' · ')
     const href = names.href?.(row)
     if (href) row.href = href

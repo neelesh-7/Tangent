@@ -16,7 +16,9 @@ import { Spinner } from '../components/ui/Icon'
 import { ApiError } from '../lib/api'
 import { MEDIA_CROSS_ORIGIN, adminApi, errorText, jobMediaUrl } from './adminApi'
 import { parseTime } from './edit'
+import { useNow } from './hooks'
 import { countOf, lockedReason } from './jobs'
+import { missingWhy } from './jobStatusText'
 import { ErrorList, Notice, summaryClass } from './parts'
 import {
   CALLOUT_KIND_WORDS,
@@ -83,6 +85,13 @@ export function RetimePanel({
   const base = replaces.base
   const hasRetime = job.outputs.includes('retime.json')
   const hasPreview = job.outputs.includes('preview.mp4')
+  const now = useNow(60_000)
+  // why the proposals or the new video won't come (null while the worker may still make them)
+  const missing = missingWhy(job, now)
+  // the rows ask for the admin only while their times can change and there is a new video to set them by
+  const asking = editable && hasPreview
+  // the new video is still to come, so the rows wait for it
+  const waiting = editable && !hasPreview && missing === null
   const [retime, setRetime] = useState<RetimeJson | null>(null)
   const [retimeError, setRetimeError] = useState<string | null>(null)
   const [previewDuration, setPreviewDuration] = useState<number | null>(null)
@@ -122,7 +131,8 @@ export function RetimePanel({
    * as a time. Null when the filter is off.
    */
   const [needsShown, setNeedsShown] = useState<ReadonlySet<string> | null>(null)
-  const onlyNeeds = needsShown !== null
+  // the filter goes with the rows that ask for the admin: a job locked meanwhile shows every row
+  const onlyNeeds = asking && needsShown !== null
 
   // the server's copy changed (saved here, or from another tab): it is what Approve checks
   const serverSaved = JSON.stringify(job.replaceExtras ?? null)
@@ -140,6 +150,16 @@ export function RetimePanel({
     const d = rowDraft(r, draft)
     return rowState(r, d.value, d.gone) === 'ready'
   }).length
+  // coverage: the share of the old video's words retime.py found in the new one
+  const matched = retime ? `Matched ${Math.round(retime.coverage * 100)}% of the old video's words.` : ''
+  // rows, not the worker's moments: notes examples and Rewatch links at one time share a row
+  const todo = asking
+    ? needs === 0
+      ? 'Nothing needs you.'
+      : `${needs} ${needs === 1 ? 'row needs' : 'rows need'} you.`
+    : waiting && needs > 0
+      ? `${countOf(needs, 'row')} to set once the new video arrives.`
+      : ''
 
   const stateRef = useRef(onState)
   useEffect(() => {
@@ -169,7 +189,9 @@ export function RetimePanel({
     v.currentTime = t
     void v.play().catch(() => {})
   }
-  const previewTime = (): number | null => (newRef.current ? round1(newRef.current.currentTime) : null)
+  // the new video's controls ("Use preview time", its play buttons) exist only once there is a new video
+  const previewTime = hasPreview ? (): number | null => (newRef.current ? round1(newRef.current.currentTime) : null) : null
+  const playNew = hasPreview ? (t: number) => seek(newRef, t) : null
 
   const change = (fn: (d: RetimeDraft) => RetimeDraft) => {
     setDraft(fn)
@@ -200,7 +222,7 @@ export function RetimePanel({
   }
 
   const needsLook = (state: RowState) => state === 'needs' || state === 'error'
-  const show = (key: string, state: RowState) => needsShown === null || needsShown.has(key) || needsLook(state)
+  const show = (key: string, state: RowState) => !onlyNeeds || needsShown?.has(key) === true || needsLook(state)
   const momentRows = rows.filter((r) => r.kind === 'moment')
   const liveSrc = liveMediaUrl(base.live.src)
 
@@ -237,31 +259,50 @@ export function RetimePanel({
         approve. Unlisted moments follow the chapters.
       </Notice>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-        <p className="font-medium text-ink">
-          {retime ? `Matched ${Math.round(retime.coverage * 100)}%. ` : ''}
-          {needs === 0 ? 'Nothing needs you.' : `${needs} ${needs === 1 ? 'moment needs' : 'moments need'} you.`}
-          {readyCount > 0 ? <span className="font-normal text-muted"> {countOf(readyCount, 'confident suggestion')} to accept.</span> : null}
-        </p>
-        <label className="inline-flex min-h-11 items-center gap-2 text-sm text-ink">
-          <input type="checkbox" className="size-4 shrink-0 accent-brand-600 dark:accent-brand-400" checked={onlyNeeds} onChange={(e) => toggleNeeds(e.target.checked)} />
-          Needs a look
-        </label>
-        {editable && readyCount > 0 ? (
-          <button type="button" className={buttonClass('secondary', 'sm')} onClick={() => change((d) => acceptAllHigh(d, rows, base, newDurationSec))}>
-            Accept all high ({readyCount})
-          </button>
-        ) : null}
-        {editable && retime?.sameTiming ? (
-          <button type="button" className={buttonClass('secondary', 'sm')} onClick={() => change((d) => applySameTiming(d, rows, base, newDurationSec))}>
-            Same timing: keep the old times
-          </button>
-        ) : null}
-      </div>
+      {/* what is left to do only while the rows ask for the admin: a locked job's rows need no one,
+          and before the new video arrives they wait for it */}
+      {matched || todo ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <p className="font-medium text-ink">
+            {[matched, todo].filter((s) => s !== '').join(' ')}
+            {asking && readyCount > 0 ? <span className="font-normal text-muted"> {countOf(readyCount, 'confident suggestion')} to accept.</span> : null}
+          </p>
+          {asking ? (
+            <label className="inline-flex min-h-11 items-center gap-2 text-sm text-ink">
+              <input
+                type="checkbox"
+                className="size-4 shrink-0 accent-brand-600 dark:accent-brand-400"
+                checked={onlyNeeds}
+                onChange={(e) => toggleNeeds(e.target.checked)}
+              />
+              Needs a look
+            </label>
+          ) : null}
+          {asking && readyCount > 0 ? (
+            <button type="button" className={buttonClass('secondary', 'sm')} onClick={() => change((d) => acceptAllHigh(d, rows, base, newDurationSec))}>
+              Accept all high ({readyCount})
+            </button>
+          ) : null}
+          {asking && retime?.sameTiming ? (
+            <button type="button" className={buttonClass('secondary', 'sm')} onClick={() => change((d) => applySameTiming(d, rows, base, newDurationSec))}>
+              Same timing: keep the old times
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {!hasRetime ? (
-        <Notice tone="warning">
-          No proposals yet: the worker writes them once it has processed the video. You can still set every time by hand with the two players.
-        </Notice>
+        missing !== null ? (
+          // a job the admin must still finish gets the warning; a locked one is only told why
+          <Notice tone={editable ? 'warning' : undefined}>
+            No proposals: {missing}.{editable && hasPreview ? ' You can still set every time by hand with the two players.' : ''}
+          </Notice>
+        ) : (
+          <Notice tone="warning">
+            {hasPreview
+              ? 'No proposals yet: the worker writes them once it has processed the video. You can still set every time by hand with the two players.'
+              : 'No proposals yet: the worker writes them, with the new video, once it has processed the upload. Set the new times then.'}
+          </Notice>
+        )
       ) : retimeError ? (
         <Notice tone="warning">Couldn't load the proposals: {retimeError}</Notice>
       ) : !retime ? (
@@ -282,7 +323,7 @@ export function RetimePanel({
               const state = chapterState(c)
               if (!show(`ch:${i}`, state)) return null
               return (
-                <RowBox key={i} state={c.gone ? 'gone' : state}>
+                <RowBox key={i} state={c.gone ? 'gone' : state} asks={asking}>
                   <div className="flex flex-wrap items-center gap-2">
                     {base.chaptersLocked ? (
                       <span className="font-medium text-ink">{c.title}</span>
@@ -312,7 +353,7 @@ export function RetimePanel({
                       editable={editable}
                       onValue={(v) => setChapter(i, { t: v })}
                       playOld={(t) => seek(liveRef, t)}
-                      playNew={(t) => seek(newRef, t)}
+                      playNew={playNew}
                       previewTime={previewTime}
                     />
                   )}
@@ -324,7 +365,7 @@ export function RetimePanel({
                 type="button"
                 className={buttonClass('secondary', 'sm')}
                 onClick={() => {
-                  const t = previewTime()
+                  const t = previewTime?.() ?? null
                   // shown under "Needs a look" too, while it gets its title
                   setNeedsShown((s) => (s ? new Set([...s, `ch:${draft.chapters.length}`]) : s))
                   change((d) => ({ ...d, chapters: [...d.chapters, { title: '', t: t === null ? '' : clockText(t), gone: false, liveIndex: null }] }))
@@ -336,7 +377,7 @@ export function RetimePanel({
           </Section>
 
           <Section
-            title="Notes examples and Rewatch links"
+            title="Examples in the notes and Rewatch links"
             note='"Watch it" in the notes and "Rewatch" in practice feedback jump to these. One marked not in the new video loses its link.'
           >
             {momentRows.length === 0 ? <p className="text-sm text-faint">This lesson has none.</p> : null}
@@ -347,7 +388,7 @@ export function RetimePanel({
               const kinds = [...new Set(row.moments.map((x) => x.kind))]
               const follow = anchors && newDurationSec !== null ? throughAnchors(anchors, row.base, newDurationSec) : null
               return (
-                <RowBox key={row.id} state={m.gone ? 'gone' : state}>
+                <RowBox key={row.id} state={m.gone ? 'gone' : state} asks={asking}>
                   <div className="flex flex-wrap items-start gap-2">
                     {kinds.map((k) => (
                       <Badge key={k} tone="outline" size="sm">
@@ -375,7 +416,7 @@ export function RetimePanel({
                       editable={editable}
                       onValue={(v) => setMoment(row.id, { value: v })}
                       playOld={(t) => seek(liveRef, t)}
-                      playNew={(t) => seek(newRef, t)}
+                      playNew={playNew}
                       previewTime={previewTime}
                       follow={row.proposal?.confidence === 'high' ? null : follow}
                     />
@@ -406,6 +447,7 @@ export function RetimePanel({
                   old={old}
                   state={state}
                   editable={editable}
+                  asks={asking}
                   newDurationSec={newDurationSec}
                   onChange={(patch) => setCallout(i, patch)}
                   onRemove={() => {
@@ -423,7 +465,7 @@ export function RetimePanel({
                     change((d) => ({ ...d, callouts: d.callouts.filter((_, k) => k !== i) }))
                   }}
                   playOld={(t) => seek(liveRef, t)}
-                  playNew={(t) => seek(newRef, t)}
+                  playNew={playNew}
                   previewTime={previewTime}
                 />
               )
@@ -433,7 +475,7 @@ export function RetimePanel({
                 type="button"
                 className={buttonClass('secondary', 'sm')}
                 onClick={() => {
-                  const t = previewTime()
+                  const t = previewTime?.() ?? null
                   // shown under "Needs a look" too, while it gets its text
                   setNeedsShown((s) => (s ? new Set([...s, `co:${draft.callouts.length}`]) : s))
                   change((d) => ({
@@ -474,14 +516,14 @@ export function RetimePanel({
                       className={buttonClass('secondary', 'sm')}
                       disabled={!hasPreview}
                       onClick={() => {
-                        const t = previewTime()
+                        const t = previewTime?.() ?? null
                         if (t !== null) change((d) => ({ ...d, posterT: clockText(t) }))
                       }}
                     >
                       Use this frame as the poster
                     </button>
                   ) : null}
-                  {parseTime(draft.posterT) !== null ? <PlayButton label="Show this frame" onClick={() => seek(newRef, parseTime(draft.posterT) ?? 0)} /> : null}
+                  {hasPreview && parseTime(draft.posterT) !== null ? <PlayButton label="Show this frame" onClick={() => seek(newRef, parseTime(draft.posterT) ?? 0)} /> : null}
                 </div>
                 <p className="text-xs text-muted">Pause the new video on a clear frame and press the button. Left empty, the worker picks a frame.</p>
               </div>
@@ -530,11 +572,17 @@ export function RetimePanel({
                 {job.outputs.includes('captions.vtt') ? <track kind="captions" src={jobMediaUrl(job.id, 'captions')} srcLang="en" label="English" /> : null}
               </video>
             ) : (
-              <p className="rounded-card border border-line bg-surface-2 p-4 text-sm text-muted">No preview yet. The worker uploads it when processing finishes.</p>
+              <p className="rounded-card border border-line bg-surface-2 p-4 text-sm text-muted">
+                {missing === null ? 'No preview yet. The worker uploads it when processing finishes.' : `No preview: ${missing}.`}
+              </p>
             )}
-            <p className="text-xs text-muted">
-              {newDurationSec !== null ? `${clockText(newDurationSec)} long. ` : ''}"Use preview time" copies where this video is paused.
-            </p>
+            {newDurationSec !== null || (hasPreview && editable) ? (
+              <p className="text-xs text-muted">
+                {[newDurationSec !== null ? `${clockText(newDurationSec)} long.` : '', hasPreview && editable ? '"Use preview time" copies where this video is paused.' : '']
+                  .filter((s) => s !== '')
+                  .join(' ')}
+              </p>
+            ) : null}
           </div>
           {job.outputs.includes('captions.vtt') && hasPreview ? (
             <details>
@@ -568,8 +616,12 @@ const STATE_STYLE: Record<RowState | 'gone', { border: string; badge: ReactNode 
   gone: { border: 'border-line border-dashed', badge: <Badge tone="outline" size="sm">Not in the new video</Badge> },
 }
 
-function RowBox({ state, children }: { state: RowState | 'gone'; children: ReactNode }) {
-  const s = STATE_STYLE[state]
+/** A row with no time on a job whose rows don't ask for the admin (locked, or waiting for the new video). */
+const NOT_SET = { border: 'border-line', badge: <Badge tone="outline" size="sm">Not set</Badge> }
+
+/** asks: the row may ask for the admin ("Needs you", "Suggested", "Check the time"); otherwise one with no time is only "Not set". */
+function RowBox({ state, asks, children }: { state: RowState | 'gone'; asks: boolean; children: ReactNode }) {
+  const s = asks || state === 'done' || state === 'gone' ? STATE_STYLE[state] : NOT_SET
   return (
     <div className={cx('relative space-y-2 rounded-xl border bg-surface-2 p-3', s.border)}>
       {/* below sm the badge sits on its own line above the content, so a narrow row keeps its whole
@@ -615,8 +667,10 @@ function TimeLine({
   editable: boolean
   onValue: (v: string) => void
   playOld: (t: number) => void
-  playNew: (t: number) => void
-  previewTime: () => number | null
+  /** null while there is no new video (no preview yet) */
+  playNew: ((t: number) => void) | null
+  /** where the new video is paused; null while there is none */
+  previewTime: (() => number | null) | null
   /** where the chapters put it, when there is no good proposal */
   follow?: number | null
   label?: string
@@ -691,7 +745,7 @@ function TimeLine({
             aria-invalid={bad || undefined}
             onChange={(e) => onValue(e.target.value)}
           />
-          {editable ? (
+          {editable && previewTime ? (
             <button
               type="button"
               className={buttonClass('ghost', 'sm')}
@@ -704,7 +758,7 @@ function TimeLine({
               Use preview time
             </button>
           ) : null}
-          {t !== null ? <PlayButton label={`Play the new video from ${clockText(t)}`} onClick={() => playNew(t)} /> : null}
+          {t !== null && playNew ? <PlayButton label={`Play the new video from ${clockText(t)}`} onClick={() => playNew(t)} /> : null}
         </span>
       </div>
       {p && p.confidence !== 'high' && (p.oldText || p.newText) ? (
@@ -739,6 +793,7 @@ function CalloutBox({
   old,
   state,
   editable,
+  asks,
   newDurationSec,
   onChange,
   onRemove,
@@ -753,12 +808,16 @@ function CalloutBox({
   old: LessonCallout | undefined
   state: RowState
   editable: boolean
+  /** the row may ask for the admin (RowBox) */
+  asks: boolean
   newDurationSec: number | null
   onChange: (patch: Partial<CalloutDraft>) => void
   onRemove: () => void
   playOld: (t: number) => void
-  playNew: (t: number) => void
-  previewTime: () => number | null
+  /** null while there is no new video (no preview yet) */
+  playNew: ((t: number) => void) | null
+  /** where the new video is paused; null while there is none */
+  previewTime: (() => number | null) | null
 }) {
   const t = parseTime(c.t)
   const until = parseTime(c.until)
@@ -772,7 +831,7 @@ function CalloutBox({
     onChange(s === null ? { t: v } : { t: v, until: clockText(newDurationSec !== null ? Math.min(s + oldLength, newDurationSec) : s + oldLength) })
   }
   return (
-    <RowBox state={c.gone ? 'gone' : state}>
+    <RowBox state={c.gone ? 'gone' : state} asks={asks}>
       <div className="flex flex-wrap items-end gap-2">
         {/* below sm the kind takes the whole line, so the select isn't squeezed to its text */}
         <div className="max-sm:w-full">
@@ -841,7 +900,7 @@ function CalloutBox({
                   aria-invalid={(c.until.trim() !== '' && until === null) || undefined}
                   onChange={(e) => onChange({ until: e.target.value })}
                 />
-                {editable ? (
+                {editable && previewTime ? (
                   <button
                     type="button"
                     className={buttonClass('ghost', 'sm')}

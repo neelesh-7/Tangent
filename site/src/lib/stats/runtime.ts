@@ -8,7 +8,8 @@
  * From then on this browser sends, to POST /api/stats (text/plain, no cookie, through queue.ts):
  * - a page view per route change (pages.ts) and the visit counts (marks.ts visitEvents);
  * - progress counts from this tab's own changes (derive.ts, through store.ts subscribeChanges);
- * - a `beat` every 2 minutes while the tab is visible ("on the site now", never stored);
+ * - a `beat` every 2 minutes while the tab is visible ("on the site now", never stored), once per
+ *   tab however many pages it loads (BEAT_KEY);
  * - the few counts the pages report themselves (the functions below, called through index.ts).
  *
  * Nothing is sent when statsAllowed() says no (consent.ts: GPC, DNT, automation, the admin
@@ -31,6 +32,16 @@ import { createQueue, type StatsQueue } from './queue'
 
 /** sessionStorage: set once this tab's arrival (visit.from) was counted. */
 const TAB_KEY = 'tangent.stats.tab'
+/**
+ * sessionStorage: when this tab last sent a beat (ms). Written only as a page leaves (pagehide) and
+ * taken back by the next page in the same tab, so a reload or another full load within 2 minutes
+ * does not beat again and "on the site now" counts the tab once. Never sent. A copy of the tab
+ * (Duplicate, a link opened in a new tab) is made while a page is open, so it finds nothing here
+ * and beats at once. The exception: a copy made in the few seconds between a page leaving and the
+ * next page starting to count (or after the next page never started) waits at most 2 minutes for
+ * its first beat.
+ */
+const BEAT_KEY = 'tangent.stats.beat'
 const DEBUG_FLUSH_MS = 5_000
 
 /** The published course: counts naming anything else are dropped. */
@@ -46,6 +57,7 @@ interface Runtime {
   queue: StatsQueue
   currentKind: PageKind
   lastPageId: string | null
+  /** this tab's last beat (ms): this page's own, or one handed over by a page that left the tab */
   lastBeat: number
   beatTimer: ReturnType<typeof setTimeout> | null
 }
@@ -58,14 +70,15 @@ const passThrough = (t: StatsTuple) => {
 }
 
 /**
- * Applies the marks to candidate counts and queues what is left. Never throws. While the queue is
- * paused (the server answered 429) nothing is marked: it would be marked as counted but never sent.
+ * Applies the marks to candidate counts and queues what is left; true when anything was queued.
+ * Never throws. While the queue is paused (the server answered 429) nothing is marked: it would be
+ * marked as counted but never sent.
  */
-function record(candidates: readonly StatsTuple[], now = Date.now()): void {
+function record(candidates: readonly StatsTuple[], now = Date.now()): boolean {
   const rt = runtime
-  if (!rt || candidates.length === 0) return
+  if (!rt || candidates.length === 0) return false
   try {
-    if (!statsAllowed() || rt.queue.paused()) return
+    if (!statsAllowed() || rt.queue.paused()) return false
     const storage = safeStorage()
     const day = torontoDay(now)
     const res = gate(
@@ -76,8 +89,10 @@ function record(candidates: readonly StatsTuple[], now = Date.now()): void {
     // marks that can't be kept would count this browser as new on every page: send only plain counts
     const send = res.changed && !saveMarks(storage, res.marks) ? res.send.filter(passThrough) : res.send
     rt.queue.add(send)
+    return send.length > 0
   } catch {
     // counting must never break the page
+    return false
   }
 }
 
@@ -157,10 +172,54 @@ function beat(): void {
   if (rt.beatTimer !== null) clearTimeout(rt.beatTimer)
   rt.beatTimer = null
   if (document.visibilityState !== 'visible') return
-  rt.lastBeat = Date.now()
-  record([['beat', rt.currentKind, 0, 1]])
+  const now = Date.now()
+  // only a beat that went into the queue holds the next one off (not one the switch or a 429 stopped)
+  if (record([['beat', rt.currentKind, 0, 1]], now)) rt.lastBeat = now
   rt.queue.flush()
   rt.beatTimer = setTimeout(beat, BEAT_MS)
+}
+
+/** The last beat handed over by a page that left this tab (then gone from storage), or 0. */
+function takeHandedBeat(now: number): number {
+  try {
+    const raw = sessionStorage.getItem(BEAT_KEY)
+    if (raw === null) return 0
+    sessionStorage.removeItem(BEAT_KEY)
+    const at = Number(raw)
+    // a time ahead of the clock (it was set back) would hold the beats off: ignored
+    return Number.isSafeInteger(at) && at > 0 && at <= now ? at : 0
+  } catch {
+    return 0
+  }
+}
+
+/** The page leaves (pagehide): the next page in this tab beats only once this beat is 2 minutes old. */
+function handOverBeat(): void {
+  const rt = runtime
+  if (!rt || rt.lastBeat <= 0) return
+  try {
+    sessionStorage.setItem(BEAT_KEY, String(rt.lastBeat))
+  } catch {
+    // the next page beats at once
+  }
+}
+
+/**
+ * Beats now when this tab's last beat is 2 minutes old (or there was none), else sets the next beat
+ * for then. The last beat is this page's own or one handed over by a page that left this tab (a
+ * reload, a full load, Back to a page kept in memory), so a tab is one beat in any 2 minutes.
+ */
+function beatWhenDue(): void {
+  const rt = runtime
+  if (!rt) return
+  if (rt.beatTimer !== null) clearTimeout(rt.beatTimer)
+  rt.beatTimer = null
+  const now = Date.now()
+  rt.lastBeat = Math.max(rt.lastBeat, takeHandedBeat(now))
+  if (document.visibilityState !== 'visible') return
+  const wait = rt.lastBeat + BEAT_MS - now
+  if (wait <= 0) beat()
+  else rt.beatTimer = setTimeout(beat, Math.min(wait, BEAT_MS))
 }
 
 function sendNow(): void {
@@ -212,13 +271,18 @@ export function startStats(router: StatsRouter, replay?: () => void, baseline?: 
         if (rt.beatTimer !== null) clearTimeout(rt.beatTimer)
         rt.beatTimer = null
         sendNow()
-      } else if (Date.now() - rt.lastBeat >= BEAT_MS) {
-        beat()
-      } else if (rt.beatTimer === null) {
-        rt.beatTimer = setTimeout(beat, BEAT_MS - (Date.now() - rt.lastBeat))
+      } else {
+        beatWhenDue()
       }
     })
-    window.addEventListener('pagehide', sendNow)
+    window.addEventListener('pagehide', () => {
+      handOverBeat()
+      sendNow()
+    })
+    // Back or Forward to this page kept in memory: beats again from the tab's last beat
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted) beatWhenDue()
+    })
 
     // what happened before this code loaded, then the page the tab is on now
     try {
@@ -227,8 +291,10 @@ export function startStats(router: StatsRouter, replay?: () => void, baseline?: 
       // a bad early call must not stop counting
     }
     pageView(router.state.location)
-    // the first page: counted, with a beat, and sent at once (many visits are short)
-    beat()
+    // the first page: counted and sent at once (many visits are short), with a beat unless this
+    // tab beat less than 2 minutes ago (a reload or another full load in it)
+    beatWhenDue()
+    rt.queue.flush()
   } catch {
     runtime = null
   }

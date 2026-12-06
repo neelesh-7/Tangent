@@ -275,6 +275,7 @@ describe('accounts', () => {
 
   it('rate limits the 11th login failure for the same username', async () => {
     await signup(h.base, 'target', 'correct-horse')
+    await signup(h.base, 'bystander', 'other-pass')
     for (let i = 1; i <= 10; i++) {
       const res = await json(h.base, '/api/auth/login', { body: { username: 'target', password: `wrong-${i}` } })
       expect(res.status, `attempt ${i}`).toBe(401)
@@ -282,12 +283,51 @@ describe('accounts', () => {
     const limited = await json(h.base, '/api/auth/login', { body: { username: 'TARGET', password: 'wrong-11' } })
     expect(limited.status).toBe(429)
     expect(await limited.json()).toEqual({ error: 'rate_limited' })
+    // the 10-minute window, in seconds
+    const retryAfter = Number(limited.headers.get('retry-after'))
+    expect(retryAfter).toBeGreaterThan(500)
+    expect(retryAfter).toBeLessThanOrEqual(600)
 
     // Locked even with the right password, but other usernames are unaffected.
     const right = await json(h.base, '/api/auth/login', { body: { username: 'target', password: 'correct-horse' } })
     expect(right.status).toBe(429)
-    const other = await json(h.base, '/api/auth/login', { body: { username: 'Bobby', password: 'hunter22' } })
+    const other = await json(h.base, '/api/auth/login', { body: { username: 'bystander', password: 'other-pass' } })
     expect(other.status).toBe(200)
+  })
+
+  it('counts wrong sign-ins sent in parallel: 20 at once give 10 password checks, then 429', async () => {
+    await signup(h.base, 'burst-target', 'correct-horse')
+    const tries = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => json(h.base, '/api/auth/login', { body: { username: 'burst-target', password: `wrong-${i}` } })),
+    )
+    const statuses = tries.map((res) => res.status)
+    expect(statuses.filter((s) => s === 401)).toHaveLength(10)
+    expect(statuses.filter((s) => s === 429)).toHaveLength(10)
+    for (const res of tries) if (res.status === 429) expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0)
+    // the same for a name with no account
+    const ghosts = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => json(h.base, '/api/auth/login', { body: { username: 'burst-ghost', password: `wrong-${i}` } })),
+    )
+    expect(ghosts.filter((res) => res.status === 401)).toHaveLength(10)
+    // and the right password is refused until the window ends
+    const right = await json(h.base, '/api/auth/login', { body: { username: 'burst-target', password: 'correct-horse' } })
+    expect(right.status).toBe(429)
+  })
+
+  it('signs in with the right password under the limit, which clears the failures', async () => {
+    await signup(h.base, 'forgetful', 'correct-horse')
+    for (let i = 1; i <= 9; i++) {
+      const res = await json(h.base, '/api/auth/login', { body: { username: 'forgetful', password: `wrong-${i}` } })
+      expect(res.status, `attempt ${i}`).toBe(401)
+    }
+    const right = await json(h.base, '/api/auth/login', { body: { username: 'forgetful', password: 'correct-horse' } })
+    expect(right.status).toBe(200)
+    // a fresh 10 tries after it
+    for (let i = 1; i <= 10; i++) {
+      const res = await json(h.base, '/api/auth/login', { body: { username: 'forgetful', password: `again-${i}` } })
+      expect(res.status, `try ${i} after signing in`).toBe(401)
+    }
+    expect((await json(h.base, '/api/auth/login', { body: { username: 'forgetful', password: 'again-11' } })).status).toBe(429)
   })
 
   it('lets a whole school network sign up: 300 per IP per hour by default', () => {
@@ -302,6 +342,26 @@ describe('accounts', () => {
       const third = await json(limited.base, '/api/auth/signup', { body: { username: 'third', password: 'secret123' } })
       expect(third.status).toBe(429)
       expect(await third.json()).toEqual({ error: 'rate_limited' })
+      // the hour, in seconds
+      const retryAfter = Number(third.headers.get('retry-after'))
+      expect(retryAfter).toBeGreaterThan(3000)
+      expect(retryAfter).toBeLessThanOrEqual(3600)
+    } finally {
+      await stop(limited)
+    }
+  })
+
+  it('counts sign-ups sent in parallel against the per-IP limit too', async () => {
+    const limited = await start('signup-burst', { signupLimitPerHour: 3 })
+    try {
+      const tries = await Promise.all(
+        Array.from({ length: 20 }, (_, i) => json(limited.base, '/api/auth/signup', { body: { username: `burst-${i}`, password: 'secret123' } })),
+      )
+      const statuses = tries.map((res) => res.status)
+      expect(statuses.filter((s) => s === 201)).toHaveLength(3)
+      expect(statuses.filter((s) => s === 429)).toHaveLength(17)
+      const after = await json(limited.base, '/api/auth/signup', { body: { username: 'burst-late', password: 'secret123' } })
+      expect(after.status).toBe(429)
     } finally {
       await stop(limited)
     }
@@ -314,6 +374,7 @@ describe('accounts', () => {
       await signup(limited.base, 'g-second')
       const third = await json(limited.base, '/api/auth/signup', { body: { username: 'g-third', password: 'secret123' } })
       expect(third.status).toBe(429)
+      expect(Number(third.headers.get('retry-after'))).toBeGreaterThan(3000)
       // signing in still works
       const login = await json(limited.base, '/api/auth/login', { body: { username: 'g-first', password: 'secret123' } })
       expect(login.status).toBe(200)

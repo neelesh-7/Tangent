@@ -2,10 +2,10 @@
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { addDays, startOfDay } from '../../lib/progress/dates'
-import { activityLog, activityTotals, minutesLabel, weekStart, type ActivityRow, type ActivityType } from '../../lib/progress/selectors'
+import { activityLog, activityTotals, weekStart, type ActivityRow, type ActivityType } from '../../lib/progress/selectors'
 import type { ProgressState } from '../../lib/progress/types'
 import { RowArrow, RowList } from '../ui/Rows'
-import { formatDay, formatTime, plural } from './format'
+import { formatDay, formatDuration, formatTime, plural } from './format'
 import { ClipboardIcon, PencilIcon, PlayCircleIcon, RefreshIcon } from './icons'
 import { activityNames } from './names'
 import { OntarioLevelBadge } from './OntarioLevelBadge'
@@ -190,7 +190,8 @@ function Row({ row }: { row: ActivityRow }) {
     if (row.detail) meta.push(row.detail)
   } else {
     if (!row.finished) meta.push('Not finished')
-    meta.push(minutesLabel(row.seconds))
+    // as Practice history says it (selectors.ts row.detail too): a set under a minute reads "32 s", not "1 min"
+    meta.push(formatDuration(row.seconds))
   }
 
   return (

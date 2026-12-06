@@ -9,7 +9,8 @@ import { Button } from '../ui/Button'
 import { EmptyState } from '../ui/EmptyState'
 import { AlertIcon, ArrowRightIcon, BoltIcon, CheckIcon, RotateIcon, SparkleIcon, TargetIcon } from '../ui/Icon'
 import { ActionBar } from './ActionBar'
-import { revealFeedback } from './feedbackScroll'
+import { getLoadedMathLive } from '../math/mathlive'
+import { afterKeyboardCloses, revealFeedback } from './feedbackScroll'
 import { finishOnLeave, type SetOnLeave } from './leaveSet'
 import { estimatedSeconds, generateEntries, type ProblemEntry } from './problemSet'
 import { ProblemCard } from './ProblemCard'
@@ -182,13 +183,20 @@ export function PracticeRunner({ mode, refs, lessonId, scope, variant, onRestart
   // row stays on screen at the bottom (pinned on phones, sticky from `sm` up), so the button focus moves
   // to is in view wherever the page stops, for the keyboard and the mouse alike; the page stops with the
   // feedback's top (the verdict, both answers and why) in view however long the worked solution under
-  // it runs (feedbackScroll.ts).
+  // it runs (feedbackScroll.ts). With the on-screen keyboard open, it moves once the keyboard has gone
+  // (focus just left the math box), measured with the row where it then rests.
   useEffect(() => {
     if (stage !== 'done') return
     const button = nextRef.current
     button?.focus({ preventScroll: true })
     const panel = feedbackRef.current
-    if (panel) revealFeedback(panel, button?.closest<HTMLElement>('[data-action-row]') ?? null, scrollBehavior())
+    if (!panel) return
+    const keyboard = getLoadedMathLive() ? window.mathVirtualKeyboard : undefined
+    return afterKeyboardCloses(
+      () => revealFeedback(panel, button?.closest<HTMLElement>('[data-action-row]') ?? null, scrollBehavior()),
+      keyboard,
+      document.activeElement?.localName === 'math-field',
+    )
   }, [stage])
 
   useEffect(() => {

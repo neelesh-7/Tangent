@@ -7,10 +7,11 @@ Usage:
                                               words the EDL should contain (catches clipped words)
   Add --json <path> to any of them to also write the counts as JSON (worker.py reads it):
     check / --snap: {"segments", "boundaries", "clipped", "snapped"}
-    --rendered:     {"ratio", "nearCut", "cuts", "differences": [{"t", "expected", "got"}]}
+    --rendered:     {"ratio", "words", "nearCut", "cuts", "differences": [{"t", "expected", "got"}]}
+                    ("words": how many the edit holds; with none, "ratio" is null and "noSpeech" true)
 
 --rendered loads Whisper like transcribe.py's load(): large-v3-turbo on the GPU (float16), or on the
-CPU (int8) when CUDA is unavailable.
+CPU (int8) when CUDA is unavailable, and transcribes with transcribe.py's voice filter (VAD).
 
 Snapping rules: an IN point moves to just before the first kept word (word.start - PAD_IN, but not
 earlier than the previous word's end + 0.05); an OUT point moves to just after the last kept word
@@ -26,6 +27,8 @@ from pathlib import Path
 MEDIA = Path(__file__).resolve().parents[1]
 WORK = MEDIA / "work"
 PAD_IN, PAD_OUT = 0.18, 0.28
+# transcribe.py's voice filter (its model.transcribe call), for the render's transcript
+VAD = {"vad_filter": True, "vad_parameters": {"min_silence_duration_ms": 700}}
 
 
 def clip_words(clip: str) -> list[dict]:
@@ -82,14 +85,21 @@ def load_model():
 
 def check_rendered(edl_path: Path, edl: dict) -> dict:
     render = json.loads(edl_path.with_suffix(".render.json").read_text())
-    model = load_model()
-    segs, _ = model.transcribe(render["output"], language="en", word_timestamps=True, condition_on_previous_text=False)
-    got = [(norm(w.word), w.start) for s in segs for w in (s.words or []) if norm(w.word)]
+    cut_times = [s["final_start"] for s in render["segments"][1:]]
     exp = expected_words(edl)
+    if not exp:
+        # no speech in the edit (a microphone left off, or only music or a tone): nothing to compare the
+        # render with, so no ratio (Whisper's guesses on the render would make it 0)
+        print("no speech in the edit, so the render's transcript is not compared")
+        return {"ratio": None, "noSpeech": True, "words": 0, "nearCut": 0, "cuts": len(cut_times), "differences": []}
+    model = load_model()
+    # transcribe.py's voice filter, as on the source, so a tone, music or silence in the render is not
+    # heard as words the source transcript never had
+    segs, _ = model.transcribe(render["output"], language="en", word_timestamps=True, condition_on_previous_text=False, **VAD)
+    got = [(norm(w.word), w.start) for s in segs for w in (s.words or []) if norm(w.word)]
     sm = SequenceMatcher(None, exp, [g[0] for g in got], autojunk=False)
     problems = 0
     differences = []
-    cut_times = [s["final_start"] for s in render["segments"][1:]]
     for op, i1, i2, j1, j2 in sm.get_opcodes():
         if op == "equal":
             continue
@@ -102,7 +112,7 @@ def check_rendered(edl_path: Path, edl: dict) -> dict:
             print(f"  near cut @ {t:.1f}s: expected '{expected}' got '{heard}'")
     ratio = sm.ratio()
     print(f"rendered transcript similarity {ratio:.3f}; {problems} differences within 2 s of a cut ({len(cut_times)} cuts)")
-    return {"ratio": round(ratio, 4), "nearCut": problems, "cuts": len(cut_times), "differences": differences}
+    return {"ratio": round(ratio, 4), "words": len(exp), "nearCut": problems, "cuts": len(cut_times), "differences": differences}
 
 
 def json_path() -> Path | None:

@@ -15,6 +15,10 @@ import { prepareCallouts } from './callouts'
  * once after an update from a ref or a layout effect (React's sync re-render, still inside the
  * commit). The elements are stubs that log every layout read, and the test plays the
  * ResizeObserver, which the browser calls once the page is laid out.
+ *
+ * The same runner shows the caption's black box drawn around its lines (checks of Dec 6: on a player
+ * under 576 px it stayed 90% wide around two or three short balanced lines), measured in the
+ * observer's callback too, never inside the commit.
  */
 const run = vi.hoisted(() => {
   type Cleanup = void | (() => void)
@@ -137,6 +141,8 @@ interface Read {
 const reads: Read[] = []
 let phase: Read['phase'] = 'commit'
 const player = { w: 1280, h: 720 }
+/** an element's own size where it isn't the player's (the caption's box) */
+const boxes = new Map<string, { w: number; h: number }>()
 
 function logRead<T>(name: string, what: string, value: T): T {
   reads.push({ phase, what: `${name}.${what}` })
@@ -145,9 +151,17 @@ function logRead<T>(name: string, what: string, value: T): T {
 
 /** A stand-in for an element: every layout read is logged with the phase it came in. */
 function stubElement(name: string): object {
-  const rect = () => ({ x: 0, y: 0, left: 0, top: 0, width: player.w, height: player.h, right: player.w, bottom: player.h })
+  const style: Record<string, string> = {}
+  const rect = () => {
+    const own = boxes.get(name) ?? player
+    // a width of its own (an inline style.width) is the width the browser gives it
+    const w = style.width ? parseFloat(style.width) : own.w
+    const h = own.h
+    return { x: 0, y: 0, left: 0, top: 0, width: w, height: h, right: w, bottom: h }
+  }
   return {
     name,
+    style,
     get clientWidth() {
       return logRead(name, 'clientWidth', player.w)
     },
@@ -197,6 +211,11 @@ const watching = (target: object) => [...FakeResizeObserver.live].filter((ro) =>
 function layOut(target: object, w: number, h: number) {
   player.w = w
   player.h = h
+  report(target, w, h)
+}
+
+/** Each observer of an element inside the player gets the element's size (the player's stays as it is). */
+function report(target: object, w: number, h: number) {
   const size = [{ inlineSize: w, blockSize: h }]
   const entry = { target, contentRect: { x: 0, y: 0, left: 0, top: 0, width: w, height: h, right: w, bottom: h }, contentBoxSize: size, borderBoxSize: size, devicePixelContentBoxSize: size }
   phase = 'observer'
@@ -293,10 +312,13 @@ beforeEach(() => {
   phase = 'commit'
   player.w = 1280
   player.h = 720
+  boxes.clear()
   attached.clear()
   FakeResizeObserver.live.clear()
   vi.stubGlobal('ResizeObserver', FakeResizeObserver)
-  vi.stubGlobal('getComputedStyle', (el: { name?: string }) => logRead(el.name ?? 'element', 'getComputedStyle()', { rowGap: '8px' }))
+  vi.stubGlobal('getComputedStyle', (el: { name?: string }) =>
+    logRead(el.name ?? 'element', 'getComputedStyle()', { rowGap: '8px', paddingLeft: '12px', paddingRight: '12px' }),
+  )
   // as Html5Player mounts it on a lesson page: before the first play nothing is on (overlayOn), the
   // control bar is up and there is no caption or paused Play yet
   props = { video: fakeVideo(), callouts: TITLE_AT_START, enabled: false, controlsShown: true, caption: '', pausedPlay: null }
@@ -386,5 +408,125 @@ describe('the callout overlay on opening a lesson', () => {
     expect(watching(root)).toHaveLength(1)
     run.unmount()
     expect(watching(root)).toHaveLength(0)
+  })
+})
+
+describe("the caption's box", () => {
+  interface Stub {
+    name: string
+    style: Record<string, string>
+  }
+  /** the widths of the caption's lines as the browser laid them out (a Range over its text gives one rect a line) */
+  let lines: number[] = []
+  /**
+   * The box's own width each time its lines were read. The stub's lines don't wrap to it, so this is
+   * what shows a measure taken inside the last width: a browser would wrap the lines in that box.
+   */
+  let linesReadIn: string[] = []
+  beforeEach(() => {
+    lines = []
+    linesReadIn = []
+    vi.stubGlobal('document', {
+      createRange: () => {
+        let node: Partial<Stub> = {}
+        return {
+          selectNodeContents: (n: Partial<Stub>) => {
+            node = n
+          },
+          getClientRects: () => {
+            linesReadIn.push(node.style?.width ?? '')
+            return logRead(node.name ?? 'node', 'range.getClientRects()', lines.map((width) => ({ width })))
+          },
+        }
+      },
+    })
+  })
+  const nodeNamed = (name: string): Stub => {
+    const hit = [...attached.values()].find((a) => (a.node as Partial<Stub>).name === name)
+    if (!hit) throw new Error(`no ${name} element`)
+    return hit.node as Stub
+  }
+  const boxReads = (inPhase?: Read['phase']) => reads.filter((r) => r.what.startsWith('p.') && (!inPhase || r.phase === inPhase))
+  /** a 600 px window: a 521 px player, its lower stack 497 px wide inside its padding, the controls up */
+  const STACK = { w: 497, h: 197 }
+
+  it('is drawn around two balanced lines, not left 90% of the player wide (checks of Dec 6)', () => {
+    // a first-principles cue at 0:11: two balanced lines of 226 and 232 px in a 440 px box, 184 px of it empty black
+    show({ enabled: true, caption: 'so the derivative of f at x is the limit as h goes to 0 of the slope of the secant' })
+    const box = nodeNamed('p')
+    boxes.set('p', { w: 439.9, h: 50.5 })
+    lines = [226.4, 231.6]
+    // laid out first with no width of its own, and nothing of it read inside the commit
+    expect(box.style.width).toBe('')
+    expect(boxReads()).toEqual([])
+    report(nodeNamed('lower stack'), STACK.w, STACK.h)
+    // the widest line, a pixel to spare and its 12 px padding each side
+    expect(box.style.width).toBe('257px')
+    expect(boxReads('observer').map((r) => r.what)).toEqual(expect.arrayContaining(['p.range.getClientRects()', 'p.getBoundingClientRect()']))
+    expect(boxReads('commit')).toEqual([])
+  })
+
+  it('lays each new cue out with no width of its own, then draws the box around its lines', () => {
+    show({ enabled: true, caption: 'so the derivative of f at x is the limit as h goes to 0 of the slope of the secant' })
+    const box = nodeNamed('p')
+    const stack = nodeNamed('lower stack')
+    boxes.set('p', { w: 439.9, h: 50.5 })
+    lines = [226.4, 231.6]
+    report(stack, STACK.w, STACK.h)
+    expect(box.style.width).toBe('257px')
+
+    // the next cue: the last one's width goes before the browser lays it out, or its lines would wrap in it
+    lines = [180.2, 171]
+    show({ caption: 'and that limit, if it exists, is the derivative' })
+    expect(nodeNamed('p')).toBe(box)
+    expect(box.style.width).toBe('')
+    expect(boxReads('commit')).toEqual([])
+    report(stack, STACK.w, STACK.h)
+    expect(box.style.width).toBe('206px')
+  })
+
+  it('leaves a box that is already around its text: a cue on one line', () => {
+    show({ enabled: true, caption: 'the limit as h goes to 0' })
+    const box = nodeNamed('p')
+    boxes.set('p', { w: 199.3, h: 31.25 })
+    lines = [175.3]
+    report(nodeNamed('lower stack'), STACK.w, STACK.h)
+    expect(box.style.width).toBe('')
+  })
+
+  it('measures again for a new player width, not for the stack following the control bar', () => {
+    show({ enabled: true, caption: 'so the derivative of f at x is the limit as h goes to 0 of the slope of the secant' })
+    const box = nodeNamed('p')
+    const stack = nodeNamed('lower stack')
+    boxes.set('p', { w: 439.9, h: 50.5 })
+    lines = [226.4, 231.6]
+    report(stack, STACK.w, STACK.h)
+    const measured = boxReads().length
+    // the controls hide: the stack grows taller over 200 ms, its width the same
+    report(stack, STACK.w, STACK.h + 40)
+    report(stack, STACK.w, STACK.h + 80)
+    expect(boxReads()).toHaveLength(measured)
+    expect(box.style.width).toBe('257px')
+    // the phone turns: a 343 px player, its stack 319 px wide inside its padding
+    boxes.set('p', { w: 287.1, h: 69.4 })
+    lines = [140.5, 150.2, 120]
+    report(stack, 319, 97)
+    expect(boxReads().length).toBeGreaterThan(measured)
+    expect(box.style.width).toBe('176px')
+    // and back to the wider player: measured in the 176 px box, the box would look already fitted
+    // (no narrower than its lines) and stay narrow, its lines wrapped as they were on the narrow player
+    boxes.set('p', { w: 439.9, h: 50.5 })
+    lines = [226.4, 231.6]
+    report(stack, STACK.w, STACK.h)
+    expect(box.style.width).toBe('257px')
+    // each measure cleared the last width first, so the lines were laid out for the player they were read on
+    expect(linesReadIn).toEqual(['', '', ''])
+  })
+
+  it('without a ResizeObserver reads nothing and leaves the box as it is', () => {
+    vi.stubGlobal('ResizeObserver', undefined)
+    show({ enabled: true, caption: 'the limit as h goes to 0' })
+    expect(nodeNamed('p').style.width).toBeUndefined()
+    expect(reads).toEqual([])
   })
 })

@@ -5,7 +5,7 @@ import { ArrowRightIcon, PencilIcon, RotateIcon, StopwatchIcon } from '../ui/Ico
 
 export interface EndCardAction {
   to: string
-  /** e.g. "~12 questions · ~20 min" */
+  /** e.g. "11 questions · ~20 min" */
   meta: string
 }
 
@@ -30,7 +30,7 @@ export interface EndCardProps {
  *
  * It fits above the seek bar's 44 px target without scrolling at any player width (the box it gets
  * ends there: 0.5625 of the width less 102 px tall on a phone). No detail is ever cut off: a tile's
- * facts ("~11 questions", "~20 min") share a line when they fit and take a line each when they don't.
+ * facts ("11 questions", "~20 min") share a line when they fit and take a line each when they don't.
  * Below 448 px the tiles keep one row (Replay as an icon) and may need those two lines, 85.5 px in all;
  * below 336 px the heading and the tiles are a touch tighter (75 px). Below 320 px, where a 16:9 player
  * has 60 px (70 with the box's own padding), the heading is set solid and rides 4 px up into that
@@ -97,8 +97,8 @@ function Tile({ to, icon, title, meta, primary }: { to: string; icon: ReactNode;
 const FACT_SEPARATOR = ' · '
 
 /**
- * A tile's detail, never cut off. "~11 questions · ~20 min" is drawn as its facts, which share a line
- * while they fit and wrap whole (each fact keeps its no-break spaces) when they don't. Every fact has
+ * A tile's detail, never cut off. "11 questions · ~20 min" is drawn as its facts, which share a line
+ * while they fit and wrap whole (each fact on one line) when they don't. Every fact has
  * 0.8 em of padding before it, holding a middle dot after the first, and the row is pulled 0.8 em left
  * inside a clipped box, so a dot shows between two facts on a line and is clipped away at the start
  * of a line. Screen readers

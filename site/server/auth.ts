@@ -30,7 +30,7 @@ const SIGNUP_WINDOW_MS = 60 * 60 * 1000
 /**
  * Change-password attempts per *session* per window. Counted per session, not
  * per account, so another session (a cookie left on a shared PC, or a stolen
- * one) can't lock the owner out of changing the password — the one way to
+ * one) can't lock the owner out of changing the password: the one way to
  * sign every other session out. A session that uses up its tries is signed out.
  * Delete-account password tries count against the same per-session budget.
  */
@@ -47,9 +47,9 @@ export interface SessionUser {
 export interface AuthOptions {
   db: Db
   secureCookies: boolean
-  /** successful sign-ups allowed per IP per hour */
+  /** sign-ups allowed per IP per hour (each counted once past the checks, before its account is made) */
   signupLimitPerHour: number
-  /** successful sign-ups allowed per hour from everyone together (a ceiling on storage growth during a flood) */
+  /** sign-ups allowed per hour from everyone together, counted the same way (a ceiling on storage growth during a flood) */
   signupGlobalLimitPerHour?: number
   now?: () => number
   /**
@@ -100,6 +100,12 @@ export function isValidPassword(password: string): boolean {
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex')
+}
+
+/** 429 rate_limited, with Retry-After: the seconds until the limit lets the next try through. */
+function tooMany(res: Response, retryInMs: number): void {
+  res.setHeader('Retry-After', String(Math.max(1, Math.ceil(retryInMs / 1000))))
+  sendError(res, 429, 'rate_limited')
 }
 
 function field(body: unknown, key: string): string | undefined {
@@ -219,15 +225,19 @@ export function createAuth(opts: AuthOptions): Auth {
     if (password === undefined || !isValidPassword(password)) return sendError(res, 400, 'weak_password')
 
     const ipKeys = limiterKeys(req)
-    if (ipLockout(signups, ipKeys) !== undefined || allSignups.isLimited(GLOBAL_KEY)) return sendError(res, 429, 'rate_limited')
+    const perIpWait = ipLockout(signups, ipKeys)
+    if (perIpWait !== undefined) return tooMany(res, perIpWait)
+    if (allSignups.isLimited(GLOBAL_KEY)) return tooMany(res, allSignups.resetIn(GLOBAL_KEY))
     if (db.findUserByUsername(username)) return sendError(res, 409, 'username_taken')
+    // Counted before the await, so sign-ups sent in parallel can't pass either limit. One that then
+    // loses the race for the name below (409) still counts, which only a racing client sees.
+    signups.hit(ipKeys.current)
+    allSignups.hit(GLOBAL_KEY)
 
     const { hash, salt } = await hashPassword(password)
     // ON CONFLICT DO NOTHING closes the race between the check above and this insert.
     const user = db.createUser(username, hash, salt, now())
     if (!user) return sendError(res, 409, 'username_taken')
-    signups.hit(ipKeys.current)
-    allSignups.hit(GLOBAL_KEY)
 
     startSession(req, res, user)
     res.status(201).json({ account: account(user) })
@@ -241,7 +251,11 @@ export function createAuth(opts: AuthOptions): Auth {
 
     // Valid usernames are <= 24 chars; the cap keeps junk keys small in memory.
     const keys = limiterKeys(req, `|${username.toLowerCase().slice(0, 64)}`)
-    if (ipLockout(loginFailures, keys) !== undefined) return sendError(res, 429, 'rate_limited')
+    const lockedFor = ipLockout(loginFailures, keys)
+    if (lockedFor !== undefined) return tooMany(res, lockedFor)
+    // Counted as a failure before the password check (so parallel guesses count too, as in
+    // change-password and delete-account); a right password clears the count below.
+    loginFailures.hit(keys.current)
 
     const plausible = isValidUsername(username) && password.length <= PASSWORD_MAX * 2
     const user = plausible ? db.findUserByUsername(username) : undefined
@@ -250,7 +264,6 @@ export function createAuth(opts: AuthOptions): Auth {
     else await dummyVerify(password.slice(0, PASSWORD_MAX))
 
     if (!user || !ok) {
-      loginFailures.hit(keys.current)
       emit('auth.login_fail')
       return sendError(res, 401, 'bad_credentials')
     }
@@ -322,10 +335,7 @@ export function createAuth(opts: AuthOptions): Auth {
 
     // Checked and counted before the await (so parallel guesses count too), per session (see PASSWORD_CHANGE_LIMIT).
     const key = `session:${signedIn.tokenHash}`
-    if (passwordChanges.count(key) >= PASSWORD_CHANGE_LIMIT) {
-      res.setHeader('Retry-After', String(Math.max(1, Math.ceil(passwordChanges.resetIn(key) / 1000))))
-      return sendError(res, 429, 'rate_limited')
-    }
+    if (passwordChanges.count(key) >= PASSWORD_CHANGE_LIMIT) return tooMany(res, passwordChanges.resetIn(key))
     passwordChanges.hit(key)
 
     const user = db.findUserById(signedIn.id)

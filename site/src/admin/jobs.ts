@@ -157,6 +157,31 @@ export function absoluteTime(ms: number | null): string {
   return ms === null ? 'never' : DATE_FORMAT.format(new Date(ms))
 }
 
+/** The parts of a formatted date that belong to its time of day. */
+const TIME_PARTS = new Set<Intl.DateTimeFormatPartTypes>(['hour', 'minute', 'second', 'dayPeriod'])
+
+/**
+ * relativeTime cut where a narrow column may break it: a date over a day old is its date and its
+ * time ("Dec 4, 2026," and "11:01 p.m."), each kept on one line, so it takes two lines rather than
+ * three; anything newer is one piece. Joined by a space, the pieces read as relativeTime.
+ */
+export function relativeTimePieces(ms: number | null, now: number): string[] {
+  const text = relativeTime(ms, now)
+  if (ms === null || text !== absoluteTime(ms)) return [text]
+  const parts = DATE_FORMAT.formatToParts(new Date(ms))
+  const at = parts.findIndex((p) => TIME_PARTS.has(p.type))
+  if (at <= 0) return [text]
+  // every space a plain one: the parts keep the narrow no-break space before "p.m." that format() gives as a plain space
+  const join = (from: number, to?: number) =>
+    parts
+      .slice(from, to)
+      .map((p) => p.value)
+      .join('')
+      .replace(/\p{Zs}/gu, ' ')
+      .trim()
+  return [join(0, at), join(at)]
+}
+
 /** 1431471070 → "1.33 GB" (binary units, the way the upload limit is set). */
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return '?'

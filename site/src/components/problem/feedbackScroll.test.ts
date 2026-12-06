@@ -7,8 +7,9 @@
  * on screen (pinned on phones, sticky from `sm` up) and the page stops with the feedback's top just
  * under the header.
  */
-import { describe, expect, it } from 'vitest'
-import { feedbackScrollBy, feedbackView, ROW_GAP, type Span } from './feedbackScroll'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterKeyboardCloses, feedbackScrollBy, feedbackView, KEYBOARD_CLOSE_WAIT, revealFeedback, ROW_GAP, type Span } from './feedbackScroll'
+import runnerSrc from './PracticeRunner.tsx?raw'
 
 /** The page's scroll padding under the header: 3.5rem + 1rem (index.css). */
 const HEADER_ROOM = 72
@@ -91,5 +92,126 @@ describe('where the page stops after a Check', () => {
       }
     }
     expect(misses).toEqual([])
+  })
+})
+
+/**
+ * A Check moves focus from the math box to "Next question", and MathLive hides its on-screen keyboard
+ * 300 ms later. Until then the row rides on top of the keyboard, so measuring at once moved a right
+ * answer's short feedback that fits once the keyboard has gone (640 x 900: 94 px).
+ */
+describe('after a Check with the on-screen keyboard open', () => {
+  /** MathLive's keyboard as far as this needs it: visible, and its toggle event. */
+  class Keyboard extends EventTarget {
+    visible = true
+    hide() {
+      this.visible = false
+      this.dispatchEvent(new Event('virtual-keyboard-toggle'))
+    }
+  }
+  const FRAME = 16
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.stubGlobal('requestAnimationFrame', (run: () => void) => setTimeout(run, FRAME))
+    vi.stubGlobal('cancelAnimationFrame', (id: ReturnType<typeof setTimeout>) => clearTimeout(id))
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  it('shows why: measured over the keyboard the short feedback moves, measured once it has gone it stays', () => {
+    // the 640 x 900 case: a 236 px keyboard, a right answer's panel at 445-665 and the row's own place at 689
+    const panel = { top: 445, bottom: 665 }
+    expect(feedbackScrollBy(panel, feedbackView(HEADER_ROOM, rowHeld(900, 236), 900))).toBeGreaterThan(0)
+    expect(feedbackScrollBy(panel, feedbackView(HEADER_ROOM, { top: 689, bottom: 689 + ROW_H }, 900))).toBe(0)
+  })
+
+  it('waits for the keyboard to go, then measures on the next frame, once', () => {
+    const reveal = vi.fn()
+    const keyboard = new Keyboard()
+    afterKeyboardCloses(reveal, keyboard, false)
+    expect(reveal).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(300)
+    keyboard.hide()
+    expect(reveal).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(FRAME)
+    expect(reveal).toHaveBeenCalledTimes(1)
+    // the fallback wait does not run it again
+    vi.advanceTimersByTime(KEYBOARD_CLOSE_WAIT)
+    expect(reveal).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops waiting after a while if the keyboard never says it has gone', () => {
+    const reveal = vi.fn()
+    afterKeyboardCloses(reveal, new Keyboard(), false)
+    vi.advanceTimersByTime(KEYBOARD_CLOSE_WAIT - 1)
+    expect(reveal).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1 + FRAME)
+    expect(reveal).toHaveBeenCalledTimes(1)
+    expect(KEYBOARD_CLOSE_WAIT).toBeGreaterThan(300)
+  })
+
+  it('measures at once with no keyboard showing, or with focus still in a math box (the keyboard stays)', () => {
+    const reveal = vi.fn()
+    afterKeyboardCloses(reveal, undefined, false)
+    const hidden = new Keyboard()
+    hidden.visible = false
+    afterKeyboardCloses(reveal, hidden, false)
+    afterKeyboardCloses(reveal, new Keyboard(), true)
+    expect(reveal).toHaveBeenCalledTimes(3)
+  })
+
+  it('never moves the page for a question already left (Next pressed before the keyboard went)', () => {
+    const reveal = vi.fn()
+    const keyboard = new Keyboard()
+    const cancel = afterKeyboardCloses(reveal, keyboard, false)
+    cancel()
+    keyboard.hide()
+    vi.advanceTimersByTime(KEYBOARD_CLOSE_WAIT + FRAME)
+    expect(reveal).not.toHaveBeenCalled()
+    // and between the keyboard going and the frame after it
+    const late = new Keyboard()
+    const cancelLate = afterKeyboardCloses(reveal, late, false)
+    late.hide()
+    cancelLate()
+    vi.advanceTimersByTime(KEYBOARD_CLOSE_WAIT + FRAME)
+    expect(reveal).not.toHaveBeenCalled()
+  })
+
+  it('is how the practice runner reveals the feedback, cancelled when the question changes', () => {
+    const effect = runnerSrc.slice(runnerSrc.indexOf("if (stage !== 'done') return"), runnerSrc.indexOf('}, [stage])'))
+    expect(effect).toContain('const keyboard = getLoadedMathLive() ? window.mathVirtualKeyboard : undefined')
+    expect(effect).toMatch(/return afterKeyboardCloses\(\s*\(\) => revealFeedback\(/)
+    expect(effect).toContain("document.activeElement?.localName === 'math-field'")
+    // focus moves first, so the math box has lost it by the time the keyboard is asked about
+    expect(effect.indexOf('button?.focus({ preventScroll: true })')).toBeLessThan(effect.indexOf('afterKeyboardCloses('))
+  })
+})
+
+/**
+ * On the last question, Next is taken 400 ms after the Check and puts the bonus offer or the summary
+ * in the question's place, with the stage still done, so a reveal still waiting for the keyboard
+ * (up to KEYBOARD_CLOSE_WAIT) is not cancelled. The panel it measures has left the page by then.
+ */
+describe('a reveal that runs after the question has gone', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('leaves the page alone once the bonus offer or the summary has taken the question’s place', () => {
+    const scrollBy = vi.fn()
+    vi.stubGlobal('window', { innerHeight: 900, scrollBy })
+    vi.stubGlobal('document', { documentElement: {} })
+    vi.stubGlobal('getComputedStyle', () => ({ scrollPaddingTop: `${HEADER_ROOM}px` }))
+    const panel = (isConnected: boolean) => ({ isConnected, getBoundingClientRect: () => ({ top: 0, bottom: 0 }) }) as unknown as HTMLElement
+    // a detached panel measures all zeros, which reads as a feedback above the view: up 72 px
+    expect(feedbackScrollBy({ top: 0, bottom: 0 }, feedbackView(HEADER_ROOM, null, 900))).toBe(-HEADER_ROOM)
+    revealFeedback(panel(false), null, 'smooth')
+    expect(scrollBy).not.toHaveBeenCalled()
+    // the same box still on the page is brought into view as before
+    revealFeedback(panel(true), null, 'smooth')
+    expect(scrollBy).toHaveBeenCalledWith({ top: -HEADER_ROOM, behavior: 'smooth' })
   })
 })

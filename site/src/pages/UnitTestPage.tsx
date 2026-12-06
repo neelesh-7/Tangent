@@ -193,7 +193,8 @@ function UntimedUnitTest({ course, unit }: { course: Course; unit: Unit }) {
       back={{ to: paths.unit(course, unit), label: `Unit ${unit.number}: ${unit.title}` }}
       eyebrow={`Unit ${unit.number} test · practice version`}
       title={unit.title}
-      lead="The same kind of test with no clock and instant feedback after each question. It doesn’t count toward your best result."
+      // the lead says what it is; that only the timed test counts is said once, in the rules below
+      lead="The same kind of test with no clock and instant feedback after each question."
       questions={blueprint.questions}
       minutes={null}
       aboutMinutes={blueprint.minutes}

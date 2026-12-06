@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { ComingSoonLesson as ComingSoonLessonView } from '../components/course/ComingSoonLesson'
-import { adjacentReadyLessons, lessonNumber, paths, questionCount, unitOf } from '../components/course/courseHelpers'
+import { adjacentReadyLessons, lessonNumber, paths, unitOf } from '../components/course/courseHelpers'
 import { LessonBreadcrumb } from '../components/course/LessonBreadcrumb'
 import { LessonPager, ReviewCard } from '../components/course/LessonCards'
 import { ExtensionBadge } from '../components/course/LessonRow'
@@ -27,7 +27,7 @@ import { VideoPlayer } from '../components/video/VideoPlayer'
 import { findLessonBySlugs, type LessonLocation } from '../content'
 import type { Course, Lesson, Unit } from '../content/types'
 import { useScrollRefresh } from '../lib/motion'
-import { practiceStepFor } from '../lib/nextStep'
+import { practiceMeta, practiceStepFor } from '../lib/nextStep'
 import { mistakes } from '../lib/progress/selectors'
 import { useProgress } from '../lib/progress/store'
 import { statsVideoJump } from '../lib/stats'
@@ -50,9 +50,6 @@ export default function LessonPage() {
   }
   return loc.lesson.status === 'ready' ? <ReadyLesson key={loc.lesson.id} loc={loc} /> : <ComingSoonLesson key={loc.lesson.id} loc={loc} />
 }
-
-/** keeps "20 min" / "12 questions" together when the end card wraps on a phone */
-const NBSP = ' '
 
 /**
  * The text column from 768 px up: the rows' title column (the left label column plus the gap), where
@@ -178,11 +175,8 @@ function ReadyLesson({ loc }: { loc: LessonLocation }) {
   const nextLoc = withUnit(course, next)
   const endScreen = ({ replay }: { replay: () => void }) => (
     <EndCard
-      practice={
-        lesson.practice
-          ? { to: paths.practice(lesson.id), meta: `~${questionCount(lesson.practice)}${NBSP}questions · ~${lesson.practice.targetMinutes}${NBSP}min` }
-          : undefined
-      }
+      // the practice set's facts, the same helper as a fresh Up next bar (practiceMeta); each fact stays on one line in the tile (EndCard's Facts)
+      practice={lesson.practice ? { to: paths.practice(lesson.id), meta: practiceMeta(lesson) } : undefined}
       unitTest={unitTest.available ? { to: paths.unitTest(unit.id), title: `Unit ${unit.number} test`, meta: unitTest.meta } : undefined}
       next={nextLoc ? { to: paths.lesson(course, nextLoc.unit, nextLoc.lesson), title: nextLoc.lesson.title } : undefined}
       onReplay={replay}

@@ -61,7 +61,21 @@ const rows: Key[][] = [
     { latex: '\\infty', tooltip: 'infinity' },
     { label: '[', key: '[', class: 'hide-shift', tooltip: 'open bracket' },
     { label: ']', key: ']', class: 'hide-shift', tooltip: 'close bracket' },
-    { latex: '\\log', class: 'small', insert: '\\log\\left(#0\\right)', tooltip: 'log' },
+    // log with a base, as typing "log" on a computer keyboard gives (MathLive's own shortcut,
+    // \log_{#?}): the caret starts in the base and the right arrow moves on to the argument, so
+    // log, 7, right arrow, x gives \log_7x. A bracket after the base would take two right arrows (the
+    // first stops between the base and the bracket). A long press gives base 10 or no base, with
+    // brackets like the other functions.
+    {
+      latex: '\\log_{#?}',
+      insert: '\\log_{#?}#?',
+      class: 'small',
+      tooltip: 'log with a base',
+      variants: [
+        { latex: '\\log_{10}', insert: '\\log_{10}\\left(#0\\right)', class: 'small', tooltip: 'log base 10' },
+        { latex: '\\log', insert: '\\log\\left(#0\\right)', class: 'small', tooltip: 'log' },
+      ],
+    },
     '[separator-5]',
     '[0]',
     '[.]',

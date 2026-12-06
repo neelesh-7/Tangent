@@ -121,12 +121,40 @@ export function autocutDecisions(report: Record<string, unknown> | null): CutDec
 /** Below this, the render's transcript differs enough from the edit's that the preview needs a full watch. */
 export const LOW_RENDER_MATCH = 0.6
 
-/** How closely the render's transcript matches the edit (report.rendered.ratio, 0 to 1), or null. */
+/**
+ * The edit holds no words, so the render's transcript has nothing to match (no speech in the
+ * recording: a microphone left off, or only music or a tone). verify_cuts.py says so in
+ * rendered.noSpeech (with `words`, the edit's word count, 0); a report from before that has
+ * autocut.words 0, and a ratio that only counts what Whisper made up on the render.
+ */
+export function renderNoSpeech(report: Record<string, unknown> | null): boolean {
+  if (!report) return false
+  const { rendered, autocut } = report
+  if (isRecord(rendered) && (rendered.noSpeech === true || rendered.words === 0)) return true
+  return isRecord(autocut) && autocut.words === 0
+}
+
+/** How closely the render's transcript matches the edit (report.rendered.ratio, 0 to 1), or null (also when the edit has no speech to match). */
 export function renderMatch(report: Record<string, unknown> | null): number | null {
   const rendered = report?.rendered
-  if (!isRecord(rendered)) return null
+  if (!isRecord(rendered) || renderNoSpeech(report)) return null
   const v = rendered.ratio
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1 ? v : null
+}
+
+/**
+ * The Review panel's warning about the render check, or null: a recording with no speech (no
+ * transcript to compare, so nothing about Whisper or sync), or a render whose transcript matches
+ * the edit less than LOW_RENDER_MATCH.
+ */
+export function renderWarning(report: Record<string, unknown> | null): string | null {
+  if (renderNoSpeech(report)) return 'No speech found in the recording: check that it has sound, and watch the whole preview before approving.'
+  const match = renderMatch(report)
+  if (match === null || match >= LOW_RENDER_MATCH) return null
+  return (
+    `The render's transcript matches the edit only ${Math.round(match * 100)}%. Whisper may have misheard the recording (look for repeated words in the ` +
+    'transcript) or the render lost sync: watch the whole preview before approving.'
+  )
 }
 
 /** Short facts worth a glance (top-level numbers, strings and booleans of the report, and of report.autocut). */

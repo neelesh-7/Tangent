@@ -71,6 +71,62 @@ describe('practice: the first wrong answer', () => {
     expect(text).toContain('How to solve it')
   })
 
+  it('points to the steps once a question, not once a part, and keeps every part’s own named or general mistake', () => {
+    // /practice/power-rule with 7 in every part showed "Compare your work with the steps below…" three times
+    const panel = (parts: ProblemResult['parts']) =>
+      words(renderToStaticMarkup(createElement(MemoryRouter, null, createElement(FeedbackPanel, { problem: vectors, result: { correct: false, parts }, responses: {} }))))
+    const plain = panel([
+      { partId: 'a', correct: false },
+      { partId: 'b', correct: false },
+    ])
+    expect(count(plain, FALLBACK_MISTAKE_COPY)).toBe(1)
+    // on the first part, above its steps (each part still has its own "How to solve it")
+    expect(plain.indexOf(FALLBACK_MISTAKE_COPY)).toBeLessThan(plain.indexOf('Part (b)'))
+    expect(count(plain, 'How to solve it')).toBe(2)
+    // a part with its own general mistake keeps it, and the pointer goes on the part with nothing else to say
+    const general = panel([
+      { partId: 'a', correct: false, generic: 'sign' },
+      { partId: 'b', correct: false },
+    ])
+    expect(general).toContain(GENERIC_MISTAKE_COPY.sign)
+    expect(count(general, FALLBACK_MISTAKE_COPY)).toBe(1)
+    expect(general.indexOf(FALLBACK_MISTAKE_COPY)).toBeGreaterThan(general.indexOf('Part (b)'))
+    // general mistakes are said for each part they belong to
+    expect(count(panel([{ partId: 'a', correct: false, generic: 'sign' }, { partId: 'b', correct: false, generic: 'sign' }]), GENERIC_MISTAKE_COPY.sign)).toBe(2)
+    // a right part needs no pointer
+    expect(count(panel([{ partId: 'a', correct: true }, { partId: 'b', correct: false }]), FALLBACK_MISTAKE_COPY)).toBe(1)
+  })
+
+  it('after "Show me how" says nothing was entered once, in the headline, not again on every part', () => {
+    // "Show me how" on /practice/power-rule put "No answer this time…" under "Here’s how to do it" on all 3 parts
+    const panel = (problem: Problem, result: ProblemResult, variant?: 'practice' | 'results') =>
+      words(renderToStaticMarkup(createElement(MemoryRouter, null, createElement(FeedbackPanel, { problem, result, responses: {}, variant }))))
+    const shown = check(vectors, {})
+    expect(shown.parts.map((p) => p.generic)).toEqual(['blank', 'blank'])
+    const text = panel(vectors, shown)
+    expect(text).toContain('Here’s how to do it')
+    expect(count(text, GENERIC_MISTAKE_COPY.blank)).toBe(0)
+    expect(count(text, FALLBACK_MISTAKE_COPY)).toBe(0)
+    // every part still has its steps
+    expect(count(text, 'How to solve it')).toBe(2)
+    // one part, and a test question left blank in the results ("Not answered"): the same
+    expect(count(panel(powerRule, check(powerRule, {})), GENERIC_MISTAKE_COPY.blank)).toBe(0)
+    const results = panel(vectors, shown, 'results')
+    expect(results).toContain('Not answered')
+    expect(count(results, GENERIC_MISTAKE_COPY.blank)).toBe(0)
+    // a part left blank beside an answered one still says so: the headline is "Not quite"
+    const mixed = panel(vectors, {
+      correct: false,
+      parts: [
+        { partId: 'a', correct: false, generic: 'sign' },
+        { partId: 'b', correct: false, generic: 'blank' },
+      ],
+    })
+    expect(mixed).toContain('Not quite')
+    expect(count(mixed, GENERIC_MISTAKE_COPY.blank)).toBe(1)
+    expect(mixed.indexOf(GENERIC_MISTAKE_COPY.blank)).toBeGreaterThan(mixed.indexOf('Part (b)'))
+  })
+
   it('on a question with parts, works the wrong part in full and keeps the right part’s solution folded', () => {
     const html = checkedCard(vectors, { a: { kind: 'tuple', latex: ['3', '3', '1'] }, b: { kind: 'tuple', latex: ['2', '1'] } })
     const text = words(html)

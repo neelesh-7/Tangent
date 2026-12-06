@@ -2,19 +2,31 @@
  * Every analytics tab rendered to static markup (the tests run without a DOM) from a report full of
  * the counts the site sends, or once sent, about its question generators, mastery levels and the
  * retired practice modes: no text on screen, aria-label or title may name them, and nothing links to
- * the Skills tab the dashboard no longer has. An old link to it shows the overview. The counts are
- * made up.
+ * the Skills tab the dashboard no longer has. An old link to it shows the overview. A mistake's
+ * label draws its maths (it showed the generator's dollar signs and LaTeX). The counts are made up.
  */
 import { createElement, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { mathTextToSpeech } from '../../components/math/speech'
 import { BANDS, MODE, PAGE_KINDS, type AnalyticsReport, type StatRow } from '../../lib/stats/contract'
 import { FIXTURE_DAY, makeReport } from '../home/fixtures'
 import { AccountsTab } from './AccountsTab'
 import { AnalyticsPage } from './AnalyticsPage'
 import { LessonDetail } from './LessonDetail'
 import { LessonsTab } from './LessonsTab'
-import { Counts, PRACTICE_START_NOTE, WATCH_BEFORE_NOTE, outline, parseFilters, type Source, type TabContext } from './model'
+import {
+  Counts,
+  PRACTICE_START_NOTE,
+  WATCH_BEFORE_NOTE,
+  lessonOfGenerator,
+  mistakeLabel,
+  mistakeRows,
+  outline,
+  parseFilters,
+  type Source,
+  type TabContext,
+} from './model'
 import { Overview } from './Overview'
 import { SiteTab } from './SiteTab'
 import { TestsTab } from './TestsTab'
@@ -203,6 +215,52 @@ describe('practice starts', () => {
     for (const source of ['everyone', 'accounts'] as const) {
       expect(read(createElement(LessonsTab, { ctx: ctx(source) })).text, source).toContain(PRACTICE_START_NOTE)
       expect(read(createElement(LessonDetail, { ctx: ctx(source), lessonKey: lessonSlug })).text, source).toContain(PRACTICE_START_NOTE)
+    }
+  })
+})
+
+describe('mistake labels', () => {
+  it('draw a mistake’s maths, never its dollar signs and LaTeX, on the Lessons tab and the lesson page', () => {
+    // the generators' labels are content markdown: "Wrote $(x+h)^{2}$ as $x^{2} + h^{2}$"
+    const FXH = 'mcv4u.first-principles.fxh'
+    const label = mistakeLabel(FXH, 'binomial-square')
+    expect(label).toMatch(/\$.*\^\{\d\}.*\$/)
+    const lesson = o.lessons.get(lessonOfGenerator(FXH, o)!)!
+    const r = makeReport([['mistake', `${FXH}:binomial-square`, 0, 9]])
+    const c: TabContext = { ...ctx('everyone'), report: r, counts: new Counts(r.rows), totals: new Counts(r.totals) }
+    const { lessonName } = mistakeRows(c.counts, r, 'everyone', { o })[0]
+    const pages = [
+      // the Lessons tab names the lesson each mistake came from; the lesson's own page doesn't
+      { html: renderToStaticMarkup(createElement(LessonsTab, { ctx: c })), after: ` (${lessonName})` },
+      { html: renderToStaticMarkup(createElement(LessonDetail, { ctx: c, lessonKey: lesson.slug })), after: '' },
+    ]
+    const TEX = /[$^{}\\]/
+    for (const { html, after } of pages) {
+      const at = html.indexOf('Most common mistakes')
+      const panel = html.slice(at, html.indexOf('</section>', at))
+      // the bar and its "Show as table" row: KaTeX's maths, the TeX only in its MathML annotation
+      expect(panel.split('class="tg-mathtext"')).toHaveLength(3)
+      expect(panel).toContain('class="katex"')
+      const shown = panel
+        .replace(/<annotation[\s\S]*?<\/annotation>/g, '')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+      expect(shown).not.toMatch(TEX)
+      expect(shown).toContain('Wrote ')
+      if (after) expect(shown).toContain(after)
+      // the tooltip (the bar cuts a long label short) reads the label in words
+      const titles = [...panel.matchAll(/<span title="([^"]*)"><span class="tg-mathtext"/g)].map((m) => m[1])
+      expect(titles).toHaveLength(2)
+      for (const t of titles) {
+        expect(t).toBe(`${mathTextToSpeech(label)}${after}`)
+        expect(t).not.toMatch(TEX)
+      }
+      // screen readers get the words, not KaTeX: in the table the label is the row header, and Chrome
+      // leaves KaTeX's MathML out of a name built from content ("Wrote as")
+      const words = `<span class="sr-only">${mathTextToSpeech(label)}</span>`
+      expect(panel.split('<span class="tg-mathtext" aria-hidden="true">')).toHaveLength(3)
+      expect(panel.split(`${words}${after}</span>`)).toHaveLength(3)
+      expect(panel).toMatch(/<th scope="row"[^>]*><span title="[^"]*"><span class="tg-mathtext" aria-hidden="true">/)
     }
   })
 })

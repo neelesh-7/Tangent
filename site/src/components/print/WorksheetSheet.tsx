@@ -16,6 +16,15 @@
  * stays with the last question, so no page carries only a leftover line. Each question and part
  * has a little padding at its top on paper, so a fraction raised above the first line stays on its
  * own page instead of showing at the foot of the page before.
+ *
+ * The footer is the sheet's last block on screen; on paper a copy of it closes the last question
+ * instead. Chrome keeps a block with the one before it (break-before: avoid) by breaking earlier, but
+ * from the sheet's level it never went back into the last question, so the footer printed alone on the
+ * next page (Unit 2 workbook and the related rates sheets, Dec 5). Inside the question it does, even
+ * into a last part that began pages earlier (Dec 6: Two Cars' last part, taller than a page, slid over
+ * the page breaks in small steps, always took its last step over with the Video line and the footer).
+ * So on a worksheet the copy and the working space sit inside the last part, which is never split; on
+ * the solutions the copy goes with the Video line (SolvedQuestion).
  */
 import { Fragment, useMemo, type ReactNode } from 'react'
 import { answerToLatex } from '../../engine/api'
@@ -45,12 +54,15 @@ function reprintUrl(lessonId: string, seed: number, solutions: boolean): string 
   return typeof window !== 'undefined' ? `${window.location.origin}${path}` : path
 }
 
+const FOOTER = 'mt-12 border-t border-line pt-3 text-xs text-muted'
+
 export function WorksheetSheet({
   loc,
   seed,
   variant,
   level = 1,
   footer = true,
+  paperAfter,
 }: {
   loc: LessonLocation
   seed: number
@@ -58,6 +70,8 @@ export function WorksheetSheet({
   /** 1 on its own page, 2 inside a unit workbook */
   level?: 1 | 2
   footer?: boolean
+  /** paper only: printed right after the footer and kept with it (a unit workbook's own footer) */
+  paperAfter?: ReactNode
 }) {
   const { lesson, unit, course } = loc
   const entries = useMemo(() => worksheetEntries(loc, seed), [loc, seed])
@@ -67,6 +81,25 @@ export function WorksheetSheet({
   const Sub = level === 1 ? 'h2' : 'h3'
   const solutions = variant === 'solutions'
   const idBase = `ws-${lesson.id.replace(/[^a-z0-9-]/gi, '-')}-${variant}`
+
+  // the question printed last: the last of the last section, or the last solution
+  const last = solutions ? entries.length - 1 : (sections.at(-1)?.indices.at(-1) ?? -1)
+  const footerText = footer ? (
+    <p>
+      {solutions ? `Solutions for worksheet set ${seed}` : `Worksheet set ${seed}`} · {SITE_NAME} · Free calculus practice · Reprint this exact
+      {solutions ? ' page' : ' sheet'}: <span className="break-all">{reprintUrl(lesson.id, seed, solutions)}</span>
+    </p>
+  ) : null
+  // on paper the footer closes the last question (see the file's comment); -ml-10 takes it back out of the
+  // number column (28 px and the 12 px gap) to the sheet's left edge
+  const paper =
+    last >= 0 && (footerText || paperAfter) ? (
+      <div className="-ml-10 hidden print:block break-before-avoid break-inside-avoid">
+        {footerText ? <footer className={FOOTER}>{footerText}</footer> : null}
+        {paperAfter}
+      </div>
+    ) : null
+  const paperAt = (i: number) => (i === last ? paper : undefined)
 
   return (
     <article aria-labelledby={`${idBase}-title`}>
@@ -103,7 +136,7 @@ export function WorksheetSheet({
             </Sub>
             <ol className="mt-6 space-y-9">
               {entries.map((e, i) => (
-                <SolvedQuestion key={i} number={i + 1} problem={e.problem} />
+                <SolvedQuestion key={i} number={i + 1} problem={e.problem} after={paperAt(i)} />
               ))}
             </ol>
           </section>
@@ -123,21 +156,16 @@ export function WorksheetSheet({
             </Sub>
             <ol className="mt-6 space-y-9">
               {sec.indices.map((i) => (
-                <WorksheetQuestion key={i} number={i + 1} problem={(entries[i] as ProblemEntry).problem} />
+                <WorksheetQuestion key={i} number={i + 1} problem={(entries[i] as ProblemEntry).problem} after={paperAt(i)} />
               ))}
             </ol>
           </section>
         ))
       )}
 
-      {footer ? (
-        // kept with the last question on paper: never a page with only the footer on it
-        <footer className="mt-12 border-t border-line pt-3 text-xs text-muted break-before-avoid break-inside-avoid">
-          <p>
-            {solutions ? `Solutions for worksheet set ${seed}` : `Worksheet set ${seed}`} · {SITE_NAME} · Free calculus practice · Reprint this exact
-            {solutions ? ' page' : ' sheet'}: <span className="break-all">{reprintUrl(lesson.id, seed, solutions)}</span>
-          </p>
-        </footer>
+      {footerText ? (
+        // on screen; on paper its copy closes the last question, so no page has only the footer on it
+        <footer className={cx(FOOTER, paper && 'print:hidden')}>{footerText}</footer>
       ) : null}
     </article>
   )
@@ -213,10 +241,13 @@ function QuestionBody({
   problem,
   wholeParts,
   children,
+  after,
 }: {
   problem: Problem
   wholeParts: boolean
   children: (part: ProblemPart, j: number) => ReactNode
+  /** the question's last block, after its parts */
+  after?: ReactNode
 }) {
   const multi = problem.parts.length > 1
   const stem = paperText(problem.stem)
@@ -245,30 +276,44 @@ function QuestionBody({
           </div>
         )
       })}
+      {after}
     </div>
   )
 }
 
-function WorksheetQuestion({ number, problem }: { number: number; problem: Problem }) {
+/**
+ * `after`: what closes the question on paper (the sheet's footer, for the last one). It and the working
+ * space go inside the last part, which is never split, so they print with it: a break-before: avoid
+ * would not do (see the file's comment). The space keeps its 16 px gap (mt-4 over the part's 12 px), and
+ * the copy sits in the same box after it, so the part's spacing (and the screen) is as before.
+ */
+function WorksheetQuestion({ number, problem, after }: { number: number; problem: Problem; after?: ReactNode }) {
   const multi = problem.parts.length > 1
   const needsWork = problem.parts.some((p) => p.answer.kind !== 'choice')
+  const lastPart = problem.parts.length - 1
   return (
     <li className={cx(PRINT_TOP, keepQuestionWhole(problem, 'questions') && 'break-inside-avoid')}>
       <div className="flex gap-3">
         <span className="w-7 shrink-0 text-lg font-bold tabular-nums text-ink">{number}.</span>
         <div className="min-w-0 flex-1 space-y-4">
           <QuestionBody problem={problem} wholeParts>
-            {(part) => (
+            {(part, j) => (
               <>
                 <Choices part={part} />
                 <div className={cx(multi && 'pl-7')}>
                   <AnswerLine part={part} />
                 </div>
+                {j !== lastPart ? null : needsWork ? (
+                  <div className="mt-4">
+                    <div className="h-28 rounded-lg border border-dashed border-line-strong" aria-hidden="true" />
+                    {after}
+                  </div>
+                ) : (
+                  after
+                )}
               </>
             )}
           </QuestionBody>
-          {/* the working space stays whole, with the last part */}
-          {needsWork ? <div className="h-28 rounded-lg border border-dashed border-line-strong break-inside-avoid break-before-avoid" aria-hidden="true" /> : null}
         </div>
       </div>
     </li>
@@ -321,16 +366,46 @@ function AnswersBox({ entries, headingId, Heading }: { entries: ProblemEntry[]; 
   )
 }
 
-function SolvedQuestion({ number, problem }: { number: number; problem: Problem }) {
+/**
+ * `after`: what closes the question on paper (the sheet's footer, for the last one). The Video line and it
+ * end the question body as one block that stays with the last step (break-before: avoid). Chrome honours
+ * that by taking the last step over with them, also when the last part began pages earlier, because the
+ * block is inside the question (from the sheet's level it was not honoured, see the file's comment).
+ */
+function SolvedQuestion({ number, problem, after }: { number: number; problem: Problem; after?: ReactNode }) {
   const video = problem.video
   // the time in the video that plays now (a replaced video has its own); null when the moment isn't in it
   const videoT = video && Number.isFinite(video.t) ? videoMoment(video.lessonId, video.t) : null
+  const videoLine =
+    video && videoT !== null ? (
+      <p className="text-sm font-semibold text-muted">
+        Video: {formatClock(videoT)}
+        {video.label ? (
+          <>
+            {' · '}
+            <CaretText text={video.label} />
+          </>
+        ) : null}
+      </p>
+    ) : null
   return (
     <li className={cx(PRINT_TOP, keepQuestionWhole(problem, 'solutions') && 'break-inside-avoid')}>
       <div className="flex gap-3">
         <span className="w-7 shrink-0 text-lg font-bold tabular-nums text-ink">{number}.</span>
         <div className="min-w-0 flex-1 space-y-4">
-          <QuestionBody problem={problem} wholeParts={false}>
+          <QuestionBody
+            problem={problem}
+            wholeParts={false}
+            after={
+              videoLine || after ? (
+                // with no Video line the block is empty on screen: -mt-4 takes back the 16 px gap the parts leave above it
+                <div className={cx('break-before-avoid break-inside-avoid', !videoLine && '-mt-4 print:mt-0')}>
+                  {videoLine}
+                  {after}
+                </div>
+              ) : null
+            }
+          >
             {(part) => (
               <div className="space-y-2.5 border-l-2 border-line-strong pl-3">
                 <div className="space-y-2.5 break-inside-avoid">
@@ -347,18 +422,6 @@ function SolvedQuestion({ number, problem }: { number: number; problem: Problem 
               </div>
             )}
           </QuestionBody>
-          {/* stays with the last step on paper, never alone at the top of a page */}
-          {video && videoT !== null ? (
-            <p className="text-sm font-semibold text-muted break-before-avoid break-inside-avoid">
-              Video: {formatClock(videoT)}
-              {video.label ? (
-                <>
-                  {' · '}
-                  <CaretText text={video.label} />
-                </>
-              ) : null}
-            </p>
-          ) : null}
         </div>
       </div>
     </li>

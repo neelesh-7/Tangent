@@ -243,7 +243,8 @@ export function guardedScroll(scroll: (attempt: number) => void, placed: () => b
  * Call once in each page that uses scroll-triggered motion (pass the page's root element, or
  * nothing for the whole body). Refreshes ScrollTrigger:
  * - once the page has mounted (lazy routes arrive after the shell),
- * - when web fonts finish loading (document.fonts.ready; line breaks move),
+ * - whenever web fonts finish loading, including fonts the page asks for only once it is laid out
+ *   (the font set's loadingdone event; line breaks move),
  * - when an image or video inside loads, and whenever the page's height changes after that
  *   (a ResizeObserver catches late content of any kind),
  * - on window load if the page mounted before it.
@@ -253,8 +254,8 @@ export function useScrollRefresh(scopeRef?: RefObject<Element | null>): void {
 }
 
 /**
- * Calls `onChange` now, when web fonts are ready, on window load, when media inside `target`
- * loads and when `target`'s height changes. Returns the cleanup. (useScrollRefresh's body.)
+ * Calls `onChange` now, whenever web fonts finish loading, on window load, when media inside
+ * `target` loads and when `target`'s height changes. Returns the cleanup. (useScrollRefresh's body.)
  */
 export function watchLayout(target: Element, onChange: () => void): () => void {
   let live = true
@@ -262,7 +263,14 @@ export function watchLayout(target: Element, onChange: () => void): () => void {
     if (live) onChange()
   }
   changed()
-  document.fonts?.ready.then(changed, () => {})
+  // Fonts that finish loading from now on: a direct load's text fonts, or the maths fonts a lesson asks
+  // for once its notes are laid out (fonts that finished earlier are covered by the call above). Not
+  // document.fonts.ready: once it has resolved, reading it makes the browser lay the whole page out
+  // there and then. This effect can run inside React's commit, so opening a lesson from another page
+  // laid out thousands of nodes of notes and maths in React's task (the Dec 6 checks). The event
+  // fires for every batch of fonts, not only the first.
+  const fonts = document.fonts
+  fonts?.addEventListener?.('loadingdone', changed)
   if (document.readyState !== 'complete') window.addEventListener('load', changed, { once: true })
   // load does not bubble, but it can be caught on the way down
   target.addEventListener('load', changed, true)
@@ -282,6 +290,7 @@ export function watchLayout(target: Element, onChange: () => void): () => void {
   return () => {
     live = false
     ro?.disconnect()
+    fonts?.removeEventListener?.('loadingdone', changed)
     target.removeEventListener('load', changed, true)
     window.removeEventListener('load', changed)
   }

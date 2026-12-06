@@ -888,9 +888,9 @@ describe('the pages render', () => {
     const page = text(html)
     const rows = retimeRows(base, null)
     // nothing decided and no proposals loaded: every row needs the admin
-    expect(page).toContain(`${rows.length} moments need you.`)
+    expect(page).toContain(`${rows.length} rows need you.`)
     for (const c of base.chapters) expect(page).toContain(c.title)
-    expect(page).toContain('Notes examples and Rewatch links')
+    expect(page).toContain('Examples in the notes and Rewatch links')
     expect(page).toContain('Callout 1')
     expect(page).toContain('Needs a look')
     expect(page).toContain('Not saved yet')
@@ -924,6 +924,98 @@ describe('the pages render', () => {
     expect(cancelled).toContain("This job's upload was cancelled, so its times can't change.")
     expect(cancelled).not.toContain('past review')
     expect(page({ status: 'published', step: 'published' })).toContain("This job is past review, so its times can't change.")
+  }, 120_000)
+
+  it("the re-timing panel counts its rows, not the worker's moments: a notes example and a Rewatch link at one time share a row", () => {
+    // as on the number e's lesson: 46 moments, 5 of its times holding a notes example and a Rewatch link, so 41 rows
+    const quotient = quotientBase()
+    const t = 50
+    const base: ReplaceBase = {
+      ...quotient,
+      moments: [
+        ...quotient.moments,
+        { kind: 'notes', key: 'notes:shared', label: 'An example', base: t, live: t },
+        { kind: 'rewatch', key: `rewatch:${t}`, label: 'A Rewatch link', base: t, live: t },
+      ],
+    }
+    const rows = retimeRows(base, null)
+    expect(rows.length).toBe(base.moments.length - 1)
+    const { job, replaces } = replacementJob(base, null)
+    const page = text(
+      renderToStaticMarkup(createElement(RetimePanel, { job, replaces, editable: true, onSave: async () => {}, onAuthLost: noop, onState: noop })).replace(
+        /<!-- -->/g,
+        '',
+      ),
+    )
+    expect(page).toContain(`${rows.length} rows need you.`)
+    expect(page).not.toContain('moments need you')
+  }, 120_000)
+
+  it('the re-timing panel offers the new video only once there is one, and promises a rejected job nothing', () => {
+    const { job, replaces } = replacementJob(quotientBase(), null)
+    const page = (patch: Partial<Job>, editable: boolean) =>
+      text(
+        renderToStaticMarkup(
+          createElement(RetimePanel, { job: { ...job, ...patch }, replaces, editable, onSave: async () => {}, onAuthLost: noop, onState: noop }),
+        ).replace(/<!-- -->/g, ''),
+      )
+    // queued: no preview and no proposals yet, so one player and nothing that reads the new video;
+    // the rows wait for it with the admin, rather than ask for them now
+    const queued = page({ status: 'queued', step: 'queued', outputs: [], result: null }, true)
+    expect(queued).toContain('No proposals yet: the worker writes them, with the new video, once it has processed the upload. Set the new times then.')
+    expect(queued).toContain('No preview yet. The worker uploads it when processing finishes.')
+    expect(queued).not.toContain('two players')
+    expect(queued).not.toContain('Use preview time')
+    expect(queued).not.toContain('Play the new video from')
+    expect(queued).toMatch(/\d+ rows to set once the new video arrives\./)
+    for (const ask of ['need you', 'Needs you', 'Needs a look']) expect(queued).not.toContain(ask)
+    expect(queued).toContain('Not set')
+    // ready for review: the preview's controls are there, and the rows ask for the admin
+    const ready = page({}, true)
+    expect(ready).toContain('Use preview time')
+    expect(ready).toContain('"Use preview time" copies where this video is paused.')
+    expect(ready).toMatch(/\d+ rows need you\./)
+    expect(ready).toContain('Needs you')
+    expect(ready).not.toContain('Not set')
+
+    // rejected while queued: says why there is nothing, and nothing is left for the admin
+    const nothingAsked = ['No proposals yet', 'No preview yet', 'need you', 'Needs you', 'Check the time', 'Needs a look', 'Use preview time']
+    const rejected = page({ status: 'rejected', step: 'rejected', outputs: [], result: null, updatedAt: Date.now() }, false)
+    expect(rejected).toContain('No proposals: this job was rejected before the worker got that far.')
+    expect(rejected).toContain('No preview: this job was rejected before the worker got that far.')
+    for (const promise of nothingAsked) expect(rejected).not.toContain(promise)
+    expect(rejected).toContain('Not set')
+    // over 30 days later it still never had any files: no word of the server deleting them
+    const neverOld = page({ status: 'rejected', step: 'rejected', outputs: [], result: null, updatedAt: Date.now() - 31 * 24 * 3_600_000 }, false)
+    expect(neverOld).toContain('No preview: this job was rejected before the worker got that far.')
+    expect(neverOld).not.toContain('deleted')
+    // processed, then rejected over 30 days ago: the server has deleted its files
+    const old = page({ status: 'rejected', step: 'rejected', outputs: [], updatedAt: Date.now() - 31 * 24 * 3_600_000 }, false)
+    expect(old).toContain("No preview: the server deleted this job's files 30 days after it was rejected.")
+    // rejected at review, with its preview: each row with no time is only "Not set", not a promise to the admin
+    const reviewed = page({ status: 'rejected', step: 'rejected', outputs: ['preview.mp4', 'poster.jpg', 'captions.vtt'], updatedAt: Date.now() }, false)
+    expect(reviewed).toContain("This job was rejected, so its times can't change.")
+    expect(reviewed).toContain('No proposals: the worker made none for this job.')
+    for (const promise of nothingAsked) expect(reviewed).not.toContain(promise)
+    expect(reviewed).toContain('Not set')
+  }, 120_000)
+
+  it('the re-timing panel warns a job the admin must still finish that it has no proposals, and only tells a locked one', () => {
+    const { job, replaces } = replacementJob(quotientBase(), null)
+    const html = (patch: Partial<Job>, editable: boolean) =>
+      renderToStaticMarkup(createElement(RetimePanel, { job: { ...job, ...patch }, replaces, editable, onSave: async () => {}, onAuthLost: noop, onState: noop }))
+    // the class list of the notice that says there are no proposals
+    const noticeClass = (page: string) => {
+      const open = page.lastIndexOf('role="status"', page.indexOf('No proposals:'))
+      return page.slice(open, page.indexOf('>', open))
+    }
+    const outputs = ['preview.mp4', 'poster.jpg', 'captions.vtt']
+    const ready = html({ outputs }, true)
+    expect(text(ready.replace(/<!-- -->/g, ''))).toContain('No proposals: the worker made none for this job. You can still set every time by hand with the two players.')
+    expect(noticeClass(ready)).toContain('bg-warning-soft')
+    const rejected = html({ status: 'rejected', step: 'rejected', outputs }, false)
+    expect(noticeClass(rejected)).not.toContain('bg-warning-soft')
+    expect(noticeClass(rejected)).toContain('bg-surface-2')
   }, 120_000)
 
   it('the re-timing panel explains a moment the video on the site now leaves out', () => {

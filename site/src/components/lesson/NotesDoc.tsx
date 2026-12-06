@@ -108,7 +108,7 @@ function NotesSection({
 }
 
 /**
- * "▶ Watch this part 2:26" — jumps the lesson video there and plays. An outline pill (its border at
+ * "▶ Watch this part 2:26": jumps the lesson video there and plays. An outline pill (its border at
  * 3:1 on the page and the panels); while the video plays this part it says so ("Video is here") and
  * takes the selected tint.
  */
@@ -267,16 +267,12 @@ function Example({ block, section, onSeek }: { block: ExampleBlock; section: Sec
     <div role="group" aria-labelledby={labelId} className="overflow-hidden rounded-card border border-line bg-surface">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 pt-4 sm:px-5 sm:pt-5">
         <div className="min-w-0">
-          {/* the group's name: "Worked example 2: y = 5" read out as one phrase, never "Worked example: Example 2" */}
+          {/* the group's name: "Worked example 2: y = 5" read out as one phrase, never "Worked example: Example 2",
+              and just "Worked example" with no title; in its own case, since the eyebrow's capitals reach a
+              name taken from the text (x would become X, and the plain words WORKED EXAMPLE) */}
           <p id={labelId} className={cx(eyebrow, 'text-accent-ink')}>
-            {title ? (
-              <>
-                <span aria-hidden="true">Worked example</span>
-                <span className="sr-only">{`Worked example${caretToSpeech(exampleTitleTail(title))}`}</span>
-              </>
-            ) : (
-              'Worked example'
-            )}
+            <span aria-hidden="true">Worked example</span>
+            <span className="sr-only normal-case">{`Worked example${caretToSpeech(exampleTitleTail(title))}`}</span>
           </p>
           {title ? (
             <p className="mt-1 text-[1.125rem] font-medium leading-snug text-ink">

@@ -4,6 +4,8 @@
  * spread, and how its questions go: first tries right, by difficulty, time, hints, blanks (every
  * mode added up) and the most common mistakes.
  */
+import { MathText } from '../../components/math/MathText'
+import { mathTextToSpeech } from '../../components/math/speech'
 import { BANDS } from '../../lib/stats/contract'
 import { Notice, Panel } from '../parts'
 import { useSeries } from './analyticsApi'
@@ -23,6 +25,7 @@ import {
   secPerAnswer,
   unitTitle,
   WATCH_BEFORE_NOTE,
+  type MistakeRow,
   type Spread,
   type TabContext,
 } from './model'
@@ -148,7 +151,7 @@ function LessonView({ ctx: c, lessonId }: { ctx: TabContext; lessonId: string })
             note={everyone ? 'Wrong answers that matched a known mistake.' : 'Times made, summed over accounts, with how many accounts made it.'}
           >
             <Bars
-              items={mistakes.map((m): BarItem => ({ key: m.key, label: m.label, value: m.times, note: mistakeAccounts(m) }))}
+              items={mistakes.map((m): BarItem => ({ key: m.key, label: <MistakeLabel mistake={m} />, value: m.times, note: mistakeAccounts(m) }))}
               valueHead="Times"
               empty="No mistakes counted."
             />
@@ -156,6 +159,24 @@ function LessonView({ ctx: c, lessonId }: { ctx: TabContext; lessonId: string })
         </div>
       </Panel>
     </div>
+  )
+}
+
+/**
+ * A mistake's label in a bar list. It is the generator's own words in content markdown ("Wrote
+ * $h(x)$ instead of $h'(x)$"), so its maths is drawn the way students see it (it showed the dollar
+ * signs and LaTeX), with the label in words as its tooltip, since the bar cuts a long one short.
+ * It is spoken: in "Show as table" it is the row's header, whose name the browser builds from its
+ * content, and Chrome leaves KaTeX's MathML out of that name ("Wrote as"), so screen readers get the
+ * words instead. `withLesson` adds the lesson it came from.
+ */
+export function MistakeLabel({ mistake, withLesson = false }: { mistake: MistakeRow; withLesson?: boolean }) {
+  const lesson = withLesson ? ` (${mistake.lessonName})` : ''
+  return (
+    <span title={`${mathTextToSpeech(mistake.label)}${lesson}`}>
+      <MathText source={mistake.label} spoken />
+      {lesson}
+    </span>
   )
 }
 

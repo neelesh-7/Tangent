@@ -416,6 +416,8 @@ export async function signUp(username: string, password: string): Promise<void> 
   try {
     account = await api.signup(username.trim(), password)
   } catch (e) {
+    // The sign-up limits are per hour (server/auth.ts), not the few minutes of a sign-in lockout.
+    if (e instanceof ApiError && e.status === 429) throw new AccountError('signup_rate_limited')
     throw toAccountError(e)
   }
   flushProgress()

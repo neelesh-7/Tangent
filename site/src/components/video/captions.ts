@@ -33,3 +33,15 @@ export function newestCue<T extends DrawnCue>(cues: ArrayLike<T> | null | undefi
 export function cueDisplayText(text: string): string {
   return text.replace(/<[^>]+>/g, '')
 }
+
+/**
+ * The width (px, its padding in) that draws the caption's box around its lines: the widest line,
+ * rounded up with a pixel to spare (a line set exactly as wide as its box could push its last word to a
+ * new line), and the box's side padding. Null when that is no narrower than the box already is: a cue
+ * that fits on one line, or keeps its own lines, already has its box around it.
+ */
+export function huggingWidth(lineWidths: readonly number[], padding: number, boxWidth: number): number | null {
+  if (lineWidths.length === 0) return null
+  const width = Math.ceil(Math.max(...lineWidths)) + 1 + padding
+  return width < boxWidth ? width : null
+}

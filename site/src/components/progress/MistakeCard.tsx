@@ -57,8 +57,10 @@ export function MistakeCard({ attempt, showLesson = true, defaultOpen = false, t
             </span>
           </span>
           <span className="min-w-0 self-center">
+            {/* the row's name is built from its text, which leaves KaTeX's maths out: say it in words */}
             <MathText
               source={mistakeHeadline(attempt)}
+              spoken
               className="block font-sans font-medium tracking-normal text-ink decoration-1 underline-offset-[0.15em] group-hover/row:underline"
             />
             {showLesson ? (
