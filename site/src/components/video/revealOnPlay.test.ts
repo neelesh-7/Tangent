@@ -31,7 +31,7 @@ describe('revealScroll', () => {
     expect(revealScroll({ top: 400, bottom: 732.6 }, PHONE)).toBe(0)
   })
 
-  it('leaves a control bar in the 1rem margin above the tab bar alone: it is not covered (local check of 2d65945)', () => {
+  it('leaves a control bar in the 1rem margin above the tab bar alone: it is not covered (local check of 8044d00)', () => {
     // natural-logarithm at 375 x 812, the player scrolled to 547-740: Pause at 692-736 is above the tab bar (748)
     expect(revealScroll({ top: 547, bottom: 740 }, PHONE)).toBe(0)
     expect(revealScroll({ top: 555, bottom: 748 }, PHONE)).toBe(0)
